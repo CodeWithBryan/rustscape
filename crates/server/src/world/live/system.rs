@@ -23,7 +23,12 @@
 //!   finds `!key.isValid()` and disconnects instead. Here every session's
 //!   link to the transport is dropped and its pending admission refused, so
 //!   frames queued afterwards (LOGOUT included) are never delivered and the
-//!   transport ends each connection.
+//!   transport ends each connection. Kept on purpose: the pinned
+//!   `SystemTermination.terminate()` terminates the reactor before its
+//!   `p.clear()` loop, and `IoSession.write()` starts with
+//!   `if (!key.isValid()) { disconnect(); return; }`, so the original's
+//!   client never receives that LOGOUT either (docs/live-world.md,
+//!   "Termination").
 //! - The repository's players, `isArtificial` (false: no bots),
 //!   `details.save()`, `player.clear()` and the disconnection queue
 //!   (`world::disconnection` over the live world, so the logout listeners,

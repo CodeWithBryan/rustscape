@@ -206,7 +206,15 @@ every client session is registered on, and it does so before the players
 are cleared. So the LOGOUT (86) that `sendLogout` writes finds
 `!key.isValid()` and the session is disconnected instead. The client sees
 the connection end, not a logout, and so it does here: the frames queued
-after step 2 are never delivered. The live_world test
+after step 2 are never delivered. The source of this, at the pinned commit:
+`SystemTermination.terminate()` calls `Server.getReactor().terminate()`
+(NioReactor: `channel.getSelector().close()`, the selector every accepted
+session registers on) before its loop of `p.clear()`. The LOGOUT comes later,
+from `save()` -> `DisconnectionQueue.clear()` -> `finish(entry, true)` ->
+`PacketDispatch.sendLogout()` -> `Logout.send` -> `IoSession.write()`, whose
+first statement is `if (!key.isValid()) { disconnect(); return; }`. This is
+the original's observable behaviour, kept on purpose (AGENTS.md: preserve it).
+Do not "fix" it by delivering LOGOUT without recording it as a deviation. The live_world test
 `live_world_termination_saves_every_player` checks all three ways in.
 Each time, the connection ends, no 86 arrives (`::update` delivers 85 with
 the countdown first), and the save on disk has the location and the
