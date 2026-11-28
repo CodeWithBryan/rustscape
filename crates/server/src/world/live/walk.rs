@@ -237,6 +237,16 @@ impl WalkHost<'_> {
                 "masks of node {n}: not a live player (NPC masks are not joined)"
             )))
     }
+    /// An NPC's update masks, made as the combat host makes them.
+    fn npc_face_masks(&mut self, n: Node) -> super::combat::masks::NpcMasks {
+        self.combat
+            .npc_masks
+            .entry(n)
+            .or_insert_with(|| {
+                crate::world::update_masks::Masks::new(n, crate::world::update_masks::Kind::Npc)
+            })
+            .clone()
+    }
     fn manager(&self, n: Node) -> player_walk::Result<interfaces::Manager> {
         self.players
             .get(&n)
@@ -489,7 +499,23 @@ impl player_walk::Services for WalkHost<'_> {
             Event::Face(n, None) => {
                 if self.players.contains_key(&n) {
                     self.masks(n)?.clear_face_entity().map_err(binding)?;
+                } else if self.npcs.rows.contains_key(&n) {
+                    // Entity.face(null) of an NPC (the combat chase's mover).
+                    super::combat::masks::npc_face_on(&self.npc_face_masks(n), None)
+                        .map_err(binding_debug)?;
                 }
+            }
+            Event::Face(n, Some(target)) if self.npcs.rows.contains_key(&n) => {
+                // Entity.face(entity) of an NPC: the combat chase faces its
+                // victim on every step, as the combat host's face does.
+                let handle = state.retain_node(target)?;
+                let face = if self.npcs.rows.contains_key(&target) {
+                    super::combat::masks::FaceTarget::Npc(handle)
+                } else {
+                    super::combat::masks::FaceTarget::Player(handle)
+                };
+                super::combat::masks::npc_face_on(&self.npc_face_masks(n), Some(face))
+                    .map_err(binding_debug)?;
             }
             Event::Face(n, Some(target)) => {
                 let masks = self.masks(n)?;

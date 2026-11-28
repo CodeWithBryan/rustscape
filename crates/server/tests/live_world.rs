@@ -1106,6 +1106,8 @@ async fn drive(
         aggression_scenario(address, saves).await;
         block_scenario(address, saves).await;
         same_tile_scenario(address, saves).await;
+        moving_target_scenario(address, saves).await;
+        mutual_chase_scenario(address, saves).await;
         death_scenario(address, saves).await;
         grave_scenario(address, saves, accounts).await;
         subclass_scenario(address, saves).await;
@@ -1138,6 +1140,8 @@ async fn drive(
     aggression_scenario(address, saves).await;
     block_scenario(address, saves).await;
     same_tile_scenario(address, saves).await;
+    moving_target_scenario(address, saves).await;
+    mutual_chase_scenario(address, saves).await;
     death_scenario(address, saves).await;
     grave_scenario(address, saves, accounts).await;
     subclass_scenario(address, saves).await;
@@ -2801,11 +2805,23 @@ fn chebyshev(a: [i32; 3], b: [i32; 3]) -> i32 {
 }
 /// The (player, NPC) tiles, one entry per server tick.
 type Trail = Vec<([i32; 2], Option<[i32; 2]>)>;
-/// Waits, one player update (one server tick) at a time, until either side
-/// takes a hit mark or `bound` ticks pass; answers the ticks taken and the
+/// Waits, one player update (one server tick) at a time, until the target
+/// (with `only_target`) or either side takes a hit mark or `bound` ticks pass; answers the ticks taken and the
 /// trail.
-async fn ticks_to_hit(one: &mut Client, index: usize, bound: usize) -> (Option<usize>, Trail) {
-    let hits = hit_count(one);
+async fn ticks_to_hit(
+    one: &mut Client,
+    index: usize,
+    bound: usize,
+    only_target: bool,
+) -> (Option<usize>, Trail) {
+    let count = |c: &Client| {
+        if only_target {
+            c.npc_hits.iter().filter(|(i, _, _)| *i == index).count()
+        } else {
+            hit_count(c)
+        }
+    };
+    let hits = count(one);
     let from = one.updates.len();
     let mut trail = Vec::new();
     let end = Instant::now() + Duration::from_secs(120);
@@ -2818,7 +2834,7 @@ async fn ticks_to_hit(one: &mut Client, index: usize, bound: usize) -> (Option<u
             trail.push(([p[0], p[1]], npc_tile(one, index).map(|t| [t[0], t[1]])));
         }
         let ticks = one.updates.len() - from;
-        if hit_count(one) > hits {
+        if count(one) > hits {
             return (Some(ticks), trail);
         }
         if ticks > bound {
@@ -2834,24 +2850,27 @@ async fn ticks_to_hit(one: &mut Client, index: usize, bound: usize) -> (Option<u
 }
 
 /// Attacking an NPC while it walks (the circling report): `moveone` (the
-/// goblin probe's character, attack and strength 1 so a fight lasts) waits
-/// until a goblin within 8 tiles is seen stepping, attacks it at once and
-/// must see a hit mark on either side within `d + 10 + 4` ticks, `d` the
+/// goblin probe's character) waits until a goblin within 8 tiles is seen
+/// stepping, attacks it at once and must see a hit mark on that goblin
+/// within `d + 10 + 4` ticks, `d` the
 /// Chebyshev distance at the click: the player and the goblin both walk a
 /// tile a tick, so the gap closes once the goblin's walk ends, and one
 /// wander walk is at most 10 tiles (a target within `radius / 2` = 5 of its
 /// spawn on each axis, the default radius 11); 4 ticks are the packet's
 /// tick, the swing as soon as the combat pulse finds the goblin in reach,
-/// melee's impact a tick later and a tick of slack. Five attacks.
+/// melee's impact a tick later and a tick of slack. Each goblin is killed
+/// before the next of five attacks, so no earlier fight is still running.
 async fn moving_target_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let at = [3250, 3235, 0];
     write_save_with(&players, "traceone", "moveone", at, &[], |save| {
         save["core_data"]["equipment"] =
             serde_json::json!([{"slot": "3", "id": "1277", "amount": "1", "charge": "1000"}]);
-        save["skills"][1]["static"] = Value::String("20".into());
-        save["skills"][1]["dynamic"] = Value::String("20".into());
-        save["skills"][1]["experience"] = Value::String("4470.0".into());
+        for skill in [0, 1, 2] {
+            save["skills"][skill]["static"] = Value::String("20".into());
+            save["skills"][skill]["dynamic"] = Value::String("20".into());
+            save["skills"][skill]["experience"] = Value::String("4470.0".into());
+        }
         save["skills"][3]["static"] = Value::String("60".into());
         save["skills"][3]["dynamic"] = Value::String("60".into());
         save["skills"][3]["experience"] = Value::String("273742.0".into());
@@ -2894,7 +2913,7 @@ async fn moving_target_scenario(address: std::net::SocketAddr, saves: &std::path
         };
         one.send(frame(3, &[&la16(index as i32)])).await;
         let bound = d as usize + 10 + 4;
-        let (ticks, trail) = ticks_to_hit(&mut one, index, bound).await;
+        let (ticks, trail) = ticks_to_hit(&mut one, index, bound, true).await;
         let Some(ticks) = ticks else {
             panic!(
                 "moveone: attempt {attempt}: no hit within {bound} ticks of attacking walking goblin {index} {d} tiles away; (player, goblin) each tick: {trail:?}"
@@ -2903,9 +2922,11 @@ async fn moving_target_scenario(address: std::net::SocketAddr, saves: &std::path
         eprintln!(
             "moveone: attempt {attempt}: walking goblin {index} {d} tiles away, first hit after {ticks} ticks (bound {bound}): {trail:?}"
         );
-        // Out of that fight before the next attempt: run back to the start.
-        one.send(actions::worldspace_walk(at[0], at[1], true)).await;
-        one.pump(Duration::from_secs(6)).await;
+        // The goblin dies before the next attempt.
+        one.until_pinging(Duration::from_secs(90), "the goblin's death", |c| {
+            !c.npcs.actors.contains_key(&index)
+        })
+        .await;
     }
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -2925,9 +2946,6 @@ async fn mutual_chase_scenario(address: std::net::SocketAddr, saves: &std::path:
     let players = saves.join("players");
     let at = [3196, 3206, 0];
     write_save_with(&players, "traceone", "chaseone", at, &[], |save| {
-        save["skills"][3]["static"] = Value::String("60".into());
-        save["skills"][3]["dynamic"] = Value::String("60".into());
-        save["skills"][3]["experience"] = Value::String("273742.0".into());
         let list = save
             .as_object_mut()
             .unwrap()
@@ -2978,7 +2996,7 @@ async fn mutual_chase_scenario(address: std::net::SocketAddr, saves: &std::path:
             .expect("a giant rat in view");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let bound = d as usize + 4 + 4;
-        let (ticks, trail) = ticks_to_hit(&mut one, index, bound).await;
+        let (ticks, trail) = ticks_to_hit(&mut one, index, bound, false).await;
         let Some(ticks) = ticks else {
             panic!(
                 "chaseone: round {round}: no hit within {bound} ticks of attacking rat {index} {d} tiles away after walking off; (player, rat) each tick: {trail:?}"
