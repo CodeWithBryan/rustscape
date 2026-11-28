@@ -1,0 +1,107 @@
+{
+  "caseCount": 520,
+  "coverage": {
+    "cases": 520,
+    "errors": {
+      "Injected": 97,
+      "Scripted": 54
+    },
+    "events": {
+      "class": 727,
+      "dispatch": 2650,
+      "dispatched": 2489,
+      "hook": 2525,
+      "hookApi": 727,
+      "hookEvent": 47,
+      "process": 1268,
+      "throw": 54,
+      "unhook": 651
+    },
+    "failureCases": 97,
+    "operations": {
+      "dispatch": 2600,
+      "hook": 2399,
+      "hookApi": 727,
+      "hookEvent": 12,
+      "unhook": 520
+    },
+    "recorded": 11138,
+    "steps": 6258
+  },
+  "eventClasses": [
+    "ResourceProducedEvent",
+    "NPCKillEvent",
+    "BoneBuryEvent",
+    "TeleportEvent",
+    "LitFireEvent",
+    "LitLightSourceEvent",
+    "InteractionEvent",
+    "ButtonClickEvent",
+    "DialogueOpenEvent",
+    "DialogueOptionSelectionEvent",
+    "DialogueCloseEvent",
+    "UseWithEvent",
+    "SelfDeathEvent",
+    "TickEvent",
+    "PickUpEvent",
+    "InterfaceOpenEvent",
+    "InterfaceCloseEvent",
+    "AttributeSetEvent",
+    "AttributeRemoveEvent",
+    "SpellCastEvent",
+    "SpellbookChangeEvent",
+    "ItemAlchemizationEvent",
+    "ItemEquipEvent",
+    "ItemUnequipEvent",
+    "ItemShopPurchaseEvent",
+    "ItemShopSellEvent",
+    "JobAssignmentEvent",
+    "FairyRingDialEvent",
+    "VarbitUpdateEvent",
+    "DynamicSkillLevelChangeEvent",
+    "SummoningPointsRechargeEvent",
+    "PrayerPointsRechargeEvent",
+    "XPGainEvent",
+    "PrayerActivatedEvent",
+    "PrayerDeactivatedEvent"
+  ],
+  "fixtureSha256": "f3d6fb7aa563ba9513d369c73e495c155d90a6c35d34f5c51cce36b06dca0962",
+  "format": 1,
+  "kotlinCompiler": "1.8.20",
+  "scope": "Event.kt, EventHook.kt, Events.kt and core/api/Event.kt compiled unchanged on JDK 11 with Kotlin 1.8.20; Entity's hooks field and its dispatch, unhook, hook(Event, EventHook) and hook(Class, EventHook) inserted verbatim. Hooks are scripted EventHook implementations (one action list per call: hook, hook by an event instance or a core.api.Event constant, unhook, a nested dispatch, a throw) over two entities. Every hook call in order with the entity and the event instance it was given, each entity's hook map after every operation (keys by simple name, lists in order, empty lists kept), failures, and an injected failure at every hook call of the designed cases. Not covered: hook bodies of content, Entity construction and clear, any dispatch site.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/content-api/Boot.java": "d3e5415e0598d3eedc959f1484743d228e0cf385fc097a27f9b6ac1592b99596",
+    "oracle/entity-events/Support.java": "21677f5932bccf24548034cb2100dc234b626c7fbe789784a00806ecff069ef8",
+    "oracle/entity-events/generate.py": "0cfef9ad4a584008c8c0264bb6f143c790a2037d881ab7785450524edd7c2906",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "reference/server/Server/src/main/core/api/Event.kt": "89a82455f8c960bc342748db49388f2cfe27c45198fdf197bf2817872fb8951e",
+    "reference/server/Server/src/main/core/game/event/Event.kt": "bb2ea9af3e51c32b7c44ba7b545e0fbd8e42cb940301a6f8ea682a74788d224c",
+    "reference/server/Server/src/main/core/game/event/EventHook.kt": "2a3341b360cdf49640a52fa607357f2a4f5a1ad8bd808aa12655c6b8b37312e4",
+    "reference/server/Server/src/main/core/game/event/Events.kt": "3c1910c93db730dfbec2a0206954bbef0d72b09463d27124f8b303a9f00985d3",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "unchanged": [
+    "core/game/event/Event.kt",
+    "core/game/event/EventHook.kt",
+    "core/game/event/Events.kt",
+    "core/api/Event.kt"
+  ],
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}
