@@ -429,11 +429,11 @@ pub fn interaction_option(index: i32, name: &str) -> Frame {
 fn ui_error(e: impl std::fmt::Display) -> interfaces::Error {
     interfaces::Error::Binding(e.to_string())
 }
-/// An interface listener that needs the whole world, reached through the
-/// plain interface context.
+/// A registered interface listener the plain interface context does not
+/// run (a global handler's runs with the world's context, super::global_ui).
 fn refused_listener(id: i32, which: &str) -> interfaces::Error {
     interfaces::Error::Binding(format!(
-        "not ported in the live world: {which}({id}) through the plain interface context (the global handlers' listeners run only with the world's context, super::global_ui)"
+        "not ported in the live world: {which}({id}) through the plain interface context (a registered listener this context does not run)"
     ))
 }
 fn ui_error_debug(e: impl std::fmt::Debug) -> interfaces::Error {
@@ -470,11 +470,12 @@ impl interfaces::Context for Inner {
         Ok(())
     }
     fn listener_open(&mut self, component: &interfaces::Handle) -> interfaces::Result<()> {
-        // InterfaceListeners.runOpen: BankInterface's onOpen(762) runs
-        // (super::bank), the shop's onOpen (super::shopping); no listener
-        // does nothing. A global handler's listener needs the whole world
-        // (super::global_ui's context runs it): reached through this plain
-        // context it is refused, never skipped.
+        // InterfaceListeners.runOpen: BankInterface's onOpen(762)
+        // (super::bank), the shop's onOpen(621) (super::shopping) and
+        // SilverCraftingListener's onOpen(438) run; no listener does
+        // nothing. Any other registered listener (the global handlers',
+        // which super::global_ui's world context runs) is refused here,
+        // never skipped.
         let id = component.read().id;
         if let Some(callback) = self.interface_listeners.get_open(id)? {
             if let Some(result) = self.bank_open_listener(&callback, component) {

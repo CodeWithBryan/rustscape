@@ -540,27 +540,18 @@ impl Live {
         use crate::world::dialogue as d;
         match request {
             Pending::Dialogue(p, text) => {
-                // ContentAPI.sendDialogue: sendDialogue(*splitLines(message)).
-                let lines = crate::world::dialogue_dsl::split(&d::text(&text)).map_err(service)?;
-                let interpreter = self.interpreter_of(&p);
-                interpreter
-                    .send_dialogue(self, Some(&lines))
-                    .map_err(service)?;
-                self.inner.drain(&p);
+                // ContentAPI.sendDialogue (super::talk).
+                self.content_send_dialogue(&p, &text).map_err(service)?;
             }
             Pending::NpcDialogue(p, npc, text, expression) => {
-                // sendNPCDialogue(player, npc, msg, expr): sendDialogues(npc,
-                // expr, *splitLines(msg)).
+                // ContentAPI.sendNPCDialogue(player, npc, msg, expr)
+                // (super::talk).
                 let expression = match expression {
                     "ANNOYED" => d::FacialExpression::Annoyed,
                     _ => d::FacialExpression::Neutral,
                 };
-                let lines = crate::world::dialogue_dsl::split(&d::text(&text)).map_err(service)?;
-                let interpreter = self.interpreter_of(&p);
-                interpreter
-                    .send_dialogues(self, npc, expression.animation_id(), false, &lines)
+                self.content_send_npc_dialogue(&p, npc, expression, false, &text)
                     .map_err(service)?;
-                self.inner.drain(&p);
             }
             Pending::Input(p, prompt, script) => {
                 self.shop_prompt(&p, &prompt, script).map_err(service)?;
