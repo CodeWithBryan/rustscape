@@ -145,6 +145,7 @@ modes of `rs09-server` are unchanged.
 | a player's death | `Player.commenceDeath`/`finalizeDeath`, `DeathTask.getContainers`, `DeathInterface` | `combat/player_death.rs`: `world::player_death` with the live world as `KeptHost`/`Host`, reached from the death task's `player_commence_death`/`player_finalize_death`; the canonical inventory and equipment with their listeners (the container context of the dying player), the ground manager for bones and lost items, the zone monitor's `handleDeath`, type and grave restriction, the SkullManager, the prayer library (Retribution, reset), native Settings (special and run energy), the interface manager (default tabs, the death screen 153, `InterfaceConfig`), `timers.onEntityDeath` (`TimerManager.death`); the death screen's button through the global handlers (`DeathInterface`); a dangerous death that allows a grave reaches the graves below |
 | runtime NPCs | `new NPC(id, location)`, `NPC.create`, `NPC.init`, `NPC.transform`, `NPC.clear` | `runtime_npcs.rs`: construction, `Entity.init` (`addAutoTimers`), `initConfig`, `configure`, `setDefaultBehavior`, the child NPCs and `onCreation` through the start-up's `npc_init::Context` (`startup::npcs::Init`) over the live actors and NPC store, the start-up's NPC definition table (archive 18 and the `NPCConfigParser` configurations) and timer registry; `Repository.npcs.add` (the live repository and the start-up's list, same slots), `RegionManager.move` (`entity_regions` with the zone update), `Region.isActive` and `addRenderableNPC` are the live world's. `transform` sets the id, definition, size, `initConfig`, `configure` and the TypeSwap mask (synced unless back to the original id) and the renderer's view; `clear` is `Entity.clear` (inactive, out of its chunk, pulses cleared), `removeRenderableNPC`, `Repository.npcs.remove` and `onRemoval` |
 | graves | `Grave`, `GraveController` (`tick`, the four options, `hasGraveAt`), `GraveType`, ContentAPI `registerHintIcon`/`clearHintIcon`, `HintIconManager` | `graves.rs`, `content.rs`: `world::player_death::grave` over a grave NPC made by `new Grave()` (`AbstractNPC(GRAVESTONE_6571, (0,0,0), false)`), kept by its NPC's node; `GraveController.tick` in `GameWorld.tickListeners` (scan order: GraveController before Shops); `Grave.tick` replaces the grave NPC's `NPC.tick` (the hint icon, no `Entity.tick`); the hint icon through `world::player_managers::hint_icons` per player; the four options registered in the native InteractionListeners at boot and dispatched by identity; `hasGraveAt` for DropListener |
+| familiars, pets | `FamiliarManager` (summon, pets, `pickup`, `dismiss`, `login`, `parse`, `isUsingSummoning`, `adjustBattleState`), `Familiar` (init, `handleTickActions`, `call`, `startFollowing`, `dismiss`), `BurdenBeast` (its container, `withdrawAll`, the dismissal drop), `Pet`/`Pets`, `SpiritWolfNPC`, `ThornySnailNPC`, `SummoningPouch.get`, `SummonFamiliarPlugin`, `FamiliarNPCOptionPlugin`, `SummoningTabListener`, `RegionManager.getSpawnLocation` | `familiars.rs` (the binding has no corpus of its own; the library is `world::familiars`, replayed against the familiars oracle): one `FamiliarManager` per player in `Inner::familiars`, made when first asked for over the profile's persisted `PetStore`; `FAMILIARS` filled at boot in the class scan's order with the two familiar classes ported here (their `construct` and `getIds`; the base `getText`, `configureFamiliar`, `handleFamiliarTick`, `adjustPlayerBattle`); `SummoningPouch.get` is the generated `familiars/pouches.rs` (`python tools/port_summoning_pouches.py --check`); a familiar's NPC is `new NPC(id, null)` made at runtime (`runtime_npcs.rs`), never an `AbstractNPC`; its `NPC.tick` runs `Familiar.handleTickActions` in place of `NPC.handleTickActions` (the NPC kernel's own walk, return, aggression and chat fields made inert), then `Entity.tick`; `startFollowing`'s `MovementPulse(this, owner, DUMB)` is a canonical movement (`player_walk::World::follow_motion`) whose `pulse()` answers false and whose `face` runs on the NPC's masks (`Deferred::NpcFace`); "summon" is `ItemDefinition.setOptionHandler`'s handler, run by `InteractPlugin$1`; a pet's "drop" is DropListener's `summon(item, true)`; the five NPC options are `NPCDefinition.OPTION_HANDLERS` (`Walk::npc_option_handlers`), run by the legacy arrival (`Deferred::NpcHandler`); `on(662)` is a registered InterfaceListener; `FamiliarManager.parse` runs right after the save's load (the save host keeps the `familiarManager` object; a failure is reported as `PlayerParser.parse` printing it, but after the later parse steps ran), the current familiar is written into the persisted state before each save, logout clears the familiar's NPC (`Player.clear`) and the manager goes with the slot. Refused by name: specials and scrolls (`SummoningScroll.forPouch`, `specialMove`, the hit pulse), the familiar dialogues (343823 and the per-NPC "interact"), `DismissDialoguePlugin` (the tab's "Dismiss"; "Dismiss now" works), the beast of burden interface (`openInterface`, `BurdenInterfacePlugin`, `generateItems`: store and withdraw), familiar combat (assisting the owner in multi-combat, `isAttackable`, the swing handler; the combat libraries see a familiar's NPC as a plain NPC), forager production, `WalkingQueue.update` of an unrendered familiar during `call`, every other familiar class |
 | NPC class overrides | the AbstractNPC subclasses' members (ShopNPC, CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC, HighwayManNPC, IceGiantNPC) | `subclasses.rs`: `world::npc_classes::classes` with the live world as `npc_classes::Host`: `tick` from the driver's NPC tick, `finalizeDeath` from the death task's stop (`npc_death::task_stop_with`), `onAttack` and `onImpact` from combat, `getSwingHandler` (MonkNPC's static `CombatAction` is a handler slot whose `swing` override is `monk_swing`), `init` of an NPC made at runtime. `getQuest`/`isStarted` read the persisted quest stage of the quests the original registers (Witch's Potion: index 31; 0 when the save has none); the Falador diary is the persisted diary through `world::player_managers::diary` (`isComplete`, `updateTask` with its messages and tab lines) |
 | dragons | `ChromaticDragonNPC`, `MetalDragonNPC` (`getSwingHandler`, `getDragonfireProtection`), `DragonfireSwingHandler`, `MultiSwingHandler`, `calculateDragonfireMaxHit` | `dragons.rs`: the live world is `dragonfire::Host`; each class's static `DRAGONFIRE` and each dragon's `combatAction` are handler slots made the first time they are asked for (no draws), whose subclass answers `combat_pulse::Host::overrides` with `dragonfire::overrides`; projectile copies are sent as `Projectile.send`; NPC protection tokens are the dragon classes' (every token) or 0 |
 | login plugin | `LoginConfiguration.LOGIN_PLUGINS`: `LoginValidationPlugin` | the global handlers' registration at boot; `login_plugin` runs `registry::run_login` with `GHost` (`unlock`, `SystemConfig.validLogin` (true), `toggleDebug` in dev mode, the fight caves/falconry attributes, Dragon Slayer's saved "repaired", the saved loot-share delay and points, `hasCompletedAll` over the live quest registry) |
@@ -195,9 +196,9 @@ modes of `rs09-server` are unchanged.
   (`player::appearance_writer` through `live/appearance.rs`) when the mask is
   written, into a buffer of its own that is appended to the mask block (the
   original writes into the block's buffer; the bytes are the same). Its
-  `FamiliarManager` receiver is answered without familiars:
-  `isUsingSummoning` is the pouch flag and the summoning combat level is the
-  profile's. A player with no SkullManager entry yet is read as a new one's
+  `FamiliarManager` receiver is the player's manager (`familiars.rs`):
+  `isUsingSummoning` is the pouch flag or a summoned familiar that is not a
+  pet, and the summoning combat level is the profile's. A player with no SkullManager entry yet is read as a new one's
   fields. `transformNPC` is not joined: the services only it reaches
   (`NPCDefinition.forId`, `setSize`, the combat animations) are refused, so a
   transformed player's block is not written. The live join has no JVM
@@ -429,7 +430,7 @@ are dropped without being offered),
 `ComponentPlugin.open`, `Discord.postPlayerAlert`, entity tick event hooks,
 `Entity.hook(UsedWith)`/`unhook` of DarkZone, the equip listeners' `removeWeakScripts` and
 event with no content listener, `InteractionEvent`, `PickUpEvent`, `UseWithEvent`, `ItemEquipEvent` and
-`ItemUnequipEvent` dispatch, `FamiliarManager.login`, `FriendsListInterface.open`,
+`ItemUnequipEvent` dispatch, `FriendsListInterface.open`,
 `GameWorld.loginListeners`, `GameWorld.logoutListeners`, `GameWorld.tickListeners` other
 than GraveController and Shops,
 `HouseManager.leave`, `InterfaceListeners.runOpen`, `PlayerMonitor` drop-trade
@@ -445,7 +446,7 @@ wealth and off-map check, `PlayerMonitor.log`/`logChat`/`logPrivateChat`/
 `Properties.updateDefenceAnimation`, the region activity pulse (no unloading),
 `RulesAndInfo.openFor`, ServerStore `daily-accounts` `addToList`,
 `WalkingQueue.reset` at logout; in saves:
-`AttributeSetEvent`, `FamiliarManager.parse`, `HouseManager.parse`,
+`AttributeSetEvent`, `HouseManager.parse`,
 persist-player content hooks.
 
 The original's answer with no content registered: `AssistSession` (none),
@@ -455,14 +456,13 @@ is registered), `DialogueInterpreter.close` after an equip or a drop (true),
 `AntiMacro.getEventNpc` and `HolidayRandoms.getEventNpc` (null: no random
 event content), `hasAwaitingGrandExchangeCollections` (false: no offer
 records without the Grand Exchange), `AIRepository.PulseRepository` (no
-bot), `FamiliarManager.familiar` for a consumable (null),
+bot),
 `SlayerManager.getTask` (no task), `NPC.getTask` outside the timers (null;
 Poison's `onRegister` reads `Tasks.forId(id).levelReq` from
 `world::slayer_tasks`), `DegradableEquipment.checkWeaponDegrades`/`checkArmourDegrades`/
 `degrade` (nothing: no degradable equipment registered),
 `ClueScrollPlugin.ORGANIZED` in a drop roll (none registered),
-`FamiliarManager.hasFamiliar` (false), `FamiliarManager.dismiss` after a
-death (nothing), `InterfaceListeners.runClose` (true; the shop's and the
+`InterfaceListeners.runClose` (true; the shop's and the
 welcome screen's close listeners run),
 the Marathon perk (false), `Player.logoutListeners` (empty),
 `QuestRequirements.hasRequirement` (false), ServerStore `daily-accounts`
@@ -544,8 +544,7 @@ world did not register), item plugins (`ItemPlugin.remove`, `canPickUp`), the gu
 dialogue, `EquipHandler.unequip`'s caller other than the global equipment
 tab, equipment plugins' `fireEvent`, brawling gloves, autocast clearing on a
 weapon change, `SlayerEquipmentFlags.updateFlags`, the destroy dialogue
-(`sendDestroyItem`, `addDialogueAction`: not bound to the interpreter), `FamiliarManager.summon` of a pet
-(`Pets.forId` is native: the enum's item ids), `NPC.getShownNPC` of a
+(`sendDestroyItem`, `addDialogueAction`: not bound to the interpreter), `NPC.getShownNPC` of a
 morphing NPC, `Lock.getMessage`, the scenery examine varbit lookup,
 `NPCDefinition.forId` of an id no spawned NPC uses, `ZoneMonitor.interact`
 for an item inside a zone; the region zones'
@@ -616,7 +615,7 @@ are joined for the reward checks smelting reaches); the dragonfire shield's own 
 `replaceSlot`, the item plugin and listener) and `Projectile.transform` of
 a switching attack; runtime NPC construction from a class body,
 `AbstractNPC` subclass `init` of a dragon or an unregistered class at
-runtime, a familiar's hp attribute; combat's services without a port:
+runtime; combat's services without a port:
 `Permadeath.permadeath`, equipment plugins' `fireEvent("unequip")`
 and item plugins' `getDeathItem` in a death, the specials' services without a port (`Repository.findNPC`
 for Chainhit's door supports, the anonymous RSTimers of Hamstring and
@@ -624,7 +623,6 @@ Phantom strike, `Clocks.STUN`, Shove's dumb path and `addPath`, a player's
 `sendChat`, prayer points of an NPC), the chinchompa and
 salamander handlers, `BoltEffect` overrides other than DIAMOND, the duel
 arena's ammunition list,
-familiars (`Familiar.getOwner`, `getAttackStyle`, the pet test),
 `EnchantedJewellery.RING_OF_LIFE`, `settings.updateRunEnergy` from combat
 and `Player.fullRestore`, `sendDialogue` from prayer, `Player.sendChat`
 (force chat on a player, Vengeance), the safespot rule's `Pathfinder.find`/
@@ -688,16 +686,17 @@ the client-side player and NPC update decoders):
 
 - `traceone` (new) logs in: reply 2, index 1, the rebuild (162) and player
   updates. Its login tick is compared with the world-trace new-character
-  login tick: of the original's 394 entries after the reply, 109 come from
+  login tick: of the original's 394 entries after the reply, 106 come from
   calls answered as not ported (pinned by marker and count:
-  CropCircleController 1, FriendsListInterface 2, FamiliarManager 3,
-  QuestRepository 103 (its first entry, the points varp, is native)); the
-  169 entries before `reinitVarps` are equal in order, 123 byte for byte
+  CropCircleController 1, FriendsListInterface 2, QuestRepository 103 (its
+  first entry, the points varp, is native); `FamiliarManager.login`'s three
+  varbits are native and compared); the
+  172 entries before `reinitVarps` are equal in order, 126 byte for byte
   (LoginValidationPlugin's "Your debug mode is toggled to true." and
   MusicPlayer.play's track name with the " (62)" debug mode adds are now
   native) and 46 counter-carrying interface packets by opcode and length
   (the skipped calls' packets advance the original's interface packet
-  counter); `reinitVarps`' 42 native varps are all among the original's
+  counter); `reinitVarps`' 43 native varps are all among the original's
   116; nothing else follows. The weapon tab (24 entries), the
   flashing icons, the emote refresh, the music player and the region move
   with its music zone are now in the compared entries.
@@ -1321,8 +1320,7 @@ reach with `dev = false`.
   consumables, and `Entity.setDirection` for an NPC.
 - The per-player or per-world libraries behind other buttons and options:
   gathering listeners, quests and diaries, clans; content listeners.
-- A transformed player's appearance (`transformNPC`), familiars behind the
-  appearance flag's summoning fields; region unloading; the climb animation (828) was not seen in the player
+- A transformed player's appearance (`transformNPC`); region unloading; the climb animation (828) was not seen in the player
   update by the test (the climb itself is).
 - NPC timers have no corpus of the live binding: `timers::content` is the
   differentially tested port (content-timers-oracle); the join (the NPC

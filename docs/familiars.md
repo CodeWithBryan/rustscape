@@ -195,9 +195,8 @@ answers them from the player's native `Manager`:
 | `inventory::listener` `familiar`, `has_pouch`, `set_has_pouch`; `appearance_writer` `using_summoning`, `summoning_combat_level` | the manager and its `has_pouch`/`set_has_pouch`, `is_using_summoning`, `summoning_combat_level` |
 | `world::packet_handlers::drop` `is_pet` | `pets::Pet::for_id(id).is_some()` |
 
-`world/live/items.rs` answers `is_pet` from a sorted `PET_ITEMS` list that
-includes -1; the original's `Pets.forId(-1)` is null (no grown or overgrown
-id of -1 is a key), so the live world should answer with `Pet::for_id`.
+`world/live/items.rs` answers `is_pet` with `Pet::for_id` (the original's
+`Pets.forId(-1)` is null: no grown or overgrown id of -1 is a key).
 
 `tests/world_login.rs` replays `FamiliarManager.login` as a three-entry
 content segment (varbits 4280, 4281 and 4282 for a player without a
@@ -214,6 +213,28 @@ The individual familiar classes (their specials, dialogues, `configureFamiliar`
 listeners), the summoning pouches, scrolls, obelisks and the summoning tab,
 remote viewing, the incubator, the familiar dialogue/feed/item/NPC option
 plugins, and `Familiar.getCombatStyle` overrides (the port answers MAGIC, the
-base; no content class of the corpus overrides it). Nothing installs the
-library in `rs09-server --world`; `PlayerSaver.saveFamiliarManager` is checked
-by the native `saved_active` test only, not by this corpus.
+base; no content class of the corpus overrides it).
+`PlayerSaver.saveFamiliarManager` is checked by the native `saved_active`
+test and the live_world `familiar` scenario only, not by this corpus.
+
+## The live world
+
+`rs09-server --world` installs the library (`world/live/familiars.rs`, a
+binding without a corpus of its own; the live_world `familiar` scenario
+summons a spirit wolf from its pouch, follows, logs out and back in to the
+restored familiar, dismisses it with the tab's "Dismiss now", and drops and
+picks up a kitten). It answers the join points above from the player's
+manager and ports, natively, `SpiritWolfNPC` and `ThornySnailNPC` (their
+`construct` and `getIds`; neither overrides the base `getText`,
+`configureFamiliar`, `handleFamiliarTick` or `adjustPlayerBattle`; the wolf's
+Wolf Whistle cutscene branches never run because the cutscene is not
+ported), `SummoningPouch.get` (generated from the pinned enum by
+`tools/port_summoning_pouches.py`, which `--check` compares again),
+`SummonFamiliarPlugin` (Wolf Whistle read from the quest stage the save
+holds, index 146), `FamiliarNPCOptionPlugin`'s "pick-up", the summoning
+tab's call, withdraw-all and "Dismiss now", and `RegionManager.getSpawnLocation`.
+Refused by name there: the individual specials and `SummoningScroll`, the
+familiar dialogues, `DismissDialoguePlugin`, the beast of burden interface
+(store and withdraw), familiar combat (the combat libraries see a familiar's
+NPC as a plain NPC), forager production and every other familiar class.
+See docs/live-world.md.
