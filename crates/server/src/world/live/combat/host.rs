@@ -546,11 +546,9 @@ impl cs::Host for Live {
     fn in_equipment(&mut self, entity: &P, id: i32, amount: i32) -> Result<bool> {
         Ok(self.equipment_has(entity, id, amount))
     }
-    fn familiar_pouch(&mut self, _: &P) -> Result<Option<i32>> {
-        self.inner
-            .not_ported
-            .default_answer("FamiliarManager.hasFamiliar (false)");
-        Ok(None)
+    fn familiar_pouch(&mut self, entity: &P) -> Result<Option<i32>> {
+        // The current familiar's pouch id (super::super::familiars).
+        Ok(self.familiar_of_player(entity.node()).map(|f| f.pouch_id()))
     }
     fn npc_task(&mut self, _: &P) -> Result<Option<SlayerTask>> {
         // NPC.getTask(): Tasks.forId is not ported (the start-up counts it
@@ -966,12 +964,14 @@ impl cp::Host for Live {
         let mut answers = answers.into_iter();
         prayer_combat::formatted_hit(state, hit, kind, |_, _| Ok(answers.next().unwrap_or(false)))
     }
-    fn familiar_adjust_battle_state(&mut self, _: &P, _: &mut BattleState<Self>) -> Result<()> {
-        // FamiliarManager.adjustBattleState: no familiar is summoned here.
-        self.inner
-            .not_ported
-            .default_answer("FamiliarManager.hasFamiliar (false)");
-        Ok(())
+    fn familiar_adjust_battle_state(
+        &mut self,
+        entity: &P,
+        state: &mut BattleState<Self>,
+    ) -> Result<()> {
+        // FamiliarManager.adjustBattleState (super::super::familiars).
+        let manager = self.familiar_manager(entity).map_err(bind)?;
+        manager.adjust_battle_state(self, state).map_err(bind)
     }
     fn check_weapon_degrades(&mut self, _: &P) -> Result<()> {
         self.inner.not_ported.default_answer(
@@ -1042,11 +1042,14 @@ impl cp::Host for Live {
         }
         Ok(self.inner.canonical(entity).player.ironman().is_ironman())
     }
-    fn familiar_owner(&mut self, _: &P) -> Result<Option<P>> {
-        refuse("Familiar.getOwner (familiars are not spawned)")
+    fn familiar_owner(&mut self, entity: &P) -> Result<Option<P>> {
+        // ((Familiar) entity).getOwner() (super::super::familiars).
+        let familiar = self.familiar_of_npc(entity.node()).ok_or(Error::Null)?;
+        Ok(familiar.owner())
     }
-    fn familiar_attack_style(&mut self, _: &P) -> Result<i32> {
-        refuse("Familiar.getAttackStyle (familiars are not spawned)")
+    fn familiar_attack_style(&mut self, entity: &P) -> Result<i32> {
+        let familiar = self.familiar_of_npc(entity.node()).ok_or(Error::Null)?;
+        Ok(familiar.attack_style())
     }
     fn npc_xp_multiplier(&mut self, npc: &P, player: &P) -> Result<f64> {
         let behaviour = npc_behaviour::behaviour(self, npc)?;
@@ -1642,14 +1645,13 @@ impl cp::Host for Live {
             .map(|s| s.uid)
             .ok_or(Error::Null)
     }
-    fn has_familiar(&mut self, _: &P) -> Result<bool> {
-        self.inner
-            .not_ported
-            .default_answer("FamiliarManager.hasFamiliar (false)");
-        Ok(false)
+    fn has_familiar(&mut self, entity: &P) -> Result<bool> {
+        Ok(self.has_familiar_of(entity.node()))
     }
-    fn familiar_is_pet(&mut self, _: &P) -> Result<bool> {
-        refuse("FamiliarManager.getFamiliar (familiars are not spawned)")
+    fn familiar_is_pet(&mut self, entity: &P) -> Result<bool> {
+        // getFamiliar() instanceof Pet; a missing familiar throws.
+        let familiar = self.familiar_of_player(entity.node()).ok_or(Error::Null)?;
+        Ok(familiar.is_pet())
     }
     fn start_death(&mut self, entity: &P, killer: Option<&P>) -> Result<()> {
         super::death::start_death(self, entity, killer)

@@ -41,6 +41,7 @@ pub mod destination;
 pub mod dragons;
 pub mod eating;
 pub mod equipment;
+pub mod familiars;
 pub mod faults;
 pub mod fishing_spots;
 pub mod follow;

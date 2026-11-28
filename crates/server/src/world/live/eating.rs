@@ -45,9 +45,6 @@ pub struct ConsumableListener;
 impl crate::world::component_objects::NativeObject for ConsumableListener {}
 pub const CONSUMABLE_LISTENER: &str = "content.global.handlers.item.ConsumableListener";
 
-/// A familiar: none exists in this world.
-pub enum NoFamiliar {}
-
 /// `consumables::Host` for one player.
 pub struct Eating<'a> {
     ctx: Ctx<'a>,
@@ -186,7 +183,7 @@ impl<'a> c::Host for Eating<'a> {
     type SkillsContext = Ctx<'a>;
     type SettingsContext = Ctx<'a>;
     type Timer = Timer;
-    type Familiar = NoFamiliar;
+    type Familiar = crate::world::familiars::Familiar<Live>;
 
     fn skills(&mut self) -> (&mut Skills, &mut Ctx<'a>) {
         (&mut self.skills, &mut self.ctx)
@@ -310,16 +307,15 @@ impl<'a> c::Host for Eating<'a> {
     fn finish_task(&mut self, _: c::Diary, _: i32, _: i32) -> Result<()> {
         refuse("AchievementDiaryManager.finishTask from a consumable (diary content)")
     }
-    fn familiar(&mut self) -> Result<Option<NoFamiliar>> {
-        self.ctx
-            .live
-            .inner
-            .not_ported
-            .default_answer("FamiliarManager.familiar (familiars not installed: null)");
-        Ok(None)
+    fn familiar(&mut self) -> Result<Option<Self::Familiar>> {
+        // player.familiarManager.familiar (super::familiars).
+        let node = self.ctx.p.node();
+        Ok(self.ctx.live.familiar_of_player(node))
     }
-    fn update_special_points(&mut self, familiar: &NoFamiliar, _: i32) -> Result<()> {
-        match *familiar {}
+    fn update_special_points(&mut self, familiar: &Self::Familiar, diff: i32) -> Result<()> {
+        familiar
+            .update_special_points(self.ctx.live, diff)
+            .map_err(bind)
     }
     fn replace(
         &mut self,

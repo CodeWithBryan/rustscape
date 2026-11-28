@@ -291,8 +291,11 @@ impl nb::Host for Live {
         if let Some(row) = self.npc_row(entity) {
             return Ok(row.properties.combat_level);
         }
-        // Properties.getCurrentCombatLevel for a player: no familiar is
-        // summoned, so isUsingSummoning is false.
+        // Properties.getCurrentCombatLevel for a player: isUsingSummoning is
+        // the pouch flag or a familiar that is not a pet
+        // (super::super::familiars).
+        let using_summoning = *self.inner.canonical(entity).player.pouch().read()
+            || self.inner.familiar_summoning(entity.node());
         let pvp = self.inner.combat.pvp_world;
         let wild_pvp = self.zones.wild_pvp;
         let in_wilderness = if wild_pvp {
@@ -308,7 +311,7 @@ impl nb::Host for Live {
                         pvp_world: pvp,
                         wild_pvp,
                         in_wilderness,
-                        using_summoning: false,
+                        using_summoning,
                         summoning_combat_level: p.summoning_combat_level,
                     })
             })
@@ -439,8 +442,10 @@ impl nb::Host for Live {
     fn level(&mut self, entity: &P, slot: i32) -> Result<i32> {
         crate::world::combat_swing::Host::level(self, entity, slot)
     }
-    fn familiar_owner(&mut self, _: &P) -> Result<Option<P>> {
-        refuse("Familiar.getOwner (familiars are not spawned)")
+    fn familiar_owner(&mut self, entity: &P) -> Result<Option<P>> {
+        // ((Familiar) entity).getOwner() (super::super::familiars).
+        let familiar = self.familiar_of_npc(entity.node()).ok_or(Error::Null)?;
+        Ok(familiar.owner())
     }
     fn send_message(&mut self, player: &P, text: &str) -> Result<()> {
         crate::world::combat_swing::Host::send_message(self, player, text)
