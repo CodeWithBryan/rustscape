@@ -1075,6 +1075,8 @@ async fn drive(
                 "block" => block_scenario(address, saves).await,
                 "goblins" => goblins_scenario(address, saves).await,
                 "sametile" => same_tile_scenario(address, saves).await,
+                "moving" => moving_target_scenario(address, saves).await,
+                "mutual" => mutual_chase_scenario(address, saves).await,
                 "death" => death_scenario(address, saves).await,
                 "grave" => grave_scenario(address, saves, accounts).await,
                 "subclass" => subclass_scenario(address, saves).await,
@@ -2770,6 +2772,222 @@ async fn same_tile_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
     }
     eprintln!("tileone: shared the goblin's tile in {shared} of 25 tries without a stall");
     assert!(shared > 0, "tileone never shared a goblin's tile");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Hit marks on either side seen by a client: on NPCs and in its own mask
+/// blocks.
+fn hit_count(c: &Client) -> usize {
+    c.npc_hits.len()
+        + c.updates
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == players::SELF)
+            .flat_map(|e| &e.fields)
+            .filter(|f| matches!(f, players::Field::Hit { .. }))
+            .count()
+}
+/// An NPC's absolute tile as the client shows it.
+fn npc_tile(c: &Client, index: usize) -> Option<[i32; 3]> {
+    let base = c.base?;
+    c.npcs
+        .actors
+        .get(&index)
+        .map(|n| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
+}
+fn chebyshev(a: [i32; 3], b: [i32; 3]) -> i32 {
+    (a[0] - b[0]).abs().max((a[1] - b[1]).abs())
+}
+/// The (player, NPC) tiles, one entry per server tick.
+type Trail = Vec<([i32; 2], Option<[i32; 2]>)>;
+/// Waits, one player update (one server tick) at a time, until either side
+/// takes a hit mark or `bound` ticks pass; answers the ticks taken and the
+/// trail.
+async fn ticks_to_hit(one: &mut Client, index: usize, bound: usize) -> (Option<usize>, Trail) {
+    let hits = hit_count(one);
+    let from = one.updates.len();
+    let mut trail = Vec::new();
+    let end = Instant::now() + Duration::from_secs(120);
+    let mut seen = from;
+    let mut ping = Instant::now();
+    while Instant::now() < end {
+        if one.updates.len() > seen {
+            seen = one.updates.len();
+            let p = one.position();
+            trail.push(([p[0], p[1]], npc_tile(one, index).map(|t| [t[0], t[1]])));
+        }
+        let ticks = one.updates.len() - from;
+        if hit_count(one) > hits {
+            return (Some(ticks), trail);
+        }
+        if ticks > bound {
+            return (None, trail);
+        }
+        if ping.elapsed() > Duration::from_secs(5) {
+            one.send(frame(93, &[])).await;
+            ping = Instant::now();
+        }
+        one.pump(Duration::from_millis(100)).await;
+    }
+    (None, trail)
+}
+
+/// Attacking an NPC while it walks (the circling report): `moveone` (the
+/// goblin probe's character, attack and strength 1 so a fight lasts) waits
+/// until a goblin within 8 tiles is seen stepping, attacks it at once and
+/// must see a hit mark on either side within `d + 10 + 4` ticks, `d` the
+/// Chebyshev distance at the click: the player and the goblin both walk a
+/// tile a tick, so the gap closes once the goblin's walk ends, and one
+/// wander walk is at most 10 tiles (a target within `radius / 2` = 5 of its
+/// spawn on each axis, the default radius 11); 4 ticks are the packet's
+/// tick, the swing as soon as the combat pulse finds the goblin in reach,
+/// melee's impact a tick later and a tick of slack. Five attacks.
+async fn moving_target_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3250, 3235, 0];
+    write_save_with(&players, "traceone", "moveone", at, &[], |save| {
+        save["core_data"]["equipment"] =
+            serde_json::json!([{"slot": "3", "id": "1277", "amount": "1", "charge": "1000"}]);
+        save["skills"][1]["static"] = Value::String("20".into());
+        save["skills"][1]["dynamic"] = Value::String("20".into());
+        save["skills"][1]["experience"] = Value::String("4470.0".into());
+        save["skills"][3]["static"] = Value::String("60".into());
+        save["skills"][3]["dynamic"] = Value::String("60".into());
+        save["skills"][3]["experience"] = Value::String("273742.0".into());
+    });
+    let (code, one) = Client::login(address, "moveone").await;
+    assert_eq!(code, 2, "moveone's login");
+    let mut one = one.unwrap();
+    let goblins = [1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776];
+    one.until(Duration::from_secs(10), "moveone's goblins", |c| {
+        c.base.is_some() && c.npcs.actors.values().any(|n| goblins.contains(&n.type_id))
+    })
+    .await;
+    for attempt in 0..5 {
+        // A goblin that stepped since the last look.
+        let mut last: std::collections::BTreeMap<usize, [i32; 3]> = Default::default();
+        let end = Instant::now() + Duration::from_secs(120);
+        let (index, d) = loop {
+            assert!(Instant::now() < end, "moveone: no goblin seen walking");
+            let here = one.position();
+            let mut moving = None;
+            let seen: Vec<usize> = one
+                .npcs
+                .actors
+                .iter()
+                .filter(|(_, n)| goblins.contains(&n.type_id))
+                .map(|(i, _)| *i)
+                .collect();
+            for i in seen {
+                let t = npc_tile(&one, i).unwrap();
+                if last.get(&i).is_some_and(|l| *l != t) && chebyshev(t, here) <= 8 {
+                    moving = Some((i, chebyshev(t, here)));
+                }
+                last.insert(i, t);
+            }
+            if let Some(m) = moving {
+                break m;
+            }
+            one.send(frame(93, &[])).await;
+            one.pump(Duration::from_millis(600)).await;
+        };
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let bound = d as usize + 10 + 4;
+        let (ticks, trail) = ticks_to_hit(&mut one, index, bound).await;
+        let Some(ticks) = ticks else {
+            panic!(
+                "moveone: attempt {attempt}: no hit within {bound} ticks of attacking walking goblin {index} {d} tiles away; (player, goblin) each tick: {trail:?}"
+            );
+        };
+        eprintln!(
+            "moveone: attempt {attempt}: walking goblin {index} {d} tiles away, first hit after {ticks} ticks (bound {bound}): {trail:?}"
+        );
+        // Out of that fight before the next attempt: run back to the start.
+        one.send(actions::worldspace_walk(at[0], at[1], true)).await;
+        one.pump(Duration::from_secs(6)).await;
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The mutual chase (the circling report): `chaseone` (the aggression
+/// scenario's save with `allow_admin_aggression`) is attacked by a giant rat
+/// (86, aggressive, attack speed 4), walks four tiles away, then attacks the
+/// nearest giant rat back, so each chases the other. A hit mark on either
+/// side must follow within `d + 4 + 4` ticks of the click, `d` the Chebyshev
+/// distance then: the rat walks a tile a tick and is in reach within `d`
+/// ticks while the original's wait rule holds the player still, its next
+/// attack is at most its speed (4) ticks away, and 4 ticks are the packet's
+/// tick, the swing, melee's impact a tick later and a tick of slack. Three
+/// rounds.
+async fn mutual_chase_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3196, 3206, 0];
+    write_save_with(&players, "traceone", "chaseone", at, &[], |save| {
+        save["skills"][3]["static"] = Value::String("60".into());
+        save["skills"][3]["dynamic"] = Value::String("60".into());
+        save["skills"][3]["experience"] = Value::String("273742.0".into());
+        let list = save
+            .as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]));
+        list.as_array_mut().unwrap().push(
+            serde_json::json!({"key": "allow_admin_aggression", "type": "bool", "value": true}),
+        );
+    });
+    let (code, one) = Client::login(address, "chaseone").await;
+    assert_eq!(code, 2, "chaseone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "chaseone's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let self_hits = |c: &Client| -> usize {
+        c.updates
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == players::SELF)
+            .flat_map(|e| &e.fields)
+            .filter(|f| matches!(f, players::Field::Hit { .. }))
+            .count()
+    };
+    for round in 0..3 {
+        // A rat attacks.
+        let before = self_hits(&one);
+        one.until_pinging(Duration::from_secs(90), "a rat hitting chaseone", |c| {
+            self_hits(c) > before
+        })
+        .await;
+        // Walk four tiles away (west, then east the next round).
+        let p = one.position();
+        let dx = if round % 2 == 0 { -4 } else { 4 };
+        one.send(actions::worldspace_walk(p[0] + dx, p[1], false))
+            .await;
+        one.pump(Duration::from_millis(2400)).await;
+        // Attack the nearest giant rat back.
+        let here = one.position();
+        let (index, d) = one
+            .npcs
+            .actors
+            .iter()
+            .filter(|(_, n)| n.type_id == 86)
+            .map(|(i, _)| (*i, chebyshev(npc_tile(&one, *i).unwrap(), here)))
+            .min_by_key(|(_, d)| *d)
+            .expect("a giant rat in view");
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let bound = d as usize + 4 + 4;
+        let (ticks, trail) = ticks_to_hit(&mut one, index, bound).await;
+        let Some(ticks) = ticks else {
+            panic!(
+                "chaseone: round {round}: no hit within {bound} ticks of attacking rat {index} {d} tiles away after walking off; (player, rat) each tick: {trail:?}"
+            );
+        };
+        eprintln!(
+            "chaseone: round {round}: rat {index} {d} tiles away, first hit after {ticks} ticks (bound {bound}): {trail:?}"
+        );
+    }
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
