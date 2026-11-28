@@ -160,6 +160,9 @@ impl use_with::Context for Ctx<'_> {
                 // JewelleryCraftPlugin has no `getDestination` either; it is
                 // the first handler of furnace 21303.
                 super::crafting_jewellery::JEWELLERY_HANDLER,
+                // Neither PotteryPlugin nor FireUseHandler has one.
+                super::crafting_pottery::WHEEL_HANDLER,
+                super::crafting_pottery::FIRE_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

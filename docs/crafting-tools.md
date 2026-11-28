@@ -10,8 +10,8 @@ Scope: the pinned `content/global/skill/crafting/GemCutPlugin.java`,
 spiky vambraces are docs/crafting-wares.md; spinning and silver casting
 are docs/crafting-stations.md; jewellery casting is
 docs/crafting-jewellery.md; leather with a needle is
-docs/crafting-leather.md. The rest of the crafting package (tanning,
-pottery, weaving and the rest) is not ported.
+docs/crafting-leather.md; pottery is docs/crafting-pottery.md. The rest
+of the crafting package (tanning, weaving and the rest) is not ported.
 
 | original | here |
 |---|---|

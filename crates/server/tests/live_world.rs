@@ -4476,6 +4476,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     stations_part(address, &players).await;
     jewellery_part(address, &players).await;
     leather_part(address, &players).await;
+    pottery_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -5695,6 +5696,170 @@ async fn leather_part(address: std::net::SocketAddr, players: &std::path::Path) 
         "hideman was refused a coif and a dragonhide body and made two pairs of gloves and a hardleather body"
     );
     hide.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The pottery part of the gather scenario: `potman` in the Crafting Guild
+/// is refused a pot lid, spins a bowl and two pots
+/// on the wheel, and fires them in the oven, from its "fire" option and
+/// from an unfired pot used on it.
+async fn pottery_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    const WHEEL: (i32, i32) = (2935, 3289);
+    const OVEN: (i32, i32) = (2929, 3292);
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let slot_of = |c: &Client, id: i32| -> i32 {
+        let slots = c.containers.get(&93).expect("potman's inventory");
+        let found = slots.iter().find(|(_, (item, _))| *item == id);
+        *found.expect("the item's slot").0
+    };
+    // Three soft clay, at Crafting 8.
+    let start = [2936, 3290, 0];
+    let inventory = [(0, 1761, 1), (1, 1761, 1), (2, 1761, 1)];
+    write_save_with(players, "traceone", "potman", start, &inventory, |save| {
+        save["skills"][12]["static"] = Value::String("8".into());
+        save["skills"][12]["dynamic"] = Value::String("8".into());
+        // The experience stays under the 175 an unfinished tutorial caps it at.
+        save["skills"][12]["experience"] = Value::String("0.0".into());
+    });
+    let (code, pot) = Client::login(address, "potman").await;
+    assert_eq!(code, 2, "potman's login");
+    let mut pot = pot.unwrap();
+    pot.until(Duration::from_secs(10), "potman's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = pot.messages.len();
+
+    // Soft clay on the wheel: the five-option chatbox (306) with the five
+    // unfired items. A pot lid needs Crafting 25. The interpreter takes one
+    // from the child, so the lid's "Make 1" (button 25) is child 26.
+    let texts = pot.texts.len();
+    pot.send(use_with_scenery(1761, 0, 2642, WHEEL.0, WHEEL.1))
+        .await;
+    pot.until_pinging(Duration::from_secs(20), "the wheel's dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at == (306 << 16 | 18) && t.contains("Bowl"))
+    })
+    .await;
+    pot.send(continue_option(306, 26)).await;
+    pot.until_pinging(Duration::from_secs(20), "the lid's refusal", |c| {
+        said(c, from, "You need a crafting level of 25 to make this.")
+    })
+    .await;
+    // "Make 1" of the bowl (button 17, child 18): five ticks.
+    let texts = pot.texts.len();
+    pot.send(use_with_scenery(1761, 0, 2642, WHEEL.0, WHEEL.1))
+        .await;
+    pot.until_pinging(Duration::from_secs(20), "the wheel's dialogue again", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, _)| *at == (306 << 16 | 18))
+    })
+    .await;
+    pot.send(continue_option(306, 18)).await;
+    pot.until_pinging(Duration::from_secs(40), "an unfired bowl", |c| {
+        amount(c, 1791) == 1 && said(c, from, "You make the soft clay into an unfired bowl.")
+    })
+    .await;
+    // "Make 5" of the pot (button 8, child 9) with two soft clay: two pots, then the
+    // pulse's refusal.
+    let texts = pot.texts.len();
+    let clay = slot_of(&pot, 1761);
+    pot.send(use_with_scenery(1761, clay, 2642, WHEEL.0, WHEEL.1))
+        .await;
+    pot.until_pinging(
+        Duration::from_secs(20),
+        "the wheel's dialogue for the pots",
+        |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, at, _)| *at == (306 << 16 | 18))
+        },
+    )
+    .await;
+    pot.send(continue_option(306, 9)).await;
+    pot.until_pinging(Duration::from_secs(60), "two unfired pots", |c| {
+        amount(c, 1787) == 2 && said(c, from, "You need soft clay in order to do this.")
+    })
+    .await;
+    assert_eq!(
+        (amount(&pot, 1761), pot.skills.get(&12).map(|s| s.1)),
+        (0, Some(30)),
+        "the soft clay is spun for 18 and twice 6.3 experience"
+    );
+
+    // The oven's "fire" option: the chatbox with the five products; "Make 1"
+    // of the bowl fires the one bowl.
+    let (texts, messages) = (pot.texts.len(), pot.messages.len());
+    pot.send(scenery_option1(2643, OVEN.0, OVEN.1)).await;
+    pot.until_pinging(Duration::from_secs(20), "the oven's dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at == (306 << 16 | 18) && t.contains("owl"))
+    })
+    .await;
+    pot.send(continue_option(306, 18)).await;
+    pot.until_pinging(Duration::from_secs(40), "a bowl", |c| {
+        amount(c, 1923) == 1
+            && said(c, from, "You put the unfired bowl in the oven.")
+            && said(c, from, "You remove a bowl from the oven.")
+    })
+    .await;
+    pot.pump(Duration::from_secs(2)).await;
+    assert!(
+        !said(&pot, messages, "You need a bowl in order to do this."),
+        "a pulse of one ends without another check"
+    );
+    // An unfired pot on the oven: "Make 10" (button 7, child 8) fires the two pots,
+    // then the pulse's refusal.
+    let texts = pot.texts.len();
+    let unfired = slot_of(&pot, 1787);
+    pot.send(use_with_scenery(1787, unfired, 2643, OVEN.0, OVEN.1))
+        .await;
+    pot.until_pinging(
+        Duration::from_secs(20),
+        "the oven's dialogue for the pots",
+        |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, at, _)| *at == (306 << 16 | 18))
+        },
+    )
+    .await;
+    pot.send(continue_option(306, 8)).await;
+    pot.until_pinging(Duration::from_secs(60), "two pots", |c| {
+        amount(c, 1931) == 2 && said(c, from, "You need a pot in order to do this.")
+    })
+    .await;
+    assert!(
+        said(&pot, from, "You remove a empty pot from the oven."),
+        "the pot's message"
+    );
+    assert_eq!(
+        (
+            amount(&pot, 1787),
+            amount(&pot, 1791),
+            pot.skills.get(&12).map(|s| s.1)
+        ),
+        (0, 0, Some(58)),
+        "nothing unfired is left, for 15 and twice 6.3 experience more"
+    );
+    eprintln!("potman was refused a pot lid, spun a bowl and two pots and fired them");
+    pot.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

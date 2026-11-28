@@ -1213,8 +1213,12 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   (world/crafting_leather.rs, run live by
   world/live/items/crafting_leather.rs; replayed against the JVM corpus
   fixtures/crafting-leather from oracle/crafting-leather, the live binding
+  is not; docs/crafting-leather.md), crafting's pottery
+  (world/crafting_pottery.rs, run live by
+  world/live/items/crafting_pottery.rs; replayed against the JVM corpus
+  fixtures/crafting-pottery from oracle/crafting-pottery, the live binding
   is not; tanning and the rest of the crafting package are not ported;
-  docs/crafting-leather.md) and Otto
+  docs/crafting-pottery.md) and Otto
   Godblessed's barbarian
   training conversation (dialogue_dsl/otto.rs, run live by
   world/live/items/otto.rs; its spear topic always rejects because no

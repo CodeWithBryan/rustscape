@@ -1073,9 +1073,10 @@ reach with `dev = false`.
   SmeltUseWithHandler, SmithingPlugin, GrindItemPlugin, HerbTarPlugin,
   AmuletStringingPlugin, ChiselLimestonePlugin, GemCutPlugin,
   SpikyVambraces (docs/crafting-wares.md), JewelleryCraftPlugin
-  (docs/crafting-jewellery.md) and LeatherCraftPlugin
-  (docs/crafting-leather.md)
-  (the eleven handlers in `UseWithHandler.HANDLERS` here; smelting and
+  (docs/crafting-jewellery.md), LeatherCraftPlugin
+  (docs/crafting-leather.md), PotteryPlugin and its FireUseHandler
+  (docs/crafting-pottery.md)
+  (the thirteen handlers in `UseWithHandler.HANDLERS` here; smelting and
   smithing are ported without a JVM corpus, docs/smelting.md and
   docs/smithing.md; the two herblore plugins are docs/herblore-tools.md
   and the three crafting plugins docs/crafting-tools.md),
@@ -1227,8 +1228,15 @@ reach with `dev = false`.
   LeatherCraftPlugin in `UseWithHandler.HANDLERS` under the needle,
   LeatherCraftInterface as the component plugin of 154,
   LeatherCraftDialogue in `DialogueInterpreter.PLUGINS` under 48923, their
-  amount prompts and the three pulses. Tanning and the rest of the
-  crafting package are not ported.
+  amount prompts and the three pulses.
+  Pottery is installed (`items/crafting_pottery.rs` over
+  `world/crafting_pottery.rs`, docs/crafting-pottery.md; the library is
+  replayed against the JVM corpus `fixtures/crafting-pottery`, the live
+  binding is not): PotteryPlugin in `UseWithHandler.HANDLERS` under the
+  four potter's wheels, FireOvenPlugin on the four ovens' "fire" option,
+  FireUseHandler under the same ovens, their two five-option skill
+  dialogues and the two pulses. Tanning and the rest of the crafting
+  package are not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a
