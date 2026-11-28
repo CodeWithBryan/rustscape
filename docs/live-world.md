@@ -978,7 +978,9 @@ the client-side player and NPC update decoders):
   fight's next swing (`CombatPulse.setCombatFlags` closes the attacking
   player's interfaces, and a victim player's) closes them through the
   world's context and runs 667's onClose (670 closed, then 667). It used to
-  wait for an aggressive rat, which made it depend on the aggression roll.
+  wait for an aggressive rat, which made it depend on the aggression roll,
+  and looked for the close only in frames after the open's batch, so a
+  swing in the tick that opened 667 went unseen.
 - `stairup`, `stairdown`, `stairleave` and `stairwalk` (saves on Lumbridge castle's
   middle floor at 3206,3229,1) use the north staircase 36777's first
   option, Climb (opcode 254 at 3204,3229): ClimbActionHandler finds a

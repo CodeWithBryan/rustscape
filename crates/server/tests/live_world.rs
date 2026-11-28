@@ -2765,12 +2765,14 @@ async fn interfaces_combat_scenario(address: std::net::SocketAddr, saves: &std::
         );
         let rat = attack_nearest(&mut one, &GIANT_RATS, "giant rat").await;
         let opened = one.opened.len();
+        // From before the button: a swing in the tick that opens 667 can
+        // close it in the same batch of frames.
+        let frames = one.frames.len();
         one.send(button(387, 55)).await;
         one.until(Duration::from_secs(10), "the equipment stats screen", |c| {
             c.opened[opened..].iter().any(|(_, id)| *id == 667)
         })
         .await;
-        let frames = one.frames.len();
         let end = Instant::now() + Duration::from_secs(20);
         while Instant::now() < end {
             one.pump(Duration::from_secs(1)).await;
