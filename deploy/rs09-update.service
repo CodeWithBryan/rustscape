@@ -1,0 +1,8 @@
+[Unit]
+Description=Install the newest released rs09-server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rs09/deploy/rs09-update

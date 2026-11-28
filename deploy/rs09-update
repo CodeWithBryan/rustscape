@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Install the newest GitHub release's Linux server, if it is not installed yet.
+
+Run as root by rs09-update.timer. The server pulls: nothing outside needs
+credentials for this machine. The repository is public, so no token is used.
+A release without the server asset (still building) is skipped until it has one.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+
+REPOSITORY = os.environ.get("RS09_REPOSITORY", "CodeWithBryan/rustscape")
+ROOT = os.environ.get("RS09_ROOT", "/opt/rs09")
+ASSET = "rs09-server-linux-x86_64.tar.gz"
+SERVICE = "rs09-world.service"
+START_WAIT = float(os.environ.get("RS09_START_WAIT", "15"))
+DEPLOY_FILES = ["add-player.py", "starter.json", "rs09-update"]
+UNITS = ["rs09-world.service", "rs09-update.service", "rs09-update.timer"]
+
+
+def fetch(url, accept="application/vnd.github+json"):
+    request = urllib.request.Request(
+        url, headers={"Accept": accept, "User-Agent": "rs09-update"}
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read()
+
+
+def started():
+    """Start the world and say whether it is still running a little later."""
+    if subprocess.run(["systemctl", "start", SERVICE]).returncode != 0:
+        return False
+    time.sleep(START_WAIT)
+    return subprocess.run(["systemctl", "is-active", "--quiet", SERVICE]).returncode == 0
+
+
+def main():
+    release = json.loads(
+        fetch(f"https://api.github.com/repos/{REPOSITORY}/releases/latest")
+    )
+    tag = release["tag_name"]
+    marker = os.path.join(ROOT, "RELEASE")
+    installed = open(marker).read().strip() if os.path.exists(marker) else ""
+    failed_marker = os.path.join(ROOT, "RELEASE.failed")
+    failed = open(failed_marker).read().strip() if os.path.exists(failed_marker) else ""
+    if tag == installed or tag == failed:
+        return
+    assets = {asset["name"]: asset["browser_download_url"] for asset in release["assets"]}
+    if ASSET not in assets or ASSET + ".sha256" not in assets:
+        print(f"release {tag} has no server asset yet")
+        return
+
+    archive = fetch(assets[ASSET], "application/octet-stream")
+    expected = fetch(assets[ASSET + ".sha256"], "application/octet-stream").split()[0].decode()
+    if hashlib.sha256(archive).hexdigest() != expected:
+        sys.exit(f"release {tag}: checksum mismatch, nothing installed")
+
+    with tempfile.TemporaryDirectory(dir=ROOT) as work:
+        path = os.path.join(work, ASSET)
+        with open(path, "wb") as file:
+            file.write(archive)
+        with tarfile.open(path) as tar:
+            tar.extractall(os.path.join(work, "new"), filter="data")
+        new = os.path.join(work, "new")
+        binary = os.path.join(new, "rs09-server")
+        os.chmod(binary, 0o755)
+
+        units_changed = False
+        for unit in UNITS:
+            source, target = os.path.join(new, "deploy", unit), f"/etc/systemd/system/{unit}"
+            if os.path.exists(source) and (
+                not os.path.exists(target) or open(source).read() != open(target).read()
+            ):
+                shutil.copyfile(source, target)
+                units_changed = True
+        os.makedirs(os.path.join(ROOT, "deploy"), exist_ok=True)
+        for name in DEPLOY_FILES:
+            source = os.path.join(new, "deploy", name)
+            if os.path.exists(source):
+                target = os.path.join(ROOT, "deploy", name)
+                shutil.copyfile(source, target + ".new")
+                os.chmod(target + ".new", 0o755 if name != "starter.json" else 0o644)
+                os.replace(target + ".new", target)
+        if units_changed:
+            subprocess.run(["systemctl", "daemon-reload"], check=True)
+
+        # Stop (the server saves every character on SIGINT), swap, start.
+        subprocess.run(["systemctl", "stop", SERVICE], check=True)
+        current = os.path.join(ROOT, "bin", "rs09-server")
+        os.makedirs(os.path.dirname(current), exist_ok=True)
+        previous = current + ".previous"
+        had_previous = os.path.exists(current)
+        if had_previous:
+            shutil.copyfile(current, previous)
+            os.chmod(previous, 0o755)
+        os.replace(binary, current)
+        if not started():
+            # Put the working binary back and remember the release that
+            # failed, so the next runs neither stop the world for it again
+            # nor take it for installed.
+            if had_previous:
+                shutil.copyfile(previous, current)
+                os.chmod(current, 0o755)
+                started()
+            with open(failed_marker, "w") as file:
+                file.write(tag + "\n")
+            sys.exit(f"release {tag} did not start; restored {installed or 'the previous binary'}")
+        with open(marker, "w") as file:
+            file.write(tag + "\n")
+    print(f"installed release {tag} (was {installed or 'none'})")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,50 @@
+name: Release server build
+
+# Publishing a GitHub release builds the Linux server from the release's tag
+# and attaches it to the release. A hosted world polls for the newest release
+# and installs this asset itself (deploy/rs09-update), so this workflow holds
+# no credentials for any server.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and attach the server to
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_INCREMENTAL: '0'
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  linux-server:
+    name: Linux server asset
+    # The binary links this runner's glibc (2.39): the host must be Ubuntu
+    # 24.04, Debian 13 or newer.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup default 1.97.0
+      - name: Build the server
+        run: cargo build --release --locked -p rs09-server
+      - name: Package
+        run: |
+          mkdir -p package/deploy
+          cp target/release/rs09-server package/
+          cp deploy/add-player.py deploy/starter.json deploy/rs09-update deploy/rs09-world.service deploy/rs09-update.service deploy/rs09-update.timer package/deploy/
+          echo "$TAG" > package/RELEASE
+          tar -C package -czf rs09-server-linux-x86_64.tar.gz .
+          sha256sum rs09-server-linux-x86_64.tar.gz > rs09-server-linux-x86_64.tar.gz.sha256
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" rs09-server-linux-x86_64.tar.gz rs09-server-linux-x86_64.tar.gz.sha256 --clobber
