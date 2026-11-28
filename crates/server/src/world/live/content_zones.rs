@@ -38,11 +38,12 @@ use crate::world::{
 pub enum Scenery {
     /// Answers false, with no effect, for every scenery target.
     False,
-    /// Acts (answers true or has an effect) on these scenery ids, by id or
-    /// by `getWrapper().getId()`, under some option; other ids answer
-    /// false. Every option of a listed id is refused here, also the ones
-    /// for which the original falls through.
-    Ids(&'static [i32]),
+    /// Acts (answers true or has an effect) on the first list's scenery
+    /// ids under every option, and on the second list's ids only under the
+    /// options their gate admits (the original's branch tests the option
+    /// name; other options fall through to false). Ids match `getId()` or
+    /// `getWrapper().getId()`; other ids answer false.
+    Ids(&'static [i32], &'static [(i32, Gate)]),
     /// Answers true for every scenery target (DuelArea without a duel
     /// session; this world has no duels).
     Any,
@@ -51,8 +52,9 @@ pub enum Scenery {
     /// MapClueScroll's crate: "Search" (case sensitive) of the zone's own
     /// crate id rewards or says "Nothing interesting happens.".
     MapClue,
-    /// AlchemistZone: these ids, and any target named "Cupboard".
-    Alchemist(&'static [i32]),
+    /// AlchemistZone: these ids (as [`Scenery::Ids`]), and any target named
+    /// "Cupboard".
+    Alchemist(&'static [i32], &'static [(i32, Gate)]),
     /// MiningCampZone: options "Equip" and "Wear" (case sensitive) submit
     /// its jail check pulse whatever the target.
     Options(&'static [&'static str]),
@@ -60,6 +62,25 @@ pub enum Scenery {
     /// target whose name contains "guard" counts a pickpocket.
     Pickpocket,
 }
+
+/// The option names an option-gated branch acts on.
+#[derive(Clone, Copy, Debug)]
+pub enum Gate {
+    /// `option.getName().equals(name)` for one of these (case sensitive).
+    Only(&'static [&'static str]),
+    /// Every option but these (`!equals` for each, case sensitive).
+    Except(&'static [&'static str]),
+}
+impl Gate {
+    fn admits(self, option: &str) -> bool {
+        match self {
+            Gate::Only(names) => names.contains(&option),
+            Gate::Except(names) => !names.contains(&option),
+        }
+    }
+}
+
+const TRAVEL: Gate = Gate::Only(&["Travel"]);
 
 /// The zones the monitors already hold (ZoneBuilder.startup's, answered by
 /// `zones::Monitor`), which therefore are not asked again here.
@@ -78,26 +99,29 @@ pub const RULES: &[(&str, Scenery)] = &[
     ),
     (
         "content.global.skill.agility.brimhaven.BrimhavenArena",
-        Scenery::Ids(&[3610, 3608, 3581]),
+        Scenery::Ids(&[3610, 3608, 3581], &[]),
     ),
     (
         "content.global.skill.slayer.SlayerTowerZone",
-        Scenery::Ids(&[9319, 10527, 10528]),
+        Scenery::Ids(&[9319, 10527, 10528], &[]),
     ),
     (
         "content.global.skill.slayer.dungeon.AncientCavern",
-        Scenery::Ids(&[25216, 25362]),
+        Scenery::Ids(&[25216, 25362], &[]),
     ),
     (
         "content.global.skill.slayer.dungeon.FremennikDungeon",
-        Scenery::Ids(&[9326, 9321]),
+        Scenery::Ids(&[9326, 9321], &[]),
     ),
     (
         "content.minigame.barrows.BarrowsActivityPlugin",
-        Scenery::Ids(&[
-            6702, 6703, 6704, 6705, 6706, 6707, 6708, 6709, 6710, 6711, 6712, 6727, 6724, 6746,
-            6743, 6714, 6733, 6821, 6771, 6773, 6822, 6772, 6823, 6774, 6775,
-        ]),
+        Scenery::Ids(
+            &[
+                6702, 6703, 6704, 6705, 6706, 6707, 6708, 6709, 6710, 6711, 6712, 6727, 6724, 6746,
+                6743, 6714, 6733, 6821, 6771, 6773, 6822, 6772, 6823, 6774, 6775,
+            ],
+            &[],
+        ),
     ),
     (
         "content.minigame.bountyhunter.BountyHunterActivity",
@@ -105,32 +129,41 @@ pub const RULES: &[(&str, Scenery)] = &[
     ),
     (
         "content.minigame.clanwars.ClanWarsChallengeRoom",
-        Scenery::Ids(&[28213]),
+        Scenery::Ids(&[28213], &[]),
     ),
     ("content.minigame.duel.DuelArea", Scenery::Any),
     (
         "content.minigame.duel.DuelArenaActivity",
-        Scenery::Ids(&[3192]),
+        Scenery::Ids(&[3192], &[]),
     ),
     (
         "content.minigame.mta.impl.AlchemistZone",
-        Scenery::Alchemist(&[10734, 6893, 6894, 6895, 6896, 6897, 10782]),
+        Scenery::Alchemist(
+            &[10734, 10782],
+            &[
+                (6893, Gate::Except(&["drop", "take"])),
+                (6894, Gate::Except(&["drop", "take"])),
+                (6895, Gate::Except(&["drop", "take"])),
+                (6896, Gate::Except(&["drop", "take"])),
+                (6897, Gate::Except(&["drop", "take"])),
+            ],
+        ),
     ),
     (
         "content.minigame.mta.impl.EnchantingZone",
-        Scenery::Ids(&[10799, 10800, 10801, 10802, 10803, 10782]),
+        Scenery::Ids(&[10799, 10800, 10801, 10802, 10803, 10782], &[]),
     ),
     (
         "content.minigame.mta.impl.GraveyardZone",
-        Scenery::Ids(&[10735, 10725, 10726, 10727, 10728, 10782]),
+        Scenery::Ids(&[10735, 10725, 10726, 10727, 10728, 10782], &[]),
     ),
     (
         "content.minigame.mta.impl.TelekineticZone",
-        Scenery::Ids(&[10782]),
+        Scenery::Ids(&[10782], &[]),
     ),
     (
         "content.minigame.pestcontrol.PCLanderZone",
-        Scenery::Ids(&[14314, 25629, 25630]),
+        Scenery::Ids(&[14314, 25629, 25630], &[]),
     ),
     (
         "content.minigame.pestcontrol.PestControlActivityPlugin",
@@ -138,14 +171,17 @@ pub const RULES: &[(&str, Scenery)] = &[
     ),
     (
         "content.minigame.puropuro.PuroPuroPlugin",
-        Scenery::Ids(&[25016, 25029, 25019, 25018, 25020, 25021]),
+        Scenery::Ids(&[25016, 25029, 25019, 25018, 25020, 25021], &[]),
     ),
     (
         "content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone",
-        Scenery::Ids(&[
-            26439, 26384, 26303, 26293, 26295, 26297, 26299, 26296, 26300, 26286, 26287, 26288,
-            26289, 26425, 26426, 26427, 26428,
-        ]),
+        Scenery::Ids(
+            &[
+                26439, 26384, 26303, 26293, 26295, 26297, 26299, 26296, 26300, 26286, 26287, 26288,
+                26289, 26425, 26426, 26427, 26428,
+            ],
+            &[],
+        ),
     ),
     (
         "content.region.desert.quest.thetouristrap.MiningCampZone",
@@ -153,35 +189,46 @@ pub const RULES: &[(&str, Scenery)] = &[
     ),
     (
         "content.region.fremennik.neitiznot.handlers.NeitiznotZone",
-        Scenery::Ids(&[21301, 5506]),
+        Scenery::Ids(&[21301], &[(5506, Gate::Only(&["Craft-goods"]))]),
     ),
     (
         "content.region.fremennik.rellekka.handlers.RellekkaZone",
-        Scenery::Ids(&[4306, 4310, 4309, 4304, 4308, 100, 2435, 2436, 2437, 2438]),
+        Scenery::Ids(
+            &[4306, 4310, 4309, 4304, 4308, 100],
+            &[
+                (2435, TRAVEL),
+                (2436, TRAVEL),
+                (2437, TRAVEL),
+                (2438, TRAVEL),
+            ],
+        ),
     ),
     (
         "content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone",
-        Scenery::Ids(&[8966, 10193, 10177, 10230, 10229]),
+        Scenery::Ids(&[8966, 10193, 10177, 10230, 10229], &[]),
     ),
     (
         "content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone",
-        Scenery::Ids(&[2438, 8929, 8930]),
+        Scenery::Ids(&[8929, 8930], &[(2438, TRAVEL)]),
     ),
     (
         "content.region.karamja.tzhaar.handlers.TzhaarFightPitsPlugin",
-        Scenery::Ids(&[9369, 9368]),
+        Scenery::Ids(&[9369, 9368], &[]),
     ),
     (
         "content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin",
-        Scenery::Ids(&[
-            16148, 16146, 16078, 16080, 16048, 16049, 16112, 16114, 16081, 16115, 16149, 16135,
-            16118, 16077, 16047, 16152, 16150, 16082, 16116, 16050, 16123, 16124, 16126, 16127,
-            16065, 16066, 16067, 16068, 16089, 16090, 16092, 16043, 16044, 16045, 16046,
-        ]),
+        Scenery::Ids(
+            &[
+                16148, 16146, 16078, 16080, 16048, 16049, 16112, 16114, 16081, 16115, 16149, 16135,
+                16118, 16077, 16047, 16152, 16150, 16082, 16116, 16050, 16123, 16124, 16126, 16127,
+                16065, 16066, 16067, 16068, 16089, 16090, 16092, 16043, 16044, 16045, 16046,
+            ],
+            &[],
+        ),
     ),
     (
         "content.region.misthalin.lumbridge.handlers.gnomecopter.GnomeCopterActivity",
-        Scenery::Ids(&[30032, 30036]),
+        Scenery::Ids(&[30032, 30036], &[]),
     ),
     (
         "content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1",
@@ -193,7 +240,7 @@ pub const RULES: &[(&str, Scenery)] = &[
     ),
     (
         "content.region.wilderness.handlers.ChaosTunnelZone",
-        Scenery::Ids(&[28779]),
+        Scenery::Ids(&[28779], &[]),
     ),
 ];
 
@@ -257,12 +304,15 @@ pub fn decide(x: i32, y: i32, z: i32, target: &Target, option: &str) -> Decision
                 row.interact, row.name
             ));
         };
-        let listed = |ids: &[i32]| {
-            ids.contains(&target.id) || target.wrapper.is_some_and(|w| ids.contains(&w))
+        let matches = |id: i32| id == target.id || target.wrapper == Some(id);
+        let listed = |ids: &[i32]| ids.iter().any(|&id| matches(id));
+        let gated = |ids: &[(i32, Gate)]| {
+            ids.iter()
+                .any(|&(id, gate)| matches(id) && gate.admits(option))
         };
         let refused = match rule {
             Scenery::False => false,
-            Scenery::Ids(ids) => listed(ids),
+            Scenery::Ids(any, by_option) => listed(any) || gated(by_option),
             Scenery::Any => true,
             Scenery::MapClue => {
                 option == "Search"
@@ -270,7 +320,9 @@ pub fn decide(x: i32, y: i32, z: i32, target: &Target, option: &str) -> Decision
                         .iter()
                         .any(|(zone, crate_id)| *zone == row.name && *crate_id == target.id)
             }
-            Scenery::Alchemist(ids) => listed(ids) || target.name == Some("Cupboard"),
+            Scenery::Alchemist(any, by_option) => {
+                listed(any) || gated(by_option) || target.name == Some("Cupboard")
+            }
             Scenery::Options(names) => names.contains(&option),
             Scenery::Pickpocket => {
                 option.to_lowercase().contains("pickpocket")

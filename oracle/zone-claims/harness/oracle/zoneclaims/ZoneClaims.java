@@ -40,6 +40,10 @@ public final class ZoneClaims {
         List<ZoneBorders> exceptions = b.getExceptions();
         if (exceptions != null) {
             for (ZoneBorders e : exceptions) {
+                // The row format is flat: an exception with its own exceptions could not be told apart from a sibling.
+                if (e.getExceptions() != null && !e.getExceptions().isEmpty()) {
+                    throw new IllegalStateException("nested zone border exception " + e);
+                }
                 s.append(" except ").append(borders(e));
             }
         }

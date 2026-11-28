@@ -491,12 +491,12 @@ equipment registered),
 an equip (true).
 
 Refused by zone (`content_zones.rs`, each named "not ported in the live
-world: <class>.interact for scenery <id> \"<option>\" (zone <name>)"): a
+world: <class>.interact for scenery <id> '<option>' (zone <name>)"): a
 scenery option, on the legacy handler path and on the listener path, by a
 player standing inside a content zone the booted original registers at
 start-up (`fixtures/zone-claims`) whose `interact` override can act on
-that scenery and is not ported: the zone's scenery ids (every option of a
-listed id), every scenery in a duel area, the map clue crates' "Search",
+that scenery and is not ported: the zone's scenery ids (every option, or
+only the option names the original's branch tests), every scenery in a duel area, the map clue crates' "Search",
 AlchemistZone's cupboards, MiningCampZone's "Equip"/"Wear" and the
 Varrock guard zone's pickpocket count; a recorded override without a
 reading is refused whole. PhasmatysZone's bar trapdoor (7434 "open",

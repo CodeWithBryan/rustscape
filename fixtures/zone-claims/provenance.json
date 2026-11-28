@@ -105,7 +105,7 @@
     "oracle/world-trace/artifacts.lock.json": "236c9fbda37fa74ad98a14f90037a306e64a7f45e42b5c8e5b3b59a1f6210748",
     "oracle/world-trace/generate.py": "32bef5533f2c8537124ec072560f06ed870c006d8415ea3b20e7c14bf880c287",
     "oracle/zone-claims/generate.py": "f7377232bead5351bacd841625030047c7a7cb814f08262788b11fdee0cc95b6",
-    "oracle/zone-claims/harness/oracle/zoneclaims/ZoneClaims.java": "aa3caeb1ec241293ac2dfcfbbb1c15e69663a4b051549fe005f8f0efc3a7d48f",
+    "oracle/zone-claims/harness/oracle/zoneclaims/ZoneClaims.java": "680dd91fa20d8c269b408947181ad3bf796cc6f47855cb82542a083b3424745c",
     "reference/server/Server/src/main/core/api/MapArea.kt": "3ff3d9fe8eba32cdaab316b0381a345b5cc012dcdb0bb8e5260bc288def572fe",
     "reference/server/Server/src/main/core/game/interaction/InteractPlugin.java": "4bb74609996f0518f35facfaab454a3d963cfc4028302ce384874fc863dab31f",
     "reference/server/Server/src/main/core/game/interaction/InteractionListeners.kt": "663f7f20d4b30b611d07e31d395767459487ff472d8ed03b068a87339eab4ed1",

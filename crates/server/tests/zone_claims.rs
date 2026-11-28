@@ -147,3 +147,141 @@ fn decisions() {
         Decision::Refused(_)
     ));
 }
+
+/// `at` against the recorded borders: inclusive corners, one tile outside,
+/// a plane mismatch, zeroPlaneCheck and an exception rectangle.
+#[test]
+fn borders() {
+    let has = |x, y, z, class: &str| {
+        zone_claims::at(x, y, z)
+            .iter()
+            .any(|r| r.class.ends_with(class))
+    };
+    let phas = ".PhasmatysZone";
+    // (x, y, z, class, inside): PhasmatysZone is 3583..=3701, 3456..=3552,
+    // plane 0 without zeroPlaneCheck (any plane).
+    let cases: &[(i32, i32, i32, &str, bool)] = &[
+        (3583, 3456, 0, phas, true),
+        (3701, 3552, 0, phas, true),
+        (3583, 3552, 0, phas, true),
+        (3701, 3456, 0, phas, true),
+        (3582, 3456, 0, phas, false),
+        (3583, 3455, 0, phas, false),
+        (3702, 3552, 0, phas, false),
+        (3701, 3553, 0, phas, false),
+        (3600, 3500, 1, phas, true),
+        // AlchemistZone: plane 2 without zeroPlaneCheck.
+        (3350, 9630, 2, ".AlchemistZone", true),
+        (3350, 9630, 0, ".AlchemistZone", false),
+        (3350, 9630, 1, ".AlchemistZone", false),
+        // EnchantingZone: plane 0 with zeroPlaneCheck (only plane 0);
+        // GraveyardZone: plane 1 with zeroPlaneCheck.
+        (3350, 9630, 0, ".EnchantingZone", true),
+        (3350, 9630, 1, ".EnchantingZone", false),
+        (3350, 9630, 1, ".GraveyardZone", true),
+        (3350, 9630, 0, ".GraveyardZone", false),
+        // IcePathZone: 2821..=2940, 3712..=3839 except 2821..=2838,
+        // 3712..=3745.
+        (2838, 3745, 0, ".IcePathZone", false),
+        (2821, 3712, 0, ".IcePathZone", false),
+        (2839, 3745, 0, ".IcePathZone", true),
+        (2838, 3746, 0, ".IcePathZone", true),
+        (2940, 3839, 0, ".IcePathZone", true),
+    ];
+    for &(x, y, z, class, inside) in cases {
+        assert_eq!(has(x, y, z, class), inside, "{class} at {x}, {y}, {z}");
+    }
+}
+
+/// No recorded exception has its own exceptions (the harness refuses
+/// them: the row format is flat).
+#[test]
+fn exceptions_are_flat() {
+    for row in zone_claims::rows() {
+        assert!(row.rect.exceptions.iter().all(|e| e.exceptions.is_empty()));
+    }
+    assert!(
+        zone_claims::rows()
+            .iter()
+            .any(|r| !r.rect.exceptions.is_empty()),
+        "no row has an exception"
+    );
+}
+
+/// `decide` for the rules with ids by wrapper, by option and by name.
+#[test]
+fn rule_cases() {
+    use content_zones::{Decision, Target};
+    use rs09_server::world::live::content_zones;
+    let refused = |d: &Decision| matches!(d, Decision::Refused(_));
+    // (x, y, z, id, wrapper, name, option, refused)
+    type Case = (
+        i32,
+        i32,
+        i32,
+        i32,
+        Option<i32>,
+        &'static str,
+        &'static str,
+        bool,
+    );
+    let cases: &[Case] = &[
+        // Barrows (3520..=3583, 9664..=9727): the puzzle door by its
+        // wrapper id, the chest whatever the option.
+        (3550, 9700, 0, 1, Some(6727), "Door", "Open", true),
+        (3550, 9700, 0, 6727, None, "Door", "Open", true),
+        (3550, 9700, 0, 1, Some(1), "Door", "Open", false),
+        (3550, 9700, 0, 6775, None, "Chest", "Search", true),
+        // A map clue crate: "Search" (case sensitive) of the zone's own
+        // crate only.
+        (2457, 3182, 0, 18506, None, "Crate", "Search", true),
+        (2457, 3182, 0, 18506, None, "Crate", "search", false),
+        (2457, 3182, 0, 18506, None, "Crate", "Open", false),
+        (2457, 3182, 0, 357, None, "Crate", "Search", false),
+        (2658, 3488, 0, 357, None, "Crate", "Search", true),
+        // AlchemistZone: any "Cupboard", its two ids, and 6893..=6897 but
+        // for "drop" and "take".
+        (3350, 9630, 2, 1, None, "Cupboard", "Search", true),
+        (3350, 9630, 2, 1, None, "cupboard", "Search", false),
+        (
+            3350,
+            9630,
+            2,
+            10734,
+            None,
+            "Coin collector",
+            "Deposit",
+            true,
+        ),
+        (3350, 9630, 2, 6893, None, "Leather boots", "take", false),
+        (3350, 9630, 2, 6893, None, "Leather boots", "drop", false),
+        (3350, 9630, 2, 6893, None, "Leather boots", "Take", true),
+        // RellekkaZone: 2435..=2438 only on "Travel"; 100 on anything.
+        (2650, 3680, 0, 2435, None, "Boat", "Travel", true),
+        (2650, 3680, 0, 2435, None, "Boat", "travel", false),
+        (2650, 3680, 0, 2435, None, "Boat", "Talk-to", false),
+        (2650, 3680, 0, 100, None, "Trapdoor", "Open", true),
+        // NeitiznotZone: 5506 only on "Craft-goods"; 21301 on anything.
+        (2340, 3800, 0, 5506, None, "Thakkrad", "Craft-goods", true),
+        (2340, 3800, 0, 5506, None, "Thakkrad", "Talk-to", false),
+        (2340, 3800, 0, 21301, None, "Bank booth", "Use", true),
+        // The Varrock guard zone (3198..=3225, 3445..=3471): a pickpocket of
+        // a "guard" only.
+        (3210, 3450, 0, 1, None, "Guard post", "Pickpocket", true),
+        (3210, 3450, 0, 1, None, "Door", "Pickpocket", false),
+        (3210, 3450, 0, 1, None, "Guard post", "Open", false),
+    ];
+    for &(x, y, z, id, wrapper, name, option, expected) in cases {
+        let target = Target {
+            id,
+            wrapper,
+            name: Some(name),
+        };
+        let d = content_zones::decide(x, y, z, &target, option);
+        assert_eq!(
+            refused(&d),
+            expected,
+            "{id} ({wrapper:?}, {name}) \"{option}\" at {x}, {y}, {z}: {d:?}"
+        );
+    }
+}
