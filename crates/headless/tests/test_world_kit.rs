@@ -117,6 +117,25 @@ fn seeded_character_kills_a_lumbridge_goblin_and_gains_experience() {
             .await
             .unwrap();
         let outcome = kit::run(server.tcp, Some(&saves), &script, true).await;
+        // The retry contract of kit::login: a second login of a character
+        // that is still logged in fails with LoginRejected code 5.
+        let first = kit::login(server.tcp, "kitdouble", "test")
+            .await
+            .expect("the first login");
+        let second =
+            rs09_headless::session::Session::connect(server.tcp, false, "kitdouble", "test")
+                .await
+                .err()
+                .expect("a second login of a logged-in character is refused");
+        assert_eq!(
+            second
+                .get_ref()
+                .and_then(|e| e.downcast_ref::<rs09_headless::session::LoginRejected>()),
+            Some(&rs09_headless::session::LoginRejected { code: 5 }),
+            "{second}"
+        );
+        assert!(kit::already_logged_in(&second));
+        first.close().await.unwrap();
         server.shutdown().await.unwrap();
         outcome
     });

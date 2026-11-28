@@ -404,6 +404,18 @@ fn play_world(root: &Path, args: &[String]) -> Result<()> {
     } else {
         std::env::current_dir()?.join(output)
     };
+    write_world_folder(root, &output, &python, force)?;
+    set_new_player_location(&output, tutorial_start)
+}
+
+/// Write the world folder `output` with tools/play_world.py unless it is
+/// already complete (or `force`). Nothing else in it is changed.
+fn write_world_folder(
+    root: &Path,
+    output: &Path,
+    python: &std::ffi::OsStr,
+    force: bool,
+) -> Result<()> {
     let complete = ["worldprops/default.conf", "data/configs/xteas.json"]
         .iter()
         .all(|file| output.join(file).is_file());
@@ -412,18 +424,29 @@ fn play_world(root: &Path, args: &[String]) -> Result<()> {
             "World folder {} exists; --force rewrites it.",
             output.display()
         );
-    } else {
-        verify_reference(root)?;
-        let status = Command::new(python)
-            .current_dir(root)
-            .arg(root.join("tools/play_world.py"))
-            .arg(&output)
-            .status()?;
-        if !status.success() {
-            return Err(format!("tools/play_world.py failed ({status})").into());
-        }
+        return Ok(());
     }
-    set_new_player_location(&output, tutorial_start)
+    verify_reference(root)?;
+    let status = Command::new(python)
+        .current_dir(root)
+        .arg(root.join("tools/play_world.py"))
+        .arg(output)
+        .status()?;
+    if !status.success() {
+        return Err(format!("tools/play_world.py failed ({status})").into());
+    }
+    Ok(())
+}
+
+/// The play world folder (runs/play/world-data) for a test world to boot
+/// from: written when it is missing, otherwise left exactly as it is. Unlike
+/// `play-world`, it never sets `new_player_location`, so a test run does not
+/// change a person's play folder (a `--tutorial-start` setting included).
+fn ensure_play_world(root: &Path) -> Result<PathBuf> {
+    let python = std::env::var_os("RS09_PYTHON").unwrap_or_else(|| "python".into());
+    let output = root.join("runs/play/world-data");
+    write_world_folder(root, &output, &python, false)?;
+    Ok(output)
 }
 
 /// The shipped configuration's `new_player_location` (Tutorial Island) and

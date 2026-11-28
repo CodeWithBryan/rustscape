@@ -43,10 +43,14 @@ This:
 
 1. refuses a world of that name that is still running;
 2. checks the cache (`assets/cache`, or `--cache DIR`) and the world folder:
-   `--data DIR`, else `runs/play/world-data` written by
-   `cargo xtask play-world` ([play-locally.md](play-locally.md); that needs
-   the `reference/` clones of `cargo xtask bootstrap`). A copy of
-   `runs/world-trace-oracle/template` works as `--data` too;
+   `--data DIR`, else `runs/play/world-data`, the folder of
+   `cargo xtask play-world` ([play-locally.md](play-locally.md)). When that
+   folder is missing it is written the same way (that needs the
+   `reference/` clones of `cargo xtask bootstrap`); when it exists it is
+   only read. Unlike `play-world`, a test world never rewrites its
+   `new_player_location`, so a play folder made with `--tutorial-start` stays
+   as it is. A copy of `runs/world-trace-oracle/template` works as `--data`
+   too;
 3. replaces the folder `runs/test-world/<name>/` only when it is one this
    command made (it holds `world.json`), so every start has empty saves;
 4. builds the release server (`cargo build --release -p rs09-server`;
@@ -315,7 +319,14 @@ unless `RS09_REQUIRE_LIVE=1` is set, which makes a missing input fail the
 test. Set it wherever the inputs should be present, so a skip cannot pass
 as a check.
 
-## Limits
+## Limits and known issues
+
+- **Known issue: one combat stall, unexplained.** One stall was seen (a
+  debug run, 2026-11-27): the goblin took one hit, then neither side hit
+  again for 90 seconds while frames kept arriving. It has not come back in
+  about 75 attacks since, and its cause is unknown; see "Open issue" in the
+  worked example above. A failing run prints its events and final view (and
+  `agent_run --world` the tail of `server.log`) so a recurrence can be read.
 
 - The view has no cache definitions: NPCs and items are named by id, and
   `attack`/`talkTo` are the conventional option slots

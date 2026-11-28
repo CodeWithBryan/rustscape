@@ -104,15 +104,7 @@ fn start(root: &Path, args: &[String]) -> Result<()> {
     }
     let data = match data {
         Some(data) => data,
-        None => {
-            // The world folder of `cargo xtask play-world` (kept when it exists).
-            crate::play_world(root, &["play-world".to_owned()]).map_err(|e| {
-                format!(
-                    "cargo xtask play-world could not write runs/play/world-data ({e}); run cargo xtask bootstrap first, or pass --data WORLD_DIR"
-                )
-            })?;
-            root.join("runs/play/world-data")
-        }
+        None => default_data(root)?,
     };
     if !data.join("worldprops/default.conf").is_file() {
         return Err(format!("{} has no worldprops/default.conf", data.display()).into());
@@ -235,6 +227,18 @@ fn start(root: &Path, args: &[String]) -> Result<()> {
     );
     println!("{}", serde_json::to_string_pretty(&world)?);
     Ok(())
+}
+
+/// The world folder of `cargo xtask play-world` (runs/play/world-data):
+/// written when missing, otherwise read as it is. A test world never changes
+/// it (not even its `new_player_location`).
+fn default_data(root: &Path) -> Result<PathBuf> {
+    crate::ensure_play_world(root).map_err(|e| {
+        format!(
+            "could not write runs/play/world-data ({e}); run cargo xtask bootstrap first, or pass --data WORLD_DIR"
+        )
+        .into()
+    })
 }
 
 fn free_port() -> Result<u16> {
@@ -462,4 +466,38 @@ fn list(root: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A test world's default `--data` must not change a person's play
+    /// folder: here one made with `play-world --tutorial-start`.
+    #[test]
+    fn default_data_leaves_a_tutorial_start_play_folder_alone() {
+        let root =
+            std::env::temp_dir().join(format!("rs09-test-world-data-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let world = root.join("runs/play/world-data");
+        fs::create_dir_all(world.join("worldprops")).unwrap();
+        fs::create_dir_all(world.join("data/configs")).unwrap();
+        let conf = "server_name = \"x\"
+new_player_location = \"3094,3107,0\"
+home_location = \"3222,3218,0\"
+";
+        fs::write(world.join("worldprops/default.conf"), conf).unwrap();
+        fs::write(world.join("data/configs/xteas.json"), "[]").unwrap();
+        let data = default_data(&root).unwrap();
+        assert_eq!(data, world);
+        assert_eq!(
+            fs::read_to_string(world.join("worldprops/default.conf")).unwrap(),
+            conf
+        );
+        assert_eq!(
+            fs::read_to_string(world.join("data/configs/xteas.json")).unwrap(),
+            "[]"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
 }

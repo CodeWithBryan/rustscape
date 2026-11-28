@@ -225,17 +225,20 @@ impl Character {
     }
 }
 
+/// Whether `Session::connect` failed with login code 5 ("already logged
+/// in"), the one refusal [`login`] retries.
+pub fn already_logged_in(e: &io::Error) -> bool {
+    e.get_ref()
+        .and_then(|e| e.downcast_ref::<LoginRejected>())
+        .is_some_and(|r| r.code == 5)
+}
+
 /// Log in, and through the welcome screen when the save has
 /// `tutorial:complete` (the server sends it before the game world).
 pub async fn login(address: SocketAddr, name: &str, password: &str) -> io::Result<Agent> {
     // Code 5 (already logged in): the world has not yet removed this
     // character's previous session; it does a few ticks after a logout.
     let give_up = Instant::now() + Duration::from_secs(15);
-    let already_logged_in = |e: &io::Error| {
-        e.get_ref()
-            .and_then(|e| e.downcast_ref::<LoginRejected>())
-            .is_some_and(|r| r.code == 5)
-    };
     let session = loop {
         let attempt = tokio::time::timeout(
             Duration::from_secs(20),
