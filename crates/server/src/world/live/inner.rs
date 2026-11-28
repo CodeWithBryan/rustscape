@@ -488,6 +488,24 @@ impl interfaces::Context for Inner {
         {
             return result;
         }
+        // LoginInterface's onClose(WELCOME_SCREEN_378):
+        // `player.locks.isLocked("login")`. The welcome screen refuses a
+        // Close until its play button locked "login"; the visual client
+        // sends Close before the button, and a close answered true here
+        // left the button without its interface.
+        let welcome = self
+            .interface_listeners
+            .get_close(id)?
+            .is_some_and(|callback| {
+                use crate::world::global_handlers::registry::Listener;
+                callback
+                    .value::<Listener>()
+                    .is_some_and(|listener| matches!(*listener, Listener::WelcomeClose))
+            });
+        if welcome {
+            let p = self.current()?;
+            return social::Host::is_locked(self, &p, "login").map_err(ui_error_debug);
+        }
         // InterfaceListeners.runClose answers true when no listener is
         // registered for the interface; none is (content).
         self.not_ported

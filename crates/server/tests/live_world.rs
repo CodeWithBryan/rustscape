@@ -1193,6 +1193,10 @@ async fn death_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
     })
     .await;
+    // The visual client sends Close (184) before the button:
+    // LoginInterface's onClose(378) refuses it while "login" is unlocked,
+    // so the screen stays open for the button.
+    one.send(frame(184, &[])).await;
     one.send(button(378, 140)).await;
     one.until(Duration::from_secs(10), "deathone in the game world", |c| {
         !c.updates.is_empty()
