@@ -8,9 +8,9 @@ Scope: the pinned `content/global/handlers/scenery/SpinSpinningWheelPlugin.java`
 `forButtonID`, with `SkillPulse`'s `start`, `pulse` and `stop`. Silver
 stringing, gem cutting and limestone are docs/crafting-tools.md;
 battlestaves, glass and spiky vambraces are docs/crafting-wares.md;
-jewellery casting is docs/crafting-jewellery.md. The rest of the crafting
-package (leather, pottery, weaving, light sources, snelms, snakeskin) is
-not ported.
+jewellery casting is docs/crafting-jewellery.md; leather with a needle is
+docs/crafting-leather.md. The rest of the crafting package (tanning,
+pottery, weaving, light sources, snelms, snakeskin) is not ported.
 
 | original | here |
 |---|---|

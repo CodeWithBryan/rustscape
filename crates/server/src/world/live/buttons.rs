@@ -193,6 +193,13 @@ impl interface_packets::Context for Buttons<'_> {
         {
             return self.live.jewellery_button(&Self::p(p), b).map_err(ui);
         }
+        // LeatherCraftInterface on 154 (super::items::crafting_leather).
+        if plugin
+            .value::<super::items::crafting_leather::LeatherInterface>()
+            .is_some()
+        {
+            return self.live.leather_button(&Self::p(p), b).map_err(ui);
+        }
         // SpinningInterface on 459 (super::items::crafting_stations).
         if plugin
             .value::<super::items::crafting_stations::SpinPlugin>()

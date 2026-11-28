@@ -11,8 +11,9 @@
 //! The interpreter is made the first time a player's is asked for
 //! (`new DialogueInterpreter(player)` in the Player constructor) and dropped
 //! when the player leaves. The dialogue plugin registry (the static
-//! `DialogueInterpreter.PLUGINS`) holds SkillDialoguePlugin alone
-//! (super::items::fletching) and no NPC's plugin: dialogue content other
+//! `DialogueInterpreter.PLUGINS`) holds SkillDialoguePlugin
+//! (super::items::fletching) and LeatherCraftDialogue
+//! (super::items::crafting_leather) and no NPC's plugin: dialogue content other
 //! than the banker conversation and the DSLs is not ported, so `open(key)`
 //! of an NPC answers false as the original does with nothing registered for
 //! that key.
@@ -36,7 +37,8 @@ use std::{collections::HashMap, sync::Arc};
 /// The dialogue state of the live world.
 #[derive(Default)]
 pub struct TalkWorld {
-    /// `DialogueInterpreter.PLUGINS` (SkillDialoguePlugin alone).
+    /// `DialogueInterpreter.PLUGINS` (SkillDialoguePlugin and
+    /// LeatherCraftDialogue).
     pub registry: d::Registry<Live>,
     /// Each player's interpreter, by node.
     pub interpreters: HashMap<usize, Interpreter<Live>>,
@@ -754,6 +756,9 @@ pub enum Script {
     Glass(super::items::crafting_wares::GlassScript),
     /// JewelleryInterface's amount handler (`crafting_jewellery::input`).
     Jewellery(super::items::crafting_jewellery::JewelleryScript),
+    /// LeatherCraftInterface's and LeatherCraftDialogue's amount handlers
+    /// (`crafting_leather::input`).
+    Leather(super::items::crafting_leather::LeatherScript),
     /// SpinningInterface's amount handler (`crafting_stations::spin_input`).
     Spin(super::items::crafting_stations::SpinScript),
     /// SilverCraftingListener's amount handler
@@ -934,6 +939,14 @@ impl input::Context for Prompt<'_> {
                     Response::Text(text) => Input::Text(String::from_utf16_lossy(text)),
                 };
                 self.live.jewellery_amount(&script, &value).map_err(ierror)
+            }
+            Script::Leather(script) => {
+                use crate::world::crafting_leather::Input;
+                let value = match &value {
+                    Response::Int(n) => Input::Int(*n),
+                    Response::Text(text) => Input::Text(String::from_utf16_lossy(text)),
+                };
+                self.live.leather_amount(&script, &value).map_err(ierror)
             }
             Script::Spin(script) => {
                 let value = station_input(&value);
@@ -1191,6 +1204,32 @@ impl Live {
             InputType::Amount,
             utf16(prompt),
             Script::Glass(script),
+        );
+        self.inner.drain(p);
+        result
+    }
+    /// `sendInputDialogue(player, true or InputType.AMOUNT, prompt,
+    /// handler)` of LeatherCraftInterface's and LeatherCraftDialogue's
+    /// Make-X.
+    pub fn leather_prompt(
+        &mut self,
+        p: &P,
+        numeric: bool,
+        prompt: &str,
+        script: super::items::crafting_leather::LeatherScript,
+    ) -> input::Result<()> {
+        let owner = p.0.clone();
+        let kind = if numeric {
+            InputType::Numeric
+        } else {
+            InputType::Amount
+        };
+        let result = input::send(
+            &mut Prompt { live: self },
+            &owner,
+            kind,
+            utf16(prompt),
+            Script::Leather(script),
         );
         self.inner.drain(p);
         result

@@ -151,7 +151,7 @@ modes of `rs09-server` are unchanged.
 | projectiles | `Projectile` (create, ranged, magic, copy), `Projectile.send`, `ProjectileUpdateFlag` | `combat/projectiles.rs`: the projectile fields (source centre, victim, end location, heights, delay, speed, angle, distance) kept per foreign chunk flag (`chunk_sync::Flag::Foreign`) on the source location's chunk; written by `RegionChunk.update` as opcode 16 inside the chunk update (230) with the target index and end location read at write time; dropped by `ChunkUpdateTracker.resetAll`. Ranged swings (`AmmunitionCopy`, the dark bow's `create`, NPC `ranged`), Retribution (location-based) and the specials send through it |
 | ammunition, poison | `RangeSwingHandler.useAmmo`, `applyPoison` from a swing | `equipment.replace(item, slot)` over the canonical equipment (`Container.replace` with its listeners); `applyPoison` is `timers::content::apply_poison` over the victim's timer manager (a player; an NPC victim refuses: NPC timers) |
 | special attacks | the 34 special handler classes' `newInstance` (`CombatSwingHandler.register`), `Player.getSwingHandler`, the subclass members, `CombatTabInterface`'s special bar and `handleInstantSpec` | `combat/specials.rs`: one handler instance per `Special` in the swing handler table (`HandlerSlot.special`), `register_all` at boot over the melee and range singletons; `combat_pulse::Host::overrides` answers `special_attacks::overrides`, `swing_handler` answers `player_swing_handler`; `special_attacks::Host` over the live world (settings recorded and made after the call, spawned timers through the timer registry, the specials' pulses on `GameWorld.Pulser` dispatched by identity, their projectiles); the global handlers' `special_handler`, `special_instant`, `combat_victim` and `special_swing` |
-| dialogue | `DialogueInterpreter` (one per player), `DialoguePlugin`/`DialogueFile`, DialogueLabeller/DialogueBuilder, the ContinueOption branch | `talk.rs`: `world::dialogue` and `world::dialogue_dsl` with the live world as `dialogue::Host`, `dialogue_dsl::Host` and `banker::BankHost` (interface packets through the player's packet counter, the chatbox through the native InterfaceManager, attributes, NPC id, `setDialoguePlayer`, the NPC's walking queue reset and pulse clear, definitions); an interpreter made the first time a player's is asked for; `interface_packets::continue_option` over it (`buttons.rs`); `DialogueInterpreter.close()` from IfAction, the walk request (right after the request returns) and the trade; `DialogueClosed` hooks run from the close event; `Component.setUnclosable`'s close event. The plugin registry holds no content plugin |
+| dialogue | `DialogueInterpreter` (one per player), `DialoguePlugin`/`DialogueFile`, DialogueLabeller/DialogueBuilder, the ContinueOption branch | `talk.rs`: `world::dialogue` and `world::dialogue_dsl` with the live world as `dialogue::Host`, `dialogue_dsl::Host` and `banker::BankHost` (interface packets through the player's packet counter, the chatbox through the native InterfaceManager, attributes, NPC id, `setDialoguePlayer`, the NPC's walking queue reset and pulse clear, definitions); an interpreter made the first time a player's is asked for; `interface_packets::continue_option` over it (`buttons.rs`); `DialogueInterpreter.close()` from IfAction, the walk request (right after the request returns) and the trade; `DialogueClosed` hooks run from the close event; `Component.setUnclosable`'s close event. The plugin registry holds SkillDialoguePlugin (`items/fletching.rs`) and LeatherCraftDialogue (`items/crafting_leather.rs`) and no NPC's plugin |
 | NPC talk, bankers | `NPCTalkListener`, `BankerNPC` (listeners, destination override, `init`'s booth search, companion), `BankerDialogueLabellerFile` | `talk.rs`, `subclasses.rs`: the listeners of `npc_classes::listeners` registered in the native InteractionListeners at boot (BankerNPC, then NPCTalkListener, as scanned), dispatched by `run_interaction` with the NPC class host; `banker_conversation` is `dialogue_dsl::banker::talk_to`; `RandomEvents.randomIDs` and `HolidayRandomEvents.holidayRandomIDs` are the pinned lists; a start-up banker becomes a `BankerNPC` the first time it is interacted with (class, direction, `isWalks = false`, `facing_booth` from `findAdjacentBankBoothLocation` over the scene) |
 | the walk to an NPC or player for a listener | `InteractionListeners.run`'s `MovementPulse(player, node, flag, destOverride)` and its arrival | `talk.rs`, `round.rs`: `player_walk::World::listener_motion` (the `Destination` constructor of `world::movement`) with an approach whose option handle identifies the arrival; the arrival (`interaction_listeners::arrival`: zone, face, the handler) runs with the whole world right after the walking call; a destination override is evaluated when the pulse is made |
 | input prompts | `RunScript.processInput`, the InputPromptResponse branch, `sendInputDialogue`, `BankUtils.transferX` | `talk.rs`: `world::input_prompt` with `Prompt` as its context; the `runscript` attribute holds the transfer object or a mark for a callback the world keeps (a DSL's, a shop's or a trade's amount script) |
@@ -1072,9 +1072,10 @@ reach with `dev = false`.
   other than CowMilkingPlugin's BucketHandler, FurnaceOptionPlugin's
   SmeltUseWithHandler, SmithingPlugin, GrindItemPlugin, HerbTarPlugin,
   AmuletStringingPlugin, ChiselLimestonePlugin, GemCutPlugin,
-  SpikyVambraces (docs/crafting-wares.md) and JewelleryCraftPlugin
-  (docs/crafting-jewellery.md)
-  (the ten handlers in `UseWithHandler.HANDLERS` here; smelting and
+  SpikyVambraces (docs/crafting-wares.md), JewelleryCraftPlugin
+  (docs/crafting-jewellery.md) and LeatherCraftPlugin
+  (docs/crafting-leather.md)
+  (the eleven handlers in `UseWithHandler.HANDLERS` here; smelting and
   smithing are ported without a JVM corpus, docs/smelting.md and
   docs/smithing.md; the two herblore plugins are docs/herblore-tools.md
   and the three crafting plugins docs/crafting-tools.md),
@@ -1218,7 +1219,16 @@ reach with `dev = false`.
   JewelleryInterface as the component plugin of 446 with its amount
   prompt, and JewelleryPulse; the Slayer ring is refused, except
   through its Make-X, which the original does not guard, because slayer
-  is not ported. The rest of the crafting package is not ported.
+  is not ported.
+  Leather crafting with a needle is installed
+  (`items/crafting_leather.rs` over `world/crafting_leather.rs`,
+  docs/crafting-leather.md; the library is replayed against the JVM corpus
+  `fixtures/crafting-leather`, the live binding is not):
+  LeatherCraftPlugin in `UseWithHandler.HANDLERS` under the needle,
+  LeatherCraftInterface as the component plugin of 154,
+  LeatherCraftDialogue in `DialogueInterpreter.PLUGINS` under 48923, their
+  amount prompts and the three pulses. Tanning and the rest of the
+  crafting package are not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a

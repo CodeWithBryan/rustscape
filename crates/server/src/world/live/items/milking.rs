@@ -116,6 +116,10 @@ impl Live {
             super::crafting_jewellery::JEWELLERY_HANDLER => {
                 Some(self.jewellery_handle(player).map_err(bind))
             }
+            // LeatherCraftPlugin.handle.
+            super::crafting_leather::LEATHER_HANDLER => {
+                Some(self.leather_handle(player, event).map_err(bind))
+            }
             // SpikyVambraces.handle.
             super::crafting_wares::VAMBRACES_HANDLER => {
                 Some(self.crafting_ware_handle(player, event).map_err(bind))
@@ -179,6 +183,10 @@ impl Live {
             }
             // JewelleryPulse: SkillPulse.stop().
             if let Some(result) = self.crafting_jewellery_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // The leather pulses: SkillPulse.stop().
+            if let Some(result) = self.crafting_leather_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // SpinningPulse: SkillPulse.stop(); SilverCraftingPulse: no

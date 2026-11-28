@@ -220,6 +220,9 @@ fn main() -> Result<()> {
         Some("crafting-jewellery-oracle") => {
             profile_oracle::generate(root, &args, "crafting-jewellery")?
         }
+        Some("crafting-leather-oracle") => {
+            profile_oracle::generate(root, &args, "crafting-leather")?
+        }
         Some("crafting-stations-oracle") => {
             profile_oracle::generate(root, &args, "crafting-stations")?
         }
