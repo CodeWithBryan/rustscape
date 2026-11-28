@@ -1154,8 +1154,9 @@ stand-ins); this test checks the production binding end to end.
   live binding is not): JewelleryCraftPlugin in
   `UseWithHandler.HANDLERS` under the thirteen furnaces,
   JewelleryInterface as the component plugin of 446 with its amount
-  prompt, and JewelleryPulse; the Slayer ring is always refused because
-  slayer is not ported. The rest of the crafting package is not ported.
+  prompt, and JewelleryPulse; the Slayer ring is refused, except
+  through its Make-X, which the original does not guard, because slayer
+  is not ported. The rest of the crafting package is not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a

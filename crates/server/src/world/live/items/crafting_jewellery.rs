@@ -10,7 +10,8 @@
 //! definitions' names, messages, the interface manager, the interface
 //! config and item model frames, the experience, the animator and the
 //! synth sound. Not joined: the Slayer ring's unlock (slayer is not
-//! ported: the flag answers false by name, so the ring is always refused).
+//! ported: the flag answers false by name, so the ring is refused except
+//! through Make-X, whose handler does not read the flag in the original).
 use super::{
     super::host::Live,
     Ctx, Node, P,

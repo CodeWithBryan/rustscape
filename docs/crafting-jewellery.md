@@ -100,10 +100,16 @@ corpus.
   pulse finishes and when the manager stops it.
 - "Make X" is the input prompt with `InputType.NUMERIC`; an answer in text
   is the ClassCastException, reported as the handler's failure.
+- Furnace 21303 has no smelting handler before this one, so this handler
+  is the one its walk is made for (the two-argument MovementPulse; the
+  plugin has no `getDestination`).
 - The item names are the item definitions' of the loaded cache, the
   inventory is the canonical one and the level is the dynamic level.
 - `SlayerFlags.isRingUnlocked()` answers false by name: slayer is not
-  ported, so the Slayer ring is always refused here.
+  ported, so the Slayer ring is refused for one, five and all. Its "Make
+  X" still casts it, as it does in the original for a player who has not
+  unlocked it: the prompt opens before the flag is read and its handler
+  does not read it.
 - `Inventory.remove(Item...)` is one removal per item in the row's order
   with every item tried; the container is refreshed after each here and
   once after all in the original.
