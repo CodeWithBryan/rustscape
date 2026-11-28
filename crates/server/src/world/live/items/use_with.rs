@@ -157,6 +157,9 @@ impl use_with::Context for Ctx<'_> {
                 super::milking::BUCKET_HANDLER,
                 super::smelting::SMELT_HANDLER,
                 super::smithing::SMITH_HANDLER,
+                // JewelleryCraftPlugin has no `getDestination` either; it is
+                // the first handler of furnace 21303.
+                super::crafting_jewellery::JEWELLERY_HANDLER,
             ]
             .contains(&handler.read().handler)
         {
