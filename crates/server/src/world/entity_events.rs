@@ -239,7 +239,11 @@ pub trait Host {
 }
 
 /// `Entity.dispatch(Event)`.
-pub fn dispatch<H: Host>(host: &mut H, entity: &H::Entity, event: &H::Event) -> Result<(), H::Error> {
+pub fn dispatch<H: Host>(
+    host: &mut H,
+    entity: &H::Entity,
+    event: &H::Event,
+) -> Result<(), H::Error> {
     let key = host.key(event);
     let Some(copy) = host.hooks(entity)?.copy(&key) else {
         return Ok(());
@@ -251,7 +255,12 @@ pub fn dispatch<H: Host>(host: &mut H, entity: &H::Entity, event: &H::Event) -> 
 }
 
 /// `Entity.hook(Class<?>, EventHook)`.
-pub fn hook<H: Host>(host: &mut H, entity: &H::Entity, class: H::Key, hook: H::Hook) -> Result<(), H::Error> {
+pub fn hook<H: Host>(
+    host: &mut H,
+    entity: &H::Entity,
+    class: H::Key,
+    hook: H::Hook,
+) -> Result<(), H::Error> {
     host.hooks(entity)?.hook(class, hook);
     Ok(())
 }

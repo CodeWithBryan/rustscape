@@ -182,12 +182,15 @@ impl Host for Crafter<'_> {
             .queue_native(&self.p, updates::synth_sound(id, 1, 0));
         Ok(())
     }
-    fn resource_produced(&mut self, _id: i32, _amount: i32) -> Result<()> {
+    fn resource_produced(&mut self, id: i32, amount: i32) -> Result<()> {
+        // player.dispatch(ResourceProducedEvent(id, amount, ...)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("ResourceProducedEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &p,
+                super::super::events::LiveEvent::ResourceProduced { item: id, amount },
+            )
+            .map_err(fail)
     }
     fn open_interface(&mut self, id: i32) -> Result<()> {
         crate::world::player_death::Host::open_interface(self.live, &self.p.0, id).map_err(fail)

@@ -254,13 +254,16 @@ impl smelting::Host for Smelt<'_> {
             &mut self.0.0.inner.generators,
         ))
     }
-    fn resource_produced(&mut self, _: &Node, _: i32, _: i32) -> Result<()> {
+    fn resource_produced(&mut self, player: &Node, item: i32, amount: i32) -> Result<()> {
+        // player.dispatch(ResourceProducedEvent(item, amount, ...)).
+        let p = self.player(player)?;
         self.0
             .0
-            .inner
-            .not_ported
-            .skip("ResourceProducedEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &p.0,
+                super::super::events::LiveEvent::ResourceProduced { item, amount },
+            )
+            .map_err(bind)
     }
     fn hands(&mut self, player: &Node) -> Result<Option<i32>> {
         // equipment.get(EquipmentContainer.SLOT_HANDS).

@@ -177,6 +177,8 @@ pub struct Inner {
     /// The timer registry, the entities' event hooks and the calls of
     /// timers registered by a parse ([`super::timers`]).
     pub timers: super::timers::TimerWorld,
+    /// `Entity.hooks` of every entity ([`super::events`]).
+    pub entity_hooks: super::events::EntityHooks,
     /// Combat, deaths, NPC masks and prayer ([`super::combat`]).
     pub combat: super::combat::CombatWorld,
     /// The live InterfaceListeners registry (the world's `listeners`, shared),
@@ -521,12 +523,15 @@ impl interfaces::Context for Inner {
             .default_answer("InterfaceListeners.runClose (no content listener: true)");
         Ok(true)
     }
-    fn dispatch_close(&mut self, _: Option<interfaces::Handle>) -> interfaces::Result<()> {
-        // player.dispatch(InterfaceCloseEvent(component)): entity event
-        // hooks are not ported.
-        self.not_ported
-            .skip("InterfaceCloseEvent dispatch (entity event hooks not ported)");
-        Ok(())
+    fn dispatch_close(&mut self, c: Option<interfaces::Handle>) -> interfaces::Result<()> {
+        // player.dispatch(InterfaceCloseEvent(component)).
+        let p = self.current()?;
+        let component = c.map(|c| c.read().id);
+        self.entity_event(
+            p.node(),
+            super::events::LiveEvent::InterfaceClose { component },
+        )
+        .map_err(interfaces::Error::Binding)
     }
     fn plugin_open(
         &mut self,
@@ -593,12 +598,15 @@ impl interfaces::Context for Inner {
         }
         interfaces::component_open(self, m, c)
     }
-    fn dispatch_open(&mut self, _: interfaces::Handle) -> interfaces::Result<()> {
-        // player.dispatch(InterfaceOpenEvent(component)): entity event hooks
-        // are not ported.
-        self.not_ported
-            .skip("InterfaceOpenEvent dispatch (entity event hooks not ported)");
-        Ok(())
+    fn dispatch_open(&mut self, c: interfaces::Handle) -> interfaces::Result<()> {
+        // player.dispatch(InterfaceOpenEvent(component)).
+        let p = self.current()?;
+        let component = c.read().id;
+        self.entity_event(
+            p.node(),
+            super::events::LiveEvent::InterfaceOpen { component },
+        )
+        .map_err(interfaces::Error::Binding)
     }
     fn set_varp(&mut self, id: i32, value: i32) -> interfaces::Result<()> {
         let p = self.current()?;
@@ -1131,11 +1139,15 @@ impl skills::Context for SkillsContext<'_> {
                     .skip("XPGainPlugins.run (content experience plugins)");
                 Ok(())
             }
-            Effect::XpEvent { .. } => {
+            Effect::XpEvent { skill, amount } => {
+                // entity.dispatch(XPGainEvent(slot, experienceAdd)).
+                let node = self.p.node();
                 self.inner
-                    .not_ported
-                    .skip("XPGainEvent dispatch (entity event hooks not ported)");
-                Ok(())
+                    .entity_event(node, super::events::LiveEvent::XpGain { skill, amount })
+                    .map_err(|e| {
+                        self.inner.log_line(e);
+                        skills::Error::Binding
+                    })
             }
             Effect::XpLog(_) => {
                 self.inner
@@ -1207,13 +1219,23 @@ impl skills::Context for SkillsContext<'_> {
                     .map_err(|_| skills::Error::Binding)?;
                 Ok(())
             }
-            Effect::DynamicLevel { .. } => {
-                // entity.dispatch(DynamicSkillLevelChangeEvent): entity event
-                // hooks are not ported.
-                self.inner
-                    .not_ported
-                    .skip("DynamicSkillLevelChangeEvent dispatch (entity event hooks not ported)");
-                Ok(())
+            Effect::DynamicLevel {
+                skill,
+                previous,
+                level,
+            } => {
+                // entity.dispatch(DynamicSkillLevelChangeEvent(slot,
+                // previousLevel, level)).
+                let node = self.p.node();
+                let event = super::events::LiveEvent::DynamicSkillLevelChange {
+                    skill,
+                    old: previous,
+                    new: level,
+                };
+                self.inner.entity_event(node, event).map_err(|e| {
+                    self.inner.log_line(e);
+                    skills::Error::Binding
+                })
             }
             other => {
                 self.inner.log_line(format!(
@@ -1842,9 +1864,10 @@ impl Remaining for Rest {
         unreachable!("answered by the canonical player")
     }
     fn attribute_set(&mut self, _: &str, _: &AttributeValue) -> save::Result<()> {
-        // AttributeSetEvent: Entity event hooks are not ported.
+        // AttributeSetEvent: the parse runs without the world, so it cannot
+        // reach the player's hook map (super::events).
         self.skipped
-            .push("AttributeSetEvent dispatch (entity event hooks not ported)");
+            .push("AttributeSetEvent dispatch while a save is parsed (the parse holds no world)");
         Ok(())
     }
     fn content_hooks(&mut self) -> usize {

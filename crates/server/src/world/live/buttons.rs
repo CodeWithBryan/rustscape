@@ -157,12 +157,17 @@ impl interface_packets::Context for Buttons<'_> {
     fn id(&mut self, c: &Handle) -> interfaces::Result<i32> {
         Ok(c.read().id)
     }
-    fn button_event(&mut self, _: &NodeHandle, _: i32, _: i32) -> interfaces::Result<()> {
+    fn button_event(&mut self, p: &NodeHandle, id: i32, child: i32) -> interfaces::Result<()> {
+        // player.dispatch(ButtonClickEvent(c.id, pkt.child)).
         self.live
-            .inner
-            .not_ported
-            .skip("ButtonClickEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                p,
+                super::events::LiveEvent::ButtonClick {
+                    iface: id,
+                    button: child,
+                },
+            )
+            .map_err(|e| interfaces::Error::Binding(e.to_string()))
     }
     fn run_listener(&mut self, p: &NodeHandle, c: &Handle, b: Button) -> interfaces::Result<bool> {
         let registry = self.live.listeners.clone();

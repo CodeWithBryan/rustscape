@@ -103,21 +103,18 @@ impl World {
         let named = |v: &Value| Named(v.as_str().unwrap().to_string());
         match op[0].as_str().unwrap() {
             "hook" => {
-                self.events
-                    .push(json!(["hook", op[1], op[2], op[3]]));
+                self.events.push(json!(["hook", op[1], op[2], op[3]]));
                 ev::hook(self, &entity(), key(op[2].as_str().unwrap()), named(&op[3]))
             }
             "hookApi" => {
-                self.events
-                    .push(json!(["hookApi", op[1], op[2], op[3]]));
+                self.events.push(json!(["hookApi", op[1], op[2], op[3]]));
                 let class = api(op[2].as_str().unwrap());
                 self.events.push(json!(["class", class]));
                 ev::hook(self, &entity(), key(class), named(&op[3]))
             }
             "hookEvent" => {
                 let e = self.event(&op[2]);
-                self.events
-                    .push(json!(["hookEvent", op[1], e.id, op[3]]));
+                self.events.push(json!(["hookEvent", op[1], e.id, op[3]]));
                 ev::hook_event(self, &entity(), &e, named(&op[3]))
             }
             "unhook" => {
@@ -126,8 +123,7 @@ impl World {
             }
             "dispatch" => {
                 let e = self.event(&op[2]);
-                self.events
-                    .push(json!(["dispatch", op[1], e.id, e.class]));
+                self.events.push(json!(["dispatch", op[1], e.id, e.class]));
                 ev::dispatch(self, &entity(), &e)?;
                 self.events.push(json!(["dispatched", op[1], e.id]));
                 Ok(())
@@ -252,5 +248,10 @@ fn replays_every_case() {
         }
     }
     assert_eq!(cases, 520);
-    assert!(failures.is_empty(), "{} of {cases} differ: {:?}", failures.len(), &failures[..failures.len().min(10)]);
+    assert!(
+        failures.is_empty(),
+        "{} of {cases} differ: {:?}",
+        failures.len(),
+        &failures[..failures.len().min(10)]
+    );
 }

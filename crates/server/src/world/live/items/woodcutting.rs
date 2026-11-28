@@ -322,11 +322,15 @@ impl Context for Gather<'_> {
                 Ok(Arg::Null)
             }
             S::PlayerDispatch => {
-                self.live
-                    .inner
-                    .not_ported
-                    .skip("ResourceProducedEvent dispatch (entity event hooks not ported)");
-                Ok(Arg::Null)
+                // player.dispatch(ResourceProducedEvent(id, amount, node, original)).
+                let event = super::super::events::LiveEvent::ResourceProduced {
+                    item: int(args.first())?,
+                    amount: int(args.get(1))?,
+                };
+                match self.live.entity_event(&p.0, event) {
+                    Ok(()) => Ok(Arg::Null),
+                    Err(e) => self.fail(e),
+                }
             }
             S::PlayerGetAttribute => {
                 let attributes = self.live.inner.canonical(&p).player.attributes();

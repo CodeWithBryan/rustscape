@@ -17,7 +17,11 @@
 //! than the banker conversation and the DSLs is not ported, so `open(key)`
 //! of an NPC answers false as the original does with nothing registered for
 //! that key.
-use super::{P, host::Live};
+use super::{
+    P,
+    events::{EventError, LiveEvent, LiveHook},
+    host::Live,
+};
 use crate::{
     definitions::item::{Handle as Definition, Shared},
     inventory::item::{Handle as ItemHandle, Item},
@@ -42,8 +46,6 @@ pub struct TalkWorld {
     pub registry: d::Registry<Live>,
     /// Each player's interpreter, by node.
     pub interpreters: HashMap<usize, Interpreter<Live>>,
-    /// The `DialogueClosed` event hooks of each player (`Entity.hook`).
-    pub close_hooks: HashMap<usize, Vec<CloseHook<Live>>>,
     /// The `runscript` callbacks the DSLs store, by player node (the
     /// attribute holds a [`ScriptMark`] for them).
     pub scripts: HashMap<usize, Script>,
@@ -200,34 +202,25 @@ impl d::Host for Live {
     }
     fn dispatch_event(&mut self, player: &NodeHandle, event: d::Event<Self>) -> d::Result<()> {
         match event {
-            d::Event::Close(_) => {
-                // Entity.dispatch(DialogueCloseEvent): the hooks of a copy of
-                // the player's list (DialogueLabeller.afterClose's).
-                let hooks = self
-                    .round
-                    .talk
-                    .close_hooks
-                    .get(&player.node)
-                    .cloned()
-                    .unwrap_or_default();
-                for hook in hooks {
-                    hook.process(self, player)?;
-                }
-                Ok(())
-            }
-            d::Event::Open(_) => {
-                self.inner
-                    .not_ported
-                    .skip("DialogueOpenEvent dispatch (no hook other than the DSLs' close hook)");
-                Ok(())
-            }
-            d::Event::OptionSelection { .. } => {
-                self.inner.not_ported.skip(
-                    "DialogueOptionSelectionEvent dispatch (no hook other than the DSLs' close hook)",
-                );
-                Ok(())
-            }
+            // player.dispatch(...): the player's hooks (super::events).
+            d::Event::Close(_) => self.entity_event(player, LiveEvent::DialogueClose),
+            d::Event::Open(_) => self.entity_event(player, LiveEvent::DialogueOpen),
+            d::Event::OptionSelection {
+                current_stage,
+                option_id,
+                ..
+            } => self.entity_event(
+                player,
+                LiveEvent::DialogueOptionSelection {
+                    stage: current_stage,
+                    option: option_id,
+                },
+            ),
         }
+        .map_err(|e| match e {
+            EventError::Dialogue(e) => e,
+            EventError::Message(s) => d::Error::Binding(s),
+        })
     }
     fn send_string(
         &mut self,
@@ -537,20 +530,17 @@ impl dsl::Host for Live {
         hook: CloseHook<Self>,
     ) -> d::Result<()> {
         self.talk_player(player)?;
-        self.round
-            .talk
-            .close_hooks
-            .entry(player.node)
-            .or_default()
-            .push(hook);
+        // player.hook(Event.DialogueClosed, hook): the player's one hook map.
+        self.inner.hook_entity(
+            player.node,
+            crate::world::entity_events::EventClass::DialogueClose,
+            LiveHook::DialogueClose(hook),
+        );
         Ok(())
     }
     fn unhook(&mut self, player: &NodeHandle, hook: &CloseHook<Self>) -> d::Result<()> {
-        if let Some(hooks) = self.round.talk.close_hooks.get_mut(&player.node)
-            && let Some(at) = hooks.iter().position(|h| h.same(hook))
-        {
-            hooks.remove(at);
-        }
+        self.inner
+            .unhook_entity(player.node, &LiveHook::DialogueClose(hook.clone()));
         Ok(())
     }
     fn quest_stage(&mut self, player: &NodeHandle, quest: &str) -> d::Result<i32> {

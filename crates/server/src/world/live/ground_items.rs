@@ -115,6 +115,8 @@ pub struct World<'a> {
     pub animations: &'a mut prepared_animation::World<CacheSource>,
     pub not_ported: &'a mut NotPorted,
     pub log: &'a mut Vec<String>,
+    /// `Entity.hooks` of every entity ([`super::events`]).
+    pub entity_hooks: &'a mut super::events::EntityHooks,
 }
 
 fn binding(e: impl std::fmt::Debug) -> Error {
@@ -158,6 +160,7 @@ impl World<'_> {
                 frames,
                 players,
                 not_ported,
+                entity_hooks,
                 ..
             } = &mut live.inner;
             let super::walk::Walk {
@@ -177,6 +180,7 @@ impl World<'_> {
                 animations,
                 not_ported,
                 log: &mut lines,
+                entity_hooks,
             };
             f(&mut world)
         };
@@ -213,6 +217,7 @@ impl World<'_> {
             animations,
             not_ported: &mut *host.not_ported,
             log: &mut *host.log,
+            entity_hooks: &mut *host.entity_hooks,
         };
         f(&mut world)
     }
@@ -536,10 +541,14 @@ impl pickup::Context for World<'_> {
         self.send(p.node, updates::synth_sound(id, 1, 0));
         Ok(())
     }
-    fn dispatch(&mut self, _: &NodeHandle, _: i32) -> Result<()> {
-        self.not_ported
-            .skip("PickUpEvent dispatch (entity event hooks not ported)");
-        Ok(())
+    fn dispatch(&mut self, p: &NodeHandle, item: i32) -> Result<()> {
+        // player.dispatch(PickUpEvent(item.id)).
+        super::events::dispatch_hooks(
+            self.entity_hooks,
+            p.node,
+            super::events::LiveEvent::PickUp { item },
+        )
+        .map_err(binding)
     }
     fn pickup_attribute(&mut self, p: &NodeHandle) -> Result<bool> {
         Ok(self.player(p)?.attributes().contains_key("pickup"))
@@ -932,13 +941,20 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
     fn dispatch(
         &mut self,
         _: &mut State,
+        player: Option<Node>,
         _: Option<Node>,
-        _: Option<Node>,
-        _: &str,
+        option: &str,
     ) -> legacy::Result<()> {
-        self.not_ported
-            .skip("InteractionEvent dispatch (entity event hooks not ported)");
-        Ok(())
+        // player.dispatch(InteractionEvent(node, option.getName().toLowerCase())).
+        let player = player.ok_or(legacy::Error::Null)?;
+        super::events::dispatch_hooks(
+            self.entity_hooks,
+            player,
+            super::events::LiveEvent::Interaction {
+                option: option.to_string(),
+            },
+        )
+        .map_err(lerror)
     }
     fn exception(&mut self, _: &mut State, e: &legacy::Error) -> legacy::Result<()> {
         self.log.push(format!("interaction exception: {e:?}"));

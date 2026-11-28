@@ -511,18 +511,21 @@ impl dark_zone::Host for Live {
     fn option_name(&mut self, _: &()) -> Result<Option<String>> {
         refused("interaction options in DarkZone.interact")
     }
-    fn hook_used_with(&mut self, _: &NodeHandle, _: &Zone<Self>) -> Result<()> {
-        // Entity.hook(Event.UsedWith, zone): entity event hooks are not
-        // ported; the hook would only run on a use-with event (a light).
-        self.inner
-            .not_ported
-            .skip("Entity.hook(UsedWith) of DarkZone (entity event hooks not ported)");
+    fn hook_used_with(&mut self, entity: &NodeHandle, zone: &Zone<Self>) -> Result<()> {
+        // e.hook(Event.getUsedWith(), this): the entity's one hook map
+        // (super::events); a UseWithEvent then runs process_use_with.
+        self.inner.hook_entity(
+            entity.node,
+            crate::world::entity_events::EventClass::UseWith,
+            super::events::LiveHook::DarkZone(zone.clone()),
+        );
         Ok(())
     }
-    fn unhook(&mut self, _: &NodeHandle, _: &Zone<Self>) -> Result<()> {
-        self.inner
-            .not_ported
-            .skip("Entity.unhook of DarkZone (entity event hooks not ported)");
+    fn unhook(&mut self, entity: &NodeHandle, zone: &Zone<Self>) -> Result<()> {
+        self.inner.unhook_entity(
+            entity.node,
+            &super::events::LiveHook::DarkZone(zone.clone()),
+        );
         Ok(())
     }
     fn dark_extension(&mut self, _: &NodeHandle) -> Result<Option<InsectPulse>> {

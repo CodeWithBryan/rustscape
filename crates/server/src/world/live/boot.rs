@@ -412,6 +412,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         npcs: npc_store,
         generators,
         timers: Default::default(),
+        entity_hooks: Default::default(),
         combat: Default::default(),
         interface_listeners: Default::default(),
         shops: super::shopping::ShopState {

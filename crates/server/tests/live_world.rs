@@ -1141,6 +1141,7 @@ async fn drive(
                 "familiar" => familiar_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "multiway" => multiway_scenario(address, saves).await,
+                "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1174,6 +1175,8 @@ async fn drive(
     // Hitpoints restoration (SkillRestore, installed by addAutoTimers) runs
     // beside the other scenarios: it needs about a hundred ticks.
     let healer = tokio::spawn(heal_scenario(address, saves.to_path_buf()));
+    // Entity event dispatch reaching an engine hook: about a minute too.
+    let hook = tokio::spawn(prayer_hook_scenario(address, saves.to_path_buf()));
     items_scenario(address, saves).await;
     wilderness_scenario(address, saves).await;
     scenery_scenario(address, saves).await;
@@ -1201,6 +1204,7 @@ async fn drive(
     commands_scenario(address, saves, accounts).await;
     multiway_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
+    hook.await.expect("the prayer hook scenario");
 }
 
 /// A player's death: a saved character with one hitpoint, the tutorial
@@ -7027,6 +7031,80 @@ async fn heal_scenario(address: std::net::SocketAddr, saves: PathBuf) {
     assert!(
         after > Duration::from_secs(50) && after < Duration::from_secs(90),
         "one hitpoint about 100 ticks after login, not {after:?}"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+}
+
+/// Entity event dispatch (world/live/events.rs) reaching a hook the engine
+/// registered: SkillRestore hooks PrayerActivatedEvent on every entity it
+/// is registered for (`onRegister`), and its hook sets the hitpoints'
+/// restore interval to 50 ticks with the counter at 0 when Rapid Heal is
+/// switched on. A saved character with 4 of its 10 hitpoints and prayer 99
+/// switches on Rapid Heal (prayer tab 271, button 23: varp 90 = 1) right
+/// after login; the Prayer's dispatch reaches the hook, so the next
+/// hitpoint comes about 50 ticks later. Without the dispatch it comes 100
+/// ticks after login (SkillRestore's own counter).
+async fn prayer_hook_scenario(address: std::net::SocketAddr, saves: PathBuf) {
+    let players = saves.join("players");
+    let at = [3223, 3219, 0];
+    write_save_with(&players, "traceone", "hookone", at, &[], |save| {
+        save["skills"][3]["lifepoints"] = Value::String("4".into());
+        save["skills"][5]["static"] = Value::String("99".into());
+        save["skills"][5]["dynamic"] = Value::String("99".into());
+        save["skills"][5]["experience"] = Value::String("13034431.0".into());
+    });
+    let logged = Instant::now();
+    let (code, one) = Client::login(address, "hookone").await;
+    assert_eq!(code, 2, "hookone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "hookone's hitpoints", |c| {
+        c.skills.get(&3).map(|s| s.0) == Some(4)
+    })
+    .await;
+    let mut payload = ((271i32 << 16) | 23).to_be_bytes().to_vec();
+    payload.extend((-1i16).to_be_bytes());
+    let rapid_heal = {
+        let mut wire = vec![];
+        updates::varp(90, 1)
+            .write(Direction::ServerToClient, None, &mut wire)
+            .unwrap();
+        wire
+    };
+    let from = one.frames.len();
+    one.send(Frame {
+        opcode: 155,
+        payload,
+    })
+    .await;
+    one.until(Duration::from_secs(10), "Rapid Heal's varp", |c| {
+        c.frames[from..].iter().any(|f| {
+            let mut wire = vec![];
+            f.write(Direction::ServerToClient, None, &mut wire).unwrap();
+            wire == rapid_heal
+        })
+    })
+    .await;
+    let switched = Instant::now();
+    let after_login = logged.elapsed();
+    assert!(
+        after_login < Duration::from_secs(15),
+        "Rapid Heal switched on soon after login, not after {after_login:?}"
+    );
+    one.until_pinging(
+        Duration::from_secs(45),
+        "a hitpoint 50 ticks after Rapid Heal",
+        |c| c.skills.get(&3).map(|s| s.0) == Some(5),
+    )
+    .await;
+    let took = switched.elapsed();
+    eprintln!(
+        "hookone: Rapid Heal on {:.1} s after login; hitpoints 4 -> 5 after {:.1} s          (SkillRestore's PrayerActivatedEvent hook: 50 ticks, not 100 after login)",
+        after_login.as_secs_f64(),
+        took.as_secs_f64()
+    );
+    assert!(
+        took > Duration::from_secs(25) && took < Duration::from_secs(40),
+        "the hitpoint about 50 ticks after Rapid Heal, not {took:?}"
     );
     one.writer.close(1000, "logout").await.unwrap();
 }
