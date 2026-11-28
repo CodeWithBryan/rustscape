@@ -32,6 +32,7 @@ use crate::world::{
     scenery::{self as builder, ReplaceMode},
     scenery_node, zone_claims,
 };
+use rs09_game_core::java_lower::lowercase_root;
 
 /// What a zone's `interact` does with a scenery target.
 #[derive(Clone, Copy, Debug)]
@@ -59,8 +60,17 @@ pub enum Scenery {
     /// its jail check pulse whatever the target.
     Options(&'static [&'static str]),
     /// VarrockGuardSignpost's zone: an option containing "pickpocket" on a
-    /// target whose name contains "guard" counts a pickpocket.
+    /// target whose name contains "guard" counts a pickpocket
+    /// (`GlobalStats.incrementGuardPickpockets`, a named skip), then false.
     Pickpocket,
+    /// BountyHunterActivity: a ground item's "take" (case sensitive) is
+    /// `actionButton(player, 192, 19, ...)`; its inventory "drop" branch is
+    /// not an option target here.
+    GroundTake,
+    /// GnomeCopterActivity: these scenery ids, and any item target (a
+    /// ground item is an Item) while the player's "gc:flying" attribute is
+    /// true.
+    GnomeCopter(&'static [i32]),
 }
 
 /// The option names an option-gated branch acts on.
@@ -81,6 +91,47 @@ impl Gate {
 }
 
 const TRAVEL: Gate = Gate::Only(&["Travel"]);
+
+/// The kind of node an option targets (`target instanceof ...`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Scenery,
+    Npc,
+    Player,
+    /// A GroundItem (which is also an `Item`).
+    Ground,
+}
+
+/// The overrides whose id branches all sit under `target instanceof
+/// Scenery`: for any other target kind they fall through to their `false`.
+/// Every other override tests `target.getId()` (or the option) whatever
+/// the target is, so an NPC or ground item with a listed id is taken too.
+/// GnomeCopterActivity is listed for its scenery ids; its item branch is
+/// [`Scenery::GnomeCopter`].
+const SCENERY_ONLY: [&str; 8] = [
+    "content.global.skill.agility.brimhaven.BrimhavenArena",
+    "content.global.skill.slayer.dungeon.FremennikDungeon",
+    "content.minigame.barrows.BarrowsActivityPlugin",
+    "content.minigame.clanwars.ClanWarsChallengeRoom",
+    "content.minigame.pestcontrol.PCLanderZone",
+    "content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone",
+    "content.region.karamja.tzhaar.handlers.TzhaarFightPitsPlugin",
+    "content.region.misthalin.lumbridge.handlers.gnomecopter.GnomeCopterActivity",
+];
+
+/// The player state an override reads, sampled by the caller (the reads
+/// have no effect, so sampling them before the zone walk is not
+/// observable).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Facts {
+    /// `PhasmatysZone.hasAmulet`: `getEquipment().contains(552, 1)`.
+    pub ghostspeak: bool,
+    /// `getAttribute("gc:flying", false)`.
+    pub gc_flying: bool,
+}
+
+/// `NPCs.GHOST_BANKER_1702`, for which PhasmatysZone answers false first.
+const GHOST_BANKER: i32 = 1702;
 
 /// The zones the monitors already hold (ZoneBuilder.startup's, answered by
 /// `zones::Monitor`), which therefore are not asked again here.
@@ -125,7 +176,7 @@ pub const RULES: &[(&str, Scenery)] = &[
     ),
     (
         "content.minigame.bountyhunter.BountyHunterActivity",
-        Scenery::False,
+        Scenery::GroundTake,
     ),
     (
         "content.minigame.clanwars.ClanWarsChallengeRoom",
@@ -228,7 +279,7 @@ pub const RULES: &[(&str, Scenery)] = &[
     ),
     (
         "content.region.misthalin.lumbridge.handlers.gnomecopter.GnomeCopterActivity",
-        Scenery::Ids(&[30032, 30036], &[]),
+        Scenery::GnomeCopter(&[30032, 30036]),
     ),
     (
         "content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1",
@@ -256,9 +307,15 @@ pub fn rule(class: &str) -> Option<Scenery> {
     RULES.iter().find(|(c, _)| *c == class).map(|(_, s)| *s)
 }
 
-fn refusal(row: &zone_claims::Row, id: i32, option: &str) -> String {
+fn refusal(row: &zone_claims::Row, kind: Kind, id: i32, option: &str) -> String {
+    let kind = match kind {
+        Kind::Scenery => "scenery",
+        Kind::Npc => "NPC",
+        Kind::Player => "player",
+        Kind::Ground => "ground item",
+    };
     format!(
-        "not ported in the live world: {}.interact for scenery {id} \"{option}\" (zone {})",
+        "not ported in the live world: {}.interact for {kind} {id} \"{option}\" (zone {})",
         row.interact, row.name
     )
 }
@@ -270,7 +327,7 @@ fn wrapper_id(object: &Handle) -> Option<i32> {
     Some(id)
 }
 
-/// What the recorded zones at a location do with a scenery option.
+/// What the recorded zones at a location do with an option.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Decision {
     /// Every zone answers false with no effect: the handler runs.
@@ -279,10 +336,16 @@ pub enum Decision {
     Swap(i32),
     /// A zone this world does not run would act: refused by this name.
     Refused(String),
+    /// Every zone answers false after an effect this world does not keep
+    /// (a named skip): the handler runs.
+    Skipped(&'static str),
 }
 
-/// The scenery being asked about: `getId()`, `getWrapper().getId()` and
-/// `getName()`.
+/// VarrockGuardSignpost's zone's effect, a named skip.
+pub const GUARD_PICKPOCKET: &str = "GlobalStats.incrementGuardPickpockets from VarrockGuardSignpost's zone (statistics database not ported)";
+
+/// The node being asked about: `getId()`, `getWrapper().getId()` (scenery
+/// only) and `getName()`. A player's `getId()` is Node's -1.
 pub struct Target<'a> {
     pub id: i32,
     pub wrapper: Option<i32>,
@@ -293,9 +356,45 @@ pub struct Target<'a> {
 /// at (x, y, z), in the region's list order, as far as this world answers
 /// it. The installed zones are asked by the caller's monitor.
 pub fn decide(x: i32, y: i32, z: i32, target: &Target, option: &str) -> Decision {
+    decide_for(
+        x,
+        y,
+        z,
+        Kind::Scenery,
+        target,
+        option,
+        &Facts::default(),
+        true,
+    )
+}
+
+/// `ZoneMonitor.interact(target, option)` over the recorded zones at
+/// (x, y, z) for a target of this kind. With `installed_asked` false the
+/// installed zones' overrides are read here too (the caller has no monitor
+/// it asks): WildernessZone takes an NPC named like "Revenant", DarkZone a
+/// light source's "drop" or "extinguish".
+#[allow(clippy::too_many_arguments)]
+pub fn decide_for(
+    x: i32,
+    y: i32,
+    z: i32,
+    kind: Kind,
+    target: &Target,
+    option: &str,
+    facts: &Facts,
+    installed_asked: bool,
+) -> Decision {
     let mut swap = None;
+    let mut skip = None;
+    let scenery = kind == Kind::Scenery;
     for row in zone_claims::at(x, y, z) {
-        if !row.overrides_interact() || INSTALLED.contains(&row.interact) {
+        if !row.overrides_interact() {
+            continue;
+        }
+        if INSTALLED.contains(&row.interact) {
+            if !installed_asked && installed_takes(row, kind, target, option) {
+                return Decision::Refused(refusal(row, kind, target.id, option));
+            }
             continue;
         }
         let Some(rule) = rule(row.interact) else {
@@ -304,7 +403,13 @@ pub fn decide(x: i32, y: i32, z: i32, target: &Target, option: &str) -> Decision
                 row.interact, row.name
             ));
         };
-        let matches = |id: i32| id == target.id || target.wrapper == Some(id);
+        if !scenery
+            && SCENERY_ONLY.contains(&row.interact)
+            && !matches!(rule, Scenery::GnomeCopter(_))
+        {
+            continue;
+        }
+        let matches = |id: i32| id == target.id || (scenery && target.wrapper == Some(id));
         let listed = |ids: &[i32]| ids.iter().any(|&id| matches(id));
         let gated = |ids: &[(i32, Gate)]| {
             ids.iter()
@@ -325,27 +430,85 @@ pub fn decide(x: i32, y: i32, z: i32, target: &Target, option: &str) -> Decision
             }
             Scenery::Options(names) => names.contains(&option),
             Scenery::Pickpocket => {
-                option.to_lowercase().contains("pickpocket")
+                if lowercase_root(option).contains("pickpocket")
                     && target
                         .name
-                        .is_some_and(|n| n.to_lowercase().contains("guard"))
+                        .is_some_and(|n| lowercase_root(n).contains("guard"))
+                {
+                    skip = Some(GUARD_PICKPOCKET);
+                }
+                false
+            }
+            Scenery::GroundTake => kind == Kind::Ground && option == "take",
+            Scenery::GnomeCopter(ids) => {
+                if scenery {
+                    listed(ids)
+                } else {
+                    kind == Kind::Ground && facts.gc_flying
+                }
             }
             Scenery::Phasmatys(ids) => {
-                if !listed(ids) {
-                    swap = match target.id {
-                        7434 if option.eq_ignore_ascii_case("open") => Some(7435),
-                        7435 if option.eq_ignore_ascii_case("close") => Some(7434),
-                        _ => swap,
-                    };
+                if kind == Kind::Npc {
+                    if target.id == GHOST_BANKER {
+                        // The zone answers false for the ghost banker.
+                        continue;
+                    }
+                    let ghost = target.name.is_some_and(|n| {
+                        lowercase_root(n).contains("ghost")
+                            || n.eq_ignore_ascii_case("velorina")
+                            || n.contains("husband")
+                    });
+                    if ghost && !facts.ghostspeak {
+                        return Decision::Refused(refusal(row, kind, target.id, option));
+                    }
                 }
-                listed(ids)
+                let trapdoor = match target.id {
+                    7434 => option.eq_ignore_ascii_case("open").then_some(7435),
+                    7435 => option.eq_ignore_ascii_case("close").then_some(7434),
+                    _ => None,
+                };
+                if listed(ids) {
+                    true
+                } else if let Some(next) = trapdoor {
+                    // `target.asScenery()` fails to cast any other kind:
+                    // refused here.
+                    if scenery {
+                        swap = Some(next);
+                    }
+                    !scenery
+                } else {
+                    false
+                }
             }
         };
         if refused {
-            return Decision::Refused(refusal(row, target.id, option));
+            return Decision::Refused(refusal(row, kind, target.id, option));
         }
     }
-    swap.map_or(Decision::False, Decision::Swap)
+    match (swap, skip) {
+        (Some(next), _) => Decision::Swap(next),
+        (None, Some(what)) => Decision::Skipped(what),
+        (None, None) => Decision::False,
+    }
+}
+
+/// The installed zones' overrides (WildernessZone, DarkZone) for a target,
+/// read from the pinned source, for a caller that asks no monitor.
+fn installed_takes(row: &zone_claims::Row, kind: Kind, target: &Target, option: &str) -> bool {
+    match row.interact {
+        // `target instanceof NPC && getName().contains("Revenant")`.
+        "core.game.world.map.zone.impl.WildernessZone" => {
+            kind == Kind::Npc && target.name.is_some_and(|n| n.contains("Revenant"))
+        }
+        // `target instanceof Item` (a ground item is one), a light source's
+        // product id, and the lowered option "drop" or "extinguish".
+        "core.game.world.map.zone.impl.DarkZone" => {
+            kind == Kind::Ground
+                && crate::world::dark_zone::LightSource::for_product_id(target.id).is_some()
+                && matches!(lowercase_root(option).as_str(), "drop" | "extinguish")
+        }
+        _ => false,
+    }
 }
 
 /// `player.getZoneMonitor().interact(scenery, option)` over the recorded
@@ -353,6 +516,7 @@ pub fn decide(x: i32, y: i32, z: i32, target: &Target, option: &str) -> Decision
 /// run; `Err` names the zone whose override this world does not run.
 pub fn scenery_interact(
     walk: &mut Walk,
+    not_ported: &mut super::not_ported::NotPorted,
     player: &Location,
     object: &Handle,
     option: &str,
@@ -374,6 +538,11 @@ pub fn scenery_interact(
             Ok(false)
         }
         Decision::Refused(what) => Err(what),
+        // VarrockGuardSignpost's count of a pickpocket of a "guard".
+        Decision::Skipped(what) => {
+            not_ported.skip(what);
+            Ok(false)
+        }
     }
 }
 
@@ -397,4 +566,30 @@ fn phasmatys_trapdoor(walk: &mut Walk, object: &Handle, next: i32) -> Result<(),
     )
     .map_err(|e| format!("{e:?}"))?;
     Ok(())
+}
+
+/// `player.getZoneMonitor().interact(target, option)` over the recorded
+/// zones at the player's location for an NPC, player or ground item
+/// target. `Ok(false)` lets the handler run (after naming a skip); `Err`
+/// names the zone whose override this world does not run.
+#[allow(clippy::too_many_arguments)]
+pub fn entity_interact(
+    not_ported: &mut super::not_ported::NotPorted,
+    player: &Location,
+    kind: Kind,
+    target: &Target,
+    option: &str,
+    facts: &Facts,
+    installed_asked: bool,
+) -> Result<bool, String> {
+    let [x, y, z] = player.coordinates();
+    match decide_for(x, y, z, kind, target, option, facts, installed_asked) {
+        Decision::False => Ok(false),
+        Decision::Skipped(what) => {
+            not_ported.skip(what);
+            Ok(false)
+        }
+        Decision::Refused(what) => Err(what),
+        Decision::Swap(_) => Err(format!("unexpected trapdoor swap for a {kind:?} target")),
+    }
 }

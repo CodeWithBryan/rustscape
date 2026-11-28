@@ -1117,6 +1117,7 @@ async fn drive(
                 "usewith" => use_with_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
+                "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
@@ -7520,6 +7521,124 @@ async fn shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
         "shopone: bought a pot for {paid} coins, sold the dagger for {earned}, bought two more through Buy-X"
     );
     one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    // The same "trade" listener inside a content zone, and a ground item.
+    zone_npc_part(address, &players).await;
+}
+
+/// ZoneMonitor.interact before an NPC or ground item option
+/// (super::content_zones), next to the shop scenario's Lumbridge trade
+/// (outside any zone, unaffected) and the items scenario's drop and take.
+///
+/// - Port Phasmatys' ghost shopkeeper (1699) is inside PhasmatysZone, whose
+///   interact takes any NPC named like a ghost while the player has no
+///   amulet of ghostspeak (552) equipped (it opens the NPC's dialogue,
+///   which this world does not run): "Trade" is refused at the arrival of
+///   Shops' listener, so no shop opens. With the amulet equipped the zone
+///   answers false and the shop opens.
+/// - A duel arena (DuelArea, 3332..=3357, 3244..=3258) takes every option
+///   of a player without a duel session: the bowl dropped there (the
+///   inventory drop is an instant ITEM listener, no zone check) cannot be
+///   taken back; PickupPlugin's arrival is refused.
+async fn zone_npc_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let keeper_at = [3659, 3480];
+    let shopkeeper = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 1699)
+            .map(|(i, _)| *i as i32)
+    };
+    for (name, amulet) in [("ghostnot", false), ("ghostyes", true)] {
+        write_save_with(
+            players,
+            "traceone",
+            name,
+            [keeper_at[0] + 1, keeper_at[1], 0],
+            &[],
+            |save| {
+                if amulet {
+                    save["core_data"]["equipment"] = serde_json::json!([
+                        {"slot": "2", "id": "552", "amount": "1", "charge": "1000"}
+                    ]);
+                }
+            },
+        );
+        let (code, client) = Client::login(address, name).await;
+        assert_eq!(code, 2, "{name}'s login");
+        let mut client = client.unwrap();
+        client
+            .until(Duration::from_secs(10), "the rebuild", |c| {
+                c.base.is_some() && !c.updates.is_empty()
+            })
+            .await;
+        client
+            .until(Duration::from_secs(15), "the ghost shopkeeper", |c| {
+                shopkeeper(c).is_some()
+            })
+            .await;
+        let index = shopkeeper(&client).unwrap();
+        let opened = client.opened.len();
+        client.send(npc_option3(index)).await;
+        if amulet {
+            client
+                .until_pinging(Duration::from_secs(20), "the ghost's shop", |c| {
+                    c.opened[opened..].iter().any(|(_, id)| *id == 620)
+                })
+                .await;
+            assert!(
+                client
+                    .texts
+                    .iter()
+                    .any(|(_, _, t)| t == "Port Phasmatys General Store"),
+                "the ghost shop's title"
+            );
+            client.send(close_interface()).await;
+            eprintln!("{name} (amulet of ghostspeak) traded with the ghost shopkeeper");
+        } else {
+            client.pump(Duration::from_secs(8)).await;
+            assert!(
+                !client.opened[opened..].iter().any(|(_, id)| *id == 620),
+                "the ghost shop opened without the amulet (PhasmatysZone not asked)"
+            );
+            eprintln!("{name} (no amulet): PhasmatysZone took the ghost's Trade, no shop");
+        }
+        client.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+
+    // The duel arena: drop a bowl, then try to take it back.
+    let at = [3345, 3250, 0];
+    write_save(players, "traceone", "duelbowl", at, &[(0, 1923, 1)]);
+    let (code, client) = Client::login(address, "duelbowl").await;
+    assert_eq!(code, 2, "duelbowl's login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "duelbowl's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let tile = client.position();
+    client.send(item_option5(1923, 0)).await;
+    client
+        .until(
+            Duration::from_secs(10),
+            "the bowl dropped in the arena",
+            |c| c.slot_of(93, 1923).is_none() && c.ground_ids(tile).contains(&1923),
+        )
+        .await;
+    client.pump(Duration::from_millis(1500)).await;
+    let from = client.messages.len();
+    client.send(take(1923, tile[0], tile[1])).await;
+    client.pump(Duration::from_secs(4)).await;
+    assert!(
+        client.slot_of(93, 1923).is_none() && client.ground_ids(tile).contains(&1923),
+        "the bowl was taken inside the duel arena (DuelArea not asked); messages: {:?}",
+        &client.messages[from..]
+    );
+    assert_eq!(client.messages[from..], [], "the refused take answered");
+    eprintln!("duelbowl dropped a bowl in a duel arena; DuelArea took the Take, the bowl stays");
+    client.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 /// PLAYER_ACTION: Follow (71, option index 2) and Trade with (180, index 3).

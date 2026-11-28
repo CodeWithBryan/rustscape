@@ -241,6 +241,45 @@ fn string(t: &[u16]) -> String {
 }
 
 impl Ctx<'_> {
+    /// `ZoneMonitor.interact(target, option)` over the recorded zones at
+    /// the player's location (super::content_zones) for an NPC, player or
+    /// ground item target.
+    fn content_zones(
+        &mut self,
+        p: &P,
+        kind: super::content_zones::Kind,
+        target: &super::content_zones::Target,
+        option: &Text,
+        installed_asked: bool,
+    ) -> listeners::Result<bool> {
+        let location = self
+            .0
+            .inner
+            .state
+            .node_location(p.node())
+            .map_err(lerr)?
+            .ok_or(listeners::Error::Null)?;
+        let player = self.0.inner.canonical(p).player.clone();
+        // PhasmatysZone.hasAmulet and GnomeCopterActivity's "gc:flying".
+        let facts = super::content_zones::Facts {
+            ghostspeak: player.equipment().contains(552, 1),
+            gc_flying: matches!(
+                player.attributes().get("gc:flying"),
+                Some(crate::player::attributes::AttributeValue::Bool(true))
+            ),
+        };
+        let option = String::from_utf16_lossy(option);
+        super::content_zones::entity_interact(
+            &mut self.0.inner.not_ported,
+            &location,
+            kind,
+            target,
+            &option,
+            &facts,
+            installed_asked,
+        )
+        .map_err(listeners::Error::Binding)
+    }
     fn player_of(&self, node: &Node) -> Result<P> {
         match node {
             Node::Player(h) if self.0.inner.players.contains_key(&h.node) => Ok(P(h.clone())),
@@ -1552,16 +1591,40 @@ impl listeners::Context for Ctx<'_> {
                     .map_err(lerr)?
                     .ok_or(listeners::Error::Null)?;
                 let option = String::from_utf16_lossy(&text);
+                let live = &mut *self.0;
                 return super::content_zones::scenery_interact(
-                    &mut self.0.walk,
+                    &mut live.walk,
+                    &mut live.inner.not_ported,
                     &location,
                     object,
                     &option,
                 )
                 .map_err(listeners::Error::Binding);
             }
-            // An item is not a zone target here: with no zone the answer
-            // is false, and inside one the call is refused.
+            // A ground item: the recorded zones, the installed ones read
+            // there too (DarkZone's light-source branch; the monitor's
+            // zones host has no option name to give it).
+            Node::Ground(g) => {
+                let (id, name) = {
+                    let item = g.read().item.clone();
+                    let item = item.read();
+                    (item.id(), item.name.clone())
+                };
+                let target = super::content_zones::Target {
+                    id,
+                    wrapper: None,
+                    name: name.as_deref(),
+                };
+                return self.content_zones(
+                    &p,
+                    super::content_zones::Kind::Ground,
+                    &target,
+                    &text,
+                    false,
+                );
+            }
+            // An inventory item is not a zone target here: with no zone the
+            // answer is false, and inside one the call is refused.
             _ if monitor.zones().is_empty() => return Ok(false),
             _ => {
                 return lrefused(
@@ -1569,9 +1632,44 @@ impl listeners::Context for Ctx<'_> {
                 );
             }
         };
-        monitor
+        // The installed zones (ZoneBuilder.startup's) first, then the
+        // recorded content zones (the original asks them all in the order
+        // the player entered them; see docs/live-world-zones.md).
+        if monitor
             .interact(self.0, Some(&target), Some(&()))
-            .map_err(lerr)
+            .map_err(lerr)?
+        {
+            return Ok(true);
+        }
+        let (kind, id, name) = match n {
+            Node::Npc(h) => {
+                let id = listeners::Context::id(self, n)?;
+                let name = self
+                    .0
+                    .inner
+                    .npcs
+                    .rows
+                    .get(&h.node)
+                    .and_then(|row| row.definition.read().name.clone());
+                (super::content_zones::Kind::Npc, id, name)
+            }
+            // Node.getId() of a player is -1; getName() its username.
+            _ => (
+                super::content_zones::Kind::Player,
+                -1,
+                self.0
+                    .inner
+                    .players
+                    .get(&target.node)
+                    .map(|s| s.name.clone()),
+            ),
+        };
+        let target = super::content_zones::Target {
+            id,
+            wrapper: None,
+            name: name.as_deref(),
+        };
+        self.content_zones(&p, kind, &target, &text, true)
     }
     fn as_item(&mut self, n: &Node) -> listeners::Result<Node> {
         match n {

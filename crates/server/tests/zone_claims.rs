@@ -265,9 +265,9 @@ fn rule_cases() {
         (2340, 3800, 0, 5506, None, "Thakkrad", "Craft-goods", true),
         (2340, 3800, 0, 5506, None, "Thakkrad", "Talk-to", false),
         (2340, 3800, 0, 21301, None, "Bank booth", "Use", true),
-        // The Varrock guard zone (3198..=3225, 3445..=3471): a pickpocket of
-        // a "guard" only.
-        (3210, 3450, 0, 1, None, "Guard post", "Pickpocket", true),
+        // The Varrock guard zone (3198..=3225, 3445..=3471) counts a
+        // pickpocket of a "guard" (a named skip) and answers false.
+        (3210, 3450, 0, 1, None, "Guard post", "Pickpocket", false),
         (3210, 3450, 0, 1, None, "Door", "Pickpocket", false),
         (3210, 3450, 0, 1, None, "Guard post", "Open", false),
     ];
@@ -284,4 +284,184 @@ fn rule_cases() {
             "{id} ({wrapper:?}, {name}) \"{option}\" at {x}, {y}, {z}: {d:?}"
         );
     }
+}
+
+/// `decide_for` for NPC, player and ground item targets: the overrides that
+/// test `getId()` whatever the target is take an NPC or ground item with a
+/// listed id; the `instanceof Scenery` ones do not.
+#[test]
+fn entity_cases() {
+    use content_zones::{Decision, Facts, Kind, Target};
+    use rs09_server::world::live::content_zones;
+    let t = |id, name| Target {
+        id,
+        wrapper: None,
+        name: Some(name),
+    };
+    let no = Facts::default();
+    let d = |x, y, z, kind, target: &Target, option, facts: &Facts| {
+        content_zones::decide_for(x, y, z, kind, target, option, facts, true)
+    };
+    let refused = |d: Decision| matches!(d, Decision::Refused(_));
+    // Neitiznot: Thakkrad (NPC 5506) "Craft-goods" only.
+    assert!(refused(d(
+        2340,
+        3800,
+        0,
+        Kind::Npc,
+        &t(5506, "Thakkrad Sigmundson"),
+        "Craft-goods",
+        &no
+    )));
+    assert_eq!(
+        d(
+            2340,
+            3800,
+            0,
+            Kind::Npc,
+            &t(5506, "Thakkrad Sigmundson"),
+            "Talk-to",
+            &no
+        ),
+        Decision::False
+    );
+    // Rellekka: the sailors (NPCs 2435..=2438) "Travel" only.
+    assert!(refused(d(
+        2650,
+        3680,
+        0,
+        Kind::Npc,
+        &t(2436, "Sailor"),
+        "Travel",
+        &no
+    )));
+    assert_eq!(
+        d(2650, 3680, 0, Kind::Npc, &t(2436, "Sailor"), "Talk-to", &no),
+        Decision::False
+    );
+    // Barrows' ids sit under `instanceof Scenery`: an NPC with one of them
+    // is not taken.
+    assert_eq!(
+        d(
+            3550,
+            9700,
+            0,
+            Kind::Npc,
+            &t(6774, "Anything"),
+            "Talk-to",
+            &no
+        ),
+        Decision::False
+    );
+    // Port Phasmatys: a ghost without the amulet of ghostspeak is taken,
+    // with it (or the ghost banker) not.
+    assert!(refused(d(
+        3660,
+        3490,
+        0,
+        Kind::Npc,
+        &t(1697, "Ghost villager"),
+        "Talk-to",
+        &no
+    )));
+    let amulet = Facts {
+        ghostspeak: true,
+        ..Facts::default()
+    };
+    assert_eq!(
+        d(
+            3660,
+            3490,
+            0,
+            Kind::Npc,
+            &t(1697, "Ghost villager"),
+            "Talk-to",
+            &amulet
+        ),
+        Decision::False
+    );
+    assert_eq!(
+        d(
+            3660,
+            3490,
+            0,
+            Kind::Npc,
+            &t(1702, "Ghost banker"),
+            "Bank",
+            &no
+        ),
+        Decision::False
+    );
+    assert!(refused(d(
+        3660,
+        3490,
+        0,
+        Kind::Npc,
+        &t(1, "Velorina"),
+        "Talk-to",
+        &no
+    )));
+    assert_eq!(
+        d(
+            3660,
+            3490,
+            0,
+            Kind::Npc,
+            &t(1, "Ghost disciple"),
+            "Talk-to",
+            &amulet
+        ),
+        Decision::False
+    );
+    // The Varrock guard zone: the count is a named skip, then false.
+    assert_eq!(
+        d(3210, 3450, 0, Kind::Npc, &t(9, "Guard"), "Pickpocket", &no),
+        Decision::Skipped(content_zones::GUARD_PICKPOCKET)
+    );
+    assert_eq!(
+        d(3210, 3450, 0, Kind::Npc, &t(9, "Guard"), "Attack", &no),
+        Decision::False
+    );
+    // AlchemistZone: a ground item 6893..=6897 under "Take" (not "take").
+    assert!(refused(d(
+        3350,
+        9630,
+        2,
+        Kind::Ground,
+        &t(6893, "Leather boots"),
+        "Take",
+        &no
+    )));
+    assert_eq!(
+        d(
+            3350,
+            9630,
+            2,
+            Kind::Ground,
+            &t(6893, "Leather boots"),
+            "take",
+            &no
+        ),
+        Decision::False
+    );
+    // A duel area takes every option of every target (no duel session).
+    let duel = zone_claims::rows()
+        .iter()
+        .find(|r| r.class == "content.minigame.duel.DuelArea")
+        .unwrap();
+    let [x, y] = duel.rect.south_west;
+    assert!(refused(d(
+        x,
+        y,
+        duel.rect.plane,
+        Kind::Player,
+        &t(-1, "someone"),
+        "Trade with",
+        &no
+    )));
+    // Lumbridge: nothing takes an NPC option.
+    assert_eq!(
+        d(3222, 3218, 0, Kind::Npc, &t(2, "Man"), "Pickpocket", &no),
+        Decision::False
+    );
 }

@@ -1,9 +1,9 @@
-# Content zones before scenery options (`world/live/content_zones.rs`)
+# Content zones before options (`world/live/content_zones.rs`)
 
-Scope: `ZoneMonitor.interact(target, option)` for a **scenery** target in
-`rs09-server --world`, for the content zones the original registers at
-start-up. NPC, player, item and ground item targets are not changed by
-this work (see "Not covered").
+Scope: `ZoneMonitor.interact(target, option)` for a **scenery**, **NPC**,
+**player** or **ground item** target in `rs09-server --world`, for the
+content zones the original registers at start-up. Inventory item options
+are not changed by this work (see "Not covered").
 
 ## The original's order
 
@@ -53,7 +53,7 @@ a scenery target refuses those targets by name; the others answer false.
 |---|---|---|
 | WildernessZone, DarkZone | acts only on an NPC (Revenant) / an Item | installed; the monitor answers false |
 | BountyHunterActivity, PestControlActivityPlugin | acts only on ground items / items, or only `super` | false |
-| VarrockGuardSignpost's zone | counts a pickpocket of a target named like "guard", always false | refused only for a "pickpocket" option on a "guard" scenery, else false |
+| VarrockGuardSignpost's zone | counts a pickpocket of a target named like "guard", always false | a named skip (the count) for a "pickpocket" option on a "guard", then false |
 | MiningCampZone | "Equip"/"Wear" (case sensitive) submit its jail pulse, false | refused for those two options, else false |
 | MapClueScroll (MapCluePlugin crates) | "Search" of the zone's crate (357, 354, 354, 18506) rewards or messages | refused for "Search" of the zone's own crate |
 | AlchemistZone | 10734, 10782, any target named "Cupboard" (case sensitive), and 6893-6897 unless the option is "drop" or "take" | refused, with the same option rule |
@@ -76,7 +76,7 @@ a scenery target refuses those targets by name; the others answer false.
 | WaterBirthIslandZone | 8929, 8930; 2438 only on "Travel" | refused (2438: only "Travel") |
 | TzhaarFightPitsPlugin | 9369, 9368 | refused |
 | StrongHoldSecurityPlugin | its ladders, portals, reward chests, skeleton and the 15 doors (16043-16046, 16065-16068, 16089, 16090, 16092, 16123, 16124, 16126, 16127) | refused |
-| GnomeCopterActivity | 30032, 30036 | refused |
+| GnomeCopterActivity | 30032, 30036 (item targets: see below) | refused |
 | ChaosTunnelZone | 28779 | refused |
 
 Where the original's branch tests the option name and falls through to
@@ -116,6 +116,70 @@ after the message; the live world did not before this binding. The zone's
 write of its shared `player` field on every call is not observable and
 not kept.
 
+## NPC, player and ground item targets
+
+The same zones are asked, at the original's points:
+
+- Legacy path (`InteractPlugin`'s walk, delayed and default arrivals):
+  `WalkHost::zone` in `ground_items.rs` for a player target (the player
+  option handlers), an NPC target (an NPC's InteractPlugin handler, or its
+  default arrival) and a ground item (PickupPlugin). This path has no
+  monitor, so the installed zones are read there too: WildernessZone takes
+  an NPC whose name contains "Revenant" (refused: its combat-pulse attack
+  is not run from here), DarkZone a light source's product id under the
+  lowered option "drop" or "extinguish" (refused; no ground option in the
+  cache is named either).
+- Listener path (`InteractionListeners.run`'s movement pulse, for a
+  non-instant listener only, as in the original: instant listeners such as
+  AttackListener and `defineInteraction` scripts ask no zone): `zone_on` in
+  `items.rs`. For an NPC or player target the installed monitor is asked
+  first (`zones::Monitor::interact`, WildernessZone's Revenant attack), then
+  the recorded content zones; for a ground item the recorded zones with
+  the installed ones read, as on the legacy path.
+
+What each override does with a non-scenery target, from the pinned source
+(no JVM corpus):
+
+- The overrides that test `target.getId()` (or the option) without a type
+  check take an NPC or ground item whose id is listed, with the same option
+  gates: SlayerTowerZone, AncientCavern, the MTA zones, DuelArenaActivity,
+  PuroPuroPlugin, MiningCampZone ("Equip"/"Wear" on any target),
+  NeitiznotZone (Thakkrad, NPC 5506, "Craft-goods"), RellekkaZone (the
+  sailors 2435-2438 "Travel"), the two Waterbirth zones, the Stronghold of
+  Security, ChaosTunnelZone, MapClueScroll ("Search" of the crate id) and
+  AlchemistZone (the arena items 6893-6897 under any option but "drop" and
+  "take", case sensitive, so a ground item's "Take" is taken; any target
+  named "Cupboard").
+- `SCENERY_ONLY`: BrimhavenArena, FremennikDungeon, BarrowsActivityPlugin,
+  ClanWarsChallengeRoom, PCLanderZone, GodwarsMapzone,
+  TzhaarFightPitsPlugin and GnomeCopterActivity's scenery ids answer false
+  for any other kind (`instanceof Scenery`). The wrapper id is a scenery's
+  only.
+- PhasmatysZone: for an NPC, the ghost banker (1702) makes the zone answer
+  false at once; an NPC whose lowered name contains "ghost", or named
+  "velorina" (any case), or whose name contains "husband" is taken while
+  the player's equipment does not contain the amulet of ghostspeak (552);
+  then the id switch as for scenery. The bar trapdoor ids 7434/7435 under
+  their option cast the target to a scenery: refused for another kind.
+- DuelArea takes every target (no duel session in this world).
+- BountyHunterActivity takes a ground item's "take" (case sensitive; the
+  cache's ground option is "Take", so in practice never).
+- GnomeCopterActivity takes any ground item (a GroundItem is an Item)
+  while the player's "gc:flying" attribute is true; nothing in this world
+  sets it (flyGnomeCopter is behind the refused scenery 30032).
+- VarrockGuardSignpost's zone: an option containing "pickpocket" on a
+  target whose lowered name contains "guard" is
+  `GlobalStats.incrementGuardPickpockets()`, a named skip ("statistics
+  database not ported", as `incrementDeathCount` is elsewhere); the zone
+  answers false and the pickpocket runs. This also changes the scenery
+  reading of #60, which refused it.
+
+The amulet and "gc:flying" are read before the zones are walked
+(`Facts`); the reads have no effect, so the order is not observable. A
+refusal on the listener path is logged by the walk host and the listener
+does not run; on the legacy path it is caught at the arrival, as for
+scenery. The option's handler does not run and the player gets no message.
+
 ## Kept differences
 
 - A zone object is identified by its class and name (`zone_claims::at`
@@ -134,16 +198,33 @@ not kept.
   could be one; no recorded zone overlaps its bar) is not made.
 - Zones registered after start-up (activities, instances, dynamic regions)
   are not in the fixture and are not asked.
+- On the listener path the installed zones (the monitor) are asked before
+  the recorded ones for an NPC or player target; the original asks every
+  zone in entry order. Only WildernessZone acts on an NPC among the
+  installed zones (a Revenant), and no recorded zone overlapping the
+  wilderness acts on an NPC named like one, so the order changes no answer
+  here.
 
 ## Not covered
 
-- NPC, player, item and ground item targets: the listener path asks only
-  the installed zones for NPCs and players, as before; the content zones'
-  NPC branches (PhasmatysZone's ghosts, the duel area) are not asked.
+- Inventory item options (`InteractPlugin.handleItemOption`, still refused
+  inside any installed zone, and the listener path's ITEM type, which is
+  instant in the original and asks no zone).
 - `handleUseWith`, `actionButton` and the other MapZone members of content
   zones.
 
 ## Evidence
+
+- live_world `zonenpc` (run from `shop`): Port Phasmatys' ghost
+  shopkeeper (1699) "Trade" opens no shop without the amulet of ghostspeak
+  and opens the Port Phasmatys General Store with it; a bowl dropped in a
+  duel arena cannot be taken back. The `shop` scenario's Lumbridge trade
+  and the `items` scenario's drop and take are the same options outside
+  any zone.
+- `tests/zone_claims.rs` `entity_cases`: Thakkrad, the Rellekka sailors,
+  Barrows' scenery-only ids, the ghosts with and without the amulet, the
+  ghost banker, the Varrock guard's skip, the MTA arena items on the
+  ground, a duel area's player target, Lumbridge.
 
 - `cargo test -p rs09-server --test zone_claims`: the fixture against its
   provenance, the embedded table, a reading for every recorded override,
