@@ -1119,6 +1119,7 @@ async fn drive(
                 "combat" => combat_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
+                "goblins" => goblins_scenario(address, saves).await,
                 "death" => death_scenario(address, saves).await,
                 "grave" => grave_scenario(address, saves, accounts).await,
                 "subclass" => subclass_scenario(address, saves).await,
@@ -2558,31 +2559,37 @@ async fn block_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     })
     .await;
     let me = players::SELF;
-    // The animations in blockone's own mask blocks that carry a hit mark.
-    let blocks = |c: &Client, from: usize| -> Vec<i32> {
+    // The animations and hit marks in blockone's own mask blocks, in order
+    // (the block is the defender's animation of visualizeImpact; the hit
+    // mark comes with the impact, not necessarily in the same block).
+    let blocks = |c: &Client, from: usize| -> Vec<String> {
         c.updates[from..]
             .iter()
             .flat_map(|(_, u)| &u.extended)
-            .filter(|e| {
-                e.index == me
-                    && e.fields
-                        .iter()
-                        .any(|f| matches!(f, players::Field::Hit { .. }))
-            })
+            .filter(|e| e.index == me)
             .flat_map(|e| &e.fields)
             .filter_map(|f| match f {
-                players::Field::Animation { id, .. } => Some(*id),
+                players::Field::Animation { id, .. } => Some(format!("anim {id}")),
+                players::Field::Hit { damage, .. } => Some(format!("hit {damage}")),
                 _ => None,
             })
             .collect()
     };
+    let has = |seen: &[String], id: i32| seen.iter().any(|s| *s == format!("anim {id}"));
     let started = Instant::now();
-    one.until_pinging(Duration::from_secs(90), "a block with the dagger", |c| {
-        blocks(c, 0).contains(&378)
-    })
-    .await;
+    let end = Instant::now() + Duration::from_secs(90);
+    let hit = |seen: &[String]| seen.iter().any(|s| s.starts_with("hit "));
+    while !(has(&blocks(&one, 0), 378) && hit(&blocks(&one, 0))) {
+        assert!(
+            Instant::now() < end,
+            "blockone: no block with the dagger (378); own masks {:?}",
+            blocks(&one, 0)
+        );
+        one.send(frame(93, &[])).await;
+        one.pump(Duration::from_secs(2)).await;
+    }
     let seen = blocks(&one, 0);
-    assert!(!seen.contains(&404), "no default block animation: {seen:?}");
+    assert!(!has(&seen, 404), "no default block animation: {seen:?}");
     eprintln!(
         "blockone: hit by an aggressive NPC after {:.1} s, blocking with the dagger's 378: {seen:?}",
         started.elapsed().as_secs_f64()
@@ -2594,16 +2601,112 @@ async fn block_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     })
     .await;
     let from = one.updates.len();
-    one.until_pinging(Duration::from_secs(90), "a block with the shield", |c| {
-        blocks(c, from).contains(&1156)
-    })
-    .await;
+    let end = Instant::now() + Duration::from_secs(90);
+    while !(has(&blocks(&one, from), 1156) && hit(&blocks(&one, from))) {
+        assert!(
+            Instant::now() < end,
+            "blockone: no block with the shield (1156); own masks {:?}",
+            blocks(&one, from)
+        );
+        one.send(frame(93, &[])).await;
+        one.pump(Duration::from_secs(2)).await;
+    }
     let seen = blocks(&one, from);
     assert!(
-        !seen.contains(&378) && !seen.contains(&404),
+        !has(&seen, 378) && !has(&seen, 404),
         "only the shield's block after wielding it: {seen:?}"
     );
     eprintln!("blockone: wields the wooden shield (1171) and blocks with 1156: {seen:?}");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A probe for the test-world kit's one unexplained stall (docs/test-world.md):
+/// `kitgoblin`'s setup (attack, strength and defence 20, a bronze sword,
+/// Lumbridge's goblins east of the castle) fights `RS09_LIVE_FIGHTS` goblins
+/// (default 20) in a row. A fight that sees no hit mark on either side for
+/// 30 seconds while the goblin is still shown fails with both positions and
+/// the hit history. Opt-in only (`RS09_LIVE_SCENARIOS=goblins`).
+async fn goblins_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3250, 3235, 0];
+    write_save_with(&players, "traceone", "goblinkit", at, &[], |save| {
+        save["core_data"]["equipment"] =
+            serde_json::json!([{"slot": "3", "id": "1277", "amount": "1", "charge": "1000"}]);
+        for skill in [0, 1, 2] {
+            save["skills"][skill]["static"] = Value::String("20".into());
+            save["skills"][skill]["dynamic"] = Value::String("20".into());
+            save["skills"][skill]["experience"] = Value::String("4470.0".into());
+        }
+        // Hitpoints 60: the probe is about the fight stopping, not dying.
+        save["skills"][3]["static"] = Value::String("60".into());
+        save["skills"][3]["dynamic"] = Value::String("60".into());
+        save["skills"][3]["experience"] = Value::String("273742.0".into());
+    });
+    let fights: usize = std::env::var("RS09_LIVE_FIGHTS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(20);
+    let (code, one) = Client::login(address, "goblinkit").await;
+    assert_eq!(code, 2, "goblinkit's login");
+    let mut one = one.unwrap();
+    let goblins = [1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776];
+    one.until(Duration::from_secs(10), "goblinkit's goblins", |c| {
+        c.base.is_some() && c.npcs.actors.values().any(|n| goblins.contains(&n.type_id))
+    })
+    .await;
+    let me = players::SELF;
+    let self_hits = |c: &Client| -> usize {
+        c.updates
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == me)
+            .flat_map(|e| &e.fields)
+            .filter(|f| matches!(f, players::Field::Hit { .. }))
+            .count()
+    };
+    for fight in 0..fights {
+        // Wait for a goblin in view (they respawn).
+        one.until_pinging(Duration::from_secs(60), "a goblin in view", |c| {
+            c.npcs.actors.values().any(|n| goblins.contains(&n.type_id))
+        })
+        .await;
+        let started = Instant::now();
+        let index = attack_nearest(&mut one, &goblins, "goblin").await;
+        let mut seen = (one.npc_hits.len(), self_hits(&one));
+        let mut last_hit = Instant::now();
+        let mut ping = Instant::now();
+        while one.npcs.actors.contains_key(&index) {
+            let now = (one.npc_hits.len(), self_hits(&one));
+            if now != seen {
+                seen = now;
+                last_hit = Instant::now();
+            }
+            if last_hit.elapsed() > Duration::from_secs(30) {
+                let base = one.base.unwrap();
+                let goblin = one.npcs.actors.get(&index).map(|n| {
+                    (n.type_id, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
+                });
+                let hits: Vec<_> = one.npc_hits.iter().filter(|(i, _, _)| *i == index).collect();
+                panic!(
+                    "goblinkit: fight {fight} stalled: no hit for 30 s; player at {:?}, goblin {index} {goblin:?},                      its hit marks {hits:?}, hitpoints {:?}, last messages {:?}",
+                    one.position(),
+                    one.skills.get(&3),
+                    &one.messages[one.messages.len().saturating_sub(5)..]
+                );
+            }
+            assert!(!one.closed, "goblinkit: the connection closed in fight {fight}");
+            if ping.elapsed() > Duration::from_secs(5) {
+                one.send(frame(93, &[])).await;
+                ping = Instant::now();
+            }
+            one.pump(Duration::from_millis(200)).await;
+        }
+        eprintln!(
+            "goblinkit: fight {fight}: goblin {index} gone after {:.1} s",
+            started.elapsed().as_secs_f64()
+        );
+    }
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
