@@ -1118,6 +1118,7 @@ async fn drive(
                 "scenery" => scenery_scenario(address, saves).await,
                 "combat" => combat_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
+                "block" => block_scenario(address, saves).await,
                 "death" => death_scenario(address, saves).await,
                 "grave" => grave_scenario(address, saves, accounts).await,
                 "subclass" => subclass_scenario(address, saves).await,
@@ -1149,6 +1150,7 @@ async fn drive(
     if std::env::var_os("RS09_LIVE_COMBAT_ONLY").is_some() {
         combat_scenario(address, saves).await;
         aggression_scenario(address, saves).await;
+        block_scenario(address, saves).await;
         death_scenario(address, saves).await;
         grave_scenario(address, saves, accounts).await;
         subclass_scenario(address, saves).await;
@@ -1179,6 +1181,7 @@ async fn drive(
     scenery_scenario(address, saves).await;
     combat_scenario(address, saves).await;
     aggression_scenario(address, saves).await;
+    block_scenario(address, saves).await;
     death_scenario(address, saves).await;
     grave_scenario(address, saves, accounts).await;
     subclass_scenario(address, saves).await;
@@ -2520,6 +2523,87 @@ async fn aggression_scenario(address: std::net::SocketAddr, saves: &std::path::P
         "ratbait: attacked by an aggressive NPC after {:.1} s: hit mark {hit:?}",
         started.elapsed().as_secs_f64()
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Block animations (Properties.updateDefenceAnimation, installed at the
+/// equipment listener's refresh and update): `blockone` logs in wielding a
+/// bronze dagger (1205, whose item configuration gives defence_anim 378) by
+/// the aggressive rats of the aggression scenario; a hit on it comes with
+/// animation 378 in its own mask block, not the Properties default 404.
+/// Then it wields a wooden shield (1171, no defence_anim) from its
+/// inventory: the shield slot wins and the next hits come with 1156, the
+/// original's fallback for a shield without one.
+async fn block_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3196, 3206, 0];
+    write_save_with(&players, "traceone", "blockone", at, &[(0, 1171, 1)], |save| {
+        save["core_data"]["equipment"] =
+            serde_json::json!([{"slot": "3", "id": "1205", "amount": "1", "charge": "1000"}]);
+        let list = save
+            .as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]));
+        list.as_array_mut().unwrap().push(
+            serde_json::json!({"key": "allow_admin_aggression", "type": "bool", "value": true}),
+        );
+    });
+    let (code, one) = Client::login(address, "blockone").await;
+    assert_eq!(code, 2, "blockone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "blockone's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let me = players::SELF;
+    // The animations in blockone's own mask blocks that carry a hit mark.
+    let blocks = |c: &Client, from: usize| -> Vec<i32> {
+        c.updates[from..]
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| {
+                e.index == me
+                    && e.fields
+                        .iter()
+                        .any(|f| matches!(f, players::Field::Hit { .. }))
+            })
+            .flat_map(|e| &e.fields)
+            .filter_map(|f| match f {
+                players::Field::Animation { id, .. } => Some(*id),
+                _ => None,
+            })
+            .collect()
+    };
+    let started = Instant::now();
+    one.until_pinging(Duration::from_secs(90), "a block with the dagger", |c| {
+        blocks(c, 0).contains(&378)
+    })
+    .await;
+    let seen = blocks(&one, 0);
+    assert!(!seen.contains(&404), "no default block animation: {seen:?}");
+    eprintln!(
+        "blockone: hit by an aggressive NPC after {:.1} s, blocking with the dagger's 378: {seen:?}",
+        started.elapsed().as_secs_f64()
+    );
+    // Wield the shield: EquipHandler, the listener's update for slot 5.
+    one.send(item_option2(1171, 0)).await;
+    one.until(Duration::from_secs(10), "the shield in slot 5", |c| {
+        c.containers.get(&94).and_then(|e| e.get(&5)) == Some(&(1171, 1))
+    })
+    .await;
+    let from = one.updates.len();
+    one.until_pinging(Duration::from_secs(90), "a block with the shield", |c| {
+        blocks(c, from).contains(&1156)
+    })
+    .await;
+    let seen = blocks(&one, from);
+    assert!(
+        !seen.contains(&378) && !seen.contains(&404),
+        "only the shield's block after wielding it: {seen:?}"
+    );
+    eprintln!("blockone: wields the wooden shield (1171) and blocks with 1156: {seen:?}");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

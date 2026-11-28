@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "upstream": {
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "url": "https://gitlab.com/2009scape/2009scape.git",
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only"
+    },
+    "client": {
+      "url": "https://gitlab.com/2009scape/rt4-client.git",
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only"
+    }
+  },
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/defence-animation/DefenceAnimationOracle.java": "137f5f1764d2c3d4309373abfa433dcd05f8aa3234131ba8893566b6df3260e3",
+    "oracle/defence-animation/generate.py": "c6156cb9578622b3325ffa80c36ff93ea15e7cda3643b737b669e6691a2e1b9b",
+    "oracle/wield-requirements/generate.py": "52912824faa32f67c65ad647ec7ef6f31a976ac463513a18dedfcc16d700686d",
+    "reference/server/Server/src/main/core/game/container/impl/EquipmentContainer.java": "81c78260eaeb3e9001e0d0b7a237ddf739998a778704089685b539eb487476df",
+    "reference/server/Server/src/main/core/game/node/entity/impl/Properties.java": "7cf72b427fce6197d09baf255207404ad961a384f8a2359c180ed8fa2bcc5096",
+    "reference/server/Server/src/main/core/game/system/config/ItemConfigParser.kt": "5b4bf5b5e95a5094fe66a1d3e1cf933653faa6f01b9fa3aa15a8262f47208e33",
+    "reference/server/Server/src/main/core/game/system/config/NPCConfigParser.kt": "c5ab551e7d5e92089b75f99f48fdc784fe10631b3e37a3a7db9bc696bde2b1a9",
+    "reference/server/Server/src/main/core/game/world/update/flag/context/Animation.java": "73320e2e4c356dccb6f446683d18dd5bfe1be8eee41eaba540e01acdb174aded",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "caseCount": 264,
+  "fixtureSha256": "c95f1e0d8ad5475b0732de5affa2fe0fdbb923352550f7cc590bb805f94eedab",
+  "scope": "Properties.updateDefenceAnimation verbatim from the pinned source with the defenceAnimation field's initialiser, Animation's (int) and (int, int, Priority) constructors and create(int) verbatim, and the two DEFENCE_ANIMATION keys and the SLOT_SHIELD/SLOT_WEAPON constants read from the pinned sources. Entity, NPC, Player, Container, Item and the two definitions' getConfiguration are adapters (the item's with the original's null fallback). Compares the resulting animation's id, delay, priority and identity (the configured object, a new object, or the field's previous object) and the exception class."
+}

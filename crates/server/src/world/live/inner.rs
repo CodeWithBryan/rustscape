@@ -1657,10 +1657,19 @@ impl equipment::Context for EquipmentContext<'_> {
             .map_err(binding)
     }
     fn defence_animation(&mut self, _: ()) -> inventory::Result<()> {
+        // Properties.updateDefenceAnimation over the player's own equipment.
+        use crate::player::properties::{DefenceError, DefenceSource};
+        let equipment = self.inner.canonical(&self.p).player.equipment();
         self.inner
-            .not_ported
-            .skip("Properties.updateDefenceAnimation (not ported)");
-        Ok(())
+            .with_profile(&self.p, |p| {
+                p.properties
+                    .update_defence_animation(DefenceSource::Player(&equipment))
+            })
+            .map_err(binding)?
+            .map_err(|e| match e {
+                DefenceError::Null => inventory::Error::Null,
+                DefenceError::Cast => inventory::Error::Type,
+            })
     }
     fn cape_perks(&mut self, _: &NodeHandle, _: &mut Container, _: usize) -> inventory::Result<()> {
         Err(unbound("skillcape perks (content)"))
