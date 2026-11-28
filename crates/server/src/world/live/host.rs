@@ -1660,6 +1660,11 @@ impl driver::Host<P> for Live {
         if let Some(result) = self.crafting_jewellery_pulse_body(pulse) {
             return result.map_err(fail);
         }
+        // SoftCraftPulse, HardCraftPulse and DragonCraftPulse
+        // (super::items::crafting_leather).
+        if let Some(result) = self.crafting_leather_pulse_body(pulse) {
+            return result.map_err(fail);
+        }
         // SpinningPulse and SilverCraftingPulse
         // (super::items::crafting_stations).
         if let Some(result) = self.crafting_station_pulse_body(pulse) {

@@ -7,7 +7,8 @@ Scope: the pinned `content/global/skill/crafting/BattlestaffListener.kt`
 `leather/SpikyVambraces.kt`. Gem cutting, limestone and stringing are
 docs/crafting-tools.md; spinning and silver casting are
 docs/crafting-stations.md; jewellery casting is
-docs/crafting-jewellery.md. The rest of the crafting package (leather,
+docs/crafting-jewellery.md; leather with a needle is
+docs/crafting-leather.md. The rest of the crafting package (tanning,
 pottery, weaving, light sources, snelms, snakeskin) is not ported.
 
 | original | here |

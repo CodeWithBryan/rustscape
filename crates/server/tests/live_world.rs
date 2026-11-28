@@ -4471,6 +4471,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     wares_part(address, &players).await;
     stations_part(address, &players).await;
     jewellery_part(address, &players).await;
+    leather_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -5551,6 +5552,145 @@ async fn jewellery_part(address: std::net::SocketAddr, players: &std::path::Path
     );
     eprintln!("ringman was refused a sapphire ring and a necklace and cast two gold rings");
     ring.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The leather part of the gather scenario: LeatherCraftPlugin,
+/// LeatherCraftInterface, LeatherCraftDialogue and the three pulses.
+async fn leather_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let read = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    // A needle, one thread, two leather, a hard leather and three green
+    // dragon leather, at Crafting 30.
+    let start = [3222, 3218, 0];
+    let inventory = [
+        (0, 1733, 1),
+        (1, 1734, 1),
+        (2, 1741, 1),
+        (3, 1741, 1),
+        (4, 1743, 1),
+        (5, 1745, 3),
+    ];
+    write_save_with(players, "traceone", "hideman", start, &inventory, |save| {
+        save["skills"][12]["static"] = Value::String("30".into());
+        save["skills"][12]["dynamic"] = Value::String("30".into());
+        // The experience stays under the 175 an unfinished tutorial caps it at.
+        save["skills"][12]["experience"] = Value::String("0.0".into());
+    });
+    let (code, hide) = Client::login(address, "hideman").await;
+    assert_eq!(code, 2, "hideman's login");
+    let mut hide = hide.unwrap();
+    hide.until(Duration::from_secs(10), "hideman's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = hide.messages.len();
+
+    // The needle on leather: the interface 154. A coif needs Crafting 38.
+    let (opened, texts) = (hide.opened.len(), hide.texts.len());
+    hide.send(use_item_on_item(1733, 0, 1741, 2)).await;
+    hide.until_pinging(Duration::from_secs(20), "the leather interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 154)
+    })
+    .await;
+    hide.send(button(154, 33)).await;
+    hide.until_pinging(Duration::from_secs(20), "the coif's refusal", |c| {
+        read(c, texts, "You need a crafting level of 38 to make a coif.")
+    })
+    .await;
+    // "Make All" (opcode 124) of the gloves (button 29): two pairs, five
+    // ticks each. A reel of thread has five uses, so the thread stays.
+    let opened = hide.opened.len();
+    hide.send(use_item_on_item(1733, 0, 1741, 2)).await;
+    hide.until_pinging(
+        Duration::from_secs(20),
+        "the leather interface again",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 154),
+    )
+    .await;
+    hide.send(if_button(124, 154, 29, -1)).await;
+    hide.until_pinging(Duration::from_secs(40), "two pairs of gloves", |c| {
+        amount(c, 1059) == 2
+    })
+    .await;
+    hide.pump(Duration::from_secs(3)).await;
+    assert!(
+        said(&hide, from, "You make a pair of leather gloves."),
+        "the gloves' message"
+    );
+    assert_eq!(
+        (
+            amount(&hide, 1741),
+            amount(&hide, 1734),
+            amount(&hide, 1733)
+        ),
+        (0, 1, 1),
+        "both leather are used and the thread has charges left"
+    );
+    assert_eq!(
+        hide.skills.get(&12).map(|s| s.1),
+        Some(27),
+        "two pairs of gloves are 27.6 experience"
+    );
+
+    // The needle on hard leather: the chatbox 309, and its button 6 makes one
+    // hardleather body.
+    let texts = hide.texts.len();
+    hide.send(use_item_on_item(1733, 0, 1743, 4)).await;
+    hide.until_pinging(Duration::from_secs(20), "the hardleather dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at == (309 << 16 | 6) && t.contains("Hardleather body"))
+    })
+    .await;
+    hide.send(continue_option(309, 6)).await;
+    hide.until_pinging(Duration::from_secs(40), "a hardleather body", |c| {
+        amount(c, 1131) == 1
+    })
+    .await;
+    hide.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        (amount(&hide, 1743), hide.skills.get(&12).map(|s| s.1)),
+        (0, Some(62)),
+        "the hard leather is used for 35 experience"
+    );
+
+    // The needle on green dragon leather: the chatbox 304 with the three
+    // names; a body needs Crafting 63.
+    let texts = hide.texts.len();
+    hide.send(use_item_on_item(1733, 0, 1745, 5)).await;
+    hide.until_pinging(Duration::from_secs(20), "the dragonhide dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at == (304 << 16 | 16) && t.contains("chaps"))
+    })
+    .await;
+    let texts = hide.texts.len();
+    hide.send(continue_option(304, 7)).await;
+    hide.until_pinging(Duration::from_secs(20), "the body's refusal", |c| {
+        read(c, texts, "You need a crafting level of 63 to make")
+    })
+    .await;
+    assert_eq!(amount(&hide, 1745), 3, "the dragon leather stays");
+    eprintln!(
+        "hideman was refused a coif and a dragonhide body and made two pairs of gloves and a hardleather body"
+    );
+    hide.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

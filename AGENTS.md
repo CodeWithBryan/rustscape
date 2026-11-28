@@ -1208,8 +1208,13 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   world/live/items/crafting_jewellery.rs; replayed against the JVM corpus
   fixtures/crafting-jewellery from oracle/crafting-jewellery, the live
   binding is not; the Slayer ring is refused live except through its
-  unguarded Make-X; the rest of the
-  crafting package is not ported; docs/crafting-jewellery.md) and Otto
+  unguarded Make-X;
+  docs/crafting-jewellery.md), crafting's leather with a needle
+  (world/crafting_leather.rs, run live by
+  world/live/items/crafting_leather.rs; replayed against the JVM corpus
+  fixtures/crafting-leather from oracle/crafting-leather, the live binding
+  is not; tanning and the rest of the crafting package are not ported;
+  docs/crafting-leather.md) and Otto
   Godblessed's barbarian
   training conversation (dialogue_dsl/otto.rs, run live by
   world/live/items/otto.rs; its spear topic always rejects because no

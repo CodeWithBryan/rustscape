@@ -84,6 +84,8 @@ pub struct Round {
     pub crafting_wares: super::items::crafting_wares::CraftingWaresWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
     pub crafting_jewellery: super::items::crafting_jewellery::CraftingJewelleryWorld,
+    /// The three leather pulses (super::items::crafting_leather).
+    pub crafting_leather: super::items::crafting_leather::CraftingLeatherWorld,
     /// The wheel plugin, SpinningPulse, SilverCraftingPulse and the
     /// furnaces (super::items::crafting_stations).
     pub crafting_stations: super::items::crafting_stations::CraftingStationsWorld,
