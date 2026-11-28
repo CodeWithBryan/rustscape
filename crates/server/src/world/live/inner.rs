@@ -472,10 +472,12 @@ impl interfaces::Context for Inner {
     fn listener_open(&mut self, component: &interfaces::Handle) -> interfaces::Result<()> {
         // InterfaceListeners.runOpen: BankInterface's onOpen(762)
         // (super::bank), the shop's onOpen(621) (super::shopping) and
-        // SilverCraftingListener's onOpen(438) run; no listener does
-        // nothing. Any other registered listener (the global handlers',
-        // which super::global_ui's world context runs) is refused here,
-        // never skipped.
+        // SilverCraftingListener's onOpen(438) run, and
+        // BankDepositBoxInterface's onOpen(11) is recorded for the deposit
+        // box's own open (super::banks); no listener does nothing. Any other
+        // registered listener (the global handlers', which
+        // super::global_ui's world context runs) is refused here, never
+        // skipped.
         let id = component.read().id;
         if let Some(callback) = self.interface_listeners.get_open(id)? {
             if let Some(result) = self.bank_open_listener(&callback, component) {

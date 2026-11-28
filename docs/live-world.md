@@ -298,7 +298,8 @@ modes of `rs09-server` are unchanged.
   (`Deferred::CloseChatbox`, host.rs) and the death screen's
   `open_default_tabs` (combat/player_death.rs). A global listener reached
   through one of those is refused by name, never skipped. For example,
-  opening the bank or a shop while the equipment screen is open, without
+  opening the bank, a shop or the deposit box (banks.rs
+  `deposit_open` opens 11 through `BankUi`) while the equipment screen is open, without
   the walk that closes it first; or, with 667 open, the clan tab's Clan
   Setup: `social::clan` opens 590 through `Inner`'s `open_component`,
   which closes 667 and reaches its onClose, refused, so 590 does not
@@ -308,16 +309,19 @@ modes of `rs09-server` are unchanged.
   through the shop's interface context". With no listener registered,
   runOpen does nothing and runClose answers true, as the original does.
 - The interface listeners registered in the live world, and where each
-  runs (checked on PR #20's rebase onto main at f44e250):
+  runs (checked on PR #20's rebase onto PR #18 at 201692a, main f44e250):
   BankInterface's onOpen(762) (bank.rs) and the shop's onOpen(621) and
   onClose(620) (shopping.rs) in every context; SilverCraftingListener's
   onOpen(438) (items/crafting_stations.rs) in the plain and the world
   context; LoginInterface's onClose(378) (`locks.isLocked("login")`) in
-  the plain and the world context; the other global handler listeners
-  (items kept on death 102, the equipment screen 667 and 670, the rules'
-  onClose(384), GenericItemSelect's onOpen and onClose(12) and the deposit
-  box's onOpen(11)) in the world context only, refused in the plain
-  context as above. No other open or close listener is registered: the live
+  the plain and the world context; BankDepositBoxInterface's onOpen(11) in
+  the world context, and in the plain context only within the deposit
+  box's own open (banks.rs `deposit_open` records it and runs it right
+  after `interfaceManager.open` returns; anywhere else it is refused with
+  its own message); the other global handler listeners (items kept on
+  death 102, the equipment screen 667 and 670, the rules' onClose(384) and
+  GenericItemSelect's onOpen and onClose(12)) in the world context only,
+  refused in the plain context as above. No other open or close listener is registered: the live
   crafting, jewellery, leather, glass, smithing, smelting and cooking
   bindings register none (their interfaces' buttons are `on` listeners or
   chatbox options), and the Grand Exchange's, the morph items' and the
