@@ -1091,6 +1091,7 @@ async fn drive(
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
+                "multiway" => multiway_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1148,6 +1149,7 @@ async fn drive(
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
+    multiway_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
 }
 
@@ -2492,6 +2494,137 @@ async fn scenery_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         one.players.plane,
         one.players.self_player().tile()
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The multiway overlay of `MultiwayCombatZone` (world/zone_impls.rs) in
+/// Al Kharid's palace (region 13105, borders 3282..3303 x 3159..3177),
+/// where the live world used to refuse "the window pane id from a zone" and
+/// so the walk. `enter` sends Interface(getWindowPaneId(), 7 fixed or 17
+/// resizable, 745, walkable) and the config (745, 1, shown); `leave` sends
+/// CloseInterface with the same pane and child. The pane is the open
+/// window pane's id (746 for this resizable client; 548 with none open).
+/// `multione` logs in inside the palace (the login's zone
+/// enter), uses bread on an Al-Kharid warrior (18; no handler: "Nothing
+/// interesting happens." on arrival), then talks to Zeke (541) north of the
+/// palace: the walk leaves the zone (the close) and reaches him.
+async fn multiway_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3293, 3168, 0];
+    write_save(&players, "traceone", "multione", start, &[(0, 2309, 1)]);
+    let (code, one) = Client::login(address, "multione").await;
+    assert_eq!(code, 2, "multione's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "multione's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    assert_eq!(one.position(), start, "multione's saved location");
+    // The pointers the original writes: getWindowPaneId (the open window
+    // pane: 548 fixed, 746 resizable), child 7 fixed or 17 resizable.
+    let pointers = [(548 << 16) | 7, (746 << 16) | 17];
+    let opened_overlay = |c: &Client| {
+        c.frames.iter().position(|f| {
+            f.opcode == 155
+                && f.payload.len() == 9
+                && f.payload[0] == 1
+                && u16::from_be_bytes([f.payload[7], f.payload[8]]) == 745
+                && pointers.iter().any(|&p| {
+                    let expected = updates::open_interface(1, p, 0, 745);
+                    expected.payload[1..5] == f.payload[1..5]
+                })
+        })
+    };
+    one.until(
+        Duration::from_secs(10),
+        "the multiway overlay at login",
+        |c| opened_overlay(c).is_some(),
+    )
+    .await;
+    let shown = one.frames.iter().any(|f| {
+        let expected = updates::interface_hidden(false, 0, (745 << 16) | 1);
+        f.opcode == expected.opcode
+            && f.payload.len() == expected.payload.len()
+            && f.payload[0] == expected.payload[0]
+            && f.payload[3..] == expected.payload[3..]
+    });
+    assert!(shown, "multione: the overlay's config (745, 1, shown)");
+
+    // Bread on the nearest Al-Kharid warrior: the walk runs inside the zone.
+    let warrior = |c: &Client| nearest_npcs(c, &[18]).first().map(|(i, _)| *i as i32);
+    one.until(Duration::from_secs(15), "an Al-Kharid warrior", |c| {
+        warrior(c).is_some()
+    })
+    .await;
+    let index = warrior(&one).unwrap();
+    eprintln!(
+        "multione at {:?}; Al-Kharid warriors in view: {:?}",
+        one.position(),
+        nearest_npcs(&one, &[18])
+    );
+    let from = one.messages.len();
+    one.send(use_with_npc(2309, 0, index)).await;
+    one.until(
+        Duration::from_secs(20),
+        "nothing interesting (warrior)",
+        |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "Nothing interesting happens.")
+        },
+    )
+    .await;
+    let at = one.position();
+    eprintln!("multione used bread on an Al-Kharid warrior (index {index}): {start:?} -> {at:?}");
+
+    // Walk out of the palace toward Zeke (out of view from the hall): the
+    // walk leaves the zone (CloseInterface 149 with the same pointer).
+    let frames_from = one.frames.len();
+    let outside = [3290, 3183];
+    one.send(actions::worldspace_walk(outside[0], outside[1], false))
+        .await;
+    one.until(Duration::from_secs(30), "the walk out of the palace", |c| {
+        c.position()[1] > 3177
+    })
+    .await;
+    // Talk to Zeke: the walk reaches him.
+    let zeke = |c: &Client| {
+        nearest_npcs(c, &[541])
+            .first()
+            .map(|(i, p)| (*i as i32, *p))
+    };
+    one.until(Duration::from_secs(15), "Zeke", |c| zeke(c).is_some())
+        .await;
+    let (index, _) = zeke(&one).unwrap();
+    one.send(npc_option1(index)).await;
+    one.until(Duration::from_secs(30), "the walk to Zeke", |c| {
+        let Some((_, z)) = zeke(c) else { return false };
+        let p = c.position();
+        (p[0] - z[0]).abs().max((p[1] - z[1]).abs()) <= 1
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let closed = one.frames[frames_from..].iter().any(|f| {
+        f.opcode == 149
+            && f.payload.len() == 6
+            && pointers.contains(&i32::from_be_bytes([
+                f.payload[2],
+                f.payload[3],
+                f.payload[4],
+                f.payload[5],
+            ]))
+    });
+    let at = one.position();
+    eprintln!(
+        "multione walked out of the palace and talked to Zeke: at {at:?} (overlay closed: {closed}); opened since: {:?}",
+        one.opened
+            .iter()
+            .filter(|(n, _)| *n >= frames_from)
+            .collect::<Vec<_>>()
+    );
+    assert!(at[1] > 3177, "multione left the multiway box");
+    assert!(closed, "multione: CloseInterface of the multiway overlay");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
