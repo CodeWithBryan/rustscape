@@ -669,6 +669,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Anvil => return Ok(None),
                 // SpinSpinningWheelPlugin.getDestination: null.
                 super::scenery::SceneryPlugin::Wheel => return Ok(None),
+                // FireOvenPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::Oven => return Ok(None),
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's

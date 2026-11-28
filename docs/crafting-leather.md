@@ -9,7 +9,8 @@ Scope: the pinned `content/global/handlers/iface/LeatherCraftPlugin.java`,
 `stop`. Spiky vambraces are docs/crafting-wares.md. Tanning
 (`TanningProduct`, `TanningInterface` and the tanners' dialogues), studded
 armour, snakeskin, `StitchCraftPlugin`, yak armour and the rest of the
-crafting package (pottery, weaving, light sources, snelms) are not ported.
+crafting package (weaving, light sources, snelms) are not ported; pottery
+is docs/crafting-pottery.md.
 
 | original | here |
 |---|---|

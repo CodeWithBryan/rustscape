@@ -1735,6 +1735,10 @@ impl Live {
                 super::scenery::SceneryPlugin::Wheel => self
                     .wheel_handle(&p)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // FireOvenPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Oven => self
+                    .pottery_oven_handle(&p)
+                    .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                 // FurnaceOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Furnace => match call.target.clone() {
                     Some(furnace) => self
