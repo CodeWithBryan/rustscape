@@ -117,9 +117,10 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   victim node, never to DestinationFlag.ENTITY's tile. Keep the
   constructor's takeover of currentMovement, setLast before setDestination,
   and pulse() answering false. Never write to fixtures/movement from this
-  oracle. `rs09-server --world` still uses a simplified path
-  (world/live/combat/host.rs `chase`); docs/attack-chase.md lists the
-  replacement. See docs/attack-chase.md.
+  oracle. `rs09-server --world` runs the library as each combat entry's
+  movement (world/live/combat/host.rs `chase_movement`, player_walk
+  `combat_motion`, made at the first setVictim); after touching it run the
+  live_world `sametile` scenario. See docs/attack-chase.md.
 
 - For core/api/utils WeightedTable, PlayerCamera or CameraUtils
   (world/api_utils), run `cargo test -p rs09-server --test api_utils` and

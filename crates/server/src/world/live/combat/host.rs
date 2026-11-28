@@ -227,73 +227,20 @@ impl Live {
         self.with_walk(|world| crate::world::movement::Context::walk_reset(world, None, node, None))
             .map_err(bind)
     }
-    /// The private `MovementPulse.updatePath()` of a combat pulse: a path to
-    /// `DestinationFlag.ENTITY`'s tile beside the victim, found with the
-    /// mover's pathfinder (smart for players, dumb for NPCs) and walked,
-    /// unless the last path went toward the victim's same tile and the queue
-    /// still has steps. This is not the MovementPulse body: the
-    /// interrupt, truncation and face steps of `updatePath` are not run.
-    fn chase(&mut self, e: &P) -> Result<()> {
+    /// The combat pulse's `MovementPulse` (`world::combat_chase`), made the
+    /// first time it is needed: `combat_chase::new` takes over the entity's
+    /// `currentMovement` then, where the original takes it over when the
+    /// entity's combat pulse is constructed.
+    fn chase_movement(&mut self, e: &P) -> Result<crate::world::movement::Movement> {
         let node = e.node();
-        let Some(victim) = self
-            .inner
-            .combat
-            .entities
-            .get(&node)
-            .and_then(|entry| entry.state.victim.clone())
-        else {
-            return Ok(());
-        };
-        if let Some(row) = self.npc_row(e)
-            && row.brain.fields.read().never_walks
-        {
-            return Ok(());
+        if let Some(m) = self.inner.combat_entry(e).chase.clone() {
+            return Ok(m);
         }
-        let Some(target) = self.cloc(&victim) else {
-            return Ok(());
-        };
-        let has_path = self
-            .inner
-            .state
-            .actor(node)
-            .map(|a| a.queue.has_path())
-            .unwrap_or(false);
-        let last = self
-            .inner
-            .combat
-            .entities
-            .get(&node)
-            .and_then(|entry| entry.chase.clone());
-        if has_path
-            && last
-                .as_ref()
-                .is_some_and(|l| l.coordinates() == target.coordinates())
-        {
-            return Ok(());
-        }
-        let finder = if self.inner.is_npc_node(node) {
-            crate::world::movement::DUMB
-        } else {
-            crate::world::movement::SMART
-        };
-        let victim_node = victim.node();
-        self.with_walk(|world| {
-            // DestinationFlag.ENTITY's destination beside the victim, as the
-            // pulse's flag gives it, else the victim itself.
-            let destination = crate::world::movement::Flag::Entity
-                .destination(world, Some(node), Some(victim_node))
-                .map_err(crate::world::player_walk::Error::Movement)?;
-            let path = match destination {
-                Some(destination) => world.find_path(node, destination, finder, true)?,
-                None => world.find_node_path(node, victim_node)?,
-            };
-            world.walk_path(node, path)
-        })
-        .map_err(bind)?;
-        if let Some(entry) = self.inner.combat.entities.get_mut(&node) {
-            entry.chase = Some(target);
-        }
-        Ok(())
+        let m = self
+            .with_walk(|world| world.combat_motion(node))
+            .map_err(bind)?;
+        self.inner.combat_entry(e).chase = Some(m.clone());
+        Ok(m)
     }
 }
 
@@ -1315,16 +1262,19 @@ impl cp::Host for Live {
         class.can_start_combat(self, npc, victim)
     }
     fn movement_update_path(&mut self, entity: &P) -> Result<()> {
-        self.chase(entity)
+        // movement.updatePath() (world::combat_chase over the walk world).
+        let mut m = self.chase_movement(entity)?;
+        self.with_walk(|world| crate::world::combat_chase::update_path(&mut m, world))
+            .map_err(bind)
     }
     fn movement_set_last(&mut self, entity: &P) -> Result<()> {
-        if let Some(entry) = self.inner.combat.entities.get_mut(&entity.node()) {
-            entry.chase = None;
-        }
+        let m = self.chase_movement(entity)?;
+        crate::world::combat_chase::set_last(&m);
         Ok(())
     }
-    fn movement_set_destination(&mut self, _: &P, _: Option<&P>) -> Result<()> {
-        // The destination is the pulse's victim, read by updatePath.
+    fn movement_set_destination(&mut self, entity: &P, victim: Option<&P>) -> Result<()> {
+        let m = self.chase_movement(entity)?;
+        crate::world::combat_chase::set_destination(&m, victim.map(P::node));
         Ok(())
     }
     fn interface_close(&mut self, entity: &P) -> Result<()> {
