@@ -124,6 +124,7 @@ modes of `rs09-server` are unchanged.
 | ground item packet, pickup | `processGroundItemAction`, `PickupPlugin`, `PickupHandler.take` | `world::ground_runtime` with the walk host as `legacy_runtime::Bindings` (`InteractPlugin.handle` over the canonical legacy scheduler: movement, then `interaction_arrival`), `world::pickup` at arrival over the canonical inventory, attributes, Ironman, pickup types, animator (535) and sound (2582) |
 | item, NPC, player, examine, track-finished packets | `processItemAction`, `InteractPlugin.handleItemOption` and `InteractPlugin$1`, `processNpcAction`, `processPlayerAction`, the examine branches, `TrackFinished` | `items.rs`: `world::packet_handlers` over the live world; an inventory item's InteractPlugin is a table made the first time it is asked for (`setDefault` over its definition's actions and `OPTION_HANDLERS`), an NPC's over its definition's options, a player's the one login set up; the item pulse on `GameWorld.Pulser`; `InteractPlugin.handle`/`handleInvalidInteraction` through the legacy runtime (walk, arrival, "Nothing interesting happens." with no content handler); `InteractionListeners` is the native registry (`world::interaction_listeners`) with `DropListener` and `EquipHandler` registered at boot (generic ITEM options) |
 | drop, equip | `DropListener`, `EquipHandler`, `EquipmentContainer` | the drop's soft queued script (due a tick later), `Item.getDropItem`, `GroundItemManager.create`, `droppedItem:ID`, the save task; `EquipHandler.handleEquip` with `EquipmentContainer.add` (`inventory::equipment::add_at` over the live equipment context: `ItemDefinition.hasRequirement` (`items::has_requirement`, JDK HashMap key order), the EquipmentListener and the InventoryListener of the canonical containers); the canonical equipment container is an `EquipmentContainer` bound to its player with its listener |
+| block animation | `Properties.updateDefenceAnimation` from `EquipmentListener.refresh`/`update`; `CombatSwingHandler.visualizeImpact` | `inner.rs` (`EquipmentContext::defence_animation`): `Properties::update_defence_animation` (`fixtures/defence-animation`, [defence-animation.md](defence-animation.md)) over the canonical equipment into the profile's Properties, at login (refresh) and when a weapon or shield slot changes (update); the impact's `defence_animation` service reads that field for a player and the NPC row's defence animation for an NPC. A failure (null item definition, a `defence_anim` of another class) propagates as the listener's exception. The NPC branch is ported but no live caller reaches it (the original's only caller is KillerwattBehavior, content) |
 | appearance | `Appearance.sync`, `Appearance.setAnimations`, `PlayerFlags530.Appearance` | `Inner::appearance_sync` registers the mask (`player.updateAppearance()`) at login and from the EquipmentListener; `live/appearance.rs` runs `player::appearance_writer` when the update phase writes the mask, over the live receivers (the canonical Appearance, equipment, render info and attributes, the profile's Properties and Skills, the SkullManager, the node's size, the configuration's `pvp` and `wild_pvp_enabled`); `prepareBodyData` runs inside the writer; `setAnimations` from the EquipmentListener sets the weapon's animations and render animation |
 | engine timers | `TimerRegistry` (the class scan's timers), `addAutoTimers`, `TimerManager.processTimers`, `saveTimers`/`parseTimers`, `Entity.hook`/`unhook`/`dispatch`, `hasTimerActive` | `timers.rs`: the fourteen `timers::content` prototypes in the world's registry (registered at the first timer operation, in scan order); `addAutoTimers` at `Entity.init` (AntiMacro, SkillRestore); `processTimers` for every player at the end of `Entity.tick`, the timer manager of the canonical profile (its three lists aliased); `timers::content::Natives` over `timers::Host` (the live world: native Skills through the live skills and settings contexts, the shared generator, messages, audio, equipment, rights, uids, the zone monitor's random-event restriction, the SkullManager, the per-entity hook lists) and over `timers::Saving` while a save is written or parsed (uids, ticks, the generator, the log; the messages and skull calls of a timer the parse registers are made right after the parse); `hasTimerActive` answers the walking queue (`frozen`), the zones (`teleblock`), the dragons (`dragonfire:immunity`), combat (`miasmic`) and `isPoisonImmune`; the SkullManager's `removeTimer`, `spawnTimer` and `registerTimer` go through the registry. NPCs: `processTimers` at the end of an NPC's `Entity.tick` over its own manager (the start-up's), `SkillRestore` joined at its first timer operation, `GrandExchangeTimer`'s NPC branch, NPC skills from the NPC row, NPC names from the definition, `NPC.task` from `world::slayer_tasks`, `applyPoison`, the specials' timers, `onEntityDeath`, `fullRestore`'s removals and the NPC behaviours' `removeTimer`; `Entity.scripts.removeWeakScripts` from a timer is the canonical script processor's |
 | global handlers | `ClassScanner` of the global handler classes, `InterfaceListeners`, `ComponentDefinition` plugins, OptionHandlers, `ClimbActionHandler` | `global.rs`: `registry::register_scanned` over the live InterfaceListeners, the interface definitions' plugins, the native InteractionListeners and the scenery option defaults at boot; the per-definition scenery handlers bound into the scenery definitions; buttons, open and close listeners and component plugins dispatched through `run_button`, `run_open` and `run_plugin` (`buttons.rs`); scenery OptionHandlers through `run_handler` and `handler_destination` (`destination.rs`, over the scene); the bodies' `Task`s submitted to `GameWorld.Pulser` and run with `run_task`; `GHost` is the handlers' `Host` (attributes, messages, interface text, the weapon, emote and music tabs, settings toggles, locks, the animator, the teleport location, scenery geometry, SpecialLadders) |
@@ -442,7 +443,7 @@ wealth and off-map check, `PlayerMonitor.log`/`logChat`/`logPrivateChat`/
 `PlayerStatsCounter.incrementKills`/`incrementRareDrop`, `core.api.sendNews`
 (rare drops) and `Repository.sendNews` (200m experience and level 99 news),
 `Skillcape.trim` at a level 99 (a worn or carried skillcape is not trimmed),
-`Properties.updateDefenceAnimation`, the region activity pulse (no unloading),
+the region activity pulse (no unloading),
 `RulesAndInfo.openFor`, ServerStore `daily-accounts` `addToList`,
 `WalkingQueue.reset` at logout; in saves:
 `AttributeSetEvent`, `FamiliarManager.parse`, `HouseManager.parse`,
@@ -926,6 +927,14 @@ the client-side player and NPC update decoders):
   administrators) is selected by `AggressiveHandler.selectTarget`, and the
   rat's hit mark arrives in its own player update (a miss: the character has
   not completed the tutorial, so `handleImpact` queues MISS).
+- `blockone` (a save by the same rats wielding a bronze dagger, 1205, with
+  a wooden shield, 1171, in its inventory) blocks a rat's hit with 378, the
+  dagger's configured `defence_anim`, in its own mask block before the hit
+  mark (never the Properties default 404); after it wields the shield the
+  next block is 1156, the original's fallback for a shield with no
+  `defence_anim`. `Properties.updateDefenceAnimation` runs from the
+  EquipmentListener's refresh (login) and update (a weapon or shield slot),
+  and the impact's `visualizeImpact` reads the field it set.
 - `deathone` (a save next to the giant rats with one hitpoint, `tutorial:complete`
   and `allow_admin_aggression`) passes the lobby (the welcome screen with
   `LastLoginInfo` 164; IfAction 378:140 runs `configureGameWorld` a tick
@@ -1021,8 +1030,15 @@ the client-side player and NPC update decoders):
   old player is in the repository; 4 such replies and 1.8 s in the measured
   run), is rebuilt where it stood, receives its own appearance block, and
   walks; `recontwo`, online throughout, sees it return with its appearance.
+- `RS09_LIVE_SCENARIOS=goblins` (opt-in, not in the full run) is a probe
+  for the test-world kit's one unexplained stall: the kit's goblin
+  character (attack, strength and defence 20, a bronze sword, east of
+  Lumbridge castle) fights `RS09_LIVE_FIGHTS` goblins (default 20) in a row
+  and fails, with both positions and the hit history, if a fight sees no
+  hit mark on either side for 30 seconds while the goblin is still shown.
+  See "The combat stall" under "Not covered".
 - `RS09_LIVE_COMBAT_ONLY` runs only the combat scenarios (fight, aggression,
-  death, grave, subclass, dragon, ranged, magic, special) after the first
+  block, death, grave, subclass, dragon, ranged, magic, special) after the first
   character's save (a shortcut while working on combat);
   `RS09_LIVE_SCENARIOS=a,b` runs only the named ones.
 - At least ten ticks, a mean interval between 590 and 700 ms.

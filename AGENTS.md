@@ -477,6 +477,16 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   outside the 24 skill names (24 included), the first failing skill's message
   and the cast failure of a configuration of another class. See
   docs/wield-requirements.md.
+- For Properties.updateDefenceAnimation (player/properties.rs
+  `update_defence_animation`) or its live call (world/live/inner.rs
+  `EquipmentContext::defence_animation`), run `cargo test -p rs09-server
+  --test defence_animation` and `cargo xtask defence-animation-oracle
+  --check` with Python/JDK 11, plus equipment, canonical_player and the
+  live_world `block` scenario. Preserve the 264 cases. Keep the shield slot
+  before the weapon, Animation.create's new MID object for 1156/424/397,
+  the configured object's identity, the NPC's field kept without a
+  configuration, and the field untouched by a failing cast or null
+  definition. See docs/defence-animation.md.
 - For the global handlers (world/global_handlers: AttackOptionPlugin,
   FollowOptionPlugin and its pulse, RequestOption, LoginValidationPlugin, the
   tab interfaces, MainGame/Login/Death/CharacterDesign/WorldMap/Experience/
