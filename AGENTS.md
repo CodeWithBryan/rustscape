@@ -107,6 +107,28 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   uses its own bodies; docs/helpers.md lists the replacements. See
   docs/helpers.md.
 
+- For the entity event hooks (world/entity_events: Entity.hook, unhook and
+  dispatch over the Events.kt classes; their live install
+  world/live/events.rs), run `cargo test -p rs09-server --test
+  entity_events` and `cargo xtask entity-events-oracle --check` with
+  Python/JDK 11, plus dialogue_dsl, content_timers, wilderness and
+  live_world (its `prayerhook` scenario). Preserve the 520 cases (23
+  designed, 400 random, 97 injected failures) and the provenance's event
+  class list, which EventClass must equal in order. Keep the contains check
+  by identity before the append and the list stored under the class even
+  when nothing was added, the first occurrence removed from every list with
+  emptied lists kept, the exact-class lookup, the copy taken before any
+  hook runs (an unhooked hook still runs, an added one does not) and a
+  failing hook ending the dispatch with earlier mutations kept. The map's
+  own HashMap order is unobservable and not reproduced. In `--world` one map
+  per entity holds every hook the engine registers (the DSL close hook, the
+  SkillRestore and SpellbookSwap timers' hooks, DarkZone's UsedWith hook);
+  content registrations (login listeners, quests, cutscenes) stay refused
+  or skipped where they would happen, so never answer a dispatch with a
+  fabricated content hook. A site that holds only `Inner` or its parts
+  refuses by name any hook needing the whole world. See
+  docs/entity-events.md.
+
 - For the combat chase (world/combat_chase: CombatPulse's private
   MovementPulse), run `cargo test -p rs09-server --test attack_chase --test
   movement` and `cargo xtask attack-chase-oracle --check` with Python/JDK

@@ -134,12 +134,12 @@ impl Host for Burial<'_> {
         self.live.inner.drain(&self.p);
         added.map_err(fail)
     }
-    fn dispatch_bone_bury(&mut self, _: i32) -> Result<()> {
+    fn dispatch_bone_bury(&mut self, id: i32) -> Result<()> {
+        // player.dispatch(BoneBuryEvent(boneId)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("BoneBuryEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p, super::super::events::LiveEvent::BoneBury { bone: id })
+            .map_err(fail)
     }
     fn stop_executing(&mut self) -> Result<bool> {
         self.live

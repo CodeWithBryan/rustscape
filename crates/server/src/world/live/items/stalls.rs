@@ -228,12 +228,15 @@ impl Host for Stealer<'_> {
         let name = self.live.inner.items.for_id(id).read().name.clone();
         name.ok_or(Error::Null)
     }
-    fn resource_produced(&mut self, _: i32, _: i32) -> Result<()> {
+    fn resource_produced(&mut self, id: i32, amount: i32) -> Result<()> {
+        // player.dispatch(ResourceProducedEvent(id, amount, node)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("ResourceProducedEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &p,
+                super::super::events::LiveEvent::ResourceProduced { item: id, amount },
+            )
+            .map_err(fail)
     }
     fn stun(&mut self, ticks: i32) -> Result<()> {
         // `pulseManager.clear()` stops this pulse: `SkillPulse.stop()`.

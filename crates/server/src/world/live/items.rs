@@ -1179,19 +1179,22 @@ impl equip::Context for Ctx<'_> {
     fn update_slayer_flags(&mut self, _: &Node) -> Result<()> {
         refused("SlayerEquipmentFlags.updateFlags")
     }
-    fn dispatch_equip(&mut self, _: &Node, _: i32, _: i32) -> Result<()> {
+    fn dispatch_equip(&mut self, player: &Node, id: i32, slot: i32) -> Result<()> {
+        // player.dispatch(ItemEquipEvent(item.id, item.slot)).
+        let p = self.player_of(player)?;
         self.0
-            .inner
-            .not_ported
-            .skip("ItemEquipEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p.0, super::events::LiveEvent::ItemEquip { item: id, slot })
+            .map_err(err)
     }
-    fn dispatch_unequip(&mut self, _: &Node, _: i32, _: i32) -> Result<()> {
+    fn dispatch_unequip(&mut self, player: &Node, id: i32, slot: i32) -> Result<()> {
+        // player.dispatch(ItemUnequipEvent(itemId, slot)).
+        let p = self.player_of(player)?;
         self.0
-            .inner
-            .not_ported
-            .skip("ItemUnequipEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &p.0,
+                super::events::LiveEvent::ItemUnequip { item: id, slot },
+            )
+            .map_err(err)
     }
     fn send_string(&mut self, player: &Node, text: &str, iface: i32, child: i32) -> Result<()> {
         let p = self.player_of(player)?;
@@ -1323,19 +1326,24 @@ impl listeners::Context for Ctx<'_> {
         );
         Ok(())
     }
-    fn dispatch_on(&mut self, _: &Node, _: &Node, _: Text) -> listeners::Result<()> {
+    fn dispatch_on(&mut self, p: &Node, _: &Node, option: Text) -> listeners::Result<()> {
+        // player.dispatch(InteractionEvent(node, option)).
+        let p = self
+            .player_of(p)
+            .map_err(|e| listeners::Error::Binding(format!("{e:?}")))?;
+        let option = String::from_utf16_lossy(&option);
         self.0
-            .inner
-            .not_ported
-            .skip("InteractionEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p.0, super::events::LiveEvent::Interaction { option })
+            .map_err(|e| listeners::Error::Binding(e.to_string()))
     }
-    fn dispatch_use(&mut self, _: &Node, _: i32, _: i32) -> listeners::Result<()> {
+    fn dispatch_use(&mut self, p: &Node, used: i32, with: i32) -> listeners::Result<()> {
+        // player.dispatch(UseWithEvent(used, with)).
+        let p = self
+            .player_of(p)
+            .map_err(|e| listeners::Error::Binding(format!("{e:?}")))?;
         self.0
-            .inner
-            .not_ported
-            .skip("UseWithEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p.0, super::events::LiveEvent::UseWith { used, with })
+            .map_err(|e| listeners::Error::Binding(e.to_string()))
     }
     fn interaction(
         &mut self,

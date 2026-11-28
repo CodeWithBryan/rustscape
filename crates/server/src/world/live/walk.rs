@@ -223,6 +223,8 @@ pub struct WalkHost<'a> {
     pub npc_views: Option<&'a std::collections::HashMap<Node, crate::world::npc_render::Handle>>,
     /// The combat state (combat pulses, attributes) the NPC tick queries.
     pub combat: &'a mut super::combat::CombatWorld,
+    /// `Entity.hooks` of every entity ([`super::events`]).
+    pub entity_hooks: &'a mut super::events::EntityHooks,
 }
 
 impl WalkHost<'_> {
@@ -451,9 +453,15 @@ impl player_walk::Services for WalkHost<'_> {
                 script_runtime::phase(state, self, &owner, phase)
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")))?;
             }
-            Event::TickEvent(_, _) => self
-                .not_ported
-                .skip("Entity tick event hooks (entity events not ported)"),
+            Event::TickEvent(n, ticks) => {
+                // Entity.tick: dispatch(TickEvent(GameWorld.getTicks())).
+                super::events::dispatch_hooks(
+                    self.entity_hooks,
+                    n,
+                    super::events::LiveEvent::Tick { ticks },
+                )
+                .map_err(binding)?
+            }
             Event::Skills(n) => {
                 // Skills.pulse(): returns at once (restoration is the
                 // SkillRestore timer's).

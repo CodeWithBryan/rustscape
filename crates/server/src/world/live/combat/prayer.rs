@@ -281,11 +281,16 @@ impl prayer::Host for PrayerHost<'_> {
             .queue_native(player, rs09_protocol::game::updates::synth_sound(id, 1, 0));
         Ok(())
     }
-    fn dispatch(&mut self, _: &P, _: PrayerEvent) -> Result<()> {
-        self.live.inner.not_ported.skip(
-            "PrayerActivatedEvent/PrayerDeactivatedEvent dispatch (entity event hooks not ported)",
-        );
-        Ok(())
+    fn dispatch(&mut self, player: &P, event: PrayerEvent) -> Result<()> {
+        // player.dispatch(PrayerActivatedEvent/PrayerDeactivatedEvent(type)):
+        // SkillRestore's prayer hook among the player's hooks.
+        let event = match event {
+            PrayerEvent::Activated(t) => crate::world::live::events::LiveEvent::PrayerActivated(t),
+            PrayerEvent::Deactivated(t) => {
+                crate::world::live::events::LiveEvent::PrayerDeactivated(t)
+            }
+        };
+        self.live.entity_event(&player.0, event).map_err(perr)
     }
     fn head_icon(&mut self, player: &P) -> Result<i32> {
         Ok(self

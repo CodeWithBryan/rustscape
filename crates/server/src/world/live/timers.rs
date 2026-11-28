@@ -14,6 +14,7 @@
 //! queued and made right after the parse returns ([`TimerCall`]), and every
 //! other service refuses by name. Every call into a system without a port is a
 //! refusal by name (listed in docs/live-world.md).
+use super::events::{self, LiveHook};
 use super::{
     P,
     host::Live,
@@ -38,7 +39,7 @@ use crate::{
     },
 };
 use rs09_protocol::game::{Frame, updates};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 /// `RandomEvents`: random event content is not ported, so no constant exists.
 #[derive(Clone, Debug)]
@@ -61,8 +62,6 @@ pub struct TimerWorld {
     /// The prototypes were registered (`ClassScanner.loadTimers`), the first
     /// time a timer operation needed the registry.
     pub registered: bool,
-    /// `Entity.hooks`: per entity, each event class's hook list in order.
-    pub hooks: HashMap<Node, HashMap<EventClass, Vec<Hook>>>,
     /// Calls a timer registered by a save's parse made, made after the parse.
     pub calls: Vec<TimerCall>,
     /// NPCs whose `SkillRestore` was registered on joining the live timers
@@ -97,27 +96,6 @@ pub fn alias(manager: &Manager) -> Manager {
         active: manager.active.clone(),
         pending: manager.pending.clone(),
         removing: manager.removing.clone(),
-    }
-}
-
-/// `Entity.hook(class, hook)`: appended to that class's list.
-fn hook(world: &mut TimerWorld, node: Node, class: EventClass, hook: Hook) {
-    world
-        .hooks
-        .entry(node)
-        .or_default()
-        .entry(class)
-        .or_default()
-        .push(hook);
-}
-/// `Entity.unhook(hook)`: removed from every list holding it.
-fn unhook(world: &mut TimerWorld, node: Node, hook: &Hook) {
-    if let Some(classes) = world.hooks.get_mut(&node) {
-        for list in classes.values_mut() {
-            if let Some(at) = list.iter().position(|h| h.same(hook)) {
-                list.remove(at);
-            }
-        }
     }
 }
 
@@ -803,11 +781,17 @@ impl<'a> content::Host for Host<'a> {
         skull::reset(self.ctx.live, &player.0).map_err(err)
     }
     fn hook(&mut self, entity: &P, class: EventClass, h: Hook) -> Result<()> {
-        hook(&mut self.inner().timers, entity.node(), class, h);
+        // Entity.hook: the entity's one hook map (super::events).
+        self.inner().hook_entity(
+            entity.node(),
+            events::timer_class(class),
+            LiveHook::Timer(h),
+        );
         Ok(())
     }
     fn unhook(&mut self, entity: &P, h: &Hook) -> Result<()> {
-        unhook(&mut self.inner().timers, entity.node(), h);
+        self.inner()
+            .unhook_entity(entity.node(), &LiveHook::Timer(h.clone()));
         Ok(())
     }
     fn dispatch(
@@ -817,16 +801,22 @@ impl<'a> content::Host for Host<'a> {
         timers: &mut Manager,
         registry: &Registry,
     ) -> Result<()> {
-        // Entity.dispatch: every hook of the event's class, from a copy.
+        // Entity.dispatch from a timer's body: every hook of the event's
+        // class in the entity's one map (super::events), from a copy. The
+        // timers' hooks run over the manager the timer is running in; any
+        // other hook of these classes would need the whole world, which the
+        // timer holds borrowed (none is registered for them here).
+        let class = events::timer_class(event.class());
         let hooks = self
             .inner()
-            .timers
-            .hooks
+            .entity_hooks
             .get(&entity.node())
-            .and_then(|classes| classes.get(&event.class()))
-            .cloned()
+            .and_then(|hooks| hooks.copy(&class))
             .unwrap_or_default();
         for h in hooks {
+            let LiveHook::Timer(h) = h else {
+                return refused("a non-timer hook dispatched from a timer's body");
+            };
             let mut natives = Natives {
                 host: &mut *self,
                 entity: entity.clone(),
@@ -1315,15 +1305,6 @@ impl Live {
             .player
             .with_profile(|profile| content::has_identifier(&profile.timers, identifier))
             .map_err(err)?
-    }
-
-    /// Entity.dispatch of an event the timers hook (prayer events).
-    pub fn dispatch_timer_event(&mut self, p: &P, event: Event<NoDialogue>) -> Result<()> {
-        self.with_timers(p, |natives, manager| {
-            let registry = natives.registry.clone();
-            let entity = natives.entity.clone();
-            content::Host::dispatch(natives.host, &entity, event, manager, &registry)
-        })
     }
 
     /// `Entity.isPoisonImmune()`: a Player's is `timers.getTimer(

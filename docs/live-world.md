@@ -131,7 +131,7 @@ modes of `rs09-server` are unchanged.
 | use-with, slot switch | `processUseWith`, `processSlotSwitch` | `items/use_with.rs`, `items/slots.rs`: `world::packet_handlers::use_with` (zone monitor, `InteractionListeners.run_use`, PluginInteractionManager, `UseWithHandler.HANDLERS`, `runUnhandledAction`) and `slot_switch` over the canonical inventory |
 | content use-with listeners | `WaterSourceListener`, `SandSourceListener`, `SackOnHay`, `HatStand`, `ChestKeyListener`, `FeedOnStrayDog`, `FeedFaladorSheepdog`, `CiderOnForester` (its `CiderOnForesterDialogue` is a native DialogueFile, `items/withnpc.rs`, over `inBorders`, `sendNPCDialogue`, the player's attributes and the Seers' Village diary); `InteractionListeners.run`'s use-with path; `PulseManager.run(pulse)` and ContentAPI `runTask` for their pulses | `items/everyday.rs`: the five `global_items2` classes (`registry::define`) and the two `item_on_npc` classes registered in the native InteractionListeners at boot, in the class scan's order; `run_use` walks to the scene object (`DestinationFlag.OBJECT`) or the NPC and the arrival runs the lambda (`registry::run_interaction`, `item_on_npc::run`) with `Everyday` as both libraries' `Host` (the canonical inventory, the animators, messages, the synth sound, the ground manager for what does not fit, the dialogue interpreter, the Falador diary, an NPC's force chat); the fill pulse and the sand task are STANDARD pulses of the player's canonical pulse manager on `GameWorld.Pulser`, dispatched by identity. ChestKeyListener's `replaceScenery` is `world::scenery::replace` (SceneryBuilder) over the cache scene, then `setActive(false)`: the scene's pulse runner is `GameWorld.Pulser` (the driver's), so the restore pulse runs there and its body is the scene's (`Live::pulse_body`); the object updates reach viewers through the chunk synchronisation |
 | small item-on-object listeners | `SapCollectListener`, `PoisonFountainListener`, `HairdresserCheeseListener`, `FishEasterEgg`, `GWDEntranceRopeListener`, `CoalTruckListener`, `KaramjaBananaCrateListener`, `SwampHoleRopeListener` | `items/withobject.rs`: `world::item_on_object` (ported without a JVM corpus, docs/item-on-object.md), registered at boot by `install_content_use` when the class scan names the class, with `WithObject` as its `Host` over `Everyday`'s services (the canonical inventory with its listeners, the animator, messages) plus `Container.replace` on the inventory, the action locks (`lock`, `unlock`), the player's attributes (a `/save:` key is saved), the persisted Falador diary (`finishTask`), `setVarbit`, and for the coal truck `sendDialogue`, the inventory's free slots and amounts, and the persisted Seers' Village diary (`isComplete`, `updateTask`, `finishTask`; an Int `setAttribute` runs the diary's coal truck `onAttributeSet` branch only, not the other diaries' attribute hooks). The truck's two options are scenery `on` listeners: `scenery.rs` defers `InteractionListeners.run` to `Live::scenery_listener_run` (the walk and the arrival's lambda); its `ZoneMonitor.interact` for a scenery answers false (of `ZoneBuilder.startup`'s six zones only WildernessZone and DarkZone override `interact`, for a Revenant NPC and for an Item). The banana crate and the swamp rope read and write the canonical player's `savedData.globalData` (`luthasTask`, `karamjaBananas`, `lumbridgeRope`), and the rope's `sendItemDialogue` is the interpreter's `sendItemMessage`. The use-with lambdas run at the arrival of `run_use`; the sap bucket's "empty" is an `on` listener run from the item option path (`items.rs` `invoke_on`). The three pulses are STANDARD pulses of the player's canonical pulse manager on `GameWorld.Pulser`, dispatched by identity (`WithObjectWorld`) |
-| woodcutting pulse | `AxeOnTree`, `WoodcuttingSkillPulse` | `items/woodcutting.rs`: AxeOnTree (registered with the listeners above) runs `gathering::woodcutting::Pulse` (verified by the gathering corpus) as a STANDARD pulse of the player's canonical pulse manager, dispatched by identity (`WoodcuttingWorld`); `Pulse.update`'s inactive-node check reads the tree's active flag, and `stop()` (the animation reset) also runs when the manager stops it. `Chop` is its `service::Context` over the live world, written without a corpus of its own: the tree's id and active flag, `Scenery.transform` and `SceneryBuilder.replace` (the stump for the respawn duration, restored by the scene's pulse), the player's location, animator, messages, attributes, Skills, the canonical inventory and equipment, the Seers' Village diary, the interpreter's plain dialogue, item names, the local players, the player count, the synth sound, `RandomFunction.RANDOM` and `ThreadLocalRandom`. Skipped or defaulted by name: the familiar boost, skillcape perks, bird nests, the ResourceProducedEvent, the adze's projectile, farming patches |
+| woodcutting pulse | `AxeOnTree`, `WoodcuttingSkillPulse` | `items/woodcutting.rs`: AxeOnTree (registered with the listeners above) runs `gathering::woodcutting::Pulse` (verified by the gathering corpus) as a STANDARD pulse of the player's canonical pulse manager, dispatched by identity (`WoodcuttingWorld`); `Pulse.update`'s inactive-node check reads the tree's active flag, and `stop()` (the animation reset) also runs when the manager stops it. `Chop` is its `service::Context` over the live world, written without a corpus of its own: the tree's id and active flag, `Scenery.transform` and `SceneryBuilder.replace` (the stump for the respawn duration, restored by the scene's pulse), the player's location, animator, messages, attributes, Skills, the canonical inventory and equipment, the Seers' Village diary, the interpreter's plain dialogue, item names, the local players, the player count, the synth sound, `RandomFunction.RANDOM` and `ThreadLocalRandom`. Skipped or defaulted by name: the familiar boost, skillcape perks, bird nests, the adze's projectile, farming patches |
 | cooking | `CookingRewrite` (the use-with listener, `cook`), `StandardCookingPulse`, `PieCookingPulse`, `PizzaCookingPulse`, `IntentionalBurnPulse`, `CookingDialogue`, `CookableItems` | `items/cooking.rs`: `world::cooking` with `Cook` as its `Host` (the canonical inventory and equipment, the native Skills for the level and the experience, `RandomFunction.RANDOM` for the burn roll and the spit, messages, the synth sound, the animator at HIGH priority, the ground manager for a spit or cake tin that does not fit, the `stats_manager:food_cooked` attribute); registered in the native InteractionListeners at boot with the other content use-with classes; a cooking pulse is a STANDARD pulse of the player's canonical pulse manager on `GameWorld.Pulser` (`start()` runs inside `PulseManager.run`; `reward`'s `setDelay` is copied to the pulse object), dispatched by identity; CookingDialogue is a DialogueFile of the player's native interpreter (the chatbox 307 with its item, text and child positions, the sinew options) and Cook-X is an input prompt (`world::input_prompt`) whose script is the dialogue's handler |
 | cow milking | `CowMilkingPlugin`, its `BucketHandler`; `UseWithHandler.HANDLERS`, `UseWithHandler$3` | `items/milking.rs`: `world::creatures::cow_milking` (replayed against the equipment-registers oracle) with the live world as `equipment_registers::Host` and `creatures::Host`, joined for this class only (the canonical inventory, the animator, the synth sound, messages; every service of the other creature and equipment-register classes refuses by name). `newInstance` runs at boot when the class scan names the plugin: "option:milk" on the definitions of the dairy cows 8689 and 12111 and "steal-cowbell" on scenery's option handlers (a `scenery::SceneryPlugin` beside the global handlers', run after the legacy walk and arrival), and the BucketHandler for the two cows in the world's `use_with::Registry`, which `processUseWith` now reads: its MovementPulse is the two-argument one (no `getDestination` override), its arrival faces the cow (`Node.getFaceLocation`) and runs `handle`. The milking pulse is a `CreaturePulse` run by the player's pulse manager (STANDARD), updated every tick by the world's runner; its `stop()` override (the animation reset) also runs when the manager stops it (`Deferred::ContentStop`) |
 | smelting | `FurnaceOptionPlugin`, its `SmeltUseWithHandler`, `SmeltingInterface`, `SmeltingPulse`, `Bar` | `items/smelting.rs`: `world::smelting` (ported without a JVM corpus, docs/smelting.md) with `Smelt` as its `Host` (the canonical inventory and equipment, the native Skills, the persisted diaries, `RandomFunction.RANDOM`, the animator, the synth sound, attributes, the numeric input prompt). `newInstance` runs at boot when the class scan names the plugin: "smelt" and "smelt-ore" on scenery's option handlers and "option:use" on 3044 and 21303 (a `scenery::SceneryPlugin`, whose `getDestination` is null: no "Donator Zone" is registered), and the SmeltUseWithHandler for the thirteen furnaces in the world's `use_with::Registry` (the two-argument MovementPulse). SmeltingInterface is the component plugin of 311 when the scan names it (`buttons.rs`); Smelt-X is a script of the input prompt (`talk.rs`). A smelting pulse is a STANDARD pulse of the player's canonical pulse manager on `GameWorld.Pulser`, dispatched by identity, whose `stop()` also runs when the manager stops it |
@@ -164,8 +164,20 @@ modes of `rs09-server` are unchanged.
 | eating, drinking | `ConsumableListener`, `Consumable.consume` of every class, the effects, the potion's dose script | `eating.rs`: `world::consumables` with `Eating` as its `Host` for one player (native Skills taken out of the profile for the call, Settings, the player's clocks, the canonical inventory, the animator, `consumables::join` over the engine timers, the combat pulse's `delayNextAttack`, `manualHit`); the dose message is a SOFT script kept by the world and run at the player's tick once due |
 | lobby | `LoginConfiguration.sendLobbyScreen`, `LastLoginInfo`, `LoginInterface` (378), `configureGameWorld` | a returning character with `tutorial:complete`: the login library's lobby with `LastLoginInfo` (164: the IPv4 address, written at once); the welcome screen's play button (140) through the global handlers (`player.locks.lock("login", 2)`, `closeInterface`, `runTask(1, 0)`) and `configure_game_world` over the live world; `LoginInterface`'s `onClose(378)` (`locks.isLocked("login")`) answers the interface context's `runClose`, so the Close packet the visual client sends before the button leaves the screen open |
 | commands | the `Command` branch of `PacketProcessor.process` (`Decoders530.COMMAND`, `PlayerMonitor.log`, `CommandSystem.parse`), `CommandMapping` from the class scan, `Command.attemptHandling`, the legacy `CommandSet`s, the Moderation, System, Teleport, PlayerAttribute, Misc, Spawn and Stats sets, `DevelopmentCommandSet`'s `setlevel` | `commands.rs`: `world::commands::handle_packet` over the registry `registration::register_all` builds at boot (the class scan's order; `EasterEvent`'s commands only when its `checkActive` is true at boot: April in UTC or `FORCE_EASTER_EVENTS`); `CommandHost` is `commands::Host` and `commands::sets::Host` over the live world. The rights rules are the library's: the account record's rights, `PLAYER_COMMANDS`, `I_AM_A_CHEATER` and `isDevMode` from the configuration (the shipped development configuration has `dev = true`, so every player may run every command, as in the original). Answered natively: messages, the account record and account storage, the location, attributes, `TeleportManager.send` (the live teleporters), `properties.teleportLocation`, `ZoneMonitor.parseCommand`, the canonical inventory, equipment and banks with their listeners, item definitions, the repository's name lookup and players, the saved-data fields the sets read. `setlevel` is content logic ported in the host (`commands.rs`, `CommandHost::setlevel`) from the pinned `DevelopmentCommandSet.kt` over the native Skills (`setStaticLevel`, `setLevel`, `updateCombatLevel`): ported without a corpus, so it is not differentially verified (only the live_world `commands` scenario runs it). `::ban`, `::ipban` and `::jail` are withheld: at boot their registry entries are re-registered in place with their own origin as a content body, so the rights check runs as in the original and the body is refused before any of it runs |
+| entity events | `Entity.hook`, `unhook` and `dispatch` (`HashMap<Class, ArrayList<EventHook>>`), the dispatch sites of InteractionEvent (InteractionListeners.run, InteractPlugin), ItemEquipEvent/ItemUnequipEvent (EquipHandler), ButtonClickEvent (PacketProcessor), InterfaceOpenEvent/InterfaceCloseEvent (InterfaceManager), DialogueOpen/OptionSelection/CloseEvent (DialogueInterpreter), UseWithEvent, PickUpEvent, TickEvent (Entity.tick), XPGainEvent and DynamicSkillLevelChangeEvent (Skills), PrayerActivated/DeactivatedEvent (Prayer), SelfDeathEvent (DeathTask), NPCKillEvent (NPC.finalizeDeath), SpellCastEvent (MagicSpell, SpellListeners), TeleportEvent (ModernListeners), AttributeSet/RemoveEvent (the teleporter's tele-pulse), ResourceProducedEvent, BoneBuryEvent, LitFireEvent, PrayerPointsRechargeEvent, ItemShopPurchase/SellEvent | `events.rs`: one `world::entity_events::Hooks` per entity in `Inner::entity_hooks` (verified by entity-events-oracle), holding the hooks the engine registers here: DialogueLabeller.afterClose's close hook, the SkillRestore and SpellbookSwap timers' hooks and DarkZone's UsedWith hook (which runs `dark_zone::process_use_with`; its tinderbox task is refused by name). Every site above dispatches at the original's point over a copy of the entity's list. Content hooks (the diaries, slayer, hunter, jobs, quests, cutscenes, random events) are registered by content that is not ported (`GameWorld.loginListeners` is skipped by name), so a dispatch reaches only the engine's hooks. A site inside a library host that holds only `Inner` or its parts (interface open/close, experience, level changes, pick-up, ground interactions, the tick) refuses by name any hook needing the whole world; none of the engine's hooks is registered for those classes. A player's map goes at logout |
 
 ## Deviations from the original
+
+- `Entity.setAttribute`/`removeAttribute` dispatch AttributeSetEvent/
+  AttributeRemoveEvent in the original on every attribute write. The live
+  world dispatches them only where the teleporter writes and removes its
+  attributes (world/live/magic.rs); its other attribute writes go straight
+  to the canonical attribute store without a dispatch, and a save's parse
+  does not dispatch (it holds no world). No hook the live world can
+  register listens for these classes.
+- The timers' hooks used to be appended without `ArrayList.contains`; they
+  now share the entity's one map, so a hook already in a list is not added
+  twice (Entity.hook's rule).
 
 - `core.api.getAttribute(player, key, default)` for `::getattribute` answers
   with `GameAttributes.getAttribute(key, fail)`: "/save:" is removed from the
@@ -415,21 +427,17 @@ Skipped (the original runs content or a system without a port; nothing is
 sent or changed; the first call of each is logged with `--verbose`):
 `addAutoTimers`' GrandExchangeTimer and HolidayRandoms,
 `AggressiveHandler`'s tolerance calls from the NPC renderer,
-`DynamicSkillLevelChangeEvent`, `InterfaceOpenEvent` and `InterfaceCloseEvent`
-dispatch (entity event hooks), `GlobalStats.incrementDeathCount`,
+`GlobalStats.incrementDeathCount`,
 `SlayerEquipmentFlags.updateFlags` after a death, `PlayerMonitor.log` PK
 (logged only), `Repository.sendNews` (permadeath),
-`ButtonClickEvent` dispatch, `checkForWealthUpdate`,
-BankerNPC's prototype construction, `DialogueOpenEvent` and
-`DialogueOptionSelectionEvent` dispatch, `ItemShopPurchaseEvent`/
-`ItemShopSellEvent` dispatch, `PlayerMonitor.logTrade` (logged only),
+`checkForWealthUpdate`,
+BankerNPC's prototype construction, `PlayerMonitor.logTrade` (logged only),
 `GrandExchange.addBotOffer` from the shops' player stock clear (the items
 are dropped without being offered),
 `CombatPulse.stop` before an interaction, `Commands.define`,
-`ComponentPlugin.open`, `Discord.postPlayerAlert`, entity tick event hooks,
-`Entity.hook(UsedWith)`/`unhook` of DarkZone, the equip listeners' `removeWeakScripts` and
-event with no content listener, `InteractionEvent`, `PickUpEvent`, `UseWithEvent`, `ItemEquipEvent` and
-`ItemUnequipEvent` dispatch, `FamiliarManager.login`, `FriendsListInterface.open`,
+`ComponentPlugin.open`, `Discord.postPlayerAlert`,
+the equip listeners' `removeWeakScripts` and
+event with no content listener, `FamiliarManager.login`, `FriendsListInterface.open`,
 `GameWorld.loginListeners`, `GameWorld.logoutListeners`, `GameWorld.tickListeners` other
 than GraveController and Shops,
 `HouseManager.leave`, `InterfaceListeners.runOpen`, `PlayerMonitor` drop-trade
@@ -437,15 +445,13 @@ log and DUPE_ALERT (logged only),
 LoginConfiguration's per-item equipment hooks, `Managers.tick`, NPC attributes (return-to-spawn,
 lastForceTalk), `Player.tick`'s potion timers,
 wealth and off-map check, `PlayerMonitor.log`/`logChat`/`logPrivateChat`/
-`logXpGains`, `XPGainPlugins.run`, `XPGainEvent`, `PrayerActivatedEvent`/
-`PrayerDeactivatedEvent`, `SelfDeathEvent` and `NPCKillEvent` dispatch,
-`PlayerStatsCounter.incrementKills`/`incrementRareDrop`, `core.api.sendNews`
+`logXpGains`, `XPGainPlugins.run`, `PlayerStatsCounter.incrementKills`/`incrementRareDrop`, `core.api.sendNews`
 (rare drops) and `Repository.sendNews` (200m experience and level 99 news),
 `Skillcape.trim` at a level 99 (a worn or carried skillcape is not trimmed),
 `Properties.updateDefenceAnimation`, the region activity pulse (no unloading),
 `RulesAndInfo.openFor`, ServerStore `daily-accounts` `addToList`,
 `WalkingQueue.reset` at logout; in saves:
-`AttributeSetEvent`, `FamiliarManager.parse`, `HouseManager.parse`,
+`AttributeSetEvent` (the parse holds no world), `FamiliarManager.parse`, `HouseManager.parse`,
 persist-player content hooks.
 
 The original's answer with no content registered: `AssistSession` (none),
@@ -670,8 +676,6 @@ node of the item handlers); familiar specials; the autocast selection tab
 component close (`interfaceManager.close`, `openTab(weaponInterface)`);
 `playAudio` with a location; the spell classes' `openTab`, `setVarbit`,
 `setComponentVisibility` and `setAttackStyle`. Skipped by name:
-`SpellCastEvent`, `TeleportEvent`, `AttributeSetEvent` and
-`AttributeRemoveEvent` dispatch (entity event hooks are not ported) and
 `removeWeakScripts` in `SpellListeners.run`.
 
 ## Verification
@@ -1108,19 +1112,19 @@ reach with `dev = false`.
   for logs in the inventory (`items/firemaking.rs`, no JVM corpus,
   docs/firemaking.md): a tinderbox or a bow used with logs lights a fire
   that burns out into ashes; the ground item registrations are not
-  installed and `LitFireEvent` is skipped. Bone burying is installed
+  installed. Bone burying is installed
   (`items/bones.rs` over `world/bone_burying.rs`, no JVM corpus,
   docs/bone-burying.md): the "bury" option of the 31 `Bones` items digs,
   and a STRONG queued script a tick later empties the slot and rewards
-  the prayer experience; `BoneBuryEvent` is skipped (the jobs' counter
-  never moves), nothing here grants the pyre ship bonus the script
+  the prayer experience; `BoneBuryEvent` is dispatched but reaches no
+  hook (the jobs, which count it, are not ported), nothing here grants the pyre ship bonus the script
   reads, and the Ectofuntus is not ported. Praying at altars is installed
   (`items/altar.rs` over `world/prayer_altar.rs`, no JVM corpus,
   docs/prayer-altar.md): "pray" and "pray-at" of PrayerAltarListener's 87
   altars recharge the prayer points, the two boosted altars give two
   more, Elidinis' statuette also raises hitpoints and the chaos altar 412
   queues its trap teleport; `hasRequirement` answers false, so the tribal
-  statue never recharges, `PrayerPointsRechargeEvent` is skipped and the
+  statue never recharges and the
   chaos altar 61's "check" (Merlin's Crystal) is not installed. Fletching
   logs with a knife is installed (`items/fletching.rs` over
   `world/fletching_logs.rs`, docs/fletching-logs.md; the library is
@@ -1253,8 +1257,7 @@ reach with `dev = false`.
   fishing's is, barbarian mixes, spear smithing, bow firemaking and pyre
   ships are not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the
   books) are not ported. In these bodies the familiar boost
-  is 0, skillcape perks are inactive and the ResourceProducedEvent is
-  skipped; the shooting star's bonus timer is read from the player's
+  is 0 and skillcape perks are inactive; the shooting star's bonus timer is read from the player's
   timers, which nothing here starts (shooting stars are not ported), and
   the Varrock armour's extra ore needs a diary no content here completes.
   `MiningSkillPulse` and `PickaxeRepairPlugin` are not installed. In both

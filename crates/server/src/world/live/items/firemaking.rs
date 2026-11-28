@@ -282,12 +282,12 @@ impl Host for Fire<'_> {
     fn world_ticks(&mut self) -> Result<i32> {
         Ok(self.live.inner.ticks)
     }
-    fn dispatch_lit_fire(&mut self, _: i32) -> Result<()> {
+    fn dispatch_lit_fire(&mut self, log_id: i32) -> Result<()> {
+        // player.dispatch(LitFireEvent(logId)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("LitFireEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p, super::super::events::LiveEvent::LitFire { log: log_id })
+            .map_err(fail)
     }
     fn animate(&mut self, id: i32) -> Result<()> {
         self.live

@@ -321,12 +321,15 @@ impl Host for Crafter<'_> {
         let p = self.p.clone();
         self.live.run_silver_pulse(&p, pulse).map_err(fail)
     }
-    fn resource_produced(&mut self, _id: i32, _amount: i32, _furnace: &Option<Node>) -> Result<()> {
+    fn resource_produced(&mut self, id: i32, amount: i32, _furnace: &Option<Node>) -> Result<()> {
+        // player.dispatch(ResourceProducedEvent(id, amount, source)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("ResourceProducedEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &p,
+                super::super::events::LiveEvent::ResourceProduced { item: id, amount },
+            )
+            .map_err(fail)
     }
 }
 
