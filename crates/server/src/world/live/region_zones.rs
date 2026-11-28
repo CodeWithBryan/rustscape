@@ -83,6 +83,20 @@ impl Live {
         self.inner.current = Some(p.clone());
         Ok(self.inner.canonical(&p).player.manager())
     }
+    /// [`Self::ui`] for one call: the interface context's current player is
+    /// this player while `f` runs and the previous one afterwards, so a zone
+    /// enter or leave nested in another player's interface operation does not
+    /// redirect that operation's frames.
+    fn with_ui<T>(
+        &mut self,
+        node: &NodeHandle,
+        f: impl FnOnce(&mut Self, &interfaces::Manager) -> Result<T>,
+    ) -> Result<T> {
+        let previous = self.inner.current.clone();
+        let result = self.ui(node).and_then(|manager| f(self, &manager));
+        self.inner.current = previous;
+        result
+    }
 }
 
 // ---------------------------------------------------- SkullManager
@@ -292,7 +306,7 @@ impl zone_impls::Host for Live {
     /// `InterfaceManager.getWindowPaneId()`: the open window pane's id, or
     /// 548 when none is open (the ported manager's `pane_id`).
     fn window_pane_id(&mut self, player: &NodeHandle) -> Result<i32> {
-        Ok(self.ui(player)?.pane_id())
+        self.with_ui(player, |_, manager| Ok(manager.pane_id()))
     }
     /// `PacketRepository.send(Interface.class, ...)`: the Interface packet
     /// written through the ported `interfaces::send_interface`.
@@ -304,16 +318,17 @@ impl zone_impls::Host for Live {
         interface: i32,
         walkable: bool,
     ) -> Result<()> {
-        let manager = self.ui(player)?;
-        interfaces::send_interface(
-            &mut self.inner,
-            &manager,
-            window,
-            component,
-            interface,
-            walkable,
-        )
-        .map_err(zerr)
+        self.with_ui(player, |live, manager| {
+            interfaces::send_interface(
+                &mut live.inner,
+                manager,
+                window,
+                component,
+                interface,
+                walkable,
+            )
+            .map_err(zerr)
+        })
     }
     /// `PacketRepository.send(CloseInterface.class, ...)`: CloseInterface
     /// writes the manager's packet count, then the window and component
@@ -326,10 +341,13 @@ impl zone_impls::Host for Live {
         _: i32,
         _: bool,
     ) -> Result<()> {
-        let manager = self.ui(player)?;
-        let pointer = window.wrapping_shl(16) | (component & 65535);
-        let frame = rs09_protocol::game::updates::close_interface(manager.packet_count(1), pointer);
-        interfaces::Context::send(&mut self.inner, frame).map_err(zerr)
+        self.with_ui(player, |live, manager| {
+            interfaces::Context::validate_manager(&mut live.inner, manager).map_err(zerr)?;
+            let pointer = window.wrapping_shl(16) | (component & 65535);
+            let frame =
+                rs09_protocol::game::updates::close_interface(manager.packet_count(1), pointer);
+            interfaces::Context::send(&mut live.inner, frame).map_err(zerr)
+        })
     }
     /// `getPacketDispatch().sendInterfaceConfig(interface, child, hide)`.
     fn interface_config(
@@ -339,9 +357,10 @@ impl zone_impls::Host for Live {
         child: i32,
         hide: bool,
     ) -> Result<()> {
-        let manager = self.ui(player)?;
-        interfaces::Context::interface_config(&mut self.inner, &manager, interface, child, hide)
-            .map_err(zerr)
+        self.with_ui(player, |live, manager| {
+            interfaces::Context::interface_config(&mut live.inner, manager, interface, child, hide)
+                .map_err(zerr)
+        })
     }
     fn set_multi_zone(&mut self, entity: &NodeHandle, multi: bool) -> Result<()> {
         if self.is_player(entity) {

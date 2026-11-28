@@ -94,6 +94,8 @@ struct Client {
     projectiles: Vec<(usize, updates::Projectile)>,
     /// Interfaces opened (server opcode 155): (frame number, interface id).
     opened: Vec<(usize, i32)>,
+    /// The window mode sent at login is resizable (mode > 1).
+    resizable: bool,
     /// Interface texts (171): (frame number, component pointer, text).
     texts: Vec<(usize, i32, String)>,
 }
@@ -129,6 +131,17 @@ impl Client {
         name: &str,
         reconnect: bool,
     ) -> (i32, Option<Client>) {
+        Self::login_with(address, name, reconnect, 2).await
+    }
+
+    /// A login with the client's window mode (1 fixed, 2 resizable: the
+    /// server's `isResizable` is `windowMode > 1`).
+    async fn login_with(
+        address: std::net::SocketAddr,
+        name: &str,
+        reconnect: bool,
+        window_mode: u8,
+    ) -> (i32, Option<Client>) {
         let mut peer = LoginPeer::connect(address, false, name.as_bytes())
             .await
             .expect("login handshake");
@@ -137,7 +150,7 @@ impl Client {
                 LoginRequest {
                     username: name.as_bytes(),
                     password: b"livetest",
-                    window_mode: 2,
+                    window_mode: window_mode.into(),
                     screen_width: 765,
                     screen_height: 503,
                     reconnect,
@@ -178,6 +191,7 @@ impl Client {
                 npc_hits: Vec::new(),
                 projectiles: Vec::new(),
                 opened: Vec::new(),
+                resizable: window_mode > 1,
                 texts: Vec::new(),
             }),
         )
@@ -2502,54 +2516,103 @@ async fn scenery_scenario(address: std::net::SocketAddr, saves: &std::path::Path
 /// Al Kharid's palace (region 13105, borders 3282..3303 x 3159..3177),
 /// where the live world used to refuse "the window pane id from a zone" and
 /// so the walk. `enter` sends Interface(getWindowPaneId(), 7 fixed or 17
-/// resizable, 745, walkable) and the config (745, 1, shown); `leave` sends
-/// CloseInterface with the same pane and child. The pane is the open
-/// window pane's id (746 for this resizable client; 548 with none open).
-/// `multione` logs in inside the palace (the login's zone
-/// enter), uses bread on an Al-Kharid warrior (18; no handler: "Nothing
-/// interesting happens." on arrival), then talks to Zeke (541) north of the
-/// palace: the walk leaves the zone (the close) and reaches him.
+/// resizable, 745, walkable) and then the config (745, 1, shown); `leave`
+/// sends CloseInterface with the same pane and child. Run once resizable
+/// and once fixed.
 async fn multiway_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    multiway_part(address, saves, "multione", 2).await;
+    multiway_part(address, saves, "multitwo", 1).await;
+}
+
+/// The counter `c` for which `build(c)` writes exactly `frame`'s payload.
+fn counter_of(frame: &Frame, build: impl Fn(i32) -> Frame) -> Option<i32> {
+    (0..=0xFFFF).find(|&c| {
+        let expected = build(c);
+        expected.opcode == frame.opcode && expected.payload == frame.payload
+    })
+}
+
+/// One character of [`multiway_scenario`]. It logs in inside the palace
+/// without the tutorial, so `LoginConfiguration.configureGameWorld` runs at
+/// login: `sendGameConfiguration` opens the WindowsPane (746 resizable, 548
+/// fixed) before `RegionManager.move` reaches the zone's enter, so the
+/// overlay's pane is that WindowsPane. It uses bread on an Al-Kharid warrior
+/// (18; no handler: "Nothing interesting happens." on arrival), walks out of
+/// the palace (the leave) and talks to Zeke (541): that walk reaches him.
+async fn multiway_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    window_mode: u8,
+) {
     let players = saves.join("players");
     let start = [3293, 3168, 0];
-    write_save(&players, "traceone", "multione", start, &[(0, 2309, 1)]);
-    let (code, one) = Client::login(address, "multione").await;
-    assert_eq!(code, 2, "multione's login");
+    write_save(&players, "traceone", name, start, &[(0, 2309, 1)]);
+    let (code, one) = Client::login_with(address, name, false, window_mode).await;
+    assert_eq!(code, 2, "{name}'s login");
     let mut one = one.unwrap();
-    one.until(Duration::from_secs(10), "multione's rebuild", |c| {
+    one.until(Duration::from_secs(10), "the rebuild", |c| {
         c.base.is_some() && !c.updates.is_empty()
     })
     .await;
-    assert_eq!(one.position(), start, "multione's saved location");
-    // The pointers the original writes: getWindowPaneId (the open window
-    // pane: 548 fixed, 746 resizable), child 7 fixed or 17 resizable.
-    let pointers = [(548 << 16) | 7, (746 << 16) | 17];
-    let opened_overlay = |c: &Client| {
-        c.frames.iter().position(|f| {
-            f.opcode == 155
-                && f.payload.len() == 9
-                && f.payload[0] == 1
-                && u16::from_be_bytes([f.payload[7], f.payload[8]]) == 745
-                && pointers.iter().any(|&p| {
-                    let expected = updates::open_interface(1, p, 0, 745);
-                    expected.payload[1..5] == f.payload[1..5]
-                })
-        })
+    assert_eq!(one.position(), start, "{name}'s saved location");
+    let (pane, child) = if one.resizable { (746, 17) } else { (548, 7) };
+    let pointer = (pane << 16) | child;
+    let overlay = |f: &Frame| {
+        f.opcode == 155
+            && f.payload.len() == 9
+            && u16::from_be_bytes([f.payload[7], f.payload[8]]) == 745
     };
     one.until(
         Duration::from_secs(10),
         "the multiway overlay at login",
-        |c| opened_overlay(c).is_some(),
+        |c| c.frames.iter().any(overlay),
     )
     .await;
-    let shown = one.frames.iter().any(|f| {
-        let expected = updates::interface_hidden(false, 0, (745 << 16) | 1);
-        f.opcode == expected.opcode
-            && f.payload.len() == expected.payload.len()
-            && f.payload[0] == expected.payload[0]
-            && f.payload[3..] == expected.payload[3..]
+    one.pump(Duration::from_secs(1)).await;
+    let opens: Vec<usize> = (0..one.frames.len())
+        .filter(|&i| overlay(&one.frames[i]))
+        .collect();
+    assert_eq!(opens.len(), 1, "{name}: one overlay open at login");
+    let open_at = opens[0];
+    let open_count = counter_of(&one.frames[open_at], |c| {
+        updates::open_interface(1, pointer, c, 745)
+    })
+    .unwrap_or_else(|| {
+        panic!(
+            "{name}: the overlay open is not Interface({pane}, {child}, 745, walkable): {}",
+            hex(&one.frames[open_at].payload)
+        )
     });
-    assert!(shown, "multione: the overlay's config (745, 1, shown)");
+    // The WindowsPane of sendGameConfiguration comes first.
+    let windows = updates::windows_pane(pane, 0, 0);
+    let pane_at = one
+        .frames
+        .iter()
+        .position(|f| {
+            f.opcode == windows.opcode
+                && f.payload.len() == windows.payload.len()
+                && f.payload[..2] == windows.payload[..2]
+        })
+        .unwrap_or_else(|| panic!("{name}: no WindowsPane {pane}"));
+    assert!(
+        pane_at < open_at,
+        "{name}: WindowsPane {pane} before the overlay"
+    );
+    // sendInterfaceConfig(745, 1, false) after it, with the next count.
+    let config = updates::interface_hidden(false, (open_count + 1) & 0xFFFF, (745 << 16) | 1);
+    let config_at = one.frames[open_at + 1..]
+        .iter()
+        .position(|f| f.opcode == config.opcode && f.payload == config.payload)
+        .map(|i| i + open_at + 1);
+    assert!(
+        config_at.is_some(),
+        "{name}: the overlay's config (745, 1, shown) with count {} after the open",
+        open_count + 1
+    );
+    eprintln!(
+        "{name} (window mode {window_mode}): WindowsPane {pane} at frame {pane_at}; Interface({pane}, {child}, 745) count {open_count} at frame {open_at}; config at {config_at:?}"
+    );
 
     // Bread on the nearest Al-Kharid warrior: the walk runs inside the zone.
     let warrior = |c: &Client| nearest_npcs(c, &[18]).first().map(|(i, _)| *i as i32);
@@ -2558,11 +2621,6 @@ async fn multiway_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     })
     .await;
     let index = warrior(&one).unwrap();
-    eprintln!(
-        "multione at {:?}; Al-Kharid warriors in view: {:?}",
-        one.position(),
-        nearest_npcs(&one, &[18])
-    );
     let from = one.messages.len();
     one.send(use_with_npc(2309, 0, index)).await;
     one.until(
@@ -2576,14 +2634,12 @@ async fn multiway_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     )
     .await;
     let at = one.position();
-    eprintln!("multione used bread on an Al-Kharid warrior (index {index}): {start:?} -> {at:?}");
+    eprintln!("{name} used bread on an Al-Kharid warrior (index {index}): {start:?} -> {at:?}");
 
     // Walk out of the palace toward Zeke (out of view from the hall): the
-    // walk leaves the zone (CloseInterface 149 with the same pointer).
+    // walk leaves the zone, CloseInterface 149 with the same pointer.
     let frames_from = one.frames.len();
-    let outside = [3290, 3183];
-    one.send(actions::worldspace_walk(outside[0], outside[1], false))
-        .await;
+    one.send(actions::worldspace_walk(3290, 3183, false)).await;
     one.until(Duration::from_secs(30), "the walk out of the palace", |c| {
         c.position()[1] > 3177
     })
@@ -2605,26 +2661,21 @@ async fn multiway_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     })
     .await;
     one.pump(Duration::from_secs(2)).await;
-    let closed = one.frames[frames_from..].iter().any(|f| {
-        f.opcode == 149
-            && f.payload.len() == 6
-            && pointers.contains(&i32::from_be_bytes([
-                f.payload[2],
-                f.payload[3],
-                f.payload[4],
-                f.payload[5],
-            ]))
-    });
+    let closes: Vec<i32> = one.frames[frames_from..]
+        .iter()
+        .filter(|f| f.opcode == 149)
+        .filter_map(|f| counter_of(f, |c| updates::close_interface(c, pointer)))
+        .collect();
     let at = one.position();
     eprintln!(
-        "multione walked out of the palace and talked to Zeke: at {at:?} (overlay closed: {closed}); opened since: {:?}",
-        one.opened
-            .iter()
-            .filter(|(n, _)| *n >= frames_from)
-            .collect::<Vec<_>>()
+        "{name} walked out of the palace and talked to Zeke: at {at:?}; CloseInterface({pane}, {child}) counts {closes:?}"
     );
-    assert!(at[1] > 3177, "multione left the multiway box");
-    assert!(closed, "multione: CloseInterface of the multiway overlay");
+    assert!(at[1] > 3177, "{name} left the multiway box");
+    assert_eq!(
+        closes.len(),
+        1,
+        "{name}: one CloseInterface({pane}, {child}) of the overlay"
+    );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
