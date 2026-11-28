@@ -132,6 +132,8 @@ pub struct Live {
     /// The command system: the registry and the settings its rights rules
     /// read ([`super::commands`]).
     pub commands: super::commands::LiveCommands,
+    /// `SystemManager` with the worker fields it drives ([`super::system`]).
+    pub system: super::system::SystemState,
 }
 
 pub fn fail(e: impl std::fmt::Debug) -> driver::Error {
@@ -931,8 +933,8 @@ impl login::Host<P> for Live {
         self.inner.log_line(format!("printStackTrace {error:?}"));
     }
     fn is_updating(&mut self) -> bool {
-        // SystemManager: this world never schedules an update.
-        false
+        // SystemManager.isUpdating() (super::system).
+        self.system_is_updating()
     }
     fn parse_save(&mut self, p: &P) -> login::Result<Option<Parser>> {
         let location = self.inner.slot(p).location.clone();
@@ -1569,6 +1571,10 @@ impl driver::Host<P> for Live {
         Ok(())
     }
     fn pulse_body(&mut self, pulse: &pulses::Handle) -> driver::Result<bool> {
+        // SystemUpdate's pulse (super::system).
+        if let Some(result) = self.system_pulse_body(pulse) {
+            return result.map_err(fail);
+        }
         // Combat pulses, impact pulses and death tasks (super::combat).
         if let Some(result) = self.combat_pulse_body(pulse) {
             return result.map_err(fail);

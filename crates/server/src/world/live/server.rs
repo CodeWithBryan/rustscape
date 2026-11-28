@@ -117,15 +117,27 @@ pub struct Running {
     /// The account storage `Auth.configure` made (a test registers an
     /// account in it before its first login, as `AccountRegister` would).
     pub accounts: Arc<dyn crate::auth::storage::AccountStorage>,
-    stop: Arc<AtomicBool>,
+    terminate: Arc<AtomicBool>,
+    ended: Arc<tokio::sync::Notify>,
     worker: Option<JoinHandle<()>>,
     saver: Option<JoinHandle<()>>,
 }
 impl Running {
-    /// Stops the worker after its current tick (saving every playing
-    /// character first) and waits for the saver to write everything.
+    /// Asks the worker to run the shutdown hook (`SystemShutdownHook.run`,
+    /// the termination of `super::system`) after its current tick: what
+    /// Ctrl+C does.
+    pub fn request_termination(&self) {
+        self.terminate.store(true, Ordering::SeqCst);
+    }
+    /// Notified once the worker has ended, whichever way the world was
+    /// terminated (Ctrl+C, `::shutdown`, the end of `::update`).
+    pub fn ended(&self) -> Arc<tokio::sync::Notify> {
+        self.ended.clone()
+    }
+    /// Terminates the world (unless it has been already), waits for the
+    /// worker and then for the saver thread to write every queued save.
     pub fn stop(mut self) {
-        self.stop.store(true, Ordering::SeqCst);
+        self.request_termination();
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -172,12 +184,20 @@ pub fn start(options: Options) -> Result<Running, String> {
         joins: Mutex::new(joins),
         online: live.online.clone(),
     });
-    let stop = Arc::new(AtomicBool::new(false));
-    let worker_stop = stop.clone();
+    let terminate = Arc::new(AtomicBool::new(false));
+    let ended = Arc::new(tokio::sync::Notify::new());
+    let worker_terminate = terminate.clone();
+    let worker_ended = ended.clone();
     let worker_stats = stats.clone();
+    let mut live = live;
+    // MajorUpdateWorker.start(): worker.start().
+    live.system.worker_thread_alive = true;
     let worker = std::thread::Builder::new()
         .name("Major Update Worker".into())
-        .spawn(move || worker_loop(live, admissions, worker_stop, worker_stats))
+        .spawn(move || {
+            worker_loop(live, admissions, worker_terminate, worker_stats);
+            worker_ended.notify_one();
+        })
         .map_err(|e| e.to_string())?;
     Ok(Running {
         gate,
@@ -187,22 +207,30 @@ pub fn start(options: Options) -> Result<Running, String> {
         stats,
         boot: report,
         accounts,
-        stop,
+        terminate,
+        ended,
         worker: Some(worker),
         saver: Some(saver),
     })
 }
 
+/// `MajorUpdateWorker`'s thread. It runs while `running` is true; the
+/// termination (`super::system`) sets it false. A termination requested
+/// from outside (Ctrl+C, [`Running::stop`]) runs the shutdown hook here,
+/// between ticks. When the loop ends, the saves the termination queued are
+/// built and handed to the saver thread, and the world is dropped, which
+/// lets the saver finish.
 fn worker_loop(
     mut live: Live,
     admissions: std_mpsc::Receiver<JoinRequest>,
-    stop: Arc<AtomicBool>,
+    terminate: Arc<AtomicBool>,
     stats: Arc<Stats>,
 ) {
     let mut next_session: SessionId = 1;
     let mut last_start: Option<Instant> = None;
+    live.system.worker_started = true;
     std::thread::sleep(TICK);
-    while !stop.load(Ordering::SeqCst) {
+    while live.system.worker_running && !terminate.load(Ordering::SeqCst) {
         let start = Instant::now();
         if let Some(last) = last_start {
             stats.interval_micros.fetch_add(
@@ -231,20 +259,20 @@ fn worker_loop(
         stats
             .max_work_micros
             .fetch_max(work.as_micros() as u64, Ordering::Relaxed);
+        if !live.system.worker_running {
+            break;
+        }
         if let Some(rest) = TICK.checked_sub(work) {
             std::thread::sleep(rest);
         }
     }
-    // Shutdown: every playing character is saved as the autosave does.
-    let repository = live.repository.clone();
-    if let Err(error) = (driver::Autosave {
-        ticks: live.driver.ticks().get(),
-    })
-    .run(&mut live, &repository)
-    {
-        eprintln!("[live] shutdown save failed: {error:?}");
-    }
+    // Ctrl+C or a stop: SystemShutdownHook.run (nothing when a command
+    // or the updater has terminated the world already).
+    live.system_shutdown_hook();
+    // The saves the termination left to TaskExecutor are built here; the
+    // saver thread writes them once the world is dropped.
     run_tasks(&mut live);
+    drop(live);
 }
 
 /// The admission of one prepared login (`Login.proceedWith` and the rest of
@@ -821,6 +849,8 @@ pub fn run(
         .build()?;
     let stats = running.stats.clone();
     let final_stats = stats.clone();
+    let terminate = running.terminate.clone();
+    let ended = running.ended();
     runtime.block_on(async move {
         let service = crate::runtime::Service::new(catalog, config, seed)?;
         let server = service.start(tcp, websocket).await?;
@@ -846,7 +876,18 @@ pub fn run(
                 }
             })
         };
-        tokio::signal::ctrl_c().await?;
+        // Ctrl+C runs SystemShutdownHook on the worker thread; `::shutdown`
+        // and the end of `::update` terminate the world from inside a tick.
+        // Either way the transport closes once the worker has ended.
+        tokio::select! {
+            signal = tokio::signal::ctrl_c() => {
+                signal?;
+                println!("Ctrl+C: terminating the world...");
+                terminate.store(true, Ordering::SeqCst);
+                ended.notified().await;
+            }
+            _ = ended.notified() => println!("The world terminated itself."),
+        }
         report.abort();
         server.shutdown().await?;
         Ok::<_, std::io::Error>(())
@@ -857,6 +898,11 @@ pub fn run(
         final_stats.mean_work_millis(),
         final_stats.mean_interval_millis()
     );
+    // Waits for the saver thread to write every queued save.
     running.stop();
+    println!(
+        "Saves written: {}.",
+        final_stats.saves_written.load(Ordering::Relaxed)
+    );
     Ok(())
 }

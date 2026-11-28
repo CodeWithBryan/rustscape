@@ -118,7 +118,7 @@ modes of `rs09-server` are unchanged.
 | `Player.reset` | `Entity.reset` â€¦ | masks reset, teleport flag, render information, hitpoints packet, `flagged-for-save`, op counts; `ChunkUpdateTracker.resetAll` clears the scene's chunk update flags |
 | `Animator.reset` | `entity.animator.reset()` | `prepared_animation` animators over the canonical masks and clocks, definitions from cache archive 20 |
 | collision | `RegionManager` | `world::scene` over cache archive 5, regions loaded around players as they arrive |
-| saves | `PlayerParser.saveImmediately`, `SaveTask`, autosave | the save text is built by the canonical player (`Player::save_text`) on the worker thread after the tick; the `PlayerSave` thread writes `<saves>/players/<name>.json`; the autosave every 50 ticks and a final save of every playing character at shutdown |
+| saves | `PlayerParser.saveImmediately`, `SaveTask`, autosave | the save text is built by the canonical player (`Player::save_text`) on the worker thread after the tick; the `PlayerSave` thread writes `<saves>/players/<name>.json`; the autosave every 50 ticks; at termination the disconnection queue's saves (below) |
 | account | `details.save()` | the account storage `Auth.configure` made from the configuration (in memory with `persist_accounts = false`) |
 | ground items | `GroundItemManager`, `GroundSpawn`, `GroundSpawnLoader` | `ground_items.rs`: the start-up's manager list, spawn registry and `ItemDefinition.OPTION_HANDLERS` (the loader ran in the start-up), each item joined to the scene chunk of its location in manager order; `world::ground_manager` (create, destroy, get, increase, `pulse` from the driver's update sequence) over the scene's chunks and dirty tracker; respawns submitted to `GameWorld.Pulser` (the driver's runner) and dispatched by identity; `GroundSpawn` answers its own privacy and activity in the manager and in chunk synchronisation; a departed dropper's uid and name stay readable |
 | ground item packet, pickup | `processGroundItemAction`, `PickupPlugin`, `PickupHandler.take` | `world::ground_runtime` with the walk host as `legacy_runtime::Bindings` (`InteractPlugin.handle` over the canonical legacy scheduler: movement, then `interaction_arrival`), `world::pickup` at arrival over the canonical inventory, attributes, Ironman, pickup types, animator (535) and sound (2582) |
@@ -165,7 +165,72 @@ modes of `rs09-server` are unchanged.
 | lobby | `LoginConfiguration.sendLobbyScreen`, `LastLoginInfo`, `LoginInterface` (378), `configureGameWorld` | a returning character with `tutorial:complete`: the login library's lobby with `LastLoginInfo` (164: the IPv4 address, written at once); the welcome screen's play button (140) through the global handlers (`player.locks.lock("login", 2)`, `closeInterface`, `runTask(1, 0)`) and `configure_game_world` over the live world; `LoginInterface`'s `onClose(378)` (`locks.isLocked("login")`) answers the interface context's `runClose`, so the Close packet the visual client sends before the button leaves the screen open |
 | commands | the `Command` branch of `PacketProcessor.process` (`Decoders530.COMMAND`, `PlayerMonitor.log`, `CommandSystem.parse`), `CommandMapping` from the class scan, `Command.attemptHandling`, the legacy `CommandSet`s, the Moderation, System, Teleport, PlayerAttribute, Misc, Spawn and Stats sets, `DevelopmentCommandSet`'s `setlevel` | `commands.rs`: `world::commands::handle_packet` over the registry `registration::register_all` builds at boot (the class scan's order; `EasterEvent`'s commands only when its `checkActive` is true at boot: April in UTC or `FORCE_EASTER_EVENTS`); `CommandHost` is `commands::Host` and `commands::sets::Host` over the live world. The rights rules are the library's: the account record's rights, `PLAYER_COMMANDS`, `I_AM_A_CHEATER` and `isDevMode` from the configuration (the shipped development configuration has `dev = true`, so every player may run every command, as in the original). Answered natively: messages, the account record and account storage, the location, attributes, `TeleportManager.send` (the live teleporters), `properties.teleportLocation`, `ZoneMonitor.parseCommand`, the canonical inventory, equipment and banks with their listeners, item definitions, the repository's name lookup and players, the saved-data fields the sets read. `setlevel` is content logic ported in the host (`commands.rs`, `CommandHost::setlevel`) from the pinned `DevelopmentCommandSet.kt` over the native Skills (`setStaticLevel`, `setLevel`, `updateCombatLevel`): ported without a corpus, so it is not differentially verified (only the live_world `commands` scenario runs it). `::ban`, `::ipban` and `::jail` are withheld: at boot their registry entries are re-registered in place with their own origin as a content body, so the rights check runs as in the original and the body is refused before any of it runs |
 
+## Termination (`system.rs`)
+
+`world::system_manager` is installed: `SystemManager.flag` at boot (PRIVATE
+under `dev = true`, otherwise ACTIVE, as `GameWorld.prompt(true)` ends),
+`::update [ticks]` (`setCountdown`, `flag(UPDATING)`: SystemUpdatePacket 85
+to every player, the updater submitted to `GameWorld.Pulser` and dispatched
+by identity), `::cancelupdate`, and `::shutdown`, whose `exitProcess`
+runs the JVM's shutdown hook. Ctrl+C on `rs09-server --world` runs the same
+hook. All three reach one path, `SystemShutdownHook.run` ->
+`flag(TERMINATED)` -> `SystemTermination.terminate`, on the worker thread:
+Ctrl+C between ticks, `::shutdown` and the updater's last pulse inside the
+tick. In order:
+
+1. Networking off (`Server.running = false`); `AIRepository.clearAllBots`
+   (a named default answer: there are no bots).
+2. `Server.getReactor().terminate()`: every session's link to the
+   transport is dropped and pending admissions are refused.
+3. The worker is stopped: the loop ends after the current tick.
+4. For every player of the repository: `details.save()` (the account
+   storage) and `player.clear()` (into the disconnection queue).
+5. Shutdown listeners (the class scan registers none), PlayerMonitor's
+   flush (named skip), the world persists `ServerStore` then
+   `GraveController` (named skips: no archive writes are ported, so the
+   store is the start-up's), then `save(DATA_PATH)`.
+6. `save` drains the disconnection queue: `update()` every 100 ms for up to
+   5 s of wall time (it acts only when the tick counter, now stopped, is a
+   multiple of 3), then `clear()`, which finishes every entry by force:
+   `sendLogout`, `finishClear` (the logout listeners, `Entity.clear`,
+   zones, renderables, the logout events), `Repository.removePlayer`, the
+   clan leave and the save.
+
+Save texts are built on the worker thread (an entry `update()` finished
+through `TaskExecutor` is built right after the loop ends). The `PlayerSave`
+thread writes them, and the process exits only after that thread has
+drained (`Running::stop` joins it). The tick never waits on file I/O.
+
+LOGOUT: in the original, `Reactor.terminate()` closes the one selector
+every client session is registered on, and it does so before the players
+are cleared. So the LOGOUT (86) that `sendLogout` writes finds
+`!key.isValid()` and the session is disconnected instead. The client sees
+the connection end, not a logout, and so it does here: the frames queued
+after step 2 are never delivered. The live_world test
+`live_world_termination_saves_every_player` checks all three ways in.
+Each time, the connection ends, no 86 arrives (`::update` delivers 85 with
+the countdown first), and the save on disk has the location and the
+coins changed just before.
+
+Measured before this change: Ctrl+C stopped the transport, then the
+worker, whose exit ran an Autosave of every playing character. The save
+did reach the disk (location and inventory as they were), and the client
+saw the connection end. None of the termination ran: no `player.clear()`
+or disconnection queue (logout listeners, `finishClear`, removal), no
+persists, and `::shutdown`/`::update` were refused.
+
 ## Deviations from the original
+
+- Termination: after `::shutdown`, the rest of that tick runs here (the
+  original's world thread never returns from `exitProcess`); its frames
+  reach no client, because the sessions are already closed. After the
+  updater's termination, the original's JVM can stay up with no worker;
+  here the process exits once the saver has drained. The
+  disconnection queue's non-forced saves (`TaskExecutor.executeSQL`) are
+  built before exit; in the original that coroutine races the JVM's exit.
+  `MajorUpdateWorker.start()` on the running worker is the original's
+  `IllegalThreadStateException`, so `::cancelupdate` fails after it has put
+  the state back to ACTIVE, as there.
 
 - `core.api.getAttribute(player, key, default)` for `::getattribute` answers
   with `GameAttributes.getAttribute(key, fail)`: "/save:" is removed from the
@@ -513,8 +578,7 @@ ported bodies submit (mute's store pulse for an offline name, `reply`,
 `PlayerDetails.ipAddress` and `compName`, `core.api.addItemOrDrop`,
 `RulesAndInfo.setBaseRulesAndInfo`, the AWT clipboard (answered with the
 `HeadlessException` the headless original throws), `Entity.sendChat` (the silly chat of `::bank` without rights),
-`sendDialogue`, the system manager (`::update`, `::cancelupdate`,
-`::shutdown`), the authenticator's password calls, `ServerStore`,
+`sendDialogue`, the authenticator's password calls, `ServerStore`,
 `ChargedItem` and `Item.setCharge` (`::charge`), the data-file read of
 `::modcr`, Castle Wars' `::to` row, and from the Misc, Spawn and Stats sets:
 NPC creation (`::npc`), scenery and region queries (`::object`,

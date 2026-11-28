@@ -64,6 +64,7 @@ pub mod scripts;
 pub mod server;
 pub mod shopping;
 pub mod subclasses;
+pub mod system;
 pub mod tabs;
 pub mod talk;
 pub mod timers;

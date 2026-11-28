@@ -722,6 +722,159 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// How the world is terminated in [`live_world_termination_saves_every_player`].
+#[derive(Clone, Copy, Debug)]
+enum Termination {
+    /// Ctrl+C on `rs09-server --world`: `Running::request_termination`.
+    CtrlC,
+    /// `::shutdown` (`exitProcess`, the JVM's shutdown hook).
+    Shutdown,
+    /// `::update 4`: SystemUpdatePacket, then the updater's last pulse.
+    Update,
+}
+
+/// The system manager's termination (`SystemShutdownHook` ->
+/// `SystemManager.flag(TERMINATED)` -> `SystemTermination.terminate`), run
+/// three ways in three worlds: Ctrl+C, `::shutdown` and the end of
+/// `::update 4`. Each time a new character (an administrator under the
+/// development configuration) moves with `::tele` and spawns coins with
+/// `::item`, the world is terminated, and then: the connection ends; no
+/// LOGOUT (86) reaches the client, because the reactor's termination
+/// (which in the original closes the selector every session is
+/// registered on) comes before the players are cleared; the worker ends
+/// on its own after `::shutdown` and `::update`; and once the saver
+/// thread has drained, the save file holds the new location and the
+/// coins. `::update` sends SystemUpdatePacket (85) with the countdown
+/// first.
+#[test]
+fn live_world_termination_saves_every_player() {
+    let Some((cache, data)) = inputs() else {
+        eprintln!(
+            "SKIPPED: the live world needs assets/cache and runs/startup-loaders-oracle/template (or RS09_CACHE / RS09_STARTUP_WORLD)"
+        );
+        return;
+    };
+    for (n, how) in [
+        Termination::CtrlC,
+        Termination::Shutdown,
+        Termination::Update,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let saves =
+            std::env::temp_dir().join(format!("rs09-live-termination-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&saves);
+        let running = server::start(Options {
+            data: data.clone(),
+            cache: cache.clone(),
+            saves: saves.clone(),
+            verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        })
+        .expect("the live world boots");
+        let limits = rs09_cache::Limits::default();
+        let catalog = Arc::new(
+            rs09_server::catalog::Catalog::new(
+                rs09_cache::store::Store::open(
+                    &cache,
+                    rs09_cache::store::StorageMode::Resident,
+                    limits,
+                )
+                .unwrap(),
+                limits,
+                1024,
+                16 * 1024 * 1024,
+            )
+            .unwrap(),
+        );
+        let tokio = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_all()
+            .build()
+            .unwrap();
+        let service = Service::new(
+            catalog,
+            Config {
+                authenticator: Some(running.authenticator.clone()),
+                world: Some(running.gate.clone()),
+                ..Config::default()
+            },
+            530,
+        )
+        .unwrap();
+        let name = format!("termination{n}");
+        let ended = running.ended();
+        tokio.block_on(async {
+            let server = service
+                .start("127.0.0.1:0".parse().unwrap(), None)
+                .await
+                .unwrap();
+            let mut one = enter(server.tcp, &name).await;
+            one.send(command("tele 3221 3219 0")).await;
+            one.until(Duration::from_secs(10), "::tele 3221 3219 0", |c| {
+                c.position() == [3221, 3219, 0]
+            })
+            .await;
+            one.send(command("item 995 7")).await;
+            one.until(Duration::from_secs(5), "::item 995 7", |c| {
+                c.containers
+                    .get(&93)
+                    .is_some_and(|c| c.values().any(|&(id, n)| id == 995 && n == 7))
+            })
+            .await;
+            let from = one.frames.len();
+            match how {
+                Termination::CtrlC => running.request_termination(),
+                Termination::Shutdown => one.send(command("shutdown")).await,
+                Termination::Update => one.send(command("update 4")).await,
+            }
+            // The worker ends by itself (for Ctrl+C, after the hook it was
+            // asked to run).
+            timeout(Duration::from_secs(30), ended.notified())
+                .await
+                .unwrap_or_else(|_| panic!("{how:?}: the worker did not end"));
+            one.until(Duration::from_secs(10), "the connection to end", |c| {
+                c.closed
+            })
+            .await;
+            let opcodes: Vec<u8> = one.frames[from..].iter().map(|f| f.opcode).collect();
+            assert!(
+                !opcodes.contains(&86),
+                "{how:?}: no LOGOUT after the reactor's termination: {opcodes:?}"
+            );
+            if let Termination::Update = how {
+                let update = one.frames[from..]
+                    .iter()
+                    .find(|f| f.opcode == 85)
+                    .unwrap_or_else(|| panic!("::update sends SystemUpdatePacket: {opcodes:?}"));
+                assert_eq!(update.payload, [0, 4], "the countdown of ::update 4");
+            }
+            server.shutdown().await.unwrap();
+        });
+        // Waits for the saver thread to write everything queued.
+        running.stop();
+        let text = std::fs::read_to_string(saves.join(format!("players/{name}.json")))
+            .unwrap_or_else(|e| panic!("{how:?}: {name}.json: {e}"));
+        let saved: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            saved["core_data"]["location"].as_str(),
+            Some("3221,3219,0"),
+            "{how:?}: the saved location"
+        );
+        let coins = saved["core_data"]["inventory"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["id"].as_str() == Some("995") && i["amount"].as_str() == Some("7"));
+        assert!(
+            coins,
+            "{how:?}: the saved coins: {}",
+            saved["core_data"]["inventory"]
+        );
+        let _ = std::fs::remove_dir_all(&saves);
+    }
+}
+
 /// The scenario a headless client drives against a running live world at
 /// `address` whose saves directory is `saves`: a new character, its login
 /// tick against the world trace, a walk, a second character, both logouts,

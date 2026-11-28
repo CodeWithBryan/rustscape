@@ -17,7 +17,10 @@
 //! `properties.teleportLocation`, the zone monitor's `parseCommand`, the
 //! canonical inventory, equipment and banks (`add`, `remove`, `getAmount`,
 //! `replace`, `getMaximumAdd`, ...), item definitions, the repository's
-//! name lookup and online list, and the saved-data fields the sets read.
+//! name lookup and online list, the saved-data fields the sets read, and
+//! the system manager of `::update`, `::cancelupdate` and `::shutdown`
+//! (`super::system`: `::shutdown`'s `exitProcess` runs the shutdown hook,
+//! the termination Ctrl+C runs).
 //!
 //! One content body is ported here, from the pinned
 //! `DevelopmentCommandSet.kt` (the `setlevel` lambda, with its
@@ -27,7 +30,7 @@
 //! with "not ported in the live world") and listed in docs/live-world.md:
 //! the not-ported command bodies (`Body::Content`), the legacy
 //! `CommandPlugin`s, pulses, tasks and coroutines the bodies submit, input
-//! dialogues, the system manager (update, shutdown), `player.clear()`, the
+//! dialogues, `player.clear()`, the
 //! server store, NPC spawning, scenery, regions, interfaces, varps, books,
 //! the Grand Exchange, timers and every content call.
 //!
@@ -733,17 +736,29 @@ impl cmd::Host for CommandHost<'_> {
         refuse("a data file read by a command (modcr's list)")
     }
 
-    fn set_update_countdown(&mut self, _: i32) -> Result<()> {
-        refuse("SystemManager.getUpdater (the system manager is not installed)")
+    // The system manager (super::system).
+    fn set_update_countdown(&mut self, ticks: i32) -> Result<()> {
+        self.gate()?;
+        self.live.system_set_countdown(ticks);
+        Ok(())
     }
     fn flag_updating(&mut self) -> Result<()> {
-        refuse("SystemManager.flag (the system manager is not installed)")
+        self.gate()?;
+        self.live
+            .system_flag(crate::world::system_manager::State::Updating)
     }
     fn cancel_update(&mut self) -> Result<()> {
-        refuse("SystemManager.getUpdater().cancel (the system manager is not installed)")
+        self.gate()?;
+        self.live.system_cancel_update()
     }
     fn exit_process(&mut self, _: i32) -> Result<()> {
-        refuse("exitProcess from ::shutdown (the live world stops with Ctrl-C)")
+        // exitProcess runs the JVM's shutdown hooks: SystemShutdownHook,
+        // the same termination Ctrl+C runs. The world thread that called
+        // it never returns in the original; here the worker loop ends after
+        // this tick, whose frames the closed sessions no longer receive.
+        self.gate()?;
+        self.live.system_shutdown_hook();
+        Ok(())
     }
 
     fn item_definitions_size(&mut self) -> Result<i32> {
