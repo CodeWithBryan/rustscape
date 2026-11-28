@@ -13,12 +13,14 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 REPOSITORY = os.environ.get("RS09_REPOSITORY", "CodeWithBryan/rustscape")
 ROOT = os.environ.get("RS09_ROOT", "/opt/rs09")
 ASSET = "rs09-server-linux-x86_64.tar.gz"
 SERVICE = "rs09-world.service"
+START_WAIT = float(os.environ.get("RS09_START_WAIT", "15"))
 DEPLOY_FILES = ["add-player.py", "starter.json", "rs09-update"]
 UNITS = ["rs09-world.service", "rs09-update.service", "rs09-update.timer"]
 
@@ -31,6 +33,14 @@ def fetch(url, accept="application/vnd.github+json"):
         return response.read()
 
 
+def started():
+    """Start the world and say whether it is still running a little later."""
+    if subprocess.run(["systemctl", "start", SERVICE]).returncode != 0:
+        return False
+    time.sleep(START_WAIT)
+    return subprocess.run(["systemctl", "is-active", "--quiet", SERVICE]).returncode == 0
+
+
 def main():
     release = json.loads(
         fetch(f"https://api.github.com/repos/{REPOSITORY}/releases/latest")
@@ -38,7 +48,9 @@ def main():
     tag = release["tag_name"]
     marker = os.path.join(ROOT, "RELEASE")
     installed = open(marker).read().strip() if os.path.exists(marker) else ""
-    if tag == installed:
+    failed_marker = os.path.join(ROOT, "RELEASE.failed")
+    failed = open(failed_marker).read().strip() if os.path.exists(failed_marker) else ""
+    if tag == installed or tag == failed:
         return
     assets = {asset["name"]: asset["browser_download_url"] for asset in release["assets"]}
     if ASSET not in assets or ASSET + ".sha256" not in assets:
@@ -83,13 +95,25 @@ def main():
         subprocess.run(["systemctl", "stop", SERVICE], check=True)
         current = os.path.join(ROOT, "bin", "rs09-server")
         os.makedirs(os.path.dirname(current), exist_ok=True)
-        if os.path.exists(current):
-            shutil.copyfile(current, current + ".previous")
-            os.chmod(current + ".previous", 0o755)
+        previous = current + ".previous"
+        had_previous = os.path.exists(current)
+        if had_previous:
+            shutil.copyfile(current, previous)
+            os.chmod(previous, 0o755)
         os.replace(binary, current)
+        if not started():
+            # Put the working binary back and remember the release that
+            # failed, so the next runs neither stop the world for it again
+            # nor take it for installed.
+            if had_previous:
+                shutil.copyfile(previous, current)
+                os.chmod(current, 0o755)
+                started()
+            with open(failed_marker, "w") as file:
+                file.write(tag + "\n")
+            sys.exit(f"release {tag} did not start; restored {installed or 'the previous binary'}")
         with open(marker, "w") as file:
             file.write(tag + "\n")
-        subprocess.run(["systemctl", "start", SERVICE], check=True)
     print(f"installed release {tag} (was {installed or 'none'})")
 
 
