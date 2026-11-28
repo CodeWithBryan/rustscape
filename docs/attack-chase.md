@@ -86,6 +86,12 @@ services through this library:
   `combat_chase::update_path` over `player_walk::World` (the
   `movement::Context`; the victim and combat flag it reads are the actor
   view `sync_combat` keeps).
+- `updatePath` faces the destination on every step it adds
+  (`Entity.face(victim)`). For an NPC mover the walk world's face event is
+  answered with the NPC's update masks (`combat::masks::npc_face_on`, the
+  combat host's own NPC face); before that join the event was refused for
+  NPCs, the refusal stopped the NPC's combat pulse and the next round of
+  the live_world `mutual` scenario stalled.
 
 This replaced `Live::chase`, a simplified path to `Flag::Entity`'s tile
 beside the victim without the inside-the-victim border step, the

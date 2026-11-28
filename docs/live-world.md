@@ -1076,8 +1076,21 @@ the client-side player and NPC update decoders):
   every tick and it failed on its second try; with `world::combat_chase`
   (the original's wait rule and inside-the-victim border step) they part
   within a step or two.
+- `moveone` (the goblin probe's character) attacks a goblin it has just
+  seen step, five times (each goblin killed before the next), and must hit
+  it within `d + 10 + 4` ticks of the click (`d` the Chebyshev distance;
+  one wander walk is at most 10 tiles, both walk a tile a tick; 4 for the
+  packet's tick, the swing, melee's impact and a tick of slack). It records
+  the (player, goblin) trail per tick. Before this round's chase change it
+  passed too (5 of 5): it bounds the approach, it does not reproduce the
+  reported circling.
+- `chaseone` is attacked by a giant rat, walks four tiles away and attacks
+  it back (each chases the other), three times; a hit mark on either side
+  must follow within `d + 4 + 4` ticks (the rat in reach within `d` ticks
+  while the wait rule holds the player, its speed 4, the same 4). It also
+  passed before the chase change; it is a bound, not a reproduction.
 - `RS09_LIVE_COMBAT_ONLY` runs only the combat scenarios (fight, aggression,
-  block, sametile, death, grave, subclass, dragon, ranged, magic, special) after the first
+  block, sametile, moving, mutual, death, grave, subclass, dragon, ranged, magic, special) after the first
   character's save (a shortcut while working on combat);
   `RS09_LIVE_SCENARIOS=a,b` runs only the named ones.
 - At least ten ticks, a mean interval between 590 and 700 ms.
