@@ -1098,7 +1098,11 @@ impl login::Host<P> for Live {
     }
     fn add_auto_timers(&mut self, p: &P) -> login::Result<()> {
         // TimerRegistry.addAutoTimers (super::timers): AntiMacro, SkillRestore.
-        self.add_auto_timers_of(p).map_err(native)
+        self.add_auto_timers_of(p).map_err(native)?;
+        // The test probe of boot::Options::event_probe (super::events).
+        let name = self.inner.slot(p).name.clone();
+        self.inner.hook_probe(p.node(), &name);
+        Ok(())
     }
     fn update_scene_graph(&mut self, p: &P, _: bool) -> login::Result<()> {
         struct Keys<'a> {

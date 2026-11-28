@@ -49,10 +49,12 @@ pub enum NoRandomEvent {}
 pub enum NoEventNpc {}
 /// A `WeaponInterface` extension as SpellbookSwap reaches it: not bound.
 pub enum NoWeapon {}
-/// A closed `DialoguePlugin`: dialogue close events are not dispatched to
-/// timers in this world.
+/// A closed `DialoguePlugin` as SpellbookSwap's DialogueCloseEvent hook
+/// reads it: its `getIds()`, read when the hook runs (super::events).
 #[derive(Clone, Debug)]
-pub enum NoDialogue {}
+pub struct ClosedDialogue {
+    pub ids: Vec<i32>,
+}
 
 /// The world's timer registry and the entities' event hooks.
 #[derive(Default)]
@@ -528,7 +530,7 @@ impl<'a> content::Host for Host<'a> {
     type RandomEvent = NoRandomEvent;
     type EventNpc = NoEventNpc;
     type Weapon = NoWeapon;
-    type Dialogue = NoDialogue;
+    type Dialogue = ClosedDialogue;
     type SkillsContext = Ctx<'a>;
     type SettingsContext = Ctx<'a>;
 
@@ -797,7 +799,7 @@ impl<'a> content::Host for Host<'a> {
     fn dispatch(
         &mut self,
         entity: &P,
-        event: Event<NoDialogue>,
+        event: Event<ClosedDialogue>,
         timers: &mut Manager,
         registry: &Registry,
     ) -> Result<()> {
@@ -916,8 +918,8 @@ impl<'a> content::Host for Host<'a> {
     fn roll_event_loot(&mut self, npc: &NoEventNpc, _: &P) -> Result<Option<Vec<(i32, i32)>>> {
         match *npc {}
     }
-    fn dialogue_ids(&mut self, dialogue: &NoDialogue) -> Result<Option<Vec<i32>>> {
-        match *dialogue {}
+    fn dialogue_ids(&mut self, dialogue: &ClosedDialogue) -> Result<Option<Vec<i32>>> {
+        Ok(Some(dialogue.ids.clone()))
     }
 }
 
@@ -948,7 +950,7 @@ impl content::Host for Saving<'_> {
     type RandomEvent = NoRandomEvent;
     type EventNpc = NoEventNpc;
     type Weapon = NoWeapon;
-    type Dialogue = NoDialogue;
+    type Dialogue = ClosedDialogue;
     type SkillsContext = super::inner::Rest;
     type SettingsContext = super::inner::Rest;
 
@@ -1088,7 +1090,7 @@ impl content::Host for Saving<'_> {
     fn dispatch(
         &mut self,
         _: &P,
-        _: Event<NoDialogue>,
+        _: Event<ClosedDialogue>,
         _: &mut Manager,
         _: &Registry,
     ) -> Result<()> {
@@ -1158,8 +1160,8 @@ impl content::Host for Saving<'_> {
     fn roll_event_loot(&mut self, npc: &NoEventNpc, _: &P) -> Result<Option<Vec<(i32, i32)>>> {
         match *npc {}
     }
-    fn dialogue_ids(&mut self, dialogue: &NoDialogue) -> Result<Option<Vec<i32>>> {
-        match *dialogue {}
+    fn dialogue_ids(&mut self, dialogue: &ClosedDialogue) -> Result<Option<Vec<i32>>> {
+        Ok(Some(dialogue.ids.clone()))
     }
 }
 
@@ -1210,8 +1212,9 @@ impl Live {
     /// timer manager (the start-up's, `startup::npcs::Npc::timers`).
     ///
     /// The start-up's `Entity.init` registered three of the four automatic
-    /// timers (`startup::timers`); `SkillRestore`, whose hooks it has no port
-    /// of, is registered here on the NPC's first timer operation (before
+    /// timers (`startup::timers`); `SkillRestore`, whose prayer hooks the
+    /// start-up has no host for, is registered here (its `onRegister` hooks
+    /// them in the entity's map, super::events) on the NPC's first timer operation (before
     /// `f`, so its place in the manager's lists is the original's: after the
     /// start-up's, before any timer registered later). Its first run is
     /// due one interval after the NPC's first `processTimers`, as the

@@ -15,8 +15,9 @@
 //! The familiar and its boost are the player's familiar manager's
 //! (super::super::familiars; no forager class is installed, so none acts).
 //! Not ported, and answered by name (docs/live-world.md): SkillcapePerks
-//! (inactive), the ResourceProducedEvent and the Fist of Guthix gloves'
-//! charges (skipped). Barehand fishing's Fremennik diary task is a
+//! (inactive) and the Fist of Guthix gloves' charges (skipped). The
+//! ResourceProducedEvent is dispatched (super::super::events). Barehand
+//! fishing's Fremennik diary task is a
 //! refusal; nothing here sets the barbarian training attribute it needs.
 //! The spots move (`FishingNPC`: `super::super::fishing_spots`); the legacy
 //! FishingPulse and its option handlers are not installed.

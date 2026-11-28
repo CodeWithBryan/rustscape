@@ -77,5 +77,32 @@ SpellbookSwap timers' hooks, DarkZone's UsedWith hook), and a dispatch at
 each original dispatch site the live world reaches. Content hooks are
 registered by login listeners, quests, cutscenes and random events, none of
 which is ported, so a dispatch reaches only the engine's hooks. The live
-binding has no JVM corpus of its own; the live_world `prayerhook` scenario
-shows a dispatch reaching SkillRestore's PrayerActivatedEvent hook.
+binding has no JVM corpus of its own. Two live_world scenarios check it:
+
+- `prayerhook`: a dispatch reaching SkillRestore's PrayerActivatedEvent hook
+  (the hitpoint 50 ticks after Rapid Heal, not 100 ticks after login).
+- `events`: a test probe (`boot::Options::event_probe`, empty in
+  `rs09-server`) hooks every class but Tick on the named players and tells
+  each dispatch as a game message at the dispatch, so its frame index
+  orders it against the handler's frames: ButtonClickEvent before the
+  prayer listener's varp; the item option's InteractionEvent "wield" and
+  InteractionListeners.run's "equip" before ItemEquipEvent (whose slot is
+  the item's inventory slot, as the original passes `item.slot`);
+  ItemUnequipEvent on Remove; UseWithEvent before firemaking's first
+  message; the banker's InteractionEvent "bank" before the bank's
+  InterfaceOpenEvent, which comes after the component is sent;
+  InterfaceCloseEvent on Close; and in a DarkZone (Lumbridge swamp caves
+  with a lit candle) DarkZone's UsedWith hook running with the use-with
+  after it. DialogueOpen/OptionSelection are not probed.
+
+Hooks are cleared with their entity: a player's map at logout (the one
+path that frees a player slot, server.rs through `round_logout`), an NPC's
+in `npc_clear`. Node identities are never reused
+(`player_walk::State::allocate_node`), so a new entity never sees an old
+map.
+
+Engine hooks observe the action that dispatches them and must not abort
+it: DarkZone's tinderbox task (`runTask`'s two-tick `checkDarkArea`) is a
+named skip, not a refusal. SpellbookSwap's DialogueCloseEvent hook reads
+the closed plugin's ids when it runs; it never starts here (the Lunar book
+is not ported).

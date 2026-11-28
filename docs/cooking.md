@@ -77,8 +77,7 @@ the ported one).
 other installed use-with classes) and binds `Host` in
 `world/live/items/cooking.rs`. See docs/live-world.md for the answers by
 name: no quest is complete (the Lumbridge castle range 114 always
-refuses), the Hasty Cooking perk is off, `ResourceProducedEvent` is not
-dispatched, and cooking before the tutorial is complete is refused.
+refuses), the Hasty Cooking perk is off, and cooking before the tutorial is complete is refused.
 
 ## Not ported
 

@@ -545,8 +545,10 @@ impl pickup::Context for World<'_> {
         // player.dispatch(PickUpEvent(item.id)).
         super::events::dispatch_hooks(
             self.entity_hooks,
+            self.frames,
             p.node,
-            super::events::LiveEvent::PickUp { item },
+            crate::world::entity_events::EventClass::PickUp,
+            || super::events::LiveEvent::PickUp { item },
         )
         .map_err(binding)
     }
@@ -949,8 +951,10 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         let player = player.ok_or(legacy::Error::Null)?;
         super::events::dispatch_hooks(
             self.entity_hooks,
+            self.frames,
             player,
-            super::events::LiveEvent::Interaction {
+            crate::world::entity_events::EventClass::Interaction,
+            || super::events::LiveEvent::Interaction {
                 option: option.to_string(),
             },
         )

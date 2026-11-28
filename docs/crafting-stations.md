@@ -117,8 +117,9 @@ has no JVM corpus.
   (`/save:diary:seers:bowstrings-spun`) and the diary is the persisted
   one.
 - The furnace attribute is kept in this world's state by player, not in
-  the player's attribute store. Only the ResourceProducedEvent reads it,
-  and that event is skipped by name: entity event hooks are not ported.
+  the player's attribute store. Only the ResourceProducedEvent reads it;
+  that event is dispatched without the furnace node (docs/entity-events.md),
+  and no hook registered in the live world reads it.
 
 The live world's `gather` scenario covers it with two characters.
 `spinman`, at Crafting 1 beside the Lumbridge Castle wheel, opens the

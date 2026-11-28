@@ -9,8 +9,8 @@
 //!
 //! Joined: the canonical inventory, the dynamic level, messages, the
 //! experience, the Varrock diary, the animator, the synth sound and the
-//! interface manager. Not joined: the ResourceProducedEvent (entity event
-//! hooks are not ported; skipped by name).
+//! interface manager, and the ResourceProducedEvent's dispatch
+//! (super::super::events).
 use super::{
     super::host::Live,
     Ctx, Node, P,

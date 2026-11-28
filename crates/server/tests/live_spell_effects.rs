@@ -57,6 +57,7 @@ fn booted(name: &str) -> Option<Live> {
             cache,
             saves,
             verbose: false,
+            event_probe: Vec::new(),
         },
         sender,
     )

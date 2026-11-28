@@ -9,8 +9,9 @@
 //! [`Cook`] is `cooking::Host` over the live world. Content the world does
 //! not have answers by name (docs/live-world.md): the quest repository
 //! (Cook's Assistant is not complete, so the Lumbridge range 114 refuses),
-//! the Hasty Cooking skillcape perk (off) and the ResourceProducedEvent
-//! hooks (skipped); the tutorial island branch is refused.
+//! and the Hasty Cooking skillcape perk (off); the tutorial island branch
+//! is refused. The ResourceProducedEvent is dispatched
+//! (super::super::events).
 use super::{Ctx, Node, P};
 use crate::{
     definitions::item::Shared,

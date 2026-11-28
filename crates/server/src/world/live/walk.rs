@@ -471,8 +471,10 @@ impl player_walk::Services for WalkHost<'_> {
                 // Entity.tick: dispatch(TickEvent(GameWorld.getTicks())).
                 super::events::dispatch_hooks(
                     self.entity_hooks,
+                    self.frames,
                     n,
-                    super::events::LiveEvent::Tick { ticks },
+                    crate::world::entity_events::EventClass::Tick,
+                    || super::events::LiveEvent::Tick { ticks },
                 )
                 .map_err(binding)?
             }

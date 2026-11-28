@@ -179,6 +179,8 @@ pub struct Inner {
     pub timers: super::timers::TimerWorld,
     /// `Entity.hooks` of every entity ([`super::events`]).
     pub entity_hooks: super::events::EntityHooks,
+    /// The players a test probes ([`super::boot::Options::event_probe`]).
+    pub event_probe: Vec<String>,
     /// Combat, deaths, NPC masks and prayer ([`super::combat`]).
     pub combat: super::combat::CombatWorld,
     /// The live InterfaceListeners registry (the world's `listeners`, shared),
@@ -1651,8 +1653,14 @@ impl equipment::Context for EquipmentContext<'_> {
             return Err(unbound("a content equip listener"));
         }
         self.inner.not_ported.skip(
-            "removeWeakScripts and the equip InteractionEvent in InteractionListeners.run (no content listener)",
+            "removeWeakScripts in InteractionListeners.run for an equip (only content queues weak scripts)",
         );
+        // player.dispatch(InteractionEvent(node, if (isEquip) "equip" else "unequip")).
+        let option = if equip { "equip" } else { "unequip" }.to_string();
+        let node = self.p.node();
+        self.inner
+            .entity_event(node, super::events::LiveEvent::Interaction { option })
+            .map_err(binding)?;
         Ok(true)
     }
     fn send(&mut self, packet: equipment::Packet, _: &mut Container) -> inventory::Result<()> {

@@ -14,7 +14,8 @@
 //!
 //! Not ported, and answered by name (docs/thieving-stalls.md): no quest is
 //! ported, so `isQuestComplete` answers false and the Rellekka fur and fish
-//! stalls always refuse; the ResourceProducedEvent is a named skip.
+//! stalls always refuse; the ResourceProducedEvent is dispatched
+//! (super::super::events).
 //!
 //! Composed here rather than run: `stun`'s `pulseManager.clear()` reaches
 //! the running stall pulse in the original (its `stop()` resets the

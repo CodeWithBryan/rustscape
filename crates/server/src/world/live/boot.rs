@@ -49,6 +49,10 @@ pub struct Options {
     pub saves: PathBuf,
     /// Print log lines and the first call of each not-ported answer.
     pub verbose: bool,
+    /// Test only: players (by name) whose every entity event dispatch but
+    /// the tick is told to them as a game message (world/live/events.rs).
+    /// `rs09-server` leaves it empty.
+    pub event_probe: Vec<String>,
 }
 
 /// The start-up's report, for the caller.
@@ -413,6 +417,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         generators,
         timers: Default::default(),
         entity_hooks: Default::default(),
+        event_probe: options.event_probe.clone(),
         combat: Default::default(),
         interface_listeners: Default::default(),
         shops: super::shopping::ShopState {

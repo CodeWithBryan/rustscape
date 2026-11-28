@@ -12,8 +12,8 @@
 //! (`world::player_managers::diary` through super::super::subclasses),
 //! `RandomFunction.RANDOM`, the animator, the synth sound, the attributes
 //! and the input prompt. The Knight's Sword answers false by name (no quest
-//! is ported), so blurite is never smelted; the ResourceProducedEvent is a
-//! named skip.
+//! is ported), so blurite is never smelted; the ResourceProducedEvent is
+//! dispatched (super::super::events).
 use super::{super::host::Live, Ctx, Node, P};
 use crate::{
     definitions::{item::Shared, option_handler},

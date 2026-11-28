@@ -560,7 +560,14 @@ impl dark_zone::Host for Live {
         refused("DarkZone's light source scripts")
     }
     fn run_task(&mut self, _: &NodeHandle, _: i32, _: i32, _: TinderboxTask) -> Result<()> {
-        refused("DarkZone's tinderbox task")
+        // runTask(entity, 2, 1) { checkDarkArea(player) }: a pulse of the
+        // player's pulse manager re-checking the overlay two ticks later.
+        // Not installed (the darkness overlay is not bound); skipped so the
+        // use-with the hook observes still runs.
+        self.inner
+            .not_ported
+            .skip("DarkZone's tinderbox task (runTask: checkDarkArea two ticks later)");
+        Ok(())
     }
     fn item_name_by_id(&mut self, id: i32) -> Result<Option<String>> {
         Ok(self.inner.items.for_id(id).read().name.clone())
