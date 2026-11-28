@@ -1074,6 +1074,7 @@ async fn drive(
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
                 "goblins" => goblins_scenario(address, saves).await,
+                "sametile" => same_tile_scenario(address, saves).await,
                 "death" => death_scenario(address, saves).await,
                 "grave" => grave_scenario(address, saves, accounts).await,
                 "subclass" => subclass_scenario(address, saves).await,
@@ -1102,6 +1103,7 @@ async fn drive(
         combat_scenario(address, saves).await;
         aggression_scenario(address, saves).await;
         block_scenario(address, saves).await;
+        same_tile_scenario(address, saves).await;
         death_scenario(address, saves).await;
         grave_scenario(address, saves, accounts).await;
         subclass_scenario(address, saves).await;
@@ -1133,6 +1135,7 @@ async fn drive(
     combat_scenario(address, saves).await;
     aggression_scenario(address, saves).await;
     block_scenario(address, saves).await;
+    same_tile_scenario(address, saves).await;
     death_scenario(address, saves).await;
     grave_scenario(address, saves, accounts).await;
     subclass_scenario(address, saves).await;
@@ -2621,6 +2624,21 @@ async fn goblins_scenario(address: std::net::SocketAddr, saves: &std::path::Path
                 last_hit = Instant::now();
             }
             if last_hit.elapsed() > Duration::from_secs(30) {
+                // Ten seconds of both positions, one sample a second.
+                let mut trail = Vec::new();
+                for _ in 0..10 {
+                    let base = one.base.unwrap();
+                    let goblin = one
+                        .npcs
+                        .actors
+                        .get(&index)
+                        .map(|n| [base[0] + n.tile[0], base[1] + n.tile[1]]);
+                    let me = one.position();
+                    trail.push(([me[0], me[1]], goblin));
+                    one.send(frame(93, &[])).await;
+                    one.pump(Duration::from_secs(1)).await;
+                }
+                eprintln!("goblinkit: after the stall, (player, goblin) each second: {trail:?}");
                 let base = one.base.unwrap();
                 let goblin = one.npcs.actors.get(&index).map(|n| {
                     (
@@ -2655,6 +2673,103 @@ async fn goblins_scenario(address: std::net::SocketAddr, saves: &std::path::Path
             started.elapsed().as_secs_f64()
         );
     }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The stall the goblin probe found: an attacker and its victim on one tile.
+/// `tileone` (attack and strength 1, so fights last) fights goblins and,
+/// after each hit mark, `::tele`s onto the goblin's tile; up to 25 tries.
+/// The scenario fails if the two stand on one tile with no hit mark on
+/// either side for 30 seconds (the original's swing refuses on a shared tile
+/// and the combat pulse's MovementPulse steps out from a border tile).
+async fn same_tile_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3250, 3235, 0];
+    write_save_with(&players, "traceone", "tileone", at, &[], |save| {
+        save["core_data"]["equipment"] =
+            serde_json::json!([{"slot": "3", "id": "1277", "amount": "1", "charge": "1000"}]);
+        save["skills"][1]["static"] = Value::String("20".into());
+        save["skills"][1]["dynamic"] = Value::String("20".into());
+        save["skills"][1]["experience"] = Value::String("4470.0".into());
+        save["skills"][3]["static"] = Value::String("60".into());
+        save["skills"][3]["dynamic"] = Value::String("60".into());
+        save["skills"][3]["experience"] = Value::String("273742.0".into());
+    });
+    let (code, one) = Client::login(address, "tileone").await;
+    assert_eq!(code, 2, "tileone's login");
+    let mut one = one.unwrap();
+    let goblins = [1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776];
+    let me = players::SELF;
+    let all_hits = |c: &Client| -> usize {
+        c.npc_hits.len()
+            + c.updates
+                .iter()
+                .flat_map(|(_, u)| &u.extended)
+                .filter(|e| e.index == me)
+                .flat_map(|e| &e.fields)
+                .filter(|f| matches!(f, players::Field::Hit { .. }))
+                .count()
+    };
+    let goblin_at = |c: &Client, index: usize| {
+        let base = c.base.unwrap();
+        c.npcs
+            .actors
+            .get(&index)
+            .map(|n| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
+    };
+    let mut shared = 0;
+    let mut index = None;
+    for attempt in 0..25 {
+        if index.is_none_or(|i| !one.npcs.actors.contains_key(&i)) {
+            one.until_pinging(Duration::from_secs(60), "a goblin in view", |c| {
+                c.npcs.actors.values().any(|n| goblins.contains(&n.type_id))
+            })
+            .await;
+            index = Some(attack_nearest(&mut one, &goblins, "goblin").await);
+        }
+        let i = index.unwrap();
+        let Some(tile) = goblin_at(&one, i) else {
+            continue;
+        };
+        one.send(command(&format!(
+            "tele {} {} {}",
+            tile[0], tile[1], tile[2]
+        )))
+        .await;
+        one.pump(Duration::from_millis(1200)).await;
+        let mut trail = Vec::new();
+        let mut hits = all_hits(&one);
+        let mut quiet = Instant::now();
+        let end = Instant::now() + Duration::from_secs(40);
+        while Instant::now() < end && one.npcs.actors.contains_key(&i) {
+            let p = one.position();
+            let g = goblin_at(&one, i);
+            if g != Some(p) {
+                quiet = Instant::now();
+            }
+            if all_hits(&one) != hits {
+                hits = all_hits(&one);
+                quiet = Instant::now();
+            }
+            trail.push(([p[0], p[1]], g.map(|g| [g[0], g[1]])));
+            assert!(
+                quiet.elapsed() < Duration::from_secs(30),
+                "tileone: try {attempt}: on goblin {i}'s tile with no hit for 30 s; (player, goblin) each second: {trail:?}"
+            );
+            if g != Some(p) && trail.len() > 3 {
+                break;
+            }
+            one.send(frame(93, &[])).await;
+            one.pump(Duration::from_secs(1)).await;
+        }
+        if trail.first().is_some_and(|(p, g)| Some(*p) == *g) {
+            shared += 1;
+        }
+        eprintln!("tileone: try {attempt}: (player, goblin) each second: {trail:?}");
+    }
+    eprintln!("tileone: shared the goblin's tile in {shared} of 25 tries without a stall");
+    assert!(shared > 0, "tileone never shared a goblin's tile");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

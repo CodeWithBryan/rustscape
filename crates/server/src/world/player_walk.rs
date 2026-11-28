@@ -184,11 +184,14 @@ enum Arrival {
     Player(Node, bool),
     NpcReturn(Node),
     Interaction(Approach),
+    /// `CombatPulse`'s private `MovementPulse(entity, null)`
+    /// (`world::combat_chase`): never submitted, its `pulse()` is false.
+    Combat(Node),
 }
 impl Arrival {
     fn nodes(&self) -> [Option<Node>; 2] {
         match self {
-            Self::Player(n, _) | Self::NpcReturn(n) => [Some(*n), None],
+            Self::Player(n, _) | Self::NpcReturn(n) | Self::Combat(n) => [Some(*n), None],
             Self::Interaction(a) => [Some(a.player), a.target],
         }
     }
@@ -1069,6 +1072,21 @@ impl<S: Services> World<'_, S> {
             )
             .map_err(Error::Pulse)
     }
+    /// `combat_chase::new`: the combat pulse's `MovementPulse(entity, null)`
+    /// (no destination, no flag, the mover's own pathfinder, not forced to
+    /// run), registered as this world's movement so a later movement's
+    /// constructor can stop it. Its constructor takes over
+    /// `currentMovement` like every `MovementPulse`.
+    pub fn combat_motion(&mut self, node: Node) -> Result<Movement> {
+        self.construct_target(
+            node,
+            None,
+            false,
+            None,
+            movement::Constructor::Basic,
+            Arrival::Combat(node),
+        )
+    }
     pub fn return_to_spawn(&mut self, node: Node, location: Option<Location>) -> Result<usize> {
         let p = self.construct_motion(
             node,
@@ -1273,6 +1291,7 @@ impl<S: Services> World<'_, S> {
         p.base().write().class_name = match &arrival {
             Arrival::Player(..) => "core.net.packet.PacketProcessor$processWalkPacket$1",
             Arrival::NpcReturn(..) => "core.game.node.entity.npc.NPC$1",
+            Arrival::Combat(..) => "core.game.node.entity.combat.CombatPulse$movement$1",
             Arrival::Interaction(a) => match a.kind {
                 ApproachKind::Invalid => "core.game.interaction.InteractPlugin$2",
                 ApproachKind::Option => "core.game.interaction.InteractPlugin$3",
@@ -1459,6 +1478,7 @@ impl<S: Services> movement::Context for World<'_, S> {
                 walk_request::arrival(self, player, running).map_err(|e| merror(Error::Request(e)))
             }
             Arrival::NpcReturn(node) => self.services.npc_arrival(self.state, node).map_err(merror),
+            Arrival::Combat(_) => Ok(crate::world::combat_chase::pulse()),
             Arrival::Interaction(approach) => self
                 .services
                 .interaction_arrival(self.state, &approach)
