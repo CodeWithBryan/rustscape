@@ -1085,6 +1085,7 @@ async fn drive(
                 "eat" => eat_scenario(address, saves).await,
                 "usewith" => use_with_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
+                "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
@@ -4468,6 +4469,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     stall_part(address, &players).await;
     chest_part(address, &players).await;
     door_part(address, &players).await;
+    zone_door_part(address, &players).await;
     pick_part(address, &players).await;
     herb_part(address, &players).await;
     grind_part(address, &players).await;
@@ -4637,6 +4639,68 @@ async fn door_part(address: std::net::SocketAddr, players: &std::path::Path) {
         .await;
     eprintln!("doorman opened a Lumbridge door, walked in, closed it, opened it and walked out");
     walker.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The zone part of the gather scenario: ZoneMonitor.interact before a
+/// door option (super::content_zones). The Port Phasmatys bar's trapdoor
+/// (7434 at 3681, 3498) is inside PhasmatysZone, whose interact swaps it
+/// for the open trapdoor 7435 on "Open" and back on "Close" and then
+/// answers false, so DoorManagingPlugin's trapdoor branch still runs after
+/// it: "This doesn't seem to go anywhere." both times. Before the zone was
+/// asked, only the message came and 7435 never appeared.
+async fn zone_door_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    const NOWHERE: &str = "This doesn't seem to go anywhere.";
+    let trapdoor = [3681, 3498];
+    // South of the trapdoor: the tile east of it is behind the bar.
+    let start = [trapdoor[0], trapdoor[1] - 1, 0];
+    write_save(players, "traceone", "phasman", start, &[]);
+    let (code, client) = Client::login(address, "phasman").await;
+    assert_eq!(code, 2, "phasman's login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "phasman's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    // "Open" (the first option) on the closed trapdoor.
+    let from = client.messages.len();
+    client
+        .send(scenery_option1(7434, trapdoor[0], trapdoor[1]))
+        .await;
+    client
+        .until_pinging(Duration::from_secs(10), "the opened trapdoor", |c| {
+            said(c, from, NOWHERE)
+        })
+        .await;
+    // The zone put the open trapdoor there: "Close" (its second option) on
+    // 7435 at the same tile is a scenery the server finds.
+    let from = client.messages.len();
+    client
+        .send(scenery_option2(7435, trapdoor[0], trapdoor[1]))
+        .await;
+    client
+        .until_pinging(Duration::from_secs(10), "the closed trapdoor", |c| {
+            said(c, from, NOWHERE)
+        })
+        .await;
+    // And the closed one again.
+    let from = client.messages.len();
+    client
+        .send(scenery_option1(7434, trapdoor[0], trapdoor[1]))
+        .await;
+    client
+        .until_pinging(Duration::from_secs(10), "the trapdoor opened again", |c| {
+            said(c, from, NOWHERE)
+        })
+        .await;
+    assert_eq!(client.position()[2], 0, "the trapdoor took phasman nowhere");
+    eprintln!(
+        "phasman opened, closed and opened the Port Phasmatys bar trapdoor through PhasmatysZone"
+    );
+    client.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

@@ -490,6 +490,19 @@ equipment registered),
 `SlayerEquipmentFlags.isSlayerEq` (false), `DialogueInterpreter.close` after
 an equip (true).
 
+Refused by zone (`content_zones.rs`, each named "not ported in the live
+world: <class>.interact for scenery <id> \"<option>\" (zone <name>)"): a
+scenery option, on the legacy handler path and on the listener path, by a
+player standing inside a content zone the booted original registers at
+start-up (`fixtures/zone-claims`) whose `interact` override can act on
+that scenery and is not ported: the zone's scenery ids (every option of a
+listed id), every scenery in a duel area, the map clue crates' "Search",
+AlchemistZone's cupboards, MiningCampZone's "Equip"/"Wear" and the
+Varrock guard zone's pickpocket count; a recorded override without a
+reading is refused whole. PhasmatysZone's bar trapdoor (7434 "open",
+7435 "close") is ported: it swaps the trapdoor and lets the handler run,
+as the original does. The list of zones and ids is docs/live-world-zones.md.
+
 Refused (an error the caller logs; never a success): the routed packets
 the driver refuses (quick chat, report abuse, GE); in the command system
 (`commands.rs`, each refusal named "not ported in the live world: ..."
@@ -1167,7 +1180,9 @@ reach with `dev = false`.
   destination and DoorActionHandler's pulses run over the cache scene,
   and a pair the booted original gives to other content
   (`fixtures/door-claims`, embedded as `world/door_claims.txt`) is
-  refused by name instead of opened; the three doors' diary tasks are a
+  refused by name instead of opened; a content zone whose `interact`
+  takes the scenery first (`ZoneMonitor.interact`, docs/live-world-zones.md)
+  refuses it by name, or runs PhasmatysZone's ported bar trapdoor; the three doors' diary tasks are a
   named skip. Lock-picked doors are installed (`items/pick_doors.rs`
   over `world/thieving_door.rs`, docs/thieving-doors.md; the library is
   replayed against the JVM corpus `fixtures/thieving-doors`, the live

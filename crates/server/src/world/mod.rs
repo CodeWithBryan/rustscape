@@ -144,5 +144,6 @@ pub mod update_masks;
 pub mod walk_request;
 pub mod walking;
 pub mod wilderness_zone;
+pub mod zone_claims;
 pub mod zone_impls;
 pub mod zones;

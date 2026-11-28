@@ -1,0 +1,971 @@
+# region index class name interact-declared-by swX swY neX neY plane zeroPlaneCheck [except ...]
+0 0 content.minigame.mta.impl.TelekineticZone Telekinetic_Theatre content.minigame.mta.impl.TelekineticZone 0 0 63 63 0 0
+6234 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 1536 5760 1599 5823 0 0
+6234 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 1536 5760 1599 5823 0 0
+6234 2 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 1536 5760 1599 5823 0 0
+6473 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 VinesweeperMapArea core.game.world.map.zone.MapZone 1600 4672 1663 4735 0 0
+6738 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+6739 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+6740 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+6741 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 1664 5440 1727 5503 0 0
+6989 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MuseumMapAreaMapArea core.game.world.map.zone.MapZone 1730 4932 1788 4988 0 0
+6992 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 1728 5120 1791 5247 0 0
+6992 1 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 1728 5120 1791 5247 0 0
+6993 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 1728 5120 1791 5247 0 0
+6993 1 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 1728 5120 1791 5247 0 0
+6994 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+6995 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+6996 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+7236 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 1792 4352 1855 4415 0 0
+7236 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 1792 4352 1855 4415 0 0
+7248 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7249 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7250 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+7250 1 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7251 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+7252 0 content.global.skill.slayer.dungeon.AncientCavern ancient_cavern content.global.skill.slayer.dungeon.AncientCavern 1723 5278 1831 5394 0 0
+7492 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 1856 4352 1919 4415 0 0
+7492 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 1856 4352 1919 4415 0 0
+7502 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SupriseExamListenersMapArea core.game.world.map.zone.MapZone 1856 4992 1919 5055 0 0
+7504 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7505 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7505 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 1856 5184 1919 5247 0 0
+7506 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7509 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 BarbAssaultAreaMapArea core.game.world.map.zone.MapZone 1856 5440 1919 5503 0 0
+7748 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 1920 4352 1983 4415 0 0
+7748 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 1920 4352 1983 4415 0 0
+7754 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 QuizMasterBordersMapArea core.game.world.map.zone.MapZone 1920 4736 1983 4799 0 0
+7757 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 BlastFurnaceMapArea core.game.world.map.zone.MapZone 1934 4955 1958 4975 0 0
+7758 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CandlelightInterfaceMapArea core.game.world.map.zone.MapZone 1920 4992 1983 5055 0 0
+7760 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7760 1 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+7761 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7761 1 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+7762 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1836 5174 1930 5257 0 0
+7762 1 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+8010 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MimeActivityMapArea core.game.world.map.zone.MapZone 2007 4761 2010 4766 0 0
+8016 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+8017 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 VarrockAchivementDiaryMapArea core.game.world.map.zone.MapZone 2040 5241 2046 5246 0 0
+8017 1 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+8018 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+8272 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+8273 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+8273 1 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+8274 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 1977 5176 2066 5265 0 0
+8274 1 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+8275 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+8509 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+8529 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+8530 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+8531 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+8753 0 content.region.tirranwn.quest.rovingelves.IsafdarZone Isafdar core.game.world.map.zone.MapZone 2178 3150 2304 3196 0 0
+8765 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+8781 0 content.global.activity.ttrail.EmoteCluePlugin games-room-cheer core.game.world.map.zone.MapZone 2194 4946 2221 4973 0 0
+8785 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+8786 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+8787 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2090 5246 2197 5336 0 0
+9009 0 content.region.tirranwn.quest.rovingelves.IsafdarZone Isafdar core.game.world.map.zone.MapZone 2178 3150 2304 3196 0 0
+9021 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+9033 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 KingBlackDragonAreaMapArea core.game.world.map.zone.MapZone 2256 4680 2287 4711 0 1
+9033 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2240 4672 2303 4735 0 0
+9033 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2256 4680 2287 4711 0 0
+9035 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 2240 4800 2303 4863 0 0
+9040 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9041 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9042 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9265 0 content.region.tirranwn.quest.rovingelves.IsafdarZone Isafdar core.game.world.map.zone.MapZone 2178 3150 2304 3196 0 0
+9271 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PiscFalconryListenerMapArea core.game.world.map.zone.MapZone 2364 3573 2394 3620 0 0
+9272 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PiscFalconryListenerMapArea core.game.world.map.zone.MapZone 2364 3573 2394 3620 0 0
+9275 0 content.region.fremennik.neitiznot.handlers.NeitiznotListeners$defineListeners$zone$1 Yakzone core.game.world.map.zone.MapZone 2313 3786 2331 3802 0 0
+9275 1 content.region.fremennik.neitiznot.handlers.NeitiznotZone Neitiznot_zone content.region.fremennik.neitiznot.handlers.NeitiznotZone 2304 3776 2367 3839 0 0
+9277 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+9296 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9297 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9298 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9364 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2366 9503 2401 9529 0 0
+9520 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2426 3073 2430 3077 3 0
+9520 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2369 3130 2373 3134 3 0
+9520 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2423 3072 2431 3080 2 0
+9520 3 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2368 3127 2376 3135 2 0
+9520 4 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2420 3072 2431 3083 1 0
+9520 5 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2368 3124 2379 3135 1 0
+9520 6 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2368 3072 2431 3135 0 0
+9520 7 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsRespawnAreaMapArea core.game.world.map.zone.MapZone 2368 3127 2376 3135 1 0
+9520 8 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsRespawnAreaMapArea core.game.world.map.zone.MapZone 2423 3072 2431 3080 1 0
+9527 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PiscFalconryListenerMapArea core.game.world.map.zone.MapZone 2364 3573 2394 3620 0 0
+9528 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PiscFalconryListenerMapArea core.game.world.map.zone.MapZone 2364 3573 2394 3620 0 0
+9532 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2368 3840 2431 3903 0 0
+9533 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+9547 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 2368 4800 2431 4863 0 0
+9550 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+9551 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+9551 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2371 5062 2422 5117 0 0
+9551 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2424 5105 2536 5183 0 0
+9552 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2368 5120 2420 5176 0 0
+9552 1 content.region.karamja.tzhaar.handlers.TzhaarFightPitsPlugin fight_pits content.region.karamja.tzhaar.handlers.TzhaarFightPitsPlugin 2368 5120 2420 5176 0 0
+9552 2 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+9552 3 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9552 4 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2424 5105 2536 5183 0 0
+9553 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+9553 1 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9554 0 content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin strong_hold_of_security content.region.misthalin.barbvillage.stronghold.StrongHoldSecurityPlugin 2297 5166 2391 5261 0 0
+9620 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2400 9481 2430 9504 0 0
+9620 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsGameAreaMapArea core.game.world.map.zone.MapZone 2366 9503 2401 9529 0 0
+9620 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsWaitingAreaMapArea core.game.world.map.zone.MapZone 2407 9510 2432 9534 0 0
+9620 3 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsWaitingAreaMapArea core.game.world.map.zone.MapZone 2369 9481 2394 9497 0 0
+9629 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+9630 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+9631 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+9775 0 content.global.activity.ttrail.EmoteCluePlugin castle-wars-yawn core.game.world.map.zone.MapZone 2434 3061 2464 3102 0 0
+9776 0 content.global.activity.ttrail.EmoteCluePlugin castle-wars-yawn core.game.world.map.zone.MapZone 2434 3061 2464 3102 0 0
+9777 0 content.global.activity.ttrail.MapCluePlugin goblin-crate content.global.activity.ttrail.MapClueScroll 2456 3181 2458 3183 0 0
+9785 0 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+9786 0 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+9787 0 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+9789 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+9805 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 LogoutRecruitmentDriveMapArea core.game.world.map.zone.MapZone 2432 4928 2495 4991 0 0
+9805 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SirTinleyDialogueFileMapArea core.game.world.map.zone.MapZone 2474 4957 2478 4959 0 0
+9806 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+9807 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+9807 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2424 5105 2536 5183 0 0
+9808 0 content.global.activity.ttrail.EmoteCluePlugin tzhaar-jump core.game.world.map.zone.MapZone 2477 5144 2480 5147 0 0
+9808 1 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+9808 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2424 5105 2536 5183 0 0
+9809 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+9876 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CastleWarsWaitingAreaMapArea core.game.world.map.zone.MapZone 2407 9510 2432 9534 0 0
+9885 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+9886 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+9886 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2487 10113 2563 10174 0 0
+9887 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+10034 0 content.region.kandarin.handlers.StoneCircleZone stone_circle core.game.world.map.zone.MapZone 2558 3219 2559 3225 0 0
+10036 0 content.global.activity.ttrail.EmoteCluePlugin ogre-pen-cheer core.game.world.map.zone.MapZone 2523 3373 2533 3377 0 0
+10039 0 content.global.activity.ttrail.EmoteCluePlugin barb-agility-cheer core.game.world.map.zone.MapZone 2550 3556 2553 3559 0 0
+10039 1 content.global.activity.ttrail.EmoteCluePlugin barb-agility-cheer core.game.world.map.zone.MapZone 2529 3542 2553 3559 0 0
+10041 0 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+10042 0 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+10043 0 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+10045 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+10059 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 2496 4800 2559 4863 0 0
+10062 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+10063 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+10063 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2424 5105 2536 5183 0 0
+10064 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+10064 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2424 5105 2536 5183 0 0
+10065 0 content.region.karamja.tzhaar.handlers.TzhaarZone Tzhaar_zone core.game.world.map.zone.MapZone 2369 5054 2549 5188 0 0
+10132 0 content.region.kandarin.yanille.handlers.YanilleAgilityDungeon Yanille_agility core.game.world.map.zone.MapZone 2544 9481 2631 9587 0 0
+10133 0 content.region.kandarin.yanille.handlers.YanilleAgilityDungeon Yanille_agility core.game.world.map.zone.MapZone 2544 9481 2631 9587 0 0
+10140 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2496 9984 2559 10047 0 0
+10141 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+10142 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+10142 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2487 10113 2563 10174 0 0
+10143 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+10288 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 2604 3105 2604 3105 0 0
+10288 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 2606 3105 2606 3105 0 0
+10288 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 2608 3105 2608 3105 0 0
+10288 3 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MagicGuildRobeStoreMapArea core.game.world.map.zone.MapZone 2585 3082 2596 3093 1 0
+10288 4 content.global.activity.ttrail.EmoteCluePlugin yanille-jump core.game.world.map.zone.MapZone 2609 3088 2614 3097 0 0
+10290 0 content.global.activity.ttrail.MapCluePlugin ardy-crate content.global.activity.ttrail.MapClueScroll 2564 3247 2566 3249 0 0
+10290 1 content.region.kandarin.handlers.StoneCircleZone stone_circle core.game.world.map.zone.MapZone 2560 3219 2564 3225 0 0
+10291 0 content.global.activity.ttrail.EmoteCluePlugin monkey-cage core.game.world.map.zone.MapZone 2597 3274 2609 3284 0 0
+10291 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2607 3296 2644 3332 0 0
+10292 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2607 3296 2644 3332 0 0
+10293 0 content.global.activity.ttrail.EmoteCluePlugin fish-guild-jig core.game.world.map.zone.MapZone 2610 3392 2612 3393 0 0
+10293 1 content.region.kandarin.quest.fishingcontest.FishingContestCutscene Fishing_Contest_Cutscene core.game.world.map.zone.MapZone 2623 3426 2644 3448 0 0
+10296 0 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10297 0 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10297 1 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+10298 0 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10298 1 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+10299 0 content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone Water_birth_island content.region.fremennik.waterbirth.handlers.WaterBirthIslandZone 2487 3711 2565 3776 0 0
+10301 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+10307 0 content.minigame.puropuro.PuroPuroPlugin puro_puro content.minigame.puropuro.PuroPuroPlugin 2560 4288 2623 4351 0 0
+10314 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FreakListenersMapArea core.game.world.map.zone.MapZone 2587 4758 2616 4788 0 0
+10315 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 2560 4800 2623 4863 0 0
+10329 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TormentedDemonAreaMapArea core.game.world.map.zone.MapZone 2560 5696 2623 5759 0 0
+10329 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2560 5696 2623 5759 0 0
+10388 0 content.region.kandarin.yanille.handlers.YanilleAgilityDungeon Yanille_agility core.game.world.map.zone.MapZone 2544 9481 2631 9587 0 0
+10389 0 content.region.kandarin.yanille.handlers.YanilleAgilityDungeon Yanille_agility core.game.world.map.zone.MapZone 2544 9481 2631 9587 0 0
+10397 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+10398 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+10398 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2487 10113 2563 10174 0 0
+10399 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2423 10090 2585 10195 0 0
+10535 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2624 2550 2690 2619 0 0
+10536 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2624 2560 2687 2623 0 0
+10536 1 content.minigame.pestcontrol.PestControlActivityPlugin pest_control_intermediate content.minigame.pestcontrol.PestControlActivityPlugin 2624 2560 2687 2623 0 0
+10536 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2624 2560 2687 2623 0 0
+10536 3 content.minigame.pestcontrol.PestControlActivityPlugin pest_control_veteran content.minigame.pestcontrol.PestControlActivityPlugin 2624 2560 2687 2623 0 0
+10536 4 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2624 2560 2687 2623 0 0
+10536 5 content.minigame.pestcontrol.PestControlActivityPlugin pest_control_novice content.minigame.pestcontrol.PestControlActivityPlugin 2624 2560 2687 2623 0 0
+10536 6 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2624 2550 2690 2619 0 0
+10537 0 content.minigame.pestcontrol.PCLanderZone pest_control_lander content.minigame.pestcontrol.PCLanderZone 2659 2637 2664 2664 0 0
+10537 1 content.minigame.pestcontrol.PCLanderZone pest_control_lander content.minigame.pestcontrol.PCLanderZone 2637 2641 2642 2648 0 0
+10537 2 content.minigame.pestcontrol.PCLanderZone pest_control_lander content.minigame.pestcontrol.PCLanderZone 2631 2648 2636 2655 0 0
+10537 3 content.minigame.pestcontrol.PCIslandZone pest_control_island core.game.world.map.zone.MapZone 2624 2624 2687 2687 0 0
+10545 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FishingTrawlerActivityMapArea core.game.world.map.zone.MapZone 2668 3165 2675 3184 0 0
+10545 1 content.global.activity.ttrail.EmoteCluePlugin fish-trawler-panic core.game.world.map.zone.MapZone 2675 3162 2677 3175 0 0
+10547 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2607 3296 2644 3332 0 0
+10548 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FarmingPatchZoneMapArea core.game.world.map.zone.MapZone 2624 3328 2687 3391 0 0
+10548 1 content.global.activity.ttrail.EmoteCluePlugin ardgoune-mill-clap core.game.world.map.zone.MapZone 2628 3382 2636 3390 2 0
+10548 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2607 3296 2644 3332 0 0
+10549 0 content.region.kandarin.quest.fishingcontest.FishingContestCutscene Fishing_Contest_Cutscene core.game.world.map.zone.MapZone 2623 3426 2644 3448 0 0
+10550 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 2681 3489 2681 3489 0 0
+10550 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 2683 3489 2683 3489 0 0
+10550 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 2685 3489 2685 3489 0 0
+10550 3 content.global.activity.ttrail.MapCluePlugin mc-grubber-crate content.global.activity.ttrail.MapClueScroll 2657 3487 2660 3489 0 0
+10552 0 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10553 0 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10553 1 content.region.fremennik.rellekka.quest.thefremenniktrials.LonghallStageZone LonghallStageZone core.game.world.map.zone.MapZone 2655 3682 2662 3685 0 0
+10554 0 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10554 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2624 3712 2687 3775 0 0
+10557 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+10564 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10565 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10566 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10567 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10568 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10571 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 2624 4800 2687 4863 0 0
+10577 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 KillerwattPlaneAreaMapArea core.game.world.map.zone.MapZone 2624 5184 2687 5247 0 0
+10644 0 content.region.kandarin.yanille.handlers.YanilleAgilityDungeon Yanille_agility core.game.world.map.zone.MapZone 2544 9481 2631 9587 0 0
+10645 0 content.region.kandarin.yanille.handlers.YanilleAgilityDungeon Yanille_agility core.game.world.map.zone.MapZone 2544 9481 2631 9587 0 0
+10649 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 BridgeAgilityMapArea core.game.world.map.zone.MapZone 2648 9828 2649 9829 0 0
+10651 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+10652 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+10653 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+10791 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2624 2550 2690 2619 0 0
+10792 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2624 2550 2690 2619 0 0
+10801 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2688 3136 2751 3199 0 0
+10802 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2688 3200 2751 3263 0 0
+10804 0 content.global.activity.ttrail.EmoteCluePlugin legends-guild core.game.world.map.zone.MapZone 2726 3346 2731 3349 0 0
+10806 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SeersCourthouseZoneMapArea core.game.world.map.zone.MapZone 2735 3471 2736 3471 0 0
+10806 1 content.global.activity.ttrail.EmoteCluePlugin seers-court-clap core.game.world.map.zone.MapZone 2732 3467 2739 3471 0 0
+10806 2 content.region.kandarin.seers.handlers.MysteriousStatueZone mysterious-statue core.game.world.map.zone.MapZone 2739 3489 2742 3492 0 0
+10808 0 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10809 0 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10810 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FremennikAchievementDiaryMapArea core.game.world.map.zone.MapZone 2743 3718 2750 3737 0 0
+10810 1 content.region.fremennik.rellekka.handlers.RellekkaZone rellekka content.region.fremennik.rellekka.handlers.RellekkaZone 2602 3639 2739 3741 0 0
+10810 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2688 3712 2751 3775 0 0
+10813 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+10820 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10821 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineL5ZoneMapArea core.game.world.map.zone.MapZone 2688 4416 2815 4479 0 0
+10821 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10822 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10823 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineL6ZoneMapArea core.game.world.map.zone.MapZone 2688 4544 2751 4607 0 0
+10823 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10824 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+10831 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ShadowDungeonAttackMapArea core.game.world.map.zone.MapZone 2731 5085 2748 5097 0 0
+10831 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ShadowDungeonWarningMapArea core.game.world.map.zone.MapZone 2726 5072 2728 5072 0 0
+10831 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2724 5071 2747 5109 0 0
+10840 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+10840 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+10841 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+10841 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+10842 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+10842 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+10907 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+10907 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+10908 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+10908 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+10909 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+10909 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+11053 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2752 2880 2815 2943 0 0
+11054 0 content.region.karamja.handlers.CairnIslandZone cairn-island core.game.world.map.zone.MapZone 2752 2963 2774 2992 0 0
+11054 1 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2752 2944 2815 3007 0 0
+11055 0 content.global.activity.ttrail.EmoteCluePlugin tai-bwo-beckon core.game.world.map.zone.MapZone 2771 3053 2814 3074 0 0
+11055 1 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2752 3008 2815 3071 0 0
+11056 0 content.global.activity.ttrail.EmoteCluePlugin tai-bwo-beckon core.game.world.map.zone.MapZone 2771 3053 2814 3074 0 0
+11056 1 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2752 3072 2815 3135 0 0
+11057 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2752 3136 2815 3199 0 0
+11057 1 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2752 3136 2815 3199 0 0
+11058 0 content.region.misc.crandor.handlers.CrandorZone crandor core.game.world.map.zone.MapZone 2813 3223 2864 3312 0 0
+11058 1 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2752 3200 2815 3263 0 0
+11059 0 content.region.misc.crandor.handlers.CrandorZone crandor core.game.world.map.zone.MapZone 2813 3223 2864 3312 0 0
+11061 0 content.global.activity.ttrail.EmoteCluePlugin keep-le-faye core.game.world.map.zone.MapZone 2759 3401 2762 3403 0 0
+11061 1 content.global.activity.ttrail.EmoteCluePlugin beehive-jump core.game.world.map.zone.MapZone 2752 3437 2766 3450 0 0
+11061 2 content.global.activity.ttrail.EmoteCluePlugin catherby-shrug core.game.world.map.zone.MapZone 2806 3438 2812 3442 0 0
+11065 0 content.global.activity.ttrail.EmoteCluePlugin jokul-tent-laugh core.game.world.map.zone.MapZone 2811 3678 2813 3682 0 0
+11066 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 1 0
+11066 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 2 0
+11067 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 1 0
+11067 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 2 0
+11069 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+11076 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11077 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineL5ZoneMapArea core.game.world.map.zone.MapZone 2688 4416 2815 4479 0 0
+11077 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11078 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11079 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11080 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11083 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 2752 4800 2815 4863 0 0
+11085 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PyramidAreaFirstThreeMapArea core.game.world.map.zone.MapZone 2752 4928 2815 4991 0 0
+11096 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+11096 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+11097 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+11097 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+11098 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+11098 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+11157 0 content.global.skill.agility.brimhaven.BrimhavenArena Brimhaven_agility_arena content.global.skill.agility.brimhaven.BrimhavenArena 2752 9536 2815 9599 0 0
+11163 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+11163 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+11164 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+11164 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+11165 0 content.global.skill.slayer.dungeon.FremennikDungeon fremennik content.global.skill.slayer.dungeon.FremennikDungeon 2671 9950 2813 10054 0 0
+11165 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+11309 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2816 2880 2879 2943 0 0
+11310 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2816 2944 2879 3007 0 0
+11311 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2816 3008 2879 3071 0 0
+11312 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2816 3072 2879 3135 0 0
+11313 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2816 3136 2879 3199 0 0
+11314 0 content.region.misc.crandor.handlers.CrandorZone crandor core.game.world.map.zone.MapZone 2813 3223 2864 3312 0 0
+11314 1 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2816 3200 2879 3263 0 0
+11315 0 content.region.misc.crandor.handlers.CrandorZone crandor core.game.world.map.zone.MapZone 2813 3223 2864 3312 0 0
+11316 0 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2816 3328 2879 3391 0 0
+11317 0 content.global.activity.ttrail.EmoteCluePlugin catherby-range-cry core.game.world.map.zone.MapZone 2821 3441 2825 3445 0 0
+11317 1 content.global.activity.ttrail.EmoteCluePlugin catherby-shore-cry core.game.world.map.zone.MapZone 2849 3423 2857 3430 0 0
+11317 2 content.global.activity.ttrail.EmoteCluePlugin catherby-shore-cry core.game.world.map.zone.MapZone 2845 3428 2852 3430 0 0
+11318 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2816 3456 2879 3519 0 0
+11319 0 content.region.asgarnia.burthorpe.handlers.wguild.animator.AnimationRoom wg_animation core.game.world.map.zone.MapZone 2849 3534 2861 3545 0 0
+11319 1 content.region.asgarnia.burthorpe.handlers.wguild.barrel.BarrelRoom wg_barrel core.game.world.map.zone.MapZone 2861 3536 2876 3543 0 0
+11319 2 content.region.asgarnia.burthorpe.handlers.wguild.catapult.CatapultRoom wg_catapult core.game.world.map.zone.MapZone 2837 3542 2847 3556 0 0
+11319 3 content.region.asgarnia.burthorpe.handlers.wguild.cyclopes.CyclopesRoom wg_cyclopes core.game.world.map.zone.MapZone 2838 3534 2876 3556 2 0
+11319 4 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2838 3536 2875 3555 0 0
+11320 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SecretWayLocationMapArea core.game.world.map.zone.MapZone 2866 3609 2866 3609 0 0
+11320 1 content.region.asgarnia.trollheim.handlers.TrollheimPlugin$WarningZone trollheim-warning core.game.world.map.zone.MapZone 2837 3592 2838 3593 0 0
+11321 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2869 3687 2940 3839 0 0
+11322 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 1 0
+11322 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 2 0
+11322 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 IceAreaAttackMapArea core.game.world.map.zone.MapZone 2850 3750 2880 3770 0 0
+11322 3 content.region.asgarnia.trollheim.handlers.gwd.IcePathZone Ice_path_zone core.game.world.map.zone.MapZone 2821 3712 2940 3839 0 0 except 2821 3712 2838 3745 0 0
+11322 4 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2869 3687 2940 3839 0 0
+11323 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 1 0
+11323 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 2 0
+11323 2 content.region.asgarnia.trollheim.handlers.gwd.IcePathZone Ice_path_zone core.game.world.map.zone.MapZone 2821 3712 2940 3839 0 0 except 2821 3712 2838 3745 0 0
+11323 3 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2869 3687 2940 3839 0 0
+11325 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+11332 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11333 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11334 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11335 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11336 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 2680 4415 2820 4609 0 0
+11339 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 2816 4800 2879 4863 0 0
+11341 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PyramidAreaFirstThreeMapArea core.game.world.map.zone.MapZone 2816 4928 2879 4991 0 0
+11345 0 core.game.world.map.zone.impl.ModeratorZone Moderator_Zone core.game.world.map.zone.MapZone 2840 5204 2853 5224 0 0
+11346 0 content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone Godwars content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone 2816 5248 2943 5375 0 0
+11346 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2820 5250 2955 5370 0 0
+11347 0 content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone Godwars content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone 2816 5248 2943 5375 0 0
+11347 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2820 5250 2955 5370 0 0
+11352 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+11352 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+11353 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+11353 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+11354 0 content.minigame.bountyhunter.BountyHunterActivity BH_low_level content.minigame.bountyhunter.BountyHunterActivity 2688 5632 2879 5823 0 0
+11354 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2744 5672 2828 5772 0 0
+11419 0 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+11419 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2855 9928 2880 9968 0 0
+11420 0 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+11421 0 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2690 9934 2831 10050 0 0
+11565 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2880 2880 2943 2943 0 0
+11566 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2880 2944 2943 3007 0 0
+11567 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2880 3008 2943 3071 0 0
+11568 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2880 3072 2943 3135 0 0
+11569 0 content.global.activity.ttrail.EmoteCluePlugin banana-salute core.game.world.map.zone.MapZone 2911 3156 2935 3175 0 0
+11569 1 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2880 3136 2943 3199 0 0
+11572 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FaladorAchievementDiaryMapArea core.game.world.map.zone.MapZone 2904 3331 2911 3338 2 0
+11574 0 content.global.activity.ttrail.EmoteCluePlugin druid-circle-cheer core.game.world.map.zone.MapZone 2920 3478 2930 3940 0 0
+11574 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2931 3514 2940 3518 0 0
+11575 0 content.global.activity.ttrail.EmoteCluePlugin druid-circle-cheer core.game.world.map.zone.MapZone 2920 3478 2930 3940 0 0
+11576 0 content.global.activity.ttrail.EmoteCluePlugin druid-circle-cheer core.game.world.map.zone.MapZone 2920 3478 2930 3940 0 0
+11576 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2896 3595 2927 3630 0 0
+11577 0 content.global.activity.ttrail.EmoteCluePlugin druid-circle-cheer core.game.world.map.zone.MapZone 2920 3478 2930 3940 0 0
+11577 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2869 3687 2940 3839 0 0
+11578 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 1 0
+11578 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 2 0
+11578 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 IceAreaAttackMapArea core.game.world.map.zone.MapZone 2850 3750 2880 3770 0 0
+11578 3 content.global.activity.ttrail.EmoteCluePlugin druid-circle-cheer core.game.world.map.zone.MapZone 2920 3478 2930 3940 0 0
+11578 4 content.region.asgarnia.trollheim.handlers.gwd.IcePathZone Ice_path_zone core.game.world.map.zone.MapZone 2821 3712 2940 3839 0 0 except 2821 3712 2838 3745 0 0
+11578 5 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2869 3687 2940 3839 0 0
+11579 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 1 0
+11579 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ComicalTrippingIceAreaMapArea core.game.world.map.zone.MapZone 2815 3775 2880 3839 2 0
+11579 2 content.global.activity.ttrail.EmoteCluePlugin druid-circle-cheer core.game.world.map.zone.MapZone 2920 3478 2930 3940 0 0
+11579 3 content.region.asgarnia.trollheim.handlers.gwd.IcePathZone Ice_path_zone core.game.world.map.zone.MapZone 2821 3712 2940 3839 0 0 except 2821 3712 2838 3745 0 0
+11579 4 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2869 3687 2940 3839 0 0
+11580 0 content.global.activity.ttrail.EmoteCluePlugin druid-circle-cheer core.game.world.map.zone.MapZone 2920 3478 2930 3940 0 0
+11581 0 content.global.activity.ttrail.EmoteCluePlugin druid-circle-cheer core.game.world.map.zone.MapZone 2920 3478 2930 3940 0 0
+11581 1 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+11589 0 content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone Water_birth_dungeon content.region.fremennik.waterbirth.handlers.WaterBirthDungeonZone 2880 4416 2943 4479 0 0
+11589 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2892 4435 2932 4464 0 0
+11591 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MazeInterfaceMapArea core.game.world.map.zone.MapZone 2880 4544 2943 4607 0 0
+11597 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PyramidAreaFirstThreeMapArea core.game.world.map.zone.MapZone 2880 4928 2943 4991 0 0
+11602 0 content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone Godwars content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone 2816 5248 2943 5375 0 0
+11602 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2820 5250 2955 5370 0 0
+11603 0 content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone Godwars content.region.asgarnia.trollheim.handlers.gwd.GodwarsMapzone 2816 5248 2943 5375 0 0
+11603 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2820 5250 2955 5370 0 0
+11675 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2855 9928 2880 9968 0 0
+11821 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2944 2880 3007 2943 0 0
+11822 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2944 2944 3007 3007 0 0
+11823 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2944 3008 3007 3071 0 0
+11824 0 content.global.activity.ttrail.EmoteCluePlugin mudskipper-wave core.game.world.map.zone.MapZone 2979 3105 3008 3115 0 0
+11825 0 core.game.world.map.zone.impl.KaramjaZone karamja core.game.world.map.zone.MapZone 2944 3136 3007 3199 0 0
+11826 0 content.global.activity.ttrail.EmoteCluePlugin rimmington-shrug core.game.world.map.zone.MapZone 2970 3230 2987 3251 0 0
+11826 1 content.region.misthalin.draynor.quest.anma.AnimalMagnetismPlugin$HammerMagnetPlugin$1 rimmington_mine core.game.world.map.zone.MapZone 2970 3230 2984 3249 0 0
+11827 0 content.global.activity.ttrail.EmoteCluePlugin rimmington-cross-spin core.game.world.map.zone.MapZone 2979 3275 2985 3279 0 0
+11828 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FaladorAchievementDiaryMapArea core.game.world.map.zone.MapZone 2955 3333 2996 3354 3 0
+11828 1 content.global.activity.ttrail.EmoteCluePlugin fally-gem-wave core.game.world.map.zone.MapZone 2944 3332 2946 3337 0 0
+11828 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2949 3370 3001 3392 0 0
+11829 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2949 3370 3001 3392 0 0
+11830 0 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2995 3465 3022 3509 0 0
+11831 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+11832 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+11833 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+11834 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+11835 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+11835 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2946 3816 2959 3831 0 0
+11836 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+11837 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+11837 1 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+11837 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2992 3912 3007 3967 0 0
+11838 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+11844 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 CorpAreaControllerMapArea core.game.world.map.zone.MapZone 2974 4369 3007 4400 0 0
+11844 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2944 4352 3007 4415 0 0
+11849 0 content.global.skill.agility.pyramid.AgilityPyramidZone agility_pyramid core.game.world.map.zone.MapZone 3007 4672 3071 4735 0 0
+11858 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2820 5250 2955 5370 0 0
+11859 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 2820 5250 2955 5370 0 0
+11864 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+11864 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+11865 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+11865 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+11866 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+11866 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+11929 0 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2944 9792 3007 9855 0 0
+11937 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 10304 3007 10367 0 0
+12074 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12075 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12076 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12077 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12078 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12079 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TutorialAreaMapArea core.game.world.map.zone.MapZone 3008 3008 3071 3071 0 0
+12079 1 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12080 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TutorialAreaMapArea core.game.world.map.zone.MapZone 3008 3072 3071 3135 0 0
+12080 1 content.global.activity.ttrail.EmoteCluePlugin mudskipper-wave core.game.world.map.zone.MapZone 2979 3105 3008 3115 0 0
+12080 2 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12083 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FarmingPatchZoneMapArea core.game.world.map.zone.MapZone 3008 3264 3071 3327 0 0
+12084 0 content.global.activity.ttrail.EmoteCluePlugin fally-party-dance core.game.world.map.zone.MapZone 3041 3372 3050 3384 0 0
+12084 1 content.global.activity.ttrail.EmoteCluePlugin fally-party-dance core.game.world.map.zone.MapZone 3051 3371 3054 3385 0 0
+12084 2 content.global.activity.ttrail.EmoteCluePlugin fally-party-dance core.game.world.map.zone.MapZone 3040 3371 3073 3385 0 0
+12086 0 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 2995 3465 3022 3509 0 0
+12086 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 3008 3456 3071 3519 0 0
+12087 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12088 0 content.global.activity.ttrail.MapCluePlugin wildy-crate content.global.activity.ttrail.MapClueScroll 3025 3627 3027 3629 0 0
+12088 1 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12088 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3008 3600 3071 3711 0 0
+12089 0 content.global.activity.ttrail.EmoteCluePlugin rogue-gen-yawn core.game.world.map.zone.MapZone 3024 3699 3027 3704 0 0
+12089 1 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12089 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3008 3600 3071 3711 0 0
+12090 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12091 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12092 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12092 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3008 3856 3199 3903 0 0
+12093 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+12093 1 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12094 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12105 0 content.global.skill.agility.pyramid.AgilityPyramidZone agility_pyramid core.game.world.map.zone.MapZone 3007 4672 3071 4735 0 0
+12107 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3008 4800 3071 4863 0 0
+12120 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+12120 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+12121 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+12121 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+12122 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+12122 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+12184 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FaladorAchievementDiaryMapArea core.game.world.map.zone.MapZone 3016 9731 3055 9756 0 0
+12184 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 3008 9728 3071 9791 0 0
+12185 0 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 3008 9792 3071 9855 0 0
+12187 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 3070 9924 3135 10002 0 0
+12188 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 3070 9924 3135 10002 0 0
+12192 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 3008 10240 3071 10303 0 0
+12193 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 3008 10304 3071 10367 0 0
+12330 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12331 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12332 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12333 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12334 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12335 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TutorialAreaMapArea core.game.world.map.zone.MapZone 3072 3008 3135 3071 0 0
+12335 1 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12336 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TutorialAreaMapArea core.game.world.map.zone.MapZone 3072 3072 3135 3135 0 0
+12336 1 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12337 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 LumbridgeAchivementDiaryMapArea core.game.world.map.zone.MapZone 3103 3155 3115 3165 2 0
+12337 1 content.global.activity.ttrail.EmoteCluePlugin wizard-tower-clap core.game.world.map.zone.MapZone 3112 3173 3115 3206 0 0
+12337 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3072 3136 3135 3199 0 0
+12338 0 content.global.activity.ttrail.EmoteCluePlugin wizard-tower-clap core.game.world.map.zone.MapZone 3112 3173 3115 3206 0 0
+12338 1 content.global.activity.ttrail.EmoteCluePlugin draynor-market-yawn core.game.world.map.zone.MapZone 3075 3245 3086 3255 0 0
+12338 2 content.region.misthalin.draynor.handlers.DraynorMarketZone draynor-market core.game.world.map.zone.MapZone 3074 3245 3086 3255 0 0
+12338 3 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3107 3234 3134 3259 0 0
+12339 0 content.global.activity.ttrail.EmoteCluePlugin draynor-cross-dance core.game.world.map.zone.MapZone 3109 3293 3110 3296 0 0
+12339 1 content.global.activity.ttrail.EmoteCluePlugin draynor-cross-dance core.game.world.map.zone.MapZone 3108 3294 3111 3295 0 0
+12340 0 content.global.activity.ttrail.EmoteCluePlugin fally-party-dance core.game.world.map.zone.MapZone 3040 3371 3073 3385 0 0
+12340 1 content.global.activity.ttrail.EmoteCluePlugin draynor-manor-spin core.game.world.map.zone.MapZone 3085 3332 3090 3337 0 0
+12340 2 content.region.misthalin.draynor.handlers.DraynorManorHouseZone Draynor_Manor_House core.game.world.map.zone.MapZone 3097 3364 3119 3373 0 0
+12340 3 content.region.misthalin.draynor.handlers.DraynorManorHouseZone Draynor_Manor_House core.game.world.map.zone.MapZone 3090 3354 3126 3363 0 0
+12340 4 content.region.misthalin.draynor.handlers.DraynorMansionCourtyardZone draynor-mansion-courtyard core.game.world.map.zone.MapZone 3100 3333 3114 3346 0 0
+12341 0 content.global.activity.ttrail.EmoteCluePlugin barb-bridge-spin core.game.world.map.zone.MapZone 3102 3419 3108 3422 0 0
+12341 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3072 3392 3135 3455 0 0
+12342 0 content.global.activity.ttrail.EmoteCluePlugin edge-gen-cheer core.game.world.map.zone.MapZone 3076 3507 3084 3513 0 0
+12343 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12344 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12344 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3072 3608 3327 3647 0 0
+12345 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12346 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12347 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12348 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12348 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3008 3856 3199 3903 0 0
+12349 0 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3093 3914 3115 3952 0 0
+12349 1 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3084 3923 3086 3942 0 0
+12349 2 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3118 3924 3126 3941 0 0
+12349 3 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3082 3921 3096 3942 0 0
+12349 4 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3089 3914 3089 3949 0 0
+12349 5 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3088 3915 3088 3948 0 0
+12349 6 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3087 3916 3087 3947 0 0
+12349 7 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3086 3917 3086 3946 0 0
+12349 8 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3085 3918 3085 3945 0 0
+12349 9 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3084 3919 3084 3944 0 0
+12349 10 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3083 3920 3083 3943 0 0
+12349 11 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3119 3942 3123 3945 0 0
+12349 12 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3115 3944 3119 3949 0 0
+12349 13 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3119 3942 3119 3952 0 0
+12349 14 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 2125 3940 3120 3945 0 0
+12349 15 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3114 3944 3120 3949 0 0
+12349 16 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3114 3942 3117 3952 0 0
+12349 17 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3118 3914 3118 3950 0 0
+12349 18 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3119 3915 3119 3949 0 0
+12349 19 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3120 3916 3120 3948 0 0
+12349 20 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3121 3917 3121 3947 0 0
+12349 21 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3122 3918 3122 3946 0 0
+12349 22 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3123 3919 3123 3945 0 0
+12349 23 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3124 3920 3124 3944 0 0
+12349 24 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3107 3931 3118 3947 0 0
+12349 25 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3108 3919 3123 3932 0 0
+12349 26 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3108 3921 3123 3932 0 0
+12349 27 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3104 3933 3117 3948 0 0
+12349 28 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3106 3920 3117 3937 0 0
+12349 29 content.minigame.magearena.MageArenaZone mage_arena core.game.world.map.zone.MapZone 3115 3928 3120 3942 0 0
+12349 30 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12350 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12354 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3097 4224 3225 4317 0 0
+12355 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3097 4224 3225 4317 0 0
+12372 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12372 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12373 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12373 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12374 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12374 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12374 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3078 5520 3123 5552 0 0
+12375 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12375 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12376 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+12376 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+12377 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+12377 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+12378 0 content.minigame.bountyhunter.BountyHunterActivity BH_mid_level content.minigame.bountyhunter.BountyHunterActivity 2944 5632 3135 5823 0 0
+12378 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3000 5672 3084 5772 0 0
+12436 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TutorialAreaMapArea core.game.world.map.zone.MapZone 3072 9472 3135 9535 0 0
+12440 0 content.region.misthalin.draynor.quest.ernest.ErnestTheChickenPlugin$LeverZone Draynor_lever_zone core.game.world.map.zone.MapZone 3072 9728 3135 9791 0 0
+12443 0 content.region.misthalin.varrock.quest.familycrest.ChronozonCaveZone FC_ChronozoneZone core.game.world.map.zone.MapZone 3079 9927 3095 9944 0 0
+12443 1 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 3070 9924 3135 10002 0 0
+12444 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 3070 9924 3135 10002 0 0
+12586 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12587 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12588 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12589 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12590 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12590 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 2944 3199 3007 0 0
+12591 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12592 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TutorialAreaMapArea core.game.world.map.zone.MapZone 3136 3072 3199 3135 0 0
+12592 1 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12595 0 content.global.activity.ttrail.EmoteCluePlugin lumb-wheat-think core.game.world.map.zone.MapZone 3157 3298 3159 3300 0 0
+12595 1 content.region.misthalin.lumbridge.handlers.FredsFarmHouseZone freds-farm-house core.game.world.map.zone.MapZone 3188 3270 3192 3275 0 0
+12596 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 VarrockAchivementDiaryMapArea core.game.world.map.zone.MapZone 3188 3361 3194 3362 0 0
+12596 1 content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 Varrock_Guards content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 3199 3375 3222 3387 0 0
+12596 2 content.region.misthalin.lumbridge.handlers.gnomecopter.GnomeCopterActivity Gnome_copters content.region.misthalin.lumbridge.handlers.gnomecopter.GnomeCopterActivity 3154 3330 3171 3353 0 0
+12597 0 content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 Varrock_Guards content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 3198 3445 3225 3471 0 0
+12597 1 content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 Varrock_Guards content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 3165 3420 3180 3435 0 0
+12597 2 core.game.world.map.zone.impl.BankZone bank core.game.world.map.zone.MapZone 3179 3432 3194 3446 0 0
+12598 0 content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 Varrock_Guards content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 3198 3445 3225 3471 0 0
+12598 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3154 3483 3176 3500 2 0
+12599 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12599 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+12600 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12600 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3072 3608 3327 3647 0 0
+12600 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+12601 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12601 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+12601 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+12602 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12602 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+12603 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12603 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+12603 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3776 3199 3839 0 0
+12604 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12604 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3008 3856 3199 3903 0 0
+12605 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12606 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12610 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 4224 3199 4287 0 0
+12610 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3097 4224 3225 4317 0 0
+12611 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3097 4224 3225 4317 0 0
+12615 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 LairOfTarnZoneMapArea core.game.world.map.zone.MapZone 3136 4544 3199 4671 0 0
+12615 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 4544 3199 4607 0 0
+12616 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 LairOfTarnPrayerDrainZoneMapArea core.game.world.map.zone.MapZone 3136 4608 3199 4671 0 0
+12616 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 LairOfTarnZoneMapArea core.game.world.map.zone.MapZone 3136 4544 3199 4671 0 0
+12616 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 4608 3199 4671 0 0
+12619 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 DrillDemonListenersMapArea core.game.world.map.zone.MapZone 3158 4817 3168 4823 0 0
+12628 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12628 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12629 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12629 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12630 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12630 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12631 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12631 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12689 0 content.global.skill.slayer.dungeon.SmokeDungeon zmoke_dungeon core.game.world.map.zone.MapZone 3196 9337 3344 9407 0 0
+12690 0 content.global.skill.slayer.dungeon.SmokeDungeon zmoke_dungeon core.game.world.map.zone.MapZone 3196 9337 3344 9407 0 0
+12692 0 content.global.activity.ttrail.EmoteCluePlugin lumb-cave-dance core.game.world.map.zone.MapZone 3139 9534 3260 9587 0 0
+12693 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 WallBeastNTriggerMapArea core.game.world.map.zone.MapZone 3161 9546 3161 9546 0 0
+12693 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 WallBeastNTriggerMapArea core.game.world.map.zone.MapZone 3164 9555 3164 9555 0 0
+12693 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 WallBeastNTriggerMapArea core.game.world.map.zone.MapZone 3162 9573 3162 9573 0 0
+12693 3 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 WallBeastNTriggerMapArea core.game.world.map.zone.MapZone 3198 9553 3198 9553 0 0
+12693 4 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 WallBeastNTriggerMapArea core.game.world.map.zone.MapZone 3198 9571 3198 9571 0 0
+12693 5 content.global.activity.ttrail.EmoteCluePlugin lumb-cave-dance core.game.world.map.zone.MapZone 3139 9534 3260 9587 0 0
+12693 6 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3136 9536 3199 9599 0 0
+12696 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 ChampionChallengeListenerMapArea core.game.world.map.zone.MapZone 3136 9728 3199 9791 0 0
+12842 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12843 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12844 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12845 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12846 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12847 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12848 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+12849 0 content.global.activity.ttrail.EmoteCluePlugin lumb-shack-dance core.game.world.map.zone.MapZone 3202 3167 3205 3170 0 0
+12850 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 LumbridgeAchivementDiaryMapArea core.game.world.map.zone.MapZone 3207 3215 3210 3222 3 0
+12850 1 content.region.misthalin.lumbridge.handlers.CowPenZone lumbridge_cows core.game.world.map.zone.MapZone 3242 3255 3265 3297 0 0
+12851 0 content.region.misthalin.lumbridge.handlers.CowPenZone lumbridge_cows core.game.world.map.zone.MapZone 3242 3255 3265 3297 0 0
+12852 0 content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 Varrock_Guards content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 3199 3375 3222 3387 0 0
+12852 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 DSCutsceneTriggerMapArea core.game.world.map.zone.MapZone 3222 3364 3234 3375 0 0
+12853 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 3226 3407 3226 3407 0 0
+12853 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 3228 3407 3228 3407 0 0
+12853 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PilloryInterfaceMapArea core.game.world.map.zone.MapZone 3230 3407 3230 3407 0 0
+12853 3 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MuseumMapAreaMapArea core.game.world.map.zone.MapZone 3253 3442 3267 3455 0 0
+12853 4 content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 Varrock_Guards content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 3198 3445 3225 3471 0 0
+12853 5 core.game.world.map.zone.impl.BankZone bank core.game.world.map.zone.MapZone 3250 3416 3257 3423 0 0
+12854 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 VarrockAchivementDiaryMapArea core.game.world.map.zone.MapZone 3201 3467 3225 3497 3 0
+12854 1 content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 Varrock_Guards content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 3198 3445 3225 3471 0 0
+12854 2 content.global.activity.ttrail.EmoteCluePlugin varrock-court-spin core.game.world.map.zone.MapZone 3202 3459 3223 3468 0 0
+12854 3 content.global.activity.ttrail.EmoteCluePlugin varrock-library-yawn core.game.world.map.zone.MapZone 3207 3490 3214 3497 0 0
+12854 4 content.global.activity.ttrail.EmoteCluePlugin varrock-library-yawn core.game.world.map.zone.MapZone 3214 3494 3217 3497 0 0
+12855 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12855 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+12856 0 content.global.activity.ttrail.EmoteCluePlugin zammy-altar-shrug core.game.world.map.zone.MapZone 3233 3603 3246 3614 0 0
+12856 1 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12856 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3072 3608 3327 3647 0 0
+12856 3 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+12857 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12857 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+12857 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+12858 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12858 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+12859 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12859 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+12860 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12860 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3200 3840 3390 3967 0 0
+12861 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12861 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3200 3840 3390 3967 0 0
+12862 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+12866 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3097 4224 3225 4317 0 0
+12867 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3097 4224 3225 4317 0 0
+12884 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12884 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12885 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12885 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12886 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12886 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12887 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+12887 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+12888 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+12888 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+12888 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+12889 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+12889 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+12889 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+12890 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+12890 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+12890 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+12945 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 PyramidAreaFinalMapArea core.game.world.map.zone.MapZone 3200 9280 3263 9343 0 0
+12945 1 content.global.skill.slayer.dungeon.SmokeDungeon zmoke_dungeon core.game.world.map.zone.MapZone 3196 9337 3344 9407 0 0
+12945 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+12946 0 content.global.skill.slayer.dungeon.SmokeDungeon zmoke_dungeon core.game.world.map.zone.MapZone 3196 9337 3344 9407 0 0
+12946 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+12947 0 content.region.desert.quest.thetouristrap.MiningCampZone mining_camp content.region.desert.quest.thetouristrap.MiningCampZone 3260 9408 3331 9472 0 0
+12947 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+12948 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TearsOfGuthixMinigameMapArea core.game.world.map.zone.MapZone 3253 9513 3262 9522 2 0
+12948 1 content.global.activity.ttrail.EmoteCluePlugin lumb-cave-dance core.game.world.map.zone.MapZone 3139 9534 3260 9587 0 0
+12948 2 content.region.desert.quest.thetouristrap.MiningCampZone mining_camp content.region.desert.quest.thetouristrap.MiningCampZone 3260 9408 3331 9472 0 0
+12948 3 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3200 9472 3263 9535 0 0
+12949 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 WallBeastNTriggerMapArea core.game.world.map.zone.MapZone 3215 9559 3215 9559 0 0
+12949 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 WallBeastNTriggerMapArea core.game.world.map.zone.MapZone 3216 9587 3216 9587 0 0
+12949 2 content.global.activity.ttrail.EmoteCluePlugin lumb-cave-dance core.game.world.map.zone.MapZone 3139 9534 3260 9587 0 0
+12949 3 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3200 9536 3263 9599 0 0
+12950 0 content.region.misthalin.dorgeshuun.quest.thelosttribe.CaveZone TLT_Cave_Zone core.game.world.map.zone.MapZone 3222 9600 3306 9661 0 0
+12950 1 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3222 9600 3306 9661 0 0
+12953 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3250 9800 3342 9870 0 0
+12954 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3250 9800 3342 9870 0 0
+13098 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13099 0 content.global.activity.ttrail.EmoteCluePlugin cat-entrance-dance core.game.world.map.zone.MapZone 3293 2781 3296 2782 0 0
+13099 1 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13100 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13101 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13102 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13103 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13103 1 content.region.desert.quest.thetouristrap.MiningCampZone mining_camp content.region.desert.quest.thetouristrap.MiningCampZone 3274 3014 3305 3041 0 0
+13104 0 content.global.activity.ttrail.EmoteCluePlugin shantay-guild-jig core.game.world.map.zone.MapZone 3302 3122 3305 3125 0 0
+13104 1 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13105 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3282 3159 3303 3177 0 0
+13106 0 content.minigame.duel.DuelArenaActivity Duel_arena content.minigame.duel.DuelArenaActivity 3325 3201 3396 3280 0 0
+13106 1 content.region.misthalin.lumbridge.handlers.CowPenZone lumbridge_cows core.game.world.map.zone.MapZone 3242 3255 3265 3297 0 0
+13107 0 content.global.activity.ttrail.EmoteCluePlugin al-kharid-headbang core.game.world.map.zone.MapZone 3297 3286 3301 3316 0 0
+13107 1 content.minigame.duel.DuelArenaActivity Duel_arena content.minigame.duel.DuelArenaActivity 3325 3201 3396 3280 0 0
+13107 2 content.region.misthalin.lumbridge.handlers.CowPenZone lumbridge_cows core.game.world.map.zone.MapZone 3242 3255 3265 3297 0 0
+13109 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MuseumMapAreaMapArea core.game.world.map.zone.MapZone 3253 3442 3267 3455 0 0
+13109 1 content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 Varrock_Guards content.region.misthalin.varrock.handlers.VarrockGuardSignpost$defineListeners$zone$1 3266 3422 3280 3435 0 0
+13110 0 content.global.activity.ttrail.EmoteCluePlugin lumber-wave core.game.world.map.zone.MapZone 3306 3490 3309 3492 0 0
+13111 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13111 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+13112 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13112 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3072 3608 3327 3647 0 0
+13112 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+13113 0 content.minigame.clanwars.ClanWarsChallengeRoom clan_wars_cr content.minigame.clanwars.ClanWarsChallengeRoom 3264 3672 3279 3695 0 0
+13113 1 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13113 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+13113 3 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+13114 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13114 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+13115 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13115 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3190 3648 3327 3839 0 0
+13116 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13116 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3200 3840 3390 3967 0 0
+13117 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13117 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3200 3840 3390 3967 0 0
+13118 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13131 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3264 4800 3327 4863 0 0
+13140 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+13140 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+13141 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+13141 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+13142 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+13142 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+13143 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+13143 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+13144 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+13144 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+13144 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+13145 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+13145 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+13145 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+13146 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+13146 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+13146 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+13201 0 content.global.skill.slayer.dungeon.SmokeDungeon zmoke_dungeon core.game.world.map.zone.MapZone 3196 9337 3344 9407 0 0
+13201 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+13202 0 content.global.skill.slayer.dungeon.SmokeDungeon zmoke_dungeon core.game.world.map.zone.MapZone 3196 9337 3344 9407 0 0
+13202 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+13203 0 content.region.desert.quest.thetouristrap.MiningCampZone mining_camp content.region.desert.quest.thetouristrap.MiningCampZone 3260 9408 3331 9472 0 0
+13203 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+13204 0 content.region.desert.quest.thetouristrap.MiningCampZone mining_camp content.region.desert.quest.thetouristrap.MiningCampZone 3260 9408 3331 9472 0 0
+13206 0 content.region.misthalin.dorgeshuun.quest.thelosttribe.CaveZone TLT_Cave_Zone core.game.world.map.zone.MapZone 3222 9600 3306 9661 0 0
+13206 1 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3222 9600 3306 9661 0 0
+13209 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3250 9800 3342 9870 0 0
+13210 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3250 9800 3342 9870 0 0
+13354 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13355 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13356 0 content.global.skill.agility.pyramid.AgilityPyramidZone agility_pyramid core.game.world.map.zone.MapZone 3352 2826 3378 2854 0 0
+13356 1 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13357 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13358 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13359 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13360 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13362 0 content.minigame.duel.DuelArea Duel_Area_-_0 content.minigame.duel.DuelArea 3332 3244 3357 3258 0 0
+13362 1 content.minigame.duel.DuelArea Duel_Area_-_1 content.minigame.duel.DuelArea 3364 3244 3388 3259 0 0
+13362 2 content.minigame.duel.DuelArea Duel_Area_-_2 content.minigame.duel.DuelArea 3333 3224 3357 3239 0 0
+13362 3 content.minigame.duel.DuelArea Duel_Area_-_3 content.minigame.duel.DuelArea 3364 3225 3388 3240 0 0
+13362 4 content.minigame.duel.DuelArea Duel_Area_-_4 content.minigame.duel.DuelArea 3333 3205 3357 3220 0 0
+13362 5 content.minigame.duel.DuelArea Duel_Area_-_5 content.minigame.duel.DuelArea 3364 3206 3388 3221 0 0
+13362 6 content.minigame.duel.DuelArenaActivity Duel_arena content.minigame.duel.DuelArenaActivity 3325 3201 3396 3280 0 0
+13363 0 content.minigame.duel.DuelArenaActivity Duel_arena content.minigame.duel.DuelArenaActivity 3325 3201 3396 3280 0 0
+13364 0 content.global.activity.ttrail.EmoteCluePlugin exam-room-clap core.game.world.map.zone.MapZone 3357 3332 3367 3348 0 0
+13365 0 content.global.activity.ttrail.EmoteCluePlugin digsite-beckon core.game.world.map.zone.MapZone 3368 3425 3371 3429 0 0
+13366 0 content.global.activity.ttrail.EmoteCluePlugin limestone-mine-panic core.game.world.map.zone.MapZone 3368 3496 3374 3505 0 0
+13367 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13367 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+13368 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13368 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+13369 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13369 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3136 3523 3328 3710 0 0
+13370 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13370 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3328 3712 3391 3775 0 0
+13371 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13372 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13372 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3200 3840 3390 3967 0 0
+13373 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13373 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3200 3840 3390 3967 0 0
+13374 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13396 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+13396 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+13397 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+13397 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+13398 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+13398 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+13399 0 content.region.wilderness.handlers.ChaosTunnelZone Chaos_tunnel content.region.wilderness.handlers.ChaosTunnelZone 3116 5412 3362 5584 0 0
+13399 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3116 5412 3362 5584 0 0
+13400 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+13400 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+13400 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+13401 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+13401 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+13401 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+13402 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 UnimplementedCraterAreaMapArea core.game.world.map.zone.MapZone 3200 5632 3391 5823 0 0
+13402 1 content.minigame.bountyhunter.BountyHunterActivity BH_high_level content.minigame.bountyhunter.BountyHunterActivity 3200 5632 3391 5823 0 0
+13402 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3256 5672 3340 5772 0 0
+13457 0 content.global.skill.slayer.dungeon.SmokeDungeon zmoke_dungeon core.game.world.map.zone.MapZone 3196 9337 3344 9407 0 0
+13457 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+13458 0 content.global.skill.slayer.dungeon.SmokeDungeon zmoke_dungeon core.game.world.map.zone.MapZone 3196 9337 3344 9407 0 0
+13458 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+13459 0 content.region.desert.quest.thetouristrap.MiningCampZone mining_camp content.region.desert.quest.thetouristrap.MiningCampZone 3260 9408 3331 9472 0 0
+13459 1 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3210 9333 3339 9424 0 0
+13460 0 content.region.desert.quest.thetouristrap.MiningCampZone mining_camp content.region.desert.quest.thetouristrap.MiningCampZone 3260 9408 3331 9472 0 0
+13462 0 content.minigame.mta.impl.AlchemistZone Alchemists'_Playground content.minigame.mta.impl.AlchemistZone 3341 9618 3393 9654 2 0
+13462 1 content.minigame.mta.impl.EnchantingZone Enchantment_Chamber content.minigame.mta.impl.EnchantingZone 3335 9612 3389 9663 0 1
+13462 2 content.minigame.mta.impl.GraveyardZone Creature_Graveyard content.minigame.mta.impl.GraveyardZone 3333 9610 3390 9663 1 1
+13465 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3250 9800 3342 9870 0 0
+13466 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3250 9800 3342 9870 0 0
+13610 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13611 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13612 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13613 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13614 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13615 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13616 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13617 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13618 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13618 1 content.minigame.duel.DuelArenaActivity Duel_arena content.minigame.duel.DuelArenaActivity 3325 3201 3396 3280 0 0
+13619 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13619 1 content.minigame.duel.DuelArenaActivity Duel_arena content.minigame.duel.DuelArenaActivity 3325 3201 3396 3280 0 0
+13620 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13620 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SwampDecayAreaMapArea core.game.world.map.zone.MapZone 3392 3328 3519 3455 0 0
+13621 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13621 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SwampDecayAreaMapArea core.game.world.map.zone.MapZone 3392 3328 3519 3455 0 0
+13622 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13623 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13623 1 content.global.skill.slayer.SlayerTowerZone slayer_tower content.global.skill.slayer.SlayerTowerZone 3401 3527 3459 3585 0 0
+13623 2 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13624 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13624 1 content.global.skill.slayer.SlayerTowerZone slayer_tower content.global.skill.slayer.SlayerTowerZone 3401 3527 3459 3585 0 0
+13624 2 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13625 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13626 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13627 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13628 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13629 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13630 0 core.game.world.map.zone.impl.WildernessZone Wilderness core.game.world.map.zone.impl.WildernessZone 2944 3525 3400 3975 0 0 except 3140 3653 3149 3670 0 0 except 3150 3656 3154 3676 0 0 except 3155 3661 3164 3686 0 0 except 3165 3667 3173 3693 0 0 except 3174 3673 3192 3705 0 0 except 3193 3681 3196 3709 0 0
+13642 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 EvilBobListenersMapArea core.game.world.map.zone.MapZone 3400 4762 3443 4793 0 0
+13718 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 3395 9609 3448 9664 0 0
+13718 1 content.minigame.mta.impl.AlchemistZone Alchemists'_Playground content.minigame.mta.impl.AlchemistZone 3341 9618 3393 9654 2 0
+13719 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AbandonedMineZoneMapArea core.game.world.map.zone.MapZone 3395 9609 3448 9664 0 0
+13866 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13867 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13868 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13869 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13870 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13871 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13872 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+13873 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13874 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13875 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13876 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13876 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SwampDecayAreaMapArea core.game.world.map.zone.MapZone 3392 3328 3519 3455 0 0
+13877 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13877 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SwampDecayAreaMapArea core.game.world.map.zone.MapZone 3392 3328 3519 3455 0 0
+13878 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13879 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13879 1 content.global.skill.slayer.SlayerTowerZone slayer_tower content.global.skill.slayer.SlayerTowerZone 3401 3527 3459 3585 0 0
+13880 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+13880 1 content.global.skill.slayer.SlayerTowerZone slayer_tower content.global.skill.slayer.SlayerTowerZone 3401 3527 3459 3585 0 0
+13899 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 OrbProjMinigameMapArea core.game.world.map.zone.MapZone 3456 4800 3519 4863 0 0
+13972 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 KalphiteQueenAreaMapArea core.game.world.map.zone.MapZone 3456 9472 3519 9535 0 1
+13972 1 content.region.kandarin.quest.dwarfcannon.dmc.DMCZone DMC_Zone core.game.world.map.zone.MapZone 3456 9472 3519 9535 0 0
+13972 2 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3456 9472 3519 9535 0 0
+14122 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+14123 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+14124 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+14125 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+14126 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+14127 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+14128 0 content.region.desert.handlers.DesertZone Desert_Zone core.game.world.map.zone.MapZone 3063 2725 3544 3115 0 0 except 3152 2961 3191 2999 0 0 except 3398 2914 3450 2941 0 0 except 3410 2883 3450 2941 0 0 except 3147 3019 3185 3059 0 0 except 3217 2881 3248 2914 0 0 except 3264 2752 3323 2810 0 0 except 3326 2942 3371 3006 0 0 except 3007 4672 3071 4735 0 0 except 3274 3014 3305 3041 0 0 except 3260 9408 3331 9472 0 0
+14129 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14130 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14131 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14132 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14133 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14134 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14134 1 content.region.morytania.phas.handlers.PhasmatysZone Port_phasmatys content.region.morytania.phas.handlers.PhasmatysZone 3583 3456 3701 3552 0 0
+14135 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14135 1 content.region.morytania.phas.handlers.PhasmatysZone Port_phasmatys content.region.morytania.phas.handlers.PhasmatysZone 3583 3456 3701 3552 0 0
+14136 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14231 0 content.minigame.barrows.BarrowsActivityPlugin Barrows content.minigame.barrows.BarrowsActivityPlugin 3520 9664 3583 9727 0 0
+14234 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 AgilityCourseMapArea core.game.world.map.zone.MapZone 3527 9876 3529 9907 0 0
+14234 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballBehaviorMapArea core.game.world.map.zone.MapZone 3520 9856 3583 9919 0 0
+14234 2 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3555 9870 3555 9870 0 0
+14234 3 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3556 9883 3556 9883 0 0
+14234 4 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3558 9891 3558 9891 0 0
+14234 5 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3557 9900 3557 9900 0 0
+14234 6 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3558 9906 3558 9906 0 0
+14234 7 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3563 9911 3563 9911 0 0
+14234 8 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3575 9905 3575 9905 0 0
+14234 9 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3574 9888 3574 9888 0 0
+14234 10 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3575 9878 3575 9878 0 0
+14234 11 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 SkullballCourseMapArea core.game.world.map.zone.MapZone 3568 9864 3568 9864 0 0
+14385 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14386 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14387 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14388 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14389 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14390 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14390 1 content.region.morytania.phas.handlers.PhasmatysZone Port_phasmatys content.region.morytania.phas.handlers.PhasmatysZone 3583 3456 3701 3552 0 0
+14391 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 FarmingPatchZoneMapArea core.game.world.map.zone.MapZone 3594 3521 3608 3532 0 0
+14391 1 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14391 2 content.region.morytania.phas.handlers.PhasmatysZone Port_phasmatys content.region.morytania.phas.handlers.PhasmatysZone 3583 3456 3701 3552 0 0
+14392 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14641 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14642 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14643 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14644 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14645 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14646 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14646 1 content.region.morytania.phas.handlers.PhasmatysZone Port_phasmatys content.region.morytania.phas.handlers.PhasmatysZone 3583 3456 3701 3552 0 0
+14647 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14647 1 content.region.morytania.phas.handlers.PhasmatysZone Port_phasmatys content.region.morytania.phas.handlers.PhasmatysZone 3583 3456 3701 3552 0 0
+14648 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14682 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3648 5760 3711 5823 0 0
+14746 0 content.region.morytania.phas.handlers.PhasmatysZone Port_phasmatys content.region.morytania.phas.handlers.PhasmatysZone 3667 9873 3699 9914 0 0
+14897 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14898 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14899 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14900 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14901 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14902 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14903 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14904 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 MorytaniaAreaMapArea core.game.world.map.zone.MapZone 3426 3191 3715 3588 0 0
+14939 0 core.game.world.map.zone.impl.MultiwayCombatZone Multicombat core.game.world.map.zone.MapZone 3712 5824 3775 5887 0 0
+14994 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
+14995 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
+14996 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
+15150 0 core.plugin.ClassScanner$loadContentInterfacesFrom$2$zone$1 TroubleBrewingAreaMapArea core.game.world.map.zone.MapZone 3776 2944 3839 3007 0 0
+15250 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
+15251 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
+15252 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
+15506 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
+15507 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
+15508 0 core.game.world.map.zone.impl.DarkZone Dark_zone core.game.world.map.zone.impl.DarkZone 3717 9346 3841 9473 0 0
