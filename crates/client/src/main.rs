@@ -3774,6 +3774,9 @@ fn live_npc_rebuild_keeps_the_last_draws_pick_mesh() {
 
 #[macroquad::main(configuration)]
 async fn main() {
+    // `--capture-npc-menu`: the window and its context exist.
+    #[cfg(not(target_arch = "wasm32"))]
+    game::npc_menu_started();
     let launch = rs09_client::launch::read().expect("live launch configuration");
     let live_mode = launch.is_some();
     let capture_realtime = std::env::args().any(|arg| arg == "--capture-realtime");
