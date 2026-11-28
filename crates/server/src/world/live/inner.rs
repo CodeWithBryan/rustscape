@@ -727,14 +727,27 @@ impl interfaces::Context for Inner {
         Ok(())
     }
     fn tutorial_complete(&mut self) -> interfaces::Result<bool> {
-        Err(interfaces::Error::Binding(
-            "not ported: tutorial island content".into(),
-        ))
+        // player.getAttribute("tutorial:complete", false).
+        let p = self.current()?;
+        self.canonical(&p)
+            .player
+            .attributes()
+            .boolean("tutorial:complete", false)
+            .map_err(ui_error_debug)
     }
     fn tutorial_tabs(&mut self) -> interfaces::Result<()> {
-        Err(interfaces::Error::Binding(
-            "not ported: tutorial island content".into(),
-        ))
+        // TutorialStage.hideTabs(player, false) opens the tabs the
+        // character's tutorial stage has reached. The tutorial is not
+        // ported and the live login opens the default tabs for a character
+        // that has not completed it, so a window mode switch opens the same
+        // tabs again instead of leaving the new pane without any
+        // (docs/live-world.md).
+        self.not_ported.default_answer(
+            "TutorialStage.hideTabs on a window mode switch (the default tabs, as the live login)",
+        );
+        let p = self.current()?;
+        let manager = self.canonical(&p).player.manager();
+        interfaces::open_default_tabs(self, &manager)
     }
     fn has_runscript(&mut self) -> interfaces::Result<bool> {
         let p = self.current()?;
