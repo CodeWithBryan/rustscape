@@ -12,11 +12,11 @@
 //! (`new DialogueInterpreter(player)` in the Player constructor) and dropped
 //! when the player leaves. The dialogue plugin registry (the static
 //! `DialogueInterpreter.PLUGINS`) holds SkillDialoguePlugin
-//! (super::items::fletching) and LeatherCraftDialogue
-//! (super::items::crafting_leather) and no NPC's plugin: dialogue content other
-//! than the banker conversation and the DSLs is not ported, so `open(key)`
-//! of an NPC answers false as the original does with nothing registered for
-//! that key.
+//! (super::items::fletching), LeatherCraftDialogue
+//! (super::items::crafting_leather) and the ported content plugins
+//! (`world::content`, the classes of `content::LIVE_DIALOGUES`, registered by
+//! `super::ported`); for any other NPC `open(key)` answers false as the
+//! original does with nothing registered for that key.
 use super::{P, host::Live};
 use crate::{
     definitions::item::{Handle as Definition, Shared},
@@ -37,8 +37,8 @@ use std::{collections::HashMap, sync::Arc};
 /// The dialogue state of the live world.
 #[derive(Default)]
 pub struct TalkWorld {
-    /// `DialogueInterpreter.PLUGINS` (SkillDialoguePlugin and
-    /// LeatherCraftDialogue).
+    /// `DialogueInterpreter.PLUGINS` (SkillDialoguePlugin, LeatherCraftDialogue
+    /// and the ported content plugins of `content::LIVE_DIALOGUES`).
     pub registry: d::Registry<Live>,
     /// Each player's interpreter, by node.
     pub interpreters: HashMap<usize, Interpreter<Live>>,
