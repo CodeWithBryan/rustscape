@@ -49,6 +49,6 @@ registrations (a tinderbox or a bow used with logs) and runs the pulses.
 - **Not installed:** the listener's three ground item registrations (a
   tinderbox or bow used on logs on the ground, and the logs' "light"
   option). The live world routes no ground item listener.
-- `LitFireEvent` is skipped by name, so no diary or tutorial hook sees a
-  fire. `replaceSlot` is joined only for an unstacked log.
+- `LitFireEvent` is dispatched (docs/entity-events.md); the diary and
+  tutorial hooks that listen for it are content and not registered. `replaceSlot` is joined only for an unstacked log.
 - Cooking on a lit fire is not checked.

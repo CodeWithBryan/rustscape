@@ -203,7 +203,7 @@ impl d::Host for Live {
     fn dispatch_event(&mut self, player: &NodeHandle, event: d::Event<Self>) -> d::Result<()> {
         match event {
             // player.dispatch(...): the player's hooks (super::events).
-            d::Event::Close(_) => self.entity_event(player, LiveEvent::DialogueClose),
+            d::Event::Close(plugin) => self.entity_event(player, LiveEvent::DialogueClose(plugin)),
             d::Event::Open(_) => self.entity_event(player, LiveEvent::DialogueOpen),
             d::Event::OptionSelection {
                 current_stage,

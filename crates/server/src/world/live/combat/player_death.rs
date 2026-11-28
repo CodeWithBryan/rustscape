@@ -377,7 +377,7 @@ impl pd::Host for Live {
     fn run_equip_listeners(
         &mut self,
         id: i32,
-        _: &NodeHandle,
+        player: &NodeHandle,
         _: &ItemHandle,
         equip: bool,
     ) -> Result<()> {
@@ -388,9 +388,15 @@ impl pd::Host for Live {
             return refused("a content unequip listener during a death");
         }
         self.inner.not_ported.skip(
-            "removeWeakScripts and the equip InteractionEvent in InteractionListeners.run (no content listener)",
+            "removeWeakScripts in InteractionListeners.run for an equip (only content queues weak scripts)",
         );
-        Ok(())
+        // player.dispatch(InteractionEvent(node, if (isEquip) "equip" else "unequip")).
+        let option = if equip { "equip" } else { "unequip" }.to_string();
+        self.entity_event(
+            player,
+            crate::world::live::events::LiveEvent::Interaction { option },
+        )
+        .map_err(binding)
     }
     fn equipment_plugin(
         &mut self,

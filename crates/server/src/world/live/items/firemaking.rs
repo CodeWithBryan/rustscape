@@ -7,8 +7,8 @@
 //!   [`Live::firemaking_tick`] (a content tick listener) creates the ground
 //!   item then, so the ashes appear on the tick the fire goes out or the
 //!   one after, with the 200 ticks the original's decay time leaves them.
-//! - `LitFireEvent` is skipped by name (entity event hooks are not ported),
-//!   so no diary or tutorial hook sees a fire.
+//! - `LitFireEvent` is dispatched (super::super::events); the diary and
+//!   tutorial hooks that listen for it are content, not registered here.
 //! - Not installed: the listener's three ground item registrations (a
 //!   tinderbox or bow used on logs on the ground, and the logs' "light"
 //!   option); the live world routes no ground item listener.

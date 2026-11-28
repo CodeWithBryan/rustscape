@@ -19,7 +19,7 @@
 //! such a site is refused by name; none of the hooks above is registered for
 //! the classes those sites dispatch (interface open/close, experience, level
 //! changes).
-use super::{P, host::Live, inner::Inner, timers::NoDialogue};
+use super::{P, host::Live, inner::Inner, timers::ClosedDialogue};
 use crate::{
     timers::content::{self, Hook as TimerHook},
     world::{
@@ -32,7 +32,8 @@ use crate::{
         zones::Zone,
     },
 };
-use std::collections::HashMap;
+use rs09_protocol::game::Frame;
+use std::collections::{BTreeMap, HashMap};
 
 /// A hook the live world holds.
 #[derive(Clone)]
@@ -43,6 +44,10 @@ pub enum LiveHook {
     Timer(TimerHook),
     /// DarkZone itself (`entity.hook(Event.getUsedWith(), this)`).
     DarkZone(Zone<Live>),
+    /// A test probe (`boot::Options::event_probe`, never set by
+    /// `rs09-server`): one per class, telling the player each dispatch it
+    /// reaches as a game message, so a test sees where a site dispatches.
+    Probe(EventClass),
 }
 
 impl ev::Hook for LiveHook {
@@ -51,6 +56,7 @@ impl ev::Hook for LiveHook {
             (Self::DialogueClose(a), Self::DialogueClose(b)) => a.same(b),
             (Self::Timer(a), Self::Timer(b)) => a.same(b),
             (Self::DarkZone(a), Self::DarkZone(b)) => a.same(b),
+            (Self::Probe(a), Self::Probe(b)) => a == b,
             _ => false,
         }
     }
@@ -65,6 +71,7 @@ impl LiveHook {
             }
             Self::Timer(_) => "SpellbookSwap's hook",
             Self::DarkZone(_) => "DarkZone's UsedWith hook",
+            Self::Probe(_) => "the test probe",
         }
     }
 }
@@ -75,34 +82,83 @@ pub type EntityHooks = HashMap<Node, Hooks<EventClass, LiveHook>>;
 /// An event the live world dispatches, with the fields its sites have. The
 /// fields of content objects (the dialogue plugin, the component, a target
 /// node) are reduced to what identifies them: no hook here reads them.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum LiveEvent {
-    ResourceProduced { item: i32, amount: i32 },
-    NpcKill { npc: Node },
-    BoneBury { bone: i32 },
+    ResourceProduced {
+        item: i32,
+        amount: i32,
+    },
+    NpcKill {
+        npc: Node,
+    },
+    BoneBury {
+        bone: i32,
+    },
     Teleport,
-    LitFire { log: i32 },
-    Interaction { option: String },
-    ButtonClick { iface: i32, button: i32 },
+    LitFire {
+        log: i32,
+    },
+    Interaction {
+        option: String,
+    },
+    ButtonClick {
+        iface: i32,
+        button: i32,
+    },
     DialogueOpen,
-    DialogueOptionSelection { stage: i32, option: i32 },
-    DialogueClose,
-    UseWith { used: i32, with: i32 },
+    DialogueOptionSelection {
+        stage: i32,
+        option: i32,
+    },
+    /// The closed dialogue plugin (`DialogueCloseEvent.dialogue`).
+    DialogueClose(crate::world::dialogue::Plugin<Live>),
+    UseWith {
+        used: i32,
+        with: i32,
+    },
     SelfDeath,
-    Tick { ticks: i32 },
-    PickUp { item: i32 },
-    InterfaceOpen { component: i32 },
-    InterfaceClose { component: Option<i32> },
-    AttributeSet { key: String },
-    AttributeRemove { key: String },
-    SpellCast { book: SpellBook, spell: i32 },
-    ItemEquip { item: i32, slot: i32 },
-    ItemUnequip { item: i32, slot: i32 },
+    Tick {
+        ticks: i32,
+    },
+    PickUp {
+        item: i32,
+    },
+    InterfaceOpen {
+        component: i32,
+    },
+    InterfaceClose {
+        component: Option<i32>,
+    },
+    AttributeSet {
+        key: String,
+    },
+    AttributeRemove {
+        key: String,
+    },
+    SpellCast {
+        book: SpellBook,
+        spell: i32,
+    },
+    ItemEquip {
+        item: i32,
+        slot: i32,
+    },
+    ItemUnequip {
+        item: i32,
+        slot: i32,
+    },
     ItemShopPurchase,
     ItemShopSell,
-    DynamicSkillLevelChange { skill: i32, old: i32, new: i32 },
+    DynamicSkillLevelChange {
+        skill: i32,
+        old: i32,
+        new: i32,
+    },
     PrayerPointsRecharge,
-    XpGain { skill: i32, amount: f64 },
+    XpGain {
+        skill: i32,
+        amount: f64,
+    },
     PrayerActivated(PrayerType),
     PrayerDeactivated(PrayerType),
 }
@@ -120,7 +176,7 @@ impl LiveEvent {
             Self::ButtonClick { .. } => EventClass::ButtonClick,
             Self::DialogueOpen => EventClass::DialogueOpen,
             Self::DialogueOptionSelection { .. } => EventClass::DialogueOptionSelection,
-            Self::DialogueClose => EventClass::DialogueClose,
+            Self::DialogueClose(_) => EventClass::DialogueClose,
             Self::UseWith { .. } => EventClass::UseWith,
             Self::SelfDeath => EventClass::SelfDeath,
             Self::Tick { .. } => EventClass::Tick,
@@ -142,9 +198,53 @@ impl LiveEvent {
         }
     }
 
-    /// The timers' form of an event their hooks listen for.
-    fn timer_event(&self) -> Option<content::Event<NoDialogue>> {
-        match self {
+    /// The probe's text: the class and the fields the site gave.
+    pub fn describe(&self) -> String {
+        let fields = match self {
+            Self::ResourceProduced { item, amount } => format!(" {item} {amount}"),
+            Self::NpcKill { npc } => format!(" {npc}"),
+            Self::BoneBury { bone } => format!(" {bone}"),
+            Self::LitFire { log } => format!(" {log}"),
+            Self::Interaction { option } => format!(" {option}"),
+            Self::ButtonClick { iface, button } => format!(" {iface} {button}"),
+            Self::DialogueOptionSelection { stage, option } => format!(" {stage} {option}"),
+            Self::UseWith { used, with } => format!(" {used} {with}"),
+            Self::Tick { ticks } => format!(" {ticks}"),
+            Self::PickUp { item } => format!(" {item}"),
+            Self::InterfaceOpen { component } => format!(" {component}"),
+            Self::InterfaceClose { component } => match component {
+                Some(c) => format!(" {c}"),
+                None => " null".into(),
+            },
+            Self::AttributeSet { key } | Self::AttributeRemove { key } => format!(" {key}"),
+            Self::SpellCast { book, spell } => format!(" {book:?} {spell}"),
+            Self::ItemEquip { item, slot } | Self::ItemUnequip { item, slot } => {
+                format!(" {item} {slot}")
+            }
+            Self::DynamicSkillLevelChange { skill, old, new } => format!(" {skill} {old} {new}"),
+            Self::XpGain { skill, amount } => format!(" {skill} {amount}"),
+            Self::PrayerActivated(t) | Self::PrayerDeactivated(t) => format!(" {t:?}"),
+            Self::Teleport
+            | Self::DialogueOpen
+            | Self::DialogueClose(_)
+            | Self::SelfDeath
+            | Self::ItemShopPurchase
+            | Self::ItemShopSell
+            | Self::PrayerPointsRecharge => String::new(),
+        };
+        format!("[event] {}{fields}", self.class().simple_name())
+    }
+
+    /// The timers' form of an event their hooks listen for. The dialogue's
+    /// ids are read here, when the hook runs (`event.dialogue.ids`).
+    fn timer_event(
+        &self,
+        live: &mut Live,
+    ) -> Result<Option<content::Event<ClosedDialogue>>, EventError> {
+        Ok(match self {
+            Self::DialogueClose(plugin) => Some(content::Event::DialogueClose(ClosedDialogue {
+                ids: plugin.ids(live).map_err(EventError::Dialogue)?,
+            })),
             Self::PrayerActivated(t) => Some(content::Event::PrayerActivated(*t)),
             Self::PrayerDeactivated(t) => Some(content::Event::PrayerDeactivated(*t)),
             Self::SpellCast { book, spell } => Some(content::Event::SpellCast {
@@ -152,7 +252,7 @@ impl LiveEvent {
                 spell: *spell,
             }),
             _ => None,
-        }
+        })
     }
 }
 
@@ -176,6 +276,22 @@ fn refusal(hook: &LiveHook, event: &LiveEvent, site: &str) -> String {
 }
 
 impl Inner {
+    /// Hooks the test probe on every class but Tick for a player named in
+    /// `boot::Options::event_probe` (at Entity.init, beside SkillRestore).
+    pub fn hook_probe(&mut self, node: Node, name: &str) {
+        if !self
+            .event_probe
+            .iter()
+            .any(|n| n.eq_ignore_ascii_case(name))
+        {
+            return;
+        }
+        for class in EventClass::ALL {
+            if class != EventClass::Tick {
+                self.hook_entity(node, class, LiveHook::Probe(class));
+            }
+        }
+    }
     /// `Entity.hook(class, hook)`.
     pub fn hook_entity(&mut self, node: Node, class: EventClass, hook: LiveHook) {
         self.entity_hooks.entry(node).or_default().hook(class, hook);
@@ -188,7 +304,13 @@ impl Inner {
     }
     /// `Entity.dispatch(event)` at a site that holds only `Inner`.
     pub fn entity_event(&mut self, node: Node, event: LiveEvent) -> Result<(), String> {
-        dispatch_hooks(&mut self.entity_hooks, node, event)
+        let class = event.class();
+        let Inner {
+            entity_hooks,
+            frames,
+            ..
+        } = self;
+        dispatch_hooks(entity_hooks, frames, node, class, || event)
     }
 }
 
@@ -227,19 +349,59 @@ impl Live {
         entity: &NodeHandle,
         event: LiveEvent,
     ) -> Result<(), EventError> {
+        if !has_list(&self.inner.entity_hooks, entity.node, event.class()) {
+            return Ok(());
+        }
         ev::dispatch(&mut LiveEvents(self, Hooks::default()), entity, &event)
     }
 }
 
+/// Whether the entity has a list for the class: without one a dispatch
+/// does nothing, so hot sites (the tick, interactions) build no event.
+pub fn has_list(hooks: &EntityHooks, node: Node, class: EventClass) -> bool {
+    hooks.get(&node).is_some_and(|h| h.list(&class).is_some())
+}
+
 /// `Entity.dispatch(event)` at a site that holds only the hook maps (inside
-/// a library host over `Inner`'s parts).
-pub fn dispatch_hooks(hooks: &mut EntityHooks, node: Node, event: LiveEvent) -> Result<(), String> {
-    ev::dispatch(&mut MapEvents(hooks, Hooks::default()), &node, &event)
+/// a library host over `Inner`'s parts). The event is built only when the
+/// entity has a list for its class.
+pub fn dispatch_hooks(
+    hooks: &mut EntityHooks,
+    frames: &mut BTreeMap<Node, Vec<Frame>>,
+    node: Node,
+    class: EventClass,
+    event: impl FnOnce() -> LiveEvent,
+) -> Result<(), String> {
+    if !has_list(hooks, node, class) {
+        return Ok(());
+    }
+    let event = event();
+    debug_assert_eq!(event.class(), class);
+    ev::dispatch(
+        &mut MapEvents(hooks, frames, Hooks::default()),
+        &node,
+        &event,
+    )
+}
+
+/// The probe's game message (`MESSAGE_GAME`, opcode 70), as Inner::message
+/// writes it.
+fn probe_frame(text: &str) -> Result<Frame, String> {
+    let mut w = rs09_protocol::buffer::Writer::new();
+    w.pjstr(text.as_bytes()).map_err(|e| format!("{e:?}"))?;
+    Ok(Frame {
+        opcode: 70,
+        payload: w.into_vec(),
+    })
 }
 
 /// The host over the hook maps alone; the empty map stands for an entity
 /// that never hooked anything, so a dispatch adds no entry.
-struct MapEvents<'a>(&'a mut EntityHooks, Hooks<EventClass, LiveHook>);
+struct MapEvents<'a>(
+    &'a mut EntityHooks,
+    &'a mut BTreeMap<Node, Vec<Frame>>,
+    Hooks<EventClass, LiveHook>,
+);
 
 impl ev::Host for MapEvents<'_> {
     type Entity = Node;
@@ -254,10 +416,15 @@ impl ev::Host for MapEvents<'_> {
     fn hooks(&mut self, node: &Node) -> Result<&mut Hooks<EventClass, LiveHook>, String> {
         Ok(match self.0.get_mut(node) {
             Some(hooks) => hooks,
-            None => &mut self.1,
+            None => &mut self.2,
         })
     }
-    fn process(&mut self, hook: &LiveHook, _: &Node, event: &LiveEvent) -> Result<(), String> {
+    fn process(&mut self, hook: &LiveHook, node: &Node, event: &LiveEvent) -> Result<(), String> {
+        if let LiveHook::Probe(_) = hook {
+            let frame = probe_frame(&event.describe())?;
+            self.1.entry(*node).or_default().push(frame);
+            return Ok(());
+        }
         Err(refusal(hook, event, "from a site without the whole world"))
     }
 }
@@ -291,21 +458,28 @@ impl ev::Host for LiveEvents<'_> {
     ) -> Result<(), EventError> {
         let live = &mut *self.0;
         match (hook, event) {
-            (LiveHook::DialogueClose(h), LiveEvent::DialogueClose) => {
+            (LiveHook::DialogueClose(h), LiveEvent::DialogueClose(_)) => {
                 h.process(live, entity).map_err(EventError::Dialogue)
+            }
+            (LiveHook::Probe(_), _) => {
+                let p = P(entity.clone());
+                live.inner
+                    .message(&p, &event.describe())
+                    .map_err(|e| EventError::Message(format!("{e:?}")))
             }
             (LiveHook::DarkZone(_), LiveEvent::UseWith { used, with }) => {
                 dark_zone::process_use_with(live, entity, *used, *with)
                     .map_err(|e| EventError::Message(format!("{e:?}")))
             }
             (LiveHook::Timer(h), _) => {
-                let Some(timer_event) = event.timer_event() else {
-                    return Err(refusal(
-                        hook,
-                        event,
-                        "(SpellbookSwap: Lunar spells are not ported)",
-                    )
-                    .into());
+                let Some(timer_event) = event.timer_event(live)? else {
+                    // A timer's hook stored under a class whose events it
+                    // cannot take: its cast fails.
+                    return Err(EventError::Message(format!(
+                        "ClassCastException: {} given {}",
+                        hook.name(),
+                        event.class().simple_name()
+                    )));
                 };
                 live.with_timers(&P(entity.clone()), |natives, manager| {
                     content::process_hook(natives, manager, h, &timer_event)

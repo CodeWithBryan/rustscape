@@ -1331,6 +1331,10 @@ impl listeners::Context for Ctx<'_> {
         let p = self
             .player_of(p)
             .map_err(|e| listeners::Error::Binding(format!("{e:?}")))?;
+        let class = crate::world::entity_events::EventClass::Interaction;
+        if !super::events::has_list(&self.0.inner.entity_hooks, p.node(), class) {
+            return Ok(());
+        }
         let option = String::from_utf16_lossy(&option);
         self.0
             .entity_event(&p.0, super::events::LiveEvent::Interaction { option })

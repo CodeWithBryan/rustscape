@@ -126,7 +126,11 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   content registrations (login listeners, quests, cutscenes) stay refused
   or skipped where they would happen, so never answer a dispatch with a
   fabricated content hook. A site that holds only `Inner` or its parts
-  refuses by name any hook needing the whole world. See
+  refuses by name any hook needing the whole world. The live binding has no
+  corpus of its own (only the library is differentially verified);
+  AttributeSet/RemoveEvent dispatch only at the teleporter's writes. An
+  engine hook that observes an action must never refuse and abort it: name
+  its unported part as a skip (DarkZone's tinderbox task). See
   docs/entity-events.md.
 
 - For the combat chase (world/combat_chase: CombatPulse's private

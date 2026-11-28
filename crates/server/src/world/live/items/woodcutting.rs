@@ -24,7 +24,8 @@
 //!
 //! Not ported, and answered by name (docs/live-world.md): the familiar's
 //! boost (0: no familiar), SkillcapePerks (inactive), the bird nest drop,
-//! the ResourceProducedEvent and the inferno adze's projectile (skipped),
+//! and the inferno adze's projectile (skipped; `PlayerDispatch`, the
+//! ResourceProducedEvent, is dispatched through super::super::events),
 //! and the farming patch of a farmed tree (none found, so such a tree's
 //! depletion ends without a stump, as the original's does for an object
 //! that is not a patch). The undercover tree 10041's NPC dialogue (the

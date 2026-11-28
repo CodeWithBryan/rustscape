@@ -82,7 +82,7 @@ inventory and equipment, the native Skills, the persisted diaries,
 `RandomFunction.RANDOM`, the animator, the synth sound, the attributes,
 the numeric input prompt). `QuestRepository.isComplete` answers false by
 name (no quest is ported), so blurite is never offered or smelted;
-`ResourceProducedEvent` is a named skip. The plugin and the interface are
+`ResourceProducedEvent` is dispatched (docs/entity-events.md). The plugin and the interface are
 registered at boot when the class scan names them. The Edgeville furnace's
 refusal and the two diary rewards read the ported diaries, but nothing in
 the live world completes a Varrock diary level, so furnace 26814 always

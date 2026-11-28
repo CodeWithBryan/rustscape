@@ -6,8 +6,9 @@
 //! Joined: the SKILLING clock, `stopWalk`, `lock`, the message, animation
 //! and sound, `queueScript`, `replaceSlot` with an empty item,
 //! `BarbarianTraining`'s pyre bonus attribute, `rewardXP` and
-//! `stopExecuting`. `BoneBuryEvent` is skipped by name (entity event hooks
-//! are not ported), so the jobs' bone burying counter never moves.
+//! `stopExecuting`. `BoneBuryEvent` is dispatched (super::super::events) but
+//! no hook here listens for it, so the jobs' bone burying counter (content,
+//! not ported) never moves.
 use super::{
     super::{
         host::Live,
