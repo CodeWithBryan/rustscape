@@ -472,7 +472,9 @@ the Marathon perk (false), `Player.logoutListeners` (empty),
 `ZoneMonitor.interact` for ground items (false), `ZoneMonitor.useWith` (false:
 none of the six installed region zones overrides `handleUseWith`), `ItemDefinition.getItemPlugin`
 (null: no item plugin is registered), `PluginInteractionManager` for ground
-items, NPCs, scenery and use-with (false), `InteractionListeners` for ground
+items, NPCs, scenery and use-with (false; for a scenery id the original
+registers a plugin for, `world::door_claims::plugin`, refused by name,
+docs/live-world-doors.md), `InteractionListeners` for ground
 items (false) and for a scenery option nothing registers (false; a
 registered scenery `on` listener runs, see the coal truck),
 `UseWithHandler.HANDLERS` for a key no installed handler registered (null: only
