@@ -173,7 +173,10 @@ impl Properties {
     /// its definition configures one. A player takes the shield's configured
     /// animation (1156 without one), else the weapon's (424), else 397. A
     /// failure leaves the field as it was.
-    pub fn update_defence_animation(&mut self, source: DefenceSource<'_>) -> Result<(), DefenceError> {
+    pub fn update_defence_animation(
+        &mut self,
+        source: DefenceSource<'_>,
+    ) -> Result<(), DefenceError> {
         match source {
             DefenceSource::Npc(config) => {
                 if let Some(animation) = configured(config)? {

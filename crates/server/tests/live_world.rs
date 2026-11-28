@@ -2539,18 +2539,25 @@ async fn aggression_scenario(address: std::net::SocketAddr, saves: &std::path::P
 async fn block_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let at = [3196, 3206, 0];
-    write_save_with(&players, "traceone", "blockone", at, &[(0, 1171, 1)], |save| {
-        save["core_data"]["equipment"] =
-            serde_json::json!([{"slot": "3", "id": "1205", "amount": "1", "charge": "1000"}]);
-        let list = save
-            .as_object_mut()
-            .unwrap()
-            .entry("attributes")
-            .or_insert_with(|| Value::Array(vec![]));
-        list.as_array_mut().unwrap().push(
-            serde_json::json!({"key": "allow_admin_aggression", "type": "bool", "value": true}),
-        );
-    });
+    write_save_with(
+        &players,
+        "traceone",
+        "blockone",
+        at,
+        &[(0, 1171, 1)],
+        |save| {
+            save["core_data"]["equipment"] =
+                serde_json::json!([{"slot": "3", "id": "1205", "amount": "1", "charge": "1000"}]);
+            let list = save
+                .as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]));
+            list.as_array_mut().unwrap().push(
+                serde_json::json!({"key": "allow_admin_aggression", "type": "bool", "value": true}),
+            );
+        },
+    );
     let (code, one) = Client::login(address, "blockone").await;
     assert_eq!(code, 2, "blockone's login");
     let mut one = one.unwrap();
@@ -2685,9 +2692,16 @@ async fn goblins_scenario(address: std::net::SocketAddr, saves: &std::path::Path
             if last_hit.elapsed() > Duration::from_secs(30) {
                 let base = one.base.unwrap();
                 let goblin = one.npcs.actors.get(&index).map(|n| {
-                    (n.type_id, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
+                    (
+                        n.type_id,
+                        [base[0] + n.tile[0], base[1] + n.tile[1], base[2]],
+                    )
                 });
-                let hits: Vec<_> = one.npc_hits.iter().filter(|(i, _, _)| *i == index).collect();
+                let hits: Vec<_> = one
+                    .npc_hits
+                    .iter()
+                    .filter(|(i, _, _)| *i == index)
+                    .collect();
                 panic!(
                     "goblinkit: fight {fight} stalled: no hit for 30 s; player at {:?}, goblin {index} {goblin:?},                      its hit marks {hits:?}, hitpoints {:?}, last messages {:?}",
                     one.position(),
@@ -2695,7 +2709,10 @@ async fn goblins_scenario(address: std::net::SocketAddr, saves: &std::path::Path
                     &one.messages[one.messages.len().saturating_sub(5)..]
                 );
             }
-            assert!(!one.closed, "goblinkit: the connection closed in fight {fight}");
+            assert!(
+                !one.closed,
+                "goblinkit: the connection closed in fight {fight}"
+            );
             if ping.elapsed() > Duration::from_secs(5) {
                 one.send(frame(93, &[])).await;
                 ping = Instant::now();
