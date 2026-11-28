@@ -1,0 +1,19 @@
+[Unit]
+Description=2009scape Rust world (rs09-server --world)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rs09
+Group=rs09
+WorkingDirectory=/opt/rs09
+ExecStart=/opt/rs09/bin/rs09-server --world --cache /opt/rs09/cache --data /opt/rs09/world --saves /opt/rs09/saves --tcp 0.0.0.0:43594 --websocket 0.0.0.0:43595
+# The server saves every playing character and stops on Ctrl+C only.
+KillSignal=SIGINT
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
