@@ -376,6 +376,12 @@ persists, and `::shutdown`/`::update` were refused.
   and prints a stored null as "null", and its corpus pins that (the corpus
   is not regenerated here).
 
+- `InterfaceManager.switchWindowMode` for a character without
+  `tutorial:complete` opens the default tabs, as the live login does for
+  it; the original calls `TutorialStage.hideTabs(player, false)`, which
+  opens only the tabs the tutorial stage has reached (the tutorial is not
+  ported). A character with `tutorial:complete` takes the original's
+  branch (`openDefaultTabs`).
 - Frames from the client are framed by the transport and re-encoded for the
   read event; a malformed size closes the connection in the transport
   instead of counting as an invalid packet.
@@ -1219,7 +1225,9 @@ the client-side player and NPC update decoders):
   (387:52): its onOpen's script 118 comes before 102's open. The
   settings tab's 261:16 and 261:18 open 742 and 743 and Close closes each;
   the stats tab's Attack (320:125) opens the skill guide 499 and sends
-  varp 965 = 1.
+  varp 965 = 1. DISPLAY_UPDATE (243) with window mode 1 and then 2 (the
+  graphics options' display modes) each send the tabs again, then 751 and
+  752; the mode the client already has sends nothing.
 - `ifacefight` (full hitpoints, next to the Lumbridge swamp's giant rats)
   attacks the nearest giant rat itself, then opens the equipment stats; the
   fight's next swing (`CombatPulse.setCombatFlags` closes the attacking

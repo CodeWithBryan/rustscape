@@ -3980,6 +3980,45 @@ async fn interfaces_scenario(address: std::net::SocketAddr, saves: &std::path::P
     one.send(close_interface()).await;
     one.pump(Duration::from_millis(600)).await;
     eprintln!("ifaceone: the stats tab opened the skill guide 499 (varp 965 = 1)");
+
+    // The graphics options' display modes: DISPLAY_UPDATE (243) runs
+    // InterfaceManager.switchWindowMode. The test client logged in with
+    // window mode 2; mode 1 (the fixed pane 548) and back to 2 (746) each
+    // send the tabs again, then the chat options 751 and the chat frame
+    // 752, in that order. `ifaceone` has not completed the
+    // tutorial: the live world opens the default tabs for it (the options
+    // tab 261 among them), as its login does.
+    for mode in [1u8, 2] {
+        let opened = one.opened.len();
+        one.send(frame(243, &[&[mode], &be16(1024), &be16(768), &[0]]))
+            .await;
+        one.until(
+            Duration::from_secs(10),
+            "the window mode's interfaces",
+            |c| c.opened[opened..].iter().any(|(_, id)| *id == 752),
+        )
+        .await;
+        let ids: Vec<i32> = one.opened[opened..].iter().map(|(_, id)| *id).collect();
+        let at = |id: i32| ids.iter().position(|i| *i == id);
+        let options = at(261).unwrap_or_else(|| panic!("mode {mode}: the options tab, {ids:?}"));
+        let chat_options =
+            at(751).unwrap_or_else(|| panic!("mode {mode}: the chat options, {ids:?}"));
+        let chat = at(752).unwrap();
+        assert!(
+            options < chat_options && chat_options < chat,
+            "mode {mode}: tabs, then 751, then 752: {ids:?}"
+        );
+    }
+    // The same mode again changes nothing.
+    let opened = one.opened.len();
+    one.send(frame(243, &[&[2u8], &be16(1024), &be16(768), &[0]]))
+        .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert!(
+        one.opened[opened..].is_empty(),
+        "the window mode the client already has opens nothing"
+    );
+    eprintln!("ifaceone: display modes 1 and 2 reopened the tabs, 751 and 752");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
