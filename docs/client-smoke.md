@@ -41,7 +41,7 @@ It needs `assets/cache` and a world folder (see
 | `--show` | show the window (not activated) instead of minimizing it |
 | `--npc NAME` | the NPC to point at; default `Goblin` |
 | `--npc-types ID,...` or `any` | keep to those NPC types; default for `Goblin`, the types the live world fights (1769 to 1776), and none after `--npc` |
-| `--skip-welcome` | seed the character without `tutorial:complete`, so the login skips the welcome screen; check a2 is then reported SKIPPED (a known server gap, below). Such a character is still in the tutorial: its experience follows the tutorial's rules |
+| `--skip-welcome` | seed the character without `tutorial:complete`, so the login skips the welcome screen and check a2 is reported SKIPPED (not tested). Such a character is still in the tutorial as far as the server is concerned: its experience follows the tutorial's rules. The default run goes through the welcome screen |
 | `--timeout SECS` | the limit for the client's whole run; default 300 |
 | `--keep-world` | leave the test world running afterwards (`cargo xtask test-world stop --name ...`) |
 
@@ -53,7 +53,7 @@ report.
 
 | exit status | `status` | meaning |
 | --- | --- | --- |
-| 0 | `PASS` | every check that ran passed (the summary names any skipped check, such as `PASS (a2 skipped: known server gap, --skip-welcome)`) |
+| 0 | `PASS` | every check that ran passed (the summary names any skipped check, such as `PASS (a2 skipped: not tested under --skip-welcome)`) |
 | 1 | `FAIL` | a check failed, the run hit an error, or the client was stopped at the time limit |
 | 3 | `SKIPPED` | the run could not test anything: no cache, or the client never reached its first frame (a GPU or GL context failure, say). Never reported as a pass or a failure; `skip_reason` says why |
 
@@ -80,7 +80,8 @@ never appears is the second kind of skip.
    enter the client's input translator the way a window event on the canvas
    would, so the pick, the menus and the click handling are the frame's own:
    - on the welcome screen it clicks Play (378, child 140), a second after
-     it is laid out, and again every five seconds, four times at most;
+     it is laid out, and again every five seconds, four times at most (see
+     the lobby packet counts below for why a second click can be needed);
    - in the world, once a goblin is in the frame's NPC list, it asks for the
      pick probe (`--pick-probe`'s grid of picks), taken in `build_menu` right
      after the frame's own mouse pick and from the same inputs, and chooses
@@ -111,11 +112,21 @@ never appears is the second kind of skip.
 | d | the right-click menu opened there lists `Attack` naming it |
 | e | choosing it queued an NPC option packet (opcodes 78, 3, 148, 30 or 218) and a hit on the NPC the Attack entry names (its health bar) then reached the client |
 
+## Through the welcome screen
+
+On 2026-11-29, against main with CodeWithBryan/rustscape#56 (the welcome
+screen kept open until its Play locks "login"), a default run, through the
+welcome screen, passed every check, a1 to e: the welcome screen was laid out
+14.7 s after the client started, the script's Play click at 15.7 s was not
+acted on and the next, at 20.7 s, took the character into the world; goblin
+6204 was hit and attack and hitpoints experience rose. The client ran for 55
+seconds.
+
 ## Catching the unclickable NPCs
 
 Before #11 the live NPC list was rebuilt every frame with empty pick
 triangles, so the frame's pick skipped every live NPC. On 2026-11-27, with
-`--skip-welcome` (next section):
+`--skip-welcome` (the welcome screen did not work yet, below):
 
 | client | result |
 | --- | --- |
@@ -131,19 +142,16 @@ pickable.
 
 ## Server gaps it found
 
-- **The live world closes the welcome screen under the visual client and
-  drops its Play button.** The client, like the original, sends
+- **Fixed by #56: the live world closed the welcome screen under the visual
+  client and dropped its Play button.** The client, like the original, sends
   `CLOSE_IFACE` (184) and then the button (155, 378:140). In the original the
   close is refused: `LoginInterface.onClose(378)` returns
   `player.locks.isLocked("login")`, false until Play has locked "login". The
-  live world has no port of that listener, and its `InterfaceListeners.runClose`
-  default answers true (`crates/server/src/world/live/inner.rs:486-489`), so
-  the server closes the welcome screen and then drops the 378:140 button
-  that follows, as it is for an interface no longer open. The character is
-  left in the lobby. The headless agent gets in only because it sends 155
-  alone (with a 184 first, its login times out too). Until that listener is
-  ported a default run fails check a2 (and a1); `--skip-welcome` avoids the
-  screen and reports a2 as SKIPPED, never as a pass.
+  live world had no port of that listener and its
+  `InterfaceListeners.runClose` default answered true, so the server closed
+  the welcome screen and then dropped the 378:140 button that followed. The
+  headless agent got in only because it sends 155 alone. Since #56 a default
+  run passes check a2 (above).
 - **Goblins of type 2278** (also in Lumbridge) accept an Attack and are never
   swung at, from the visual client and the headless agent alike, with or
   without `tutorial:complete`. The default `--npc-types` keeps to the types
@@ -156,12 +164,16 @@ pickable.
   packet counts never clear: after about ten keep-alives on the welcome
   screen, reads that hold one more are cut short ("Skipping packet 93
   because already received more than 10"). Whether the original does the
-  same was not checked.
+  same was not checked. In the 2026-11-29 run the server logged six such
+  lines between the login and the Play that worked; the first click, about
+  eleven seconds after the login, was not acted on, which fits a read cut
+  short here, but that was not traced.
 
 ## Scope
 
 This checks the running client against the running server for one path:
-login (through the welcome screen, or past it with `--skip-welcome`), the
+login (through the welcome screen by default, or past it with
+`--skip-welcome`), the
 Lumbridge scene, pointing at an NPC, its menus and an attack. Draw output
 is not verified: check b counts redraw passes and placed meshes, and no
 pixel is read or compared, so a client that draws nothing (or garbage) but

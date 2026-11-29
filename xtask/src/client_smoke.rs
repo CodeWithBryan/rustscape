@@ -582,7 +582,7 @@ fn check(out: &Path, npc: &str, skip_welcome: bool) -> Value {
             c["skipped"] = json!(true);
             c["result"] = json!("skipped");
             c["note"] = json!(
-                "known server gap: --skip-welcome seeds a character without tutorial:complete (still under the tutorial's rules), so no welcome screen is shown. The live world does not port LoginInterface.onClose(378), which refuses the client's CLOSE_IFACE until Play locks \"login\"; its InterfaceListeners.runClose default answers true, so the server closes the screen and drops the 378:140 button that follows (docs/client-smoke.md)"
+                "not tested: --skip-welcome seeds a character without tutorial:complete (still under the tutorial's rules), so the server shows no welcome screen (docs/client-smoke.md)"
             );
         }
     }
@@ -620,7 +620,7 @@ fn finish_report(mut report: Value, world: &Value, out: &Path, npc: &str) -> Res
         status.clone()
     } else {
         format!(
-            "{status} ({} skipped: known server gap, --skip-welcome)",
+            "{status} ({} skipped: not tested under --skip-welcome)",
             skipped_checks.join(", ")
         )
     };
