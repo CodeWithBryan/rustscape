@@ -839,7 +839,8 @@ enum Termination {
 /// when the world terminates: the queue's forced clear saves it. With
 /// `::shutdown`, a third character's save path is a directory, so its save
 /// cannot be written: the summary reports the failed save (`run()` exits
-/// with an error then).
+/// with an error then). With `::update`, a character with a summoned
+/// spirit wolf is online: the termination's save holds the familiar.
 #[test]
 fn live_world_termination_saves_every_player() {
     let Some((cache, data)) = inputs() else {
@@ -900,6 +901,7 @@ fn live_world_termination_saves_every_player() {
         let name = format!("termination{n}");
         let queued = format!("termqueued{n}");
         let blocked = format!("termblock{n}");
+        let familiar = format!("termfam{n}");
         let ended = running.ended();
         let terminate = running.terminate_flag();
         let players = saves.join("players");
@@ -959,7 +961,44 @@ fn live_world_termination_saves_every_player() {
                     // The save path becomes a directory: no save can land.
                     std::fs::create_dir_all(players.join(format!("{blocked}.json"))).unwrap();
                 }
-                Termination::Update => {}
+                Termination::Update => {
+                    // A character with a summoned familiar (the live
+                    // world's familiars): its first logout makes its save,
+                    // which gets the spirit wolf pouch, Summoning 13 and
+                    // Wolf Whistle; it logs in again and summons.
+                    let first = enter(server.tcp, &familiar).await;
+                    drop(first);
+                    let save = players.join(format!("{familiar}.json"));
+                    let end = Instant::now() + Duration::from_secs(20);
+                    while !save.exists() {
+                        assert!(Instant::now() < end, "{familiar}'s first save");
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                    }
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                    write_save_with(
+                        &players,
+                        &familiar,
+                        &familiar,
+                        [3222, 3222, 0],
+                        &[(0, 12047, 1)],
+                        |save| {
+                            save["quests"]["questStages"]
+                                .as_array_mut()
+                                .expect("the save's quest stages")
+                                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+                            save["skills"][23]["static"] = Value::String("13".into());
+                            save["skills"][23]["dynamic"] = Value::String("13".into());
+                            save["skills"][23]["experience"] = Value::String("2107.0".into());
+                        },
+                    );
+                    let mut fam = enter(server.tcp, &familiar).await;
+                    fam.send(item_option4(12047, 0)).await;
+                    fam.until_pinging(Duration::from_secs(15), "the spirit wolf summoned", |c| {
+                        c.slot_of(93, 12047).is_none() && !nearest_npcs(c, &[6829]).is_empty()
+                    })
+                    .await;
+                    kept = Some(fam);
+                }
             }
             let from = one.frames.len();
             let outcome = match how {
@@ -1036,7 +1075,7 @@ fn live_world_termination_saves_every_player() {
             "{how:?}: {summary:?}"
         );
         assert!(summary.saves_skipped.is_empty(), "{how:?}: {summary:?}");
-        let online = if how == Termination::Update { 1 } else { 2 };
+        let online = 2;
         assert_eq!(
             t.players_at, online,
             "{how:?}: the players the termination found"
@@ -1084,6 +1123,18 @@ fn live_world_termination_saves_every_player() {
             assert!(
                 (3210..3235).contains(&xyz[0]) && (3205..3235).contains(&xyz[1]),
                 "{queued}'s saved location near the man: {location}"
+            );
+        }
+        if how == Termination::Update {
+            // The familiar summoned when the world terminated is in the
+            // termination's save (PlayerSaver.saveFamiliarManager).
+            let text = std::fs::read_to_string(players.join(format!("{familiar}.json")))
+                .unwrap_or_else(|e| panic!("{familiar}.json: {e}"));
+            let saved: Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(
+                saved["familiarManager"]["familiar"]["originalId"], "6829",
+                "the saved familiar: {}",
+                saved["familiarManager"]
             );
         }
         let text = std::fs::read_to_string(players.join(format!("{name}.json")))
