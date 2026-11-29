@@ -497,11 +497,30 @@ player standing inside a content zone the booted original registers at
 start-up (`fixtures/zone-claims`) whose `interact` override can act on
 that scenery and is not ported: the zone's scenery ids (every option, or
 only the option names the original's branch tests), every scenery in a duel area, the map clue crates' "Search",
-AlchemistZone's cupboards, MiningCampZone's "Equip"/"Wear" and the
-Varrock guard zone's pickpocket count; a recorded override without a
-reading is refused whole. PhasmatysZone's bar trapdoor (7434 "open",
-7435 "close") is ported: it swaps the trapdoor and lets the handler run,
-as the original does. The list of zones and ids is docs/live-world-zones.md.
+AlchemistZone's cupboards and MiningCampZone's "Equip"/"Wear"; a
+recorded override without a reading is refused whole. PhasmatysZone's
+bar trapdoor (7434 "open", 7435 "close") is ported: it swaps the trapdoor
+and lets the handler run, as the original does. The same zones are asked
+for an NPC, player, ground item or inventory item option (InteractPlugin's
+arrivals for a player, NPC or ground item, `handleItemOption`'s pulse for
+an inventory item, the listener path's movement pulse for an NPC, player
+or ground item; refusals named "... for NPC|player|ground item|item <id>
+'<option>' ..."): the overrides that test `getId()` whatever the
+target is take an NPC or ground item with a listed id (Thakkrad's
+"Craft-goods", the Rellekka and Waterbirth sailors' "Travel", the MTA
+arena items 6893-6897 under any option but "drop"/"take"), the
+`instanceof Scenery` branches do not, PhasmatysZone takes an NPC named
+like a ghost (or Velorina, or a "husband") unless the player wears the
+amulet of ghostspeak (552) and never the ghost banker (1702), a duel area
+every target, BountyHunterActivity a ground item's "take" and an item's "drop"
+worth more than 1000 (both case sensitive), GnomeCopterActivity any item
+while "gc:flying" is set (never in this world); a branch reading a null
+`getName()` is refused, as the original throws. The legacy path, which has no monitor, also reads
+the installed WildernessZone (an NPC named like "Revenant") and DarkZone (a
+light source's "drop"/"extinguish") there. Skipped: the Varrock guard
+zone's `GlobalStats.incrementGuardPickpockets` (statistics database not
+ported) on a pickpocket of a "guard"; the zone then answers false and the
+option runs. The list of zones and ids is docs/live-world-zones.md.
 
 Refused (an error the caller logs; never a success): the routed packets
 the driver refuses (quick chat, report abuse, GE); in the command system

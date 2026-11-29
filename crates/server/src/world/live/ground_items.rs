@@ -794,15 +794,76 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
                 .read()
                 .name()
                 .ok_or(legacy::Error::Null)?;
-            return super::content_zones::scenery_interact(self.walk, &player, &object, &name)
-                .map_err(|e| legacy::Error::Binding(Some(e)));
+            return super::content_zones::scenery_interact(
+                self.walk,
+                self.not_ported,
+                &player,
+                &object,
+                &name,
+            )
+            .map_err(|e| legacy::Error::Binding(Some(e)));
         }
-        // ZoneMonitor.interact: no installed region zone handles a ground
-        // item option (none overrides interact for one).
-        self.not_ported.default_answer(
-            "ZoneMonitor.interact for ground items (no installed zone handles one: false)",
-        );
-        Ok(false)
+        // A player target (the player option handlers) or a ground item
+        // (PickupPlugin): ZoneMonitor.interact over the recorded zones at
+        // the player's location, the installed ones (WildernessZone,
+        // DarkZone) read there too since this path asks no monitor.
+        use super::content_zones::{self as cz, Facts, Kind};
+        let p = p.ok_or(legacy::Error::Null)?;
+        let target = target.ok_or(legacy::Error::Null)?;
+        let player = state
+            .node_location(p)
+            .map_err(lerror)?
+            .ok_or(legacy::Error::Null)?;
+        let option = option
+            .ok_or(legacy::Error::Null)?
+            .read()
+            .name()
+            .ok_or(legacy::Error::Null)?;
+        let (kind, id, name) = if let Some(slot) = self.players.get(&target) {
+            // Node.getId() of a player is -1; getName() its username.
+            (Kind::Player, -1, Some(slot.name.clone()))
+        } else if let Some(row) = self.npcs.rows.get(&target) {
+            (Kind::Npc, row.id, row.definition.read().name.clone())
+        } else if let Ok(ground) = state.ground(target) {
+            let item = ground.read().item.clone();
+            let item = item.read();
+            (Kind::Ground, item.id(), item.name.clone())
+        } else if cz::any_override(&player) {
+            return Err(legacy::Error::Binding(Some(
+                "not ported in the live world: ZoneMonitor.interact inside an overriding zone for a legacy target that is not scenery, a player, an NPC row or a ground item".into(),
+            )));
+        } else {
+            // No recorded zone overrides interact here: ZoneMonitor.interact
+            // answers false whatever the target.
+            return Ok(false);
+        };
+        // PhasmatysZone.hasAmulet and GnomeCopterActivity's "gc:flying".
+        let slot = self.players.get(&p).ok_or(legacy::Error::Null)?;
+        let facts = Facts {
+            ghostspeak: slot.canonical.player.equipment().contains(552, 1),
+            gc_flying: matches!(
+                slot.canonical.player.attributes().get("gc:flying"),
+                Some(crate::player::attributes::AttributeValue::Bool(true))
+            ),
+            // No legacy target here is dropped: BountyHunterActivity's value
+            // branch ("drop") is not reached from this path.
+            item_value: None,
+        };
+        let target = cz::Target {
+            id,
+            wrapper: None,
+            name: name.as_deref(),
+        };
+        cz::entity_interact(
+            self.not_ported,
+            &player,
+            kind,
+            &target,
+            &option,
+            &facts,
+            false,
+        )
+        .map_err(|e| legacy::Error::Binding(Some(e)))
     }
     fn combat_stop(&mut self, _: &mut State, _: Option<Node>) -> legacy::Result<()> {
         self.not_ported

@@ -1117,6 +1117,7 @@ async fn drive(
                 "usewith" => use_with_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
+                "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
@@ -1417,6 +1418,23 @@ async fn grave_scenario(
         "graveone died at {died_at:?} after {:.1} s: kept {kept:?}, grave items {ground:?}, the grave NPC 6565 seen by gravewatch",
         started.elapsed().as_secs_f64()
     );
+    // A runtime NPC's option (GraveController's "read", a walking listener
+    // whose arrival asks ZoneMonitor.interact): the grave's text (266).
+    let grave = watch
+        .npcs
+        .actors
+        .iter()
+        .find(|(_, n)| n.type_id == 6565)
+        .map(|(i, _)| *i as i32)
+        .unwrap();
+    let opened = watch.opened.len();
+    watch.send(npc_option1(grave)).await;
+    watch
+        .until_pinging(Duration::from_secs(15), "the grave's text", |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 266)
+        })
+        .await;
+    eprintln!("gravewatch read graveone's grave (a runtime NPC's listener option)");
     one.writer.close(1000, "logout").await.unwrap();
     watch.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -7521,6 +7539,271 @@ async fn shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+    // The same "trade" listener inside a content zone, and a ground item.
+    zone_npc_part(address, &players).await;
+}
+
+/// ZoneMonitor.interact before an NPC or ground item option
+/// (super::content_zones), next to the shop scenario's Lumbridge trade
+/// (outside any zone, unaffected) and the items scenario's drop and take.
+///
+/// - Port Phasmatys' ghost shopkeeper (1699) is inside PhasmatysZone, whose
+///   interact takes any NPC named like a ghost while the player has no
+///   amulet of ghostspeak (552) equipped (it opens the NPC's dialogue,
+///   which this world does not run): "Trade" is refused at the arrival of
+///   Shops' listener, so no shop opens. With the amulet equipped the zone
+///   answers false and the shop opens.
+/// - A duel area (DuelArea, 3332..=3357, 3244..=3258) takes every option
+///   of a player without a duel session: an inventory Drop
+///   (`handleItemOption` asks the zones before the ITEM listeners), Follow
+///   (the legacy path's walk and arrival) and Trade with (the listener
+///   path's arrival) do nothing and say nothing.
+/// - The Varrock guard zone counts a pickpocket of a guard (a named skip)
+///   and lets ThievingListeners answer.
+async fn zone_npc_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let keeper_at = [3659, 3480];
+    let shopkeeper = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 1699)
+            .map(|(i, _)| *i as i32)
+    };
+    for (name, amulet) in [("ghostnot", false), ("ghostyes", true)] {
+        write_save_with(
+            players,
+            "traceone",
+            name,
+            [keeper_at[0] + 1, keeper_at[1], 0],
+            &[],
+            |save| {
+                if amulet {
+                    save["core_data"]["equipment"] = serde_json::json!([
+                        {"slot": "2", "id": "552", "amount": "1", "charge": "1000"}
+                    ]);
+                }
+            },
+        );
+        let (code, client) = Client::login(address, name).await;
+        assert_eq!(code, 2, "{name}'s login");
+        let mut client = client.unwrap();
+        client
+            .until(Duration::from_secs(10), "the rebuild", |c| {
+                c.base.is_some() && !c.updates.is_empty()
+            })
+            .await;
+        client
+            .until(Duration::from_secs(15), "the ghost shopkeeper", |c| {
+                shopkeeper(c).is_some()
+            })
+            .await;
+        let index = shopkeeper(&client).unwrap();
+        let (opened, messages) = (client.opened.len(), client.messages.len());
+        client.send(npc_option3(index)).await;
+        if amulet {
+            client
+                .until_pinging(Duration::from_secs(20), "the ghost's shop", |c| {
+                    c.opened[opened..].iter().any(|(_, id)| *id == 620)
+                })
+                .await;
+            assert!(
+                client
+                    .texts
+                    .iter()
+                    .any(|(_, _, t)| t == "Port Phasmatys General Store"),
+                "the ghost shop's title"
+            );
+            client.send(close_interface()).await;
+            eprintln!("{name} (amulet of ghostspeak) traded with the ghost shopkeeper");
+        } else {
+            client.pump(Duration::from_secs(8)).await;
+            // The walk to the shopkeeper runs (the zone is asked at the
+            // arrival, as in the original); then nothing: no shop, no
+            // dialogue or other interface, no message.
+            assert_eq!(
+                client.opened[opened..],
+                [],
+                "an interface opened for the refused ghost Trade (PhasmatysZone not asked)"
+            );
+            assert_eq!(
+                game_messages(&client, messages),
+                Vec::<String>::new(),
+                "the refused ghost Trade answered"
+            );
+            eprintln!("{name} (no amulet): PhasmatysZone took the ghost's Trade, no shop");
+        }
+        client.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+
+    // A duel area (no duel session): the inventory drop
+    // (`handleItemOption`'s zone check), a player's Follow (the legacy
+    // path, FollowOptionPlugin's walk and arrival) and Trade with (the
+    // listener path, RequestOption's walk and arrival) are all taken.
+    let one_at = [3345, 3250, 0];
+    let two_at = [3347, 3250, 0];
+    write_save(players, "traceone", "duelone", one_at, &[(0, 1923, 1)]);
+    write_save(players, "traceone", "dueltwo", two_at, &[]);
+    let mut one = enter(address, "duelone").await;
+    let mut two = enter(address, "dueltwo").await;
+    let index_two = two.index;
+    one.until(Duration::from_secs(10), "dueltwo in view", |c| {
+        c.players.players[index_two as usize].is_some()
+    })
+    .await;
+    // Drop: refused before DropListener, the bowl stays in the inventory.
+    let (messages, opened) = (one.messages.len(), one.opened.len());
+    one.send(item_option5(1923, 0)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        one.slot_of(93, 1923),
+        Some(0),
+        "the bowl was dropped in the arena"
+    );
+    assert!(
+        !one.ground_ids(one_at).contains(&1923),
+        "the bowl is on the arena floor"
+    );
+    assert_eq!(
+        game_messages(&one, messages),
+        Vec::<String>::new(),
+        "the refused drop answered"
+    );
+    assert_eq!(
+        one.opened[opened..],
+        [],
+        "the refused drop opened an interface"
+    );
+    // Follow (a walking handler): duelone walks to where dueltwo stood,
+    // the arrival is refused, and it does not follow dueltwo away.
+    let messages = one.messages.len();
+    one.send(player_follow(index_two)).await;
+    let target = [3351, 3250, 0];
+    two.send(actions::worldspace_walk(target[0], target[1], false))
+        .await;
+    two.until_pinging(Duration::from_secs(15), "dueltwo's walk", |c| {
+        c.position() == target
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let here = one.position();
+    assert!(
+        (here[0] - target[0]).abs() > 1 || (here[1] - target[1]).abs() > 1,
+        "duelone followed dueltwo inside the arena: at {here:?}"
+    );
+    assert_eq!(
+        game_messages(&one, messages),
+        Vec::<String>::new(),
+        "the refused follow answered"
+    );
+    // Trade with: duelone walks up to dueltwo, then the arrival is refused:
+    // no offer message for either and no trade request for dueltwo.
+    let (messages_one, messages_two) = (one.messages.len(), two.messages.len());
+    let (opened_one, opened_two) = (one.opened.len(), two.opened.len());
+    one.send(player_trade(index_two)).await;
+    for _ in 0..6 {
+        one.pump(Duration::from_secs(1)).await;
+        two.pump(Duration::from_millis(50)).await;
+    }
+    assert_eq!(
+        game_messages(&one, messages_one),
+        Vec::<String>::new(),
+        "the refused trade answered duelone"
+    );
+    assert_eq!(
+        game_messages(&two, messages_two),
+        Vec::<String>::new(),
+        "dueltwo got a trade request"
+    );
+    assert_eq!(
+        one.opened[opened_one..],
+        [],
+        "a trade screen opened for duelone"
+    );
+    assert_eq!(
+        two.opened[opened_two..],
+        [],
+        "a trade screen opened for dueltwo"
+    );
+    eprintln!(
+        "duelone in a duel arena: DuelArea took Drop, Follow and Trade with (bowl kept, duelone at {:?})",
+        one.position()
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The Varrock guard zone (3198..=3225, 3445..=3471): a pickpocket of a
+    // guard (5920) counts it (a named skip) and answers false, so
+    // ThievingListeners runs: level 1 is below the guard's 40.
+    let start = [3214, 3459, 0];
+    write_save(players, "traceone", "guardthief", start, &[]);
+    let mut thief = enter(address, "guardthief").await;
+    let guard = |c: &Client| {
+        let base = c.base?;
+        c.npcs
+            .actors
+            .iter()
+            .filter(|(_, n)| n.type_id == 5920)
+            .min_by_key(|(_, n)| {
+                let (dx, dy) = (
+                    base[0] + n.tile[0] - start[0],
+                    base[1] + n.tile[1] - start[1],
+                );
+                dx.abs().max(dy.abs())
+            })
+            .map(|(i, _)| *i as i32)
+    };
+    thief
+        .until_pinging(Duration::from_secs(15), "a guard in view", |c| {
+            guard(c).is_some()
+        })
+        .await;
+    const LEVEL: &str = "You need a Thieving level of 40 to do that.";
+    let mut answered = false;
+    for _ in 0..4 {
+        let from = thief.messages.len();
+        thief.send(npc_option3(guard(&thief).unwrap())).await;
+        for _ in 0..12 {
+            thief.pump(Duration::from_secs(1)).await;
+            if thief.messages[from..].iter().any(|(_, m)| m == LEVEL) {
+                answered = true;
+                break;
+            }
+        }
+        if answered {
+            break;
+        }
+    }
+    assert!(
+        answered,
+        "the guard's pickpocket never answered (the zone refused it?)"
+    );
+    eprintln!("guardthief pickpocketed a Varrock guard inside the guard zone: \"{LEVEL}\"");
+    thief.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The chat messages since `from` without the development-mode debug lines
+/// (`player.debug`: the packet handlers' interaction dumps and
+/// InteractPlugin's request lines), which the original also sends before
+/// any zone is asked.
+fn game_messages(c: &Client, from: usize) -> Vec<String> {
+    const DEBUG: [&str; 9] = [
+        "[ITEM INTERACT]",
+        "[NPC INTERACT]",
+        "ID: ",
+        "Option: ",
+        "SpawnLoc: ",
+        "WrapperID: ",
+        "-----",
+        "Received interaction request",
+        "Option handler being used",
+    ];
+    c.messages[from..]
+        .iter()
+        .map(|(_, m)| m.clone())
+        .filter(|m| !DEBUG.iter().any(|d| m.starts_with(d)))
+        .collect()
 }
 /// PLAYER_ACTION: Follow (71, option index 2) and Trade with (180, index 3).
 fn player_follow(index: i32) -> Frame {
