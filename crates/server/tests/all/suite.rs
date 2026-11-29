@@ -97,6 +97,9 @@ pub mod content_api;
 #[path = "../content_donie_dialogue.rs"]
 pub mod content_donie_dialogue;
 
+#[path = "../content_harlan_dialogue.rs"]
+pub mod content_harlan_dialogue;
+
 #[path = "../content_registry.rs"]
 pub mod content_registry;
 

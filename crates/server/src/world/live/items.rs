@@ -375,7 +375,7 @@ impl Ctx<'_> {
             .insert(npc.node, table.clone());
         Ok(table)
     }
-    fn with_container<T>(
+    pub(in crate::world::live) fn with_container<T>(
         &mut self,
         player: &Node,
         container: Container,

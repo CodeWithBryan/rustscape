@@ -130,7 +130,17 @@ pub struct Model {
     counts: BTreeMap<String, usize>,
     files: Vec<File>,
     handlers: Vec<Handler>,
+    /// Content constants (oracle/content-kit: an Item built by a class
+    /// initialiser is neither listed nor recorded), referred to from
+    /// [`CONSTANT`] up.
+    constants: Vec<Item>,
+    /// The content kit's per-case state (oracle/content-kit/hosts.rs).
+    #[allow(dead_code)] // only the content tests read it
+    pub kit: serde_json::Map<String, J>,
 }
+
+/// The first reference of a content constant item.
+const CONSTANT: usize = 1 << 32;
 
 /// Script.kt's ScriptLabeller.
 struct ScriptConversation(J);
@@ -542,6 +552,24 @@ fn self_id(host: &mut Model, item: &usize) -> Result<i32> {
 }
 
 impl Model {
+    fn item(&self, r: usize) -> &Item {
+        match r.checked_sub(CONSTANT) {
+            Some(k) => &self.constants[k],
+            None => &self.items[r],
+        }
+    }
+    /// A content constant item (the content kit's `constant_item`): not
+    /// listed and not recorded, as the kit's Item stand-in treats an Item a
+    /// class initialiser builds.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn constant_item(&mut self, id: i32, amount: i32) -> usize {
+        self.constants.push(Item {
+            id,
+            amount,
+            name: Some(format!("Item {id}").encode_utf16().collect()),
+        });
+        CONSTANT + self.constants.len() - 1
+    }
     pub fn emit(&mut self, name: &str, args: Vec<J>) -> Result<()> {
         let mut row = vec![json!(name)];
         row.extend(args);
@@ -842,6 +870,8 @@ impl Model {
             counts: BTreeMap::new(),
             files: Vec::new(),
             handlers: Vec::new(),
+            constants: Vec::new(),
+            kit: serde_json::Map::new(),
         };
         if row["skill"] == json!(true) {
             let prototype = skill::SkillDialoguePlugin::prototype();
@@ -1114,10 +1144,10 @@ impl d::Host for Model {
         dsl::Host::new_item_amount(self, id, 1)
     }
     fn item_id(&mut self, item: &usize) -> Result<i32> {
-        Ok(self.items[*item].id)
+        Ok(self.item(*item).id)
     }
     fn item_amount(&mut self, item: &usize) -> Result<i32> {
-        Ok(self.items[*item].amount)
+        Ok(self.item(*item).amount)
     }
     fn server_name(&mut self) -> Result<Option<Text>> {
         self.emit("settings", vec![])?;
@@ -1223,7 +1253,7 @@ impl dsl::Host for Model {
     }
     fn item_name(&mut self, item: &usize) -> Result<Option<Text>> {
         self.emit("itemName", vec![json!(item)])?;
-        Ok(self.items[*item].name.clone())
+        Ok(self.item(*item).name.clone())
     }
     fn send_item_zoom_on_interface(
         &mut self,
@@ -1266,7 +1296,7 @@ impl dsl::Host for Model {
     }
     fn inventory_amount(&mut self, _: &NodeHandle, item: &usize) -> Result<i32> {
         self.emit("invAmount", vec![json!(0), json!(item)])?;
-        let id = self.items[*item].id;
+        let id = self.item(*item).id;
         Ok(self.source["inventory"][id.to_string()]
             .as_i64()
             .unwrap_or(0) as i32)

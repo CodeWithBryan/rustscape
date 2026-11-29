@@ -9,6 +9,8 @@ use super::host::Live;
 use crate::world::{content, dialogue::Text};
 
 mod donie_dialogue;
+mod harlan_dialogue;
+mod tutors;
 // content-scaffold: live modules
 
 fn utf16(text: &str) -> Text {

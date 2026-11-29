@@ -33,6 +33,8 @@ macro_rules! hosts {
 }
 hosts! {
     lumbridge::donie_dialogue::Host,
+    lumbridge::tutors::Host,
+    lumbridge::harlan_dialogue::Host,
     // content-scaffold: hosts
 }
 
@@ -51,6 +53,9 @@ pub fn dialogue_plugin<H: Host>(class: &str) -> Option<Plugin<H>> {
     let plugin = match class {
         "content.region.misthalin.lumbridge.dialogue.DonieDialogue" => {
             lumbridge::donie_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.HarlanDialogue" => {
+            lumbridge::harlan_dialogue::prototype()
         }
         // content-scaffold: dialogue plugins
         _ => return None,
