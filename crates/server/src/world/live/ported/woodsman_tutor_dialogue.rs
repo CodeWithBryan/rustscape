@@ -48,7 +48,12 @@ impl woodsman_tutor_dialogue::Host for Live {
     }
     fn inventory_contains(&mut self, player: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
         let p = self.woodsman_player(player)?;
-        Ok(self.inner.canonical(&p).player.inventory().contains(id, amount))
+        Ok(self
+            .inner
+            .canonical(&p)
+            .player
+            .inventory()
+            .contains(id, amount))
     }
     fn inventory_remove(&mut self, player: &NodeHandle, item: &ItemHandle) -> Result<bool> {
         let p = self.woodsman_player(player)?;

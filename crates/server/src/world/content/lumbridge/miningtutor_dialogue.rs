@@ -3,7 +3,7 @@
 //! and goodbye, each leading back to it. It gives no items.
 //!
 //! Checked against fixtures/miningtutor-dialogue (oracle/miningtutor-dialogue);
-//! docs/miningtutor-dialogue.md has the scope. It calls nothing outside the
+//! docs/lumbridge-tutors.md has the scope. It calls nothing outside the
 //! dialogue library.
 use crate::world::{
     content::{self, java_plugin as j},

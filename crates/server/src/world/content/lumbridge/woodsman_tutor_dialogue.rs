@@ -7,7 +7,7 @@
 //! "talk to me if you have mislaid yours" line has no body behind it).
 //!
 //! Checked against fixtures/woodsman-tutor-dialogue (oracle/woodsman-tutor-dialogue);
-//! docs/woodsman-tutor-dialogue.md has the scope and the services. Every
+//! docs/lumbridge-tutors.md has the scope and the services. Every
 //! call outside the dialogue library is a required [`Host`] service with no
 //! default.
 use crate::world::{
@@ -138,7 +138,12 @@ impl<H: content::Host> PluginBody<H> for WoodsmanTutorDialogue {
                 21
             }
             100 => {
-                j::options(host, this, "Select an Option", &["Yes, please.", "No, thank you."])?;
+                j::options(
+                    host,
+                    this,
+                    "Select an Option",
+                    &["Yes, please.", "No, thank you."],
+                )?;
                 101
             }
             101 => match button {

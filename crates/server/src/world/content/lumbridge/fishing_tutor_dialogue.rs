@@ -4,7 +4,7 @@
 //! that each lead back to it. It gives no items.
 //!
 //! Checked against fixtures/fishing-tutor-dialogue (oracle/fishing-tutor-dialogue);
-//! docs/fishing-tutor-dialogue.md has the scope. It calls nothing outside the
+//! docs/lumbridge-tutors.md has the scope. It calls nothing outside the
 //! dialogue library.
 use crate::world::{
     content::{self, java_plugin as j},

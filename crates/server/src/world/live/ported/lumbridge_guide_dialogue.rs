@@ -41,7 +41,30 @@ impl Live {
     }
 }
 
+/// The index of the quest class of a Quests constant the Guide names
+/// (CooksAssistant.kt and SheepShearer.kt, `Quest(quest, index, ...)`).
+fn quest_index(quest: &str) -> Option<i32> {
+    match quest {
+        "COOKS_ASSISTANT" => Some(15),
+        "SHEEP_SHEARER" => Some(28),
+        _ => None,
+    }
+}
+
 impl lumbridge_guide_dialogue::Host for Live {
+    fn guide_quest_stage(&mut self, player: &NodeHandle, quest: &str) -> Result<i32> {
+        // QuestRepository.getStage: the stage the save holds for the quest
+        // class's index, 0 without one (as world/live/items/fletching.rs).
+        let p = self.guide_player(player)?;
+        let index = quest_index(quest).ok_or_else(|| refused(&format!("getStage({quest})")))?;
+        let stage = self
+            .inner
+            .with_profile(&p, |profile| {
+                profile.persisted.quests.stages.get(index).copied()
+            })
+            .map_err(bind)?;
+        Ok(stage.unwrap_or(0))
+    }
     fn is_staff(&mut self, player: &NodeHandle) -> Result<bool> {
         // `getDetails().getRights() != Rights.REGULAR_PLAYER`.
         let p = self.guide_player(player)?;

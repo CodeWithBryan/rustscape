@@ -4,14 +4,13 @@
 //! items.
 //!
 //! Checked against fixtures/prayer-tutor-dialogue (oracle/prayer-tutor-dialogue);
-//! docs/prayer-tutor-dialogue.md has the scope. Its one read outside the
+//! docs/lumbridge-tutors.md has the scope. Its one read outside the
 //! dialogue library, `player.getUsername()`, is the dialogue host's
 //! `username`.
 use crate::world::{
     content::{self, java_plugin as j},
     dialogue::{
-        self as d, Arg, FacialExpression as F, Lines, NodeHandle, Plugin, PluginBody, Result,
-        text,
+        self as d, Arg, FacialExpression as F, Lines, NodeHandle, Plugin, PluginBody, Result, text,
     },
 };
 

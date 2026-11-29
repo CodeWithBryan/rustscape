@@ -4,7 +4,7 @@
 //! its menu. It gives no items.
 //!
 //! Checked against fixtures/cooking-tutor-dialogue (oracle/cooking-tutor-dialogue);
-//! docs/cooking-tutor-dialogue.md has the scope. It calls nothing outside the
+//! docs/lumbridge-tutors.md has the scope. It calls nothing outside the
 //! dialogue library.
 use crate::world::{
     content::{self, java_plugin as j},

@@ -51,7 +51,9 @@ impl content::lumbridge::woodsman_tutor_dialogue::Host for Model {
     }
     fn inventory_contains(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
         self.emit("invContains", vec![json!(0), json!(id), json!(amount)])?;
-        let held = self.source["inventory"][id.to_string()].as_i64().unwrap_or(0);
+        let held = self.source["inventory"][id.to_string()]
+            .as_i64()
+            .unwrap_or(0);
         Ok(held >= i64::from(amount))
     }
     fn inventory_remove(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
@@ -94,6 +96,10 @@ fn ironman_name(mode: Mode) -> &'static str {
 /// The kit's Player, IronmanManager, Properties, AchievementDiaryManager,
 /// ModeratorZone and Graphics stand-ins.
 impl content::lumbridge::lumbridge_guide_dialogue::Host for Model {
+    fn guide_quest_stage(&mut self, player: &NodeHandle, quest: &str) -> Result<i32> {
+        // The dialogue-dsl QuestRepository stand-in's record and answer.
+        rs09_server::world::dialogue_dsl::Host::quest_stage(self, player, quest)
+    }
     fn is_staff(&mut self, _: &NodeHandle) -> Result<bool> {
         self.emit("isStaff", vec![json!(0)])?;
         Ok(self.source["staff"] == json!(true))
@@ -122,7 +128,13 @@ impl content::lumbridge::lumbridge_guide_dialogue::Host for Model {
         self.emit("combatLevel", vec![json!(0)])?;
         Ok(self.source["combatLevel"].as_i64().map_or(3, |v| v as i32))
     }
-    fn finish_diary_task(&mut self, _: &NodeHandle, diary: usize, level: i32, index: i32) -> Result<()> {
+    fn finish_diary_task(
+        &mut self,
+        _: &NodeHandle,
+        diary: usize,
+        level: i32,
+        index: i32,
+    ) -> Result<()> {
         let kind = TYPES[diary].constant;
         let args = vec![json!(0), json!(0), json!(kind), json!(level), json!(index)];
         self.emit("finishTask", args)

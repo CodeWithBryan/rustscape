@@ -50,7 +50,16 @@ hosts! {
 /// (docs/content-porting.md, step 6): until then Talk-to keeps the named
 /// not_ported answer. The scaffold never adds one, and the content_registry
 /// test fails while a module of a listed class keeps a "not ported yet" stub.
-pub const LIVE_DIALOGUES: &[&str] = &["content.region.misthalin.lumbridge.dialogue.DonieDialogue"];
+pub const LIVE_DIALOGUES: &[&str] = &[
+    "content.region.misthalin.lumbridge.dialogue.DonieDialogue",
+    "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.CraftingTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.FishingTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.LumbridgeGuideDialogue",
+    "content.region.misthalin.lumbridge.dialogue.MiningtutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.PrayerTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue",
+];
 
 /// The native prototype of a ported `DialoguePlugin`, by the scanned class
 /// name (`scan.initializable`), for ClassScanner's DIALOGUE branch

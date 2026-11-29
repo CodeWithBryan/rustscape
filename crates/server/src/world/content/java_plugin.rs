@@ -66,7 +66,12 @@ pub fn player<H: Host>(
 }
 
 /// `interpreter.sendOptions(title, options...)` with a literal title.
-pub fn options<H: Host>(host: &mut H, this: &Plugin<H>, title: &str, options: &[&str]) -> Result<()> {
+pub fn options<H: Host>(
+    host: &mut H,
+    this: &Plugin<H>,
+    title: &str,
+    options: &[&str],
+) -> Result<()> {
     interpreter(this)?.send_options(host, Some(text(title)), &lines(options))?;
     Ok(())
 }
