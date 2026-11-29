@@ -15,7 +15,7 @@ Every selected entry runs; failures are listed at the end and make the exit
 status 1.
 
     cargo xtask oracles --check [--jobs N] [--plan] [--manifest FILE]
-                                [--subset all|portable|windows]
+                                [--subset all|portable|windows] [--shard I/N]
     python tools/run_oracles.py [same options]
 
 --plan prints each entry's folders and the entries it waits for, then exits.
@@ -25,6 +25,11 @@ needs a Windows-only harness) and fails elsewhere. `--subset portable` runs
 every other entry and `--subset windows` only those; CI runs the two subsets
 on Linux and Windows for a pull request, so together they are every entry.
 The default, `all`, runs every entry (on Windows).
+
+`--shard I/N` runs part I of N of the selected entries, for N separate
+checkouts (CI runners): entries that share a runs/ folder stay together and
+the barrier entries go to part 1, so every part keeps the ordering above and
+the N parts together run every selected entry once.
 """
 import argparse
 import concurrent.futures
@@ -84,7 +89,52 @@ def command_folders(command, main_rs):
     return generator_folders(wrapped.pop(), set()) if len(wrapped) == 1 else None
 
 
-def load(manifest, subset="all"):
+def shard(entries, index, count):
+    """The entries of shard `index` (0-based) of `count`, each shard meant for
+    its own checkout.
+
+    Entries that share a runs/ folder (directly or through a chain) stay in
+    one shard, in manifest order, so every ordering the runner keeps still
+    holds; barriers (folders unknown) all go to shard 0, except entries marked
+    `exclusive`, which prepare something later entries use (login-oracle
+    downloads the Kotlin compiler) and so run first in every shard. Shards
+    never share a folder because they run on separate machines. Components
+    are dealt out largest first to the shard with the fewest entries."""
+    parent = list(range(len(entries)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    owner = {}
+    for i, entry in enumerate(entries):
+        for folder in entry["folders"] or ():
+            if folder in owner:
+                parent[find(i)] = find(owner[folder])
+            else:
+                owner[folder] = i
+    components = {}
+    for i, entry in enumerate(entries):
+        key = "barrier" if entry["folders"] is None else find(i)
+        components.setdefault(key, []).append(i)
+    sizes = [0] * count
+    chosen = set()
+    barriers = components.pop("barrier", [])
+    chosen.update(i for i in barriers if entries[i].get("exclusive"))
+    sizes[0] += len(barriers)
+    if index == 0:
+        chosen.update(barriers)
+    for members in sorted(components.values(), key=lambda m: (-len(m), m[0])):
+        target = sizes.index(min(sizes))
+        sizes[target] += len(members)
+        if target == index:
+            chosen.update(members)
+    return [entry for i, entry in enumerate(entries) if i in chosen]
+
+
+def load(manifest, subset="all", part=(0, 1)):
     entries = tomllib.loads(manifest.read_text(encoding="utf-8"))["check"]
     if subset != "all":
         entries = [entry for entry in entries if entry.get("windows", False) == (subset == "windows")]
@@ -96,6 +146,8 @@ def load(manifest, subset="all"):
         if f'Some("{entry["xtask"][0]}")' not in main_rs:
             raise SystemExit(f"{manifest}: {entry['name']}: unknown xtask command {entry['xtask'][0]}")
         entry["folders"] = None if entry.get("exclusive") else command_folders(entry["xtask"][0], main_rs)
+    if part[1] > 1:
+        entries = shard(entries, *part)
     for i, entry in enumerate(entries):
         entry["waits"] = [
             j
@@ -129,8 +181,12 @@ def main():
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--manifest", type=pathlib.Path, default=ROOT / "oracle/ci.toml")
     parser.add_argument("--subset", choices=["all", "portable", "windows"], default="all")
+    parser.add_argument("--shard", default="1/1", help="run part I of N (1-based), e.g. 2/2")
     options = parser.parse_args()
-    entries = load(options.manifest, options.subset)
+    index, count = (int(x) for x in options.shard.split("/"))
+    if not 1 <= index <= count:
+        raise SystemExit(f"--shard {options.shard}: need 1 <= I <= N")
+    entries = load(options.manifest, options.subset, (index - 1, count))
 
     if options.plan:
         for i, entry in enumerate(entries):
