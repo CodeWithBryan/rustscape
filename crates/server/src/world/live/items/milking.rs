@@ -197,6 +197,10 @@ impl Live {
             if let Some(result) = self.crafting_leather_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // WeavePulse: SkillPulse.stop().
+            if let Some(result) = self.crafting_weaving_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // The pottery pulses: SkillPulse.stop().
             if let Some(result) = self.crafting_pottery_pulse_stopped(pulse) {
                 return result.map_err(bind);

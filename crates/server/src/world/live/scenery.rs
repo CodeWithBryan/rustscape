@@ -77,6 +77,8 @@ pub enum SceneryPlugin {
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
     Oven,
+    /// WeaveOptionPlugin (super::items::crafting_weaving).
+    Loom,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -91,6 +93,7 @@ impl SceneryPlugin {
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
+            Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -105,7 +108,8 @@ impl SceneryPlugin {
             | Self::Door
             | Self::PickDoor
             | Self::Wheel
-            | Self::Oven => true,
+            | Self::Oven
+            | Self::Loom => true,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -120,7 +124,8 @@ impl SceneryPlugin {
             | Self::Door
             | Self::PickDoor
             | Self::Wheel
-            | Self::Oven => false,
+            | Self::Oven
+            | Self::Loom => false,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -135,7 +140,8 @@ impl SceneryPlugin {
             | Self::Door
             | Self::PickDoor
             | Self::Wheel
-            | Self::Oven => true,
+            | Self::Oven
+            | Self::Loom => true,
         }
     }
 }
@@ -205,6 +211,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Oven);
+        }
+        if handler
+            .value::<super::items::crafting_weaving::WeavePlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Loom);
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

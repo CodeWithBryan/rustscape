@@ -1285,8 +1285,12 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   (world/crafting_pottery.rs, run live by
   world/live/items/crafting_pottery.rs; replayed against the JVM corpus
   fixtures/crafting-pottery from oracle/crafting-pottery, the live binding
+  is not; docs/crafting-pottery.md), crafting's weaving at a loom
+  (world/crafting_weaving.rs, run live by
+  world/live/items/crafting_weaving.rs; replayed against the JVM corpus
+  fixtures/crafting-weaving from oracle/crafting-weaving, the live binding
   is not; tanning and the rest of the crafting package are not ported;
-  docs/crafting-pottery.md) and Otto
+  docs/crafting-weaving.md) and Otto
   Godblessed's barbarian
   training conversation (dialogue_dsl/otto.rs, run live by
   world/live/items/otto.rs; its spear topic always rejects because no
@@ -2482,6 +2486,14 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   rendering-height placeholder as measured terrain or infer live drops/Take
   behavior from an empty old-server smoke. Keep original self teleport queue
   behavior during rebuilds, including the non-discard near-distance branch.
+- `cargo xtask client-smoke` (docs/client-smoke.md) drives the real visual
+  client against a test world with the capture-only scripted pointer
+  `--capture-npc-menu` (game/npc_menu_capture.rs): it feeds synthetic events
+  to the input translator and reads the frame's own pick and menus. It opens
+  a window (minimized, not activated, on Windows): run it only when asked or
+  when checking a client-facing change, always muted, never on 43594. Its
+  checks rest on JSON capture files, not pixels; it establishes one path
+  (login, Lumbridge scene, NPC pick, menus, attack), not the client.
 - Headless agent actions (`headless/agent.rs`) build packets only through the
   shared writers in protocol/game/menu.rs (the visual client re-exports them;
   keep one implementation). The View reads authoritative frames only; never

@@ -1748,6 +1748,10 @@ impl driver::Host<P> for Live {
         if let Some(result) = self.crafting_leather_pulse_body(pulse) {
             return result.map_err(fail);
         }
+        // WeavePulse (super::items::crafting_weaving).
+        if let Some(result) = self.crafting_weaving_pulse_body(pulse) {
+            return result.map_err(fail);
+        }
         // PotteryPulse and FirePotteryPulse
         // (super::items::crafting_pottery).
         if let Some(result) = self.crafting_pottery_pulse_body(pulse) {

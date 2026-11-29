@@ -27,6 +27,7 @@ pub mod crafting_pottery;
 pub mod crafting_stations;
 pub mod crafting_tools;
 pub mod crafting_wares;
+pub mod crafting_weaving;
 pub mod creatures;
 pub mod dark_zone;
 pub mod dialogue;

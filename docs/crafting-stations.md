@@ -9,9 +9,9 @@ Scope: the pinned `content/global/handlers/scenery/SpinSpinningWheelPlugin.java`
 stringing, gem cutting and limestone are docs/crafting-tools.md;
 battlestaves, glass and spiky vambraces are docs/crafting-wares.md;
 jewellery casting is docs/crafting-jewellery.md; leather with a needle is
-docs/crafting-leather.md; pottery is docs/crafting-pottery.md. The rest
-of the crafting package (tanning, weaving, light sources, snelms,
-snakeskin) is not ported.
+docs/crafting-leather.md; pottery is docs/crafting-pottery.md; weaving is
+docs/crafting-weaving.md. The rest of the crafting package (tanning,
+light sources, snelms, snakeskin) is not ported.
 
 | original | here |
 |---|---|
