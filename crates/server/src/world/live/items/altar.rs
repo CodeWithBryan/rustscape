@@ -7,7 +7,7 @@
 //! (`properties.teleportLocation`) and `stopExecuting`. `hasRequirement`
 //! answers false by name (no quest is registered in this world), so the
 //! tribal statue 3863 never recharges. `PrayerPointsRechargeEvent` is
-//! skipped by name (entity event hooks are not ported). The listener's
+//! dispatched (super::super::events). The listener's
 //! second registration, the chaos altar 61's "check" (Merlin's Crystal's
 //! stage), is not installed and is named at boot.
 use super::{

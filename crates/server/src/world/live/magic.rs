@@ -31,8 +31,8 @@
 //! teleports, the lunar plugins), the other `SpellListener` listeners (home
 //! teleport, the diary- and quest-gated teleports, house teleport, alchemy,
 //! superheat, bones to bananas/peaches, charge orb, the whole lunar book),
-//! and the events (`SpellCastEvent`, `TeleportEvent`: entity event hooks are
-//! not ported; a named skip). An NPC's prayer points are not kept in its
+//! and the events (`SpellCastEvent`, `TeleportEvent`) are dispatched through
+//! super::events. An NPC's prayer points are not kept in its
 //! row, so Saradomin Strike's drain of an NPC is a named skip.
 use super::{P, host::Live, inner::Inner};
 use crate::{
