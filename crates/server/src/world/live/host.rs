@@ -647,6 +647,17 @@ impl repository::Host<P> for Live {
                 (profile.details.save_parsed, profile.name.clone())
             })
             .map_err(rfail)?;
+        // Once the worker has stopped, a character is saved once: a save
+        // task or autosave still queued for one the termination or the
+        // emergency save already handed to the saver is not saved again
+        // (its text would be built from the same state). The completed
+        // termination never asks twice; only the emergency path can.
+        if self.system.terminated && self.system.saved.contains(&name) {
+            self.inner.log_line(format!(
+                "save of {name} skipped: already saved since the worker stopped"
+            ));
+            return Ok(());
+        }
         if !parsed {
             // PlayerParser.saveImmediately returns when the save was not
             // parsed; said aloud so a lost save is never silent.

@@ -255,7 +255,10 @@ Ending the process:
   did not complete (a panic before or inside it), an emergency save runs:
   every player still in the repository or the disconnection queue whose
   save was not recorded gets `details.save()` and the save text, each
-  failure printed. Nobody is saved twice.
+  failure printed. Nobody is saved twice: once the worker has stopped,
+  `saveImmediately` passes over a character already saved since then, so a
+  save task or autosave still queued for one (built by the tasks that run
+  after the loop) cannot write it again.
 - Once the worker has ended, closing the transport (at most 10 s) and
   draining the saver (at most 30 s) are bounded too. A signal there, or
   the limit, exits with code 2 and prints the saves queued, written and
@@ -292,8 +295,11 @@ Each time the test checks:
 - no `.tmp` file is left.
 
 The robustness paths have tests of their own:
-- With `--features test-hooks` (never enabled for `rs09-server`),
-  `live_world_termination_survives_a_panic_in_the_hook` uses
+- `live_world_termination_survives_a_panic_in_the_hook` runs only with the
+  `test-hooks` feature (never enabled for `rs09-server`, and not by CI,
+  which has no cache anyway). Run it locally with
+  `cargo test -p rs09-server --features test-hooks --test live_world live_world_termination_survives_a_panic_in_the_hook`.
+  It uses
   `server::start_with_faults` to panic inside the termination before its
   second save. The emergency save then saves the other character, both
   save files hold the changes, each character is saved once, and the
