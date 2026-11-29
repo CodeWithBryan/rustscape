@@ -114,7 +114,7 @@
     "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
     "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
     "oracle/content-kit/DialogueOps.java": "065d734a30dd54f073df76b1294498ea00251259d6545b9d153c607563d52bc7",
-    "oracle/content-kit/dialogue.py": "db9214c5a6a981163fc18d51889955723b966a2cc86ed9460821e563f4e2451e",
+    "oracle/content-kit/dialogue.py": "b711d53b218ce9c30e5d81238b17434d6878da002a5aa823c8a54eaf7cb559bb",
     "oracle/content-kit/stand-ins/core/game/world/GameWorld.kt": "0d2256fd05f240943f69c1e9b84f3c8c6f159d76bce89b0f643e71f3deaa0cb7",
     "oracle/dialogue-dsl/Adapters.kt": "824c25a62d5d0da1bc21b6eca444c6ec14f96b590fb7d1dd222bd3cec4e4b916",
     "oracle/dialogue-dsl/Harness.java": "b429cafe0e1a5cda9f30411544b3ecb59072902f58748e0e4ff8297ec18fea0a",

@@ -21,6 +21,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 KIT = pathlib.Path(__file__).resolve().parent
@@ -67,6 +68,24 @@ def kit_bundles(original_bundles):
     return bundles
 
 
+def pinned_jars(run):
+    """Place the pinned jars dialogue-dsl's build() reads (json-simple, ConstLib) in `run` when no runs/*-oracle
+    folder has a copy matching its pin. The DSL generator never downloads and takes them from another oracle's run
+    folder; on a CI shard where that oracle did not run (or was skipped), fetch them by their locks, size and SHA-256
+    checked, as oracle/bank/generate.py does."""
+    for name, lock_path in [('json-simple-1.1.1.jar', 'oracle/auth/json.lock.json'), ('ConstLib-1.4.28.jar', 'oracle/bank/constants.lock.json')]:
+        lock = json.loads((ROOT / lock_path).read_text(encoding='utf-8'))
+        candidates = [run / name] + sorted((ROOT / 'runs').glob(f'*-oracle/{name}'))
+        if any(p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == lock['sha256'] for p in candidates):
+            continue
+        with urllib.request.urlopen(lock['url'], timeout=60) as response:
+            data = response.read(lock['size'] + 1)
+        if len(data) != lock['size'] or hashlib.sha256(data).hexdigest() != lock['sha256']:
+            raise RuntimeError(f'{name} from {lock["url"]} differs from its pin ({lock_path})')
+        run.mkdir(parents=True, exist_ok=True)
+        (run / name).write_bytes(data)
+
+
 def main(topic, unchanged, cases, scope, doc=None):
     """Build, run and compare (or write) the topic's corpus.
 
@@ -88,6 +107,7 @@ def main(topic, unchanged, cases, scope, doc=None):
     # The content sources name ConstLib constants (NPCs.DONIE_2238): check their values against their names too.
     check_constants = dsl.constants_match_names
     dsl.constants_match_names = lambda classpath, texts: check_constants(classpath, texts + [c.read(SERVER / n) for n in unchanged])
+    pinned_jars(dsl.RUN)
     lock, classpath, checked = dsl.build()
     planned = list(cases.cases())
     rows = dsl.execute(classpath, [case for case, _ in planned]) if planned else []
