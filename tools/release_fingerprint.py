@@ -15,7 +15,8 @@ when its fingerprint differs from the one stored on its last release
 - `dep`: every package of `cargo tree -p PACKAGE --target TARGET -e
   normal,build` with its version and the features that build enables, so a
   Cargo.lock change counts only when it changes this binary's tree.
-- `profile`: the root manifest's [profile.release] and [patch] tables.
+- `manifest`: the root Cargo.toml without its dev, test and bench profiles
+  and its member list.
 - `recipe`: the release workflow, .cargo/config.toml and the component's
   packaging files; `toolchain` and `target`.
 
@@ -213,6 +214,22 @@ def local_files(package_dir, blobs, read):
     return kept
 
 
+def root_manifest(text):
+    """The root Cargo.toml as a release build reads it: everything but the
+    profiles other than [profile.release] (dev, test and bench builds) and
+    the member list (a new crate reaches a binary only through its tree).
+    [workspace.package], [workspace.lints], [workspace.dependencies],
+    [patch] and the rest all count."""
+    manifest = tomllib.loads(text)
+    profiles = manifest.pop("profile", {})
+    if "release" in profiles:
+        manifest["profile"] = {"release": profiles["release"]}
+    workspace = manifest.get("workspace", {})
+    for key in ("members", "exclude", "default-members"):
+        workspace.pop(key, None)
+    return manifest
+
+
 def lines_for(component, meta, deps, blobs, read, toolchain):
     """The body of a fingerprint. `deps` are dependency_lines, `read(path)`
     answers a tracked file's text."""
@@ -226,17 +243,15 @@ def lines_for(component, meta, deps, blobs, read, toolchain):
             )
             local.append(f"local {package['name']} {directory}")
             files.update(local_files(directory, blobs, read))
-    manifest = tomllib.loads(read(pathlib.PurePosixPath("Cargo.toml")))
-    profile = {
-        "release": manifest.get("profile", {}).get("release"),
-        "patch": manifest.get("patch"),
-    }
     out = [
         f"component {component}",
         f"package {spec['package']}",
         f"target {spec['target']}",
         f"toolchain {toolchain}",
-        "profile " + json.dumps(profile, sort_keys=True, separators=(",", ":")),
+        "manifest " + json.dumps(
+            root_manifest(read(pathlib.PurePosixPath("Cargo.toml"))),
+            sort_keys=True, separators=(",", ":"),
+        ),
     ]
     out += [f"recipe {path} {blobs.get(path, 'missing')}" for path in spec["recipe"]]
     out += sorted(local)
@@ -363,6 +378,47 @@ def gh(*args):
     ).stdout
 
 
+def release_lines(text):
+    """Releases from `gh api --paginate ... --jq '.[]'`: one JSON object per
+    line, every page."""
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+def all_releases(repo):
+    """Every release of the repository, all pages."""
+    return release_lines(
+        gh("api", "--paginate", f"repos/{repo}/releases?per_page=100", "--jq", ".[]")
+    )
+
+
+def component_tags(component):
+    """Tags on the remote that carry this component's prefix."""
+    prefix = f"refs/tags/{component}-"
+    return sorted(
+        {
+            ref.removesuffix("^{}")[len("refs/tags/"):]
+            for ref in git("ls-remote", "--tags", "origin").split()
+            if ref.startswith(prefix)
+        }
+    )
+
+
+def baseline_problem(component, tags, last, old):
+    """Why the last release cannot serve as the baseline, or None.
+
+    With no `{component}-*` tag yet, there is nothing to compare with (a
+    first release, or only the hand-made vX.Y.Z releases from before): that
+    is no problem. Once such tags exist, the newest release must be found
+    and carry a readable fingerprint, or every run would publish again."""
+    if not tags:
+        return None
+    if last is None:
+        return f"tags {tags[-1]} and others exist but no published {component} release was found"
+    if old is None:
+        return f"the last {component} release {last['tag_name']} has no readable fingerprint.txt"
+    return None
+
+
 def is_strict_ancestor(older, newer):
     if older == newer:
         return False
@@ -395,7 +451,7 @@ def decide(component, toolchain, repo, out, force, existing=None):
         write_outputs(release="true", tag=existing, sha=head, existing="true", reason="published by hand")
         return
     new = parse(new_text)
-    last = latest_release(component, json.loads(gh("api", f"repos/{repo}/releases?per_page=100")))
+    last = latest_release(component, all_releases(repo))
     old = old_body = base = None
     if last:
         print(f"last {component} release: {last['tag_name']}")
@@ -411,6 +467,11 @@ def decide(component, toolchain, repo, out, force, existing=None):
             # A release from before fingerprints: its tag's commit.
             subprocess.run(["git", "fetch", "-q", "origin", "tag", last["tag_name"]], cwd=ROOT)
             base = git("rev-list", "-n", "1", last["tag_name"]).strip()
+    problem = baseline_problem(component, component_tags(component), last, old)
+    if problem:
+        if not force:
+            raise SystemExit(f"::error::{component}: {problem}; nothing published (run with force to publish anyway)")
+        print(f"::warning::{component}: {problem}; publishing because force is set")
     older = bool(old and old[1]) and is_strict_ancestor(head, old[1])
     release, reason = decision(old, new, older, force)
     print(f"{component}: {reason} ({new[0]})")

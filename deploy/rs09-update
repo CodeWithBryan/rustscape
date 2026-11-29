@@ -41,7 +41,12 @@ def select_release(releases):
         if not release.get("draft")
         and not release.get("prerelease")
         and SERVER_TAG.match(release.get("tag_name", ""))
-        and {ASSET, ASSET + ".sha256"} <= {asset["name"] for asset in release.get("assets", [])}
+        and {ASSET, ASSET + ".sha256"}
+        <= {
+            asset["name"]
+            for asset in release.get("assets", [])
+            if asset.get("state") == "uploaded"
+        }
     ]
     return max(
         candidates,
@@ -50,12 +55,36 @@ def select_release(releases):
     )
 
 
-def fetch(url, accept="application/vnd.github+json"):
+def fetch(url, accept="application/vnd.github+json", with_headers=False):
     request = urllib.request.Request(
         url, headers={"Accept": accept, "User-Agent": "rs09-update"}
     )
     with urllib.request.urlopen(request, timeout=60) as response:
-        return response.read()
+        body = response.read()
+        return (body, response.headers.get("Link")) if with_headers else body
+
+
+def next_page(link):
+    """The rel="next" URL of a GitHub Link header, or None."""
+    for part in (link or "").split(","):
+        url, _, params = part.partition(";")
+        if 'rel="next"' in params:
+            return url.strip().strip("<>")
+    return None
+
+
+def all_releases(limit=100):
+    """Every release of the repository, following the pages (at most
+    `limit` pages of 100)."""
+    releases = []
+    url = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"
+    for _ in range(limit):
+        if url is None:
+            break
+        body, link = fetch(url, with_headers=True)
+        releases += json.loads(body)
+        url = next_page(link)
+    return releases
 
 
 def started():
@@ -67,9 +96,7 @@ def started():
 
 
 def main():
-    release = select_release(
-        json.loads(fetch(f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"))
-    )
+    release = select_release(all_releases())
     if release is None:
         print("no server release with a server asset")
         return

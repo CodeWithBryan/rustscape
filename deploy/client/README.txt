@@ -7,7 +7,7 @@ environment variable, or run:  Play.cmd -Server HOST:PORT
 
 The game cache is not in this download. On the first run the client fetches
 the whole cache from the world server into the cache folder next to it
-(a few hundred megabytes; it shows a progress bar), then opens the title
+(about 70 MB; it shows a progress bar), then opens the title
 screen. Later runs ask the server only for what changed. To start over,
 delete the cache folder.
 

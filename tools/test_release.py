@@ -31,26 +31,31 @@ def read(path):
     return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else ""
 
 
-def digest(component, blobs=BLOBS, deps=None, toolchain="1.97.0"):
+def digest(component, blobs=BLOBS, deps=None, toolchain="1.97.0", reader=read):
     meta, tree = SETUP[component]
-    lines = fp.lines_for(component, meta, tree if deps is None else deps, blobs, read, toolchain)
+    lines = fp.lines_for(component, meta, tree if deps is None else deps, blobs, reader, toolchain)
     return fp.parse(fp.render(lines))[0]
 
 
 BASE = {component: digest(component) for component in fp.COMPONENTS}
 
 
-def changed(paths=(), deps=None, toolchain="1.97.0"):
+def changed(paths=(), deps=None, toolchain="1.97.0", manifest=None):
     """The components whose fingerprint differs after `paths` change (a
-    path not tracked yet is added) and `deps(component, lines)` edits the
-    dependency lines."""
+    path not tracked yet is added), `deps(component, lines)` edits the
+    dependency lines and `manifest(text)` edits the root Cargo.toml."""
     blobs = dict(BLOBS)
     for path in paths:
         blobs[path] = "0" * 40
+
+    def reader(path):
+        text = read(path)
+        return manifest(text) if manifest and str(path) == "Cargo.toml" else text
+
     out = set()
     for component in fp.COMPONENTS:
         lines = deps(component, list(SETUP[component][1])) if deps else None
-        if digest(component, blobs, lines, toolchain) != BASE[component]:
+        if digest(component, blobs, lines, toolchain, reader) != BASE[component]:
             out.add(component)
     return out
 
@@ -113,6 +118,24 @@ class Decisions(unittest.TestCase):
         self.assertEqual(changed(deps=bump("fontdue", "v9.9.9")), {"client"})
         self.assertEqual(changed(deps=bump("serde", "v9.9.9")), {"server", "client"})
 
+    def test_root_manifest(self):
+        def edit(old, new):
+            def apply(text):
+                self.assertIn(old, text)
+                return text.replace(old, new, 1)
+            return apply
+        # What a release build reads: both components.
+        self.assertEqual(changed(manifest=edit('edition = "2024"', 'edition = "2021"')), {"server", "client"})
+        self.assertEqual(changed(manifest=edit('lto = "thin"', 'lto = "fat"')), {"server", "client"})
+        self.assertEqual(changed(manifest=edit('serde_json = "1"', 'serde_json = "1.0.1"')), {"server", "client"})
+        self.assertEqual(changed(manifest=lambda t: t + '\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'),
+                         {"server", "client"})
+        # Development, test and bench builds, and the member list: neither.
+        self.assertEqual(changed(manifest=edit("[profile.dev.package.rs09-audio]\nopt-level = 3",
+                                               "[profile.dev.package.rs09-audio]\nopt-level = 2")), set())
+        self.assertEqual(changed(manifest=lambda t: t + "\n[profile.test]\nopt-level = 1\n"), set())
+        self.assertEqual(changed(manifest=edit('"xtask"]', '"xtask", "crates/new"]')), set())
+
     def test_trees_hold_only_their_binary(self):
         server = {line.split(" ")[0] for line in SETUP["server"][1]}
         client = {line.split(" ")[0] for line in SETUP["client"][1]}
@@ -167,7 +190,7 @@ CLIENT_ASSETS = ("rs09-client-windows-x86_64.zip", "rs09-client-windows-x86_64.z
 def release(tag, published, assets=SERVER_ASSETS, draft=False, prerelease=False):
     return {
         "tag_name": tag, "published_at": published, "draft": draft, "prerelease": prerelease,
-        "assets": [{"name": n, "browser_download_url": f"https://example.invalid/{tag}/{n}"} for n in assets],
+        "assets": [{"name": n, "state": "uploaded", "browser_download_url": f"https://example.invalid/{tag}/{n}"} for n in assets],
     }
 
 
@@ -179,6 +202,32 @@ MIXED = [
     release("v0.1.0", "2026-11-28T17:23:11Z"),
     release("client-2026.12.01-aaaaaaa", "2026-12-01T10:00:00Z", CLIENT_ASSETS),
 ]
+
+
+class Baseline(unittest.TestCase):
+    """decide's lookup of the last release: every page, and a loud stop when
+    a component's tags exist but no fingerprinted release is found."""
+
+    def test_release_lines_flatten_every_page(self):
+        pages = [[release(f"client-2026.01.{i:02}-{i:07}", f"2026-01-{i:02}T00:00:00Z", CLIENT_ASSETS)
+                  for i in range(1, 29)] for _ in range(5)]
+        text = "\n".join(__import__("json").dumps(r) for page in pages for r in page) + "\n"
+        flat = fp.release_lines(text)
+        self.assertEqual(len(flat), 140)
+        # A server release past the first hundred is still found.
+        flat.append(release("server-2025.12.31-0000001", "2025-12-31T00:00:00Z"))
+        self.assertEqual(fp.latest_release("server", flat)["tag_name"], "server-2025.12.31-0000001")
+
+    def test_baseline_problem(self):
+        last = release("server-2026.12.02-bbbbbbb", "2026-12-02T10:00:00Z")
+        old = ("d" * 64, "a" * 40, [])
+        self.assertIsNone(fp.baseline_problem("server", [], None, None))
+        self.assertIsNone(fp.baseline_problem("server", [], release("v0.1.0", "x"), None))
+        self.assertIsNone(fp.baseline_problem("server", ["server-2026.12.02-bbbbbbb"], last, old))
+        self.assertIn("no published", fp.baseline_problem("server", ["server-2026.12.02-bbbbbbb"], None, None))
+        self.assertIn("no readable fingerprint", fp.baseline_problem("server", ["server-2026.12.02-bbbbbbb"], last, None))
+        # A newer hand-made vX.Y.Z without a fingerprint, once server- tags exist.
+        self.assertIsNotNone(fp.baseline_problem("server", ["server-2026.12.02-bbbbbbb"], release("v0.3.0", "y"), None))
 
 
 class Selection(unittest.TestCase):
@@ -209,6 +258,33 @@ class Selection(unittest.TestCase):
         bare = release("server-2026.12.08-0000000", "2026-12-08T00:00:00Z", ("fingerprint.txt",))
         self.assertEqual(self.updater.select_release(MIXED + [bare])["tag_name"], "server-2026.12.02-bbbbbbb")
         self.assertIsNone(self.updater.select_release([]))
+
+    def test_updater_needs_uploaded_assets(self):
+        starting = release("server-2026.12.10-1111111", "2026-12-10T00:00:00Z")
+        starting["assets"][0]["state"] = "starter"
+        self.assertEqual(self.updater.select_release(MIXED + [starting])["tag_name"], "server-2026.12.02-bbbbbbb")
+
+    def test_updater_reads_every_page(self):
+        api = "https://api.github.com/repos/o/r/releases"
+        page1 = [release(f"client-2026.01.01-{i:07}", "2026-01-01T00:00:00Z", CLIENT_ASSETS) for i in range(100)]
+        page2 = [release("server-2025.06.01-2222222", "2025-06-01T00:00:00Z")]
+        pages = {
+            f"{api}?per_page=100": (page1, f'<{api}?per_page=100&page=2>; rel="next", <{api}?per_page=100&page=2>; rel="last"'),
+            f"{api}?per_page=100&page=2": (page2, f'<{api}?per_page=100&page=1>; rel="prev", <{api}?per_page=100&page=1>; rel="first"'),
+        }
+        json = __import__("json")
+        saved = (self.updater.fetch, self.updater.REPOSITORY)
+        self.updater.REPOSITORY = "o/r"
+        self.updater.fetch = lambda url, accept=None, with_headers=False: (
+            json.dumps(pages[url][0]).encode(), pages[url][1])
+        try:
+            releases = self.updater.all_releases()
+        finally:
+            self.updater.fetch, self.updater.REPOSITORY = saved
+        self.assertEqual(len(releases), 101)
+        self.assertEqual(self.updater.select_release(releases)["tag_name"], "server-2025.06.01-2222222")
+        self.assertIsNone(self.updater.next_page(None))
+        self.assertIsNone(self.updater.next_page(f'<{api}?page=1>; rel="prev"'))
 
     def test_workflow_finds_each_components_last_release(self):
         self.assertEqual(fp.latest_release("server", MIXED)["tag_name"], "server-2026.12.02-bbbbbbb")

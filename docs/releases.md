@@ -29,7 +29,13 @@ gh workflow run release.yml --repo CodeWithBryan/rustscape -f component=both
 
 Publishing a GitHub release by hand also still works: the workflow builds
 the server from that release's tag (or the client, for a `client-` tag) and
-attaches it, with no fingerprint check.
+attaches it with its `fingerprint.txt`, with no fingerprint check. A
+hand-made client release is set back to not "latest".
+
+The GitHub token reaches only the steps that call `gh` (deciding, publishing,
+removing a failed draft); the checkout keeps no credentials, so the build
+does not see it. The release tag reaches the shell only through an
+environment variable.
 
 ## Automatic releases (off)
 
@@ -64,16 +70,22 @@ builds** run, whose two jobs show as skipped.
   fixtures/npc-spawns/npc_spawns.json for the client);
 - `cargo tree -p PACKAGE --target TARGET -e normal,build` with versions and
   features, so a `Cargo.lock` change counts only if it changes that tree;
-- the root manifest's `[profile.release]` and `[patch]`, the toolchain
-  (1.97.0), `release.yml`, `.cargo/config.toml`, and the packaging files
-  (the server's `deploy/` files; the client's `deploy/client/`, `LICENSE`
-  and `THIRD_PARTY_NOTICES.md`).
+- the root `Cargo.toml` without its development, test and bench profiles
+  and its member list (`[workspace.package]`, `[workspace.lints]`,
+  `[workspace.dependencies]`, `[profile.release]` and `[patch]` all count),
+  the toolchain (1.97.0), `release.yml`, `.cargo/config.toml`, and the
+  packaging files (the server's `deploy/` files; the client's
+  `deploy/client/`, `LICENSE` and `THIRD_PARTY_NOTICES.md`).
 
 Files are identified by git blob id, so line endings in a checkout do not
 matter. The comparison is with the fingerprint of the component's **last
 release**, not the previous commit: several merges add up to one release,
 and a failed publish is retried by the next run. A run on a commit older
-than the last release's is skipped.
+than the last release's is skipped. Every page of the release list is read.
+Once a component has `server-*` (or `client-*`) tags, its newest release must
+be found and carry a readable `fingerprint.txt`; if not, the job fails
+without publishing (a run with **force** publishes anyway). Without such
+tags (the first release, or only the old `vX.Y.Z` releases) it publishes.
 
 So documentation, CI, tests, oracles, xtask and the headless client never
 release anything; a server-only change releases only the server, a
@@ -94,9 +106,9 @@ requests. The first release of a component says so.
 
 ## The dev host
 
-`deploy/rs09-update` installs the newest **server** release (`server-*`, or
-the hand-made `vX.Y.Z` releases from before) that carries the server asset
-and its checksum. Client releases, drafts and prereleases are passed over.
+`deploy/rs09-update` reads every page of the release list and installs the
+newest **server** release (`server-*`, or the hand-made `vX.Y.Z` releases
+from before) whose server asset and checksum are both fully uploaded. Client releases, drafts and prereleases are passed over.
 The updater installed before this change asks GitHub for the "latest"
 release; server releases are marked latest and client releases never are,
 so that updater installs the first `server-*` release, which brings the new

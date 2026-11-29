@@ -62,8 +62,10 @@ env:
   # The commit the green CI run tested, the hand-made release's tag, or the
   # dispatch's ref.
   RELEASE_REF: ${{ github.event.workflow_run.head_sha || github.event.release.tag_name || inputs.ref || github.sha }}
-  GH_TOKEN: ${{ github.token }}
 
+# The token is handed only to the steps that call gh (Decide, Publish,
+# Remove); checkout keeps no credentials, so the build steps (cargo, build
+# scripts, Python) see no token.
 jobs:
   server:
     name: Linux server release
@@ -86,6 +88,7 @@ jobs:
         with:
           ref: ${{ env.RELEASE_REF }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Install pinned Rust toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -94,11 +97,14 @@ jobs:
         run: python3 tools/test_release.py
       - name: Decide
         id: decide
-        run: >-
-          python3 tools/release_fingerprint.py decide server
-          --toolchain "$RUST_TOOLCHAIN" --repo "$GITHUB_REPOSITORY" --out release
-          ${{ inputs.force && '--force' || '' }}
-          ${{ github.event_name == 'release' && format('--existing {0}', github.event.release.tag_name) || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && 'true' || '' }}
+          EXISTING_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+        run: |
+          python3 tools/release_fingerprint.py decide server \
+            --toolchain "$RUST_TOOLCHAIN" --repo "$GITHUB_REPOSITORY" --out release \
+            ${FORCE:+--force} ${EXISTING_TAG:+--existing "$EXISTING_TAG"}
       - name: Build the server
         if: steps.decide.outputs.release == 'true'
         run: cargo build --release --locked -p rs09-server
@@ -116,22 +122,24 @@ jobs:
       - name: Publish
         if: steps.decide.outputs.release == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.decide.outputs.tag }}
           SHA: ${{ steps.decide.outputs.sha }}
           EXISTING: ${{ steps.decide.outputs.existing }}
         run: |
+          assets="rs09-server-linux-x86_64.tar.gz rs09-server-linux-x86_64.tar.gz.sha256 release/fingerprint.txt"
           if [ "$EXISTING" = true ]; then
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber               rs09-server-linux-x86_64.tar.gz rs09-server-linux-x86_64.tar.gz.sha256 release/fingerprint.txt
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber $assets
             exit 0
           fi
           # A draft first: the updater never sees a release without its asset.
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
-            --title "Server ${TAG#server-}" --notes-file release/notes.md \
-            rs09-server-linux-x86_64.tar.gz rs09-server-linux-x86_64.tar.gz.sha256 release/fingerprint.txt
+            --title "Server ${TAG#server-}" --notes-file release/notes.md $assets
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
       - name: Remove an unpublished draft
         if: failure() && steps.decide.outputs.existing == 'false' && steps.decide.outputs.release == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.decide.outputs.tag }}
         run: |
           if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then
@@ -159,6 +167,7 @@ jobs:
         with:
           ref: ${{ env.RELEASE_REF }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Install pinned Rust toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -167,11 +176,14 @@ jobs:
         run: python tools/test_release.py
       - name: Decide
         id: decide
-        run: >-
-          python tools/release_fingerprint.py decide client
-          --toolchain "$RUST_TOOLCHAIN" --repo "$GITHUB_REPOSITORY" --out release
-          ${{ inputs.force && '--force' || '' }}
-          ${{ github.event_name == 'release' && format('--existing {0}', github.event.release.tag_name) || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && 'true' || '' }}
+          EXISTING_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+        run: |
+          python tools/release_fingerprint.py decide client \
+            --toolchain "$RUST_TOOLCHAIN" --repo "$GITHUB_REPOSITORY" --out release \
+            ${FORCE:+--force} ${EXISTING_TAG:+--existing "$EXISTING_TAG"}
       - name: Build the client
         if: steps.decide.outputs.release == 'true'
         run: cargo build --release --locked -p rs09-client
@@ -192,24 +204,28 @@ jobs:
       - name: Publish
         if: steps.decide.outputs.release == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.decide.outputs.tag }}
           SHA: ${{ steps.decide.outputs.sha }}
           EXISTING: ${{ steps.decide.outputs.existing }}
         run: |
+          assets="rs09-client-windows-x86_64.zip rs09-client-windows-x86_64.zip.sha256 release/fingerprint.txt"
           if [ "$EXISTING" = true ]; then
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber               rs09-client-windows-x86_64.zip rs09-client-windows-x86_64.zip.sha256 release/fingerprint.txt
-            exit 0
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber $assets
+          else
+            cat deploy/client/release-notes.md release/notes.md > release/body.md
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
+              --title "Windows client ${TAG#client-}" --notes-file release/body.md $assets
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           fi
-          cat deploy/client/release-notes.md release/notes.md > release/body.md
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
-            --title "Windows client ${TAG#client-}" --notes-file release/body.md \
-            rs09-client-windows-x86_64.zip rs09-client-windows-x86_64.zip.sha256 release/fingerprint.txt
-          # Never "latest": that stays the server's (the hosted world's
-          # updater of before the split asks GitHub for the latest release).
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          # Never "latest", a hand-made client release included: that stays
+          # the server's (the hosted world's updater of before the split asks
+          # GitHub for the latest release).
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest=false
       - name: Remove an unpublished draft
         if: failure() && steps.decide.outputs.existing == 'false' && steps.decide.outputs.release == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.decide.outputs.tag }}
         run: |
           if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then
