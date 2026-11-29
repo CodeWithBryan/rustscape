@@ -11,7 +11,8 @@ Scope: the pinned `content/global/handlers/iface/LeatherCraftPlugin.java`,
 armour and the rest of the crafting package (light sources, snelms) are
 not ported; pottery is docs/crafting-pottery.md, weaving
 docs/crafting-weaving.md, and studded armour, snakeskin and
-`StitchCraftPlugin` docs/crafting-armour.md.
+`StitchCraftPlugin` docs/crafting-armour.md, and light sources and snelms
+docs/crafting-lights.md.
 
 | original | here |
 |---|---|

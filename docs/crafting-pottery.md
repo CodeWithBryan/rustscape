@@ -7,7 +7,8 @@ its inner `FireOvenPlugin` and `FireUseHandler`), `pottery/PotteryItem.java`,
 `FireOptionPotteryPlugin`, tanning, light sources, snelms and the rest
 of the crafting package are not ported; weaving is
 docs/crafting-weaving.md and studded and snakeskin armour
-docs/crafting-armour.md.
+docs/crafting-armour.md, and light sources and snelms
+docs/crafting-lights.md.
 
 | original | here |
 |---|---|

@@ -98,6 +98,9 @@ pub enum LiveEvent {
     LitFire {
         log: i32,
     },
+    LitLightSource {
+        light: i32,
+    },
     Interaction {
         option: String,
     },
@@ -172,6 +175,7 @@ impl LiveEvent {
             Self::BoneBury { .. } => EventClass::BoneBury,
             Self::Teleport => EventClass::Teleport,
             Self::LitFire { .. } => EventClass::LitFire,
+            Self::LitLightSource { .. } => EventClass::LitLightSource,
             Self::Interaction { .. } => EventClass::Interaction,
             Self::ButtonClick { .. } => EventClass::ButtonClick,
             Self::DialogueOpen => EventClass::DialogueOpen,
@@ -205,6 +209,7 @@ impl LiveEvent {
             Self::NpcKill { npc } => format!(" {npc}"),
             Self::BoneBury { bone } => format!(" {bone}"),
             Self::LitFire { log } => format!(" {log}"),
+            Self::LitLightSource { light } => format!(" {light}"),
             Self::Interaction { option } => format!(" {option}"),
             Self::ButtonClick { iface, button } => format!(" {iface} {button}"),
             Self::DialogueOptionSelection { stage, option } => format!(" {stage} {option}"),
