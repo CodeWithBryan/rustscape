@@ -162,6 +162,7 @@ pub fn generate(root: &Path, check: bool) -> Result<()> {
         .args(&sources))?;
     let output = build.join("oracle.txt");
     run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(root)
         .arg("-cp")
         .arg(&classes)

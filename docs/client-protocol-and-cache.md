@@ -141,7 +141,10 @@ Draynor Village with world NPCs, standard-detail lighting, brightness 1 with
 scenes in game (title scenes are, below), fog over long distances, health bars and overhead names (the example
 servers send none), full screen, the software renderer, sound. The evidence
 and the ranked list of differences are outside the repository (the
-coordinator's scratchpad `refcompare-evidence/`). To repeat: build the
+coordinator's scratchpad `refcompare-evidence/`). Both clients open
+windows, so `Start-RcOrig`, `run-original.ps1` and `Start-RcRust` refuse
+unless `RS09_ALLOW_VISUAL=1` is set (the Rust client runs with `--mute`, the
+original with silent preferences; `Stop-RcAll` closes them). To repeat: build the
 original once (`build-original.ps1 -Copy <root>`), build
 `rs09-client` and the `npc_session` example in release, then dot-source
 `session.ps1`, `image.ps1` and `launch.ps1` with `$Copy` and `$Evidence` set,

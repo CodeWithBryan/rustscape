@@ -82,6 +82,7 @@ pub fn generate(root: &Path, check: bool) -> Result<()> {
         .arg(&classes)
         .args(&sources))?;
     let output = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(root)
         .arg("-cp")
         .arg(&classes)

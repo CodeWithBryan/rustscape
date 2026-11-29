@@ -18,6 +18,13 @@ function Add-RcPid([int]$ProcessId, [string]$What) {
     Add-Content -Path $global:RcPids -Value "$ProcessId $What" -Encoding UTF8
 }
 
+# Visual runs are opt-in (AGENTS.md): both clients open windows on the desktop.
+function Assert-RcVisual([string]$What) {
+    if ($env:RS09_ALLOW_VISUAL -ne '1') {
+        throw "$What opens a client window, so it does not run by default: tests and agents are headless (the test-world kit, live_world, the headless agent). Set RS09_ALLOW_VISUAL=1 to run it when a check needs real rendering or click picking (muted; Stop-RcAll closes it afterwards)."
+    }
+}
+
 # An example server (default npc_session, built with
 #   cargo build --release -p rs09-server --example npc_session)
 # on 127.0.0.1:<Port> (TCP: JS5, world list and login) and <Port>+1 (WebSocket),
@@ -44,6 +51,7 @@ function Start-RcServer([string]$Name, [int]$Port, [string[]]$Extra = @(), [stri
 
 # The original client (see run-original.ps1); returns its process id.
 function Start-RcOrig([int]$Port, [string]$Build, [int]$Mode = 1, [switch]$Fresh, [int]$Brightness = 3, [int]$HdLighting = 1) {
+    Assert-RcVisual 'Start-RcOrig'
     $line = & (Join-Path $Copy 'oracle\refcompare\run-original.ps1') -Copy $Copy -Port $Port -Mode $Mode -Fresh:$Fresh -Build $Build -Brightness $Brightness -HdLighting $HdLighting
     $id = [int]($line -replace 'PID=', '')
     Add-RcPid $id 'original'
@@ -56,6 +64,7 @@ function Start-RcOrig([int]$Port, [string]$Build, [int]$Mode = 1, [switch]$Fresh
 # runs\refcompare\rust-<Name>\dump. -Login logs in as `visual` at once;
 # otherwise it stays on the title screen. Returns @{ Id; Dump; Window }.
 function Start-RcRust([string]$Name, [int]$Port, [int]$Mode = 1, [switch]$Login, [string[]]$Extra = @(), [int]$Brightness = 3, [int]$HdLighting = 1) {
+    Assert-RcVisual 'Start-RcRust'
     $dir = Join-Path $global:RcBase "rust-$Name"
     $dump = Join-Path $dir 'dump'
     New-Item -ItemType Directory -Force $dump | Out-Null
@@ -65,7 +74,7 @@ function Start-RcRust([string]$Name, [int]$Port, [int]$Mode = 1, [switch]$Login,
     [byte[]]$b = @(11, $Brightness, 1, 1, 1, 1, 1, 1, 1, 1, 2, $HdLighting, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, $Mode, 0, 0, 0, 0, 1)
     [System.IO.File]::WriteAllBytes($prefs, $b)
     $a = @('--connect', "127.0.0.1:$Port", '--cache', 'assets/cache', '--world-keys', 'runs/player-session/xteas.json',
-        '--preferences', $prefs, '--pinned-lights') + $Extra
+        '--preferences', $prefs, '--pinned-lights', '--mute') + $Extra
     if ($Login) { $a += @('--username', 'visual') }
     $env:RS09_FRAME_DUMP = $dump
     $env:RS09_CLIENT_PASSWORD = 'testing'

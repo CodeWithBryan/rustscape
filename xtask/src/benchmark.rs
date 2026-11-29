@@ -45,6 +45,7 @@ pub fn run_benchmarks(root: &Path) -> Result<()> {
         .args(source_paths(root)?))?;
     let count = 4_000_000;
     let java = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .arg("-cp")
         .arg(build.join("classes"))
         .arg("OracleBenchmark")

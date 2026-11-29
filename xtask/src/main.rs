@@ -688,6 +688,7 @@ fn oracle(root: &Path, check: bool) -> Result<()> {
         .arg(build.join("classes"))
         .args(&sources))?;
     let output = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(root)
         .arg("-cp")
         .arg(build.join("classes"))

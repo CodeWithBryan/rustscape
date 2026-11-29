@@ -131,6 +131,7 @@ pub fn generate(root: &Path, check: bool) -> Result<()> {
         .args(&sources)
         .arg(generated.join("SceneGraph.java")))?;
     let output = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(root)
         .arg("-cp")
         .arg(&classes)

@@ -3,6 +3,18 @@
 The objective is full replacement of the pinned server and RT4 client, including
 Java and Kotlin, while preserving observable gameplay and improving performance.
 
+- Tests and agents are headless by default: use the test-world kit, `live_world`
+  and the headless agent. Run the visual client only when a check needs real
+  rendering or click picking, with `RS09_ALLOW_VISUAL=1` (`cargo xtask
+  client-smoke` and the `oracle/refcompare` launchers refuse without it), muted,
+  closed afterwards, and say why in the PR or brief. Running `rs09-client` by
+  hand and `tools/play.ps1` are not gated. The xtask JVM oracles pass
+  `-Djava.awt.headless=true`, except display-oracle (`DisplayOracle`,
+  `ScreenOracle`): the original `DisplayMode` needs real `java.awt.Frame`s,
+  which headless mode refuses; they are sized but never shown. The Python
+  harnesses create no window and are unchanged (their generators are hashed
+  into the fixtures' provenance); a new one that touches AWT passes the flag.
+
 - For modern InteractionListeners changes, reproduce interaction-listeners-oracle
   and affected scripts/legacy-interaction/interaction-runtime/player-walk/pulses
   corpora; run interaction_listeners and those native suites plus all three examples.
