@@ -569,6 +569,12 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_chests()?;
     live.install_pick_doors()?;
     live.install_familiars()?;
+    // Ported content (world/content, content::LIVE_DIALOGUES). The class scan
+    // puts DonieDialogue between LeatherCraftDialogue and SkillDialoguePlugin,
+    // but the order is not observable: every dialogue plugin registers a key
+    // of its own (48923, 2238, 3 << 16) and the other installs fill other
+    // registries (listeners, use-with handlers, components).
+    live.install_ported()?;
     // GameWorld.prompt(true)'s last flag: PRIVATE in dev mode, otherwise
     // ACTIVE (super::system); the worker thread starts right after.
     let state = if live.inner.settings.dev_mode {
