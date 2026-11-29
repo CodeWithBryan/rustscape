@@ -442,6 +442,13 @@ pub fn interaction_option(index: i32, name: &str) -> Frame {
 fn ui_error(e: impl std::fmt::Display) -> interfaces::Error {
     interfaces::Error::Binding(e.to_string())
 }
+/// A registered interface listener the plain interface context does not
+/// run (a global handler's runs with the world's context, super::global_ui).
+fn refused_listener(id: i32, which: &str) -> interfaces::Error {
+    interfaces::Error::Binding(format!(
+        "not ported in the live world: {which}({id}) through the plain interface context (a registered listener this context does not run)"
+    ))
+}
 fn ui_error_debug(e: impl std::fmt::Debug) -> interfaces::Error {
     interfaces::Error::Binding(format!("{e:?}"))
 }
@@ -476,8 +483,14 @@ impl interfaces::Context for Inner {
         Ok(())
     }
     fn listener_open(&mut self, component: &interfaces::Handle) -> interfaces::Result<()> {
-        // InterfaceListeners.runOpen: BankInterface's onOpen(762) runs
-        // (super::bank); the global handlers' open listeners stay skipped.
+        // InterfaceListeners.runOpen: BankInterface's onOpen(762)
+        // (super::bank), the shop's onOpen(621) (super::shopping) and
+        // SilverCraftingListener's onOpen(438) run, and
+        // BankDepositBoxInterface's onOpen(11) is recorded for the deposit
+        // box's own open (super::banks); no listener does nothing. Any other
+        // registered listener (the global handlers', which
+        // super::global_ui's world context runs) is refused here, never
+        // skipped.
         let id = component.read().id;
         if let Some(callback) = self.interface_listeners.get_open(id)? {
             if let Some(result) = self.bank_open_listener(&callback, component) {
@@ -509,41 +522,38 @@ impl interfaces::Context for Inner {
                         interfaces::Error::Binding(format!("not ported in the live world: {e}"))
                     });
             }
+            return Err(refused_listener(id, "onOpen"));
         }
-        self.not_ported
-            .skip("InterfaceListeners.runOpen (content interface listeners)");
         Ok(())
     }
     fn listener_close(&mut self, component: &interfaces::Handle) -> interfaces::Result<bool> {
-        // The shop's onClose(620) (super::shopping).
+        // InterfaceListeners.runClose: the shop's onClose(620)
+        // (super::shopping) and LoginInterface's onClose(378); true when no
+        // listener is registered. Any other registered close listener is
+        // refused here (see listener_open).
         let id = component.read().id;
-        if let Some(callback) = self.interface_listeners.get_close(id)?
-            && let Some(result) = self.shop_open_listener(&callback)
-        {
-            return result;
-        }
-        // LoginInterface's onClose(WELCOME_SCREEN_378):
-        // `player.locks.isLocked("login")`. The welcome screen refuses a
-        // Close until its play button locked "login"; the visual client
-        // sends Close before the button, and a close answered true here
-        // left the button without its interface.
-        let welcome = self
-            .interface_listeners
-            .get_close(id)?
-            .is_some_and(|callback| {
+        if let Some(callback) = self.interface_listeners.get_close(id)? {
+            if let Some(result) = self.shop_open_listener(&callback) {
+                return result;
+            }
+            // LoginInterface's onClose(WELCOME_SCREEN_378):
+            // `player.locks.isLocked("login")`. The welcome screen refuses a
+            // Close until its play button locked "login"; the visual client
+            // sends Close before the button, and a close answered true here
+            // left the button without its interface. (The world's context
+            // runs the same body through super::global_ui.)
+            let welcome = {
                 use crate::world::global_handlers::registry::Listener;
                 callback
                     .value::<Listener>()
                     .is_some_and(|listener| matches!(*listener, Listener::WelcomeClose))
-            });
-        if welcome {
-            let p = self.current()?;
-            return social::Host::is_locked(self, &p, "login").map_err(ui_error_debug);
+            };
+            if welcome {
+                let p = self.current()?;
+                return social::Host::is_locked(self, &p, "login").map_err(ui_error_debug);
+            }
+            return Err(refused_listener(id, "onClose"));
         }
-        // InterfaceListeners.runClose answers true when no listener is
-        // registered for the interface; none is (content).
-        self.not_ported
-            .default_answer("InterfaceListeners.runClose (no content listener: true)");
         Ok(true)
     }
     fn dispatch_close(&mut self, c: Option<interfaces::Handle>) -> interfaces::Result<()> {
