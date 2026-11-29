@@ -14,3 +14,4 @@
 # Vendored sources are checked byte for byte against their provenance
 # (tools/check_macroquad_vendor.py): no line-ending conversion.
 vendor/macroquad/** -text
+*.cmd text eol=crlf

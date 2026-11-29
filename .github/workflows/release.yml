@@ -1,42 +1,117 @@
-name: Release server build
+name: Release builds
 
-# Publishing a GitHub release builds the Linux server from the release's tag
-# and attaches it to the release. A hosted world polls for the newest release
-# and installs this asset itself (deploy/rs09-update), so this workflow holds
-# no credentials for any server.
+# Builds and publishes the Linux server and the Windows client as separate
+# releases (server-YYYY.MM.DD-SHA, client-YYYY.MM.DD-SHA).
+#
+# Three ways in:
+# - Run this workflow by hand (Actions > Release builds > Run workflow),
+#   choosing server, client or both. A component is published only when
+#   what its binary is built from changed since its last release, unless
+#   "force" is ticked. This is the normal way to release.
+# - Publish a GitHub release by hand: the server (or, for a client-* tag,
+#   the client) is built from that tag and attached to it, as before.
+# - Automatically after "Rust and JVM compatibility" passes on a push to
+#   main (never after a failed run, never for pull requests), on the commit
+#   that run tested, with the same "only what changed" rule. This is OFF
+#   unless the repository variable AUTO_RELEASE is "true" (Settings >
+#   Secrets and variables > Actions > Variables; deleting the variable or
+#   setting it to anything else turns it off again). See
+#   docs/releases.md.
+#
+# tools/release_fingerprint.py lists a binary's inputs: the files of every
+# workspace crate it is built from (cargo metadata), its resolved dependency
+# tree (cargo tree), the toolchain and this recipe. A component counts as
+# changed when that list differs from the fingerprint.txt stored on its last
+# release, so several merges roll into one release and a failed publish is
+# retried by the next run. Otherwise the job logs "skipped: inputs
+# unchanged".
+#
+# A hosted world installs the newest server release itself
+# (deploy/rs09-update, which ignores client releases), so this workflow holds
+# no credentials for any server. Server releases are marked "latest"; client
+# releases never are.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing release tag to build and attach the server to
-        required: true
+      component:
+        description: Which component to release
+        type: choice
+        options: [both, server, client]
+        default: both
+      force:
+        description: Publish even if the inputs are unchanged
+        type: boolean
+        default: false
+      ref:
+        description: Branch, tag or commit to build (default main)
+        required: false
+        default: main
+  release:
+    types: [published]
+  workflow_run:
+    workflows: ['Rust and JVM compatibility']
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write
 
 env:
   CARGO_INCREMENTAL: '0'
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  RUST_TOOLCHAIN: '1.97.0'
+  # The commit the green CI run tested, the hand-made release's tag, or the
+  # dispatch's ref.
+  RELEASE_REF: ${{ github.event.workflow_run.head_sha || github.event.release.tag_name || inputs.ref || github.sha }}
 
+# The token is handed only to the steps that call gh (Decide, Publish,
+# Remove); checkout keeps no credentials, so the build steps (cargo, build
+# scripts, Python) see no token.
 jobs:
-  linux-server:
-    name: Linux server asset
+  server:
+    name: Linux server release
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.component != 'client') ||
+      (github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'client-')) ||
+      (github.event_name == 'workflow_run' && vars.AUTO_RELEASE == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     # The binary links this runner's glibc (2.39): the host must be Ubuntu
     # 24.04, Debian 13 or newer.
     runs-on: ubuntu-24.04
+    # One server release at a time; a newer run waits for this one.
+    concurrency:
+      group: release-server
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.RELEASE_REF }}
+          fetch-depth: 0
+          persist-credentials: false
       - name: Install pinned Rust toolchain
         run: |
-          rustup toolchain install 1.97.0 --profile minimal
-          rustup default 1.97.0
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Test the release scripts
+        run: python3 tools/test_release.py
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && 'true' || '' }}
+          EXISTING_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+        run: |
+          python3 tools/release_fingerprint.py decide server \
+            --toolchain "$RUST_TOOLCHAIN" --repo "$GITHUB_REPOSITORY" --out release \
+            ${FORCE:+--force} ${EXISTING_TAG:+--existing "$EXISTING_TAG"}
       - name: Build the server
+        if: steps.decide.outputs.release == 'true'
         run: cargo build --release --locked -p rs09-server
       - name: Package
+        if: steps.decide.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.decide.outputs.tag }}
         run: |
           mkdir -p package/deploy
           cp target/release/rs09-server package/
@@ -44,7 +119,127 @@ jobs:
           echo "$TAG" > package/RELEASE
           tar -C package -czf rs09-server-linux-x86_64.tar.gz .
           sha256sum rs09-server-linux-x86_64.tar.gz > rs09-server-linux-x86_64.tar.gz.sha256
-      - name: Attach to the release
+      - name: Publish
+        if: steps.decide.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" rs09-server-linux-x86_64.tar.gz rs09-server-linux-x86_64.tar.gz.sha256 --clobber
+          TAG: ${{ steps.decide.outputs.tag }}
+          SHA: ${{ steps.decide.outputs.sha }}
+          EXISTING: ${{ steps.decide.outputs.existing }}
+        run: |
+          assets="rs09-server-linux-x86_64.tar.gz rs09-server-linux-x86_64.tar.gz.sha256 release/fingerprint.txt"
+          if [ "$EXISTING" = true ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber $assets
+            exit 0
+          fi
+          # A draft first: the updater never sees a release without its asset.
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
+            --title "Server ${TAG#server-}" --notes-file release/notes.md $assets
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Remove an unpublished draft
+        if: failure() && steps.decide.outputs.existing == 'false' && steps.decide.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: |
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+
+  client:
+    name: Windows client release
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.component != 'server') ||
+      (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'client-')) ||
+      (github.event_name == 'workflow_run' && vars.AUTO_RELEASE == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: windows-2022
+    concurrency:
+      group: release-client
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_REF }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Test the release scripts
+        run: python tools/test_release.py
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && 'true' || '' }}
+          EXISTING_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+        run: |
+          python tools/release_fingerprint.py decide client \
+            --toolchain "$RUST_TOOLCHAIN" --repo "$GITHUB_REPOSITORY" --out release \
+            ${FORCE:+--force} ${EXISTING_TAG:+--existing "$EXISTING_TAG"}
+      - name: Build the client
+        if: steps.decide.outputs.release == 'true'
+        run: cargo build --release --locked -p rs09-client
+      - name: Package
+        if: steps.decide.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.decide.outputs.tag }}
+        shell: pwsh
+        run: |
+          # The game cache is not packaged: the client downloads it from the
+          # server on its first run (deploy/client/README.txt).
+          $package = New-Item -ItemType Directory -Force rs09-client
+          Copy-Item target/release/rs09-client.exe, deploy/client/Play.cmd, deploy/client/play.ps1, deploy/client/README.txt, LICENSE, THIRD_PARTY_NOTICES.md $package
+          Set-Content -NoNewline -Path (Join-Path $package RELEASE) -Value "$env:TAG`n"
+          Compress-Archive -Path rs09-client -DestinationPath rs09-client-windows-x86_64.zip
+          $hash = (Get-FileHash -Algorithm SHA256 rs09-client-windows-x86_64.zip).Hash.ToLower()
+          Set-Content -NoNewline -Path rs09-client-windows-x86_64.zip.sha256 -Value "$hash  rs09-client-windows-x86_64.zip`n"
+      - name: Publish
+        if: steps.decide.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.decide.outputs.tag }}
+          SHA: ${{ steps.decide.outputs.sha }}
+          EXISTING: ${{ steps.decide.outputs.existing }}
+        run: |
+          assets="rs09-client-windows-x86_64.zip rs09-client-windows-x86_64.zip.sha256 release/fingerprint.txt"
+          if [ "$EXISTING" = true ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber $assets
+          else
+            cat deploy/client/release-notes.md release/notes.md > release/body.md
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
+              --title "Windows client ${TAG#client-}" --notes-file release/body.md $assets
+            # Published and kept off "latest" in one call: a release published
+            # without --latest=false becomes latest, and a later
+            # --latest=false does not take that back.
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          fi
+          # "Latest" stays the server's (the hosted world's updater of before
+          # the split asks GitHub for the latest release). If a client
+          # release holds it (one published by hand with "Set as latest"),
+          # give it back to the newest server release.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          case "$latest" in
+            client-*)
+              server=$(python tools/release_fingerprint.py latest-tag server --repo "$GITHUB_REPOSITORY")
+              if [ -n "$server" ]; then
+                gh release edit "$server" --repo "$GITHUB_REPOSITORY" --latest
+              fi
+              ;;
+          esac
+      - name: Remove an unpublished draft
+        if: failure() && steps.decide.outputs.existing == 'false' && steps.decide.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: |
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+          fi
