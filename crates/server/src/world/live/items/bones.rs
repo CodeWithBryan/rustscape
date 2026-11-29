@@ -6,8 +6,9 @@
 //! Joined: the SKILLING clock, `stopWalk`, `lock`, the message, animation
 //! and sound, `queueScript`, `replaceSlot` with an empty item,
 //! `BarbarianTraining`'s pyre bonus attribute, `rewardXP` and
-//! `stopExecuting`. `BoneBuryEvent` is skipped by name (entity event hooks
-//! are not ported), so the jobs' bone burying counter never moves.
+//! `stopExecuting`. `BoneBuryEvent` is dispatched (super::super::events) but
+//! no hook here listens for it, so the jobs' bone burying counter (content,
+//! not ported) never moves.
 use super::{
     super::{
         host::Live,
@@ -134,12 +135,12 @@ impl Host for Burial<'_> {
         self.live.inner.drain(&self.p);
         added.map_err(fail)
     }
-    fn dispatch_bone_bury(&mut self, _: i32) -> Result<()> {
+    fn dispatch_bone_bury(&mut self, id: i32) -> Result<()> {
+        // player.dispatch(BoneBuryEvent(boneId)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("BoneBuryEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p, super::super::events::LiveEvent::BoneBury { bone: id })
+            .map_err(fail)
     }
     fn stop_executing(&mut self) -> Result<bool> {
         self.live

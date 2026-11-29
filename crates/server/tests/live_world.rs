@@ -424,6 +424,17 @@ impl Client {
         }
     }
 
+    /// [`Client::pump`] inside a long wait: a PING (93) first when five
+    /// seconds passed since `ping`, as the client sends one, so the server's
+    /// 20-second ping timeout does not close the session mid-wait.
+    async fn pump_pinging(&mut self, ping: &mut Instant, duration: Duration) {
+        if ping.elapsed() > Duration::from_secs(5) {
+            self.send(frame(93, &[])).await;
+            *ping = Instant::now();
+        }
+        self.pump(duration).await;
+    }
+
     async fn send(&mut self, frame: Frame) {
         let mut wire = vec![];
         frame
@@ -555,6 +566,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         cache: cache.clone(),
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        event_probe: vec!["probeone".into(), "probebank".into(), "probedark".into()],
     })
     .expect("the live world boots");
     eprintln!(
@@ -679,6 +691,7 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
         cache: cache.clone(),
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        event_probe: Vec::new(),
     })
     .expect("the live world boots");
     let limits = rs09_cache::Limits::default();
@@ -1145,6 +1158,8 @@ async fn drive(
                 "reconnect" => reconnect_scenario(address, saves).await,
                 "familiar" => familiar_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
+                "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
+                "events" => events_scenario(address, saves).await,
                 "multiway" => multiway_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
@@ -1183,6 +1198,8 @@ async fn drive(
     // Hitpoints restoration (SkillRestore, installed by addAutoTimers) runs
     // beside the other scenarios: it needs about a hundred ticks.
     let healer = tokio::spawn(heal_scenario(address, saves.to_path_buf()));
+    // Entity event dispatch reaching an engine hook: about a minute too.
+    let hook = tokio::spawn(prayer_hook_scenario(address, saves.to_path_buf()));
     items_scenario(address, saves).await;
     wilderness_scenario(address, saves).await;
     scenery_scenario(address, saves).await;
@@ -1212,8 +1229,10 @@ async fn drive(
     reconnect_scenario(address, saves).await;
     familiar_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
+    events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
+    hook.await.expect("the prayer hook scenario");
 }
 
 /// A player's death: a saved character with one hitpoint, the tutorial
@@ -1547,12 +1566,14 @@ async fn special_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         eprintln!("specone at {here:?} attacks chicken {index} at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !varps(&one)
                 .iter()
                 .any(|(n, id, v)| *n >= from && *id == 300 && *v == 750)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if varps(&one)
             .iter()
@@ -1624,12 +1645,14 @@ async fn ranged_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         eprintln!("rangeone at {here:?} shoots at chicken {index} at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -1742,12 +1765,14 @@ async fn magic_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         ))
         .await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -1900,8 +1925,10 @@ async fn cast_until_projectile(
                 .any(|(_, p)| p.spot == spot && p.target == index as i32 + 1)
         };
         let end = Instant::now() + Duration::from_secs(12);
+        let mut ping = Instant::now();
         while Instant::now() < end && !flown(one) {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if flown(one) {
             return index;
@@ -2274,12 +2301,14 @@ async fn combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         eprintln!("fightone at {here:?} attacks chicken {index} ({id}) at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -2360,12 +2389,14 @@ async fn attack_nearest(one: &mut Client, ids: &[i32], what: &str) -> usize {
         eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -7586,6 +7617,330 @@ async fn heal_scenario(address: std::net::SocketAddr, saves: PathBuf) {
     one.writer.close(1000, "logout").await.unwrap();
 }
 
+/// Entity event dispatch (world/live/events.rs) reaching a hook the engine
+/// registered: SkillRestore hooks PrayerActivatedEvent on every entity it
+/// is registered for (`onRegister`), and its hook sets the hitpoints'
+/// restore interval to 50 ticks with the counter at 0 when Rapid Heal is
+/// switched on. A saved character with 4 of its 10 hitpoints and prayer 99
+/// switches on Rapid Heal (prayer tab 271, button 23: varp 90 = 1) right
+/// after login; the Prayer's dispatch reaches the hook, so the next
+/// hitpoint comes about 50 ticks later. Without the dispatch it comes 100
+/// ticks after login (SkillRestore's own counter).
+async fn prayer_hook_scenario(address: std::net::SocketAddr, saves: PathBuf) {
+    let players = saves.join("players");
+    let at = [3223, 3219, 0];
+    write_save_with(&players, "traceone", "hookone", at, &[], |save| {
+        save["skills"][3]["lifepoints"] = Value::String("4".into());
+        save["skills"][5]["static"] = Value::String("99".into());
+        save["skills"][5]["dynamic"] = Value::String("99".into());
+        save["skills"][5]["experience"] = Value::String("13034431.0".into());
+    });
+    let logged = Instant::now();
+    let (code, one) = Client::login(address, "hookone").await;
+    assert_eq!(code, 2, "hookone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "hookone's hitpoints", |c| {
+        c.skills.get(&3).map(|s| s.0) == Some(4)
+    })
+    .await;
+    let mut payload = ((271i32 << 16) | 23).to_be_bytes().to_vec();
+    payload.extend((-1i16).to_be_bytes());
+    let rapid_heal = {
+        let mut wire = vec![];
+        updates::varp(90, 1)
+            .write(Direction::ServerToClient, None, &mut wire)
+            .unwrap();
+        wire
+    };
+    let from = one.frames.len();
+    one.send(Frame {
+        opcode: 155,
+        payload,
+    })
+    .await;
+    one.until(Duration::from_secs(10), "Rapid Heal's varp", |c| {
+        c.frames[from..].iter().any(|f| {
+            let mut wire = vec![];
+            f.write(Direction::ServerToClient, None, &mut wire).unwrap();
+            wire == rapid_heal
+        })
+    })
+    .await;
+    let switched = Instant::now();
+    let after_login = logged.elapsed();
+    assert!(
+        after_login < Duration::from_secs(15),
+        "Rapid Heal switched on soon after login, not after {after_login:?}"
+    );
+    one.until_pinging(
+        Duration::from_secs(45),
+        "a hitpoint 50 ticks after Rapid Heal",
+        |c| c.skills.get(&3).map(|s| s.0) == Some(5),
+    )
+    .await;
+    let took = switched.elapsed();
+    eprintln!(
+        "hookone: Rapid Heal on {:.1} s after login; hitpoints 4 -> 5 after {:.1} s          (SkillRestore's PrayerActivatedEvent hook: 50 ticks, not 100 after login)",
+        after_login.as_secs_f64(),
+        took.as_secs_f64()
+    );
+    assert!(
+        took > Duration::from_secs(25) && took < Duration::from_secs(40),
+        "the hitpoint about 50 ticks after Rapid Heal, not {took:?}"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+}
+
+/// Where each entity event dispatch site runs (world/live/events.rs), seen
+/// through the test probe (`boot::Options::event_probe`): the probed
+/// players get a hook on every class but Tick that tells them each event as
+/// a game message at the dispatch, so its frame index orders it against the
+/// handler's own frames.
+///
+/// - ButtonClickEvent: PacketProcessor dispatches before InterfaceListeners
+///   run, so the event comes before Thick Skin's varp.
+/// - Wield (EquipHandler): InteractionListeners.run's InteractionEvent
+///   "wield" (the item option) and "equip" (InteractionListeners.run),
+///   then the equipment, then ItemEquipEvent with the item's inventory slot
+///   (`item.slot`, as the original passes it).
+/// - Remove (EquipHandler.unequip): ItemUnequipEvent.
+/// - Use-with (InteractionListeners.run): UseWithEvent before the handler,
+///   so it comes before firemaking's first message.
+/// - The banker's Bank option: InteractionEvent "bank"; the bank's
+///   InterfaceOpenEvent (InterfaceManager.open) after the component is
+///   sent; InterfaceCloseEvent on Close.
+/// - In a DarkZone (Lumbridge swamp caves, a lit candle carried) DarkZone
+///   has hooked UseWithEvent too: its tinderbox task is skipped by name, and
+///   the use-with it observes still runs.
+async fn events_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let probes = |c: &Client, from: usize| -> Vec<String> {
+        c.messages[from..]
+            .iter()
+            .filter(|(_, m)| m.starts_with("[event] "))
+            .map(|(_, m)| m.clone())
+            .collect()
+    };
+    let index_of = |c: &Client, from: usize, what: &str| -> Option<usize> {
+        c.messages[from..]
+            .iter()
+            .find(|(_, m)| m == what)
+            .map(|(n, _)| *n)
+    };
+
+    // probeone: a button, wield and remove, a tinderbox on logs.
+    let start = [3226, 3146, 0];
+    write_save(
+        &players,
+        "traceone",
+        "probeone",
+        start,
+        &[(0, 1205, 1), (1, 590, 1), (2, 1511, 1)],
+    );
+    let (code, one) = Client::login(address, "probeone").await;
+    assert_eq!(code, 2, "probeone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "probeone's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let login_probes = probes(&one, 0);
+
+    // ButtonClickEvent before the listener's varp.
+    let from = one.messages.len();
+    let frames_from = one.frames.len();
+    let mut payload = ((271i32 << 16) | 5).to_be_bytes().to_vec();
+    payload.extend((-1i16).to_be_bytes());
+    one.send(Frame {
+        opcode: 155,
+        payload,
+    })
+    .await;
+    let thick_skin = {
+        let mut wire = vec![];
+        updates::varp(83, 1)
+            .write(Direction::ServerToClient, None, &mut wire)
+            .unwrap();
+        wire
+    };
+    let is_thick_skin = |f: &Frame| {
+        let mut wire = vec![];
+        f.write(Direction::ServerToClient, None, &mut wire).unwrap();
+        wire == thick_skin
+    };
+    one.until(Duration::from_secs(10), "Thick Skin's varp", |c| {
+        c.frames[frames_from..].iter().any(is_thick_skin)
+    })
+    .await;
+    let varp_at = (frames_from..one.frames.len())
+        .find(|&n| is_thick_skin(&one.frames[n]))
+        .unwrap();
+    let click = index_of(&one, from, "[event] ButtonClickEvent 271 5")
+        .expect("the ButtonClickEvent reached the probe");
+    assert!(
+        click < varp_at,
+        "ButtonClickEvent before the listener's varp"
+    );
+
+    // Wield: InteractionEvent "equip", the equipment, ItemEquipEvent.
+    let from = one.messages.len();
+    one.send(item_option2(1205, 0)).await;
+    one.until(Duration::from_secs(10), "the dagger wielded", |c| {
+        index_of(c, from, "[event] ItemEquipEvent 1205 0").is_some()
+    })
+    .await;
+    let equip =
+        index_of(&one, from, "[event] InteractionEvent equip").expect("the equip InteractionEvent");
+    let equipped = index_of(&one, from, "[event] ItemEquipEvent 1205 0").unwrap();
+    assert!(
+        equip < equipped,
+        "InteractionEvent equip before ItemEquipEvent"
+    );
+    assert!(
+        one.slot_of(93, 1205).is_none(),
+        "the dagger left the inventory"
+    );
+
+    // Remove (the equipment tab's weapon slot): ItemUnequipEvent.
+    let from = one.messages.len();
+    // IF_ACTION 81 (Remove) on the worn items 387:28, slot 3.
+    one.send(frame(81, &[&sa16(3), &be16(1205), &be16(28), &be16(387)]))
+        .await;
+    one.until(Duration::from_secs(10), "the dagger removed", |c| {
+        index_of(c, from, "[event] ItemUnequipEvent 1205 3").is_some()
+    })
+    .await;
+
+    // A tinderbox on logs: UseWithEvent before firemaking's first message.
+    let from = one.messages.len();
+    let slot = one.slot_of(93, 590).expect("the tinderbox");
+    let logs = one.slot_of(93, 1511).expect("the logs");
+    one.send(use_item_on_item(590, slot, 1511, logs)).await;
+    one.until_pinging(Duration::from_secs(20), "firemaking's first message", |c| {
+        index_of(c, from, "You attempt to light the logs..").is_some()
+    })
+    .await;
+    let used = index_of(&one, from, "[event] UseWithEvent 590 1511")
+        .expect("the UseWithEvent reached the probe");
+    let attempt = index_of(&one, from, "You attempt to light the logs..").unwrap();
+    assert!(used <= attempt, "UseWithEvent before the use-with handler");
+    eprintln!(
+        "probeone: login told {login_probes:?}; ButtonClickEvent at frame {click} before \
+         the varp at {varp_at}; equip {equip} < ItemEquipEvent {equipped}; UseWithEvent \
+         {used} <= firemaking {attempt}"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // probebank: the banker's Bank option, the bank's open and close.
+    let at = [3092, 3243, 0];
+    write_save(&players, "traceone", "probebank", at, &[]);
+    let (code, bank) = Client::login(address, "probebank").await;
+    assert_eq!(code, 2, "probebank's login");
+    let mut bank = bank.unwrap();
+    bank.until(Duration::from_secs(10), "probebank's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let banker = |c: &Client| {
+        let base = c.base?;
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| {
+                n.type_id == 494 && [base[0] + n.tile[0], base[1] + n.tile[1]] == [3090, 3243]
+            })
+            .map(|(i, _)| *i as i32)
+    };
+    bank.until(Duration::from_secs(15), "the banker", |c| {
+        banker(c).is_some()
+    })
+    .await;
+    let index = banker(&bank).unwrap();
+    let from = bank.messages.len();
+    let opened = bank.opened.len();
+    bank.send(npc_option3(index)).await;
+    bank.until(Duration::from_secs(15), "the bank opened", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 762)
+    })
+    .await;
+    bank.until(
+        Duration::from_secs(5),
+        "the bank's InterfaceOpenEvent",
+        |c| index_of(c, from, "[event] InterfaceOpenEvent 762").is_some(),
+    )
+    .await;
+    let interacted = index_of(&bank, from, "[event] InteractionEvent bank")
+        .expect("the Bank option's InteractionEvent");
+    let open_event = index_of(&bank, from, "[event] InterfaceOpenEvent 762").unwrap();
+    let open_frame = bank.opened[opened..]
+        .iter()
+        .find(|(_, id)| *id == 762)
+        .map(|(n, _)| *n)
+        .unwrap();
+    assert!(
+        interacted < open_event,
+        "InteractionEvent before the bank opens"
+    );
+    assert!(
+        open_frame < open_event,
+        "InterfaceManager.open sends the component before its InterfaceOpenEvent"
+    );
+    let from = bank.messages.len();
+    bank.send(close_interface()).await;
+    bank.until(
+        Duration::from_secs(10),
+        "the bank's InterfaceCloseEvent",
+        |c| index_of(c, from, "[event] InterfaceCloseEvent 762").is_some(),
+    )
+    .await;
+    eprintln!(
+        "probebank: InteractionEvent bank {interacted} < InterfaceOpenEvent {open_event} \
+         (the bank sent at {open_frame}); InterfaceCloseEvent on Close"
+    );
+    bank.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // probedark: a tinderbox on logs in a DarkZone with a lit candle.
+    let cave = [3168, 9572, 0];
+    write_save(
+        &players,
+        "traceone",
+        "probedark",
+        cave,
+        &[(0, 590, 1), (1, 1511, 1), (2, 33, 1)],
+    );
+    let (code, dark) = Client::login(address, "probedark").await;
+    assert_eq!(code, 2, "probedark's login");
+    let mut dark = dark.unwrap();
+    dark.until(Duration::from_secs(10), "probedark's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = dark.messages.len();
+    let answer =
+        |m: &str| m == "You attempt to light the logs.." || m == "You can't light a fire here.";
+    dark.send(use_item_on_item(590, 0, 1511, 1)).await;
+    dark.until_pinging(Duration::from_secs(20), "firemaking's answer", |c| {
+        c.messages[from..].iter().any(|(_, m)| answer(m))
+    })
+    .await;
+    let used = index_of(&dark, from, "[event] UseWithEvent 590 1511")
+        .expect("the UseWithEvent in the cave");
+    let (answered, text) = dark.messages[from..]
+        .iter()
+        .find(|(_, m)| answer(m))
+        .unwrap()
+        .clone();
+    assert!(
+        used <= answered,
+        "UseWithEvent before the handler in the cave"
+    );
+    eprintln!("probedark: in the DarkZone the use-with still ran after the dispatch ({text:?})");
+    dark.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// The same scenario against an `rs09-server --world` started outside the
 /// test: `RS09_LIVE_ADDRESS=127.0.0.1:PORT RS09_LIVE_SAVES=DIR cargo test
 /// -p rs09-server --test live_world -- --ignored`. The world must be fresh
@@ -8850,8 +9205,8 @@ async fn follow_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         c.position() == target
     })
     .await;
-    let mut ping = Instant::now();
     let end = Instant::now() + Duration::from_secs(20);
+    let mut ping = Instant::now();
     loop {
         let here = one.position();
         if (here[0] - target[0]).abs() <= 1 && (here[1] - target[1]).abs() <= 1 {

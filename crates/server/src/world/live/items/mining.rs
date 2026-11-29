@@ -19,8 +19,9 @@
 //!
 //! The familiar's boost is the player's familiar manager's
 //! (super::super::familiars). Not ported, and answered by name
-//! (docs/live-world.md): SkillcapePerks (inactive) and the
-//! ResourceProducedEvent (skipped). The legacy MiningSkillPulse has no
+//! (docs/live-world.md): SkillcapePerks (inactive). The
+//! ResourceProducedEvent is dispatched through woodcutting.rs's
+//! `PlayerDispatch` (super::super::events). The legacy MiningSkillPulse has no
 //! caller in the pinned source's rock options and is not installed.
 use super::{
     super::{host::Live, scripts::Interaction},

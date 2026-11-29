@@ -101,8 +101,8 @@ vambraces. The binding has no JVM corpus.
   is parsed as a decimal `i32` and refused as a NumberFormatException
   otherwise (Java's `parseInt` also accepts non-ASCII digits; that is not
   reproduced).
-- The ResourceProducedEvent is skipped by name: entity event hooks are not
-  ported.
+- The ResourceProducedEvent is dispatched (docs/entity-events.md); no hook
+  registered in the live world listens for it.
 - The Varrock diary task is the persisted diary's.
 
 The live world's `gather` scenario covers it with two characters.

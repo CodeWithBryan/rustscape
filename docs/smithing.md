@@ -90,6 +90,6 @@ attributes are kept per player beside the attribute map (they hold enum
 constants) and dropped at logout. Quests and quest requirements answer
 false by name, so Doric's anvil 2782 always refuses and dart tips and claws
 are never smithed; the skillcape perk answers false by name;
-`ResourceProducedEvent` is a named skip; the two dialogue plugins are
+`ResourceProducedEvent` is dispatched (docs/entity-events.md); the two dialogue plugins are
 refused by name. The plugin and the interface are registered at boot when
 the class scan names them.

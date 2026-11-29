@@ -137,6 +137,7 @@ impl ScriptHost<'_> {
             npcs,
             generators,
             combat,
+            entity_hooks,
             ..
         } = inner;
         WalkHost {
@@ -150,6 +151,7 @@ impl ScriptHost<'_> {
             random: generators,
             npc_views: Some(npc_views),
             combat,
+            entity_hooks,
         }
     }
 }

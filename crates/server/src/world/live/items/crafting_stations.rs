@@ -13,8 +13,8 @@
 //! item definitions' names, messages, the experience, the Seers' Village
 //! diary, the location, the bowstring counter in the player's attributes,
 //! the animator, the synth sound, the interface manager and the item
-//! models of 438. Not joined: the ResourceProducedEvent (entity event
-//! hooks are not ported; skipped by name). The furnace attribute
+//! models of 438, and the ResourceProducedEvent's dispatch
+//! (super::super::events). The furnace attribute
 //! ("crafting:silver:furnace_id") is kept in this world's state by player
 //! and not in the player's attribute store; only the event reads it.
 use super::{
@@ -321,12 +321,15 @@ impl Host for Crafter<'_> {
         let p = self.p.clone();
         self.live.run_silver_pulse(&p, pulse).map_err(fail)
     }
-    fn resource_produced(&mut self, _id: i32, _amount: i32, _furnace: &Option<Node>) -> Result<()> {
+    fn resource_produced(&mut self, id: i32, amount: i32, _furnace: &Option<Node>) -> Result<()> {
+        // player.dispatch(ResourceProducedEvent(id, amount, source)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("ResourceProducedEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &p,
+                super::super::events::LiveEvent::ResourceProduced { item: id, amount },
+            )
+            .map_err(fail)
     }
 }
 

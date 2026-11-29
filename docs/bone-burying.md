@@ -46,5 +46,6 @@ reading the pinned sources.
 
 `world/live/items/bones.rs` registers the listener at boot when
 `BoneBuryListener` is in the scan and runs the queued script on the
-player's ScriptProcessor. `BoneBuryEvent` is skipped by name (entity event
-hooks are not ported), so `JobManager`'s bone burying jobs see nothing.
+player's ScriptProcessor. `BoneBuryEvent` is dispatched (docs/entity-events.md);
+`JobManager`'s hook is content and not registered, so its bone burying jobs
+see nothing.

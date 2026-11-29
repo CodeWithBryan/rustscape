@@ -221,12 +221,15 @@ impl use_with::Context for Ctx<'_> {
             }
         }
     }
-    fn dispatch_use(&mut self, _: &Node, _: i32, _: i32) -> Result<()> {
+    fn dispatch_use(&mut self, player: &Node, used: i32, with: i32) -> Result<()> {
+        // event.getPlayer().dispatch(UseWithEvent(used, with)).
+        let p = self.player_of(player)?;
         self.0
-            .inner
-            .not_ported
-            .skip("UseWithEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &p.0,
+                super::super::events::LiveEvent::UseWith { used, with },
+            )
+            .map_err(err)
     }
     fn use_handle(&mut self, handler: &UseHandler, event: &Event<Node>) -> Result<bool> {
         let id = handler.read().handler;

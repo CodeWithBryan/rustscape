@@ -90,11 +90,11 @@ impl Host for Praying<'_> {
         set.map_err(fail)
     }
     fn dispatch_recharge(&mut self) -> Result<()> {
+        // player.dispatch(PrayerPointsRechargeEvent(node)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("PrayerPointsRechargeEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p, super::super::events::LiveEvent::PrayerPointsRecharge)
+            .map_err(fail)
     }
     fn queue_trap(&mut self, delay: i32) -> Result<()> {
         let function = Function::new(FunctionKind::Void, altar::QUEUED_LAMBDA, Queued::AltarTrap);

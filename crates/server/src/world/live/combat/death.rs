@@ -694,11 +694,10 @@ impl npc_death::Host for Live {
         actor.queue.state.write().entity.teleport_location = location.cloned();
         Ok(())
     }
-    fn dispatch_self_death(&mut self, _: &NodeHandle, _: &NodeHandle) -> Result<()> {
-        self.inner
-            .not_ported
-            .skip("SelfDeathEvent dispatch (entity event hooks not ported)");
-        Ok(())
+    fn dispatch_self_death(&mut self, entity: &NodeHandle, _: &NodeHandle) -> Result<()> {
+        // e.dispatch(SelfDeathEvent(killer)).
+        self.entity_event(entity, crate::world::live::events::LiveEvent::SelfDeath)
+            .map_err(binding)
     }
     fn player_commence_death(&mut self, player: &NodeHandle, killer: &NodeHandle) -> Result<()> {
         super::player_death::commence(self, player, killer)
@@ -800,11 +799,13 @@ impl npc_death::Host for Live {
             .skip("PlayerStatsCounter.incrementKills (statistics database not ported)");
         Ok(())
     }
-    fn dispatch_npc_kill(&mut self, _: &NodeHandle, _: &NodeHandle) -> Result<()> {
-        self.inner
-            .not_ported
-            .skip("NPCKillEvent dispatch (entity event hooks not ported)");
-        Ok(())
+    fn dispatch_npc_kill(&mut self, killer: &NodeHandle, npc: &NodeHandle) -> Result<()> {
+        // killer.dispatch(NPCKillEvent(this)).
+        self.entity_event(
+            killer,
+            crate::world::live::events::LiveEvent::NpcKill { npc: npc.node },
+        )
+        .map_err(binding)
     }
 }
 
