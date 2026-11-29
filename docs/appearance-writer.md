@@ -39,7 +39,7 @@ field names. An editing helper also changed Unicode source literals through the
 Windows default encoding. Exact prior inputs were restored using ASCII escapes,
 the verified prefix stayed unchanged, and intended names are additional cases.
 
-Run `cargo test -p rs09-server --test appearance_writer --test player_appearance`
+Run `cargo test -p rs09-server --test all -- suite::appearance_writer:: suite::player_appearance::`
 and `cargo xtask appearance-writer-oracle --check` with Python and JDK 11, plus the
 affected appearance/mask/render/Animator and example gates in AGENTS.md. Source
 and observation pins are checked independently. The native recorder shares the

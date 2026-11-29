@@ -135,6 +135,6 @@ plugin/file cycles are not collected. No live session, performance or
 capacity claim is made.
 
 ```powershell
-cargo test -p rs09-server --test dialogue --test plain_dialogue --test input_prompt --test interfaces
+cargo test -p rs09-server --test all -- suite::dialogue:: suite::plain_dialogue:: suite::input_prompt:: suite::interfaces::
 cargo xtask dialogue-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
 ```

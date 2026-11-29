@@ -44,7 +44,7 @@ foreign captures surviving a reentrant live-queue reset, and scene identity
 across coordinate replacement/foreign-world rejection/old-chunk release.
 
 ```powershell
-cargo test -p rs09-server --test chunk_sync
+cargo test -p rs09-server --test all suite::chunk_sync::
 cargo xtask chunk-sync-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

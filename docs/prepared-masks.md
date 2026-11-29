@@ -36,7 +36,7 @@ core scenarios still cover reentrant registries, writers, impacts and failures.
 Native tests add captured-body identity, canonical target retention/release,
 new-viewer synchronization, stale-index rejection and actual tick/retirement.
 
-Run `cargo test -p rs09-server --test prepared_masks --test update_masks` plus
+Run `cargo test -p rs09-server --test all -- suite::prepared_masks:: suite::update_masks::` plus
 all three example targets, and `cargo xtask prepared-masks-oracle --check` with
 the oracle Python/JDK11 selections. AGENTS.md lists related checks.
 

@@ -59,6 +59,6 @@ and native lifetime/runtime regressions; see docs/component-objects.md. Full liv
 PIN opening/entry and bank service composition are still pending.
 
 ```powershell
-cargo test -p rs09-server --test bank_pin --test owned_player
+cargo test -p rs09-server --test all -- suite::bank_pin:: suite::owned_player::
 cargo xtask bank-pin-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
 ```

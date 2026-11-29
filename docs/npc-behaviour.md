@@ -122,7 +122,7 @@ the clipping flag, and the two generators (`RandomFunction.RANDOM.nextInt`,
 ## Evidence
 
 ```powershell
-cargo test -p rs09-server --test npc_behaviour
+cargo test -p rs09-server --test all suite::npc_behaviour::
 cargo xtask npc-behaviour-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

@@ -56,8 +56,8 @@ Ordinary tests use portable committed expectations and require no JVM, compiler
 or game assets:
 
 ```powershell
-cargo test -p xtask --test login
-cargo test -p rs09-server --test login
+cargo test -p xtask --test all suite::login::
+cargo test -p rs09-server --test all suite::login::
 ```
 
 To reproduce the original methods, install Python 3.10+ and JDK 11:

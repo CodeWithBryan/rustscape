@@ -32,7 +32,7 @@ different sizes, obstacles, unreachable targets, truncation, mutated locations,
 supplier failures, overflow boundaries and seeded layouts.
 
 ```powershell
-cargo test -p rs09-server --test pathfinding --test scene
+cargo test -p rs09-server --test all -- suite::pathfinding:: suite::scene::
 cargo xtask pathfinding-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 python tools/port_reach.py --check
 ```

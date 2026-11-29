@@ -36,7 +36,7 @@ is the `pulse()` of the three pulse classes.
 reading the nine Kotlin files, the two diary functions and the ContentAPI
 functions they call:
 
-- `cargo test -p rs09-server --test item_on_object`: a recording host
+- `cargo test -p rs09-server --test all suite::item_on_object::`: a recording host
   written from the same sources checks each branch's calls in order, the
   pulses' answers run by run, the registry rows `define` writes, and (where
   the reference checkout is present) the sap tree ids against the source

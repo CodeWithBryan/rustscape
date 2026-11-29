@@ -39,7 +39,7 @@ Rust-only ownership tests cover duplicate coordinates, retained Item/base/subtyp
 views, anchor retirement, foreign registries/droppers, detached checks, and
 single-actor/cross-actor dropper/approach cycles. JVM GC timing is not compared.
 
-Run `cargo test -p rs09-server --test ground_target` and
+Run `cargo test -p rs09-server --test all suite::ground_target::` and
 `cargo xtask ground-target-oracle --check` with Python3.10+ and JDK11. Shared
 regression gates are in AGENTS.md. The previous 190 joined walking observations
 remain unchanged. This is a native target/navigation binding; the owning-world

@@ -26,7 +26,7 @@ Not ported: the Zogre Flesh Eaters fletching listeners
   1,160 of the cases are this module's) is recorded from the unmodified
   Kotlin sources compiled with Kotlin 1.8.20/JDK 11
   (`oracle/fletching/generate.py`, `cargo xtask fletching-oracle`), and
-  `cargo test -p rs09-server --test fletching` replays every case over this
+  `cargo test -p rs09-server --test all suite::fletching::` replays every case over this
   module and compares each result and each recorded call in order.
 - What the corpus does not establish (see `scope` in
   `fixtures/fletching/provenance.json`): everything docs/fletching-assembly.md

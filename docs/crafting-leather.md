@@ -39,8 +39,8 @@ original makes outside these classes is a required method with no default.
   `sendInputDialogue`, `StringUtils.isPlusN` and DialoguePlugin's Player
   constructor and `init` spliced verbatim, compiled with Kotlin 1.8.20/JDK
   11 (`oracle/crafting-leather/generate.py`, `cargo xtask
-  crafting-leather-oracle`), and `cargo test -p rs09-server --test
-  crafting_leather` replays every case over this module and compares each
+  crafting-leather-oracle`), and `cargo test -p rs09-server --test all
+  suite::crafting_leather::` replays every case over this module and compares each
   result and each recorded call in order. One operation compares the two
   tables row by row and another the registrations with their classes.
 - What the corpus does not establish (see `scope` in

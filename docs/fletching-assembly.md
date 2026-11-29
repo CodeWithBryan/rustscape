@@ -27,7 +27,7 @@ Flesh Eaters fletching listeners.
 - `fixtures/fletching/oracle.jsonl` (2,593 cases, about 15,200 operations) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/fletching/generate.py`, `cargo xtask
-  fletching-oracle`), and `cargo test -p rs09-server --test fletching`
+  fletching-oracle`), and `cargo test -p rs09-server --test all suite::fletching::`
   replays every case over this module and compares each result and each
   recorded call in order. The corpus covers logs, stringing, arrows and `fletching_ammo`.
 - What the corpus does not establish (see `scope` in

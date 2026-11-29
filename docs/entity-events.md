@@ -59,7 +59,7 @@ hooks, and 97 with an injected failure at every hook call of the designed
 cases. `fixtures/entity-events/provenance.json` also holds the event class
 names read from Events.kt, which the replay compares with `EventClass`.
 
-`cargo test -p rs09-server --test entity_events` replays every case through
+`cargo test -p rs09-server --test all suite::entity_events::` replays every case through
 the library.
 
 Not covered by the corpus: the hook bodies (each is its owner's: the

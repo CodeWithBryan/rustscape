@@ -90,7 +90,7 @@ session yet, so that service is a binding a world host must provide.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test player_tabs
+cargo test -p rs09-server --test all suite::player_tabs::
 cargo xtask player-tabs-oracle --check --java-home <jdk11>
 ```
 

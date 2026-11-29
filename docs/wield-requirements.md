@@ -15,7 +15,7 @@ dispatch.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test wield_requirements
+cargo test -p rs09-server --test all suite::wield_requirements::
 cargo xtask wield-requirements-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 

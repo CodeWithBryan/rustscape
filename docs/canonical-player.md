@@ -103,7 +103,7 @@ canonical player. Nothing in `save.rs` or `parser.rs` changed.
 ## Verification
 
 ```powershell
-cargo test -p rs09-server --test canonical_player
+cargo test -p rs09-server --test all suite::canonical_player::
 cargo xtask canonical-player-oracle --check --python <python> --java-home <jdk11>
 ```
 

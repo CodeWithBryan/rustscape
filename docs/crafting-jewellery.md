@@ -35,8 +35,8 @@ original makes outside these classes is a required method with no default.
   `Initializable`, with ContentAPI's Boolean `sendInputDialogue` and
   `StringUtils.isPlusN` spliced verbatim, compiled with Kotlin 1.8.20/JDK
   11 (`oracle/crafting-jewellery/generate.py`, `cargo xtask
-  crafting-jewellery-oracle`), and `cargo test -p rs09-server --test
-  crafting_jewellery` replays every case over this module and compares
+  crafting-jewellery-oracle`), and `cargo test -p rs09-server --test all
+  suite::crafting_jewellery::` replays every case over this module and compares
   each result and each recorded call in order. One operation compares the
   table row by row, one the buttons 0 to 127, one the registrations with
   their classes.

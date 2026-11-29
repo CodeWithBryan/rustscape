@@ -72,8 +72,8 @@ queries, chunk reset and the ground item pulse.
 ## Verification against the world trace
 
 ```powershell
-cargo test -p rs09-server --test world_login tick_driver
-cargo test -p rs09-server --test tick_driver
+cargo test -p rs09-server --test all suite::world_login::tick_driver
+cargo test -p rs09-server --test all suite::tick_driver::
 ```
 
 `crates/server/tests/world_login/tick_driver.rs` (a child module of the

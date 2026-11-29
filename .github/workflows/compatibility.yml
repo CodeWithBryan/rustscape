@@ -75,6 +75,10 @@ jobs:
         run: cargo fmt --check
       - name: Verify pinned Macroquad atlas texture lifetime patch
         run: python tools/check_macroquad_vendor.py
+      # Each merged crate's tests/all/suite.rs must list every tests/<suite>.rs:
+      # a suite missing from it would not be compiled at all.
+      - name: Verify the one-binary test lists and the docs' test commands
+        run: python tools/merge_tests.py --check
       # Every oracle check declares its inputs or why it always runs, and
       # every input glob matches a tracked file (tools/run_oracles.py).
       - name: Verify the oracle checks' input declarations

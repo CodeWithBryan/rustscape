@@ -27,7 +27,7 @@ calls of `pickpocketRoll`.
 - `fixtures/thieving/oracle.jsonl` (1,018 cases, about 11,400 operations) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/thieving/generate.py`, `cargo xtask
-  thieving-oracle`), and `cargo test -p rs09-server --test thieving` replays
+  thieving-oracle`), and `cargo test -p rs09-server --test all suite::thieving::` replays
   every case over this module and compares each result and each recorded
   call in order. One operation compares every constant's fields and the
   entries its table is given, in order; another asks `forID` for every

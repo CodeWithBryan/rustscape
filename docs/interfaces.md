@@ -26,8 +26,8 @@ No lock remains held across external component plugin or close callbacks.
 Run the portable comparisons and fresh JVM reproduction:
 
 ```powershell
-cargo test -p rs09-server --test interfaces
-cargo test -p xtask --test game_packets
+cargo test -p rs09-server --test all suite::interfaces::
+cargo test -p xtask --test all suite::game_packets::
 cargo test -p rs09-server --example movement_session --example npc_session
 cargo xtask interfaces-oracle --check --python PYTHON --java-home JDK11
 cargo xtask game-packets-oracle --check --python PYTHON --java-home JDK11

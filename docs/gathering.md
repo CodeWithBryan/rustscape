@@ -257,7 +257,7 @@ and every draw is compared. Thread-local draws cannot be intercepted in the
 JVM, so their position is checked through the seed recorded on each call.
 
 ```powershell
-cargo test -p rs09-server --test gathering
+cargo test -p rs09-server --test all suite::gathering::
 cargo xtask gathering-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 python tools/port_gathering.py --check
 ```

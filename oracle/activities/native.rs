@@ -6,7 +6,7 @@
 //! the native counterpart of the oracle's: it calls only the framework's
 //! members. RegionManager.move for an NPC, the pulser queue and the tick are
 //! scaffolding, as in the dynamic-regions replay.
-use crate::regions::{Bindings, Cache, MemoryAssets, cache, hex};
+use super::regions::{Bindings, Cache, MemoryAssets, cache, hex};
 use rs09_protocol::{
     buffer::Reader,
     game::{Direction as Wire, Frame},

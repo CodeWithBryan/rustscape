@@ -36,8 +36,8 @@ source hashes are pinned; `--check` never rewrites them. A separate regression
 decodes the actual RT4 Open packet for object 12348 at (3207,3217,0).
 
 ```powershell
-cargo test -p rs09-server --test scenery_action --test doors --test scenery --test scenery_node
-cargo test -p xtask --test game_packets
+cargo test -p rs09-server --test all -- suite::scenery_action:: suite::doors:: suite::scenery:: suite::scenery_node::
+cargo test -p xtask --test all suite::game_packets::
 cargo xtask scenery-action-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask doors-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask game-packets-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11

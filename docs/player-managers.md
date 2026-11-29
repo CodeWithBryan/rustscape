@@ -124,7 +124,7 @@ and completion queries (cumulative included), `getLevel`, `getReward`,
 
 ```powershell
 cargo xtask player-managers-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
-cargo test -p rs09-server --test player_managers
+cargo test -p rs09-server --test all suite::player_managers::
 python oracle/player-managers/port_diary_data.py --check
 ```
 
@@ -159,7 +159,7 @@ reached):
 | assist | 186 | the skill index table; an empty session; the request module with each ironman answer; load at window ends around now and 24 hours; short and long stored arrays; addExperience and the caps; the time left at every unit boundary; buttons; translateExperience over toggles, skills, amounts at the cap and fractional values; the pulse at 20/21 tiles, planes, wrapping coordinates, inactive players and the window end; closing through the manager and the event, then pulsing and adding (the GlobalData alias); reentrant closes; every recorded call of the opening and of the close failing |
 | diary | 261 | the DiaryType table, forChild, rewards, NPCs and tasks per level; hasRewardEquipment over every container; parse of valid, renamed, oversized, missing, wrong-type and empty data with the shared list; openTab; updateTask/finishTask over every level of three diaries (Lumbridge's beginner level, completion messages); the 25-slot rule of the shared list; null types and bad indices; gloves and armour (36 pairings); mining and smithing doubles per armour level; whole-diary completion; open in every state; every query at levels -1..3; the reward helpers with full, near-full and holding inventories, replacement and claiming; debug messages; injected failures |
 
-`cargo test -p rs09-server --test player_managers` replays every case
+`cargo test -p rs09-server --test all suite::player_managers::` replays every case
 through the native libraries and compares results, the ordered call record
 (HintIcon frames as bytes), every player's skull fields, hint slots,
 attributes, extensions, container contents and listeners, opened component,

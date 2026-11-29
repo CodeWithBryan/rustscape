@@ -61,7 +61,7 @@ No full playable banking, full replacement, performance improvement or capacity
 claim is made here.
 
 ```powershell
-cargo test -p rs09-server --test bank --test owned_player --test variables --test interfaces
+cargo test -p rs09-server --test all -- suite::bank:: suite::owned_player:: suite::variables:: suite::interfaces::
 cargo test -p rs09-server --example movement_session --example npc_session --example player_session
 cargo xtask bank-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
 ```

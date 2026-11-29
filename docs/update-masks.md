@@ -42,7 +42,7 @@ compare every slot, context value, presence field, timestamp, queue, byte prefix
 and service event after every action, including encoder reentry into the same
 buffer, invalid ordinals, wrong encoder flags, null viewers, and partial failures.
 
-Run `cargo test -p rs09-server --test update_masks` and
+Run `cargo test -p rs09-server --test all suite::update_masks::` and
 `cargo xtask update-masks-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1`,
 alongside the affected checks in AGENTS.md. The prepared-player world now uses
 this lifecycle in its actual Actor registration, host tick preparation, renderer

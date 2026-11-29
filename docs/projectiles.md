@@ -55,7 +55,7 @@ one injected failure) / 4,051 operations / 4,169 recorded calls: every factory
 with every source and victim kind, missing sources, victims and locations,
 sizes 0 and negative, the coordinate limits, location aliasing, fields changed
 after `send`, several flags of one object, and a random walk.
-`cargo test -p rs09-server --test projectiles` replays them: recorded calls in
+`cargo test -p rs09-server --test all suite::projectiles::` replays them: recorded calls in
 order, every field of every projectile after every operation, the flag list,
 results, errors and written bytes (failed prefixes included).
 

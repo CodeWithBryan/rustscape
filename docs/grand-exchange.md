@@ -107,7 +107,7 @@ row of every table (`quote()` of each column, in rowid order) and
 on the native library over its own database file and compares all of it.
 
 ```powershell
-cargo test -p rs09-server --test grand_exchange
+cargo test -p rs09-server --test all suite::grand_exchange::
 cargo xtask grand-exchange-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

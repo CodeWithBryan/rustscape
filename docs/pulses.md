@@ -80,7 +80,7 @@ milestone. Parallel producers are tested, without changing tick ordering or rule
 ## Verification
 
 ```powershell
-cargo test -p rs09-server --test pulses
+cargo test -p rs09-server --test all suite::pulses::
 cargo xtask pulses-oracle --check --python <python> --java-home <jdk11>
 ```
 

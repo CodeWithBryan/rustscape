@@ -52,7 +52,7 @@ plus the exact PLAYER_INFO payload bytes. Clear IDs use the decoder's existing
 history reports omitted entries after reaching its bound. Existing spot
 observations stay separate.
 
-Run `cargo test -p rs09-server --test animator --test prepared_masks` and all three
+Run `cargo test -p rs09-server --test all -- suite::animator:: suite::prepared_masks::` and all three
 example targets, then `cargo xtask animator-oracle --check`. With pinned assets,
 run `cargo run --release -p xtask -- animator-audit --output DIR`. Python-based
 commands accept `--python PATH --java-home PATH`; use the pinned compiler's JDK11.

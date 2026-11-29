@@ -39,7 +39,7 @@ not a measured throughput or concurrency-parity claim.
 ## Verification and remaining integration
 
 ```powershell
-cargo test -p rs09-server --test timer_registry --test timers --test core_data
+cargo test -p rs09-server --test all -- suite::timer_registry:: suite::timers:: suite::core_data::
 cargo xtask timer-registry-oracle --check --python <python> --java-home <jdk11>
 ```
 

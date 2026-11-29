@@ -71,7 +71,7 @@ overrides and mutable JSON aliases held by content are outside this claim.
 ## Verification
 
 ```powershell
-cargo test -p rs09-server --test timers --test core_data
+cargo test -p rs09-server --test all -- suite::timers:: suite::core_data::
 cargo xtask timers-oracle --check --python <python> --java-home <jdk11>
 cargo xtask core-profile-oracle --check --python <python> --java-home <jdk11>
 ```

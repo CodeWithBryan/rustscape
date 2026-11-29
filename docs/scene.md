@@ -43,7 +43,7 @@ services and dirty-chunk delivery are explicit harness adapters. Separate kernel
 corpora retain mutation/error coverage beyond these successful joined traces.
 
 ```powershell
-cargo test -p rs09-server --test scenery_node --test region_load --test scene
+cargo test -p rs09-server --test all -- suite::scenery_node:: suite::region_load:: suite::scene::
 cargo xtask scenery-node-oracle --check --python <python> --java-home <jdk11>
 cargo xtask region-load-oracle --check --python <python> --java-home <jdk11>
 cargo xtask scene-oracle --check --python <python> --java-home <jdk11>

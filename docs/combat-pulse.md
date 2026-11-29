@@ -129,7 +129,7 @@ transcription, not a JVM-checked result.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test combat_pulse
+cargo test -p rs09-server --test all suite::combat_pulse::
 cargo xtask combat-pulse-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 

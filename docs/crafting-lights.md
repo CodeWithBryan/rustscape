@@ -31,8 +31,8 @@ original makes outside these classes is a required method with no default.
   `Initializable`, with Animation's short constructors spliced verbatim
   and Log's constants and `LitLightSourceEvent` retyped as pinned,
   compiled with Kotlin 1.8.20/JDK 11 (`oracle/crafting-lights/generate.py`,
-  `cargo xtask crafting-lights-oracle`), and `cargo test -p rs09-server
-  --test crafting_lights` replays every case over this module and compares
+  `cargo xtask crafting-lights-oracle`), and `cargo test -p rs09-server --test
+  all suite::crafting_lights::` replays every case over this module and compares
   each result and each recorded call in order. One operation compares the
   tables row by row and another the registrations.
 - What the corpus does not establish (see `scope` in

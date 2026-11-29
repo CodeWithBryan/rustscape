@@ -70,7 +70,7 @@ fixtures/commands/:
   recorded call of the marked operations is then made to fail once in turn.
   The counts are in fixtures/commands/provenance.json.
 
-`cargo test -p rs09-server --test commands` replays every case natively and
+`cargo test -p rs09-server --test all suite::commands::` replays every case natively and
 compares every recorded call, result, error and the account state after each
 operation; it checks that `registration::register_all` builds exactly the
 booted registry (order, fields, defining class and lambda, legacy lists, page

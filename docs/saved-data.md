@@ -58,7 +58,7 @@ random bit patterns and hexadecimal parsing. Comparisons cover record state,
 return/error outcomes and JSON sections, rather than whole-file JSON key order.
 
 ```powershell
-cargo test -p rs09-server --test saved_data
+cargo test -p rs09-server --test all suite::saved_data::
 cargo xtask saved-data-oracle --check --java-home PATH_TO_JDK_11
 ```
 

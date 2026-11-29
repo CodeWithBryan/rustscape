@@ -57,7 +57,7 @@ arrival body remain explicit services. See [scenery-actions.md](scenery-actions.
 for the exact scope and remaining live door work.
 
 ```powershell
-cargo test -p rs09-server --test walk_request --test tick --test player_walk
+cargo test -p rs09-server --test all -- suite::walk_request:: suite::tick:: suite::player_walk::
 cargo test -p rs09-server --example movement_session
 cargo xtask walk-request-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask tick-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11

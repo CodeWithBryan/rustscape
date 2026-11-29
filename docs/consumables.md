@@ -122,7 +122,7 @@ disease timer's `hitsLeft` field.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test consumables --test consumables_timers
+cargo test -p rs09-server --test all -- suite::consumables:: suite::consumables_timers::
 cargo xtask consumables-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 
