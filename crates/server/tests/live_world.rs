@@ -424,6 +424,17 @@ impl Client {
         }
     }
 
+    /// [`Client::pump`] inside a long wait: a PING (93) first when five
+    /// seconds passed since `ping`, as the client sends one, so the server's
+    /// 20-second ping timeout does not close the session mid-wait.
+    async fn pump_pinging(&mut self, ping: &mut Instant, duration: Duration) {
+        if ping.elapsed() > Duration::from_secs(5) {
+            self.send(frame(93, &[])).await;
+            *ping = Instant::now();
+        }
+        self.pump(duration).await;
+    }
+
     async fn send(&mut self, frame: Frame) {
         let mut wire = vec![];
         frame
@@ -1542,12 +1553,14 @@ async fn special_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         eprintln!("specone at {here:?} attacks chicken {index} at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !varps(&one)
                 .iter()
                 .any(|(n, id, v)| *n >= from && *id == 300 && *v == 750)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if varps(&one)
             .iter()
@@ -1619,12 +1632,14 @@ async fn ranged_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         eprintln!("rangeone at {here:?} shoots at chicken {index} at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -1737,12 +1752,14 @@ async fn magic_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         ))
         .await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -1895,8 +1912,10 @@ async fn cast_until_projectile(
                 .any(|(_, p)| p.spot == spot && p.target == index as i32 + 1)
         };
         let end = Instant::now() + Duration::from_secs(12);
+        let mut ping = Instant::now();
         while Instant::now() < end && !flown(one) {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if flown(one) {
             return index;
@@ -2269,12 +2288,14 @@ async fn combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         eprintln!("fightone at {here:?} attacks chicken {index} ({id}) at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -2355,12 +2376,14 @@ async fn attack_nearest(one: &mut Client, ids: &[i32], what: &str) -> usize {
         eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -8627,8 +8650,8 @@ async fn follow_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         c.position() == target
     })
     .await;
-    let mut ping = Instant::now();
     let end = Instant::now() + Duration::from_secs(20);
+    let mut ping = Instant::now();
     loop {
         let here = one.position();
         if (here[0] - target[0]).abs() <= 1 && (here[1] - target[1]).abs() <= 1 {
