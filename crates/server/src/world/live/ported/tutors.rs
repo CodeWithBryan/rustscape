@@ -142,7 +142,20 @@ impl tutors::Host for Live {
         })
         .map_err(bind)
     }
-    fn dropper_is(&mut self, item: &Self::GroundItem, player: &NodeHandle) -> d::Result<Option<bool>> {
+    fn put_npc_option_handler(
+        &mut self,
+        npc: i32,
+        key: &str,
+        class: &'static str,
+    ) -> d::Result<()> {
+        self.put_content_npc_handler(npc, key, class);
+        Ok(())
+    }
+    fn dropper_is(
+        &mut self,
+        item: &Self::GroundItem,
+        player: &NodeHandle,
+    ) -> d::Result<Option<bool>> {
         // `getDropper() == player`: the stored player object, compared by
         // reference (the same canonical node).
         Ok(item.read().dropper.as_ref().map(|d| d.node == player.node))

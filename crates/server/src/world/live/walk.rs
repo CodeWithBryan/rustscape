@@ -79,6 +79,11 @@ pub struct Walk {
     /// `NPCDefinition.setOptionHandler`'s global handlers by option name
     /// (FamiliarNPCOptionPlugin's five, super::familiars).
     pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
+    /// The NPC definitions' own handlers (`NPCDefinition.getHandlers()`,
+    /// "option:<name>" by NPC id): what ported content plugins put there
+    /// (super::ported, GameInstructorPlugin's Claim).
+    pub npc_definition_handlers:
+        BTreeMap<(i32, String), crate::definitions::option_handler::Handle>,
     /// An NPC InteractPlugin is being handled or has arrived (the legacy
     /// runtime's handler ids are the ground option registry's).
     pub npc_dispatch: bool,
@@ -199,6 +204,9 @@ pub enum Deferred {
     /// FamiliarNPCOptionPlugin reached by the legacy arrival
     /// (super::familiars).
     NpcHandler(super::familiars::NpcHandlerCall),
+    /// A ported content NPC option handler (its scanned class) reached by
+    /// the legacy arrival (super::ported).
+    ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by

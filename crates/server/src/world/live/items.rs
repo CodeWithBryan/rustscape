@@ -364,6 +364,7 @@ impl Ctx<'_> {
                 not_ported: &mut self.0.inner.not_ported,
                 constants: &self.0.inner.options,
                 handlers: &self.0.walk.npc_option_handlers,
+                definition_handlers: &self.0.walk.npc_definition_handlers,
                 registry: &self.0.walk.ground.options,
             },
             &table,
@@ -501,6 +502,8 @@ struct NpcOptions<'a> {
     constants: &'a options::Constants,
     /// `NPCDefinition.OPTION_HANDLERS` (super::familiars).
     handlers: &'a std::collections::BTreeMap<String, handlers::Handle>,
+    /// The definitions' own "option:" handlers by NPC id (super::ported).
+    definition_handlers: &'a std::collections::BTreeMap<(i32, String), handlers::Handle>,
     registry: &'a crate::world::ground_options::Registry,
 }
 impl options::Context for NpcOptions<'_> {
@@ -534,9 +537,19 @@ impl options::Context for NpcOptions<'_> {
         name: &str,
     ) -> options::Result<Option<usize>> {
         // NPCDefinition.getOptionHandler(id, name): the definition's own
-        // "option:" configuration (set only by content plugins, none
-        // installed), then OPTION_HANDLERS (FamiliarNPCOptionPlugin's five
-        // options, super::familiars).
+        // "option:" configuration (set by content plugins: the ported ones
+        // of super::ported), then OPTION_HANDLERS (FamiliarNPCOptionPlugin's
+        // five options, super::familiars).
+        if let Some(handler) = self
+            .definition_handlers
+            .get(&(self.id, format!("option:{name}")))
+        {
+            return self
+                .registry
+                .bind(handler.clone())
+                .map(Some)
+                .map_err(|e| options::Error::Binding(format!("{e:?}")));
+        }
         if let Some(handler) = self.handlers.get(name) {
             return self
                 .registry

@@ -46,8 +46,12 @@ pub trait Host: content::Services {
         item: &Self::Item,
     ) -> Result<bool>;
     /// `container.add(item)`.
-    fn add_item(&mut self, player: &NodeHandle, container: Container, item: &Self::Item)
-    -> Result<bool>;
+    fn add_item(
+        &mut self,
+        player: &NodeHandle,
+        container: Container,
+        item: &Self::Item,
+    ) -> Result<bool>;
     /// `container.freeSlots()`.
     fn free_slots(&mut self, player: &NodeHandle, container: Container) -> Result<i32>;
     /// `player.getSkills().getStaticLevel(skill)`.
@@ -61,7 +65,8 @@ pub trait Host: content::Services {
     /// `System.currentTimeMillis()`.
     fn current_time_millis(&mut self) -> Result<i64>;
     /// `location.transform(dx, dy, dz)`: a new Location, no outside call.
-    fn transform(&mut self, location: &Self::Location, dx: i32, dy: i32, dz: i32) -> Self::Location;
+    fn transform(&mut self, location: &Self::Location, dx: i32, dy: i32, dz: i32)
+    -> Self::Location;
     /// A ground item `GroundItemManager.get` answers.
     type GroundItem: Clone;
     /// `GroundItemManager.get(itemId, location, player)`.
@@ -78,6 +83,9 @@ pub trait Host: content::Services {
     /// for a null dropper, `Some(true)` for this very player object,
     /// `Some(false)` for any other.
     fn dropper_is(&mut self, item: &Self::GroundItem, player: &NodeHandle) -> Result<Option<bool>>;
+    /// `NPCDefinition.forId(npc).getHandlers().put(key, handler)`: the NPC
+    /// option handler of the scanned class name `class` under `key`.
+    fn put_npc_option_handler(&mut self, npc: i32, key: &str, class: &'static str) -> Result<()>;
 }
 
 /// A `String...` array of literal lines.
@@ -90,7 +98,6 @@ pub fn dispatch_message<H: Host>(host: &mut H, player: &NodeHandle, message: &st
     let dispatch = host.dispatch(player)?;
     host.dispatch_message(dispatch, d::text(message))
 }
-
 
 /// The plugin's `interpreter` field.
 pub fn interp<H: content::Host>(this: &Plugin<H>) -> Result<d::Interpreter<H>> {

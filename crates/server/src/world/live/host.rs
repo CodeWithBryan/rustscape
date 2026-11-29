@@ -225,6 +225,10 @@ impl Live {
                     self.run_familiar_npc_handler(call);
                     None
                 }
+                Deferred::ContentNpcHandler(call, class) => {
+                    self.run_content_npc_handler(call, class);
+                    None
+                }
                 Deferred::Follow(option) => {
                     self.follow_arrival(&option);
                     None

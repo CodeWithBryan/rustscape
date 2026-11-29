@@ -34,7 +34,10 @@ fn container(model: &mut Model, kind: &str) -> serde_json::Map<String, J> {
     let key = format!("container:{kind}");
     if !model.kit.contains_key(&key) {
         let source = if kind == "bank" { "bankItems" } else { kind };
-        let items = model.source[source].as_object().cloned().unwrap_or_default();
+        let items = model.source[source]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
         model.kit.insert(key.clone(), J::Object(items));
     }
     model.kit[&key].as_object().unwrap().clone()
@@ -44,7 +47,10 @@ fn container(model: &mut Model, kind: &str) -> serde_json::Map<String, J> {
 fn ground(model: &mut Model) -> &mut Vec<J> {
     if !model.kit.contains_key("ground") {
         let ground = model.source["ground"].clone();
-        model.kit.insert("ground".into(), if ground.is_null() { json!([]) } else { ground });
+        model.kit.insert(
+            "ground".into(),
+            if ground.is_null() { json!([]) } else { ground },
+        );
     }
     model.kit.get_mut("ground").unwrap().as_array_mut().unwrap()
 }
@@ -54,8 +60,14 @@ impl content::lumbridge::tutors::Host for Model {
         Ok(Model::constant_item(self, id, amount))
     }
     fn contains_item(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
-        let (id, amount) = (d::Host::item_id(self, item)?, d::Host::item_amount(self, item)?);
-        self.emit("containsItem", vec![json!(c.name()), json!(id), json!(amount)])?;
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit(
+            "containsItem",
+            vec![json!(c.name()), json!(id), json!(amount)],
+        )?;
         let held = container(self, c.name())
             .get(&id.to_string())
             .and_then(J::as_i64)
@@ -63,7 +75,10 @@ impl content::lumbridge::tutors::Host for Model {
         Ok(held >= i64::from(amount))
     }
     fn add_item(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
-        let (id, amount) = (d::Host::item_id(self, item)?, d::Host::item_amount(self, item)?);
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
         self.emit("add", vec![json!(c.name()), json!(id), json!(amount)])?;
         let room = match self.kit.get("room") {
             Some(room) => room.as_i64().unwrap(),
@@ -76,7 +91,8 @@ impl content::lumbridge::tutors::Host for Model {
         let mut items = container(self, c.name());
         let held = items.get(&id.to_string()).and_then(J::as_i64).unwrap_or(0);
         items.insert(id.to_string(), json!(held + i64::from(amount)));
-        self.kit.insert(format!("container:{}", c.name()), J::Object(items));
+        self.kit
+            .insert(format!("container:{}", c.name()), J::Object(items));
         Ok(true)
     }
     fn free_slots(&mut self, _: &NodeHandle, c: Container) -> Result<i32> {
@@ -85,7 +101,9 @@ impl content::lumbridge::tutors::Host for Model {
     }
     fn static_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
         self.emit("staticLevel", vec![json!(skill)])?;
-        Ok(self.source["levels"][skill.to_string()].as_i64().unwrap_or(1) as i32)
+        Ok(self.source["levels"][skill.to_string()]
+            .as_i64()
+            .unwrap_or(1) as i32)
     }
     fn skillcape_purchase(&mut self, _: &NodeHandle, skill: i32) -> Result<bool> {
         self.emit("skillcapePurchase", vec![json!(0), json!(skill)])?;
@@ -118,7 +136,10 @@ impl content::lumbridge::tutors::Host for Model {
         player: Option<&NodeHandle>,
     ) -> Result<Option<usize>> {
         let who = player.map_or(J::Null, |_| json!(0));
-        self.emit("groundItem", vec![json!(id), json!(l.0), json!(l.1), json!(l.2), who])?;
+        self.emit(
+            "groundItem",
+            vec![json!(id), json!(l.0), json!(l.1), json!(l.2), who],
+        )?;
         let at = |g: &J| [0, 1, 2, 3].map(|i| g[i].as_i64().unwrap() as i32) == [id, l.0, l.1, l.2];
         Ok(ground(self).iter().position(at))
     }
@@ -131,6 +152,15 @@ impl content::lumbridge::tutors::Host for Model {
         }
         Ok(false)
     }
+    fn put_npc_option_handler(&mut self, npc: i32, key: &str, class: &'static str) -> Result<()> {
+        // Describe.value(handler): the class's simple name.
+        let simple = class.rsplit('.').next().unwrap_or(class);
+        self.emit("npcDef", vec![json!(npc)])?;
+        self.emit("npcHandlerPut", vec![json!(npc), json!(key), json!(simple)])?;
+        self.kit
+            .insert(format!("npcHandler:{npc}:{key}"), json!(class));
+        Ok(())
+    }
     fn dropper_is(&mut self, item: &usize, _: &NodeHandle) -> Result<Option<bool>> {
         self.emit("dropper", vec![json!(item)])?;
         Ok(match ground(self)[*item][5].as_str() {
@@ -141,5 +171,9 @@ impl content::lumbridge::tutors::Host for Model {
 }
 
 impl content::lumbridge::harlan_dialogue::Host for Model {}
+
+impl content::lumbridge::ranged_tutor_dialogue::Host for Model {}
+
+impl content::lumbridge::magic_tutor_dialogue::Host for Model {}
 
 // content-scaffold: recording hosts

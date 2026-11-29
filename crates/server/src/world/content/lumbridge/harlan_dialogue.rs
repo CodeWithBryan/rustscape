@@ -39,7 +39,10 @@ const CONTAINERS: [Container; 3] = [Container::Inventory, Container::Bank, Conta
 /// `hasBoth()`: one count per container holding the sword and one per
 /// container holding the shield, at least two.
 fn has_both<H: content::Host>(host: &mut H, player: &NodeHandle) -> Result<bool> {
-    let (sword, shield) = (host.constant_item(SWORD, 1)?, host.constant_item(SHIELD, 1)?);
+    let (sword, shield) = (
+        host.constant_item(SWORD, 1)?,
+        host.constant_item(SHIELD, 1)?,
+    );
     let mut count = 0;
     for c in CONTAINERS {
         if host.contains_item(player, c, &sword)? {
@@ -90,7 +93,12 @@ impl<H: content::Host> PluginBody<H> for HarlanDialogue {
         match this.stage() {
             0 => match button {
                 1 => {
-                    say_player(host, this, h, &["Can you tell me about different weapon types I can", "use?"])?;
+                    say_player(
+                        host,
+                        this,
+                        h,
+                        &["Can you tell me about different weapon types I can", "use?"],
+                    )?;
                     this.set_stage(10);
                 }
                 2 => {
@@ -140,7 +148,11 @@ impl<H: content::Host> PluginBody<H> for HarlanDialogue {
                 this.set_stage(14);
             }
             14 => {
-                options(host, this, &["I'd like a training sword and shield.", "Bye"])?;
+                options(
+                    host,
+                    this,
+                    &["I'd like a training sword and shield.", "Bye"],
+                )?;
                 this.set_stage(15);
             }
             15 => match button {
@@ -161,7 +173,10 @@ impl<H: content::Host> PluginBody<H> for HarlanDialogue {
                         host,
                         this,
                         None,
-                        &["You already have them! If they're not in your", "inventory, perhaps you should check your bank."],
+                        &[
+                            "You already have them! If they're not in your",
+                            "inventory, perhaps you should check your bank.",
+                        ],
                     )?;
                     this.set_stage(99);
                     return Ok(true);
@@ -169,13 +184,23 @@ impl<H: content::Host> PluginBody<H> for HarlanDialogue {
                 let shield = host.constant_item(SHIELD, 1)?;
                 if has_item(host, &p, &shield)? {
                     // Stage 16 again: every Continue repeats this line.
-                    say_npc(host, this, None, &["You already have a shield but I can give you a sword."])?;
+                    say_npc(
+                        host,
+                        this,
+                        None,
+                        &["You already have a shield but I can give you a sword."],
+                    )?;
                     this.set_stage(16);
                     return Ok(true);
                 }
                 let sword = host.constant_item(SWORD, 1)?;
                 if has_item(host, &p, &sword)? {
-                    say_npc(host, this, None, &["You already have a sword but I can give you a shield."])?;
+                    say_npc(
+                        host,
+                        this,
+                        None,
+                        &["You already have a sword but I can give you a shield."],
+                    )?;
                     this.set_stage(17);
                     return Ok(true);
                 }
@@ -237,7 +262,12 @@ impl<H: content::Host> PluginBody<H> for HarlanDialogue {
             }
             // Any button: every option of stage 22's purchase menu leads here.
             23 => {
-                say_npc(host, this, None, &["You will have to pay a fee of 99,000 gp."])?;
+                say_npc(
+                    host,
+                    this,
+                    None,
+                    &["You will have to pay a fee of 99,000 gp."],
+                )?;
                 this.set_stage(24);
             }
             24 => {

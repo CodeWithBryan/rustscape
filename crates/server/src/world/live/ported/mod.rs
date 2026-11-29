@@ -10,6 +10,9 @@ use crate::world::{content, dialogue::Text};
 
 mod donie_dialogue;
 mod harlan_dialogue;
+mod magic_tutor_dialogue;
+mod npc_options;
+mod ranged_tutor_dialogue;
 mod tutors;
 // content-scaffold: live modules
 
@@ -36,6 +39,19 @@ impl Live {
     pub fn install_ported(&mut self) -> Result<(), String> {
         let registry = self.round.talk.registry.clone();
         for name in crate::startup::scan::section("scan.initializable") {
+            if content::LIVE_NPC_OPTION_HANDLERS.contains(&name) {
+                // ClassScanner's OPTION_HANDLER branch: newInstance(null).
+                let Some(handler) = content::npc_option_handler::<Live>(name) else {
+                    return Err(format!(
+                        "{name} is in LIVE_NPC_OPTION_HANDLERS without an npc_option_handler arm"
+                    ));
+                };
+                if let Err(e) = (handler.new_instance)(self) {
+                    self.inner
+                        .log_line(format!("printStackTrace {name}.newInstance: {e:?}"));
+                }
+                continue;
+            }
             if !content::LIVE_DIALOGUES.contains(&name) {
                 continue;
             }

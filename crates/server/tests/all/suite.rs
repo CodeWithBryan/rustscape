@@ -100,6 +100,12 @@ pub mod content_donie_dialogue;
 #[path = "../content_harlan_dialogue.rs"]
 pub mod content_harlan_dialogue;
 
+#[path = "../content_magic_tutor_dialogue.rs"]
+pub mod content_magic_tutor_dialogue;
+
+#[path = "../content_ranged_tutor_dialogue.rs"]
+pub mod content_ranged_tutor_dialogue;
+
 #[path = "../content_registry.rs"]
 pub mod content_registry;
 
