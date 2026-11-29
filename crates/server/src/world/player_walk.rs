@@ -1038,6 +1038,27 @@ impl<S: Services> World<'_, S> {
             Arrival::Interaction(approach),
         )
     }
+    /// `MovementPulse(mover, destination, pathfinder)` (the four-argument
+    /// constructor with `forceRun` false) whose arrival is the approach's:
+    /// a familiar's `startFollowing` pulse (the live world's familiars).
+    pub fn follow_motion(&mut self, approach: Approach, finder: usize) -> Result<Movement> {
+        self.construct_target(
+            approach.player,
+            approach.target,
+            false,
+            Some(finder),
+            movement::Constructor::Basic,
+            Arrival::Interaction(approach),
+        )
+    }
+    /// `entity.getWalkingQueue().update()` on its own, outside the entity's
+    /// tick (`Familiar.call` of an unrendered familiar: the live world's
+    /// familiars).
+    pub fn walking_update(&mut self, node: Node) -> Result<()> {
+        let mut q = self.queue(node)?;
+        q.update(&mut Walking { world: self, node })
+            .map_err(Error::Walking)
+    }
     pub fn run_motion(&mut self, node: Node, motion: Movement) -> Result<()> {
         let manager = self.state.actor(node)?.manager.clone();
         self.run_motion_captured(node, manager, motion)

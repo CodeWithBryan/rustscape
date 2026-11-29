@@ -6,7 +6,8 @@
 //! attributes, the profile's Properties and Skills, the SkullManager of
 //! `super::region_zones`, the canonical node's size and the configuration's
 //! `pvp` and `wild_pvp_enabled`. `FamiliarManager.isUsingSummoning` is the
-//! pouch flag (familiars are not installed) and its summoning combat level
+//! pouch flag or a summoned familiar that is not a pet (super::familiars),
+//! and its summoning combat level
 //! is the profile's. `transformNPC` is not joined: the services only it
 //! reaches are refused.
 use super::{P, inner::Inner};
@@ -231,8 +232,8 @@ impl appearance_writer::Context for Receivers<'_> {
     }
     fn using_summoning(&mut self, familiar: Self::Familiar) -> Result<bool> {
         // isUsingSummoning(): hasPouch || (hasFamiliar() && !(familiar is
-        // Pet)); no familiar exists in this world.
-        Ok(*self.player(&familiar)?.pouch().read())
+        // Pet)) (super::familiars).
+        Ok(*self.player(&familiar)?.pouch().read() || self.inner.familiar_summoning(familiar.node))
     }
     fn summoning_combat_level(&mut self, familiar: Self::Familiar) -> Result<i32> {
         self.player(&familiar)?
@@ -251,7 +252,8 @@ impl appearance_writer::Context for Receivers<'_> {
         let wild_pvp = self.wild_pvp;
         let in_wilderness = wild_pvp && self.skull_field(&properties, |s| s.wilderness);
         let player = self.player(&properties)?;
-        let using_summoning = *player.pouch().read();
+        let using_summoning =
+            *player.pouch().read() || self.inner.familiar_summoning(properties.node);
         player
             .with_profile(|profile| {
                 profile.properties.current_combat_level(CombatLevelInputs {

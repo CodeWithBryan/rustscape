@@ -447,11 +447,11 @@ impl pd::Host for Live {
         );
         Ok(())
     }
-    fn dismiss_familiar(&mut self, _: &NodeHandle) -> Result<()> {
-        self.inner
-            .not_ported
-            .default_answer("FamiliarManager.dismiss (no familiar: nothing)");
-        Ok(())
+    fn dismiss_familiar(&mut self, player: &NodeHandle) -> Result<()> {
+        // familiarManager.dismiss() (super::super::familiars).
+        let p = P(player.clone());
+        let manager = self.familiar_manager(&p).map_err(binding)?;
+        manager.dismiss(self).map_err(binding)
     }
     fn open_default_tabs(&mut self, player: &NodeHandle) -> Result<()> {
         let p = self.dp(player)?;

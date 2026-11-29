@@ -417,15 +417,18 @@ impl npc_init::Context for Runtime<'_> {
         self.live
             .with_init(|i| npc_init::Context::maximum_life_points(i, skills))
     }
-    fn familiar(&self, _: Node) -> npc_init::Result<bool> {
-        // `this instanceof Familiar`: familiars are not ported, so no
-        // runtime NPC is one.
-        Ok(false)
+    fn familiar(&self, node: Node) -> npc_init::Result<bool> {
+        // `this instanceof Familiar`: the current familiar of a player's
+        // manager (super::familiars).
+        Ok(self.live.familiar_of_npc(node).is_some())
     }
-    fn attribute_hp(&mut self, _: Node, _: i32) -> npc_init::Result<i32> {
-        Err(npc_init::Error::Binding(
-            "not ported in the live world: a familiar's hp attribute".into(),
-        ))
+    fn attribute_hp(&mut self, node: Node, fallback: i32) -> npc_init::Result<i32> {
+        // getAttribute("hp", lp): FamiliarManager.parse stores it.
+        match self.live.inner.attribute(node, "hp") {
+            None => Ok(fallback),
+            Some(super::combat::Attr::Int(v)) => Ok(v),
+            Some(_) => Err(npc_init::Error::Type),
+        }
     }
     fn spawn_location(
         &mut self,

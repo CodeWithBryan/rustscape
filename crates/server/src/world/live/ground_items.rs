@@ -622,6 +622,18 @@ fn lerror(e: impl std::fmt::Debug) -> legacy::Error {
 }
 
 impl WalkHost<'_> {
+    /// FamiliarNPCOptionPlugin, the one NPC option handler installed
+    /// (super::familiars): an OptionHandler without overrides of isWalk,
+    /// isWalk(player, node) or isDelayed.
+    fn npc_handler(&self, id: usize) -> legacy::Result<()> {
+        let handler = self.walk.ground.options.handler(id).map_err(lerror)?;
+        if Live::is_familiar_npc_plugin(&handler) {
+            return Ok(());
+        }
+        Err(legacy::Error::Binding(Some(format!(
+            "not ported in the live world: NPC option handler {id}"
+        ))))
+    }
     fn pickup_program(&self, id: usize) -> legacy::Result<pickup::Program> {
         self.walk.ground.program(id).ok_or_else(|| {
             legacy::Error::Binding(Some(format!(
@@ -664,6 +676,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.is_walk());
         }
+        if self.walk.npc_dispatch {
+            return self.npc_handler(id).map(|_| true);
+        }
         if self.walk.scenery_dispatch {
             // A global handler's OptionHandler (super::scenery).
             return self.scenery_handler(id).map(|h| h.is_walk());
@@ -681,6 +696,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.is_walk_for());
         }
+        if self.walk.npc_dispatch {
+            return self.npc_handler(id).map(|_| false);
+        }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_walk_for());
         }
@@ -695,6 +713,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.is_delayed());
         }
+        if self.walk.npc_dispatch {
+            return self.npc_handler(id).map(|_| true);
+        }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_delayed());
         }
@@ -703,6 +724,11 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
     fn handler_name(&mut self, _: &mut State, id: usize) -> legacy::Result<String> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.class().into());
+        }
+        if self.walk.npc_dispatch {
+            return self
+                .npc_handler(id)
+                .map(|_| "FamiliarNPCOptionPlugin".into());
         }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.class().into());
@@ -731,6 +757,24 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
                     plugin,
                     player,
                     target,
+                    option: option.to_owned(),
+                },
+            ));
+            return Ok(true);
+        }
+        if self.npcs.rows.contains_key(&target_node) {
+            // An NPC option handler (FamiliarNPCOptionPlugin), run with the
+            // whole world right after this walking call returns
+            // (super::familiars).
+            self.npc_handler(id)?;
+            let player = state
+                .retain_node(p.ok_or(legacy::Error::Null)?)
+                .map_err(lerror)?;
+            let npc = state.retain_node(target_node).map_err(lerror)?;
+            self.deferred.push(super::walk::Deferred::NpcHandler(
+                super::familiars::NpcHandlerCall {
+                    player,
+                    npc,
                     option: option.to_owned(),
                 },
             ));

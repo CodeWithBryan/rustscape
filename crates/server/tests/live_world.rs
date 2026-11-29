@@ -531,7 +531,8 @@ const COUNTER_OPCODES: [u8; 16] = [
 const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
     ("CropCircleController.login", 1),
     ("FriendsListInterface.open", 2),
-    ("FamiliarManager.login", 3),
+    // FamiliarManager.login is native (super::familiars of the live world):
+    // its three varbits are compared with the rest.
     // The first entry of syncronizeTab (the quest points varp 101) is
     // native; the other 103 are the registered quests' configs and
     // updateVarps (content; the live registry is empty).
@@ -1137,6 +1138,7 @@ async fn drive(
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
+                "familiar" => familiar_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "multiway" => multiway_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
@@ -1195,6 +1197,7 @@ async fn drive(
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
+    familiar_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
     multiway_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
@@ -8400,6 +8403,298 @@ async fn eat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Summoning (the live world's familiars): a saved character with Wolf
+/// Whistle complete (quest 146 at stage 100) and Summoning 13 in Lumbridge,
+/// with a spirit wolf pouch (12047), a kitten (1555) and a thorny snail
+/// pouch (12019).
+/// - "Summon" on the pouch: the pouch goes, the spirit wolf (6829, a base NPC
+///   made at runtime) appears beside the player, the summoning tab (662)
+///   opens and varps 448 and 1174 are set; it follows a walk; after a
+///   teleport to Edgeville and back it is called to the owner each time.
+/// - Two relogs, watched by a second player: the save holds the familiar
+///   (originalId, a drained timer, special points, lifepoints, the
+///   location); it is restored beside the player and the watcher sees
+///   exactly one wolf each time.
+/// - "Dismiss now" (196 on 662:53) dismisses it.
+/// - The thorny snail: summoned, the tab's withdraw-all answers "Your
+///   familiar is not carrying any items.", dismissed.
+/// - The kitten: dropped (DropListener's summon), it grows and gets hungry
+///   for a few ticks, the save keeps it as currentPet with its details, a
+///   relog restores it, and "Pick-up" (NPC option 1) puts it back.
+/// - A save naming a familiar whose class is not installed (6873): the
+///   login succeeds, nothing is spawned, and the save writes it back.
+async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3222, 3222, 0];
+    write_save_with(
+        &players,
+        "traceone",
+        "famone",
+        start,
+        &[(0, 12047, 1), (1, 1555, 1), (2, 12019, 1)],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            // Summoning 13: the Thorny snail's level.
+            save["skills"][23]["static"] = Value::String("13".into());
+            save["skills"][23]["dynamic"] = Value::String("13".into());
+            save["skills"][23]["experience"] = Value::String("2107.0".into());
+        },
+    );
+    let mut one = enter(address, "famone").await;
+    let near = |c: &Client, ids: &[i32], within: i32| {
+        let here = c.position();
+        nearest_npcs(c, ids).first().is_some_and(|(_, t)| {
+            (t[0] - here[0]).abs() <= within && (t[1] - here[1]).abs() <= within
+        })
+    };
+    let count = |c: &Client, id: i32| c.npcs.actors.values().filter(|n| n.type_id == id).count();
+    let varp = |c: &Client, id: i32| {
+        varps(c)
+            .iter()
+            .rev()
+            .find(|(_, v, _)| *v == id)
+            .map(|(_, _, value)| *value)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+
+    // Summon: "Summon" is the pouch's fourth option (ITEM_ACTION_4).
+    one.send(item_option4(12047, 0)).await;
+    one.until_pinging(Duration::from_secs(15), "the spirit wolf summoned", |c| {
+        c.slot_of(93, 12047).is_none() && near(c, &[6829], 3)
+    })
+    .await;
+    assert_eq!(varp(&one, 448), Some(12047), "varp 448: the pouch");
+    assert_eq!(
+        varp(&one, 1174),
+        Some(6829),
+        "varp 1174: the familiar's NPC"
+    );
+    assert!(
+        one.opened.iter().any(|(_, id)| *id == 662),
+        "the summoning tab opened: {:?}",
+        one.opened
+    );
+    eprintln!(
+        "famone: summoned the spirit wolf at {:?} (player at {:?})",
+        nearest_npcs(&one, &[6829]).first(),
+        one.position()
+    );
+
+    // It follows a walk.
+    let target = [3215, 3222, 0];
+    one.send(actions::worldspace_walk(target[0], target[1], false))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "famone's walk", |c| {
+        c.position() == target
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(15), "the spirit wolf following", |c| {
+        near(c, &[6829], 3)
+    })
+    .await;
+    eprintln!(
+        "famone: walked to {target:?}; the spirit wolf followed to {:?}",
+        nearest_npcs(&one, &[6829]).first()
+    );
+
+    // A teleport more than a region away: the familiar is called to the
+    // owner (getSpawnLocation, then the walking queue's teleport).
+    let far = [3093, 3493, 0];
+    one.send(command(&format!("tele {} {} {}", far[0], far[1], far[2])))
+        .await;
+    one.until_pinging(Duration::from_secs(10), "famone in Edgeville", |c| {
+        c.position() == far
+    })
+    .await;
+    one.until_pinging(
+        Duration::from_secs(30),
+        "the spirit wolf called to Edgeville",
+        |c| near(c, &[6829], 3),
+    )
+    .await;
+    eprintln!(
+        "famone: teleported to {far:?}; the spirit wolf came to {:?}",
+        nearest_npcs(&one, &[6829]).first()
+    );
+    one.send(command(&format!(
+        "tele {} {} {}",
+        target[0], target[1], target[2]
+    )))
+    .await;
+    one.until_pinging(Duration::from_secs(10), "famone back in Lumbridge", |c| {
+        c.position() == target
+    })
+    .await;
+    one.until_pinging(
+        Duration::from_secs(30),
+        "the spirit wolf called back to Lumbridge",
+        |c| near(c, &[6829], 3),
+    )
+    .await;
+
+    // A second player watches the relogs: one wolf, never a leaked NPC.
+    write_save(&players, "traceone", "famtwo", [3217, 3222, 0], &[]);
+    let mut two = enter(address, "famtwo").await;
+    two.until_pinging(
+        Duration::from_secs(10),
+        "famtwo sees the spirit wolf",
+        |c| count(c, 6829) == 1,
+    )
+    .await;
+
+    for round in 1..=2 {
+        // Log out: the save holds the familiar.
+        let before = one.position();
+        one.writer.close(1000, "logout").await.unwrap();
+        two.until_pinging(
+            Duration::from_secs(15),
+            "the spirit wolf gone with famone",
+            |c| count(c, 6829) == 0,
+        )
+        .await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let text = std::fs::read_to_string(players.join("famone.json")).unwrap();
+        let save: Value = serde_json::from_str(&text).unwrap();
+        let familiar = &save["familiarManager"]["familiar"];
+        assert_eq!(
+            familiar["originalId"], "6829",
+            "the saved familiar: {}",
+            save["familiarManager"]
+        );
+        let ticks: i32 = familiar["ticks"].as_str().unwrap().parse().unwrap();
+        assert!(
+            (1..600).contains(&ticks),
+            "the saved timer drained: {ticks}"
+        );
+        assert_eq!(familiar["specialPoints"], "60", "the saved special points");
+        assert_eq!(familiar["lifepoints"], 15, "the saved lifepoints");
+        assert_eq!(
+            save["core_data"]["location"],
+            format!("{},{},{}", before[0], before[1], before[2]),
+            "the saved location"
+        );
+        eprintln!("famone (round {round}): saved {}", save["familiarManager"]);
+
+        // Log back in: restored beside the player, and the watcher sees one.
+        one = enter(address, "famone").await;
+        one.until_pinging(Duration::from_secs(15), "the spirit wolf restored", |c| {
+            near(c, &[6829], 3)
+        })
+        .await;
+        assert_eq!(varp(&one, 448), Some(12047), "varp 448 after the login");
+        two.until_pinging(
+            Duration::from_secs(10),
+            "famtwo sees the restored wolf",
+            |c| count(c, 6829) == 1,
+        )
+        .await;
+        two.pump(Duration::from_secs(2)).await;
+        assert_eq!(count(&two, 6829), 1, "famtwo sees exactly one spirit wolf");
+        eprintln!(
+            "famone (round {round}): logged back in; the spirit wolf is at {:?}",
+            nearest_npcs(&one, &[6829]).first()
+        );
+    }
+
+    // Dismiss now.
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the spirit wolf dismissed", |c| {
+        nearest_npcs(c, &[6829]).is_empty() && varp(c, 448) == Some(-1)
+    })
+    .await;
+    two.until_pinging(Duration::from_secs(10), "famtwo no longer sees it", |c| {
+        count(c, 6829) == 0
+    })
+    .await;
+    eprintln!("famone: dismissed the spirit wolf");
+
+    // The Thorny snail (a beast of burden): withdraw-all from the tab.
+    let slot = one.slot_of(93, 12019).expect("the snail pouch");
+    one.send(item_option4(12019, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the thorny snail summoned", |c| {
+        c.slot_of(93, 12019).is_none() && near(c, &[6806], 3)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 67, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the empty beast of burden", |c| {
+        said(c, from, "Your familiar is not carrying any items.")
+    })
+    .await;
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the thorny snail dismissed", |c| {
+        nearest_npcs(c, &[6806]).is_empty() && varp(c, 448) == Some(-1)
+    })
+    .await;
+    eprintln!("famone: summoned the thorny snail, withdrew nothing, dismissed it");
+
+    // The kitten: drop it to summon it; it grows; the save keeps it.
+    let slot = one.slot_of(93, 1555).expect("the kitten in the inventory");
+    one.send(item_option5(1555, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the kitten summoned", |c| {
+        c.slot_of(93, 1555).is_none() && !nearest_npcs(c, &[761]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let text = std::fs::read_to_string(players.join("famone.json")).unwrap();
+    let save: Value = serde_json::from_str(&text).unwrap();
+    let manager = &save["familiarManager"];
+    assert_eq!(manager["currentPet"], "1555", "the saved pet: {manager}");
+    let details = manager["petDetails"]["1555"][0].clone();
+    let growth: f64 = details["growth"].as_str().unwrap().parse().unwrap();
+    let hunger: f64 = details["hunger"].as_str().unwrap().parse().unwrap();
+    assert!(growth > 0.0, "the kitten grew: {details}");
+    assert!(hunger > 0.0, "the kitten got hungry: {details}");
+    eprintln!("famone: the kitten's details after a few ticks {details}");
+    one = enter(address, "famone").await;
+    one.until_pinging(Duration::from_secs(15), "the kitten restored", |c| {
+        near(c, &[761], 3)
+    })
+    .await;
+    let (kitten, at) = nearest_npcs(&one, &[761])[0];
+    eprintln!("famone: the kitten restored: NPC 761 (index {kitten}) at {at:?}");
+    one.send(npc_option1(kitten as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the kitten picked up", |c| {
+        c.slot_of(93, 1555).is_some() && nearest_npcs(c, &[761]).is_empty()
+    })
+    .await;
+    eprintln!("famone: picked the kitten up again");
+    one.writer.close(1000, "logout").await.unwrap();
+    two.writer.close(1000, "logout").await.unwrap();
+
+    // A save naming a familiar whose class is not installed (6873, a pack
+    // yak): the login succeeds, the familiar is not spawned, and the next
+    // save writes it back unchanged.
+    let held = serde_json::json!({"originalId": "6873", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
+    write_save_with(&players, "traceone", "famthree", start, &[], |save| {
+        save["familiarManager"] = serde_json::json!({"petDetails": {}, "familiar": held.clone()});
+    });
+    let mut three = enter(address, "famthree").await;
+    three.pump(Duration::from_secs(3)).await;
+    assert!(
+        nearest_npcs(&three, &[6873, 6874]).is_empty(),
+        "no pack yak is spawned"
+    );
+    three.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let text = std::fs::read_to_string(players.join("famthree.json")).unwrap();
+    let save: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        save["familiarManager"]["familiar"], held,
+        "the held familiar written back"
+    );
+    eprintln!(
+        "famthree: logged in and out with an uninstalled familiar held: {}",
+        save["familiarManager"]
+    );
 }
 
 /// `StringUtils.stringToLong` for a lower-case name.
