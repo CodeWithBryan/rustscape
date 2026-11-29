@@ -11,6 +11,10 @@
 #   name      the label printed in the CI log
 #   xtask     the arguments of `cargo xtask`
 #   tools     scripts run as `python <tool> --check` after the xtask command
+#   windows   true if the check only holds on Windows (it records the
+#             original running there, or its harness is Windows-only). For a
+#             pull request CI runs these in a Windows job and the rest on
+#             Linux (`--subset windows` / `--subset portable`).
 #
 # Checks that need the complete pinned cache stay as manual-only steps in
 # .github/workflows/compatibility.yml.
@@ -69,6 +73,10 @@ xtask = ["auth-oracle", "--check"]
 [[check]]
 name = "Reproduce complete original configuration parser and settings"
 xtask = ["config-oracle", "--check"]
+# The fixture records ServerConfigParser.parsePath on Windows: it joins paths
+# with java.io.File.separator, so the original writes `data\cache\` there and
+# `data/cache/` elsewhere (docs/configuration.md).
+windows = true
 
 [[check]]
 name = "Reproduce original player metadata and communication data behavior"
@@ -392,3 +400,5 @@ xtask = ["auth-interop"]
 [[check]]
 name = "Verify SQL provider against original on isolated MariaDB, plaintext and TLS"
 xtask = ["sql-oracle", "--check"]
+# The pinned MariaDB is the portable Windows build (oracle/sql/database.py).
+windows = true

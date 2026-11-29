@@ -11,12 +11,20 @@ alone, a generator naming runs/ itself) waits for everything before it, and
 everything after waits for it. The pinned Kotlin compiler folder is shared
 read-only after the exclusive entry that downloads it.
 
-Every entry runs; failures are listed at the end and make the exit status 1.
+Every selected entry runs; failures are listed at the end and make the exit
+status 1.
 
     cargo xtask oracles --check [--jobs N] [--plan] [--manifest FILE]
+                                [--subset all|portable|windows]
     python tools/run_oracles.py [same options]
 
 --plan prints each entry's folders and the entries it waits for, then exits.
+
+An entry marked `windows = true` records the original running on Windows (or
+needs a Windows-only harness) and fails elsewhere. `--subset portable` runs
+every other entry and `--subset windows` only those; CI runs the two subsets
+on Linux and Windows for a pull request, so together they are every entry.
+The default, `all`, runs every entry (on Windows).
 """
 import argparse
 import concurrent.futures
@@ -76,8 +84,10 @@ def command_folders(command, main_rs):
     return generator_folders(wrapped.pop(), set()) if len(wrapped) == 1 else None
 
 
-def load(manifest):
+def load(manifest, subset="all"):
     entries = tomllib.loads(manifest.read_text(encoding="utf-8"))["check"]
+    if subset != "all":
+        entries = [entry for entry in entries if entry.get("windows", False) == (subset == "windows")]
     main_rs = (ROOT / "xtask/src/main.rs").read_text(encoding="utf-8")
     for entry in entries:
         for tool in entry.get("tools", []):
@@ -118,8 +128,9 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--manifest", type=pathlib.Path, default=ROOT / "oracle/ci.toml")
+    parser.add_argument("--subset", choices=["all", "portable", "windows"], default="all")
     options = parser.parse_args()
-    entries = load(options.manifest)
+    entries = load(options.manifest, options.subset)
 
     if options.plan:
         for i, entry in enumerate(entries):

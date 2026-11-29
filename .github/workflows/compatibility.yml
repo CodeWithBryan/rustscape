@@ -117,9 +117,18 @@ jobs:
       # packets reach the shared player consumer) and npc_session (NPC/player
       # stream composition) `test = true`, so nothing is compiled twice.
 
+  # Two oracle checks only hold on Windows (`windows = true` in oracle/ci.toml:
+  # the configuration fixture records the original's File.separator there,
+  # and the pinned MariaDB is the Windows build). A pull request runs every
+  # other check on Linux and those two in a small Windows job; main and manual
+  # runs run them all on Windows.
   oracles:
-    name: JVM oracles and interop (${{ github.event_name == 'pull_request' && 'Linux' || 'Windows' }})
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'windows-latest' }}
+    name: JVM oracles and interop (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","subset":"portable","label":"Linux"},{"os":"windows-latest","subset":"windows","label":"Windows-only checks"}]' || '[{"os":"windows-latest","subset":"all","label":"Windows"}]') }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -186,7 +195,7 @@ jobs:
       # Each check's output is a collapsed group in the log; failures are
       # listed at the end.
       - name: Reproduce original JVM outputs, fixtures and interop (oracle/ci.toml)
-        run: cargo xtask oracles --check --jobs 4
+        run: cargo xtask oracles --check --jobs 4 --subset ${{ matrix.subset }}
       - name: Compare all cache files with original JVM
         if: github.event_name == 'workflow_dispatch'
         run: cargo run --release -p xtask -- cache-audit --jvm
