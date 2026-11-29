@@ -132,6 +132,15 @@ pub struct Live {
     /// The command system: the registry and the settings its rights rules
     /// read ([`super::commands`]).
     pub commands: super::commands::LiveCommands,
+    /// `SystemManager` with the worker fields it drives ([`super::system`]).
+    pub system: super::system::SystemState,
+    /// Saves `saveImmediately` skipped because the character's save was
+    /// never parsed (`details.saveParsed` false), with their names.
+    pub saves_skipped: Vec<String>,
+    /// Faults a test injects (the `test-hooks` feature only; `rs09-server`
+    /// is built without it).
+    #[cfg(feature = "test-hooks")]
+    pub test_faults: super::test_hooks::Faults,
 }
 
 pub fn fail(e: impl std::fmt::Debug) -> driver::Error {
@@ -653,7 +662,24 @@ impl repository::Host<P> for Live {
                 (profile.details.save_parsed, profile.name.clone())
             })
             .map_err(rfail)?;
+        // Once the worker has stopped, a character is saved once: a save
+        // task or autosave still queued for one the termination or the
+        // emergency save already handed to the saver is not saved again
+        // (its text would be built from the same state). The completed
+        // termination never asks twice; only the emergency path can.
+        if self.system.terminated && self.system.saved.contains(&name) {
+            self.inner.log_line(format!(
+                "save of {name} skipped: already saved since the worker stopped"
+            ));
+            return Ok(());
+        }
         if !parsed {
+            // PlayerParser.saveImmediately returns when the save was not
+            // parsed; said aloud so a lost save is never silent.
+            eprintln!("[live] the save of {name} is skipped: its save file was never parsed");
+            self.inner
+                .log_line(format!("save of {name} skipped (save not parsed)"));
+            self.saves_skipped.push(name);
             return Ok(());
         }
         // PlayerSaver.saveFamiliarManager reads the current familiar off the
@@ -666,11 +692,18 @@ impl repository::Host<P> for Live {
                 player.save_text(state, Some(&location), env)
             })
             .map_err(rfail)?;
+        #[cfg(feature = "test-hooks")]
+        if self.system.terminated {
+            self.test_faults.before_termination_save(&name);
+        }
         let path = std::path::PathBuf::from(format!("{}{name}.json", self.inner.save_path));
         self.saves
             .send(SaveJob { path, text })
             .map_err(|_| repository::Error::Exception("the saver thread stopped".into()))?;
         self.saved += 1;
+        if self.system.terminated {
+            self.system.saved.push(name);
+        }
         Ok(())
     }
     fn log(&mut self, level: LogLevel, message: &str) -> repository::Result<()> {
@@ -950,8 +983,8 @@ impl login::Host<P> for Live {
         self.inner.log_line(format!("printStackTrace {error:?}"));
     }
     fn is_updating(&mut self) -> bool {
-        // SystemManager: this world never schedules an update.
-        false
+        // SystemManager.isUpdating() (super::system).
+        self.system_is_updating()
     }
     fn parse_save(&mut self, p: &P) -> login::Result<Option<Parser>> {
         let location = self.inner.slot(p).location.clone();
@@ -1606,6 +1639,19 @@ impl driver::Host<P> for Live {
         Ok(())
     }
     fn pulse_body(&mut self, pulse: &pulses::Handle) -> driver::Result<bool> {
+        // After the termination has stopped the worker, no pulse body runs:
+        // the pulse ends (a cleared player must not change after its save
+        // was built, and no login pulse may admit a player).
+        if self.system_terminated() {
+            self.inner
+                .not_ported
+                .skip("a world pulse after the termination (ended without its body)");
+            return Ok(true);
+        }
+        // SystemUpdate's pulse (super::system).
+        if let Some(result) = self.system_pulse_body(pulse) {
+            return result.map_err(fail);
+        }
         // Combat pulses, impact pulses and death tasks (super::combat).
         if let Some(result) = self.combat_pulse_body(pulse) {
             return result.map_err(fail);
@@ -1778,6 +1824,10 @@ impl driver::Host<P> for Live {
         }
     }
     fn tick_listeners(&mut self) -> driver::Result<()> {
+        // After an in-tick termination (super::system) the world stops.
+        if self.system_terminated() {
+            return Ok(());
+        }
         // The canonical state's runner (movement pulses) is the rest of
         // GameWorld.Pulser.updateAll: run here, right after the world runner.
         self.with_walk(|world| world.pulses()).map_err(fail)?;
@@ -1791,6 +1841,9 @@ impl driver::Host<P> for Live {
         Ok(())
     }
     fn managers_tick(&mut self) -> driver::Result<()> {
+        if self.system_terminated() {
+            return Ok(());
+        }
         self.inner
             .not_ported
             .skip("Managers.tick (manager plugins: Grand Exchange and others)");
@@ -1814,6 +1867,10 @@ impl driver::Host<P> for Live {
         })
     }
     fn npc_tick(&mut self, npc: &P) -> driver::Result<()> {
+        // After an in-tick termination (super::system) no NPC acts.
+        if self.system_terminated() {
+            return Ok(());
+        }
         // One NPC's failure is isolated (super::faults): the sequence goes
         // on with the next NPC instead of ending the tick for everyone.
         let result = self.npc_tick_unisolated(npc);

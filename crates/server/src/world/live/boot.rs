@@ -512,6 +512,10 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             values,
             crate::runtime::wall_clock(),
         )?,
+        system: Default::default(),
+        saves_skipped: Vec::new(),
+        #[cfg(feature = "test-hooks")]
+        test_faults: Default::default(),
     };
     // The start-up's NPCs in the live repository and the scene's chunks;
     // the tab content's component plugins and interface listeners.
@@ -561,6 +565,15 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_chests()?;
     live.install_pick_doors()?;
     live.install_familiars()?;
+    // GameWorld.prompt(true)'s last flag: PRIVATE in dev mode, otherwise
+    // ACTIVE (super::system); the worker thread starts right after.
+    let state = if live.inner.settings.dev_mode {
+        crate::world::system_manager::State::Private
+    } else {
+        crate::world::system_manager::State::Active
+    };
+    live.system_flag(state)
+        .map_err(|e| format!("SystemManager.flag: {}", e.java_string()))?;
     Ok(Booted {
         live,
         configuration,
