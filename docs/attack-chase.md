@@ -68,29 +68,36 @@ also replayed as plain movement actions.
 statements are combat-pulse-oracle; the pathfinders and the walking queue are
 their own corpora.
 
-## Replacing the live world's chase
+## The live world's chase
 
 `world/live/combat/host.rs` answers `combat_pulse::Host`'s three movement
-services with a simplified path (`Live::chase`). To use the library:
+services through this library:
 
-- Keep a `movement::Movement` per combat entry (in place of
-  `entry.chase: Option<Location>`), made by
-  `self.with_walk(|world| combat_chase::new(world, id, Some(node)))` when the
-  entity's combat pulse is made. If the live world keeps making combat entries
-  lazily, the constructor's takeover of `currentMovement` happens later than
-  in the original (at the first attack instead of at construction) and must
-  be recorded as a deviation.
-- `movement_set_last(entity)` is `combat_chase::set_last(&movement)`;
-  `movement_set_destination(entity, victim)` is
-  `combat_chase::set_destination(&movement, victim.map(P::node))`.
-- `movement_update_path(entity)` is
-  `self.with_walk(|world| combat_chase::update_path(&mut movement, world))`
-  (`player_walk::World` is the `movement::Context`), replacing `Live::chase`.
+- Each combat entry keeps a `movement::Movement` (`Entry::chase`), made by
+  `player_walk::World::combat_motion` (the same `MovementPulse(entity, null)`
+  constructor call as `combat_chase::new`, registered as a movement of the
+  canonical state with the class `CombatPulse$movement$1`, whose `pulse()` is
+  `combat_chase::pulse()`). Deviation: it is made at the entity's first
+  `setVictim` (or `updatePath`), not when the entity is constructed, so the
+  constructor's takeover of `currentMovement` (stopping the previous movement
+  and resetting the walking queue) happens then, once per entity.
+- `movement_set_last` is `combat_chase::set_last`, `movement_set_destination`
+  is `combat_chase::set_destination`, and `movement_update_path` is
+  `combat_chase::update_path` over `player_walk::World` (the
+  `movement::Context`; the victim and combat flag it reads are the actor
+  view `sync_combat` keeps).
+- `updatePath` faces the destination on every step it adds
+  (`Entity.face(victim)`). For an NPC mover the walk world's face event is
+  answered with the NPC's update masks (`combat::masks::npc_face_on`, the
+  combat host's own NPC face); before that join the event was refused for
+  NPCs, the refusal stopped the NPC's combat pulse and the next round of
+  the live_world `mutual` scenario stalled.
 
-Where `Live::chase` differs from the original today: it asks
-`Flag::Entity.destination` for a tile beside the victim (the original's flag
-is null and the path goes to the victim node); it does not run the
-inside-the-victim border step, the truncation, the wait rule, the path
-interrupt, the face per step or the hint icon; it skips a path when the last
-one went to the same tile and steps remain (the original finds one every
-time).
+This replaced `Live::chase`, a simplified path to `Flag::Entity`'s tile
+beside the victim without the inside-the-victim border step, the
+truncation, the wait rule, the path interrupt, the face per step or the hint
+icon. Without the wait rule an attacker and a victim that fight each other
+on one tile both stepped out at the same moment onto the same tile, again
+and again, and neither could swing: the test-world kit's unexplained stall
+(the live_world `sametile` scenario reproduced it on its second try before
+this change and checks it now).

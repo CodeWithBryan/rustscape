@@ -25,7 +25,8 @@
 //! The familiar, its boost and hasFamiliar are the player's familiar
 //! manager's (super::super::familiars). Not ported, and answered by name
 //! (docs/live-world.md): SkillcapePerks (inactive), the bird nest drop,
-//! the ResourceProducedEvent and the inferno adze's projectile (skipped),
+//! and the inferno adze's projectile (skipped; `PlayerDispatch`, the
+//! ResourceProducedEvent, is dispatched through super::super::events),
 //! and the farming patch of a farmed tree (none found, so such a tree's
 //! depletion ends without a stump, as the original's does for an object
 //! that is not a patch). The undercover tree 10041's NPC dialogue (the
@@ -322,11 +323,15 @@ impl Context for Gather<'_> {
                 Ok(Arg::Null)
             }
             S::PlayerDispatch => {
-                self.live
-                    .inner
-                    .not_ported
-                    .skip("ResourceProducedEvent dispatch (entity event hooks not ported)");
-                Ok(Arg::Null)
+                // player.dispatch(ResourceProducedEvent(id, amount, node, original)).
+                let event = super::super::events::LiveEvent::ResourceProduced {
+                    item: int(args.first())?,
+                    amount: int(args.get(1))?,
+                };
+                match self.live.entity_event(&p.0, event) {
+                    Ok(()) => Ok(Arg::Null),
+                    Err(e) => self.fail(e),
+                }
             }
             S::PlayerGetAttribute => {
                 let attributes = self.live.inner.canonical(&p).player.attributes();

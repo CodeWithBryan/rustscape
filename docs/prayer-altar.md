@@ -47,5 +47,5 @@ reading the pinned sources.
 `PrayerAltarListener` is in the scan. `hasRequirement` answers false by name
 (no quest is registered in this world), so the tribal statue (3863) returns
 without a message, as the original does for a player without Tai Bwo Wannai
-Trio. `PrayerPointsRechargeEvent` is skipped by name (entity event hooks are
-not ported).
+Trio. `PrayerPointsRechargeEvent` is dispatched (docs/entity-events.md); no
+hook registered in the live world listens for it.

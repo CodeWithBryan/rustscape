@@ -84,6 +84,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             cache: cache.clone(),
             saves,
             verbose,
+            event_probe: Vec::new(),
         };
         return rs09_server::world::live::server::run(options, tcp, websocket, &cache);
     }

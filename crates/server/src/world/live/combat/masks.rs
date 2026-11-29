@@ -387,21 +387,7 @@ impl Live {
     /// `Entity.face(entity)` of an NPC.
     pub fn npc_face(&mut self, node: Node, target: Option<FaceTarget>) -> um::Result<bool> {
         let masks = self.npc_masks(node);
-        match target {
-            None => {
-                if masks.unregister_synced(3)? {
-                    masks.register(&mut Registry, Flag::FaceEntity, None, false)
-                } else {
-                    Ok(true)
-                }
-            }
-            Some(target) => masks.register(
-                &mut Registry,
-                Flag::FaceEntity,
-                Some(Payload::Face(target)),
-                true,
-            ),
-        }
+        npc_face_on(&masks, target)
     }
     /// `Entity.faceLocation(location)` of an NPC.
     pub fn npc_face_location(
@@ -525,5 +511,26 @@ impl Live {
         } else {
             FaceTarget::Player(p.0.clone())
         }
+    }
+}
+
+/// `Entity.face(entity)` on an NPC's masks: a FaceEntity mask for a target,
+/// or the synced one unregistered (and a null FaceEntity registered) for
+/// none. Shared by the combat host and the walk world's face events.
+pub fn npc_face_on(masks: &NpcMasks, target: Option<FaceTarget>) -> um::Result<bool> {
+    match target {
+        None => {
+            if masks.unregister_synced(3)? {
+                masks.register(&mut Registry, Flag::FaceEntity, None, false)
+            } else {
+                Ok(true)
+            }
+        }
+        Some(target) => masks.register(
+            &mut Registry,
+            Flag::FaceEntity,
+            Some(Payload::Face(target)),
+            true,
+        ),
     }
 }

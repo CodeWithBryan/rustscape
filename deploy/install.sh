@@ -26,8 +26,18 @@ rm -rf "$ROOT/cache.new" && cp -r "$BUNDLE/cache" "$ROOT/cache.new"
 rm -rf "$ROOT/cache" && mv "$ROOT/cache.new" "$ROOT/cache"
 if [ ! -e "$ROOT/world/worldprops/default.conf" ]; then
     cp -r "$BUNDLE/world" "$ROOT/world"
-    # Friends are regular players, not administrators.
-    sed -i 's/^noauth_default_admin = true/noauth_default_admin = false/' "$ROOT/world/worldprops/default.conf"
+    # Friends are regular players, not administrators. Development mode off
+    # as well: with `dev = true` every player passes the command rights
+    # check (CommandSystem's isDevMode branch) and can run ::item, ::tele,
+    # ::setlevel or ::shutdown.
+    sed -i -E 's/^noauth_default_admin[[:space:]]*=[[:space:]]*true/noauth_default_admin = false/' "$ROOT/world/worldprops/default.conf"
+    sed -i -E 's/^dev[[:space:]]*=[[:space:]]*true/dev = false/' "$ROOT/world/worldprops/default.conf"
+fi
+# A kept configuration is not changed, but say so when it lets every player
+# run administrator commands.
+if grep -Eq '^(dev|noauth_default_admin)[[:space:]]*=[[:space:]]*true' "$ROOT/world/worldprops/default.conf"; then
+    echo "WARNING: $ROOT/world/worldprops/default.conf has dev = true or noauth_default_admin = true:" >&2
+    echo "         every player can run administrator commands. Set both to false and restart rs09-world." >&2
 fi
 install -m 755 "$BUNDLE/deploy/add-player.py" "$BUNDLE/deploy/rs09-update" "$ROOT/deploy/"
 install -m 644 "$BUNDLE/deploy/starter.json" "$ROOT/deploy/"

@@ -132,9 +132,10 @@ impl super::host::Live {
         self.familiar_forget(node);
         let talk = &mut self.round.talk;
         talk.interpreters.remove(&node);
-        talk.close_hooks.remove(&node);
         talk.scripts.remove(&node);
         self.inner.shops.open.remove(&node);
+        // The Player object, and its hook map with it, is gone.
+        self.inner.entity_hooks.remove(&node);
         let trade = &mut self.round.trade;
         trade.modules.remove(&node);
         trade.targets.remove(&node);

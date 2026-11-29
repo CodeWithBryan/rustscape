@@ -273,11 +273,20 @@ impl shops::Host for ShopHost<'_> {
         crate::world::packet_handlers::examine::item_examine_text(&definition, |s| s.to_lowercase())
             .map_err(service)
     }
-    fn shop_event(&mut self, _: &NodeHandle, _: ShopEvent, _: i32, _: i32, _: &Item) -> Result<()> {
-        self.inner.not_ported.skip(
-            "ItemShopPurchaseEvent/ItemShopSellEvent dispatch (entity event hooks not ported)",
-        );
-        Ok(())
+    fn shop_event(
+        &mut self,
+        p: &NodeHandle,
+        kind: ShopEvent,
+        _: i32,
+        _: i32,
+        _: &Item,
+    ) -> Result<()> {
+        // player.dispatch(ItemShopPurchaseEvent/ItemShopSellEvent(...)).
+        let event = match kind {
+            ShopEvent::Purchase => super::events::LiveEvent::ItemShopPurchase,
+            ShopEvent::Sale => super::events::LiveEvent::ItemShopSell,
+        };
+        self.inner.entity_event(p.node, event).map_err(service)
     }
     fn view(&mut self, _: &NodeHandle, _: &Item, _: &Plugin) -> Result<Option<Item>> {
         refuse("a content ShopItemView")

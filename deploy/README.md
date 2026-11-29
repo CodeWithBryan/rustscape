@@ -18,6 +18,15 @@ of memory with nobody playing. `install.sh`, `create-container.sh` and
   with any password. Password login needs the SQL account storage, and the
   server has no account creation. Limit who can reach the port if that
   matters. `install.sh` sets `noauth_default_admin = false`.
+- **No admin commands for friends.** With `dev = true` (the original's
+  development setting, also in the world template) every player passes the
+  command rights check and can run `::item`, `::tele`, `::setlevel` or
+  `::shutdown`. A first install sets `dev = false` as well. An existing
+  configuration is kept as it is: `install.sh` prints a warning when it
+  still has `dev = true` or `noauth_default_admin = true`; edit
+  `/opt/rs09/world/worldprops/default.conf` and restart `rs09-world`.
+  Development mode also shortens some delays and adds debug messages, so
+  those follow the original's non-development branches.
 - **New characters need a starter save.** A new character starts on Tutorial
   Island and the tutorial is not ported: its hits miss and its experience is
   capped. Before a friend's first login run

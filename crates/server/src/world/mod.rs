@@ -42,6 +42,7 @@ pub mod driver;
 pub mod drop_tables;
 pub mod dynamic_region;
 pub mod dynamic_scene;
+pub mod entity_events;
 pub mod entity_regions;
 pub mod equipment_registers;
 pub mod familiars;
