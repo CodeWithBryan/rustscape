@@ -9,7 +9,8 @@ It exists because unit tests can all pass while the running client is
 broken: live NPCs could not be clicked (CodeWithBryan/rustscape#11) and only
 a person clicking found it. This test finds that bug (below).
 
-**It opens a window.** Run it only when you mean to. The client is always
+**It opens a window**, so it refuses to run unless `RS09_ALLOW_VISUAL=1` is
+set (tests and agents are headless by default; AGENTS.md). The client is always
 started with `--mute` (and `--no-music`). On Windows the command starts it
 with CreateProcess and `STARTUPINFO.wShowWindow = SW_SHOWMINNOACTIVE`, which
 the first `ShowWindow` of the process (miniquad's) takes in place of its
@@ -25,7 +26,7 @@ it ends, on failure and on a time-out too.
 ## Running it
 
 ```powershell
-cargo xtask client-smoke --data runs/world-trace-oracle/template
+$env:RS09_ALLOW_VISUAL = '1'; cargo xtask client-smoke --data runs/world-trace-oracle/template
 ```
 
 It needs `assets/cache` and a world folder (see

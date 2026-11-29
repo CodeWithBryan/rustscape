@@ -914,6 +914,7 @@ pub fn generate(root: &Path, check: bool) -> Result<()> {
     let input_path = build.join("input.txt");
     fs::write(&input_path, &input)?;
     let output = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(root)
         .arg("-cp")
         .arg(&classes)

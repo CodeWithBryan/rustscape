@@ -14,6 +14,10 @@
 //! `cargo xtask display-oracle` runs the unchanged `DisplayMode` over this
 //! list (`fixtures/display/screen.jsonl`, replayed by `tests/display.rs`).
 //! Windows only: elsewhere this client lists no modes.
+//!
+//! Not headless: the JVM must ask the real screen, which
+//! `-Djava.awt.headless=true` would refuse. It opens no window (AGENTS.md
+//! names it as an exception).
 use rs09_client::display::{Display, Mode, System};
 use std::{path::Path, process::Command};
 

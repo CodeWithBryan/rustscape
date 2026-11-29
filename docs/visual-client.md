@@ -217,6 +217,14 @@ of the loading state), a file named
 packets received (`game/inject.rs`). `RS09_POSTED_POINTER` set makes the
 client take the pointer from window messages alone, for runs that post them.
 
+Automation that starts this window is opt-in: `cargo xtask client-smoke` and
+the `oracle/refcompare` launchers (`Start-RcRust`, `Start-RcOrig`,
+`run-original.ps1`) refuse unless `RS09_ALLOW_VISUAL=1` is set, and run the
+client muted and close it afterwards. Tests and agents use the headless tools
+instead (the test-world kit, `live_world`, the headless agent). Starting the
+client by hand and `tools/play.ps1` are not gated, and the client itself never
+reads the variable.
+
 ### Prepared packs (Python)
 
 No Python step is needed to run the client. The Python route below still

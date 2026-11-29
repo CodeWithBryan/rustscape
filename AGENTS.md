@@ -3,6 +3,25 @@
 The objective is full replacement of the pinned server and RT4 client, including
 Java and Kotlin, while preserving observable gameplay and improving performance.
 
+- Tests and agents are headless by default: use the test-world kit, `live_world`
+  and the headless agent. Run the visual client only when a check needs real
+  rendering or click picking, with `RS09_ALLOW_VISUAL=1` (`cargo xtask
+  client-smoke` and the `oracle/refcompare` launchers refuse without it), muted,
+  closed afterwards, and say why in the PR or brief. The variable gates only
+  those automation wrappers: the client binary itself never checks it, so an
+  agent must not start it directly (`cargo run -p rs09-client`, `rs09-client.exe`)
+  without the same opt-in and a stated reason. A person running it by hand and
+  `tools/play.ps1` for local play are not gated. The xtask JVM oracles and the
+  `terrain_oracle` example pass `-Djava.awt.headless=true`, with two
+  exceptions that need a real display: display-oracle (`DisplayOracle`,
+  `ScreenOracle`), because the original `DisplayMode` needs real
+  `java.awt.Frame`s, which headless mode refuses (they are sized but never
+  shown, and must never be); and the `screen_modes` example, because
+  `FullScreenManager` asks `GraphicsDevice.getDisplayModes()` of the real
+  screen (a query, no window). The Python
+  harnesses create no window and are unchanged (their generators are hashed
+  into the fixtures' provenance); a new one that touches AWT passes the flag.
+
 - For modern InteractionListeners changes, reproduce interaction-listeners-oracle
   and affected scripts/legacy-interaction/interaction-runtime/player-walk/pulses
   corpora; run interaction_listeners and those native suites plus all three examples.
@@ -2504,8 +2523,9 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   client against a test world with the capture-only scripted pointer
   `--capture-npc-menu` (game/npc_menu_capture.rs): it feeds synthetic events
   to the input translator and reads the frame's own pick and menus. It opens
-  a window (minimized, not activated, on Windows): run it only when asked or
-  when checking a client-facing change, always muted, never on 43594. Its
+  a window (minimized, not activated, on Windows), so it refuses without
+  `RS09_ALLOW_VISUAL=1`: run it only when asked or when checking a
+  client-facing change, always muted, never on 43594. Its
   checks rest on JSON capture files, not pixels; it establishes one path
   (login, Lumbridge scene, NPC pick, menus, attack), not the client.
 - Headless agent actions (`headless/agent.rs`) build packets only through the

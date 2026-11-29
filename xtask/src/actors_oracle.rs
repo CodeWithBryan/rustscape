@@ -190,6 +190,7 @@ pub fn generate(root: &Path, check: bool) -> Result<()> {
         .args(&sources))?;
     let cache = cache_assets::directory(root);
     let output = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(root)
         .arg("-cp")
         .arg(&classes)
