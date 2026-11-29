@@ -25,6 +25,7 @@ enum Payload {
     Spot(Graphics),
     FaceLocation(Location),
     FaceEntity(FaceTarget),
+    ForceMove(super::force_movement::ForceMoveCtx),
     /// `HitMark(amount, type, entity)`: the entity, the amount, the hitsplat
     /// ordinal and the health ratio read when the impact was handed over.
     #[allow(dead_code)]
@@ -253,6 +254,15 @@ impl PreparedMasks {
             result.map(|_| true)
         }
     }
+    /// `getUpdateMasks().register(EntityFlag.ForceMove, ctx)`.
+    pub fn force_move(&self, context: super::force_movement::ForceMoveCtx) -> masks::Result<bool> {
+        self.register(
+            Flag::ForceMove,
+            Some(Payload::ForceMove(context)),
+            false,
+            || 0,
+        )
+    }
     /// Entity.face(null) registers a clear only after removing a persistent face.
     pub fn clear_face_entity(&self) -> masks::Result<bool> {
         let removed = self.core.unregister_synced(4)?;
@@ -377,7 +387,7 @@ impl<F: FnMut() -> i64> masks::Writer<Handle, Payload> for Context<'_, '_, F> {
         _: &Core,
         provider: ProviderHandle,
         context: Option<Payload>,
-        _: Handle,
+        viewer: Handle,
         buffer: &mut Vec<u8>,
     ) -> masks::Result<()> {
         match (provider.flag, context) {
@@ -418,6 +428,37 @@ impl<F: FnMut() -> i64> masks::Writer<Handle, Payload> for Context<'_, '_, F> {
                     (y as u8).wrapping_add(128),
                     (y >> 8) as u8,
                 ]);
+            }
+            // PlayerFlags530.ForceMove: the tiles as scene coordinates of
+            // the viewer's last scene graph (`writeToDynamic`'s player).
+            (Flag::ForceMove, Some(Payload::ForceMove(ctx))) => {
+                let base = viewer
+                    .read()
+                    .last_scene
+                    .as_ref()
+                    .map(|l| l.coordinates())
+                    .ok_or(masks::Error::Null)?;
+                let scene = |[x, y, _]: [i32; 3]| {
+                    [
+                        x.wrapping_sub(((base[0] >> 3) - 6) << 3),
+                        y.wrapping_sub(((base[1] >> 3) - 6) << 3),
+                    ]
+                };
+                let [sx, sy] = scene(ctx.start);
+                let [dx, dy] = scene(ctx.dest);
+                let end = ctx
+                    .start_arrive
+                    .wrapping_add(1)
+                    .max(ctx.start_arrive.wrapping_add(ctx.dest_arrive));
+                buffer.extend([
+                    (sx as u8).wrapping_neg(),
+                    sy as u8,
+                    (dx as u8).wrapping_add(128),
+                    dy as u8,
+                ]);
+                buffer.extend((ctx.start_arrive as u16).to_le_bytes());
+                buffer.extend((end as u16).to_le_bytes());
+                buffer.push((ctx.direction.to_integer() as u8).wrapping_neg());
             }
             (Flag::FaceEntity, None) => buffer.extend([255, 127]),
             (Flag::FaceEntity, Some(Payload::FaceEntity(target))) => {

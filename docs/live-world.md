@@ -80,7 +80,8 @@ This is a playable engine slice, **not a complete server**: content (login
 listeners, quests, tutorial, content item, NPC and scenery handlers other
 than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
-timers, the spells and teleports listed below as refused, ForceMovement,
+timers, the spells and teleports listed below as refused, ForceMovement
+other than the Gnome Stronghold course's (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.
@@ -1664,6 +1665,14 @@ reach with `dev = false`.
   LightSourceExtinguisher as the item definitions' "extinguish" option
   handler, and SnelmCraftPulse. Tanning and the rest of the crafting
   package are not ported.
+  Agility's Gnome Stronghold course is installed (`items/agility.rs` over
+  `world/agility.rs`, docs/agility.md; the library is replayed against
+  the JVM corpus `fixtures/agility`, the live binding is not):
+  GnomeStrongholdCourse as its ten obstacles' option handler with its
+  `getDestination`, the five trainers, AgilityHandler's pulses and
+  ForceMovements on the world pulser, the ForceMove mask, the course
+  extension and the logout listeners. The other courses and the
+  shortcuts are not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a
@@ -1719,8 +1728,9 @@ reach with `dev = false`.
   PIN settings; a character with a PIN cannot open its bank here), the
   secondary bank purchase, assist sessions (`world::player_managers`'
   AssistSession), the global handlers' `openDialogue`, and ForceMovement
-  (`world::force_movement`: its Host, its pulses by identity and the
-  ForceMove mask encoder, which is not ported; nothing installed calls it).
+  other than agility's (`world::force_movement`; the Gnome Stronghold
+  course runs it with the players' ForceMove mask encoder,
+  docs/agility.md).
 - The rest of the install round (in order): the rest of spells and
   teleports (above), the teleport jewellery and tablets, the everyday item handlers
   other than the four use-with listeners installed (`items/everyday.rs`), zone overlays

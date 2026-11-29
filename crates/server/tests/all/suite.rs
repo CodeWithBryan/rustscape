@@ -10,6 +10,9 @@ pub mod action_locks;
 #[path = "../activities.rs"]
 pub mod activities;
 
+#[path = "../agility.rs"]
+pub mod agility;
+
 #[path = "../animator.rs"]
 pub mod animator;
 

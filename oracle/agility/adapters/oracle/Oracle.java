@@ -1,0 +1,189 @@
+package oracle;
+
+import content.global.skill.agility.AgilityCourse;
+import content.global.skill.agility.AgilityHandler;
+import content.global.skill.agility.GnomeStrongholdCourse;
+import core.game.node.entity.impl.Animator.Priority;
+import core.game.node.entity.player.Player;
+import core.game.node.scenery.Scenery;
+import core.game.world.map.Direction;
+import core.game.world.map.Location;
+import core.game.world.update.flag.context.Animation;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.util.Random;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+
+/** Drives the unmodified agility sources over the recording world, one JSON case per line. */
+public final class Oracle {
+    private static GnomeStrongholdCourse course;
+    private static Random random;
+
+    public static void main(String[] args) throws Throwable {
+        JSONParser parser = new JSONParser();
+        java.lang.reflect.Field holder = Class.forName("java.lang.Math$RandomNumberGeneratorHolder").getDeclaredField("randomNumberGenerator");
+        holder.setAccessible(true);
+        random = (Random) holder.get(null);
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        PrintStream out = new PrintStream(System.out, false, "UTF-8");
+        for (String line; (line = in.readLine()) != null; ) {
+            if (line.isEmpty()) continue;
+            JSONObject c = (JSONObject) parser.parse(line);
+            c.put("expected", run(c));
+            out.println(c.toJSONString());
+        }
+        out.flush();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray run(JSONObject c) throws Throwable {
+        W.state = (JSONObject) new JSONParser().parse(((JSONObject) c.get("state")).toJSONString());
+        W.player = new Player();
+        W.npcs.clear();
+        W.pulses.clear();
+        W.extension = null;
+        // The course's statics: USED_PIPES and TRAINERS start empty in each case.
+        java.lang.reflect.Field companion = GnomeStrongholdCourse.class.getDeclaredField("USED_PIPES");
+        companion.setAccessible(true);
+        int[] pipes = (int[]) companion.get(null);
+        pipes[0] = 0;
+        pipes[1] = 0;
+        java.lang.reflect.Field trainers = GnomeStrongholdCourse.class.getDeclaredField("TRAINERS");
+        trainers.setAccessible(true);
+        Object[] npcs = (Object[]) trainers.get(null);
+        java.util.Arrays.fill(npcs, null);
+        random.setSeed(((Number) W.state.get("seed")).longValue());
+        course = new GnomeStrongholdCourse();
+        JSONArray results = new JSONArray();
+        for (Object o : (JSONArray) c.get("ops")) {
+            JSONObject op = (JSONObject) o;
+            W.trace = new JSONArray();
+            JSONObject result = new JSONObject();
+            try {
+                result.put("result", step(op));
+            } catch (RuntimeException e) {
+                result.put("throws", failure(e));
+            }
+            result.put("trace", W.trace);
+            result.put("pulses", W.describe());
+            result.put("course", courseState());
+            results.add(result);
+        }
+        return results;
+    }
+
+    private static Object courseState() {
+        if (W.extension == null) return null;
+        AgilityCourse c = (AgilityCourse) W.extension;
+        JSONArray passed = new JSONArray();
+        for (boolean b : c.getPassedObstacles()) passed.add(b);
+        return W.list(c.getClass().getName(), passed);
+    }
+
+    private static String failure(RuntimeException e) {
+        if (e instanceof NullPointerException) return "Null";
+        if (e instanceof ClassCastException) return "Cast";
+        if (e instanceof IndexOutOfBoundsException) return "Index";
+        return e.getClass().getName();
+    }
+
+    private static int n(JSONObject op, String key) { return ((Number) op.get(key)).intValue(); }
+    private static double d(JSONObject op, String key) { return ((Number) op.get(key)).doubleValue(); }
+    private static Location at(JSONObject op, String key) { return W.place(op.get(key)); }
+    private static String text(JSONObject op, String key) { return (String) op.get(key); }
+    private static Direction direction(JSONObject op) {
+        Object v = op.get("direction");
+        return v == null ? null : Direction.valueOf((String) v);
+    }
+    /** Animation.create(id), or null. */
+    private static Animation anim(JSONObject op) {
+        Object v = op.get("anim");
+        return v == null ? null : Animation.create(((Number) v).intValue());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object step(JSONObject op) throws Throwable {
+        String kind = (String) op.get("op");
+        Player p = W.player;
+        switch (kind) {
+            case "set":
+                W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
+                return null;
+            case "configure":
+                return course.newInstance(null).getClass().getName();
+            case "handle":
+                return course.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
+            case "destination":
+                return W.loc(course.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
+            case "getCourse":
+                return course.getCourse(p).getClass().getName();
+            case "extension":
+                W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p) : null;
+                return null;
+            case "flag":
+                ((AgilityCourse) W.extension).flag(n(op, "index"));
+                return null;
+            case "hit": {
+                Method m = AgilityCourse.class.getDeclaredMethod("getHitAmount", Player.class);
+                m.setAccessible(true);
+                return m.invoke(null, p);
+            }
+            case "hasFailed":
+                return AgilityHandler.hasFailed(p, n(op, "level"), d(op, "chance"));
+            case "failWalk":
+                AgilityHandler.failWalk(p, n(op, "delay"), at(op, "start"), at(op, "end"), at(op, "dest"), anim(op), n(op, "speed"),
+                        n(op, "hit"), text(op, "message"), direction(op));
+                return null;
+            case "fail":
+                AgilityHandler.fail(p, n(op, "delay"), at(op, "dest"), anim(op), n(op, "hit"), text(op, "message"));
+                return null;
+            case "forceWalk":
+                if (op.containsKey("delay"))
+                    AgilityHandler.forceWalk(p, n(op, "index"), at(op, "start"), at(op, "end"), anim(op), n(op, "speed"), d(op, "xp"),
+                            text(op, "message"), n(op, "delay"));
+                else if (op.containsKey("direction"))
+                    AgilityHandler.forceWalk(p, n(op, "index"), at(op, "start"), at(op, "end"), anim(op), n(op, "speed"), d(op, "xp"),
+                            text(op, "message"), direction(op));
+                else
+                    AgilityHandler.forceWalk(p, n(op, "index"), at(op, "start"), at(op, "end"), anim(op), n(op, "speed"), d(op, "xp"),
+                            text(op, "message"));
+                return null;
+            case "climb":
+                if (op.containsKey("delay"))
+                    AgilityHandler.climb(p, n(op, "index"), anim(op), at(op, "dest"), d(op, "xp"), text(op, "message"), n(op, "delay"));
+                else
+                    AgilityHandler.climb(p, n(op, "index"), anim(op), at(op, "dest"), d(op, "xp"), text(op, "message"));
+                return null;
+            case "walk":
+                if (op.containsKey("infinite"))
+                    AgilityHandler.walk(p, n(op, "index"), at(op, "start"), at(op, "end"), anim(op), d(op, "xp"), text(op, "message"),
+                            Boolean.TRUE.equals(op.get("infinite")));
+                else
+                    AgilityHandler.walk(p, n(op, "index"), at(op, "start"), at(op, "end"), anim(op), d(op, "xp"), text(op, "message"));
+                return null;
+            case "setObstacleFlag":
+                AgilityHandler.setObstacleFlag(p, n(op, "index"));
+                return null;
+            case "pulse":
+                if (n(op, "k") >= W.pulses.size()) return "no pulse";
+                return W.pulses.get(n(op, "k")).pulse();
+            case "stop":
+                if (n(op, "k") >= W.pulses.size()) return "no pulse";
+                W.pulses.get(n(op, "k")).stop();
+                return null;
+            case "logout": {
+                kotlin.jvm.functions.Function1<Player, kotlin.Unit> listener = p.logoutListeners.get(text(op, "key"));
+                if (listener == null) return "none";
+                listener.invoke(p);
+                return null;
+            }
+            default:
+                throw new IllegalArgumentException(kind);
+        }
+    }
+}

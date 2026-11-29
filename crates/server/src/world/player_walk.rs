@@ -1144,6 +1144,14 @@ impl<S: Services> World<'_, S> {
         let q = self.queue(node)?;
         navigation::add(&mut Walking { world: self, node }, &q, x, y).map_err(Error::Movement)
     }
+    /// `entity.getWalkingQueue().addPath(x, y, runDisabled)` on its own
+    /// (AgilityHandler.walk).
+    pub fn queue_add_run(&mut self, node: Node, x: i32, y: i32, run_disabled: bool) -> Result<()> {
+        let q = self.queue(node)?;
+        q.clone()
+            .add_path(&mut Walking { world: self, node }, x, y, Some(run_disabled))
+            .map_err(|e| Error::Movement(navigation::walking_error(e)))
+    }
     pub fn find_path(
         &mut self,
         node: Node,

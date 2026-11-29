@@ -117,6 +117,20 @@ impl Direction {
         }
     }
 
+    /// `toInteger()`: the constructor's `value`.
+    pub fn to_integer(self) -> i32 {
+        match self {
+            Self::North => 0,
+            Self::East => 1,
+            Self::South => 2,
+            Self::West => 3,
+            Self::NorthEast => 4,
+            Self::SouthEast => 5,
+            Self::SouthWest => 6,
+            Self::NorthWest => 7,
+        }
+    }
+
     pub fn value_of(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|d| d.name() == name)
     }

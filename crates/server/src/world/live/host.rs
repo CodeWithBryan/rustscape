@@ -548,10 +548,13 @@ impl repository::Host<P> for Live {
         Ok(())
     }
     fn player_logout_listeners(&mut self, p: &P) -> repository::Result<()> {
-        // The "autowalk" listener of a door (super::items::doors); no other
-        // content of this world adds one.
+        // The "autowalk" listener of a door (super::items::doors) and the
+        // "forcewalk" and "agility" listeners (super::items::agility); no
+        // other content of this world adds one.
         self.door_logout_listener(p)
-            .map_err(|e| repository::Error::Exception(format!("autowalk logout listener: {e}")))
+            .map_err(|e| repository::Error::Exception(format!("autowalk logout listener: {e}")))?;
+        self.agility_logout_listeners(p)
+            .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))
     }
     fn has_familiar(&mut self, p: &P) -> repository::Result<bool> {
         // familiarManager.hasFamiliar() (super::familiars).
@@ -1635,6 +1638,10 @@ impl driver::Host<P> for Live {
         if let Some(result) = self.magic_pulse_stop(pulse) {
             return result.map_err(fail);
         }
+        // AgilityHandler's ForceMovement subclasses (super::items::agility).
+        if let Some(result) = self.agility_pulse_stop(pulse) {
+            return result.map_err(fail);
+        }
         pulses::stop_base(pulse);
         Ok(())
     }
@@ -1746,6 +1753,10 @@ impl driver::Host<P> for Live {
         // SoftCraftPulse, HardCraftPulse and DragonCraftPulse
         // (super::items::crafting_leather).
         if let Some(result) = self.crafting_leather_pulse_body(pulse) {
+            return result.map_err(fail);
+        }
+        // AgilityHandler's pulses and movements (super::items::agility).
+        if let Some(result) = self.agility_pulse_body(pulse) {
             return result.map_err(fail);
         }
         // WeavePulse (super::items::crafting_weaving).

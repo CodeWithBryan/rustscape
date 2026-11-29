@@ -3,10 +3,10 @@
 `world::force_movement` ports core/game/node/entity/impl/ForceMovement: the
 pulse that moves an entity from a start tile to a destination with the
 ForceMove update mask, used by agility obstacles, doors and shortcuts. It is
-a library: nothing in a session or the live world installs it yet (the
-live world's eighth install round stopped before it: nothing installed
-there calls a force movement, and the ForceMove mask's encoder is not
-ported).
+a library. The live world runs it only for agility's Gnome Stronghold
+course (docs/agility.md): the movements AgilityHandler submits run on the
+world pulser, and `prepared_masks` encodes the players' ForceMove mask
+(PlayerFlags530.ForceMove). Nothing else installed calls a force movement.
 
 ## What is ported
 
@@ -115,5 +115,7 @@ priorities and every movement's fields whole; `GAPS` is empty. 12 of 12 delibera
 ## Not ported
 
 ContentAPI `forceMove` (the script-based replacement the class's
-deprecation points to), `Direction.canMove`/`canMoveFrom`, the ForceMove
-mask's encoder, and every binding to a live session.
+deprecation points to), `Direction.canMove`/`canMoveFrom`, the NPCs'
+ForceMove mask, `run` in the live world, and every binding other than
+agility's (docs/agility.md). The players' mask encoder has no JVM corpus;
+the live lap checks it against the client's decoder.
