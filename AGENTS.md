@@ -1247,8 +1247,12 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   (world/crafting_pottery.rs, run live by
   world/live/items/crafting_pottery.rs; replayed against the JVM corpus
   fixtures/crafting-pottery from oracle/crafting-pottery, the live binding
+  is not; docs/crafting-pottery.md), crafting's weaving at a loom
+  (world/crafting_weaving.rs, run live by
+  world/live/items/crafting_weaving.rs; replayed against the JVM corpus
+  fixtures/crafting-weaving from oracle/crafting-weaving, the live binding
   is not; tanning and the rest of the crafting package are not ported;
-  docs/crafting-pottery.md) and Otto
+  docs/crafting-weaving.md) and Otto
   Godblessed's barbarian
   training conversation (dialogue_dsl/otto.rs, run live by
   world/live/items/otto.rs; its spear topic always rejects because no

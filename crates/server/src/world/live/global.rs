@@ -1740,6 +1740,10 @@ impl Live {
                 super::scenery::SceneryPlugin::Wheel => self
                     .wheel_handle(&p)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // WeaveOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Loom => self
+                    .weave_handle(&p, call.target.as_ref().map(|loom| loom.read().id))
+                    .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                 // FireOvenPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Oven => self
                     .pottery_oven_handle(&p)

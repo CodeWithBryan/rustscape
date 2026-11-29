@@ -4715,6 +4715,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     jewellery_part(address, &players).await;
     leather_part(address, &players).await;
     pottery_part(address, &players).await;
+    weaving_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -6275,6 +6276,136 @@ async fn pottery_part(address: std::net::SocketAddr, players: &std::path::Path) 
     );
     eprintln!("potman was refused a pot lid, spun a bowl and two pots and fired them");
     pot.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The weaving part of the gather scenario: `loomman` at the loom of the
+/// farm south of Falador is refused an empty sack, weaves a strip of cloth
+/// and weaves a basket, which updates the Falador diary.
+async fn weaving_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    const LOOM: (i32, i32) = (3039, 3287);
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    // Four balls of wool, six willow branches and three jute fibres, at
+    // Crafting 36.
+    let start = [3038, 3289, 0];
+    let mut inventory = vec![(0, 1759, 1), (1, 1759, 1), (2, 1759, 1), (3, 1759, 1)];
+    inventory.extend((4..10).map(|slot| (slot, 5933, 1)));
+    inventory.extend((10..13).map(|slot| (slot, 5931, 1)));
+    write_save_with(players, "traceone", "loomman", start, &inventory, |save| {
+        save["skills"][12]["static"] = Value::String("36".into());
+        save["skills"][12]["dynamic"] = Value::String("36".into());
+        // The experience stays under the 175 an unfinished tutorial caps it at.
+        save["skills"][12]["experience"] = Value::String("0.0".into());
+    });
+    let (code, loom) = Client::login(address, "loomman").await;
+    assert_eq!(code, 2, "loomman's login");
+    let mut loom = loom.unwrap();
+    loom.until(Duration::from_secs(10), "loomman's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = loom.messages.len();
+
+    // The loom's "weave" option (its second): the three-option chatbox (304) with the
+    // three products. The interpreter takes one from the child, so the
+    // sack's "Make 1" (button 7) is child 8. A sack needs four jute fibres.
+    let texts = loom.texts.len();
+    loom.send(scenery_option2(8717, LOOM.0, LOOM.1)).await;
+    loom.until_pinging(Duration::from_secs(20), "the loom's dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at == (304 << 16 | 12) && t.contains("Basket"))
+    })
+    .await;
+    loom.send(continue_option(304, 8)).await;
+    loom.until_pinging(Duration::from_secs(20), "the sack's refusal", |c| {
+        said(c, from, "You need 4 jute fibres to weave an empty sack.")
+    })
+    .await;
+    // "Make 5" of the cloth (button 14, child 15) with four balls of wool:
+    // one strip, then the pulse's refusal.
+    let texts = loom.texts.len();
+    loom.send(scenery_option2(8717, LOOM.0, LOOM.1)).await;
+    loom.until_pinging(
+        Duration::from_secs(20),
+        "the loom's dialogue for the cloth",
+        |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, at, _)| *at == (304 << 16 | 12))
+        },
+    )
+    .await;
+    loom.send(continue_option(304, 15)).await;
+    loom.until_pinging(Duration::from_secs(40), "a strip of cloth", |c| {
+        amount(c, 3224) == 1
+            && said(
+                c,
+                from,
+                "You weave the balls of wool into a strip of cloth.",
+            )
+            && said(
+                c,
+                from,
+                "You need 4 balls of wool to weave a strip of cloth.",
+            )
+    })
+    .await;
+    // "Make 1" of the basket (button 11, child 12): six willow branches,
+    // and the Falador diary's task at this loom.
+    let texts = loom.texts.len();
+    loom.send(scenery_option2(8717, LOOM.0, LOOM.1)).await;
+    loom.until_pinging(
+        Duration::from_secs(20),
+        "the loom's dialogue for the basket",
+        |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, at, _)| *at == (304 << 16 | 12))
+        },
+    )
+    .await;
+    loom.send(continue_option(304, 12)).await;
+    loom.until_pinging(Duration::from_secs(40), "a basket", |c| {
+        amount(c, 5376) == 1
+            && said(c, from, "You weave the willow branches into a basket.")
+            && said(c, from, "Achievement Diary has been updated.")
+    })
+    .await;
+    loom.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        (
+            amount(&loom, 1759),
+            amount(&loom, 5933),
+            amount(&loom, 5931),
+            loom.skills.get(&12).map(|s| s.1)
+        ),
+        (0, 0, 3, Some(68)),
+        "the wool and the branches are woven for 12 and 56 experience"
+    );
+    assert!(
+        said(
+            &loom,
+            from,
+            "Well done! You have completed a medium task in the Falador area. Your"
+        ),
+        "the Falador diary's task"
+    );
+    eprintln!("loomman was refused a sack and wove a strip of cloth and a basket");
+    loom.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

@@ -1270,8 +1270,13 @@ reach with `dev = false`.
   binding is not): PotteryPlugin in `UseWithHandler.HANDLERS` under the
   four potter's wheels, FireOvenPlugin on the four ovens' "fire" option,
   FireUseHandler under the same ovens, their two five-option skill
-  dialogues and the two pulses. Tanning and the rest of the crafting
-  package are not ported.
+  dialogues and the two pulses.
+  Weaving is installed (`items/crafting_weaving.rs` over
+  `world/crafting_weaving.rs`, docs/crafting-weaving.md; the library is
+  replayed against the JVM corpus `fixtures/crafting-weaving`, the live
+  binding is not): WeaveOptionPlugin as the scenery definitions' "weave"
+  option handler, its three-option skill dialogue and WeavePulse. Tanning
+  and the rest of the crafting package are not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a
