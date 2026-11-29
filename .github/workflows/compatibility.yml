@@ -37,14 +37,21 @@ env:
 # the test build, so it gets its own runner.
 #
 # Pull requests run on Linux, which builds the tests several times faster than
-# the Windows runner. Pushes to main and manual runs stay on Windows, where the
+# the Windows runner. Pushes to main and manual runs run on Windows, where the
 # project is developed, so a Windows-only failure still shows on main (and a
-# manual run tests any branch there). x86_64-unknown-linux-gnu links with
-# rust-lld by default; Windows uses it through .cargo/config.toml.
+# manual run tests any branch there), and on Linux too: a pull request's
+# caches (dependencies, the reference checkout, oracle markers) start from
+# main's, and only a Linux run on main leaves Linux ones.
+# x86_64-unknown-linux-gnu links with rust-lld by default; Windows uses it
+# through .cargo/config.toml.
 jobs:
   lint:
-    name: Rust formatting and lints (${{ github.event_name == 'pull_request' && 'Linux' || 'Windows' }})
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'windows-latest' }}
+    name: Rust formatting and lints (${{ matrix.os == 'ubuntu-latest' && 'Linux' || 'Windows' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned Rust toolchain
@@ -65,14 +72,22 @@ jobs:
         run: cargo fmt --check
       - name: Verify pinned Macroquad atlas texture lifetime patch
         run: python tools/check_macroquad_vendor.py
+      # Every oracle check declares its inputs or why it always runs, and
+      # every input glob matches a tracked file (tools/run_oracles.py).
+      - name: Verify the oracle checks' input declarations
+        run: python tools/run_oracles.py --check-inputs
       - name: Lints
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Browser protocol and visual build checks
         run: cargo check --locked --target wasm32-unknown-unknown -p rs09-protocol -p rs09-client -p rs09-audio-worklet
 
   tests:
-    name: Rust tests (${{ github.event_name == 'pull_request' && 'Linux' || 'Windows' }})
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'windows-latest' }}
+    name: Rust tests (${{ matrix.os == 'ubuntu-latest' && 'Linux' || 'Windows' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -122,13 +137,14 @@ jobs:
   # and the pinned MariaDB is the Windows build). A pull request runs every
   # other check on Linux, split over two runners (`--shard`: checks sharing a
   # runs/ folder stay together), and those two in a small Windows job; main
-  # and manual runs run them all on one Windows runner.
+  # and manual runs run them all on one Windows runner, and the Linux shards
+  # too (they leave the Linux markers pull requests start from).
   oracles:
     name: JVM oracles and interop (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","subset":"portable","shard":"1/2","label":"Linux 1/2"},{"os":"ubuntu-latest","subset":"portable","shard":"2/2","label":"Linux 2/2"},{"os":"windows-latest","subset":"windows","shard":"1/1","label":"Windows-only checks"}]' || '[{"os":"windows-latest","subset":"all","shard":"1/1","label":"Windows"}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","subset":"portable","shard":"1/2","label":"Linux 1/2"},{"os":"ubuntu-latest","subset":"portable","shard":"2/2","label":"Linux 2/2"},{"os":"windows-latest","subset":"windows","shard":"1/1","label":"Windows-only checks"}]' || '[{"os":"windows-latest","subset":"all","shard":"1/1","label":"Windows"},{"os":"ubuntu-latest","subset":"portable","shard":"1/2","label":"Linux 1/2"},{"os":"ubuntu-latest","subset":"portable","shard":"2/2","label":"Linux 2/2"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -188,42 +204,60 @@ jobs:
             runs/sql-tools/*.jar
           key: sql-tools-${{ hashFiles('oracle/sql/artifacts.lock.json') }}
       - name: Fetch and verify complete pinned cache
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo xtask cache-fetch
       # Every oracle check in oracle/ci.toml, four at a time (the runner has
       # four cores). An entry waits for each earlier entry that shares one of
       # its runs/ folders, so the outcome matches running them in order.
       # Each check's output is a collapsed group in the log; failures are
       # listed at the end.
+      # A check whose declared inputs (oracle/ci.toml) passed before is
+      # skipped: runs/oracle-markers holds one file per passed input hash,
+      # kept in the Actions cache. A pull request starts from its own last
+      # run's markers or main's. Main and manual runs run every check
+      # (--no-skip) and record. The log ends with a table of every check:
+      # run, skipped (with its input hash) or always run.
+      - name: Restore the markers of oracle checks that passed
+        uses: actions/cache/restore@v4
+        with:
+          path: runs/oracle-markers
+          key: oracle-markers-${{ runner.os }}-${{ matrix.label }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: oracle-markers-${{ runner.os }}-${{ matrix.label }}-
       - name: Reproduce original JVM outputs, fixtures and interop (oracle/ci.toml)
-        run: cargo xtask oracles --check --jobs 4 --subset ${{ matrix.subset }} --shard ${{ matrix.shard }}
+        run: cargo xtask oracles --check --jobs 4 --subset ${{ matrix.subset }} --shard ${{ matrix.shard }} --markers runs/oracle-markers ${{ github.event_name != 'pull_request' && '--no-skip' || '' }}
+      - name: Save the markers of oracle checks that passed
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: runs/oracle-markers
+          key: oracle-markers-${{ runner.os }}-${{ matrix.label }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Compare all cache files with original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- cache-audit --jvm
       - name: Connect original JVM cache client to Rust server
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo xtask network-interop
       - name: Build native headless cache probe
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo build --locked -p rs09-headless
       - name: Exercise 500 TCP and 500 WebSocket cache connections
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo xtask network-smoke
       - name: Compare complete pinned server NPC metadata with original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- npc-definition-audit
       - name: Compare every pinned server animation definition with the original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- animator-audit
       - name: Compare real pinned Lumbridge door scene with original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- scene-audit
       - name: Compare all pinned server scenery definitions with original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- scenery-definition-audit
       - name: Compare all pinned item definitions with original JVM methods
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- item-audit
       - name: Compare complete pinned item configuration over native cache definitions
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- item-config-audit
