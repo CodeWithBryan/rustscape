@@ -2044,6 +2044,7 @@ impl driver::Host<P> for Live {
         // ChunkUpdateTracker.resetAll: every flagged chunk's update list.
         self.walk.scene.clear_updates();
         self.inner.combat.projectiles.clear();
+        self.clear_scenery_animation_flags();
         Ok(())
     }
     fn ground_items_pulse(&mut self) -> driver::Result<()> {

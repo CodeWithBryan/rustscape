@@ -10,6 +10,11 @@ import kotlin.jvm.functions.Function1;
 public class Player extends core.game.node.entity.Entity {
     public final class Dispatch {
         public void sendMessage(String message) { oracle.W.emit("message", message); }
+        // sendMessages(String...) is pinned: one sendMessage per message, in order.
+        public void sendMessages(final String... messages) { for (String message : messages) sendMessage(message); }
+        public void sendSceneryAnimation(core.game.node.scenery.Scenery object, Animation animation, boolean global) {
+            oracle.W.emit("scenery_animation", object.getId(), oracle.W.loc(object.getLocation()), oracle.W.anim(animation), global);
+        }
     }
     public final class Manager {
         public boolean run(Pulse pulse, PulseType type) {
@@ -25,6 +30,17 @@ public class Player extends core.game.node.entity.Entity {
     public final class Settings {
         public void setRunEnergy(double energy) { oracle.W.emit("run_energy", oracle.W.bits(energy)); }
     }
+    // The containers BarbarianGuardDialogue compiles against (never run).
+    public final class Items {
+        public boolean add(Object item, Player player) { return true; }
+        public boolean remove(Object item) { return true; }
+        public boolean containsItem(Object item) { return false; }
+    }
+    private final Items items = new Items();
+    private final core.game.dialogue.DialogueInterpreter interpreter = new core.game.dialogue.DialogueInterpreter();
+    public Items getInventory() { return items; }
+    public Items getBank() { return items; }
+    public core.game.dialogue.DialogueInterpreter getDialogueInterpreter() { return interpreter; }
     private final Skills skills = new Skills();
     private final Dispatch dispatch = new Dispatch();
     private final Manager manager = new Manager();

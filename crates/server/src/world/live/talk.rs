@@ -1593,6 +1593,10 @@ impl Live {
                     .map(|_| ())
                     .map_err(lerr)
             }
+            // AgilityHandler.walk's MovementPulse arrived: its pulse body.
+            Pending::Agility(pulse) => self
+                .agility_arrival(node, pulse)
+                .map_err(|e| listeners::Error::Binding(format!("{e:?}"))),
         };
         drop(lease);
         if let Some(p) = self.player_of(node) {

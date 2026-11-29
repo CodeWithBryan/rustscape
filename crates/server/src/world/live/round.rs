@@ -36,6 +36,8 @@ pub enum Pending {
     Listener(Arrival<super::items::Node, super::items::Node>),
     /// `UseWithHandler.run`'s movement pulse body (`UseWithHandler$1`).
     UseWith(crate::world::packet_handlers::use_with::Body<super::items::Node>),
+    /// AgilityHandler.walk's movement pulse body (`AgilityHandler$7`).
+    Agility(crate::world::agility::AgilityPulse),
 }
 
 /// A pending arrival: its option handle (the identity the walk host finds

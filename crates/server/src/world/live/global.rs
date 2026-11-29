@@ -2010,10 +2010,10 @@ impl Live {
                 super::scenery::SceneryPlugin::Wheel => self
                     .wheel_handle(&p)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
-                // GnomeStrongholdCourse.handle(player, node, option).
-                super::scenery::SceneryPlugin::Agility => match call.target.as_ref() {
+                // The course's handle(player, node, option).
+                super::scenery::SceneryPlugin::Agility(course) => match call.target.as_ref() {
                     Some(object) => self
-                        .agility_handle(&p, object)
+                        .agility_handle(course, &p, object)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },

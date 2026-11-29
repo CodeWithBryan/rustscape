@@ -2,6 +2,7 @@ package oracle;
 
 import content.global.skill.agility.AgilityCourse;
 import content.global.skill.agility.AgilityHandler;
+import content.global.skill.agility.BarbarianOutpostCourse;
 import content.global.skill.agility.GnomeStrongholdCourse;
 import core.game.node.entity.impl.Animator.Priority;
 import core.game.node.entity.player.Player;
@@ -22,6 +23,7 @@ import org.json.simple.parser.JSONParser;
 /** Drives the unmodified agility sources over the recording world, one JSON case per line. */
 public final class Oracle {
     private static GnomeStrongholdCourse course;
+    private static BarbarianOutpostCourse barbarian;
     private static Random random;
 
     public static void main(String[] args) throws Throwable {
@@ -57,8 +59,12 @@ public final class Oracle {
         trainers.setAccessible(true);
         Object[] npcs = (Object[]) trainers.get(null);
         java.util.Arrays.fill(npcs, null);
+        java.lang.reflect.Field rope = BarbarianOutpostCourse.class.getDeclaredField("ropeDelay");
+        rope.setAccessible(true);
+        rope.setInt(null, 0);
         random.setSeed(((Number) W.state.get("seed")).longValue());
         course = new GnomeStrongholdCourse();
+        barbarian = new BarbarianOutpostCourse();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -106,6 +112,15 @@ public final class Oracle {
         return v == null ? null : Animation.create(((Number) v).intValue());
     }
 
+    private static boolean barb(JSONObject op) { return Boolean.TRUE.equals(op.get("barb")); }
+    /** The node of a barbarian handle: a scenery, or an item or NPC of the declared id. */
+    private static core.game.node.Node node(JSONObject op) {
+        String kind = (String) op.get("node");
+        if ("item".equals(kind)) return new W.Thing(n(op, "id"));
+        if ("npc".equals(kind)) return new W.Thing(n(op, "id"));
+        return new Scenery(n(op, "id"), at(op, "loc"));
+    }
+
     @SuppressWarnings("unchecked")
     private static Object step(JSONObject op) throws Throwable {
         String kind = (String) op.get("op");
@@ -115,15 +130,18 @@ public final class Oracle {
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
                 return null;
             case "configure":
-                return course.newInstance(null).getClass().getName();
+                return (barb(op) ? barbarian.newInstance(null) : course.newInstance(null)).getClass().getName();
             case "handle":
-                return course.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
+                return barb(op) ? barbarian.handle(p, node(op), text(op, "option"))
+                        : course.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
             case "destination":
-                return W.loc(course.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
+                return W.loc(barb(op) ? barbarian.getDestination(p, node(op))
+                        : course.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
             case "getCourse":
-                return course.getCourse(p).getClass().getName();
+                return (barb(op) ? barbarian.getCourse(p) : course.getCourse(p)).getClass().getName();
             case "extension":
-                W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p) : null;
+                W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p)
+                        : Boolean.TRUE.equals(op.get("barb")) ? new BarbarianOutpostCourse(p) : null;
                 return null;
             case "flag":
                 ((AgilityCourse) W.extension).flag(n(op, "index"));

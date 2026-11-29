@@ -771,8 +771,25 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Oven => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Loom => return Ok(None),
+                // BarbarianOutpostCourse.getDestination(node, n).
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Barbarian,
+                ) => {
+                    let scenery = {
+                        let o = object.read();
+                        crate::world::agility::Scenery {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                        }
+                    };
+                    let target = crate::world::agility::Target::Scenery(scenery);
+                    return Ok(crate::world::agility::barbarian_destination(target)
+                        .map(|[x, y, z]| Location::new(x, y, z)));
+                }
                 // GnomeStrongholdCourse.getDestination(player, node).
-                super::scenery::SceneryPlugin::Agility => {
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Gnome,
+                ) => {
                     let Some(mover) = mover else {
                         return Err(player_walk::Error::Binding(
                             "GnomeStrongholdCourse.getDestination without a player".into(),

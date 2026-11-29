@@ -1041,6 +1041,20 @@ impl<S: Services> World<'_, S> {
             Arrival::Interaction(approach),
         )
     }
+    /// `MovementPulse(mover, location)` (the two-argument constructor: no
+    /// destination flag, the default pathfinder, not forced to run) toward
+    /// a plain location, whose arrival is the approach's: AgilityHandler.walk's
+    /// pulse to an obstacle's start tile (the live world's agility).
+    pub fn location_motion(&mut self, approach: Approach, location: Location) -> Result<Movement> {
+        let player = approach.player;
+        self.construct_motion(
+            player,
+            Some(location),
+            false,
+            None,
+            Arrival::Interaction(approach),
+        )
+    }
     /// `MovementPulse(mover, destination, pathfinder)` (the four-argument
     /// constructor with `forceRun` false) whose arrival is the approach's:
     /// a familiar's `startFollowing` pulse (the live world's familiars).

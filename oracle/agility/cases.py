@@ -1,4 +1,4 @@
-"""Designed corpus for AgilityHandler, AgilityCourse and the Gnome Stronghold course."""
+"""Designed corpus for AgilityHandler, AgilityCourse and the Gnome Stronghold and Barbarian Outpost courses."""
 
 GNOME = [(2295, "walk-across"), (2285, "climb-over"), (35970, "climb"), (2312, "walk-on"), (4059, "walk-on"),
          (2314, "climb-down"), (2315, "climb-down"), (2286, "climb-over"), (4058, "squeeze-through"),
@@ -11,9 +11,17 @@ SPOTS = {2295: ([2474, 3435, 0], [2474, 3436, 0]), 2285: ([2475, 3426, 0], [2475
          4058: ([2487, 3431, 0], [2487, 3430, 0]), 154: ([2484, 3431, 0], [2484, 3430, 0]), 999: ([0, 0, 0], [0, 0, 0])}
 
 
-def state(at=(2474, 3436, 0), level=50, lifepoints=99, ticks=100, queue=7, seed=1, durations=None):
+def state(at=(2474, 3436, 0), level=50, lifepoints=99, ticks=100, queue=7, seed=1, durations=None, barcrawl=(False, False)):
     return dict(at=list(at), level=level, lifepoints=lifepoints, ticks=ticks, queue=queue, seed=seed,
-                durations=durations or {"828": 2, "1950": 3})
+                durations=durations or {"828": 2, "1950": 3, "760": 2}, barcrawl=list(barcrawl))
+
+
+# The Barbarian Outpost's obstacles: id, option, where it is and where a player stands to use it.
+BARB = [(2115, "open", [2545, 3569, 0], [2545, 3570, 0]), (2116, "open", [2546, 3569, 0], [2546, 3570, 0]),
+        (2282, "swing-on", [2551, 3550, 0], [2551, 3554, 0]), (2294, "walk-across", [2550, 3546, 0], [2551, 3546, 0]),
+        (20211, "climb-over", [2538, 3546, 0], [2539, 3546, 0]), (2302, "walk-across", [2535, 3547, 1], [2536, 3547, 1]),
+        (1948, "climb-over", [2536, 3553, 0], [2535, 3553, 0]), (1948, "climb-over", [2539, 3553, 0], [2538, 3553, 0]),
+        (1948, "climb-over", [2542, 3553, 0], [2541, 3553, 0]), (999, "x", [0, 0, 0], [0, 0, 0])]
 
 
 def op(name, **fields):
@@ -131,6 +139,40 @@ def requests():
         add(state(at=stand), [op("destination", id=id, loc=loc), op("destination", id=id, loc=[loc[0], 3431, 0])])
     for x in [2480, 2483, 2484, 2485, 2490]:
         add(state(at=[x, 3424, 0]), [op("destination", id=2286, loc=[2483, 3426, 0])])
+    # The Barbarian Outpost course: configure, each obstacle from its side and the other, failing and not.
+    add(state(), [op("configure", barb=True)])
+    for id, option, loc, stand in BARB:
+        for seed in [1, 2, 3, 4]:
+            for level in [1, 99]:
+                for at in [stand, [stand[0] + 2, stand[1] - 5, stand[2]]]:
+                    ops = [op("extension", barb=True)] if seed % 2 else []
+                    ops += [op("handle", barb=True, id=id, loc=loc, option=option)]
+                    ops += pulses(0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5) + [op("stop", k=k) for k in range(6)]
+                    add(state(at=at, level=level, seed=seed), ops)
+    # The gates by the barcrawl, the rope in use, the card and the scorpions.
+    for barcrawl in [(False, False), (True, False), (True, True), (False, True)]:
+        for id in [2115, 2116]:
+            loc, stand = BARB[id - 2115][2:]
+            add(state(at=stand, barcrawl=barcrawl), [op("handle", barb=True, id=id, loc=loc, option="open")])
+    for ticks, delay_set in [(100, 99), (100, 101), (100, 102)]:
+        add(state(at=[2551, 3554, 0], ticks=ticks, seed=7),
+            [op("handle", barb=True, id=2282, loc=[2551, 3550, 0], option="swing-on"), set_(ticks=delay_set),
+             op("handle", barb=True, id=2282, loc=[2551, 3550, 0], option="swing-on")])
+    add(state(), [op("handle", barb=True, node="item", id=455, option="read")])
+    for id in [385, 386, 387, 388]:
+        add(state(), [op("handle", barb=True, node="npc", id=id, option="pick-up")])
+    add(state(), [op("handle", barb=True, node="npc", id=2282, option="x"), op("handle", barb=True, node="item", id=20211, option="x")])
+    # The swim pulse to its end, after a failed log.
+    for seed in range(1, 12):
+        add(state(at=[2551, 3546, 0], level=1, seed=seed, lifepoints=40),
+            [op("extension", barb=True), op("handle", barb=True, id=2294, loc=[2550, 3546, 0], option="walk-across")]
+            + pulses(*([0, 1, 2] * 12)) + pulses(3, 4, 5, 3, 4, 5))
+    # A whole lap of flags: the walls give 4, 5 and 6.
+    add(state(), [op("extension", barb=True)] + [op("setObstacleFlag", index=i) for i in range(6)] + [op("getCourse", barb=True),
+                  op("getCourse"), op("getCourse", barb=True)])
+    for id, option, loc, stand in BARB:
+        add(state(at=stand), [op("destination", barb=True, id=id, loc=loc)])
+    add(state(), [op("destination", barb=True, node="npc", id=2282)])
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

@@ -435,9 +435,12 @@ impl Client {
         while !done(self) {
             assert!(
                 Instant::now() < end && !self.closed,
-                "{}: timed out waiting for {what} (closed: {})",
+                "{}: timed out waiting for {what} (closed: {}, at {:?} plane {}, last messages {:?})",
                 self.name,
-                self.closed
+                self.closed,
+                self.base.map(|_| self.position()),
+                self.players.plane,
+                &self.messages[self.messages.len().saturating_sub(5)..]
             );
             if ping.elapsed() > Duration::from_secs(5) {
                 self.send(frame(93, &[])).await;
@@ -6383,6 +6386,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     armour_part(address, &players).await;
     lights_part(address, &players).await;
     agility_part(address, &players).await;
+    barbarian_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -8194,6 +8198,145 @@ async fn agility_part(address: std::net::SocketAddr, players: &std::path::Path) 
     );
     eprintln!("gnomerun ran a lap of the Gnome Stronghold course: {moves:?}");
     run.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Barbarian Outpost agility part of the gather scenario: at Agility 99
+/// no obstacle fails. A lap: the rope swing, the log, the net, the ledge,
+/// the ladder down (ClimbActionHandler) and the three low walls.
+async fn barbarian_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let at = |c: &Client, to: [i32; 3]| {
+        c.base.is_some() && {
+            let [x, y, _] = c.position();
+            [x, y, c.players.plane] == to
+        }
+    };
+    let agile = |save: &mut Value| {
+        save["skills"][16]["static"] = Value::String("99".into());
+        save["skills"][16]["dynamic"] = Value::String("99".into());
+        // The experience stays under the 175 an unfinished tutorial caps it at.
+        save["skills"][16]["experience"] = Value::String("0.0".into());
+    };
+    write_save_with(players, "traceone", "barbrun", [2551, 3556, 0], &[], agile);
+    let (code, run) = Client::login(address, "barbrun").await;
+    assert_eq!(code, 2, "barbrun's login");
+    let mut run = run.unwrap();
+    run.until(Duration::from_secs(10), "barbrun's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = run.messages.len();
+    // The rope swing: walked to (2551, 3554) (getDestination), then a
+    // forced movement south over the pit.
+    let updates = run.updates.len();
+    run.send(scenery_option1(2282, 2551, 3550)).await;
+    run.until_pinging(Duration::from_secs(30), "over the rope swing", |c| {
+        at(c, [2551, 3549, 0]) && said(c, from, "You skillfully swing across.")
+    })
+    .await;
+    let base = run.base.expect("a rebuild");
+    let swung = run.updates[updates..]
+        .iter()
+        .flat_map(|(_, u)| &u.extended)
+        .filter(|e| e.index == players::SELF)
+        .flat_map(|e| &e.fields)
+        .any(|f| {
+            matches!(f, players::Field::ForcedMovement { start, destination, .. }
+                if *start == [2551 - base[0], 3554 - base[1]]
+                    && *destination == [2551 - base[0], 3549 - base[1]])
+        });
+    assert!(swung, "the rope swing's ForceMove mask");
+    run.pump(Duration::from_millis(1500)).await;
+    // The log balance, from its east end.
+    run.send(scenery_option1(2294, 2550, 3546)).await;
+    run.until_pinging(Duration::from_secs(30), "across the log", |c| {
+        at(c, [2541, 3546, 0]) && said(c, from, "...You make it safely to the other side.")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    // The net, a tile west and a plane up.
+    run.send(scenery_option1(20211, 2538, 3545)).await;
+    run.until_pinging(Duration::from_secs(30), "up the net", |c| {
+        c.base.is_some() && c.players.plane == 1 && said(c, from, "You climb the netting...")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    // The ledge, four tiles west.
+    run.send(scenery_option1(2302, 2535, 3547)).await;
+    run.until_pinging(Duration::from_secs(30), "across the ledge", |c| {
+        at(c, [2532, 3547, 1]) && said(c, from, "You skillfully edge across the gap.")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    assert_eq!(
+        run.skills.get(&16).map(|s| s.1),
+        Some(65),
+        "the rope, log, net and ledge's agility experience (65.5)"
+    );
+    // Down the ladder beside the ledge.
+    run.send(scenery_option1(3205, 2532, 3545)).await;
+    run.until_pinging(Duration::from_secs(30), "down the ladder", |c| {
+        c.base.is_some() && c.players.plane == 0
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    for (n, x) in [2536, 2539, 2542].into_iter().enumerate() {
+        run.send(scenery_option1(1948, x, 3553)).await;
+        run.until_pinging(Duration::from_secs(30), "over a low wall", |c| {
+            at(c, [x + 1, 3553, 0])
+                && c.messages[from..]
+                    .iter()
+                    .filter(|(_, m)| m == "You climb the low wall...")
+                    .count()
+                    > n
+        })
+        .await;
+        run.pump(Duration::from_millis(1500)).await;
+    }
+    // The last wall flags the sixth obstacle: the lap's 46.2 is paid.
+    assert_eq!(
+        run.skills.get(&16).map(|s| s.1),
+        Some(152),
+        "a lap's agility experience (152.2)"
+    );
+    eprintln!("barbrun ran a lap of the Barbarian Outpost course");
+    run.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // At Agility 1 the log fails unless the second Math.random draw is under
+    // a fiftieth of the first (about one time in a hundred): the walk to the
+    // middle of the log, then the swim pulse, whose own walk out of the
+    // water is AgilityHandler.walk's MovementPulse to its start tile.
+    write_save_with(players, "traceone", "swimrun", [2551, 3549, 0], &[], |_| {});
+    let (code, swim) = Client::login(address, "swimrun").await;
+    assert_eq!(code, 2, "swimrun's login");
+    let mut swim = swim.unwrap();
+    swim.until(Duration::from_secs(10), "swimrun's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = swim.messages.len();
+    swim.send(scenery_option1(2294, 2550, 3546)).await;
+    swim.until_pinging(Duration::from_secs(40), "off the log", |c| {
+        at(c, [2545, 3542, 0]) || said(c, from, "...You make it safely to the other side.")
+    })
+    .await;
+    if said(&swim, from, "...You make it safely to the other side.") {
+        eprintln!("swimrun crossed the log at Agility 1 (the rare success)");
+    } else {
+        assert!(
+            said(
+                &swim,
+                from,
+                "...You loose your footing and fall into the water."
+            ) && said(&swim, from, "Something in the water bites you."),
+            "the swim pulse's messages"
+        );
+        eprintln!("swimrun fell off the log and swam out of the water");
+    }
+    swim.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

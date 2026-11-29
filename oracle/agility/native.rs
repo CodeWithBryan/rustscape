@@ -1,5 +1,5 @@
-//! Native replay of the agility corpus (AgilityHandler, AgilityCourse and
-//! the Gnome Stronghold course).
+//! Native replay of the agility corpus (AgilityHandler, AgilityCourse, the
+//! Gnome Stronghold course and the Barbarian Outpost course).
 //!
 //! The case's declared state answers every query, exactly as the oracle's
 //! recording world does, and every recorded call is logged in the same form;
@@ -9,8 +9,8 @@ use rs09_game_core::random::JavaRandom;
 use rs09_server::definitions::item::Shared;
 use rs09_server::pulses;
 use rs09_server::world::agility::{
-    self as ag, After, AgilityCourse, AgilityMovement, AgilityPulse, CourseHandle, Error,
-    GNOME_CLASS, Host, Logout, Result, Scenery, Walk,
+    self as ag, After, AgilityCourse, AgilityMovement, AgilityPulse, BARB_CLASS, BARB_GUARD_CLASS,
+    CourseHandle, Error, GNOME_CLASS, Host, Logout, Result, Scenery, Target, Walk,
 };
 use rs09_server::world::force_movement::{
     self as fm, AnimationHandle, Direction, ForceMoveCtx, Location, Node, Priority, Statics,
@@ -54,6 +54,10 @@ pub struct World {
     trainers: [bool; 5],
     pipes: [i32; 2],
     logout: BTreeMap<String, Logout>,
+    /// BarbarianOutpostCourse's companion `ropeDelay`, 0 in each case.
+    rope: i32,
+    /// The course whose `configure` registers the options.
+    registrar: &'static str,
 }
 
 impl World {
@@ -94,6 +98,9 @@ impl World {
                         AgilityPulse::Climb { delay, .. } => json!([class(6), delay]),
                         AgilityPulse::Approach { walk } => json!([class(7), 1, walk.start]),
                         AgilityPulse::Walk { delay, .. } => json!([class(8), delay]),
+                        AgilityPulse::Swim { counter } => {
+                            json!([format!("{BARB_CLASS}$getSwimPulse$1"), 1, counter])
+                        }
                     },
                     Kept::Movement(m) => {
                         let n = match m.after {
@@ -369,12 +376,87 @@ impl Host for World {
             "handler",
             id,
             format!("option:{option}"),
-            GNOME_CLASS
+            self.registrar
         ]));
         Ok(())
     }
     fn set_location(&mut self, at: Location) -> Result<()> {
         self.emit(json!(["set_location", "p", at]));
+        Ok(())
+    }
+    fn teleport_location(&mut self, at: Location) -> Result<()> {
+        self.emit(json!(["teleport_location", "p", at]));
+        Ok(())
+    }
+    fn player_animate(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["animate", "p", [id, "MID"]]));
+        Ok(())
+    }
+    fn graphics(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["graphics", "p", id]));
+        Ok(())
+    }
+    fn manual_hit(&mut self, hit: i32) -> Result<()> {
+        self.emit(json!(["manual_hit", "p", "p", hit, "NORMAL"]));
+        Ok(())
+    }
+    fn scenery_animation(&mut self, object: Scenery, id: i32) -> Result<()> {
+        self.emit(json!([
+            "scenery_animation",
+            object.id,
+            object.location,
+            [id, "MID"],
+            true
+        ]));
+        Ok(())
+    }
+    fn barcrawl_finished(&mut self) -> Result<bool> {
+        self.emit(json!(["barcrawl_finished"]));
+        Ok(self.state["barcrawl"][0] == true)
+    }
+    fn barcrawl_started(&mut self) -> Result<bool> {
+        self.emit(json!(["barcrawl_started"]));
+        Ok(self.state["barcrawl"][1] == true)
+    }
+    fn barcrawl_read(&mut self) -> Result<()> {
+        self.emit(json!(["barcrawl_read"]));
+        Ok(())
+    }
+    fn open_dialogue(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["open_dialogue", id]));
+        Ok(())
+    }
+    fn autowalk_door(&mut self, door: Scenery) -> Result<()> {
+        self.emit(json!(["autowalk_door", "p", door.id, door.location]));
+        Ok(())
+    }
+    fn rope_delay(&mut self) -> Result<i32> {
+        Ok(self.rope)
+    }
+    fn set_rope_delay(&mut self, value: i32) -> Result<()> {
+        self.rope = value;
+        Ok(())
+    }
+    fn register_item_option(&mut self, id: i32, option: &str) -> Result<()> {
+        self.emit(json!([
+            "item_handler",
+            id,
+            format!("option:{option}"),
+            BARB_CLASS
+        ]));
+        Ok(())
+    }
+    fn register_npc_option(&mut self, id: i32, option: &str) -> Result<()> {
+        self.emit(json!([
+            "npc_handler",
+            id,
+            format!("option:{option}"),
+            BARB_CLASS
+        ]));
+        Ok(())
+    }
+    fn define_guard_dialogue(&mut self) -> Result<()> {
+        self.emit(json!(["define_plugin", BARB_GUARD_CLASS]));
         Ok(())
     }
 }
@@ -383,6 +465,7 @@ fn failure(e: &Error) -> &'static str {
     match e {
         Error::Null => "Null",
         Error::Index => "Index",
+        Error::Cast => "Cast",
         Error::Binding(b) => panic!("binding failure {b}"),
     }
 }
@@ -411,7 +494,18 @@ fn scenery(op: &Value) -> Scenery {
     }
 }
 
+/// The node of a barbarian operation: a scenery, or an item or NPC of the
+/// declared id.
+fn target(op: &Value) -> Target {
+    match op["node"].as_str() {
+        Some("item") => Target::Item(n(op, "id")),
+        Some("npc") => Target::Npc(n(op, "id")),
+        _ => Target::Scenery(scenery(op)),
+    }
+}
+
 fn step(w: &mut World, op: &Value) -> Result<Value> {
+    let barb = op["barb"] == true;
     Ok(match op["op"].as_str().unwrap() {
         "set" => {
             for (k, v) in op["state"].as_object().unwrap() {
@@ -419,15 +513,32 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             }
             Value::Null
         }
+        "configure" if barb => {
+            w.registrar = BARB_CLASS;
+            ag::barbarian_configure(w)?;
+            json!(BARB_CLASS)
+        }
         "configure" => {
+            w.registrar = GNOME_CLASS;
             ag::gnome_configure(w)?;
             json!(GNOME_CLASS)
         }
+        "handle" if barb => json!(ag::barbarian_handle(w, target(op))?),
         "handle" => json!(ag::gnome_handle(w, scenery(op))?),
+        "destination" if barb => loc(ag::barbarian_destination(target(op))),
         "destination" => loc(ag::gnome_destination(w, scenery(op))?),
-        "getCourse" => json!(ag::get_course(w, GNOME_CLASS)?.read().class),
+        "getCourse" => {
+            let class = if barb { BARB_CLASS } else { GNOME_CLASS };
+            json!(ag::get_course(w, class)?.read().class)
+        }
         "extension" => {
-            w.course = (op["gnome"] == true).then(|| Shared::new(AgilityCourse::gnome()));
+            w.course = if op["gnome"] == true {
+                Some(Shared::new(AgilityCourse::gnome()))
+            } else if barb {
+                Some(Shared::new(AgilityCourse::barbarian()))
+            } else {
+                None
+            };
             Value::Null
         }
         "flag" => {
@@ -622,6 +733,8 @@ pub fn replay(case: &Value) -> Value {
         trainers: [false; 5],
         pipes: [0; 2],
         logout: BTreeMap::new(),
+        rope: 0,
+        registrar: GNOME_CLASS,
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {

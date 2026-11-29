@@ -1,11 +1,11 @@
-# Agility: the Gnome Stronghold course (`world::agility`)
+# Agility: the Gnome Stronghold and Barbarian Outpost courses (`world::agility`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
-`AgilityCourse.java` and `GnomeStrongholdCourse.kt`, over the ported
-ForceMovement (`world::force_movement`, docs/force-movement.md). The other
-courses (Barbarian Outpost, Wilderness, Ape Atoll, the brimhaven arena,
-Werewolf and the rest of the package) and the agility shortcuts are not
-ported.
+`AgilityCourse.java`, `GnomeStrongholdCourse.kt` and
+`BarbarianOutpostCourse.kt`, over the ported ForceMovement
+(`world::force_movement`, docs/force-movement.md). The other courses
+(Wilderness, Ape Atoll, the brimhaven arena, Werewolf and the rest of the
+package), BarbarianGuardDialogue and the agility shortcuts are not ported.
 
 | original | here |
 |---|---|
@@ -15,6 +15,7 @@ ported.
 | the anonymous ForceMovement subclasses' `stop` | `AgilityMovement`, `movement_stop` |
 | the anonymous Pulses' and the MovementPulse's `pulse` | `AgilityPulse`, `pulse` |
 | `GnomeStrongholdCourse.handle`, `getDestination`, `configure` | `gnome_handle`, `gnome_destination`, `gnome_configure` (`TRAINERS`, `GNOME_OPTIONS`) |
+| `BarbarianOutpostCourse.handle` (and its `handleRopeSwing`, `handleLogBalance`, `handleLedgeBalance`), `getDestination`, `configure`, `getSwimPulse`, the companion `ropeDelay` | `barbarian_handle`, `barbarian_destination`, `barbarian_configure`, `AgilityPulse::Swim`, `Host::rope_delay` (`BARB_SCENERY_OPTIONS`, `BARCRAWL_CARD`, `SCORPIONS`) |
 | the "forcewalk" and "agility" logout listeners | `Logout`, `logout` |
 
 The bodies are functions over `agility::Host`, which extends
@@ -23,8 +24,8 @@ classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (219 cases, about 2,200 operations) is
-  recorded from the unmodified sources above with the unmodified
+- `fixtures/agility/oracle.jsonl` (420 cases) is recorded from the
+  unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
   with Kotlin 1.8.20/JDK 11 (`oracle/agility/generate.py`, `cargo xtask
@@ -68,13 +69,29 @@ classes is a required method with no default.
   ends say "You can't do that from here.".
 - The five trainers (NPC 162) are made when the course is configured, with
   a walk radius of 3, and each says its line when its obstacle is taken.
+- The Barbarian Outpost course's `handle` always answers true. Its
+  obstacles are the rope swing (2282, flag 0: a delayed forced movement to
+  (2551, 3549) with the rope's scenery animation 497, refused south of
+  y 3554 and while `ropeDelay` is ahead of the world ticks), the log
+  (2294, flag 1: a walk, or on a failure a walk to its middle and the swim
+  pulse: the fall at its sixth tick, the bite, graphics 68 and a hit at
+  its seventh, out of the water at its eleventh), the net (20211, flag 2:
+  a climb, from its east side only), the ledge (2302, flag 3: a walk, and
+  on a failure animation 760 and a fall to the pit) and the three low walls
+  (1948, flags 4 to 6: forced movements from the west only). A failed
+  rope swing calls `fail` without an animation, which does nothing. The
+  gates (2115, 2116) open the guard's dialogue unless the barcrawl is
+  finished and not started; the barcrawl card (455) reads it; the
+  scorpions (385 to 387) sting for 3. The lap pays 46.2.
+- `hasFailed` never fails 70 or more levels above the obstacle's level
+  and otherwise draws `Math.random` twice.
 
 ## Live world
 
-`world/live/items/agility.rs` runs `newInstance` when the class scan names
-GnomeStrongholdCourse: the trainers are made and initialised and the
-course is the option handler of its ten obstacles' scenery definitions.
-The binding has no JVM corpus.
+`world/live/items/agility.rs` runs `newInstance` for each course the class
+scan names, in its order: the trainers are made and initialised and each
+course is the option handler of its obstacles' scenery definitions. The
+binding has no JVM corpus.
 
 - The scenery option reaches the course through the scenery runtime;
   `getDestination` is answered by the walk host from the player's
@@ -88,11 +105,31 @@ The binding has no JVM corpus.
 - The course extension and the "forcewalk" and "agility" logout
   listeners are kept by player; the listeners run at logout with the
   door's, and the extension leaves with the player.
-- Not bound, and refused by name: AgilityHandler.walk's MovementPulse to
-  the start tile (taken only by a player who is not on it) and the members
-  only failing obstacles reach (`fail`, `failWalk`, `hasFailed`, the hit
-  amount, impacts, the forced animation, the instant teleport). No Gnome
-  obstacle fails.
+- The failure paths are bound: `Math.random`, the lifepoints, the forced
+  animation and its duration, the instant teleport (the teleport
+  location), impacts with their hurt audio, manual hits, graphics, and the
+  swim pulse on the world pulser. The rope's scenery animation is an
+  `AnimateObjectUpdateFlag` on the object's chunk (a foreign chunk flag
+  written as `AnimateObjectPacket.write`, dropped with the other chunk
+  flags at the end of the tick).
+- AgilityHandler.walk's MovementPulse to the start tile (taken by a player
+  who is not on it, and by the swim pulse, whose teleport has not moved the
+  player yet when it walks out of the water) is `player_walk`'s
+  `location_motion`: a movement toward the tile whose arrival runs `walk`
+  again with the whole world.
+- Not bound, and refused by name: BarcrawlManager (the Barbarian Outpost
+  gates and the barcrawl card) and the guard's dialogue. The barcrawl card's "read" and the scorpions' "pick-up"
+  options and the BarbarianGuardDialogue plugin are not registered (item
+  and NPC definition option handlers have no live dispatch), and say so in
+  the not-ported log at start-up.
 - `tests/live_world.rs`' gather scenario runs one lap (`agility_part`):
   every obstacle in order, the three ForceMove masks of the western pipe
   as the client decodes them, and the lap's 86.5 experience.
+  `barbarian_part` runs a Barbarian Outpost lap at Agility 99: the rope
+  swing (and its ForceMove mask), the log, the net (20211 at (2538, 3545)),
+  the ledge (65.5 experience so far), the ladder down (3205, the global
+  ClimbActionHandler) and the three low walls, for the lap's 152.2. A
+  player at Agility 1 then takes the log, which fails about 99 times in a
+  hundred: the swim pulse's messages and its end at (2545, 3542) (the rare
+  success is accepted and reported). The ledge's fall and the gates are
+  not run live.

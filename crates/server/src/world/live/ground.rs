@@ -159,10 +159,14 @@ impl chunk_sync::Context for Sync<'_> {
         buffer: &Buffer,
         _: &NodeHandle,
     ) -> chunk_sync::Result<()> {
-        // ProjectileUpdateFlag (combat/projectiles.rs) is the only foreign
-        // chunk flag the live world makes.
+        // ProjectileUpdateFlag (combat/projectiles.rs) and
+        // AnimateObjectUpdateFlag (items/agility.rs) are the foreign chunk
+        // flags the live world makes.
         if super::combat::projectiles::Projectiles::owns(id) {
             return self.0.write_projectile_flag(id, buffer);
+        }
+        if super::items::agility::owns_flag(id) {
+            return self.0.write_scenery_animation_flag(id, buffer);
         }
         Err(chunk_sync::Error::Binding(
             "not ported in the live world: foreign chunk flags".into(),
