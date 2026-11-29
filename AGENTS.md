@@ -2444,8 +2444,9 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   client against a test world with the capture-only scripted pointer
   `--capture-npc-menu` (game/npc_menu_capture.rs): it feeds synthetic events
   to the input translator and reads the frame's own pick and menus. It opens
-  a window (minimized, not activated, on Windows): run it only when asked or
-  when checking a client-facing change, always muted, never on 43594. Its
+  a window (minimized, not activated, on Windows), so it refuses without
+  `RS09_ALLOW_VISUAL=1`: run it only when asked or when checking a
+  client-facing change, always muted, never on 43594. Its
   checks rest on JSON capture files, not pixels; it establishes one path
   (login, Lumbridge scene, NPC pick, menus, attack), not the client.
 - Headless agent actions (`headless/agent.rs`) build packets only through the

@@ -11,7 +11,6 @@ pub const VARIABLE: &str = "RS09_ALLOW_VISUAL";
 
 /// Refuses, naming the variable to set, unless `RS09_ALLOW_VISUAL=1` is set.
 /// `what` names the entry point in the message.
-#[allow(dead_code)] // called by client-smoke (CodeWithBryan/rustscape#70)
 pub fn require(what: &str) -> Result<(), String> {
     check(
         std::env::var_os(VARIABLE).is_some_and(|value| value == "1"),
