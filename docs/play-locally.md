@@ -75,3 +75,13 @@ skill's experience at 175 until the save's attributes hold
 the lobby screen at login). Add that to the top-level `attributes` list of
 `runs/play/saves/players/<name>.json` only while the character is logged out;
 the server writes the file at logout.
+
+## Testing without playing
+
+To check a change with no one at the keyboard, use the test-world kit
+([test-world.md](test-world.md)): `cargo xtask test-world start` boots a
+disposable world on a free port with its own saves, a script's `character`
+seeds a save (location, items, skills; not on Tutorial Island) before login,
+and the `agent_run` example drives it with the headless agent and prints
+what the server sent as JSON. Test runs never open a window; a visual-client
+check is a separate step, run with `--mute`.

@@ -127,6 +127,7 @@ impl super::host::Live {
     /// A player left the world: what this round keeps for it goes.
     pub fn round_logout(&mut self, node: usize) {
         self.magic_logout(node);
+        self.familiar_forget(node);
         let talk = &mut self.round.talk;
         talk.interpreters.remove(&node);
         talk.scripts.remove(&node);

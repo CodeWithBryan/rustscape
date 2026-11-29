@@ -389,6 +389,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         state,
         frames: BTreeMap::new(),
         factory: crate::inventory::container::Factory::new(&items),
+        familiars: Default::default(),
         items,
         registry: std::mem::take(&mut world.interfaces),
         options: interaction_options::Constants::default(),
@@ -474,6 +475,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             content_pulses: Vec::new(),
             stopping_pulses: Vec::new(),
             barbarian_spots: Vec::new(),
+            familiar_follows: Vec::new(),
+            npc_option_handlers: BTreeMap::new(),
+            npc_dispatch: false,
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),
@@ -556,6 +560,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_stalls()?;
     live.install_chests()?;
     live.install_pick_doors()?;
+    live.install_familiars()?;
     Ok(Booted {
         live,
         configuration,

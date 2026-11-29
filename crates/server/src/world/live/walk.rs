@@ -73,6 +73,15 @@ pub struct Walk {
     /// The BarbFishingSpot NPCs (super::items::barbarian): their class
     /// overrides `handleTickActions`.
     pub barbarian_spots: Vec<Node>,
+    /// The familiars' follow pulses' option handles with their NPC
+    /// (super::familiars): their `pulse()` answers false.
+    pub familiar_follows: Vec<(crate::world::interaction::OptionHandle, Node)>,
+    /// `NPCDefinition.setOptionHandler`'s global handlers by option name
+    /// (FamiliarNPCOptionPlugin's five, super::familiars).
+    pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
+    /// An NPC InteractPlugin is being handled or has arrived (the legacy
+    /// runtime's handler ids are the ground option registry's).
+    pub npc_dispatch: bool,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -174,6 +183,8 @@ pub enum Deferred {
     /// `AggressiveHandler.selectTarget()` of an NPC's tick, run with the
     /// whole world right after the tick's kernel returns.
     SelectTarget(Node),
+    /// `Entity.face(target)` of an NPC mover's movement pulse.
+    NpcFace(Node, Option<Node>),
     /// `ImpactHandler.setDisabledTicks(ticks)` from an NPC's tick.
     ImpactDisabled(Node, i32),
     /// `CombatPulse.stop()` from a pulse manager or an NPC's tick.
@@ -185,6 +196,9 @@ pub enum Deferred {
     CloseDialogue(Node),
     /// A player option handler reached by the legacy arrival (super::follow).
     PlayerHandler(super::follow::PlayerHandlerCall),
+    /// FamiliarNPCOptionPlugin reached by the legacy arrival
+    /// (super::familiars).
+    NpcHandler(super::familiars::NpcHandlerCall),
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
@@ -496,6 +510,11 @@ impl player_walk::Services for WalkHost<'_> {
                     self.masks(n)?.face_location(None).map_err(binding)?;
                 }
             }
+            // An NPC mover (a familiar's follow pulse, super::familiars):
+            // `Entity.face` on its NPC masks, right after this call.
+            Event::Face(n, target) if self.npcs.rows.contains_key(&n) => {
+                self.deferred.push(Deferred::NpcFace(n, target));
+            }
             Event::Face(n, None) => {
                 if self.players.contains_key(&n) {
                     self.masks(n)?.clear_face_entity().map_err(binding)?;
@@ -614,6 +633,11 @@ impl player_walk::Services for WalkHost<'_> {
                 self.deferred.push(Deferred::Listener(option.clone()));
                 return Ok(true);
             }
+            // A familiar's startFollowing pulse: `pulse()` answers false
+            // (super::familiars).
+            if super::familiars::is_familiar_follow(&self.walk.familiar_follows, option) {
+                return Ok(false);
+            }
             // FollowOptionPlugin's pulse: face the target, never finish.
             if self.walk.follows.iter().any(|(o, _)| o.same(option)) {
                 self.deferred.push(Deferred::Follow(option.clone()));
@@ -630,6 +654,17 @@ impl player_walk::Services for WalkHost<'_> {
             self.walk.player_dispatch = false;
             return result;
         }
+        // An NPC InteractPlugin's arrival: its option handlers are the NPC
+        // definitions' (FamiliarNPCOptionPlugin, super::familiars).
+        if approach
+            .target
+            .is_some_and(|t| self.npcs.rows.contains_key(&t))
+        {
+            self.walk.npc_dispatch = true;
+            let result = super::ground_items::arrival(state, self, approach);
+            self.walk.npc_dispatch = false;
+            return result;
+        }
         // InteractPlugin's movement pulse arrived: the legacy arrival body
         // (the only installed option handler is PickupPlugin).
         super::ground_items::arrival(state, self, approach)
@@ -640,13 +675,20 @@ impl player_walk::Services for WalkHost<'_> {
         task: &crate::world::legacy_interaction::Task,
     ) -> player_walk::Result<bool> {
         let player_target = task.target.is_some_and(|t| self.players.contains_key(&t));
+        let npc_target = task.target.is_some_and(|t| self.npcs.rows.contains_key(&t));
         if player_target {
             self.walk.player_dispatch = true;
+        }
+        if npc_target {
+            self.walk.npc_dispatch = true;
         }
         let result = crate::world::legacy_runtime::arrival(state, self, task)
             .map_err(|e| player_walk::Error::Binding(e.to_string()));
         if player_target {
             self.walk.player_dispatch = false;
+        }
+        if npc_target {
+            self.walk.npc_dispatch = false;
         }
         result
     }

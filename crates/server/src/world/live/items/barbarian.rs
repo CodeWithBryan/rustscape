@@ -15,7 +15,8 @@
 //!   tick kernel, whose `behavior.tick` query answers `false` for a spot so
 //!   the kernel's own tick actions do nothing.
 //! - The player bodies answer through [`Gather`](super::woodcutting) with no
-//!   target node; the familiar's boost is 0 by name (familiars not ported).
+//!   target node; the familiar's boost is the player's familiar manager's
+//!   (super::super::familiars: no installed class adds one).
 //!   The barbarian training attribute the bed asks for is set by Otto's
 //!   conversation (super::otto).
 use super::{

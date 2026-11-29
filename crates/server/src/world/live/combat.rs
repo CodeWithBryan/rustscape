@@ -628,9 +628,17 @@ impl Live {
         result
     }
 
-    /// `NPC.isPoisonImmune()`: the definition's `poison_immune` configuration.
+    /// `NPC.isPoisonImmune()`: the definition's `poison_immune` configuration,
+    /// or a familiar class's override (`BurdenBeast` and `ThornySnailNPC`
+    /// answer true; super::familiars).
     pub fn npc_poison_immune(&mut self, npc: &P) -> Result<bool, String> {
         use crate::definitions::property::Property;
+        if let Some(immune) = self
+            .familiar_of_npc(npc.node())
+            .and_then(|f| f.poison_immune_override())
+        {
+            return Ok(immune);
+        }
         let row = self
             .inner
             .npcs
