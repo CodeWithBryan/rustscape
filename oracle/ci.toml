@@ -822,6 +822,14 @@ xtask = ["ground-target-oracle", "--check"]
 inputs = [
   "oracle/ground-target/**",
   "fixtures/ground-target/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/navigation/**",
+  "fixtures/player-walk/**",
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/navigation/**",
+  "oracle/player-walk/**",
 ]
 
 [[check]]
@@ -908,6 +916,14 @@ xtask = ["interaction-runtime-oracle", "--check"]
 inputs = [
   "oracle/interaction-runtime/**",
   "fixtures/interaction-runtime/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/navigation/**",
+  "fixtures/player-walk/**",
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/navigation/**",
+  "oracle/player-walk/**",
 ]
 
 [[check]]
@@ -918,6 +934,14 @@ inputs = [
   "oracle/world-pulses/**",
   "fixtures/interaction-runtime/**",
   "fixtures/world-pulses/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/navigation/**",
+  "fixtures/player-walk/**",
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/navigation/**",
+  "oracle/player-walk/**",
 ]
 
 [[check]]
@@ -1196,6 +1220,8 @@ inputs = [
   "fixtures/pathfinding/**",
   "tools/port_dumb.py",
   "crates/server/src/world/pathfinding/dumb_generated.rs",
+  "crates/server/src/world/pathfinding/reach_generated.rs",
+  "tools/port_reach.py",
 ]
 
 [[check]]
