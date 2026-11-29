@@ -341,9 +341,20 @@ impl scenery_runtime::Bindings for WalkHost<'_> {
         );
         Ok(false)
     }
-    fn scenery_plugin(&mut self, _: &mut State, _: Node, _: &Handle) -> Result<bool> {
+    fn scenery_plugin(&mut self, _: &mut State, _: Node, object: &Handle) -> Result<bool> {
+        // PluginInteractionManager.handle: a content plugin the original
+        // registers for this object (crate::world::door_claims, from the
+        // booted original) is asked before the option handler and its walk,
+        // whatever the option; it is not ported, so the click is refused
+        // here, before any walk.
+        let id = object.read().id;
+        if let Some(owner) = crate::world::door_claims::plugin(id) {
+            return Err(Error::Binding(format!(
+                "not ported in the live world: PluginInteractionManager's {owner} for scenery {id}"
+            )));
+        }
         self.not_ported.default_answer(
-            "PluginInteractionManager for scenery (content plugins not ported: false)",
+            "PluginInteractionManager for scenery (no plugin registered for the object: false)",
         );
         Ok(false)
     }

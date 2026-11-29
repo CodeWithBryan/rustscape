@@ -17,6 +17,15 @@ pub fn claim(id: i32, option: &str) -> Option<&'static str> {
         .map(|row| row.2)
 }
 
+/// The `PluginInteractionManager` OBJECT plugin the original registers for
+/// scenery `id`, if any (its rows are listed under the four door options,
+/// but the plugin is asked whatever the option).
+pub fn plugin(id: i32) -> Option<&'static str> {
+    rows()
+        .find(|row| row.0 == id && row.2.starts_with("plugin "))
+        .map(|row| row.2)
+}
+
 /// Every row: scenery id, option, the owner.
 pub fn rows() -> impl Iterator<Item = (i32, &'static str, &'static str)> {
     TABLE
