@@ -49,7 +49,9 @@ What the list does not establish (see `scope` in
 `fixtures/door-claims/provenance.json`): what the content does, anything
 registered after start-up, scenery that reaches an option through a morph
 (child id), and zone or region restrictions (`ZoneMonitor.interact`),
-which are not registrations. The generator is not in `oracle/ci.toml`: CI
+which are not registrations. Zones are the next list: a content zone the
+original asks before any scenery option is in `fixtures/zone-claims`, and
+docs/live-world-zones.md describes how the live world answers it. The generator is not in `oracle/ci.toml`: CI
 compares the embedded table with the committed fixture but does not boot
 the original.
 

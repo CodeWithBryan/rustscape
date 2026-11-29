@@ -37,6 +37,7 @@ pub mod buttons;
 pub mod combat;
 pub mod commands;
 pub mod content;
+pub mod content_zones;
 pub mod destination;
 pub mod dragons;
 pub mod eating;

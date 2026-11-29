@@ -632,6 +632,19 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   world/live/items/woodcutting.rs, whose service answers have no corpus:
   answer a new service natively or by name there, never with a silent
   default.
+- For content zones before scenery options (world/zone_claims.rs,
+  world/live/content_zones.rs), run `cargo test -p rs09-server --test
+  zone_claims` and `cargo xtask zone-claims-oracle --check` with Python/JDK
+  11, the cache and world-trace's compiled original (it boots it like
+  door-claims; never edit the world-trace harness for it), plus the zones
+  and doors suites and the live_world `gather` scenario. Keep
+  world/zone_claims.txt byte-identical to fixtures/zone-claims. The reading
+  of each zone's interact for a scenery target (RULES) has no JVM corpus:
+  a zone that can act on a scenery target refuses it by name, a recorded
+  override without a reading is refused whole, and only PhasmatysZone's
+  bar trapdoor (7434/7435: swap, then false) is ported. NPC, player and
+  item targets do not ask the content zones yet. See
+  docs/live-world-zones.md.
 - For cooking (world/cooking: CookingRewrite's use-with listener, the
   Standard/Pie/Pizza/IntentionalBurn pulses, CookingDialogue and
   CookableItems), run `cargo test -p rs09-server --test cooking`. There is no

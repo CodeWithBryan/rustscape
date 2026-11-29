@@ -1528,7 +1528,7 @@ impl listeners::Context for Ctx<'_> {
     fn zone(&mut self, p: &Node) -> listeners::Result<Node> {
         Ok(p.clone())
     }
-    fn zone_on(&mut self, z: Node, n: &Node, _: Text, _: i32) -> listeners::Result<bool> {
+    fn zone_on(&mut self, z: Node, n: &Node, text: Text, _: i32) -> listeners::Result<bool> {
         // player.zoneMonitor.interact(node, option): the region zones the
         // player is in (none of the installed zones takes an entity option
         // but the wilderness' and the multiway zone's own checks).
@@ -1540,7 +1540,26 @@ impl listeners::Context for Ctx<'_> {
             // only WildernessZone and DarkZone override interact, the first
             // for a Revenant NPC and the second for an Item, so every one
             // answers false.
-            Node::Scenery(_) => return Ok(false),
+            // The recorded content zones (super::content_zones) for
+            // InteractionListeners' arrival: a scenery listener runs only
+            // after them.
+            Node::Scenery(object) => {
+                let location = self
+                    .0
+                    .inner
+                    .state
+                    .node_location(p.node())
+                    .map_err(lerr)?
+                    .ok_or(listeners::Error::Null)?;
+                let option = String::from_utf16_lossy(&text);
+                return super::content_zones::scenery_interact(
+                    &mut self.0.walk,
+                    &location,
+                    object,
+                    &option,
+                )
+                .map_err(listeners::Error::Binding);
+            }
             // An item is not a zone target here: with no zone the answer
             // is false, and inside one the call is refused.
             _ if monitor.zones().is_empty() => return Ok(false),

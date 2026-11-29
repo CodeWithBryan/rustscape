@@ -96,6 +96,11 @@ struct Client {
     opened: Vec<(usize, i32)>,
     /// Interface texts (171): (frame number, component pointer, text).
     texts: Vec<(usize, i32, String)>,
+    /// Scenery updates (LocAdd 179 / LocDel 195, alone after a zone origin
+    /// or inside 230): (frame number, added, absolute [x, y], shape, id).
+    locs: Vec<(usize, bool, [i32; 2], i32, i32)>,
+    /// The last zone origin (26/112), relative to the scene base.
+    zone_origin: [i32; 2],
 }
 
 /// Item metadata for the ground reducer: the test reads lists, not piles.
@@ -119,6 +124,19 @@ impl ground::Context for NoMeta {
 }
 
 impl Client {
+    /// A LocAdd or LocDel at a zone origin (relative to the scene base).
+    fn loc(&mut self, n: usize, origin: [i32; 2], frame: &Frame) {
+        let Some(base) = self.base else { return };
+        let (added, x, y, shape, id) = match updates::ServerUpdate::decode(frame) {
+            Ok(Some(updates::ServerUpdate::LocAdd {
+                x, y, shape, id, ..
+            })) => (true, x, y, shape, id),
+            Ok(Some(updates::ServerUpdate::LocDel { x, y, shape, .. })) => (false, x, y, shape, -1),
+            _ => return,
+        };
+        let at = [base[0] + origin[0] + x, base[1] + origin[1] + y];
+        self.locs.push((n, added, at, shape, id));
+    }
     async fn login(address: std::net::SocketAddr, name: &str) -> (i32, Option<Client>) {
         Self::login_as(address, name, false).await
     }
@@ -179,6 +197,8 @@ impl Client {
                 projectiles: Vec::new(),
                 opened: Vec::new(),
                 texts: Vec::new(),
+                locs: Vec::new(),
+                zone_origin: [0, 0],
             }),
         )
     }
@@ -254,6 +274,17 @@ impl Client {
                         let id =
                             i32::from(u16::from_be_bytes([frame.payload[7], frame.payload[8]]));
                         self.opened.push((n, id));
+                    }
+                    match updates::ServerUpdate::decode(&frame) {
+                        Ok(Some(updates::ServerUpdate::ZoneOrigin { x, y, .. })) => {
+                            self.zone_origin = [x, y];
+                        }
+                        Ok(Some(updates::ServerUpdate::ZoneEnclosed { x, y, frames })) => {
+                            for child in &frames {
+                                self.loc(n, [x, y], child);
+                            }
+                        }
+                        _ => self.loc(n, self.zone_origin, &frame),
                     }
                     if frame.opcode == 230
                         && let Ok(Some(updates::ServerUpdate::ZoneEnclosed { frames, .. })) =
@@ -1085,6 +1116,7 @@ async fn drive(
                 "eat" => eat_scenario(address, saves).await,
                 "usewith" => use_with_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
+                "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
@@ -4468,6 +4500,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     stall_part(address, &players).await;
     chest_part(address, &players).await;
     door_part(address, &players).await;
+    zone_door_part(address, &players).await;
     pick_part(address, &players).await;
     herb_part(address, &players).await;
     grind_part(address, &players).await;
@@ -4637,6 +4670,183 @@ async fn door_part(address: std::net::SocketAddr, players: &std::path::Path) {
         .await;
     eprintln!("doorman opened a Lumbridge door, walked in, closed it, opened it and walked out");
     walker.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The zone part of the gather scenario: ZoneMonitor.interact before a
+/// scenery option (super::content_zones).
+///
+/// - The Port Phasmatys bar's trapdoor (7434 at 3681, 3498) is inside
+///   PhasmatysZone, whose interact swaps it for the open trapdoor 7435 on
+///   "Open" and back on "Close" and then answers false, so
+///   DoorManagingPlugin's trapdoor branch still runs after it: "This
+///   doesn't seem to go anywhere." both times, with the scene updates.
+/// - The trapdoor 5267 (3653, 3519) is one PhasmatysZone takes and this
+///   world does not run: refused on the legacy path, so the player faces it
+///   (the arrival ran) and gets no message and no movement, where
+///   DoorManagingPlugin alone would have answered.
+/// - The mining camp's mithril rock (19012 at 3318, 9463) is inside
+///   MiningCampZone, which acts only on "Equip"/"Wear": "Prospect" passes
+///   the zone check on the listener path and ProspectListener runs. No
+///   listener this world installs is on a scenery a zone refuses, so the
+///   listener path's refusal is checked by tests/zone_claims.rs only.
+async fn zone_door_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    // A LocDel of the trapdoor's shape (22) at the tile, then the LocAdd of
+    // `id` there.
+    let swapped = |c: &Client, from: usize, at: [i32; 2], id: i32| {
+        let mut seen = c
+            .locs
+            .iter()
+            .filter(|l| l.0 >= from && l.2 == at && l.3 == 22);
+        seen.position(|l| !l.1).is_some() && seen.any(|l| l.1 && l.4 == id)
+    };
+    const NOWHERE: &str = "This doesn't seem to go anywhere.";
+
+    // The bar trapdoor, from the tile south of it (the tile east of it is
+    // behind the bar).
+    let trapdoor = [3681, 3498];
+    let start = [trapdoor[0], trapdoor[1] - 1, 0];
+    write_save(players, "traceone", "phasman", start, &[]);
+    let (code, client) = Client::login(address, "phasman").await;
+    assert_eq!(code, 2, "phasman's login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "phasman's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    assert!(
+        !client
+            .locs
+            .iter()
+            .any(|&(_, add, tile, _, id)| add && tile == trapdoor && id == 7435),
+        "the bar trapdoor is open before anyone opened it"
+    );
+    // "Open" (the first option) on the closed trapdoor: the scene gets 7435.
+    let from = client.messages.len();
+    let frames = client.frames.len();
+    client
+        .send(scenery_option1(7434, trapdoor[0], trapdoor[1]))
+        .await;
+    client
+        .until_pinging(Duration::from_secs(10), "the opened trapdoor", |c| {
+            said(c, from, NOWHERE) && swapped(c, frames, trapdoor, 7435)
+        })
+        .await;
+    // "Close" (its second option) on 7435 at the same tile: 7434 is back.
+    let from = client.messages.len();
+    let frames = client.frames.len();
+    client
+        .send(scenery_option2(7435, trapdoor[0], trapdoor[1]))
+        .await;
+    client
+        .until_pinging(Duration::from_secs(10), "the closed trapdoor", |c| {
+            said(c, from, NOWHERE) && swapped(c, frames, trapdoor, 7434)
+        })
+        .await;
+    assert_eq!(
+        client.position(),
+        start,
+        "the trapdoor took phasman nowhere"
+    );
+    eprintln!(
+        "phasman opened and closed the Port Phasmatys bar trapdoor through PhasmatysZone: {:?}",
+        client
+            .locs
+            .iter()
+            .filter(|l| l.2 == trapdoor)
+            .collect::<Vec<_>>()
+    );
+    client.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The refused trapdoor, from the tile east of it.
+    let refused = [3653, 3519];
+    let start = [refused[0] + 1, refused[1], 0];
+    write_save(players, "traceone", "phasnot", start, &[]);
+    let (code, client) = Client::login(address, "phasnot").await;
+    assert_eq!(code, 2, "phasnot's login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "phasnot's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    client.pump(Duration::from_secs(1)).await;
+    let from = client.messages.len();
+    let updates = client.updates.len();
+    let frames = client.frames.len();
+    client
+        .send(scenery_option1(5267, refused[0], refused[1]))
+        .await;
+    // The arrival faced the trapdoor before asking the zones.
+    client
+        .until_pinging(
+            Duration::from_secs(10),
+            "phasnot facing the trapdoor",
+            |c| {
+                c.updates[updates..].iter().any(|(_, u)| {
+                    u.extended.iter().any(|e| {
+                        e.fields
+                            .iter()
+                            .any(|f| matches!(f, players::Field::FaceTile(_)))
+                    })
+                })
+            },
+        )
+        .await;
+    client.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        client.messages[from..],
+        [],
+        "the refused trapdoor answered (DoorManagingPlugin ran)"
+    );
+    assert_eq!(
+        client.position(),
+        start,
+        "the refused trapdoor moved phasnot"
+    );
+    assert!(
+        !client
+            .locs
+            .iter()
+            .any(|&(n, _, tile, _, _)| n >= frames && tile == refused),
+        "the refused trapdoor changed the scene"
+    );
+    eprintln!("phasnot faced the trapdoor 5267, which PhasmatysZone takes: refused, nothing sent");
+    client.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The listener path through a zone that lets "Prospect" pass.
+    let rock = [3318, 9463];
+    let start = [rock[0] + 1, rock[1], 0];
+    write_save(players, "traceone", "campman", start, &[]);
+    let (code, client) = Client::login(address, "campman").await;
+    assert_eq!(code, 2, "campman's login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "campman's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let from = client.messages.len();
+    client.send(scenery_option2(19012, rock[0], rock[1])).await;
+    client
+        .until_pinging(Duration::from_secs(15), "the prospected mithril", |c| {
+            said(c, from, "You examine the rock for ores...")
+        })
+        .await;
+    client
+        .until_pinging(Duration::from_secs(15), "the mithril", |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m.starts_with("This rock contains") && m.contains("ithril"))
+        })
+        .await;
+    eprintln!("campman prospected mithril inside MiningCampZone (the listener path)");
+    client.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

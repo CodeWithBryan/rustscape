@@ -771,11 +771,32 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
     }
     fn zone(
         &mut self,
-        _: &mut State,
-        _: Option<Node>,
-        _: Option<Node>,
-        _: Option<&OptionHandle>,
+        state: &mut State,
+        p: Option<Node>,
+        target: Option<Node>,
+        option: Option<&OptionHandle>,
     ) -> legacy::Result<bool> {
+        // A scenery target (the arrival runs after the packet, when
+        // `scenery_dispatch` is off again).
+        if let Some(target) = target
+            && !self.players.contains_key(&target)
+            && let Ok(object) = state.scenery(target)
+        {
+            // ZoneMonitor.interact for a scenery option: the installed
+            // zones (WildernessZone, DarkZone) answer false for scenery;
+            // the recorded content zones are super::content_zones.
+            let player = state
+                .node_location(p.ok_or(legacy::Error::Null)?)
+                .map_err(lerror)?
+                .ok_or(legacy::Error::Null)?;
+            let name = option
+                .ok_or(legacy::Error::Null)?
+                .read()
+                .name()
+                .ok_or(legacy::Error::Null)?;
+            return super::content_zones::scenery_interact(self.walk, &player, &object, &name)
+                .map_err(|e| legacy::Error::Binding(Some(e)));
+        }
         // ZoneMonitor.interact: no installed region zone handles a ground
         // item option (none overrides interact for one).
         self.not_ported.default_answer(
