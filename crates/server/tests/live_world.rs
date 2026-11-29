@@ -5763,6 +5763,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     weaving_part(address, &players).await;
     armour_part(address, &players).await;
     lights_part(address, &players).await;
+    agility_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -7453,6 +7454,127 @@ async fn weaving_part(address: std::net::SocketAddr, players: &std::path::Path) 
     );
     eprintln!("loomman was refused a sack and wove a strip of cloth and a basket");
     loom.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The agility part of the gather scenario: one lap of the Gnome
+/// Stronghold course (GnomeStrongholdCourse over AgilityHandler): the log
+/// balance and the tightrope walked with the render animation, the two
+/// nets and the two trees climbed, and the pipe squeezed through with
+/// three forced movements (the ForceMove mask). Every obstacle's
+/// experience and the lap's 39 come to 86.5.
+async fn agility_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let start = [2474, 3438, 0];
+    write_save_with(players, "traceone", "gnomerun", start, &[], |_| {});
+    let (code, run) = Client::login(address, "gnomerun").await;
+    assert_eq!(code, 2, "gnomerun's login");
+    let mut run = run.unwrap();
+    run.until(Duration::from_secs(10), "gnomerun's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = run.messages.len();
+    // The plane of a climb is the player update's (no rebuild follows).
+    let at = |c: &Client, to: [i32; 3]| {
+        c.base.is_some() && {
+            let [x, y, _] = c.position();
+            [x, y, c.players.plane] == to
+        }
+    };
+
+    // The log balance: walked to its start tile (getDestination), then
+    // seven tiles south over eight ticks.
+    run.send(scenery_option1(2295, 2474, 3435)).await;
+    run.until_pinging(Duration::from_secs(30), "across the log", |c| {
+        at(c, [2474, 3429, 0]) && said(c, from, "...You make it safely to the other side.")
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The first net: one plane up, a tile south of the net.
+    run.send(scenery_option1(2285, 2473, 3425)).await;
+    run.until_pinging(Duration::from_secs(30), "over the first net", |c| {
+        at(c, [2473, 3424, 1])
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The tree branch to the platform.
+    run.send(scenery_option1(35970, 2473, 3422)).await;
+    run.until_pinging(Duration::from_secs(30), "up the tree", |c| {
+        at(c, [2473, 3420, 2]) && said(c, from, "...To the platform above.")
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The tightrope from its start tile, six tiles east.
+    run.send(scenery_option1(2312, 2478, 3420)).await;
+    run.until_pinging(Duration::from_secs(30), "across the tightrope", |c| {
+        at(c, [2483, 3420, 2]) && said(c, from, "You carefully cross the tightrope.")
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // Down the tree.
+    run.send(scenery_option1(2314, 2486, 3419)).await;
+    run.until_pinging(Duration::from_secs(30), "down the tree", |c| {
+        at(c, [2487, 3420, 0]) && said(c, from, "You land on the ground.")
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The second net: from the tile south of it, two tiles north.
+    run.send(scenery_option1(2286, 2485, 3426)).await;
+    run.until_pinging(Duration::from_secs(30), "over the second net", |c| {
+        c.base.is_some() && c.position()[1] == 3427
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The western pipe: from the tile south of it, three forced movements
+    // to the far side.
+    let updates = run.updates.len();
+    run.send(scenery_option1(154, 2484, 3431)).await;
+    run.until_pinging(Duration::from_secs(40), "through the pipe", |c| {
+        at(c, [2484, 3437, 0])
+    })
+    .await;
+    run.pump(Duration::from_secs(2)).await;
+    let base = run.base.expect("a rebuild");
+    let moves: Vec<_> = run.updates[updates..]
+        .iter()
+        .flat_map(|(_, u)| &u.extended)
+        .filter(|e| e.index == players::SELF)
+        .flat_map(|e| &e.fields)
+        .filter_map(|f| match f {
+            players::Field::ForcedMovement {
+                start,
+                destination,
+                direction,
+                ..
+            } => Some((*start, *destination, *direction)),
+            _ => None,
+        })
+        .collect();
+    let scene = |x: i32, y: i32| [x - base[0], y - base[1]];
+    assert_eq!(
+        moves,
+        vec![
+            (scene(2484, 3430), scene(2484, 3433), 0),
+            (scene(2484, 3433), scene(2484, 3435), 0),
+            (scene(2484, 3435), scene(2484, 3437), 0),
+        ],
+        "the pipe's three ForceMove masks, northwards"
+    );
+    assert_eq!(
+        run.skills.get(&16).map(|s| s.1),
+        Some(86),
+        "a lap's agility experience (86.5)"
+    );
+    eprintln!("gnomerun ran a lap of the Gnome Stronghold course: {moves:?}");
+    run.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

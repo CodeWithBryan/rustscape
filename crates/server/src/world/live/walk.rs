@@ -751,6 +751,31 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Oven => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Loom => return Ok(None),
+                // GnomeStrongholdCourse.getDestination(player, node).
+                super::scenery::SceneryPlugin::Agility => {
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "GnomeStrongholdCourse.getDestination without a player".into(),
+                        ));
+                    };
+                    let scenery = {
+                        let o = object.read();
+                        crate::world::agility::Scenery {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                        }
+                    };
+                    let player = || {
+                        state
+                            .node_location(mover)
+                            .map_err(|e| crate::world::agility::Error::Binding(format!("{e:?}")))?
+                            .map(|l| l.coordinates())
+                            .ok_or(crate::world::agility::Error::Null)
+                    };
+                    return crate::world::agility::gnome_destination_with(player, scenery)
+                        .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
+                        .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
+                }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's

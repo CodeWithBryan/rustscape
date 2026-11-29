@@ -1320,7 +1320,12 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   world/live/items/crafting_lights.rs; replayed against the JVM corpus
   fixtures/crafting-lights from oracle/crafting-lights, the live binding
   is not; tanning and the rest of the crafting package are not ported;
-  docs/crafting-lights.md) and Otto
+  docs/crafting-lights.md), agility's Gnome Stronghold course
+  (world/agility.rs over world/force_movement.rs, run live by
+  world/live/items/agility.rs with the players' ForceMove mask; replayed
+  against the JVM corpus fixtures/agility from oracle/agility, the live
+  binding is not; the other courses and shortcuts are not ported;
+  docs/agility.md) and Otto
   Godblessed's barbarian
   training conversation (dialogue_dsl/otto.rs, run live by
   world/live/items/otto.rs; its spear topic always rejects because no

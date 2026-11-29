@@ -2,6 +2,7 @@
 pub mod abuse_report;
 pub mod action_locks;
 pub mod activities;
+pub mod agility;
 pub mod animation;
 pub mod api_utils;
 pub mod appearance;

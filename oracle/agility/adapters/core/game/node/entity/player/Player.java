@@ -1,0 +1,58 @@
+package core.game.node.entity.player;
+import core.game.node.entity.impl.PulseType;
+import core.game.node.entity.skill.Skills;
+import core.game.system.task.Pulse;
+import core.game.world.update.flag.context.Animation;
+import java.util.HashMap;
+import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
+// The case's player; every member the sources call is recorded.
+public class Player extends core.game.node.entity.Entity {
+    public final class Dispatch {
+        public void sendMessage(String message) { oracle.W.emit("message", message); }
+    }
+    public final class Manager {
+        public boolean run(Pulse pulse, PulseType type) {
+            oracle.W.emit("run_pulse", oracle.W.keep(pulse), type.name());
+            return true;
+        }
+    }
+    public final class Looks {
+        public void setAnimations(Animation animation) { oracle.W.emit("render", animation.getId()); }
+        public void setAnimations() { oracle.W.emit("render", (Object) null); }
+        public void sync() { oracle.W.emit("sync"); }
+    }
+    public final class Settings {
+        public void setRunEnergy(double energy) { oracle.W.emit("run_energy", oracle.W.bits(energy)); }
+    }
+    private final Skills skills = new Skills();
+    private final Dispatch dispatch = new Dispatch();
+    private final Manager manager = new Manager();
+    private final Looks looks = new Looks();
+    private final Settings settings = new Settings();
+    /** put and remove are recorded; the listeners are kept for the driver's "logout". */
+    public final HashMap<String, Function1<Player, Unit>> logoutListeners = new HashMap<String, Function1<Player, Unit>>() {
+        @Override public Function1<Player, Unit> put(String key, Function1<Player, Unit> value) {
+            oracle.W.emit("logout_put", key);
+            return super.put(key, value);
+        }
+        @Override public Function1<Player, Unit> remove(Object key) {
+            oracle.W.emit("logout_remove", key);
+            return super.remove(key);
+        }
+    };
+    public Skills getSkills() { return skills; }
+    public Dispatch getPacketDispatch() { return dispatch; }
+    public Manager getPulseManager() { return manager; }
+    public Looks getAppearance() { return looks; }
+    public Settings getSettings() { return settings; }
+    @SuppressWarnings("unchecked")
+    public <T> T getExtension(Class<?> clazz) {
+        oracle.W.emit("get_extension");
+        return (T) oracle.W.extension;
+    }
+    public void addExtension(Class<?> clazz, Object instance) {
+        oracle.W.emit("add_extension", instance == null ? null : instance.getClass().getName());
+        oracle.W.extension = instance;
+    }
+}
