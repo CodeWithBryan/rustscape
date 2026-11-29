@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Install the newest GitHub release's Linux server, if it is not installed yet.
+"""Install the newest GitHub server release, if it is not installed yet.
 
 Run as root by rs09-update.timer. The server pulls: nothing outside needs
 credentials for this machine. The repository is public, so no token is used.
-A release without the server asset (still building) is skipped until it has one.
+
+The repository publishes the server and the Windows client as separate
+releases (.github/workflows/release.yml): `server-YYYY.MM.DD-SHA` and
+`client-YYYY.MM.DD-SHA`. Only server releases are considered, and of those
+the hand-made `vX.Y.Z` releases from before the split. Drafts, prereleases
+and releases without both server assets are passed over.
 """
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +29,25 @@ SERVICE = "rs09-world.service"
 START_WAIT = float(os.environ.get("RS09_START_WAIT", "15"))
 DEPLOY_FILES = ["add-player.py", "starter.json", "rs09-update"]
 UNITS = ["rs09-world.service", "rs09-update.service", "rs09-update.timer"]
+SERVER_TAG = re.compile(r"^(server-|v\d)")
+
+
+def select_release(releases):
+    """The newest published server release that carries the server asset and
+    its checksum, or None. `releases` is the GitHub release list."""
+    candidates = [
+        release
+        for release in releases
+        if not release.get("draft")
+        and not release.get("prerelease")
+        and SERVER_TAG.match(release.get("tag_name", ""))
+        and {ASSET, ASSET + ".sha256"} <= {asset["name"] for asset in release.get("assets", [])}
+    ]
+    return max(
+        candidates,
+        key=lambda release: release.get("published_at") or release.get("created_at") or "",
+        default=None,
+    )
 
 
 def fetch(url, accept="application/vnd.github+json"):
@@ -42,9 +67,12 @@ def started():
 
 
 def main():
-    release = json.loads(
-        fetch(f"https://api.github.com/repos/{REPOSITORY}/releases/latest")
+    release = select_release(
+        json.loads(fetch(f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"))
     )
+    if release is None:
+        print("no server release with a server asset")
+        return
     tag = release["tag_name"]
     marker = os.path.join(ROOT, "RELEASE")
     installed = open(marker).read().strip() if os.path.exists(marker) else ""
@@ -53,9 +81,6 @@ def main():
     if tag == installed or tag == failed:
         return
     assets = {asset["name"]: asset["browser_download_url"] for asset in release["assets"]}
-    if ASSET not in assets or ASSET + ".sha256" not in assets:
-        print(f"release {tag} has no server asset yet")
-        return
 
     archive = fetch(assets[ASSET], "application/octet-stream")
     expected = fetch(assets[ASSET + ".sha256"], "application/octet-stream").split()[0].decode()
