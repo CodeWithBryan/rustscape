@@ -1269,4 +1269,4 @@ always = "sql_oracle.rs runs the rs09-server SQL provider against MariaDB"
 [[check]]
 name = "Reproduce original DonieDialogue, DonieDialogueFile, DonieDialogueShoelaceFile content (donie-dialogue)"
 xtask = ["donie-dialogue-oracle", "--check"]
-always = "runs through xtask\'s <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
