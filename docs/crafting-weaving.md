@@ -2,8 +2,9 @@
 
 Scope: the pinned `content/global/skill/crafting/WeaveOptionPlugin.java`
 with its `WeavePulse` and `WeavingItem`, and `SkillPulse`'s `start`,
-`pulse` and `stop`. Tanning, studded and snakeskin armour, light sources,
-snelms and the rest of the crafting package are not ported.
+`pulse` and `stop`. Studded and snakeskin armour are
+docs/crafting-armour.md. Tanning, light sources, snelms and the rest of
+the crafting package are not ported.
 
 | original | here |
 |---|---|

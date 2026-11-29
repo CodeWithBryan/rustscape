@@ -1505,8 +1505,15 @@ reach with `dev = false`.
   `world/crafting_weaving.rs`, docs/crafting-weaving.md; the library is
   replayed against the JVM corpus `fixtures/crafting-weaving`, the live
   binding is not): WeaveOptionPlugin as the scenery definitions' "weave"
-  option handler, its three-option skill dialogue and WeavePulse. Tanning
-  and the rest of the crafting package are not ported.
+  option handler, its three-option skill dialogue and WeavePulse.
+  Studded and snakeskin armour are installed (`items/crafting_armour.rs`
+  over `world/crafting_armour.rs`, docs/crafting-armour.md; the library
+  is replayed against the JVM corpus `fixtures/crafting-armour`, the live
+  binding is not): StuddedArmourPlugin under leather chaps and the
+  leather body, SnakeSkinPlugin under the snakeskin, StitchCraftPlugin
+  under the needle (never reached: LeatherCraftPlugin takes every leather
+  first), their one- and five-option skill dialogues and the two pulses.
+  Tanning and the rest of the crafting package are not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a

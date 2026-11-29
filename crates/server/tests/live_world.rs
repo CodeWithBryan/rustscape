@@ -5753,6 +5753,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     leather_part(address, &players).await;
     pottery_part(address, &players).await;
     weaving_part(address, &players).await;
+    armour_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -7443,6 +7444,121 @@ async fn weaving_part(address: std::net::SocketAddr, players: &std::path::Path) 
     );
     eprintln!("loomman was refused a sack and wove a strip of cloth and a basket");
     loom.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The studded and snakeskin armour part of the gather scenario.
+async fn armour_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    // A needle, thread, three steel studs, leather chaps, two leather
+    // bodies and six snakeskins, at Crafting 53.
+    let start = [3222, 3218, 0];
+    let mut inventory = vec![
+        (0, 1733, 1),
+        (1, 1734, 2),
+        (2, 2370, 1),
+        (3, 1095, 1),
+        (4, 1129, 1),
+        (5, 1129, 1),
+    ];
+    inventory.extend((6..12).map(|slot| (slot, 6289, 1)));
+    // Steel studs do not stack.
+    inventory.extend([(12, 2370, 1), (13, 2370, 1)]);
+    write_save_with(players, "traceone", "studman", start, &inventory, |save| {
+        save["skills"][12]["static"] = Value::String("53".into());
+        save["skills"][12]["dynamic"] = Value::String("53".into());
+        // The experience stays under the 175 an unfinished tutorial caps it at.
+        save["skills"][12]["experience"] = Value::String("0.0".into());
+    });
+    let (code, studs) = Client::login(address, "studman").await;
+    assert_eq!(code, 2, "studman's login");
+    let mut studs = studs.unwrap();
+    studs
+        .until(Duration::from_secs(10), "studman's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let from = studs.messages.len();
+
+    // Studs on the one pair of chaps: no dialogue, the pulse starts.
+    studs.send(use_item_on_item(2370, 2, 1095, 3)).await;
+    studs
+        .until_pinging(Duration::from_secs(30), "the studded chaps", |c| {
+            amount(c, 1097) == 1
+                && said(c, from, "You use the studs with the leather chaps.")
+                && said(c, from, "You make a studded chaps.")
+        })
+        .await;
+    // Studs on one of two bodies: the one-option chatbox (309), whose
+    // "Make 1" (button 5) is child 6. The studded chaps took the first
+    // studs' slot.
+    let texts = studs.texts.len();
+    studs.send(use_item_on_item(2370, 12, 1129, 4)).await;
+    studs
+        .until_pinging(
+            Duration::from_secs(20),
+            "the studded body's dialogue",
+            |c| {
+                c.texts[texts..]
+                    .iter()
+                    .any(|(_, at, t)| *at == (309 << 16 | 6) && t.contains("Studded body"))
+            },
+        )
+        .await;
+    studs.send(continue_option(309, 6)).await;
+    studs
+        .until_pinging(Duration::from_secs(30), "the studded body", |c| {
+            amount(c, 1133) == 1 && said(c, from, "You make a studded body.")
+        })
+        .await;
+
+    // The needle on a snakeskin: the packet handler makes the higher id
+    // (the snakeskin) the used item, so SnakeSkinPlugin's five-option
+    // chatbox (306) opens with its labels; the bandana's "Make 1" (button
+    // 17) is child 18.
+    let texts = studs.texts.len();
+    studs.send(use_item_on_item(1733, 0, 6289, 6)).await;
+    studs
+        .until_pinging(Duration::from_secs(20), "the snakeskin dialogue", |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, at, t)| *at == (306 << 16 | 18) && t.ends_with("Bandana"))
+        })
+        .await;
+    studs.send(continue_option(306, 18)).await;
+    studs
+        .until_pinging(Duration::from_secs(30), "a snakeskin bandana", |c| {
+            amount(c, 6326) == 1
+        })
+        .await;
+    studs.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        (
+            amount(&studs, 2370),
+            amount(&studs, 1095),
+            amount(&studs, 1129),
+            amount(&studs, 6289),
+            amount(&studs, 1734),
+            studs.skills.get(&12).map(|s| s.1)
+        ),
+        (1, 0, 1, 1, 2, Some(127)),
+        "two studs, the chaps, a body and five snakeskins used for 42, 40 and 45 experience"
+    );
+    eprintln!("studman studded chaps and a body and made a snakeskin bandana");
+    studs.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
