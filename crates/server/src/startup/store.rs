@@ -197,7 +197,11 @@ mod tests {
         parse(&mut store, &dir, &Disk, &mut log).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(store.counter, 2);
-        assert_eq!(store.keys(), ["a", "c.v"]);
+        // Directory order: alphabetical on NTFS, hash order on ext4 (see the
+        // module comment); only the set of kept files is fixed.
+        let mut keys = store.keys();
+        keys.sort_unstable();
+        assert_eq!(keys, ["a", "c.v"]);
         assert_eq!(
             log.0[1],
             "[SystemLogger] [STARTUP] Initialized 2 store files."

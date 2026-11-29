@@ -306,6 +306,18 @@ async fn use_items(address: SocketAddr, saves: &Path) {
     leave(a).await;
 }
 
+/// An absolute path the world's configuration can carry. On Windows,
+/// `canonicalize` answers a verbatim `\\?\G:\...` path, which the config's
+/// parsePath splits on `\` into empty components and rejoins as `?\G:\...`
+/// (os error 123); `std::path::absolute` gives `G:\...` instead.
+fn full_path(path: std::path::PathBuf) -> std::path::PathBuf {
+    if cfg!(windows) {
+        std::path::absolute(path).unwrap()
+    } else {
+        path.canonicalize().unwrap()
+    }
+}
+
 #[test]
 fn headless_agent_fights_talks_and_uses_items_in_the_live_world() {
     let Some((cache, data)) = inputs() else {
@@ -319,8 +331,8 @@ fn headless_agent_fights_talks_and_uses_items_in_the_live_world() {
     // directory: run from the root, where they mean what they say.
     #[cfg(unix)]
     std::env::set_current_dir("/").unwrap();
-    let cache = root().join(cache).canonicalize().unwrap();
-    let data = root().join(data).canonicalize().unwrap();
+    let cache = full_path(root().join(cache));
+    let data = full_path(root().join(data));
     let saves = std::env::temp_dir().join(format!("rs09-live-agent-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&saves);
     let running = server::start(Options {
