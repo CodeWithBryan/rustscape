@@ -87,8 +87,8 @@ and `SceneryBuilder.replace` are the cache scene's
 after the constant's delay.
 
 No quest is ported: `isQuestComplete` answers false by name, so the Rellekka
-fur and fish stalls always refuse there. The ResourceProducedEvent is a
-named skip. `stun` is composed in the binding (docs/thieving-pickpocket.md);
+fur and fish stalls always refuse there. The ResourceProducedEvent is
+dispatched (docs/entity-events.md). `stun` is composed in the binding (docs/thieving-pickpocket.md);
 its `pulseManager.clear()` reaches the running pulse in the original, and
 the binding makes that pulse's animation reset itself before the stun. A
 body that throws is logged and the pulse dropped, as `Pulse.update` does.

@@ -9,8 +9,9 @@
 //! [`Cook`] is `cooking::Host` over the live world. Content the world does
 //! not have answers by name (docs/live-world.md): the quest repository
 //! (Cook's Assistant is not complete, so the Lumbridge range 114 refuses),
-//! the Hasty Cooking skillcape perk (off) and the ResourceProducedEvent
-//! hooks (skipped); the tutorial island branch is refused.
+//! and the Hasty Cooking skillcape perk (off); the tutorial island branch
+//! is refused. The ResourceProducedEvent is dispatched
+//! (super::super::events).
 use super::{Ctx, Node, P};
 use crate::{
     definitions::item::Shared,
@@ -206,13 +207,23 @@ impl cooking::Host for Cook<'_> {
             max,
         ))
     }
-    fn resource_produced(&mut self, _: &Node, _: i32, _: i32, _: &Node, _: i32) -> Result<()> {
+    fn resource_produced(
+        &mut self,
+        player: &Node,
+        item: i32,
+        amount: i32,
+        _: &Node,
+        _: i32,
+    ) -> Result<()> {
+        // player.dispatch(ResourceProducedEvent(item, amount, source, original)).
+        let p = self.player(player)?;
         self.ctx
             .0
-            .inner
-            .not_ported
-            .skip("ResourceProducedEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &p.0,
+                super::super::events::LiveEvent::ResourceProduced { item, amount },
+            )
+            .map_err(bind)
     }
     fn add_experience(&mut self, player: &Node, skill: i32, experience: f64) -> Result<()> {
         let p = self.player(player)?;

@@ -27,6 +27,11 @@ encoding_rs = "=0.8.35"
 # in an SQLite file. `bundled` compiles SQLite's own C source; no system library.
 rusqlite = { version = "=0.40.2", features = ["bundled"] }
 
+[features]
+# Fault injection for the live world's termination tests
+# (world/live/test_hooks.rs). Never enabled for `rs09-server`.
+test-hooks = []
+
 [dev-dependencies]
 sha2.workspace = true
 futures-util.workspace = true

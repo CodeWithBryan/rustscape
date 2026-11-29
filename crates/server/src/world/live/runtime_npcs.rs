@@ -246,6 +246,9 @@ impl Live {
         let behaviour = npc_behaviour::behaviour(self, &p).map_err(binding)?;
         behaviour.on_removal(self, &p).map_err(binding)?;
         self.project_npc(node);
+        // The cleared NPC object, and its hook map with it, is gone (node
+        // identities are never reused: player_walk::State::allocate_node).
+        self.inner.entity_hooks.remove(&node);
         Ok(())
     }
 

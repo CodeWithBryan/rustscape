@@ -46,8 +46,10 @@ multi/safe zone, safe respawn, combat time-out 10, NPC-walkable, protect
 style) and the accessors that only touch them, `getCombatAnimation` and
 `getCurrentCombatLevel` (world settings, wilderness and familiar values as
 explicit inputs). Not ported: `combatPulse` (CombatPulse is a library not bound
-to actors), `updateDefenceAnimation` (configuration lookups), and `setSpell`'s
+to actors) and `setSpell`'s
 `combatPulse.updateStyle()` call, which `set_spell` reports instead of making.
+`updateDefenceAnimation` is `Properties::update_defence_animation`
+([defence-animation.md](defence-animation.md)).
 
 ### Ownership
 

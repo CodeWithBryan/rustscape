@@ -34,7 +34,6 @@ use crate::{
         animation::Animator,
         combat_pulse::{self as cp, HitsplatType, ImpactState, PulseState, Specials, WorldPulse},
         combat_swing::{self as cs, ArmourSet, CombatStyle, HandlerKind},
-        doors::Location,
         drop_tables::shared::SharedTables,
         npc_behaviour::Ai,
         npc_death::{self, ImpactLog},
@@ -67,8 +66,10 @@ pub struct Entry {
     /// The combat pulse as the entity's pulse manager and the world runner
     /// see it: class `Combat`, its running flag kept equal to the pulse's.
     pub handle: pulses::Handle,
-    /// The tile the combat movement last walked toward.
-    pub chase: Option<Location>,
+    /// The combat pulse's private `MovementPulse` (`world::combat_chase`),
+    /// made at the entity's first `setVictim` (the original makes it with
+    /// the combat pulse, when the entity is constructed).
+    pub chase: Option<crate::world::movement::Movement>,
 }
 
 /// One `CombatSwingHandler` instance with its private special map.

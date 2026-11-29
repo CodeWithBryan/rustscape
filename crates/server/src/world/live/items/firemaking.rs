@@ -7,8 +7,8 @@
 //!   [`Live::firemaking_tick`] (a content tick listener) creates the ground
 //!   item then, so the ashes appear on the tick the fire goes out or the
 //!   one after, with the 200 ticks the original's decay time leaves them.
-//! - `LitFireEvent` is skipped by name (entity event hooks are not ported),
-//!   so no diary or tutorial hook sees a fire.
+//! - `LitFireEvent` is dispatched (super::super::events); the diary and
+//!   tutorial hooks that listen for it are content, not registered here.
 //! - Not installed: the listener's three ground item registrations (a
 //!   tinderbox or bow used on logs on the ground, and the logs' "light"
 //!   option); the live world routes no ground item listener.
@@ -282,12 +282,12 @@ impl Host for Fire<'_> {
     fn world_ticks(&mut self) -> Result<i32> {
         Ok(self.live.inner.ticks)
     }
-    fn dispatch_lit_fire(&mut self, _: i32) -> Result<()> {
+    fn dispatch_lit_fire(&mut self, log_id: i32) -> Result<()> {
+        // player.dispatch(LitFireEvent(logId)).
+        let p = self.p.0.clone();
         self.live
-            .inner
-            .not_ported
-            .skip("LitFireEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p, super::super::events::LiveEvent::LitFire { log: log_id })
+            .map_err(fail)
     }
     fn animate(&mut self, id: i32) -> Result<()> {
         self.live

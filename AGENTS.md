@@ -107,6 +107,32 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   uses its own bodies; docs/helpers.md lists the replacements. See
   docs/helpers.md.
 
+- For the entity event hooks (world/entity_events: Entity.hook, unhook and
+  dispatch over the Events.kt classes; their live install
+  world/live/events.rs), run `cargo test -p rs09-server --test
+  entity_events` and `cargo xtask entity-events-oracle --check` with
+  Python/JDK 11, plus dialogue_dsl, content_timers, wilderness and
+  live_world (its `prayerhook` scenario). Preserve the 520 cases (23
+  designed, 400 random, 97 injected failures) and the provenance's event
+  class list, which EventClass must equal in order. Keep the contains check
+  by identity before the append and the list stored under the class even
+  when nothing was added, the first occurrence removed from every list with
+  emptied lists kept, the exact-class lookup, the copy taken before any
+  hook runs (an unhooked hook still runs, an added one does not) and a
+  failing hook ending the dispatch with earlier mutations kept. The map's
+  own HashMap order is unobservable and not reproduced. In `--world` one map
+  per entity holds every hook the engine registers (the DSL close hook, the
+  SkillRestore and SpellbookSwap timers' hooks, DarkZone's UsedWith hook);
+  content registrations (login listeners, quests, cutscenes) stay refused
+  or skipped where they would happen, so never answer a dispatch with a
+  fabricated content hook. A site that holds only `Inner` or its parts
+  refuses by name any hook needing the whole world. The live binding has no
+  corpus of its own (only the library is differentially verified);
+  AttributeSet/RemoveEvent dispatch only at the teleporter's writes. An
+  engine hook that observes an action must never refuse and abort it: name
+  its unported part as a skip (DarkZone's tinderbox task). See
+  docs/entity-events.md.
+
 - For the combat chase (world/combat_chase: CombatPulse's private
   MovementPulse), run `cargo test -p rs09-server --test attack_chase --test
   movement` and `cargo xtask attack-chase-oracle --check` with Python/JDK
@@ -117,9 +143,10 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   victim node, never to DestinationFlag.ENTITY's tile. Keep the
   constructor's takeover of currentMovement, setLast before setDestination,
   and pulse() answering false. Never write to fixtures/movement from this
-  oracle. `rs09-server --world` still uses a simplified path
-  (world/live/combat/host.rs `chase`); docs/attack-chase.md lists the
-  replacement. See docs/attack-chase.md.
+  oracle. `rs09-server --world` runs the library as each combat entry's
+  movement (world/live/combat/host.rs `chase_movement`, player_walk
+  `combat_motion`, made at the first setVictim); after touching it run the
+  live_world `sametile` scenario. See docs/attack-chase.md.
 
 - For core/api/utils WeightedTable, PlayerCamera or CameraUtils
   (world/api_utils), run `cargo test -p rs09-server --test api_utils` and
@@ -490,6 +517,16 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   outside the 24 skill names (24 included), the first failing skill's message
   and the cast failure of a configuration of another class. See
   docs/wield-requirements.md.
+- For Properties.updateDefenceAnimation (player/properties.rs
+  `update_defence_animation`) or its live call (world/live/inner.rs
+  `EquipmentContext::defence_animation`), run `cargo test -p rs09-server
+  --test defence_animation` and `cargo xtask defence-animation-oracle
+  --check` with Python/JDK 11, plus equipment, canonical_player and the
+  live_world `block` scenario. Preserve the 264 cases. Keep the shield slot
+  before the weapon, Animation.create's new MID object for 1156/424/397,
+  the configured object's identity, the NPC's field kept without a
+  configuration, and the field untouched by a failing cast or null
+  definition. See docs/defence-animation.md.
 - For the global handlers (world/global_handlers: AttackOptionPlugin,
   FollowOptionPlugin and its pulse, RequestOption, LoginValidationPlugin, the
   tab interfaces, MainGame/Login/Death/CharacterDesign/WorldMap/Experience/
@@ -850,8 +887,9 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   getItemName is an unrecorded definition read. Quest, Slayer and the
   development sets, MapDumpCommand, oldsys, rottenpotato and DisplayModel
   are not ported; `rs09-server --world` answers sets::Host
-  (world/live/commands.rs) but not the system manager. See
-  docs/command-sets.md.
+  (world/live/commands.rs) and installs the system manager
+  (world/live/system.rs: the boot flag, ::update, ::cancelupdate and
+  ::shutdown; see the live-world bullet). See docs/command-sets.md.
 - For deferred input/BankUtils or object attributes, reproduce input-prompt-oracle
   and affected ownership/attribute/bank/UI/world corpora; run input_prompt,
   owned_player, plain_dialogue and all three controlled examples. Preserve initial790
@@ -2012,6 +2050,26 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   are world/live/commands.rs (`::setlevel` there is ported without a
   corpus; the refusals and what any player can do under dev = true are in
   docs/live-world.md).
+  Termination (world/live/system.rs, system_manager::Host over the live
+  world): Ctrl+C/SIGTERM/the Windows console events, ::shutdown's
+  exitProcess and the updater's last pulse all reach SystemShutdownHook ->
+  flag(TERMINATED) -> SystemTermination.terminate on the worker thread;
+  players leave through world::disconnection (logout listeners,
+  finishClear, the save); run() waits at most 30 s (a second signal exits
+  at once) and then for the saver, which writes each save through a .tmp
+  rename; Running::stop answers a Summary and run() fails when it shows a
+  problem (a failed or skipped save, a panic, a player left). No LOGOUT
+  reaches the client, as in the original (the reactor is terminated before
+  the players are cleared, so IoSession.write's key.isValid() check
+  disconnects instead): keep it. A termination that does not complete
+  is followed by an emergency save of everyone not yet saved; stale .tmp
+  saves are removed at boot. After touching any of this run the live_world
+  test `live_world_termination_saves_every_player`, `cargo test -p
+  rs09-server --features test-hooks --test live_world
+  live_world_termination_survives_a_panic_in_the_hook` (the feature is
+  test-only fault injection, never enabled for rs09-server), the
+  `world::live::server::tests` unit tests and the command_sets suite with
+  command-sets-oracle (docs/live-world.md, "Termination").
   The eighth round (world/live/round.rs holds its state): one dialogue
   interpreter per player made when first asked for, the live world itself
   as dialogue::Host/dialogue_dsl::Host/BankHost (talk.rs), Continue through

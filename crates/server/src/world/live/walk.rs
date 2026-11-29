@@ -237,6 +237,8 @@ pub struct WalkHost<'a> {
     pub npc_views: Option<&'a std::collections::HashMap<Node, crate::world::npc_render::Handle>>,
     /// The combat state (combat pulses, attributes) the NPC tick queries.
     pub combat: &'a mut super::combat::CombatWorld,
+    /// `Entity.hooks` of every entity ([`super::events`]).
+    pub entity_hooks: &'a mut super::events::EntityHooks,
 }
 
 impl WalkHost<'_> {
@@ -250,6 +252,16 @@ impl WalkHost<'_> {
             .ok_or(player_walk::Error::Binding(format!(
                 "masks of node {n}: not a live player (NPC masks are not joined)"
             )))
+    }
+    /// An NPC's update masks, made as the combat host makes them.
+    fn npc_face_masks(&mut self, n: Node) -> super::combat::masks::NpcMasks {
+        self.combat
+            .npc_masks
+            .entry(n)
+            .or_insert_with(|| {
+                crate::world::update_masks::Masks::new(n, crate::world::update_masks::Kind::Npc)
+            })
+            .clone()
     }
     fn manager(&self, n: Node) -> player_walk::Result<interfaces::Manager> {
         self.players
@@ -465,9 +477,17 @@ impl player_walk::Services for WalkHost<'_> {
                 script_runtime::phase(state, self, &owner, phase)
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")))?;
             }
-            Event::TickEvent(_, _) => self
-                .not_ported
-                .skip("Entity tick event hooks (entity events not ported)"),
+            Event::TickEvent(n, ticks) => {
+                // Entity.tick: dispatch(TickEvent(GameWorld.getTicks())).
+                super::events::dispatch_hooks(
+                    self.entity_hooks,
+                    self.frames,
+                    n,
+                    crate::world::entity_events::EventClass::Tick,
+                    || super::events::LiveEvent::Tick { ticks },
+                )
+                .map_err(binding)?
+            }
             Event::Skills(n) => {
                 // Skills.pulse(): returns at once (restoration is the
                 // SkillRestore timer's).
@@ -508,7 +528,23 @@ impl player_walk::Services for WalkHost<'_> {
             Event::Face(n, None) => {
                 if self.players.contains_key(&n) {
                     self.masks(n)?.clear_face_entity().map_err(binding)?;
+                } else if self.npcs.rows.contains_key(&n) {
+                    // Entity.face(null) of an NPC (the combat chase's mover).
+                    super::combat::masks::npc_face_on(&self.npc_face_masks(n), None)
+                        .map_err(binding_debug)?;
                 }
+            }
+            Event::Face(n, Some(target)) if self.npcs.rows.contains_key(&n) => {
+                // Entity.face(entity) of an NPC: the combat chase faces its
+                // victim on every step, as the combat host's face does.
+                let handle = state.retain_node(target)?;
+                let face = if self.npcs.rows.contains_key(&target) {
+                    super::combat::masks::FaceTarget::Npc(handle)
+                } else {
+                    super::combat::masks::FaceTarget::Player(handle)
+                };
+                super::combat::masks::npc_face_on(&self.npc_face_masks(n), Some(face))
+                    .map_err(binding_debug)?;
             }
             Event::Face(n, Some(target)) => {
                 let masks = self.masks(n)?;

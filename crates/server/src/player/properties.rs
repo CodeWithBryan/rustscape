@@ -4,15 +4,21 @@
 //!
 //! Not ported here: `combatPulse` (a CombatPulse built from the entity in the
 //! constructor; world/combat_pulse is a library not bound to canonical
-//! actors), `updateDefenceAnimation` (item/NPC configuration lookups) and
-//! `getCurrentCombatLevel`'s world-settings, skull and familiar reads, which
+//! actors) and `getCurrentCombatLevel`'s world-settings, skull and familiar reads, which
 //! [`Properties::current_combat_level`] takes as explicit inputs. The
 //! autocast spell is not a field here: the canonical player keeps it once, in
 //! `persisted::spells::State`, which the save file reads and writes.
 //!
+//! `updateDefenceAnimation` is [`Properties::update_defence_animation`]
+//! (replayed against `fixtures/defence-animation`, `cargo xtask
+//! defence-animation-oracle`): the entity's equipment or NPC configuration is
+//! passed in as a [`DefenceSource`].
+//!
 //! The original's `entity` field is the owning entity. Natively a Properties
 //! value lives inside the canonical player's fields and stores no node
 //! handle, so it adds no ownership edge of its own.
+use crate::definitions::property::Property;
+use crate::inventory::{container::Container, item::Handle as ItemHandle};
 use crate::world::{
     animation::{Animation, Graphics, Priority},
     combat_swing::{ArmourSet, AttackStyle, CombatStyle},
@@ -121,5 +127,72 @@ impl Properties {
     pub fn set_spell(&mut self, spell: Option<(i32, i32)>) -> bool {
         self.spell = spell;
         spell.is_some()
+    }
+}
+
+/// What `updateDefenceAnimation` reads for the entity it belongs to.
+pub enum DefenceSource<'a> {
+    /// `((NPC) entity).getDefinition().getConfiguration(NPCConfigParser.DEFENCE_ANIMATION)`.
+    Npc(Option<&'a Property>),
+    /// `((Player) entity).getEquipment()`.
+    Player(&'a Container),
+}
+/// The failures `updateDefenceAnimation` can raise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefenceError {
+    /// `item.getDefinition()` was null (NullPointerException).
+    Null,
+    /// The configuration held a value of another class (ClassCastException).
+    Cast,
+}
+/// `EquipmentContainer.SLOT_SHIELD`.
+const SLOT_SHIELD: i32 = 5;
+/// `EquipmentContainer.SLOT_WEAPON`.
+const SLOT_WEAPON: i32 = 3;
+/// `ItemConfigParser.DEFENCE_ANIMATION`.
+const ITEM_DEFENCE_ANIMATION: &str = "defence_anim";
+/// An `Animation` configuration value: the configured object itself (the
+/// same object the definition holds), null for an absent key, or the cast's
+/// failure for a value of another class.
+fn configured(p: Option<&Property>) -> Result<Option<Animation>, DefenceError> {
+    match p {
+        None | Some(Property::Null) => Ok(None),
+        Some(Property::Animation(a)) => Ok(Some(Animation::from_shared(a.clone()))),
+        Some(_) => Err(DefenceError::Cast),
+    }
+}
+/// `item.getDefinition().getConfiguration(DEFENCE_ANIMATION, fail)`.
+fn item_defence(item: &ItemHandle, fail: i32) -> Result<Animation, DefenceError> {
+    let definition = item.read().definition.clone().ok_or(DefenceError::Null)?;
+    let value = configured(definition.read().handlers.get(ITEM_DEFENCE_ANIMATION))?;
+    // Animation.create(id): delay 0, Priority.MID, a new object per call.
+    Ok(value.unwrap_or_else(|| Animation::new(fail)))
+}
+impl Properties {
+    /// `updateDefenceAnimation()`. An NPC keeps its current animation unless
+    /// its definition configures one. A player takes the shield's configured
+    /// animation (1156 without one), else the weapon's (424), else 397. A
+    /// failure leaves the field as it was.
+    pub fn update_defence_animation(
+        &mut self,
+        source: DefenceSource<'_>,
+    ) -> Result<(), DefenceError> {
+        match source {
+            DefenceSource::Npc(config) => {
+                if let Some(animation) = configured(config)? {
+                    self.defence_animation = Some(animation);
+                }
+            }
+            DefenceSource::Player(c) => {
+                self.defence_animation = Some(if let Some(item) = c.get(SLOT_SHIELD) {
+                    item_defence(&item, 1156)?
+                } else if let Some(item) = c.get(SLOT_WEAPON) {
+                    item_defence(&item, 424)?
+                } else {
+                    Animation::new(397)
+                });
+            }
+        }
+        Ok(())
     }
 }

@@ -424,6 +424,17 @@ impl Client {
         }
     }
 
+    /// [`Client::pump`] inside a long wait: a PING (93) first when five
+    /// seconds passed since `ping`, as the client sends one, so the server's
+    /// 20-second ping timeout does not close the session mid-wait.
+    async fn pump_pinging(&mut self, ping: &mut Instant, duration: Duration) {
+        if ping.elapsed() > Duration::from_secs(5) {
+            self.send(frame(93, &[])).await;
+            *ping = Instant::now();
+        }
+        self.pump(duration).await;
+    }
+
     async fn send(&mut self, frame: Frame) {
         let mut wire = vec![];
         frame
@@ -555,6 +566,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         cache: cache.clone(),
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        event_probe: vec!["probeone".into(), "probebank".into(), "probedark".into()],
     })
     .expect("the live world boots");
     eprintln!(
@@ -679,6 +691,7 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
         cache: cache.clone(),
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        event_probe: Vec::new(),
     })
     .expect("the live world boots");
     let limits = rs09_cache::Limits::default();
@@ -766,6 +779,457 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
     });
     running.stop();
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// How the world is terminated in [`live_world_termination_saves_every_player`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Termination {
+    /// A signal (Ctrl+C) through `server::await_termination`, as `run()`
+    /// waits for one.
+    Signal,
+    /// `::shutdown` (`exitProcess`, the JVM's shutdown hook).
+    Shutdown,
+    /// `::update 4`: SystemUpdatePacket, then the updater's last pulse.
+    Update,
+}
+
+/// The system manager's termination (`SystemShutdownHook` ->
+/// `SystemManager.flag(TERMINATED)` -> `SystemTermination.terminate`), run
+/// three ways in three worlds: a signal through `server::await_termination`
+/// (`run()`'s wait and hand-off), `::shutdown` and the end of `::update 4`.
+///
+/// Each time a new character (an administrator under the development
+/// configuration) moves with `::tele` and spawns coins with `::item`, then
+/// the world is terminated. Afterwards:
+/// - the wait answers `Terminated` (signal) or `SelfTerminated`;
+/// - the connection ends without LOGOUT (86): the reactor's termination
+///   comes before the players are cleared, as in the original;
+///   `::update` delivers SystemUpdatePacket (85) with the countdown first;
+/// - the termination found the players in the repository, and left none in
+///   it or in the disconnection queue;
+/// - once the saver thread has drained, every queued save was written and
+///   the save file holds the new location and the coins.
+///
+/// With the signal, a second character attacks a man and logs out right
+/// after the man's retaliation hits it (`combat-time` set: `allowRemoval`
+/// false), so it is still in the disconnection queue
+/// when the world terminates: the queue's forced clear saves it. With
+/// `::shutdown`, a third character's save path is a directory, so its save
+/// cannot be written: the summary reports the failed save (`run()` exits
+/// with an error then).
+#[test]
+fn live_world_termination_saves_every_player() {
+    let Some((cache, data)) = inputs() else {
+        eprintln!(
+            "SKIPPED: the live world needs assets/cache and runs/startup-loaders-oracle/template (or RS09_CACHE / RS09_STARTUP_WORLD)"
+        );
+        return;
+    };
+    for (n, how) in [
+        Termination::Signal,
+        Termination::Shutdown,
+        Termination::Update,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let saves =
+            std::env::temp_dir().join(format!("rs09-live-termination-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&saves);
+        let running = server::start(Options {
+            data: data.clone(),
+            cache: cache.clone(),
+            saves: saves.clone(),
+            verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+            event_probe: Vec::new(),
+        })
+        .expect("the live world boots");
+        let limits = rs09_cache::Limits::default();
+        let catalog = Arc::new(
+            rs09_server::catalog::Catalog::new(
+                rs09_cache::store::Store::open(
+                    &cache,
+                    rs09_cache::store::StorageMode::Resident,
+                    limits,
+                )
+                .unwrap(),
+                limits,
+                1024,
+                16 * 1024 * 1024,
+            )
+            .unwrap(),
+        );
+        let tokio = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_all()
+            .build()
+            .unwrap();
+        let service = Service::new(
+            catalog,
+            Config {
+                authenticator: Some(running.authenticator.clone()),
+                world: Some(running.gate.clone()),
+                ..Config::default()
+            },
+            530,
+        )
+        .unwrap();
+        let name = format!("termination{n}");
+        let queued = format!("termqueued{n}");
+        let blocked = format!("termblock{n}");
+        let ended = running.ended();
+        let terminate = running.terminate_flag();
+        let players = saves.join("players");
+        tokio.block_on(async {
+            let server = service
+                .start("127.0.0.1:0".parse().unwrap(), None)
+                .await
+                .unwrap();
+            let mut one = enter(server.tcp, &name).await;
+            one.send(command("tele 3221 3219 0")).await;
+            one.until(Duration::from_secs(10), "::tele 3221 3219 0", |c| {
+                c.position() == [3221, 3219, 0]
+            })
+            .await;
+            one.send(command("item 995 7")).await;
+            one.until(Duration::from_secs(5), "::item 995 7", |c| {
+                c.containers
+                    .get(&93)
+                    .is_some_and(|c| c.values().any(|&(id, n)| id == 995 && n == 7))
+            })
+            .await;
+            // A character kept online until the termination.
+            let mut kept = None;
+            match how {
+                Termination::Signal => {
+                    // A second character in combat with a man (7 hitpoints)
+                    // leaves: allowRemoval keeps it in the queue.
+                    let mut two = enter(server.tcp, &queued).await;
+                    two.send(command("tele 3221 3219 0")).await;
+                    two.until(Duration::from_secs(10), "the men nearby", |c| {
+                        c.position() == [3221, 3219, 0]
+                            && c.npcs.actors.values().any(|n| (1..=5).contains(&n.type_id))
+                    })
+                    .await;
+                    attack_nearest(&mut two, &[1, 2, 3, 4, 5], "man").await;
+                    // Only a victim's combat-time is set: wait for the man's
+                    // retaliation (a hit mark on the character itself, a
+                    // miss before the tutorial is complete), then leave
+                    // within its ten seconds of combat.
+                    let from = two.updates.len();
+                    two.until_pinging(Duration::from_secs(90), "the man's hit", |c| {
+                        c.updates[from..].iter().any(|(_, u)| {
+                            u.extended.iter().any(|e| {
+                                e.index == players::SELF
+                                    && e.fields
+                                        .iter()
+                                        .any(|f| matches!(f, players::Field::Hit { .. }))
+                            })
+                        })
+                    })
+                    .await;
+                    two.writer.close(1000, "logout").await.unwrap();
+                    tokio::time::sleep(Duration::from_millis(1500)).await;
+                }
+                Termination::Shutdown => {
+                    kept = Some(enter(server.tcp, &blocked).await);
+                    // The save path becomes a directory: no save can land.
+                    std::fs::create_dir_all(players.join(format!("{blocked}.json"))).unwrap();
+                }
+                Termination::Update => {}
+            }
+            let from = one.frames.len();
+            let outcome = match how {
+                Termination::Signal => {
+                    // The first signal fires at once, a second never does.
+                    let fire = Arc::new(tokio::sync::Notify::new());
+                    fire.notify_one();
+                    let signal = || {
+                        let fire = fire.clone();
+                        async move { fire.notified().await }
+                    };
+                    server::await_termination(&terminate, &ended, signal, Duration::from_secs(60))
+                        .await
+                }
+                Termination::Shutdown | Termination::Update => {
+                    one.send(command(if how == Termination::Shutdown {
+                        "shutdown"
+                    } else {
+                        "update 4"
+                    }))
+                    .await;
+                    timeout(
+                        Duration::from_secs(60),
+                        server::await_termination(
+                            &terminate,
+                            &ended,
+                            std::future::pending::<()>,
+                            Duration::from_secs(60),
+                        ),
+                    )
+                    .await
+                    .unwrap_or_else(|_| panic!("{how:?}: the world did not end by itself"))
+                }
+            };
+            assert_eq!(
+                outcome,
+                if how == Termination::Signal {
+                    server::Ended::Terminated
+                } else {
+                    server::Ended::SelfTerminated
+                },
+                "{how:?}: how the wait ended"
+            );
+            one.until(Duration::from_secs(10), "the connection to end", |c| {
+                c.closed
+            })
+            .await;
+            let opcodes: Vec<u8> = one.frames[from..].iter().map(|f| f.opcode).collect();
+            assert!(
+                !opcodes.contains(&86),
+                "{how:?}: no LOGOUT after the reactor's termination: {opcodes:?}"
+            );
+            if how == Termination::Update {
+                let update = one.frames[from..]
+                    .iter()
+                    .find(|f| f.opcode == 85)
+                    .unwrap_or_else(|| panic!("::update sends SystemUpdatePacket: {opcodes:?}"));
+                assert_eq!(update.payload, [0, 4], "the countdown of ::update 4");
+            }
+            drop(kept);
+            server.shutdown().await.unwrap();
+        });
+        // Waits for the saver thread to write everything queued.
+        let summary = running.stop();
+        eprintln!("{how:?}: {summary:?}");
+        let t = summary.termination;
+        assert_eq!(
+            (t.players_left, t.queued_left),
+            (0, 0),
+            "{how:?}: nothing is left in the repository or the disconnection queue"
+        );
+        assert!(
+            !summary.worker_panicked && t.failures == 0,
+            "{how:?}: {summary:?}"
+        );
+        assert!(summary.saves_skipped.is_empty(), "{how:?}: {summary:?}");
+        let online = if how == Termination::Update { 1 } else { 2 };
+        assert_eq!(
+            t.players_at, online,
+            "{how:?}: the players the termination found"
+        );
+        assert!(
+            summary.saves_queued >= online as u64,
+            "{how:?}: a save per player at least: {summary:?}"
+        );
+        if how == Termination::Shutdown {
+            assert!(
+                summary.saves_failed >= 1,
+                "{how:?}: the blocked save fails: {summary:?}"
+            );
+            assert_eq!(
+                summary.saves_written + summary.saves_failed,
+                summary.saves_queued
+            );
+            assert!(
+                summary
+                    .problems()
+                    .iter()
+                    .any(|p| p.contains("could not be written")),
+                "{how:?}: the failed save is a problem: {:?}",
+                summary.problems()
+            );
+        } else {
+            assert_eq!(summary.saves_failed, 0, "{how:?}: {summary:?}");
+            assert_eq!(summary.saves_written, summary.saves_queued, "{how:?}");
+            assert!(
+                summary.problems().is_empty(),
+                "{how:?}: {:?}",
+                summary.problems()
+            );
+        }
+        if how == Termination::Signal {
+            assert!(
+                t.queued_at >= 1,
+                "{how:?}: the character in combat was still in the disconnection queue: {t:?}"
+            );
+            let text = std::fs::read_to_string(players.join(format!("{queued}.json")))
+                .unwrap_or_else(|e| panic!("{queued}.json: {e}"));
+            let saved: Value = serde_json::from_str(&text).unwrap();
+            let location = saved["core_data"]["location"].as_str().unwrap().to_owned();
+            let xyz: Vec<i32> = location.split(',').map(|v| v.parse().unwrap()).collect();
+            assert!(
+                (3210..3235).contains(&xyz[0]) && (3205..3235).contains(&xyz[1]),
+                "{queued}'s saved location near the man: {location}"
+            );
+        }
+        let text = std::fs::read_to_string(players.join(format!("{name}.json")))
+            .unwrap_or_else(|e| panic!("{how:?}: {name}.json: {e}"));
+        let saved: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            saved["core_data"]["location"].as_str(),
+            Some("3221,3219,0"),
+            "{how:?}: the saved location"
+        );
+        let coins = saved["core_data"]["inventory"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["id"].as_str() == Some("995") && i["amount"].as_str() == Some("7"));
+        assert!(
+            coins,
+            "{how:?}: the saved coins: {}",
+            saved["core_data"]["inventory"]
+        );
+        assert!(
+            std::fs::read_dir(&players).unwrap().all(|e| !e
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(".tmp")),
+            "{how:?}: no temporary save file is left"
+        );
+        let _ = std::fs::remove_dir_all(&saves);
+    }
+}
+
+/// A panic inside the termination (`--features test-hooks` only:
+/// `server::start_with_faults` injects it right before the second save the
+/// termination hands to the saver). Two characters change something saved;
+/// a signal terminates the world. The termination saves the first of them,
+/// panics before the second, and does not reach its end, so the emergency
+/// save saves the second, and only it. Both save files hold the changes,
+/// each character is saved once after the worker stopped, and the summary
+/// reports the problem (`run()` would exit with an error).
+#[cfg(feature = "test-hooks")]
+#[test]
+fn live_world_termination_survives_a_panic_in_the_hook() {
+    let Some((cache, data)) = inputs() else {
+        eprintln!(
+            "SKIPPED: the live world needs assets/cache and runs/startup-loaders-oracle/template (or RS09_CACHE / RS09_STARTUP_WORLD)"
+        );
+        return;
+    };
+    let saves = std::env::temp_dir().join(format!("rs09-live-panic-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&saves);
+    let running = server::start_with_faults(
+        Options {
+            data,
+            cache: cache.clone(),
+            saves: saves.clone(),
+            verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+            event_probe: Vec::new(),
+        },
+        rs09_server::world::live::test_hooks::Faults::panic_before_termination_save(1),
+    )
+    .expect("the live world boots");
+    let limits = rs09_cache::Limits::default();
+    let catalog = Arc::new(
+        rs09_server::catalog::Catalog::new(
+            rs09_cache::store::Store::open(
+                &cache,
+                rs09_cache::store::StorageMode::Resident,
+                limits,
+            )
+            .unwrap(),
+            limits,
+            1024,
+            16 * 1024 * 1024,
+        )
+        .unwrap(),
+    );
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .unwrap();
+    let service = Service::new(
+        catalog,
+        Config {
+            authenticator: Some(running.authenticator.clone()),
+            world: Some(running.gate.clone()),
+            ..Config::default()
+        },
+        530,
+    )
+    .unwrap();
+    let names = ["panicone", "panictwo"];
+    let ended = running.ended();
+    let terminate = running.terminate_flag();
+    tokio.block_on(async {
+        let server = service
+            .start("127.0.0.1:0".parse().unwrap(), None)
+            .await
+            .unwrap();
+        let mut clients = Vec::new();
+        for (n, name) in names.iter().enumerate() {
+            let mut c = enter(server.tcp, name).await;
+            let x = 3221 + n as i32;
+            c.send(command(&format!("tele {x} 3219 0"))).await;
+            c.until(Duration::from_secs(10), "::tele", |c| {
+                c.position() == [x, 3219, 0]
+            })
+            .await;
+            c.send(command("item 995 9")).await;
+            c.until(Duration::from_secs(5), "::item 995 9", |c| {
+                c.containers
+                    .get(&93)
+                    .is_some_and(|c| c.values().any(|&(id, n)| id == 995 && n == 9))
+            })
+            .await;
+            clients.push(c);
+        }
+        let fire = Arc::new(tokio::sync::Notify::new());
+        fire.notify_one();
+        let signal = || {
+            let fire = fire.clone();
+            async move { fire.notified().await }
+        };
+        let outcome =
+            server::await_termination(&terminate, &ended, signal, Duration::from_secs(60)).await;
+        assert_eq!(
+            outcome,
+            server::Ended::Terminated,
+            "the worker ends after the panic"
+        );
+        server.shutdown().await.unwrap();
+        drop(clients);
+    });
+    let summary = running.stop();
+    eprintln!("{summary:?}");
+    assert!(
+        !summary.worker_panicked,
+        "the panic was in the hook, not a tick"
+    );
+    assert!(summary.termination.failures >= 1, "{summary:?}");
+    assert!(!summary.problems().is_empty(), "run() fails: {summary:?}");
+    let mut saved = summary.termination_saves.clone();
+    saved.sort();
+    assert_eq!(
+        saved, names,
+        "each character saved once after the worker stopped"
+    );
+    assert_eq!(summary.saves_failed, 0);
+    assert_eq!(summary.saves_written, summary.saves_queued);
+    for (n, name) in names.iter().enumerate() {
+        let text = std::fs::read_to_string(saves.join(format!("players/{name}.json")))
+            .unwrap_or_else(|e| panic!("{name}.json: {e}"));
+        let saved: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            saved["core_data"]["location"].as_str().map(str::to_owned),
+            Some(format!("{},3219,0", 3221 + n)),
+            "{name}'s saved location"
+        );
+        assert!(
+            saved["core_data"]["inventory"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| i["id"].as_str() == Some("995") && i["amount"].as_str() == Some("9")),
+            "{name}'s saved coins"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&saves);
 }
 
 /// The scenario a headless client drives against a running live world at
@@ -1118,6 +1582,11 @@ async fn drive(
                 "scenery" => scenery_scenario(address, saves).await,
                 "combat" => combat_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
+                "block" => block_scenario(address, saves).await,
+                "goblins" => goblins_scenario(address, saves).await,
+                "sametile" => same_tile_scenario(address, saves).await,
+                "moving" => moving_target_scenario(address, saves).await,
+                "mutual" => mutual_chase_scenario(address, saves).await,
                 "death" => death_scenario(address, saves).await,
                 "grave" => grave_scenario(address, saves, accounts).await,
                 "subclass" => subclass_scenario(address, saves).await,
@@ -1140,6 +1609,8 @@ async fn drive(
                 "reconnect" => reconnect_scenario(address, saves).await,
                 "familiar" => familiar_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
+                "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
+                "events" => events_scenario(address, saves).await,
                 "multiway" => multiway_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
@@ -1149,6 +1620,10 @@ async fn drive(
     if std::env::var_os("RS09_LIVE_COMBAT_ONLY").is_some() {
         combat_scenario(address, saves).await;
         aggression_scenario(address, saves).await;
+        block_scenario(address, saves).await;
+        same_tile_scenario(address, saves).await;
+        moving_target_scenario(address, saves).await;
+        mutual_chase_scenario(address, saves).await;
         death_scenario(address, saves).await;
         grave_scenario(address, saves, accounts).await;
         subclass_scenario(address, saves).await;
@@ -1174,11 +1649,17 @@ async fn drive(
     // Hitpoints restoration (SkillRestore, installed by addAutoTimers) runs
     // beside the other scenarios: it needs about a hundred ticks.
     let healer = tokio::spawn(heal_scenario(address, saves.to_path_buf()));
+    // Entity event dispatch reaching an engine hook: about a minute too.
+    let hook = tokio::spawn(prayer_hook_scenario(address, saves.to_path_buf()));
     items_scenario(address, saves).await;
     wilderness_scenario(address, saves).await;
     scenery_scenario(address, saves).await;
     combat_scenario(address, saves).await;
     aggression_scenario(address, saves).await;
+    block_scenario(address, saves).await;
+    same_tile_scenario(address, saves).await;
+    moving_target_scenario(address, saves).await;
+    mutual_chase_scenario(address, saves).await;
     death_scenario(address, saves).await;
     grave_scenario(address, saves, accounts).await;
     subclass_scenario(address, saves).await;
@@ -1199,8 +1680,10 @@ async fn drive(
     reconnect_scenario(address, saves).await;
     familiar_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
+    events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
+    hook.await.expect("the prayer hook scenario");
 }
 
 /// A player's death: a saved character with one hitpoint, the tutorial
@@ -1534,12 +2017,14 @@ async fn special_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         eprintln!("specone at {here:?} attacks chicken {index} at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !varps(&one)
                 .iter()
                 .any(|(n, id, v)| *n >= from && *id == 300 && *v == 750)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if varps(&one)
             .iter()
@@ -1611,12 +2096,14 @@ async fn ranged_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         eprintln!("rangeone at {here:?} shoots at chicken {index} at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -1729,12 +2216,14 @@ async fn magic_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         ))
         .await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -1887,8 +2376,10 @@ async fn cast_until_projectile(
                 .any(|(_, p)| p.spot == spot && p.target == index as i32 + 1)
         };
         let end = Instant::now() + Duration::from_secs(12);
+        let mut ping = Instant::now();
         while Instant::now() < end && !flown(one) {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if flown(one) {
             return index;
@@ -2261,12 +2752,14 @@ async fn combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         eprintln!("fightone at {here:?} attacks chicken {index} ({id}) at {tile:?}");
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -2347,12 +2840,14 @@ async fn attack_nearest(one: &mut Client, ids: &[i32], what: &str) -> usize {
         eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
         while Instant::now() < end
             && !one.npc_hits[hits_from..]
                 .iter()
                 .any(|(i, _, _)| *i == index)
         {
-            one.pump(Duration::from_millis(200)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
         }
         if one.npc_hits[hits_from..]
             .iter()
@@ -2520,6 +3015,548 @@ async fn aggression_scenario(address: std::net::SocketAddr, saves: &std::path::P
         "ratbait: attacked by an aggressive NPC after {:.1} s: hit mark {hit:?}",
         started.elapsed().as_secs_f64()
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Block animations (Properties.updateDefenceAnimation, installed at the
+/// equipment listener's refresh and update): `blockone` logs in wielding a
+/// bronze dagger (1205, whose item configuration gives defence_anim 378) by
+/// the aggressive rats of the aggression scenario; a hit on it comes with
+/// animation 378 in its own mask block, not the Properties default 404.
+/// Then it wields a wooden shield (1171, no defence_anim) from its
+/// inventory: the shield slot wins and the next hits come with 1156, the
+/// original's fallback for a shield without one.
+async fn block_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3196, 3206, 0];
+    write_save_with(
+        &players,
+        "traceone",
+        "blockone",
+        at,
+        &[(0, 1171, 1)],
+        |save| {
+            save["core_data"]["equipment"] =
+                serde_json::json!([{"slot": "3", "id": "1205", "amount": "1", "charge": "1000"}]);
+            let list = save
+                .as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]));
+            list.as_array_mut().unwrap().push(
+                serde_json::json!({"key": "allow_admin_aggression", "type": "bool", "value": true}),
+            );
+        },
+    );
+    let (code, one) = Client::login(address, "blockone").await;
+    assert_eq!(code, 2, "blockone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "blockone's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let me = players::SELF;
+    // The animations and hit marks in blockone's own mask blocks, in order
+    // (the block is the defender's animation of visualizeImpact; the hit
+    // mark comes with the impact, not necessarily in the same block).
+    let blocks = |c: &Client, from: usize| -> Vec<String> {
+        c.updates[from..]
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == me)
+            .flat_map(|e| &e.fields)
+            .filter_map(|f| match f {
+                players::Field::Animation { id, .. } => Some(format!("anim {id}")),
+                players::Field::Hit { damage, .. } => Some(format!("hit {damage}")),
+                _ => None,
+            })
+            .collect()
+    };
+    let has = |seen: &[String], id: i32| seen.iter().any(|s| *s == format!("anim {id}"));
+    let started = Instant::now();
+    let end = Instant::now() + Duration::from_secs(90);
+    let hit = |seen: &[String]| seen.iter().any(|s| s.starts_with("hit "));
+    while !(has(&blocks(&one, 0), 378) && hit(&blocks(&one, 0))) {
+        assert!(
+            Instant::now() < end,
+            "blockone: no block with the dagger (378); own masks {:?}",
+            blocks(&one, 0)
+        );
+        one.send(frame(93, &[])).await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    let seen = blocks(&one, 0);
+    assert!(!has(&seen, 404), "no default block animation: {seen:?}");
+    eprintln!(
+        "blockone: hit by an aggressive NPC after {:.1} s, blocking with the dagger's 378: {seen:?}",
+        started.elapsed().as_secs_f64()
+    );
+    // Wield the shield: EquipHandler, the listener's update for slot 5.
+    one.send(item_option2(1171, 0)).await;
+    one.until(Duration::from_secs(10), "the shield in slot 5", |c| {
+        c.containers.get(&94).and_then(|e| e.get(&5)) == Some(&(1171, 1))
+    })
+    .await;
+    let from = one.updates.len();
+    let end = Instant::now() + Duration::from_secs(90);
+    while !(has(&blocks(&one, from), 1156) && hit(&blocks(&one, from))) {
+        assert!(
+            Instant::now() < end,
+            "blockone: no block with the shield (1156); own masks {:?}",
+            blocks(&one, from)
+        );
+        one.send(frame(93, &[])).await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    let seen = blocks(&one, from);
+    assert!(
+        !has(&seen, 378) && !has(&seen, 404),
+        "only the shield's block after wielding it: {seen:?}"
+    );
+    eprintln!("blockone: wields the wooden shield (1171) and blocks with 1156: {seen:?}");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A probe for the test-world kit's one unexplained stall (docs/test-world.md):
+/// `kitgoblin`'s setup (attack, strength and defence 20, a bronze sword,
+/// Lumbridge's goblins east of the castle) fights `RS09_LIVE_FIGHTS` goblins
+/// (default 20) in a row. A fight that sees no hit mark on either side for
+/// 30 seconds while the goblin is still shown fails with both positions and
+/// the hit history. Opt-in only (`RS09_LIVE_SCENARIOS=goblins`).
+async fn goblins_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3250, 3235, 0];
+    write_save_with(&players, "traceone", "goblinkit", at, &[], |save| {
+        save["core_data"]["equipment"] =
+            serde_json::json!([{"slot": "3", "id": "1277", "amount": "1", "charge": "1000"}]);
+        for skill in [0, 1, 2] {
+            save["skills"][skill]["static"] = Value::String("20".into());
+            save["skills"][skill]["dynamic"] = Value::String("20".into());
+            save["skills"][skill]["experience"] = Value::String("4470.0".into());
+        }
+        // Hitpoints 60: the probe is about the fight stopping, not dying.
+        save["skills"][3]["static"] = Value::String("60".into());
+        save["skills"][3]["dynamic"] = Value::String("60".into());
+        save["skills"][3]["experience"] = Value::String("273742.0".into());
+    });
+    let fights: usize = std::env::var("RS09_LIVE_FIGHTS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(20);
+    let (code, one) = Client::login(address, "goblinkit").await;
+    assert_eq!(code, 2, "goblinkit's login");
+    let mut one = one.unwrap();
+    let goblins = [1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776];
+    one.until(Duration::from_secs(10), "goblinkit's goblins", |c| {
+        c.base.is_some() && c.npcs.actors.values().any(|n| goblins.contains(&n.type_id))
+    })
+    .await;
+    let me = players::SELF;
+    let self_hits = |c: &Client| -> usize {
+        c.updates
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == me)
+            .flat_map(|e| &e.fields)
+            .filter(|f| matches!(f, players::Field::Hit { .. }))
+            .count()
+    };
+    for fight in 0..fights {
+        // Wait for a goblin in view (they respawn).
+        one.until_pinging(Duration::from_secs(60), "a goblin in view", |c| {
+            c.npcs.actors.values().any(|n| goblins.contains(&n.type_id))
+        })
+        .await;
+        let started = Instant::now();
+        let index = attack_nearest(&mut one, &goblins, "goblin").await;
+        let mut seen = (one.npc_hits.len(), self_hits(&one));
+        let mut last_hit = Instant::now();
+        let mut ping = Instant::now();
+        while one.npcs.actors.contains_key(&index) {
+            let now = (one.npc_hits.len(), self_hits(&one));
+            if now != seen {
+                seen = now;
+                last_hit = Instant::now();
+            }
+            if last_hit.elapsed() > Duration::from_secs(30) {
+                // Ten seconds of both positions, one sample a second.
+                let mut trail = Vec::new();
+                for _ in 0..10 {
+                    let base = one.base.unwrap();
+                    let goblin = one
+                        .npcs
+                        .actors
+                        .get(&index)
+                        .map(|n| [base[0] + n.tile[0], base[1] + n.tile[1]]);
+                    let me = one.position();
+                    trail.push(([me[0], me[1]], goblin));
+                    one.send(frame(93, &[])).await;
+                    one.pump(Duration::from_secs(1)).await;
+                }
+                eprintln!("goblinkit: after the stall, (player, goblin) each second: {trail:?}");
+                let base = one.base.unwrap();
+                let goblin = one.npcs.actors.get(&index).map(|n| {
+                    (
+                        n.type_id,
+                        [base[0] + n.tile[0], base[1] + n.tile[1], base[2]],
+                    )
+                });
+                let hits: Vec<_> = one
+                    .npc_hits
+                    .iter()
+                    .filter(|(i, _, _)| *i == index)
+                    .collect();
+                panic!(
+                    "goblinkit: fight {fight} stalled: no hit for 30 s; player at {:?}, goblin {index} {goblin:?},                      its hit marks {hits:?}, hitpoints {:?}, last messages {:?}",
+                    one.position(),
+                    one.skills.get(&3),
+                    &one.messages[one.messages.len().saturating_sub(5)..]
+                );
+            }
+            assert!(
+                !one.closed,
+                "goblinkit: the connection closed in fight {fight}"
+            );
+            if ping.elapsed() > Duration::from_secs(5) {
+                one.send(frame(93, &[])).await;
+                ping = Instant::now();
+            }
+            one.pump(Duration::from_millis(200)).await;
+        }
+        eprintln!(
+            "goblinkit: fight {fight}: goblin {index} gone after {:.1} s",
+            started.elapsed().as_secs_f64()
+        );
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The stall the goblin probe found: an attacker and its victim on one tile.
+/// `tileone` (attack and strength 1, so fights last) fights goblins and,
+/// after each hit mark, `::tele`s onto the goblin's tile; up to 25 tries.
+/// The scenario fails if the two stand on one tile with no hit mark on
+/// either side for 30 seconds (the original's swing refuses on a shared tile
+/// and the combat pulse's MovementPulse steps out from a border tile).
+async fn same_tile_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3250, 3235, 0];
+    write_save_with(&players, "traceone", "tileone", at, &[], |save| {
+        save["core_data"]["equipment"] =
+            serde_json::json!([{"slot": "3", "id": "1277", "amount": "1", "charge": "1000"}]);
+        save["skills"][1]["static"] = Value::String("20".into());
+        save["skills"][1]["dynamic"] = Value::String("20".into());
+        save["skills"][1]["experience"] = Value::String("4470.0".into());
+        save["skills"][3]["static"] = Value::String("60".into());
+        save["skills"][3]["dynamic"] = Value::String("60".into());
+        save["skills"][3]["experience"] = Value::String("273742.0".into());
+    });
+    let (code, one) = Client::login(address, "tileone").await;
+    assert_eq!(code, 2, "tileone's login");
+    let mut one = one.unwrap();
+    let goblins = [1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776];
+    let me = players::SELF;
+    let all_hits = |c: &Client| -> usize {
+        c.npc_hits.len()
+            + c.updates
+                .iter()
+                .flat_map(|(_, u)| &u.extended)
+                .filter(|e| e.index == me)
+                .flat_map(|e| &e.fields)
+                .filter(|f| matches!(f, players::Field::Hit { .. }))
+                .count()
+    };
+    let goblin_at = |c: &Client, index: usize| {
+        let base = c.base.unwrap();
+        c.npcs
+            .actors
+            .get(&index)
+            .map(|n| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
+    };
+    let mut shared = 0;
+    let mut index = None;
+    for attempt in 0..25 {
+        if index.is_none_or(|i| !one.npcs.actors.contains_key(&i)) {
+            one.until_pinging(Duration::from_secs(60), "a goblin in view", |c| {
+                c.npcs.actors.values().any(|n| goblins.contains(&n.type_id))
+            })
+            .await;
+            index = Some(attack_nearest(&mut one, &goblins, "goblin").await);
+        }
+        let i = index.unwrap();
+        let Some(tile) = goblin_at(&one, i) else {
+            continue;
+        };
+        one.send(command(&format!(
+            "tele {} {} {}",
+            tile[0], tile[1], tile[2]
+        )))
+        .await;
+        one.pump(Duration::from_millis(1200)).await;
+        let mut trail = Vec::new();
+        let mut hits = all_hits(&one);
+        let mut quiet = Instant::now();
+        let end = Instant::now() + Duration::from_secs(40);
+        while Instant::now() < end && one.npcs.actors.contains_key(&i) {
+            let p = one.position();
+            let g = goblin_at(&one, i);
+            if g != Some(p) {
+                quiet = Instant::now();
+            }
+            if all_hits(&one) != hits {
+                hits = all_hits(&one);
+                quiet = Instant::now();
+            }
+            trail.push(([p[0], p[1]], g.map(|g| [g[0], g[1]])));
+            assert!(
+                quiet.elapsed() < Duration::from_secs(30),
+                "tileone: try {attempt}: on goblin {i}'s tile with no hit for 30 s; (player, goblin) each second: {trail:?}"
+            );
+            if g != Some(p) && trail.len() > 3 {
+                break;
+            }
+            one.send(frame(93, &[])).await;
+            one.pump(Duration::from_secs(1)).await;
+        }
+        if trail.first().is_some_and(|(p, g)| Some(*p) == *g) {
+            shared += 1;
+        }
+        eprintln!("tileone: try {attempt}: (player, goblin) each second: {trail:?}");
+    }
+    eprintln!("tileone: shared the goblin's tile in {shared} of 25 tries without a stall");
+    assert!(shared > 0, "tileone never shared a goblin's tile");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Hit marks on either side seen by a client: on NPCs and in its own mask
+/// blocks.
+fn hit_count(c: &Client) -> usize {
+    c.npc_hits.len()
+        + c.updates
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == players::SELF)
+            .flat_map(|e| &e.fields)
+            .filter(|f| matches!(f, players::Field::Hit { .. }))
+            .count()
+}
+/// An NPC's absolute tile as the client shows it.
+fn npc_tile(c: &Client, index: usize) -> Option<[i32; 3]> {
+    let base = c.base?;
+    c.npcs
+        .actors
+        .get(&index)
+        .map(|n| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
+}
+fn chebyshev(a: [i32; 3], b: [i32; 3]) -> i32 {
+    (a[0] - b[0]).abs().max((a[1] - b[1]).abs())
+}
+/// The (player, NPC) tiles, one entry per server tick.
+type Trail = Vec<([i32; 2], Option<[i32; 2]>)>;
+/// Waits, one player update (one server tick) at a time, until the target
+/// (with `only_target`) or either side takes a hit mark or `bound` ticks pass; answers the ticks taken and the
+/// trail.
+async fn ticks_to_hit(
+    one: &mut Client,
+    index: usize,
+    bound: usize,
+    only_target: bool,
+) -> (Option<usize>, Trail) {
+    let count = |c: &Client| {
+        if only_target {
+            c.npc_hits.iter().filter(|(i, _, _)| *i == index).count()
+        } else {
+            hit_count(c)
+        }
+    };
+    let hits = count(one);
+    let from = one.updates.len();
+    let mut trail = Vec::new();
+    let end = Instant::now() + Duration::from_secs(120);
+    let mut seen = from;
+    let mut ping = Instant::now();
+    while Instant::now() < end {
+        if one.updates.len() > seen {
+            seen = one.updates.len();
+            let p = one.position();
+            trail.push(([p[0], p[1]], npc_tile(one, index).map(|t| [t[0], t[1]])));
+        }
+        let ticks = one.updates.len() - from;
+        if count(one) > hits {
+            return (Some(ticks), trail);
+        }
+        if ticks > bound {
+            return (None, trail);
+        }
+        if ping.elapsed() > Duration::from_secs(5) {
+            one.send(frame(93, &[])).await;
+            ping = Instant::now();
+        }
+        one.pump(Duration::from_millis(100)).await;
+    }
+    (None, trail)
+}
+
+/// Attacking an NPC while it walks (the circling report): `moveone` (the
+/// goblin probe's character) waits until a goblin within 8 tiles is seen
+/// stepping, attacks it at once and must see a hit mark on that goblin
+/// within `d + 10 + 4` ticks, `d` the
+/// Chebyshev distance at the click: the player and the goblin both walk a
+/// tile a tick, so the gap closes once the goblin's walk ends, and one
+/// wander walk is at most 10 tiles (a target within `radius / 2` = 5 of its
+/// spawn on each axis, the default radius 11); 4 ticks are the packet's
+/// tick, the swing as soon as the combat pulse finds the goblin in reach,
+/// melee's impact a tick later and a tick of slack. Each goblin is killed
+/// before the next of five attacks, so no earlier fight is still running.
+async fn moving_target_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3250, 3235, 0];
+    write_save_with(&players, "traceone", "moveone", at, &[], |save| {
+        save["core_data"]["equipment"] =
+            serde_json::json!([{"slot": "3", "id": "1277", "amount": "1", "charge": "1000"}]);
+        for skill in [0, 1, 2] {
+            save["skills"][skill]["static"] = Value::String("20".into());
+            save["skills"][skill]["dynamic"] = Value::String("20".into());
+            save["skills"][skill]["experience"] = Value::String("4470.0".into());
+        }
+        save["skills"][3]["static"] = Value::String("60".into());
+        save["skills"][3]["dynamic"] = Value::String("60".into());
+        save["skills"][3]["experience"] = Value::String("273742.0".into());
+    });
+    let (code, one) = Client::login(address, "moveone").await;
+    assert_eq!(code, 2, "moveone's login");
+    let mut one = one.unwrap();
+    let goblins = [1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776];
+    one.until(Duration::from_secs(10), "moveone's goblins", |c| {
+        c.base.is_some() && c.npcs.actors.values().any(|n| goblins.contains(&n.type_id))
+    })
+    .await;
+    for attempt in 0..5 {
+        // A goblin that stepped since the last look.
+        let mut last: std::collections::BTreeMap<usize, [i32; 3]> = Default::default();
+        let end = Instant::now() + Duration::from_secs(120);
+        let (index, d) = loop {
+            assert!(Instant::now() < end, "moveone: no goblin seen walking");
+            let here = one.position();
+            let mut moving = None;
+            let seen: Vec<usize> = one
+                .npcs
+                .actors
+                .iter()
+                .filter(|(_, n)| goblins.contains(&n.type_id))
+                .map(|(i, _)| *i)
+                .collect();
+            for i in seen {
+                let t = npc_tile(&one, i).unwrap();
+                if last.get(&i).is_some_and(|l| *l != t) && chebyshev(t, here) <= 8 {
+                    moving = Some((i, chebyshev(t, here)));
+                }
+                last.insert(i, t);
+            }
+            if let Some(m) = moving {
+                break m;
+            }
+            one.send(frame(93, &[])).await;
+            one.pump(Duration::from_millis(600)).await;
+        };
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let bound = d as usize + 10 + 4;
+        let (ticks, trail) = ticks_to_hit(&mut one, index, bound, true).await;
+        let Some(ticks) = ticks else {
+            panic!(
+                "moveone: attempt {attempt}: no hit within {bound} ticks of attacking walking goblin {index} {d} tiles away; (player, goblin) each tick: {trail:?}"
+            );
+        };
+        eprintln!(
+            "moveone: attempt {attempt}: walking goblin {index} {d} tiles away, first hit after {ticks} ticks (bound {bound}): {trail:?}"
+        );
+        // The goblin dies before the next attempt.
+        one.until_pinging(Duration::from_secs(90), "the goblin's death", |c| {
+            !c.npcs.actors.contains_key(&index)
+        })
+        .await;
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The mutual chase (the circling report): `chaseone` (the aggression
+/// scenario's save with `allow_admin_aggression`) is attacked by a giant rat
+/// (86, aggressive, attack speed 4), walks four tiles away, then attacks the
+/// nearest giant rat back, so each chases the other. A hit mark on either
+/// side must follow within `d + 4 + 4` ticks of the click, `d` the Chebyshev
+/// distance then: the rat walks a tile a tick and is in reach within `d`
+/// ticks while the original's wait rule holds the player still, its next
+/// attack is at most its speed (4) ticks away, and 4 ticks are the packet's
+/// tick, the swing, melee's impact a tick later and a tick of slack. Three
+/// rounds.
+async fn mutual_chase_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3196, 3206, 0];
+    write_save_with(&players, "traceone", "chaseone", at, &[], |save| {
+        let list = save
+            .as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]));
+        list.as_array_mut().unwrap().push(
+            serde_json::json!({"key": "allow_admin_aggression", "type": "bool", "value": true}),
+        );
+    });
+    let (code, one) = Client::login(address, "chaseone").await;
+    assert_eq!(code, 2, "chaseone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "chaseone's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let self_hits = |c: &Client| -> usize {
+        c.updates
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == players::SELF)
+            .flat_map(|e| &e.fields)
+            .filter(|f| matches!(f, players::Field::Hit { .. }))
+            .count()
+    };
+    for round in 0..3 {
+        // A rat attacks.
+        let before = self_hits(&one);
+        one.until_pinging(Duration::from_secs(90), "a rat hitting chaseone", |c| {
+            self_hits(c) > before
+        })
+        .await;
+        // Walk four tiles away (west, then east the next round).
+        let p = one.position();
+        let dx = if round % 2 == 0 { -4 } else { 4 };
+        one.send(actions::worldspace_walk(p[0] + dx, p[1], false))
+            .await;
+        one.pump(Duration::from_millis(2400)).await;
+        // Attack the nearest giant rat back.
+        let here = one.position();
+        let (index, d) = one
+            .npcs
+            .actors
+            .iter()
+            .filter(|(_, n)| n.type_id == 86)
+            .map(|(i, _)| (*i, chebyshev(npc_tile(&one, *i).unwrap(), here)))
+            .min_by_key(|(_, d)| *d)
+            .expect("a giant rat in view");
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let bound = d as usize + 4 + 4;
+        let (ticks, trail) = ticks_to_hit(&mut one, index, bound, false).await;
+        let Some(ticks) = ticks else {
+            panic!(
+                "chaseone: round {round}: no hit within {bound} ticks of attacking rat {index} {d} tiles away after walking off; (player, rat) each tick: {trail:?}"
+            );
+        };
+        eprintln!(
+            "chaseone: round {round}: rat {index} {d} tiles away, first hit after {ticks} ticks (bound {bound}): {trail:?}"
+        );
+    }
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
@@ -7031,6 +8068,330 @@ async fn heal_scenario(address: std::net::SocketAddr, saves: PathBuf) {
     one.writer.close(1000, "logout").await.unwrap();
 }
 
+/// Entity event dispatch (world/live/events.rs) reaching a hook the engine
+/// registered: SkillRestore hooks PrayerActivatedEvent on every entity it
+/// is registered for (`onRegister`), and its hook sets the hitpoints'
+/// restore interval to 50 ticks with the counter at 0 when Rapid Heal is
+/// switched on. A saved character with 4 of its 10 hitpoints and prayer 99
+/// switches on Rapid Heal (prayer tab 271, button 23: varp 90 = 1) right
+/// after login; the Prayer's dispatch reaches the hook, so the next
+/// hitpoint comes about 50 ticks later. Without the dispatch it comes 100
+/// ticks after login (SkillRestore's own counter).
+async fn prayer_hook_scenario(address: std::net::SocketAddr, saves: PathBuf) {
+    let players = saves.join("players");
+    let at = [3223, 3219, 0];
+    write_save_with(&players, "traceone", "hookone", at, &[], |save| {
+        save["skills"][3]["lifepoints"] = Value::String("4".into());
+        save["skills"][5]["static"] = Value::String("99".into());
+        save["skills"][5]["dynamic"] = Value::String("99".into());
+        save["skills"][5]["experience"] = Value::String("13034431.0".into());
+    });
+    let logged = Instant::now();
+    let (code, one) = Client::login(address, "hookone").await;
+    assert_eq!(code, 2, "hookone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "hookone's hitpoints", |c| {
+        c.skills.get(&3).map(|s| s.0) == Some(4)
+    })
+    .await;
+    let mut payload = ((271i32 << 16) | 23).to_be_bytes().to_vec();
+    payload.extend((-1i16).to_be_bytes());
+    let rapid_heal = {
+        let mut wire = vec![];
+        updates::varp(90, 1)
+            .write(Direction::ServerToClient, None, &mut wire)
+            .unwrap();
+        wire
+    };
+    let from = one.frames.len();
+    one.send(Frame {
+        opcode: 155,
+        payload,
+    })
+    .await;
+    one.until(Duration::from_secs(10), "Rapid Heal's varp", |c| {
+        c.frames[from..].iter().any(|f| {
+            let mut wire = vec![];
+            f.write(Direction::ServerToClient, None, &mut wire).unwrap();
+            wire == rapid_heal
+        })
+    })
+    .await;
+    let switched = Instant::now();
+    let after_login = logged.elapsed();
+    assert!(
+        after_login < Duration::from_secs(15),
+        "Rapid Heal switched on soon after login, not after {after_login:?}"
+    );
+    one.until_pinging(
+        Duration::from_secs(45),
+        "a hitpoint 50 ticks after Rapid Heal",
+        |c| c.skills.get(&3).map(|s| s.0) == Some(5),
+    )
+    .await;
+    let took = switched.elapsed();
+    eprintln!(
+        "hookone: Rapid Heal on {:.1} s after login; hitpoints 4 -> 5 after {:.1} s          (SkillRestore's PrayerActivatedEvent hook: 50 ticks, not 100 after login)",
+        after_login.as_secs_f64(),
+        took.as_secs_f64()
+    );
+    assert!(
+        took > Duration::from_secs(25) && took < Duration::from_secs(40),
+        "the hitpoint about 50 ticks after Rapid Heal, not {took:?}"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+}
+
+/// Where each entity event dispatch site runs (world/live/events.rs), seen
+/// through the test probe (`boot::Options::event_probe`): the probed
+/// players get a hook on every class but Tick that tells them each event as
+/// a game message at the dispatch, so its frame index orders it against the
+/// handler's own frames.
+///
+/// - ButtonClickEvent: PacketProcessor dispatches before InterfaceListeners
+///   run, so the event comes before Thick Skin's varp.
+/// - Wield (EquipHandler): InteractionListeners.run's InteractionEvent
+///   "wield" (the item option) and "equip" (InteractionListeners.run),
+///   then the equipment, then ItemEquipEvent with the item's inventory slot
+///   (`item.slot`, as the original passes it).
+/// - Remove (EquipHandler.unequip): ItemUnequipEvent.
+/// - Use-with (InteractionListeners.run): UseWithEvent before the handler,
+///   so it comes before firemaking's first message.
+/// - The banker's Bank option: InteractionEvent "bank"; the bank's
+///   InterfaceOpenEvent (InterfaceManager.open) after the component is
+///   sent; InterfaceCloseEvent on Close.
+/// - In a DarkZone (Lumbridge swamp caves, a lit candle carried) DarkZone
+///   has hooked UseWithEvent too: its tinderbox task is skipped by name, and
+///   the use-with it observes still runs.
+async fn events_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let probes = |c: &Client, from: usize| -> Vec<String> {
+        c.messages[from..]
+            .iter()
+            .filter(|(_, m)| m.starts_with("[event] "))
+            .map(|(_, m)| m.clone())
+            .collect()
+    };
+    let index_of = |c: &Client, from: usize, what: &str| -> Option<usize> {
+        c.messages[from..]
+            .iter()
+            .find(|(_, m)| m == what)
+            .map(|(n, _)| *n)
+    };
+
+    // probeone: a button, wield and remove, a tinderbox on logs.
+    let start = [3226, 3146, 0];
+    write_save(
+        &players,
+        "traceone",
+        "probeone",
+        start,
+        &[(0, 1205, 1), (1, 590, 1), (2, 1511, 1)],
+    );
+    let (code, one) = Client::login(address, "probeone").await;
+    assert_eq!(code, 2, "probeone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "probeone's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let login_probes = probes(&one, 0);
+
+    // ButtonClickEvent before the listener's varp.
+    let from = one.messages.len();
+    let frames_from = one.frames.len();
+    let mut payload = ((271i32 << 16) | 5).to_be_bytes().to_vec();
+    payload.extend((-1i16).to_be_bytes());
+    one.send(Frame {
+        opcode: 155,
+        payload,
+    })
+    .await;
+    let thick_skin = {
+        let mut wire = vec![];
+        updates::varp(83, 1)
+            .write(Direction::ServerToClient, None, &mut wire)
+            .unwrap();
+        wire
+    };
+    let is_thick_skin = |f: &Frame| {
+        let mut wire = vec![];
+        f.write(Direction::ServerToClient, None, &mut wire).unwrap();
+        wire == thick_skin
+    };
+    one.until(Duration::from_secs(10), "Thick Skin's varp", |c| {
+        c.frames[frames_from..].iter().any(is_thick_skin)
+    })
+    .await;
+    let varp_at = (frames_from..one.frames.len())
+        .find(|&n| is_thick_skin(&one.frames[n]))
+        .unwrap();
+    let click = index_of(&one, from, "[event] ButtonClickEvent 271 5")
+        .expect("the ButtonClickEvent reached the probe");
+    assert!(
+        click < varp_at,
+        "ButtonClickEvent before the listener's varp"
+    );
+
+    // Wield: InteractionEvent "equip", the equipment, ItemEquipEvent.
+    let from = one.messages.len();
+    one.send(item_option2(1205, 0)).await;
+    one.until(Duration::from_secs(10), "the dagger wielded", |c| {
+        index_of(c, from, "[event] ItemEquipEvent 1205 0").is_some()
+    })
+    .await;
+    let equip =
+        index_of(&one, from, "[event] InteractionEvent equip").expect("the equip InteractionEvent");
+    let equipped = index_of(&one, from, "[event] ItemEquipEvent 1205 0").unwrap();
+    assert!(
+        equip < equipped,
+        "InteractionEvent equip before ItemEquipEvent"
+    );
+    assert!(
+        one.slot_of(93, 1205).is_none(),
+        "the dagger left the inventory"
+    );
+
+    // Remove (the equipment tab's weapon slot): ItemUnequipEvent.
+    let from = one.messages.len();
+    // IF_ACTION 81 (Remove) on the worn items 387:28, slot 3.
+    one.send(frame(81, &[&sa16(3), &be16(1205), &be16(28), &be16(387)]))
+        .await;
+    one.until(Duration::from_secs(10), "the dagger removed", |c| {
+        index_of(c, from, "[event] ItemUnequipEvent 1205 3").is_some()
+    })
+    .await;
+
+    // A tinderbox on logs: UseWithEvent before firemaking's first message.
+    let from = one.messages.len();
+    let slot = one.slot_of(93, 590).expect("the tinderbox");
+    let logs = one.slot_of(93, 1511).expect("the logs");
+    one.send(use_item_on_item(590, slot, 1511, logs)).await;
+    one.until_pinging(Duration::from_secs(20), "firemaking's first message", |c| {
+        index_of(c, from, "You attempt to light the logs..").is_some()
+    })
+    .await;
+    let used = index_of(&one, from, "[event] UseWithEvent 590 1511")
+        .expect("the UseWithEvent reached the probe");
+    let attempt = index_of(&one, from, "You attempt to light the logs..").unwrap();
+    assert!(used <= attempt, "UseWithEvent before the use-with handler");
+    eprintln!(
+        "probeone: login told {login_probes:?}; ButtonClickEvent at frame {click} before \
+         the varp at {varp_at}; equip {equip} < ItemEquipEvent {equipped}; UseWithEvent \
+         {used} <= firemaking {attempt}"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // probebank: the banker's Bank option, the bank's open and close.
+    let at = [3092, 3243, 0];
+    write_save(&players, "traceone", "probebank", at, &[]);
+    let (code, bank) = Client::login(address, "probebank").await;
+    assert_eq!(code, 2, "probebank's login");
+    let mut bank = bank.unwrap();
+    bank.until(Duration::from_secs(10), "probebank's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let banker = |c: &Client| {
+        let base = c.base?;
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| {
+                n.type_id == 494 && [base[0] + n.tile[0], base[1] + n.tile[1]] == [3090, 3243]
+            })
+            .map(|(i, _)| *i as i32)
+    };
+    bank.until(Duration::from_secs(15), "the banker", |c| {
+        banker(c).is_some()
+    })
+    .await;
+    let index = banker(&bank).unwrap();
+    let from = bank.messages.len();
+    let opened = bank.opened.len();
+    bank.send(npc_option3(index)).await;
+    bank.until(Duration::from_secs(15), "the bank opened", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 762)
+    })
+    .await;
+    bank.until(
+        Duration::from_secs(5),
+        "the bank's InterfaceOpenEvent",
+        |c| index_of(c, from, "[event] InterfaceOpenEvent 762").is_some(),
+    )
+    .await;
+    let interacted = index_of(&bank, from, "[event] InteractionEvent bank")
+        .expect("the Bank option's InteractionEvent");
+    let open_event = index_of(&bank, from, "[event] InterfaceOpenEvent 762").unwrap();
+    let open_frame = bank.opened[opened..]
+        .iter()
+        .find(|(_, id)| *id == 762)
+        .map(|(n, _)| *n)
+        .unwrap();
+    assert!(
+        interacted < open_event,
+        "InteractionEvent before the bank opens"
+    );
+    assert!(
+        open_frame < open_event,
+        "InterfaceManager.open sends the component before its InterfaceOpenEvent"
+    );
+    let from = bank.messages.len();
+    bank.send(close_interface()).await;
+    bank.until(
+        Duration::from_secs(10),
+        "the bank's InterfaceCloseEvent",
+        |c| index_of(c, from, "[event] InterfaceCloseEvent 762").is_some(),
+    )
+    .await;
+    eprintln!(
+        "probebank: InteractionEvent bank {interacted} < InterfaceOpenEvent {open_event} \
+         (the bank sent at {open_frame}); InterfaceCloseEvent on Close"
+    );
+    bank.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // probedark: a tinderbox on logs in a DarkZone with a lit candle.
+    let cave = [3168, 9572, 0];
+    write_save(
+        &players,
+        "traceone",
+        "probedark",
+        cave,
+        &[(0, 590, 1), (1, 1511, 1), (2, 33, 1)],
+    );
+    let (code, dark) = Client::login(address, "probedark").await;
+    assert_eq!(code, 2, "probedark's login");
+    let mut dark = dark.unwrap();
+    dark.until(Duration::from_secs(10), "probedark's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = dark.messages.len();
+    let answer =
+        |m: &str| m == "You attempt to light the logs.." || m == "You can't light a fire here.";
+    dark.send(use_item_on_item(590, 0, 1511, 1)).await;
+    dark.until_pinging(Duration::from_secs(20), "firemaking's answer", |c| {
+        c.messages[from..].iter().any(|(_, m)| answer(m))
+    })
+    .await;
+    let used = index_of(&dark, from, "[event] UseWithEvent 590 1511")
+        .expect("the UseWithEvent in the cave");
+    let (answered, text) = dark.messages[from..]
+        .iter()
+        .find(|(_, m)| answer(m))
+        .unwrap()
+        .clone();
+    assert!(
+        used <= answered,
+        "UseWithEvent before the handler in the cave"
+    );
+    eprintln!("probedark: in the DarkZone the use-with still ran after the dispatch ({text:?})");
+    dark.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// The same scenario against an `rs09-server --world` started outside the
 /// test: `RS09_LIVE_ADDRESS=127.0.0.1:PORT RS09_LIVE_SAVES=DIR cargo test
 /// -p rs09-server --test live_world -- --ignored`. The world must be fresh
@@ -8295,8 +9656,8 @@ async fn follow_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         c.position() == target
     })
     .await;
-    let mut ping = Instant::now();
     let end = Instant::now() + Duration::from_secs(20);
+    let mut ping = Instant::now();
     loop {
         let here = one.position();
         if (here[0] - target[0]).abs() <= 1 && (here[1] - target[1]).abs() <= 1 {

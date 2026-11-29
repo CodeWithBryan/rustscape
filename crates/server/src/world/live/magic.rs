@@ -603,12 +603,17 @@ impl sp::Host for SpellHost<'_> {
         // autocast spells through the weapon tab (super::tabs).
         srefuse("PacketDispatch.sendInterfaceConfig from the spell classes")
     }
-    fn dispatch_cast(&mut self, _: &P, _: SpellBook, _: i32, _: Option<&P>) -> sp::Result<()> {
+    fn dispatch_cast(
+        &mut self,
+        p: &P,
+        book: SpellBook,
+        spell: i32,
+        _: Option<&P>,
+    ) -> sp::Result<()> {
+        // p.dispatch(SpellCastEvent(book, spellId, target)).
         self.live
-            .inner
-            .not_ported
-            .skip("SpellCastEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(&p.0, super::events::LiveEvent::SpellCast { book, spell })
+            .map_err(serr)
     }
     fn face_location(&mut self, entity: &P, location: Option<[i32; 3]>) -> sp::Result<()> {
         let location = location.map(|[x, y, z]| Location::new(x, y, z));
@@ -1244,12 +1249,18 @@ pub fn spell_listeners(
     let Some(found) = listener(book, button, kind, node_id) else {
         return Ok(());
     };
-    let result = run_listener(live, found, player);
+    let result = run_listener(live, found, player, book, button);
     live.drain_all();
     result
 }
 
-fn run_listener(live: &mut Live, found: Listener, player: &P) -> Result<(), String> {
+fn run_listener(
+    live: &mut Live,
+    found: Listener,
+    player: &P,
+    book: &str,
+    button: i32,
+) -> Result<(), String> {
     // player.scripts.removeWeakScripts(): only content queues weak scripts.
     live.inner.not_ported.skip(
         "Entity.scripts.removeWeakScripts in SpellListeners.run (only content queues weak scripts)",
@@ -1261,10 +1272,26 @@ fn run_listener(live: &mut Live, found: Listener, player: &P) -> Result<(), Stri
             // IllegalStateException from `requires` removes "spell:runes".
             match modern_teleport(live, player, teleport)? {
                 Cast::Done => {
-                    live.inner
-                        .not_ported
-                        .skip("SpellCastEvent dispatch (entity event hooks not ported)");
-                    Ok(())
+                    // player.dispatch(SpellCastEvent(SpellBook.valueOf(
+                    // book.uppercase()), button, node)).
+                    let book = match book.to_uppercase().as_str() {
+                        "MODERN" => SpellBook::Modern,
+                        "ANCIENT" => SpellBook::Ancient,
+                        "LUNAR" => SpellBook::Lunar,
+                        other => {
+                            return Err(format!(
+                                "IllegalArgumentException: No enum constant SpellBook.{other}"
+                            ));
+                        }
+                    };
+                    live.entity_event(
+                        &player.0,
+                        super::events::LiveEvent::SpellCast {
+                            book,
+                            spell: button,
+                        },
+                    )
+                    .map_err(|e| e.to_string())
                 }
                 Cast::IllegalState => {
                     live.inner
@@ -1384,9 +1411,10 @@ fn send_teleport(live: &mut Live, player: &P, experience: f64, at: [i32; 3]) -> 
         })
         .map_err(|e| format!("{e:?}"))?;
     if sent {
-        live.inner
-            .not_ported
-            .skip("TeleportEvent dispatch (entity event hooks not ported)");
+        // player.dispatch(TeleportEvent(teleType, TeleportMethod.SPELL, -1,
+        // location)).
+        live.entity_event(&player.0, super::events::LiveEvent::Teleport)
+            .map_err(|e| e.to_string())?;
         // removeRunes(player): inventory.remove(*spell:runes), then the two
         // attributes go.
         let attributes = live.inner.canonical(player).player.attributes();
@@ -1524,11 +1552,15 @@ impl tp::Host for TeleHost<'_> {
                 "tele-pulse",
                 Some(AttributeValue::Object(Arc::new(TelePulse(pulse.clone())))),
             );
+        // Entity.setAttribute: dispatch(AttributeSetEvent(this, key, value)).
         self.live
-            .inner
-            .not_ported
-            .skip("AttributeSetEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &entity.0,
+                super::events::LiveEvent::AttributeSet {
+                    key: "tele-pulse".into(),
+                },
+            )
+            .map_err(terr)
     }
     fn remove_attribute(&mut self, entity: &P, key: &str) -> tp::Result<()> {
         if !self.live.inner.is_player_node(entity.node()) {
@@ -1540,11 +1572,13 @@ impl tp::Host for TeleHost<'_> {
             .player
             .attributes()
             .remove(key);
+        // Entity.removeAttribute: dispatch(AttributeRemoveEvent(this, key)).
         self.live
-            .inner
-            .not_ported
-            .skip("AttributeRemoveEvent dispatch (entity event hooks not ported)");
-        Ok(())
+            .entity_event(
+                &entity.0,
+                super::events::LiveEvent::AttributeRemove { key: key.into() },
+            )
+            .map_err(terr)
     }
     fn reset_walking(&mut self, entity: &P) -> tp::Result<()> {
         self.live.walk_reset(entity).map_err(terr)
