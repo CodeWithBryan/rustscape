@@ -8,7 +8,14 @@
 use super::host::Live;
 use crate::world::{content, dialogue::Text};
 
+mod cooking_tutor_dialogue;
+mod crafting_tutor_dialogue;
 mod donie_dialogue;
+mod fishing_tutor_dialogue;
+mod lumbridge_guide_dialogue;
+mod miningtutor_dialogue;
+mod prayer_tutor_dialogue;
+mod woodsman_tutor_dialogue;
 // content-scaffold: live modules
 
 fn utf16(text: &str) -> Text {

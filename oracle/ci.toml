@@ -1270,3 +1270,38 @@ always = "sql_oracle.rs runs the rs09-server SQL provider against MariaDB"
 name = "Reproduce original DonieDialogue, DonieDialogueFile, DonieDialogueShoelaceFile content (donie-dialogue)"
 xtask = ["donie-dialogue-oracle", "--check"]
 always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original CraftingTutorDialogue content (crafting-tutor-dialogue)"
+xtask = ["crafting-tutor-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original WoodsmanTutorDialogue content (woodsman-tutor-dialogue)"
+xtask = ["woodsman-tutor-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original FishingTutorDialogue content (fishing-tutor-dialogue)"
+xtask = ["fishing-tutor-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original MiningtutorDialogue content (miningtutor-dialogue)"
+xtask = ["miningtutor-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original CookingTutorDialogue content (cooking-tutor-dialogue)"
+xtask = ["cooking-tutor-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original PrayerTutorDialogue content (prayer-tutor-dialogue)"
+xtask = ["prayer-tutor-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original LumbridgeGuideDialogue content (lumbridge-guide-dialogue)"
+xtask = ["lumbridge-guide-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
