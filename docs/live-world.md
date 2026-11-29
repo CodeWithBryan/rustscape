@@ -207,18 +207,79 @@ are cleared. So the LOGOUT (86) that `sendLogout` writes finds
 `!key.isValid()` and the session is disconnected instead. The client sees
 the connection end, not a logout, and so it does here: the frames queued
 after step 2 are never delivered. The source of this, at the pinned commit:
-`SystemTermination.terminate()` calls `Server.getReactor().terminate()`
-(NioReactor: `channel.getSelector().close()`, the selector every accepted
-session registers on) before its loop of `p.clear()`. The LOGOUT comes later,
-from `save()` -> `DisconnectionQueue.clear()` -> `finish(entry, true)` ->
-`PacketDispatch.sendLogout()` -> `Logout.send` -> `IoSession.write()`, whose
-first statement is `if (!key.isValid()) { disconnect(); return; }`. This is
-the original's observable behaviour, kept on purpose (AGENTS.md: preserve it).
-Do not "fix" it by delivering LOGOUT without recording it as a deviation. The live_world test
-`live_world_termination_saves_every_player` checks all three ways in.
-Each time, the connection ends, no 86 arrives (`::update` delivers 85 with
-the countdown first), and the save on disk has the location and the
-coins changed just before.
+
+- `SystemTermination.terminate()` calls `Server.getReactor().terminate()`
+  before its loop of `p.clear()`. `NioReactor.terminate()` closes the server
+  channel and `channel.getSelector()`, the one selector every accepted
+  session registers its key on (`IoEventHandler.accept`), then
+  `service.shutdownNow()` on the reactor's own executor.
+- The LOGOUT comes later: `save()` -> `DisconnectionQueue.clear()` ->
+  `finish(entry, true)` -> `PacketDispatch.sendLogout()` ->
+  `PacketRepository.send` -> `PacketWriteQueue.handle` (Logout is written
+  at once) -> `Logout.send` -> `IoSession.write(Object)` (IoSession.java
+  168, 177-189).
+- That submits the writer to the session's `service`. This is
+  `IoEventHandler`'s own thread pool (`new IoSession(key, service)` in
+  `IoEventHandler.accept`), not the reactor executor that `shutdownNow()`
+  stopped, so the submission succeeds.
+- The writer (`IoWriteEvent.run` -> `GameWriteEvent.write`) calls
+  `IoSession.queue(buffer)` (196), then `write()` (211), whose first
+  statement is `if (!key.isValid()) { disconnect(); return; }`. The key
+  was invalidated when its selector closed, so the session is disconnected
+  and the LOGOUT bytes are never written. (Had the submission been
+  rejected, `PacketRepository.send`'s catch would have logged it; the
+  outcome would be the same.)
+
+This is the original's observable behaviour, kept on purpose (AGENTS.md:
+preserve it). Do not "fix" it by delivering LOGOUT without recording it as
+a deviation.
+
+Ending the process:
+
+- `run()` waits in `server::await_termination`: the first signal sets the
+  terminate flag the worker reads between ticks. Then it waits at most
+  `TERMINATION_LIMIT` (30 s) for the worker. A second signal, or that
+  limit, exits at once with code 2 and says that saves since the last
+  autosave may be lost.
+- Signals: Ctrl+C everywhere; SIGTERM on Unix; on Windows also Ctrl+Break
+  and the console's close, logoff and shutdown events. For those three,
+  Windows ends the process on its own after a few seconds, so a long
+  termination may not finish there. A kill (SIGKILL, Task Manager's End
+  task) is not covered.
+- The worker thread notifies its end from a drop guard, so a panic cannot
+  leave `run()` waiting. The ticks run under `catch_unwind`: after a panic,
+  the shutdown hook still runs with what is left. If the termination never
+  reached `MajorUpdateWorker.stop()` (a panic inside the manager loses it),
+  every player of the repository is saved as a last resort
+  (`details.save()` and the save text, each failure printed).
+- The saver writes each save to `<name>.json.tmp` and renames it over the
+  save, so a kill in the middle leaves the last good save. A failed write
+  is printed as `SAVE FAILED` and counted.
+- `Running::stop` answers a `server::Summary`: saves queued, written and
+  failed; saves `saveImmediately` skipped (a save never parsed, each named
+  aloud); a worker panic; and what the termination found and left (players
+  and queue entries, failures printed). `run()` prints it and exits with an
+  error when `Summary::problems` is not empty.
+
+The live_world test `live_world_termination_saves_every_player` runs the
+three ways in, in three worlds:
+
+1. A signal through `await_termination`, which answers `Terminated`. A
+   second character attacks a man and leaves right after the man's
+   retaliation hits it (only a victim's `combat-time` is set), so
+   `allowRemoval` keeps it in the disconnection queue (`queued_at` 1) until
+   the queue's forced clear saves it.
+2. `::shutdown`, with a third character whose save path is a directory:
+   its save fails and `Summary::problems` reports it.
+3. `::update 4`: 85 with the countdown, then the end.
+
+Each time the test checks:
+- the connection ends without 86;
+- the termination found every online player and left none in the
+  repository or the queue;
+- every queued save was written (except the blocked one);
+- the save on disk has the location and coins changed just before;
+- no `.tmp` file is left.
 
 Measured before this change: Ctrl+C stopped the transport, then the
 worker, whose exit ran an Autosave of every playing character. The save
@@ -229,9 +290,18 @@ persists, and `::shutdown`/`::update` were refused.
 
 ## Deviations from the original
 
-- Termination: after `::shutdown`, the rest of that tick runs here (the
-  original's world thread never returns from `exitProcess`); its frames
-  reach no client, because the sessions are already closed. After the
+- Termination: after `::shutdown` or the updater's last pulse, the rest of
+  that tick runs here (the original's world thread never returns from
+  `exitProcess`). From `MajorUpdateWorker.stop()` on, no packet is handled
+  and no world pulse body runs (each ends at once, recorded by name), so a
+  cleared player cannot change after its save was built and no login pulse
+  admits a player; the tick's frames reach no client, because the sessions
+  are closed. Once `save(directory)`'s drain has run one
+  `DisconnectionQueue.update()`, its clock reads answer past the 5 s bound.
+  The worker is stopped, so the tick counter (`update()` acts only on a
+  multiple of 3) and every `allowRemoval` input are frozen, and the
+  original would wait out the 5 s (two shutdowns in three) for nothing; the
+  forced `clear()` follows as there. After the
   updater's termination, the original's JVM can stay up with no worker;
   here the process exits once the saver has drained. The
   disconnection queue's non-forced saves (`TaskExecutor.executeSQL`) are
@@ -486,6 +556,11 @@ persists, and `::shutdown`/`::update` were refused.
 
 Skipped (the original runs content or a system without a port; nothing is
 sent or changed; the first call of each is logged with `--verbose`):
+the termination's `PlayerMonitor.flushRemainingEventsImmediately`,
+`ServerStore.save` and `GraveController.serializeToServerStore` (no archive
+writes are ported), a packet after the termination (dropped) and a world
+pulse after the termination (ended without its body);
+the termination's `AIRepository.clearAllBots` is a default answer (no bots);
 `addAutoTimers`' GrandExchangeTimer and HolidayRandoms,
 `AggressiveHandler`'s tolerance calls from the NPC renderer,
 `DynamicSkillLevelChangeEvent`, `InterfaceOpenEvent` and `InterfaceCloseEvent`

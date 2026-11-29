@@ -723,10 +723,11 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
 }
 
 /// How the world is terminated in [`live_world_termination_saves_every_player`].
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Termination {
-    /// Ctrl+C on `rs09-server --world`: `Running::request_termination`.
-    CtrlC,
+    /// A signal (Ctrl+C) through `server::await_termination`, as `run()`
+    /// waits for one.
+    Signal,
     /// `::shutdown` (`exitProcess`, the JVM's shutdown hook).
     Shutdown,
     /// `::update 4`: SystemUpdatePacket, then the updater's last pulse.
@@ -735,17 +736,28 @@ enum Termination {
 
 /// The system manager's termination (`SystemShutdownHook` ->
 /// `SystemManager.flag(TERMINATED)` -> `SystemTermination.terminate`), run
-/// three ways in three worlds: Ctrl+C, `::shutdown` and the end of
-/// `::update 4`. Each time a new character (an administrator under the
-/// development configuration) moves with `::tele` and spawns coins with
-/// `::item`, the world is terminated, and then: the connection ends; no
-/// LOGOUT (86) reaches the client, because the reactor's termination
-/// (which in the original closes the selector every session is
-/// registered on) comes before the players are cleared; the worker ends
-/// on its own after `::shutdown` and `::update`; and once the saver
-/// thread has drained, the save file holds the new location and the
-/// coins. `::update` sends SystemUpdatePacket (85) with the countdown
-/// first.
+/// three ways in three worlds: a signal through `server::await_termination`
+/// (`run()`'s wait and hand-off), `::shutdown` and the end of `::update 4`.
+///
+/// Each time a new character (an administrator under the development
+/// configuration) moves with `::tele` and spawns coins with `::item`, then
+/// the world is terminated. Afterwards:
+/// - the wait answers `Terminated` (signal) or `SelfTerminated`;
+/// - the connection ends without LOGOUT (86): the reactor's termination
+///   comes before the players are cleared, as in the original;
+///   `::update` delivers SystemUpdatePacket (85) with the countdown first;
+/// - the termination found the players in the repository, and left none in
+///   it or in the disconnection queue;
+/// - once the saver thread has drained, every queued save was written and
+///   the save file holds the new location and the coins.
+///
+/// With the signal, a second character attacks a man and logs out right
+/// after the man's retaliation hits it (`combat-time` set: `allowRemoval`
+/// false), so it is still in the disconnection queue
+/// when the world terminates: the queue's forced clear saves it. With
+/// `::shutdown`, a third character's save path is a directory, so its save
+/// cannot be written: the summary reports the failed save (`run()` exits
+/// with an error then).
 #[test]
 fn live_world_termination_saves_every_player() {
     let Some((cache, data)) = inputs() else {
@@ -755,7 +767,7 @@ fn live_world_termination_saves_every_player() {
         return;
     };
     for (n, how) in [
-        Termination::CtrlC,
+        Termination::Signal,
         Termination::Shutdown,
         Termination::Update,
     ]
@@ -803,7 +815,11 @@ fn live_world_termination_saves_every_player() {
         )
         .unwrap();
         let name = format!("termination{n}");
+        let queued = format!("termqueued{n}");
+        let blocked = format!("termblock{n}");
         let ended = running.ended();
+        let terminate = running.terminate_flag();
+        let players = saves.join("players");
         tokio.block_on(async {
             let server = service
                 .start("127.0.0.1:0".parse().unwrap(), None)
@@ -822,17 +838,88 @@ fn live_world_termination_saves_every_player() {
                     .is_some_and(|c| c.values().any(|&(id, n)| id == 995 && n == 7))
             })
             .await;
-            let from = one.frames.len();
+            // A character kept online until the termination.
+            let mut kept = None;
             match how {
-                Termination::CtrlC => running.request_termination(),
-                Termination::Shutdown => one.send(command("shutdown")).await,
-                Termination::Update => one.send(command("update 4")).await,
+                Termination::Signal => {
+                    // A second character in combat with a man (7 hitpoints)
+                    // leaves: allowRemoval keeps it in the queue.
+                    let mut two = enter(server.tcp, &queued).await;
+                    two.send(command("tele 3221 3219 0")).await;
+                    two.until(Duration::from_secs(10), "the men nearby", |c| {
+                        c.position() == [3221, 3219, 0]
+                            && c.npcs.actors.values().any(|n| (1..=5).contains(&n.type_id))
+                    })
+                    .await;
+                    attack_nearest(&mut two, &[1, 2, 3, 4, 5], "man").await;
+                    // Only a victim's combat-time is set: wait for the man's
+                    // retaliation (a hit mark on the character itself, a
+                    // miss before the tutorial is complete), then leave
+                    // within its ten seconds of combat.
+                    let from = two.updates.len();
+                    two.until_pinging(Duration::from_secs(90), "the man's hit", |c| {
+                        c.updates[from..].iter().any(|(_, u)| {
+                            u.extended.iter().any(|e| {
+                                e.index == players::SELF
+                                    && e.fields
+                                        .iter()
+                                        .any(|f| matches!(f, players::Field::Hit { .. }))
+                            })
+                        })
+                    })
+                    .await;
+                    two.writer.close(1000, "logout").await.unwrap();
+                    tokio::time::sleep(Duration::from_millis(1500)).await;
+                }
+                Termination::Shutdown => {
+                    kept = Some(enter(server.tcp, &blocked).await);
+                    // The save path becomes a directory: no save can land.
+                    std::fs::create_dir_all(players.join(format!("{blocked}.json"))).unwrap();
+                }
+                Termination::Update => {}
             }
-            // The worker ends by itself (for Ctrl+C, after the hook it was
-            // asked to run).
-            timeout(Duration::from_secs(30), ended.notified())
-                .await
-                .unwrap_or_else(|_| panic!("{how:?}: the worker did not end"));
+            let from = one.frames.len();
+            let outcome = match how {
+                Termination::Signal => {
+                    // The first signal fires at once, a second never does.
+                    let fire = Arc::new(tokio::sync::Notify::new());
+                    fire.notify_one();
+                    let signal = || {
+                        let fire = fire.clone();
+                        async move { fire.notified().await }
+                    };
+                    server::await_termination(&terminate, &ended, signal, Duration::from_secs(60))
+                        .await
+                }
+                Termination::Shutdown | Termination::Update => {
+                    one.send(command(if how == Termination::Shutdown {
+                        "shutdown"
+                    } else {
+                        "update 4"
+                    }))
+                    .await;
+                    timeout(
+                        Duration::from_secs(60),
+                        server::await_termination(
+                            &terminate,
+                            &ended,
+                            std::future::pending::<()>,
+                            Duration::from_secs(60),
+                        ),
+                    )
+                    .await
+                    .unwrap_or_else(|_| panic!("{how:?}: the world did not end by itself"))
+                }
+            };
+            assert_eq!(
+                outcome,
+                if how == Termination::Signal {
+                    server::Ended::Terminated
+                } else {
+                    server::Ended::SelfTerminated
+                },
+                "{how:?}: how the wait ended"
+            );
             one.until(Duration::from_secs(10), "the connection to end", |c| {
                 c.closed
             })
@@ -842,18 +929,81 @@ fn live_world_termination_saves_every_player() {
                 !opcodes.contains(&86),
                 "{how:?}: no LOGOUT after the reactor's termination: {opcodes:?}"
             );
-            if let Termination::Update = how {
+            if how == Termination::Update {
                 let update = one.frames[from..]
                     .iter()
                     .find(|f| f.opcode == 85)
                     .unwrap_or_else(|| panic!("::update sends SystemUpdatePacket: {opcodes:?}"));
                 assert_eq!(update.payload, [0, 4], "the countdown of ::update 4");
             }
+            drop(kept);
             server.shutdown().await.unwrap();
         });
         // Waits for the saver thread to write everything queued.
-        running.stop();
-        let text = std::fs::read_to_string(saves.join(format!("players/{name}.json")))
+        let summary = running.stop();
+        eprintln!("{how:?}: {summary:?}");
+        let t = summary.termination;
+        assert_eq!(
+            (t.players_left, t.queued_left),
+            (0, 0),
+            "{how:?}: nothing is left in the repository or the disconnection queue"
+        );
+        assert!(
+            !summary.worker_panicked && t.failures == 0,
+            "{how:?}: {summary:?}"
+        );
+        assert!(summary.saves_skipped.is_empty(), "{how:?}: {summary:?}");
+        let online = if how == Termination::Update { 1 } else { 2 };
+        assert_eq!(
+            t.players_at, online,
+            "{how:?}: the players the termination found"
+        );
+        assert!(
+            summary.saves_queued >= online as u64,
+            "{how:?}: a save per player at least: {summary:?}"
+        );
+        if how == Termination::Shutdown {
+            assert!(
+                summary.saves_failed >= 1,
+                "{how:?}: the blocked save fails: {summary:?}"
+            );
+            assert_eq!(
+                summary.saves_written + summary.saves_failed,
+                summary.saves_queued
+            );
+            assert!(
+                summary
+                    .problems()
+                    .iter()
+                    .any(|p| p.contains("could not be written")),
+                "{how:?}: the failed save is a problem: {:?}",
+                summary.problems()
+            );
+        } else {
+            assert_eq!(summary.saves_failed, 0, "{how:?}: {summary:?}");
+            assert_eq!(summary.saves_written, summary.saves_queued, "{how:?}");
+            assert!(
+                summary.problems().is_empty(),
+                "{how:?}: {:?}",
+                summary.problems()
+            );
+        }
+        if how == Termination::Signal {
+            assert!(
+                t.queued_at >= 1,
+                "{how:?}: the character in combat was still in the disconnection queue: {t:?}"
+            );
+            let text = std::fs::read_to_string(players.join(format!("{queued}.json")))
+                .unwrap_or_else(|e| panic!("{queued}.json: {e}"));
+            let saved: Value = serde_json::from_str(&text).unwrap();
+            let location = saved["core_data"]["location"].as_str().unwrap().to_owned();
+            let xyz: Vec<i32> = location.split(',').map(|v| v.parse().unwrap()).collect();
+            assert!(
+                (3210..3235).contains(&xyz[0]) && (3205..3235).contains(&xyz[1]),
+                "{queued}'s saved location near the man: {location}"
+            );
+        }
+        let text = std::fs::read_to_string(players.join(format!("{name}.json")))
             .unwrap_or_else(|e| panic!("{how:?}: {name}.json: {e}"));
         let saved: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(
@@ -870,6 +1020,14 @@ fn live_world_termination_saves_every_player() {
             coins,
             "{how:?}: the saved coins: {}",
             saved["core_data"]["inventory"]
+        );
+        assert!(
+            std::fs::read_dir(&players).unwrap().all(|e| !e
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(".tmp")),
+            "{how:?}: no temporary save file is left"
         );
         let _ = std::fs::remove_dir_all(&saves);
     }

@@ -94,6 +94,63 @@ pub struct Stats {
     pub interval_micros: AtomicU64,
     pub players: AtomicU64,
     pub saves_written: AtomicU64,
+    /// Saves the saver thread could not write.
+    pub saves_failed: AtomicU64,
+}
+
+/// What the world's end left: the counts `run()` checks before it exits.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Summary {
+    /// Save texts handed to the saver thread, and what it did with them.
+    pub saves_queued: u64,
+    pub saves_written: u64,
+    pub saves_failed: u64,
+    /// Characters whose save `saveImmediately` skipped (never parsed).
+    pub saves_skipped: Vec<String>,
+    /// The worker panicked (the termination then ran with what was left,
+    /// or the emergency save did).
+    pub worker_panicked: bool,
+    pub termination: super::system::TerminationReport,
+}
+impl Summary {
+    /// Every way this end lost or may have lost progress.
+    pub fn problems(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        if self.worker_panicked {
+            problems.push("the worker panicked".to_owned());
+        }
+        if self.saves_failed > 0 {
+            problems.push(format!("{} saves could not be written", self.saves_failed));
+        }
+        if self.saves_written + self.saves_failed != self.saves_queued {
+            problems.push(format!(
+                "{} saves were queued but {} written and {} failed",
+                self.saves_queued, self.saves_written, self.saves_failed
+            ));
+        }
+        if !self.saves_skipped.is_empty() {
+            problems.push(format!("saves skipped: {}", self.saves_skipped.join(", ")));
+        }
+        let t = &self.termination;
+        if t.failures > 0 {
+            problems.push(format!("the termination printed {} failures", t.failures));
+        }
+        if t.players_left > 0 || t.queued_left > 0 {
+            problems.push(format!(
+                "{} players and {} disconnection-queue entries were left",
+                t.players_left, t.queued_left
+            ));
+        }
+        problems
+    }
+}
+
+/// Notifies the world's end when the worker thread ends, however it ends.
+struct EndedOnDrop(Arc<tokio::sync::Notify>);
+impl Drop for EndedOnDrop {
+    fn drop(&mut self) {
+        self.0.notify_one();
+    }
 }
 impl Stats {
     pub fn mean_work_millis(&self) -> f64 {
@@ -119,7 +176,7 @@ pub struct Running {
     pub accounts: Arc<dyn crate::auth::storage::AccountStorage>,
     terminate: Arc<AtomicBool>,
     ended: Arc<tokio::sync::Notify>,
-    worker: Option<JoinHandle<()>>,
+    worker: Option<JoinHandle<Summary>>,
     saver: Option<JoinHandle<()>>,
 }
 impl Running {
@@ -134,16 +191,113 @@ impl Running {
     pub fn ended(&self) -> Arc<tokio::sync::Notify> {
         self.ended.clone()
     }
+    /// The flag [`Running::request_termination`] sets (for
+    /// [`await_termination`]).
+    pub fn terminate_flag(&self) -> Arc<AtomicBool> {
+        self.terminate.clone()
+    }
     /// Terminates the world (unless it has been already), waits for the
-    /// worker and then for the saver thread to write every queued save.
-    pub fn stop(mut self) {
+    /// worker and then for the saver thread to write every queued save,
+    /// and answers what the end left ([`Summary::problems`]).
+    pub fn stop(mut self) -> Summary {
         self.request_termination();
-        if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+        let mut summary = match self.worker.take().map(JoinHandle::join) {
+            Some(Ok(summary)) => summary,
+            Some(Err(_)) | None => Summary {
+                worker_panicked: true,
+                ..Summary::default()
+            },
+        };
+        if let Some(saver) = self.saver.take()
+            && saver.join().is_err()
+        {
+            eprintln!("[live] the saver thread panicked");
+            summary.saves_failed += 1;
         }
-        if let Some(saver) = self.saver.take() {
-            let _ = saver.join();
+        summary.saves_written = self.stats.saves_written.load(Ordering::SeqCst);
+        summary.saves_failed += self.stats.saves_failed.load(Ordering::SeqCst);
+        summary
+    }
+}
+
+/// How a wait for the world's end ended ([`await_termination`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// A signal asked for the termination and the worker ended.
+    Terminated,
+    /// The world terminated itself (`::shutdown`, the end of `::update`).
+    SelfTerminated,
+    /// The worker did not end within the limit after the signal.
+    TimedOut,
+    /// A second signal while the termination ran: exit now.
+    Forced,
+}
+
+/// How long the termination may take after a signal before the process
+/// gives up on it.
+pub const TERMINATION_LIMIT: Duration = Duration::from_secs(30);
+
+/// `run()`'s wait: until a signal (`signal()` makes a future for each; the
+/// first asks for the termination, a second forces the exit) or the
+/// world's own end; after a signal, at most `limit` for the worker.
+pub async fn await_termination<F: std::future::Future<Output = ()>>(
+    terminate: &AtomicBool,
+    ended: &tokio::sync::Notify,
+    mut signal: impl FnMut() -> F,
+    limit: Duration,
+) -> Ended {
+    tokio::select! {
+        () = signal() => {}
+        () = ended.notified() => return Ended::SelfTerminated,
+    }
+    println!("Terminating the world (a second signal exits at once)...");
+    terminate.store(true, Ordering::SeqCst);
+    tokio::select! {
+        () = ended.notified() => Ended::Terminated,
+        () = signal() => Ended::Forced,
+        () = tokio::time::sleep(limit) => Ended::TimedOut,
+    }
+}
+
+/// The signals that terminate `rs09-server --world`: Ctrl+C everywhere;
+/// SIGTERM on Unix; on Windows also Ctrl+Break and the console's close,
+/// logoff and shutdown events (for those three Windows ends the process on
+/// its own after a few seconds, whether or not the termination finished).
+pub async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        match signal(SignalKind::terminate()) {
+            Ok(mut term) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = term.recv() => {}
+                }
+            }
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+            }
         }
+    }
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows;
+        let c = windows::ctrl_c();
+        let brk = windows::ctrl_break();
+        let close = windows::ctrl_close();
+        let logoff = windows::ctrl_logoff();
+        let shutdown = windows::ctrl_shutdown();
+        tokio::select! {
+            _ = async { match c { Ok(mut s) => { s.recv().await; } Err(_) => std::future::pending::<()>().await } } => {}
+            _ = async { match brk { Ok(mut s) => { s.recv().await; } Err(_) => std::future::pending::<()>().await } } => {}
+            _ = async { match close { Ok(mut s) => { s.recv().await; } Err(_) => std::future::pending::<()>().await } } => {}
+            _ = async { match logoff { Ok(mut s) => { s.recv().await; } Err(_) => std::future::pending::<()>().await } } => {}
+            _ = async { match shutdown { Ok(mut s) => { s.recv().await; } Err(_) => std::future::pending::<()>().await } } => {}
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
     }
 }
 
@@ -156,17 +310,28 @@ pub fn start(options: Options) -> Result<Running, String> {
         .name("PlayerSave".into())
         .spawn(move || {
             for job in jobs {
+                // Written next to the save and renamed over it: a kill in the
+                // middle leaves the last good save.
                 let written = (|| {
                     if let Some(parent) = job.path.parent() {
                         std::fs::create_dir_all(parent)?;
                     }
-                    std::fs::write(&job.path, job.text.as_bytes())
+                    let mut temporary = job.path.clone().into_os_string();
+                    temporary.push(".tmp");
+                    let temporary = std::path::PathBuf::from(temporary);
+                    std::fs::write(&temporary, job.text.as_bytes())?;
+                    std::fs::rename(&temporary, &job.path).inspect_err(|_| {
+                        let _ = std::fs::remove_file(&temporary);
+                    })
                 })();
                 match written {
                     Ok(()) => {
                         saver_stats.saves_written.fetch_add(1, Ordering::SeqCst);
                     }
-                    Err(e) => eprintln!("[live] save {} failed: {e}", job.path.display()),
+                    Err(e) => {
+                        saver_stats.saves_failed.fetch_add(1, Ordering::SeqCst);
+                        eprintln!("[live] SAVE FAILED: {}: {e}", job.path.display());
+                    }
                 }
             }
         })
@@ -195,8 +360,8 @@ pub fn start(options: Options) -> Result<Running, String> {
     let worker = std::thread::Builder::new()
         .name("Major Update Worker".into())
         .spawn(move || {
-            worker_loop(live, admissions, worker_terminate, worker_stats);
-            worker_ended.notify_one();
+            let _ended = EndedOnDrop(worker_ended);
+            worker_loop(live, admissions, worker_terminate, worker_stats)
         })
         .map_err(|e| e.to_string())?;
     Ok(Running {
@@ -225,6 +390,54 @@ fn worker_loop(
     admissions: std_mpsc::Receiver<JoinRequest>,
     terminate: Arc<AtomicBool>,
     stats: Arc<Stats>,
+) -> Summary {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    let ticked = catch_unwind(AssertUnwindSafe(|| {
+        run_ticks(&mut live, &admissions, &terminate, &stats)
+    }));
+    let worker_panicked = ticked.is_err();
+    if worker_panicked {
+        eprintln!("[live] the worker panicked: terminating with what is left");
+    }
+    // Ctrl+C or a stop: SystemShutdownHook.run (nothing when a command
+    // or the updater has terminated the world already).
+    let hooked = catch_unwind(AssertUnwindSafe(|| live.system_shutdown_hook()));
+    if hooked.is_err() {
+        eprintln!("[live] the termination panicked");
+        live.system.report.failures += 1;
+    }
+    // A panic before the termination stopped the worker (the manager may be
+    // lost inside it): every player is saved as a last resort.
+    if !live.system.terminated {
+        eprintln!("[live] the termination did not run: emergency save of every player");
+        live.system_emergency_save();
+        live.system_record_left();
+    }
+    // The saves the termination left to TaskExecutor are built here; the
+    // saver thread writes them once the world is dropped.
+    if catch_unwind(AssertUnwindSafe(|| run_tasks(&mut live))).is_err() {
+        eprintln!("[live] building the last saves panicked");
+        live.system.report.failures += 1;
+    }
+    let summary = Summary {
+        saves_queued: live.saved,
+        saves_written: 0,
+        saves_failed: 0,
+        saves_skipped: std::mem::take(&mut live.saves_skipped),
+        worker_panicked,
+        termination: live.system.report,
+    };
+    drop(live);
+    summary
+}
+
+/// The ticks of [`worker_loop`] until the termination stops the worker or
+/// one is requested from outside.
+fn run_ticks(
+    live: &mut Live,
+    admissions: &std_mpsc::Receiver<JoinRequest>,
+    terminate: &AtomicBool,
+    stats: &Stats,
 ) {
     let mut next_session: SessionId = 1;
     let mut last_start: Option<Instant> = None;
@@ -242,12 +455,12 @@ fn worker_loop(
         // What an admission queues (the management events' packets) waits
         // in the write queue for this tick's flush, as the original's does.
         while let Ok(join) = admissions.try_recv() {
-            admit(&mut live, join, next_session);
+            admit(live, join, next_session);
             next_session += 1;
         }
-        read_input(&mut live);
-        tick(&mut live);
-        worker_checks(&mut live);
+        read_input(live);
+        tick(live);
+        worker_checks(live);
         stats.ticks.fetch_add(1, Ordering::Relaxed);
         stats
             .players
@@ -266,13 +479,6 @@ fn worker_loop(
             std::thread::sleep(rest);
         }
     }
-    // Ctrl+C or a stop: SystemShutdownHook.run (nothing when a command
-    // or the updater has terminated the world already).
-    live.system_shutdown_hook();
-    // The saves the termination left to TaskExecutor are built here; the
-    // saver thread writes them once the world is dropped.
-    run_tasks(&mut live);
-    drop(live);
 }
 
 /// The admission of one prepared login (`Login.proceedWith` and the rest of
@@ -622,6 +828,15 @@ pub fn handle(
     packet: &dispatch::Packet<P>,
 ) -> driver::Result<()> {
     use dispatch::Handler;
+    // `::shutdown` or the updater terminated the world inside this tick:
+    // the rest of the tick's packets are dropped (in the original the
+    // world thread never returns from exitProcess).
+    if live.system_terminated() {
+        live.inner
+            .not_ported
+            .skip("a packet after the termination (dropped)");
+        return Ok(());
+    }
     match (handler, packet) {
         (Handler::Walk, dispatch::Packet::Action { player, action, .. }) => {
             let node = player.node();
@@ -876,17 +1091,25 @@ pub fn run(
                 }
             })
         };
-        // Ctrl+C runs SystemShutdownHook on the worker thread; `::shutdown`
+        // A signal runs SystemShutdownHook on the worker thread; `::shutdown`
         // and the end of `::update` terminate the world from inside a tick.
         // Either way the transport closes once the worker has ended.
-        tokio::select! {
-            signal = tokio::signal::ctrl_c() => {
-                signal?;
-                println!("Ctrl+C: terminating the world...");
-                terminate.store(true, Ordering::SeqCst);
-                ended.notified().await;
+        let outcome =
+            await_termination(&terminate, &ended, shutdown_signal, TERMINATION_LIMIT).await;
+        match outcome {
+            Ended::Terminated => {}
+            Ended::SelfTerminated => println!("The world terminated itself."),
+            Ended::TimedOut | Ended::Forced => {
+                eprintln!(
+                    "[live] {}: exiting WITHOUT waiting for the termination; saves since the last autosave may be lost",
+                    if outcome == Ended::Forced {
+                        "a second signal"
+                    } else {
+                        "the termination did not finish in 30 s"
+                    }
+                );
+                std::process::exit(2);
             }
-            _ = ended.notified() => println!("The world terminated itself."),
         }
         report.abort();
         server.shutdown().await?;
@@ -899,10 +1122,17 @@ pub fn run(
         final_stats.mean_interval_millis()
     );
     // Waits for the saver thread to write every queued save.
-    running.stop();
+    let summary = running.stop();
     println!(
-        "Saves written: {}.",
-        final_stats.saves_written.load(Ordering::Relaxed)
+        "Saves queued {}, written {}, failed {}.",
+        summary.saves_queued, summary.saves_written, summary.saves_failed
     );
+    let problems = summary.problems();
+    if !problems.is_empty() {
+        for problem in &problems {
+            eprintln!("[live] PROGRESS MAY BE LOST: {problem}");
+        }
+        return Err(format!("the world ended with problems: {}", problems.join("; ")).into());
+    }
     Ok(())
 }

@@ -134,6 +134,9 @@ pub struct Live {
     pub commands: super::commands::LiveCommands,
     /// `SystemManager` with the worker fields it drives ([`super::system`]).
     pub system: super::system::SystemState,
+    /// Saves `saveImmediately` skipped because the character's save was
+    /// never parsed (`details.saveParsed` false), with their names.
+    pub saves_skipped: Vec<String>,
 }
 
 pub fn fail(e: impl std::fmt::Debug) -> driver::Error {
@@ -641,6 +644,12 @@ impl repository::Host<P> for Live {
             })
             .map_err(rfail)?;
         if !parsed {
+            // PlayerParser.saveImmediately returns when the save was not
+            // parsed; said aloud so a lost save is never silent.
+            eprintln!("[live] the save of {name} is skipped: its save file was never parsed");
+            self.inner
+                .log_line(format!("save of {name} skipped (save not parsed)"));
+            self.saves_skipped.push(name);
             return Ok(());
         }
         let text = self
@@ -1571,6 +1580,15 @@ impl driver::Host<P> for Live {
         Ok(())
     }
     fn pulse_body(&mut self, pulse: &pulses::Handle) -> driver::Result<bool> {
+        // After the termination has stopped the worker, no pulse body runs:
+        // the pulse ends (a cleared player must not change after its save
+        // was built, and no login pulse may admit a player).
+        if self.system_terminated() {
+            self.inner
+                .not_ported
+                .skip("a world pulse after the termination (ended without its body)");
+            return Ok(true);
+        }
         // SystemUpdate's pulse (super::system).
         if let Some(result) = self.system_pulse_body(pulse) {
             return result.map_err(fail);

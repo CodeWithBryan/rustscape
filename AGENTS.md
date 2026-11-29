@@ -820,8 +820,9 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   getItemName is an unrecorded definition read. Quest, Slayer and the
   development sets, MapDumpCommand, oldsys, rottenpotato and DisplayModel
   are not ported; `rs09-server --world` answers sets::Host
-  (world/live/commands.rs) but not the system manager. See
-  docs/command-sets.md.
+  (world/live/commands.rs) and installs the system manager
+  (world/live/system.rs: the boot flag, ::update, ::cancelupdate and
+  ::shutdown; see the live-world bullet). See docs/command-sets.md.
 - For deferred input/BankUtils or object attributes, reproduce input-prompt-oracle
   and affected ownership/attribute/bank/UI/world corpora; run input_prompt,
   owned_player, plain_dialogue and all three controlled examples. Preserve initial790
@@ -1979,6 +1980,21 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   are world/live/commands.rs (`::setlevel` there is ported without a
   corpus; the refusals and what any player can do under dev = true are in
   docs/live-world.md).
+  Termination (world/live/system.rs, system_manager::Host over the live
+  world): Ctrl+C/SIGTERM/the Windows console events, ::shutdown's
+  exitProcess and the updater's last pulse all reach SystemShutdownHook ->
+  flag(TERMINATED) -> SystemTermination.terminate on the worker thread;
+  players leave through world::disconnection (logout listeners,
+  finishClear, the save); run() waits at most 30 s (a second signal exits
+  at once) and then for the saver, which writes each save through a .tmp
+  rename; Running::stop answers a Summary and run() fails when it shows a
+  problem (a failed or skipped save, a panic, a player left). No LOGOUT
+  reaches the client, as in the original (the reactor is terminated before
+  the players are cleared, so IoSession.write's key.isValid() check
+  disconnects instead): keep it. After touching any of this run the
+  live_world test `live_world_termination_saves_every_player` and the
+  command_sets suite with command-sets-oracle (docs/live-world.md,
+  "Termination").
   The eighth round (world/live/round.rs holds its state): one dialogue
   interpreter per player made when first asked for, the live world itself
   as dialogue::Host/dialogue_dsl::Host/BankHost (talk.rs), Continue through

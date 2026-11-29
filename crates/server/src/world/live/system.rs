@@ -24,11 +24,14 @@
 //!   link to the transport is dropped and its pending admission refused, so
 //!   frames queued afterwards (LOGOUT included) are never delivered and the
 //!   transport ends each connection. Kept on purpose: the pinned
-//!   `SystemTermination.terminate()` terminates the reactor before its
-//!   `p.clear()` loop, and `IoSession.write()` starts with
+//!   `SystemTermination.terminate()` terminates the reactor (closing the
+//!   selector every session's key is on) before its `p.clear()` loop; the
+//!   LOGOUT then goes `Logout.send` -> `IoSession.write(Object)` (168),
+//!   which submits the writer to `IoEventHandler`'s pool (still running),
+//!   whose `queue` -> `write()` (211) starts with
 //!   `if (!key.isValid()) { disconnect(); return; }`, so the original's
 //!   client never receives that LOGOUT either (docs/live-world.md,
-//!   "Termination").
+//!   "Termination", has the whole chain).
 //! - The repository's players, `isArtificial` (false: no bots),
 //!   `details.save()`, `player.clear()` and the disconnection queue
 //!   (`world::disconnection` over the live world, so the logout listeners,
@@ -77,6 +80,30 @@ pub struct SystemState {
     /// listener belongs to the transport, not to a `GameWebSocketServer`:
     /// false, and its sessions close with the reactor's termination.
     pub websocket: bool,
+    /// `terminate()` has reached `MajorUpdateWorker.stop()`: from here on no
+    /// packet is handled and no world pulse body runs (see
+    /// [`Live::system_terminated`]).
+    pub terminated: bool,
+    /// The drain of `save(directory)` has run one `update()`: with the
+    /// worker stopped nothing in the queue can change any more, so the
+    /// drain's later clock reads answer past its 5 s bound.
+    pub drain_updated: bool,
+    /// What the termination found and left (for the process's report).
+    pub report: TerminationReport,
+}
+
+/// What a termination found and left behind.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TerminationReport {
+    /// Players in the repository and entries in the disconnection queue
+    /// when the worker was stopped.
+    pub players_at: usize,
+    pub queued_at: usize,
+    /// The same after the termination.
+    pub players_left: usize,
+    pub queued_left: usize,
+    /// Failures the termination printed (`e.printStackTrace()`).
+    pub failures: u64,
 }
 impl Default for SystemState {
     fn default() -> Self {
@@ -88,6 +115,9 @@ impl Default for SystemState {
             server_running: true,
             reactor_terminated: false,
             websocket: false,
+            terminated: false,
+            drain_updated: false,
+            report: TerminationReport::default(),
         }
     }
 }
@@ -130,7 +160,13 @@ impl sm::Host for SystemHost<'_> {
     fn worker_stop(&mut self) -> Result<()> {
         // running = false; worker.interrupt(): the loop ends after the
         // tick it is in.
-        self.live.system.worker_running = false;
+        let players_at = self.live.repository.players().occupied().len();
+        let queued_at = self.live.repository.disconnection_queue().entries().len();
+        let system = &mut self.live.system;
+        system.worker_running = false;
+        system.terminated = true;
+        system.report.players_at = players_at;
+        system.report.queued_at = queued_at;
         Ok(())
     }
     fn players(&mut self) -> Vec<P> {
@@ -269,6 +305,14 @@ impl sm::Host for SystemHost<'_> {
         let _ = std::fs::create_dir_all(directory);
     }
     fn now(&mut self) -> i64 {
+        // Deviation: once the drain has run one update, the worker is
+        // stopped, so the tick counter (`update()` acts only when it is a
+        // multiple of 3) and every allowRemoval input are frozen; waiting
+        // out the rest of the 5 s changes nothing. The read answers past
+        // the bound and the forced clear follows, as in the original.
+        if self.live.system.drain_updated {
+            return super::now_millis().wrapping_add(5_001);
+        }
         super::now_millis()
     }
     fn queue_empty(&mut self) -> Result<bool> {
@@ -276,22 +320,27 @@ impl sm::Host for SystemHost<'_> {
     }
     fn queue_update(&mut self) -> Result<()> {
         let repository = self.live.repository.clone();
-        repository
+        let result = repository
             .disconnection_queue()
             .update(self.live, &repository)
-            .map_err(bind)
+            .map_err(bind);
+        self.live.system.drain_updated = true;
+        result
     }
     fn queue_clear(&mut self) -> Result<()> {
         let repository = self.live.repository.clone();
-        repository
+        let result = repository
             .disconnection_queue()
             .clear(self.live, &repository)
-            .map_err(bind)
+            .map_err(bind);
+        self.live.system.drain_updated = false;
+        result
     }
     fn sleep(&mut self, millis: i64) {
         std::thread::sleep(std::time::Duration::from_millis(millis.max(0) as u64));
     }
     fn print_stack_trace(&mut self, error: &Error) {
+        self.live.system.report.failures += 1;
         eprintln!("[live] system manager: {}", error.java_string());
         self.live
             .inner
@@ -319,9 +368,55 @@ impl Live {
     pub fn system_shutdown_hook(&mut self) {
         let result = self.with_system(|manager, host| manager.shutdown_hook(host));
         if let Err(error) = result {
+            self.system.report.failures += 1;
             eprintln!("[live] shutdown hook failed: {}", error.java_string());
             self.inner
                 .log_line(format!("shutdown hook failed: {}", error.java_string()));
+        }
+        self.system_record_left();
+    }
+
+    /// The players and queue entries a termination left.
+    pub fn system_record_left(&mut self) {
+        self.system.report.players_left = self.repository.players().occupied().len();
+        self.system.report.queued_left = self.repository.disconnection_queue().entries().len();
+    }
+
+    /// The termination has stopped the worker: packets and world pulse
+    /// bodies are no longer run (a cleared player must not change after
+    /// its save was built).
+    pub fn system_terminated(&self) -> bool {
+        self.system.terminated
+    }
+
+    /// The last resort when the worker panicked before the termination
+    /// could stop it: every player of the repository is saved as
+    /// `save(player, false)` does (`details.save()`, then the save text
+    /// handed to the saver thread), each failure printed.
+    pub fn system_emergency_save(&mut self) {
+        let players: Vec<P> = self
+            .repository
+            .players()
+            .occupied()
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect();
+        for p in players {
+            let saved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.details_save(&p)
+                    .and_then(|()| repository::Host::save_immediately(self, &p))
+            }));
+            match saved {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => {
+                    self.system.report.failures += 1;
+                    eprintln!("[live] emergency save failed: {error:?}");
+                }
+                Err(_) => {
+                    self.system.report.failures += 1;
+                    eprintln!("[live] emergency save panicked");
+                }
+            }
         }
     }
 
