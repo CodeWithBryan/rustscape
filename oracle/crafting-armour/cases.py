@@ -1,0 +1,153 @@
+"""Designed corpus for studded armour, snakeskin and stitch crafting. Table rows are read from the pinned sources."""
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+MAIN = ROOT / "reference/server/Server/src/main/content/global"
+STUDS, NEEDLE, THREAD, SNAKESKIN, LEATHER = 2370, 1733, 1734, 6289, 1741
+CHAPS, BODY = 1095, 1129
+# Declared names; the live world reads the cache's.
+NAMES = {
+    CHAPS: "Leather chaps", BODY: "Leather body", 1097: "Studded chaps", 1133: "Studded body", STUDS: "Steel studs",
+    SNAKESKIN: "Snakeskin", NEEDLE: "Needle", THREAD: "Thread", LEATHER: "Leather",
+    6328: "Snakeskin boots", 6330: "Snakeskin v'brace", 6326: "Snakeskin bandana", 6324: "Snakeskin chaps",
+    6322: "Snakeskin body",
+}
+
+
+def text(name):
+    return (MAIN / name).read_bytes().replace(b"\r", b"").decode("utf-8")
+
+
+def tables():
+    studded = re.findall(r"(CHAPS|BODY)\(new Item\((\d+)\), new Item\((\d+)\), (\d+), (\d+)\)",
+                         text("skill/crafting/StuddedArmourPlugin.java"))
+    skins = re.findall(r"(SNAKESKIN_[A-Z]+)\(new Item\((\d+)\), (\d+), (\d+), (\d+)\)",
+                       text("skill/crafting/armour/SnakeSkin.java"))
+    if len(studded) != 2 or len(skins) != 5:
+        raise RuntimeError("StuddedArmour or SnakeSkin differs from the 2 and 5 rows this corpus expects")
+    return ([dict(name=n, item=int(i), studded=int(s), level=int(l)) for n, i, s, l, _ in studded],
+            [dict(name=n, product=int(p), level=int(l), required=int(r)) for n, p, l, _, r in skins])
+
+
+def held(*pairs):
+    return {str(id): amount for id, amount in pairs}
+
+
+def change(**changes):
+    return dict(op="set", state=changes)
+
+
+def handle(plugin, used, with_):
+    return dict(op="handle", plugin=plugin, used=used, **{"with": with_})
+
+
+def create(amount, index=0):
+    return dict(op="create", amount=amount, index=index)
+
+
+def every(index=0):
+    return dict(op="all", index=index)
+
+
+def label(item):
+    return dict(op="label", item=item)
+
+
+PULSE, STOP, DECAY = dict(op="pulse"), dict(op="stop"), dict(op="decay")
+
+
+def census(out):
+    kinds = {}
+    for case in out:
+        for op, result in zip(case["ops"], case["expected"]):
+            key = op["op"] + (":throws" if "throws" in result else "")
+            kinds[key] = kinds.get(key, 0) + 1
+    return dict(sorted(kinds.items()))
+
+
+def requests():
+    studded, skins = tables()
+
+    def state(**changes):
+        base = dict(level=99, held={}, charges=None, renamed={})
+        base.update(changes)
+        return base
+
+    tools = [(NEEDLE, 1), (THREAD, 2)]
+    cases = [dict(state=state(), ops=[dict(op="registrations"), dict(op="tables"), dict(op="names")])]
+
+    # StuddedArmourPlugin.handle over the items it can be given, with one, two or none of the armour held.
+    ids = [STUDS, CHAPS, BODY, NEEDLE, 995, None]
+    for chaps, body in [(1, 1), (2, 3), (0, 0), (1, 2)]:
+        stock = held((STUDS, 9), (CHAPS, chaps), (BODY, body))
+        for used in ids:
+            for with_ in ids:
+                cases.append(dict(state=state(held=stock), ops=[handle("studs", used, with_), every(), PULSE, STOP]))
+    # The dialogue's create and getAll, then the pulse to its end.
+    for row in studded:
+        for amount in [1, 2, 3, 0, -1, 9]:
+            for index in [0, 4]:
+                cases.append(dict(state=state(held=held((STUDS, 2), (row["item"], 4))),
+                                  ops=[handle("studs", STUDS, row["item"]), every(1), create(amount, index)] + [PULSE] * 16 + [STOP, PULSE]))
+        for at in [row["level"], row["level"] - 1]:
+            for holding in [held((STUDS, 1), (row["item"], 1)), held((row["item"], 1)), held((STUDS, 1)), {},
+                            held((STUDS, 5), (row["item"], 1))]:
+                cases.append(dict(state=state(level=at, held=holding), ops=[handle("studs", STUDS, row["item"])] + [PULSE] * 6))
+        for renamed in [{str(row["item"]): None}, {str(row["studded"]): None}, {str(row["item"]): "ODD Armour"},
+                        {str(row["studded"]): "Studded THING"}, {str(row["studded"]): ""}]:
+            cases.append(dict(state=state(held=held((STUDS, 3), (row["item"], 1)), renamed=renamed),
+                              ops=[handle("studs", STUDS, row["item"])] + [PULSE] * 6))
+    # The world changes under a running studded pulse.
+    for changed in [dict(held={}), dict(level=1), dict(held=held((CHAPS, 3))), dict(held=held((STUDS, 3))),
+                    dict(held=held((STUDS, 1), (CHAPS, 1), (BODY, 2)))]:
+        cases.append(dict(state=state(held=held((STUDS, 5), (CHAPS, 5))),
+                          ops=[handle("studs", STUDS, CHAPS), create(5)] + [PULSE] * 6 + [change(**changed)] + [PULSE] * 12))
+
+    # SnakeSkinPlugin.handle over the items it can be given, then its getName for each product and others.
+    for used in [SNAKESKIN, NEEDLE, None, 995]:
+        for with_ in [NEEDLE, SNAKESKIN, None]:
+            cases.append(dict(state=state(held=held(*tools, (SNAKESKIN, 20))),
+                              ops=[handle("skin", used, with_), every(), every(3)] + [label(r["product"]) for r in skins]
+                              + [label(0), label(CHAPS), label(None), create(1, 2), PULSE]))
+    # create over every index around the five, each pulse to its end.
+    for index in range(-1, 7):
+        for amount in [1, 2, 0]:
+            cases.append(dict(state=state(held=held(*tools, (SNAKESKIN, 40))),
+                              ops=[handle("skin", SNAKESKIN, NEEDLE), create(amount, index)] + [PULSE] * 11 + [STOP]))
+    # Each product over its requirements.
+    for row in skins:
+        need = row["required"]
+        for at in [row["level"], row["level"] - 1]:
+            for holding in [held(*tools, (SNAKESKIN, need * 2)), held((THREAD, 1), (SNAKESKIN, need)),
+                            held((NEEDLE, 1), (SNAKESKIN, need)), held(*tools, (SNAKESKIN, need - 1)),
+                            held(*tools, (SNAKESKIN, need)), held(*tools), {}]:
+                for charges in [None, 1]:
+                    cases.append(dict(state=state(level=at, held=holding, charges=charges),
+                                      ops=[handle("skin", SNAKESKIN, NEEDLE), create(2, skins.index(row))] + [PULSE] * 11 + [STOP]))
+    # The world changes under a running snakeskin pulse, and the thread runs out.
+    for changed in [dict(held={}), dict(level=1), dict(held=held(*tools)), dict(held=held((NEEDLE, 1), (SNAKESKIN, 30))),
+                    dict(held=held((THREAD, 1), (SNAKESKIN, 30)))]:
+        cases.append(dict(state=state(held=held(*tools, (SNAKESKIN, 60))),
+                          ops=[handle("skin", SNAKESKIN, NEEDLE), create(5, 0)] + [PULSE] * 6 + [change(**changed)] + [PULSE] * 12))
+    for charges in [None, 1, 2, 6]:
+        cases.append(dict(state=state(held=held((NEEDLE, 1), (THREAD, 1), (SNAKESKIN, 60)), charges=charges),
+                          ops=[handle("skin", SNAKESKIN, NEEDLE), create(10, 2)] + [PULSE] * 50))
+
+    # StitchCraftPlugin.handle over the items it can be given.
+    for used in [LEATHER, NEEDLE, None, 995]:
+        for with_ in [NEEDLE, LEATHER, None]:
+            cases.append(dict(state=state(held=held(*tools, (LEATHER, 3))), ops=[handle("stitch", used, with_), every()]))
+
+    # decayThread over the stored charges and the thread held.
+    for charges in [None, -3, 0, 1, 2, 5, 6]:
+        for holding in [{}, held((THREAD, 1)), held((THREAD, 3))]:
+            cases.append(dict(state=state(charges=charges, held=holding), ops=[DECAY] * 12))
+    for n, case in enumerate(cases):
+        case["id"] = n
+    return cases
+
+
+def names():
+    """The declared name table as the ItemDefinition adapter's rows."""
+    return ",\n        ".join('{"%d", "%s"}' % (id, name) for id, name in NAMES.items())

@@ -128,6 +128,13 @@ impl Live {
             super::crafting_pottery::FIRE_HANDLER => {
                 Some(self.pottery_oven_handle(player).map_err(bind))
             }
+            // StuddedArmourPlugin, SnakeSkinPlugin and StitchCraftPlugin.
+            super::crafting_armour::STUDS_HANDLER
+            | super::crafting_armour::SKIN_HANDLER
+            | super::crafting_armour::STITCH_HANDLER => Some(
+                self.crafting_armour_handle(handler, player, event)
+                    .map_err(bind),
+            ),
             // SpikyVambraces.handle.
             super::crafting_wares::VAMBRACES_HANDLER => {
                 Some(self.crafting_ware_handle(player, event).map_err(bind))
@@ -199,6 +206,10 @@ impl Live {
             }
             // WeavePulse: SkillPulse.stop().
             if let Some(result) = self.crafting_weaving_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // The studded and snakeskin pulses: SkillPulse.stop().
+            if let Some(result) = self.crafting_armour_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // The pottery pulses: SkillPulse.stop().

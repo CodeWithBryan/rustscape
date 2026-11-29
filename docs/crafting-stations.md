@@ -10,8 +10,9 @@ stringing, gem cutting and limestone are docs/crafting-tools.md;
 battlestaves, glass and spiky vambraces are docs/crafting-wares.md;
 jewellery casting is docs/crafting-jewellery.md; leather with a needle is
 docs/crafting-leather.md; pottery is docs/crafting-pottery.md; weaving is
-docs/crafting-weaving.md. The rest of the crafting package (tanning,
-light sources, snelms, snakeskin) is not ported.
+docs/crafting-weaving.md; studded and snakeskin armour are
+docs/crafting-armour.md. The rest of the crafting package (tanning,
+light sources, snelms) is not ported.
 
 | original | here |
 |---|---|
