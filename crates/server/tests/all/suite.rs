@@ -91,6 +91,12 @@ pub mod container_ownership;
 #[path = "../content_api.rs"]
 pub mod content_api;
 
+#[path = "../content_donie_dialogue.rs"]
+pub mod content_donie_dialogue;
+
+#[path = "../content_registry.rs"]
+pub mod content_registry;
+
 #[path = "../content_timers.rs"]
 pub mod content_timers;
 

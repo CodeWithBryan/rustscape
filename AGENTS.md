@@ -770,8 +770,8 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   extension point), follow docs/content-porting.md: lay a port out with
   `cargo xtask content-scaffold dialogue <source>`, fill its cases, port the
   bodies, bind its Host live (refusals, never fabricated success). Each port
-  runs `cargo xtask <topic>-oracle --check` with Python/JDK 11 and `cargo
-  test -p rs09-server --test content_<module>`, plus dialogue_dsl, dialogue,
+  runs `cargo xtask <topic>-oracle --check` with Python/JDK 11 and `cargo test
+  -p rs09-server --test all suite::content_<module>::`, plus dialogue_dsl, dialogue,
   plain_dialogue and live_world; a kit change also reruns every content
   oracle and dialogue-dsl-oracle (its 3,600 cases byte-identical) and the
   content_registry test. --check and the replay refuse a corpus with no

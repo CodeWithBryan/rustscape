@@ -173,7 +173,7 @@ PACKAGES = {"rs09-server": "crates/server", "rs09-client": "crates/client", "xta
 def _command(sp: str, prefix: str) -> str:
     return (
         rf"cargo{sp}test(?P<{prefix}pre>(?:{sp}--(?:release|locked))*){sp}-p{sp}"
-        rf"(?P<{prefix}pkg>rs09-server|rs09-client|xtask)(?P<{prefix}tests>(?:{sp}--test{sp}[a-z_0-9]+)+)"
+        rf"(?P<{prefix}pkg>rs09-server|rs09-client|xtask)(?P<{prefix}tests>(?:{sp}--test{sp}[a-z_0-9]+(?:<[a-z_]+>[a-z_0-9]*)?)+)"
     )
 
 
@@ -191,7 +191,7 @@ DOC_COMMAND = re.compile(
 OLD_FORM = re.compile(
     r"-p\s+(rs09-server|rs09-client|xtask)\b(?:[^`\n]|\n(?=[ \t]))*?--test\s+(?!(?:all|"
     + "|".join(n for names in SEPARATE.values() for n in names)
-    + r")\b)([a-z_0-9]+)"
+    + r")\b)([a-z_0-9]+(?:<[a-z_]+>[a-z_0-9]*)?)"
 )
 
 
@@ -211,8 +211,10 @@ def rewrite_docs(text: str) -> str:
     def one(m: re.Match) -> str:
         inline = m.group("pkg") is not None
         g = (lambda k: m.group(k)) if inline else (lambda k: m.group("l_" + k))
-        names = re.findall(r"--test\s+([a-z_0-9]+)", g("tests"))
+        names = re.findall(r"--test\s+([a-z_0-9]+(?:<[a-z_]+>[a-z_0-9]*)?)", g("tests"))
         known = set(suites(ROOT / PACKAGES[g("pkg")]))
+        # `content_<module>`: a suite file a reader will add (a merged one).
+        known |= {n for n in re.findall(r"--test\s+(\S+)", g("tests")) if "<" in n}
         own = SEPARATE.get(PACKAGES[g("pkg")], {})
         if not all(n in known or n in own for n in names):
             return m.group(0)
@@ -271,7 +273,7 @@ def rewrite_docs(text: str) -> str:
     return BARE_TEST.sub(bare, text)
 
 
-BARE_TEST = re.compile(r"`--test\s+([a-z_0-9]+)`")
+BARE_TEST = re.compile(r"`--test\s+([a-z_0-9]+(?:<[a-z_]+>[a-z_0-9]*)?)`")
 
 
 def docs() -> list[Path]:
