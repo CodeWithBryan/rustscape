@@ -41,6 +41,7 @@ mod test_world;
 mod title_oracle;
 mod ui_fidelity_oracle;
 mod underwater_material_oracle;
+mod visual;
 use std::{
     collections::BTreeMap,
     error::Error,
