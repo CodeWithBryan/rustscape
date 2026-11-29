@@ -70,7 +70,7 @@ recorded calls drive all 60 commands (the 57 ported here and the three
 system paths), the manager's every transition and the five writers' bytes;
 the counts are in fixtures/command-sets/provenance.json.
 
-`cargo test -p rs09-server --test command_sets` replays every case natively
+`cargo test -p rs09-server --test all suite::command_sets::` replays every case natively
 and compares every recorded call, result, error and the state after each
 operation (accounts, every player's attributes with the saved-key list,
 version, test stage and plaques, the manager's state and updater fields,

@@ -94,7 +94,7 @@ unbounded repeats. Complete world startup and content scheduling remain pending.
 ## Verification
 
 ```powershell
-cargo test -p rs09-server --test scripts --test script_objects --test script_runtime --test owned_player
+cargo test -p rs09-server --test all -- suite::scripts:: suite::script_objects:: suite::script_runtime:: suite::owned_player::
 cargo xtask scripts-oracle --check --python <python> --java-home <jdk11>
 cargo xtask script-runtime-oracle --check --python <python> --java-home <jdk11>
 ```

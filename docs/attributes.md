@@ -55,7 +55,7 @@ JSON. Every byte value and relevant Base64 boundaries are covered. Temporary
 files are isolated under ignored runs directories and removed after use.
 
 ```powershell
-cargo test -p rs09-server --test attributes
+cargo test -p rs09-server --test all suite::attributes::
 cargo xtask attributes-oracle --check --java-home PATH_TO_JDK_11
 ```
 

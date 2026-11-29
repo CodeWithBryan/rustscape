@@ -43,6 +43,6 @@ the actual owner after an anchor retires. This measures inline handles only;
 owner allocations, object memory, allocator costs, total RAM and throughput are
 not measured. Exact probe source/toolchain/binary IDs are under runs/shared-layout.
 
-Run `cargo test -p rs09-server --test item_option_registry --test shared_ownership`
+Run `cargo test -p rs09-server --test all -- suite::item_option_registry:: suite::shared_ownership::`
 and `cargo xtask item-option-registry-oracle --check` with Python3.10+/JDK11.
 Shared regression gates are in AGENTS.md.

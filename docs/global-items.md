@@ -124,7 +124,7 @@ interpreter the same way. Nothing in `--world` installs these yet.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test global_items
+cargo test -p rs09-server --test all suite::global_items::
 cargo xtask global-items-oracle --check --java-home <jdk11>
 ```
 

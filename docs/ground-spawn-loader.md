@@ -42,7 +42,7 @@ reader publication, missing/directory open failures, retained parse failures and
 that later loads do not reset existing manager items.
 
 ```powershell
-cargo test -p rs09-server --test ground_spawn_loader --test ground_spawn --test ground_manager --test chunk_sync
+cargo test -p rs09-server --test all -- suite::ground_spawn_loader:: suite::ground_spawn:: suite::ground_manager:: suite::chunk_sync::
 cargo xtask ground-spawn-loader-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

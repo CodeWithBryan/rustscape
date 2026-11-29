@@ -35,8 +35,8 @@ original makes outside these classes is a required method with no default.
   constants and `forLength` and Animation's short constructors spliced
   verbatim, compiled with Kotlin 1.8.20/JDK 11
   (`oracle/crafting-armour/generate.py`, `cargo xtask
-  crafting-armour-oracle`), and `cargo test -p rs09-server --test
-  crafting_armour` replays every case over this module and compares each
+  crafting-armour-oracle`), and `cargo test -p rs09-server --test all
+  suite::crafting_armour::` replays every case over this module and compares each
   result and each recorded call in order. One operation compares the
   tables row by row and another the registrations.
 - What the corpus does not establish (see `scope` in

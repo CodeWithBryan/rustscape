@@ -52,7 +52,7 @@ cover every XP level boundary, extended saturated XP-by-level results, signed
 extremes, player/NPC/other entity branches and partial profile updates.
 
 ```powershell
-cargo test -p rs09-server --test skills
+cargo test -p rs09-server --test all suite::skills::
 cargo xtask skills-oracle --check --java-home PATH_TO_JDK_11
 ```
 

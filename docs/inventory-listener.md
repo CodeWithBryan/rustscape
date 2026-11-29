@@ -31,7 +31,7 @@ No throughput or total-memory improvement is claimed from the table alone.
 Run:
 
 ~~~powershell
-cargo test -p rs09-server --test inventory_listener --test inventory --test settings
+cargo test -p rs09-server --test all -- suite::inventory_listener:: suite::inventory:: suite::settings::
 cargo xtask inventory-listener-oracle --check --python PYTHON_PATH --java-home JDK11_PATH
 python tools/port_summoning_pouch_ids.py --check
 ~~~

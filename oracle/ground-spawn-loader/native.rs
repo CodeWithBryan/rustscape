@@ -120,8 +120,12 @@ fn real_files_publish_readers_after_open_preserve_failed_open_and_keep_partial_s
         .join("../..")
         .canonicalize()
         .unwrap();
+    // Several test suites include this file (through oracle/chunk-sync), and
+    // in one test binary they share the process id while each copy has its
+    // own NEXT: the module path tells the copies apart.
     let dir = root.join("runs").join(format!(
-        "ground-loader-native-{}-{}",
+        "ground-loader-native-{}-{}-{}",
+        module_path!().replace("::", "-"),
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));

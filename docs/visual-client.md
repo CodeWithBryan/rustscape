@@ -1126,7 +1126,7 @@ rearrangement modifies only the original client widget arrays.
 Additional reproduction:
 
 ```powershell
-cargo test -p rs09-client --test ui
+cargo test -p rs09-client --test all suite::ui::
 python oracle/ui/generate.py --check
 python tools/port_component_fields.py --check
 python tools/port_client_items.py --check
@@ -1158,7 +1158,7 @@ ordering are not established by these component comparisons.
 The original `JavaMouseWheel` accumulator now runs in Rust, preserving signed
 wrapping, previous rotation and destructive polling. Another 4,128 observations
 execute the unchanged pinned AWT listener with actual `MouseWheelEvent` inputs;
-`cargo test -p rs09-client --test wheel` compares the complete state and poll
+`cargo test -p rs09-client --test all suite::wheel::` compares the complete state and poll
 results. `python oracle/players/generate.py --check` reproduces that corpus along
 with the other player/NPC/animation fixtures.
 
@@ -1191,7 +1191,7 @@ fixed for the whole cycle and a click is seen by exactly one cycle.
 
 `cargo xtask input-oracle --check` (JDK only, no cache) runs the unchanged
 `rt4.Keyboard` and `rt4.Mouse` with real AWT event objects on a headless canvas;
-`cargo test -p rs09-client --test input` compares 20,772 keyboard and 4,677 mouse
+`cargo test -p rs09-client --test all suite::input::` compares 20,772 keyboard and 4,677 mouse
 observations of their complete state. The table from window-system keys to AWT
 key codes, the characters AWT typed for Enter, Delete, Backspace, Tab and Escape,
 and the detection of the pointer leaving the window are platform policy written

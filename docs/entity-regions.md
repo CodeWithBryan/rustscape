@@ -43,7 +43,7 @@ regions and empty content services. No player-capacity or performance claim
 follows from these tests.
 
 ```powershell
-cargo test -p rs09-server --test entity_regions --test chunk --test region_load --test scene
+cargo test -p rs09-server --test all -- suite::entity_regions:: suite::chunk:: suite::region_load:: suite::scene::
 cargo test -p rs09-server --example movement_session --example npc_session
 cargo xtask entity-regions-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```

@@ -421,7 +421,7 @@ fn actual_pickup_keeps_the_item_when_inventory_is_full_or_deadline_is_future() {
                 .read()
                 .iter()
                 .flatten()
-                .any(|g| ground_item_visible(g))
+                .any(ground_item_visible)
         );
         assert!(p.host.errors.is_empty());
     }

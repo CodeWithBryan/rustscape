@@ -18,7 +18,7 @@
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test defence_animation
+cargo test -p rs09-server --test all suite::defence_animation::
 cargo xtask defence-animation-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 

@@ -223,7 +223,7 @@ interface implementation.
 ## Reproduction
 
 ```powershell
-cargo test -p rs09-server --test player_death
+cargo test -p rs09-server --test all suite::player_death::
 cargo xtask player-death-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

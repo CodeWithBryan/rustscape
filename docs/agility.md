@@ -28,7 +28,7 @@ classes is a required method with no default.
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
   with Kotlin 1.8.20/JDK 11 (`oracle/agility/generate.py`, `cargo xtask
-  agility-oracle`), and `cargo test -p rs09-server --test agility` replays
+  agility-oracle`), and `cargo test -p rs09-server --test all suite::agility::` replays
   every case over this module and compares each result and each recorded
   call in order. `Math.random` is the JDK's own, seeded per case.
 - What the corpus does not establish (see `scope` in

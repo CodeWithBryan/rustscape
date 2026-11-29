@@ -117,9 +117,9 @@ and `swing_handler` from combat and death. `rs09-server --world` installs
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test npc_classes
+cargo test -p rs09-server --test all suite::npc_classes::
 cargo xtask npc-classes-oracle --check --java-home <jdk11>
-cargo test -p rs09-server --test startup
+cargo test -p rs09-server --test all suite::startup::
 ```
 
 `oracle/npc-classes` compiles the originals listed in `UNCHANGED` of

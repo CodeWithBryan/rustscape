@@ -119,9 +119,9 @@ and actor-state comparisons.
 ## Reproduction and remaining work
 
 ```powershell
-cargo test -p rs09-server --test npc_tick --test npc_spawns --test npc_render --test npc_walk --test dumb_path --test navigation --test player_walk
+cargo test -p rs09-server --test all -- suite::npc_tick:: suite::npc_spawns:: suite::npc_render:: suite::npc_walk:: suite::dumb_path:: suite::navigation:: suite::player_walk::
 cargo test -p rs09-protocol --test npcs
-cargo test -p rs09-client --test npc_updates
+cargo test -p rs09-client --test all suite::npc_updates::
 cargo xtask npc-tick-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask npc-spawns-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask npc-render-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11

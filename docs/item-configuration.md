@@ -53,7 +53,7 @@ parser grammar/stringification, constants, file-reader state, UTF-8 and bounded
 rejection of malformed Unicode/excessive nesting.
 
 ```powershell
-cargo test -p rs09-server --test item_config
+cargo test -p rs09-server --test all suite::item_config::
 cargo xtask item-config-oracle --check --java-home PATH_TO_JDK_11
 python tools/port_item_config.py --check
 ```

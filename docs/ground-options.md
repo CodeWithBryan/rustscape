@@ -40,7 +40,7 @@ add actual object dispatch types, cross-world rejection, handler lifetime and
 exact GroundSpawn retention/release. The live example integration regression
 uses its actual ground construction service and canonical actor state.
 
-Run `cargo test -p rs09-server --test ground_options` and
+Run `cargo test -p rs09-server --test all suite::ground_options::` and
 `cargo xtask ground-options-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1`.
 Also reproduce existing option, registry, ground, player-walk and scheduler gates
 listed in AGENTS.md. The current examples explicitly use the pinned JDK ROOT

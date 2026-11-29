@@ -40,7 +40,7 @@ all 190 existing expected records remain byte-for-byte unchanged. Its provenance
 updates the generator hash. Logical JSON inputs must round-trip unchanged.
 
 ```powershell
-cargo test -p rs09-server --test interaction_runtime --test player_walk --test legacy_interaction --test pulses
+cargo test -p rs09-server --test all -- suite::interaction_runtime:: suite::player_walk:: suite::legacy_interaction:: suite::pulses::
 cargo xtask interaction-runtime-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask player-walk-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask pulses-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11

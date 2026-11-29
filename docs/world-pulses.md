@@ -40,7 +40,8 @@ player-walk, 323 interaction-runtime and 37 scene expected records stay byte for
 byte unchanged; only the factored interaction test setup's provenance changes.
 
 ```powershell
-cargo test -p rs09-server --test world_pulses --test interaction_runtime --test player_walk --test scene --example movement_session --example npc_session
+cargo test -p rs09-server --test all -- suite::world_pulses:: suite::interaction_runtime:: suite::player_walk:: suite::scene::
+cargo test -p rs09-server --example movement_session --example npc_session
 cargo xtask world-pulses-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

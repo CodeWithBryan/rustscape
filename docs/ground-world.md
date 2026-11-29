@@ -52,7 +52,8 @@ Synthetic test metadata and height zero are scoped decoder inputs; they do not
 prove real terrain placement, live inventory pickup or render fidelity.
 
 ```powershell
-cargo test -p rs09-server --test clear_chunk --example movement_session --example npc_session
+cargo test -p rs09-server --test all suite::clear_chunk::
+cargo test -p rs09-server --example movement_session --example npc_session
 cargo xtask clear-chunk-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo run --release -p rs09-server --example npc_session -- --keys runs/player-session/xteas.json --tcp 127.0.0.1:43614 --websocket 127.0.0.1:43615 --gameframe --ground-spawns fixtures/ground-spawn-loader/ground_spawns.json --item-config runs/item-config-oracle/item_configs.json
 ```

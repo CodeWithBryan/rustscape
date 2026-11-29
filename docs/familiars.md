@@ -157,7 +157,7 @@ classes of the corpus extending the unchanged abstract classes. Each case runs
 in a class loader of its own. The fixture holds 565 cases (124 designed, 441
 single injected failures over 34 swept operations) with 2,186 operations and
 24,371 recorded calls; the generator rejects any failure an operation does not
-name in `expect`, and any `expect` that does not happen; `cargo test -p rs09-server --test familiars` replays
+name in `expect`, and any `expect` that does not happen; `cargo test -p rs09-server --test all suite::familiars::` replays
 every event, result, failure class and the snapshot after each operation (the
 manager and its pet details with object identity, the registry, every familiar
 seen with its NPC's fields, the player's attributes). The `Pets` table is

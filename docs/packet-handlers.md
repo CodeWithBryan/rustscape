@@ -99,7 +99,7 @@ dialogue and `removeItem`.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test packet_handlers --test tick_driver
+cargo test -p rs09-server --test all -- suite::packet_handlers:: suite::tick_driver::
 cargo xtask packet-handlers-oracle --check --java-home <jdk11>
 ```
 

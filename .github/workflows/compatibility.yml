@@ -35,10 +35,26 @@ env:
 # JVM oracles with the interop checks. None reads what another writes (they
 # ran in that order in one job before). Clippy's checking shares nothing with
 # the test build, so it gets its own runner.
+#
+# Pull requests run on Linux, which builds the tests several times faster than
+# the Windows runner. Pushes to main and manual runs run on Windows, where the
+# project is developed, so a Windows-only failure still shows on main (and a
+# manual run tests any branch there), and on Linux too: a pull request's
+# caches (dependencies, the reference checkout, oracle markers) start from
+# main's, and only a Linux run on main leaves Linux ones.
+# x86_64-unknown-linux-gnu links with rust-lld by default; Windows uses it
+# through .cargo/config.toml.
 jobs:
   lint:
-    name: Rust formatting and lints
-    runs-on: windows-latest
+    name: Rust formatting and lints (${{ matrix.os == 'ubuntu-latest' && 'Linux' || 'Windows' }})
+    # On Windows too for a pull request: clippy --all-targets compiles every
+    # cfg(windows) item and links nothing, so a Windows-only break shows up
+    # before main at a fraction of the test job's cost.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned Rust toolchain
@@ -46,23 +62,39 @@ jobs:
           rustup toolchain install 1.97.0 --profile minimal --component clippy --component rustfmt
           rustup default 1.97.0
           rustup target add wasm32-unknown-unknown
+      # The client's audio (macroquad's quad-snd) links ALSA on Linux.
+      - name: Install ALSA headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       # Caches ~/.cargo and the compiled dependencies in target/; the
       # workspace crates are rebuilt every run. The key includes the job,
-      # the toolchain and Cargo.lock.
+      # the OS, the toolchain and Cargo.lock.
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
       - name: Formatting
         run: cargo fmt --check
       - name: Verify pinned Macroquad atlas texture lifetime patch
         run: python tools/check_macroquad_vendor.py
+      # Each merged crate's tests/all/suite.rs must list every tests/<suite>.rs:
+      # a suite missing from it would not be compiled at all.
+      - name: Verify the one-binary test lists and the docs' test commands
+        run: python tools/merge_tests.py --check
+      # Every oracle check declares its inputs or why it always runs, and
+      # every input glob matches a tracked file (tools/run_oracles.py).
+      - name: Verify the oracle checks' input declarations
+        run: python tools/run_oracles.py --check-inputs
       - name: Lints
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Browser protocol and visual build checks
         run: cargo check --locked --target wasm32-unknown-unknown -p rs09-protocol -p rs09-client -p rs09-audio-worklet
 
   tests:
-    name: Rust tests
-    runs-on: windows-latest
+    name: Rust tests (${{ matrix.os == 'ubuntu-latest' && 'Linux' || 'Windows' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -73,6 +105,10 @@ jobs:
         run: |
           rustup toolchain install 1.97.0 --profile minimal
           rustup default 1.97.0
+      # The client's audio (macroquad's quad-snd) links ALSA on Linux.
+      - name: Install ALSA headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
       # Some tests read the pinned original sources. They are fixed by
@@ -98,19 +134,25 @@ jobs:
       # code blocks are all `text`). Add `cargo test --doc` if one appears.
       - name: Rust regression and differential tests
         run: cargo nextest run --locked --workspace
-      # The controlled sessions' tests live in examples, which the workspace
-      # run does not include. (They ran in the oracle job before; this job
-      # has the server built already.) --workspace, not -p rs09-server: it
-      # resolves the same features as the run above, so the libraries it
-      # built are reused instead of compiled again.
-      - name: Verify walk/run/rebuild packets reach the shared player consumer
-        run: cargo test --locked --workspace --example movement_session
-      - name: Verify controlled NPC/player stream composition
-        run: cargo test --locked --workspace --example npc_session
+      # The controlled sessions' example tests are part of this run:
+      # crates/server/Cargo.toml marks movement_session (walk/run/rebuild
+      # packets reach the shared player consumer) and npc_session (NPC/player
+      # stream composition) `test = true`, so nothing is compiled twice.
 
+  # Two oracle checks only hold on Windows (`windows = true` in oracle/ci.toml:
+  # the configuration fixture records the original's File.separator there,
+  # and the pinned MariaDB is the Windows build). A pull request runs every
+  # other check on Linux, split over two runners (`--shard`: checks sharing a
+  # runs/ folder stay together), and those two in a small Windows job; main
+  # and manual runs run them all on one Windows runner, and the Linux shards
+  # too (they leave the Linux markers pull requests start from).
   oracles:
-    name: JVM oracles and interop
-    runs-on: windows-latest
+    name: JVM oracles and interop (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","subset":"portable","shard":"1/2","label":"Linux 1/2"},{"os":"ubuntu-latest","subset":"portable","shard":"2/2","label":"Linux 2/2"},{"os":"windows-latest","subset":"windows","shard":"1/1","label":"Windows-only checks"}]' || '[{"os":"windows-latest","subset":"all","shard":"1/1","label":"Windows"},{"os":"ubuntu-latest","subset":"portable","shard":"1/2","label":"Linux 1/2"},{"os":"ubuntu-latest","subset":"portable","shard":"2/2","label":"Linux 2/2"}]') }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -122,6 +164,10 @@ jobs:
         run: |
           rustup toolchain install 1.97.0 --profile minimal --component rustfmt
           rustup default 1.97.0
+      # The client's audio (macroquad's quad-snd) links ALSA on Linux.
+      - name: Install ALSA headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
       # Same cache as the test job. Bootstrap still runs here: it builds the
@@ -131,8 +177,10 @@ jobs:
         with:
           path: reference
           key: reference-${{ hashFiles('upstream.lock.json') }}
-      - name: Fetch locked original sources
-        run: cargo xtask bootstrap
+      # Python and the JDKs are set up before bootstrap builds xtask:
+      # setup-python sets PKG_CONFIG_PATH, which the pkg-config build script
+      # watches, so setting it up afterwards made the oracle step rebuild
+      # xtask (about 1.5 minutes).
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -144,10 +192,13 @@ jobs:
       # Oracles that compile the original Kotlin read RS09_ORACLE_JAVA_HOME and
       # use JDK 11. The rest use the default JDK, and some need APIs newer than 11.
       - name: Keep JDK 25 as the default and point the Kotlin oracles at JDK 11
+        shell: pwsh
         run: |
           "RS09_ORACLE_JAVA_HOME=$env:JAVA_HOME_11_X64" >> $env:GITHUB_ENV
           "JAVA_HOME=$env:JAVA_HOME_25_X64" >> $env:GITHUB_ENV
-          "$env:JAVA_HOME_25_X64\bin" >> $env:GITHUB_PATH
+          (Join-Path $env:JAVA_HOME_25_X64 'bin') >> $env:GITHUB_PATH
+      - name: Fetch locked original sources
+        run: cargo xtask bootstrap
       # Pinned downloads. The oracles check each file's size and SHA-256 before
       # using it and download it again if it differs, so a cache cannot change
       # what runs; it only skips the download (and its outages).
@@ -163,43 +214,125 @@ jobs:
             runs/sql-tools/*.zip
             runs/sql-tools/*.jar
           key: sql-tools-${{ hashFiles('oracle/sql/artifacts.lock.json') }}
+      # The pinned jars the oracles download into their runs/ folders (named
+      # by oracle/*/*.lock.json; each oracle checks size and SHA-256 before
+      # use and downloads again if they differ). Fetching them on every run
+      # from several runners at once drew HTTP 429 from Maven Central. Only
+      # these names are cached, never a jar an oracle builds.
+      - name: Cache the pinned jars the oracles download
+        uses: actions/cache@v4
+        with:
+          path: |
+            runs/*/ConstLib-1.4.28.jar
+            runs/*/Java-WebSocket-1.5.7.jar
+            runs/*/annotations-13.0.jar
+            runs/*/classgraph-4.8.146.jar
+            runs/*/colormath-jvm-3.2.0.jar
+            runs/*/error_prone_annotations-2.9.0.jar
+            runs/*/gson-2.8.1.jar
+            runs/*/jna-5.6.0.jar
+            runs/*/json-simple-1.1.1.jar
+            runs/*/kotlin-reflect-1.5.20.jar
+            runs/*/kotlin-reflect-1.6.10.jar
+            runs/*/kotlinx-coroutines-core-jvm-1.4.2.jar
+            runs/*/markdown-jvm-0.3.1.jar
+            runs/*/mordant-jvm-2.0.0-beta6.jar
+            runs/*/mysql-connector-java-8.0.29.jar
+            runs/*/protobuf-java-3.19.4.jar
+            runs/*/slf4j-api-2.0.6.jar
+            runs/*/sqlite-jdbc-3.36.0.3.jar
+            runs/*/toml4j-0.7.2-sources.jar
+            runs/*/toml4j-0.7.2.jar
+            runs/*/trove4j-1.0.20200330.jar
+          # One key per runner: each shard downloads only its own checks'
+          # jars, and a shared key kept whichever shard saved first.
+          key: oracle-jars-${{ runner.os }}-${{ matrix.label }}-${{ hashFiles('oracle/*/*.lock.json') }}
+          restore-keys: |
+            oracle-jars-${{ runner.os }}-${{ matrix.label }}-
+            oracle-jars-
       - name: Fetch and verify complete pinned cache
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo xtask cache-fetch
       # Every oracle check in oracle/ci.toml, four at a time (the runner has
       # four cores). An entry waits for each earlier entry that shares one of
       # its runs/ folders, so the outcome matches running them in order.
       # Each check's output is a collapsed group in the log; failures are
       # listed at the end.
+      # A check whose declared inputs (oracle/ci.toml) passed before is
+      # skipped: runs/oracle-markers holds one file per passed input hash,
+      # kept in the Actions cache. A pull request starts from its own last
+      # run's markers or main's. Main and manual runs run every check
+      # (--no-skip) and record. The log ends with a table of every check:
+      # run, skipped (with its input hash) or always run.
+      - name: Restore the markers of oracle checks that passed
+        uses: actions/cache/restore@v4
+        with:
+          path: runs/oracle-markers
+          key: oracle-markers-${{ runner.os }}-${{ matrix.label }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: oracle-markers-${{ runner.os }}-${{ matrix.label }}-
       - name: Reproduce original JVM outputs, fixtures and interop (oracle/ci.toml)
-        run: cargo xtask oracles --check --jobs 4
+        run: cargo xtask oracles --check --jobs 4 --subset ${{ matrix.subset }} --shard ${{ matrix.shard }} --markers runs/oracle-markers ${{ github.event_name != 'pull_request' && '--no-skip' || '' }}
+      - name: Save the markers of oracle checks that passed
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: runs/oracle-markers
+          key: oracle-markers-${{ runner.os }}-${{ matrix.label }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Compare all cache files with original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- cache-audit --jvm
       - name: Connect original JVM cache client to Rust server
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo xtask network-interop
       - name: Build native headless cache probe
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo build --locked -p rs09-headless
       - name: Exercise 500 TCP and 500 WebSocket cache connections
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo xtask network-smoke
       - name: Compare complete pinned server NPC metadata with original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- npc-definition-audit
       - name: Compare every pinned server animation definition with the original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- animator-audit
       - name: Compare real pinned Lumbridge door scene with original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- scene-audit
       - name: Compare all pinned server scenery definitions with original JVM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- scenery-definition-audit
       - name: Compare all pinned item definitions with original JVM methods
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- item-audit
       - name: Compare complete pinned item configuration over native cache definitions
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- item-config-audit
+
+  # The shipped binaries link with rust-lld on Windows (.cargo/config.toml).
+  # Build them as released on main and manual runs, and start the server.
+  release:
+    name: Windows release build
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup default 1.97.0
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+      - name: Build rs09-server and rs09-client for release
+        run: cargo build --locked --release -p rs09-server -p rs09-client
+      # Cache-only mode over the portable cache fixture: it binds, prints its
+      # listening line and is stopped after a few seconds.
+      - name: Start the release server
+        shell: pwsh
+        run: |
+          $server = Start-Process -PassThru -NoNewWindow -RedirectStandardOutput server.log -FilePath target/release/rs09-server.exe -ArgumentList '--cache','fixtures/cache','--tcp','127.0.0.1:0'
+          Start-Sleep -Seconds 5
+          if ($server.HasExited) { Get-Content server.log; throw "rs09-server exited with $($server.ExitCode)" }
+          Stop-Process -Id $server.Id
+          Get-Content server.log
+          if (-not (Select-String -Path server.log -Pattern 'listening on TCP' -Quiet)) { throw 'rs09-server did not report listening' }

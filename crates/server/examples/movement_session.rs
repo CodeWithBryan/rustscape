@@ -73,6 +73,8 @@ use tokio::{
 };
 use visual::{Actor, Fixture, Join, render};
 type Map = Scene<CacheAssets>;
+// The test-only variant is empty; the one value lives as long as the session.
+#[cfg_attr(test, allow(clippy::large_enum_variant))]
 enum AnimationAssets {
     Cache(animation_defs::CacheSource),
     #[cfg(test)]

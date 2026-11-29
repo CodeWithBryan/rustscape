@@ -55,7 +55,7 @@ are not covered by this port. Source-file replacement status remains pending.
 ## Reproduce checks
 
 ```powershell
-cargo test -p rs09-server --test config
+cargo test -p rs09-server --test all suite::config::
 cargo xtask config-oracle --check --java-home PATH_TO_JDK_11
 ```
 

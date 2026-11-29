@@ -136,7 +136,7 @@ these.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test global_handlers
+cargo test -p rs09-server --test all suite::global_handlers::
 cargo xtask global-handlers-oracle --check --java-home <jdk11>
 ```
 

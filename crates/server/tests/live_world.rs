@@ -92,6 +92,9 @@ struct Client {
     npc_hits: Vec<(usize, i32, i32)>,
     /// Projectiles (zone update 16 inside 230): (frame number, projectile).
     projectiles: Vec<(usize, updates::Projectile)>,
+    /// Scenery changes in chunk updates (179 and 195 inside 230):
+    /// (frame number, absolute tile, Some(id) added or None removed).
+    loc_changes: Vec<(usize, [i32; 3], Option<i32>)>,
     /// Interfaces opened (server opcode 155): (frame number, interface id).
     opened: Vec<(usize, i32)>,
     /// The window mode sent at login is resizable (mode > 1).
@@ -208,6 +211,7 @@ impl Client {
                 messages: Vec::new(),
                 npc_hits: Vec::new(),
                 projectiles: Vec::new(),
+                loc_changes: Vec::new(),
                 opened: Vec::new(),
                 resizable: window_mode > 1,
                 texts: Vec::new(),
@@ -308,6 +312,25 @@ impl Client {
                             let projectile = updates::Projectile::decode(child)
                                 .unwrap_or_else(|e| panic!("{}: projectile {n}: {e:?}", self.name));
                             self.projectiles.push((n, projectile));
+                        }
+                        if let (
+                            Some(base),
+                            Ok(Some(updates::ServerUpdate::ZoneEnclosed { x: zx, y: zy, .. })),
+                        ) = (self.base, updates::ServerUpdate::decode(&frame))
+                        {
+                            for child in frames.iter().filter(|f| matches!(f.opcode, 179 | 195)) {
+                                let at =
+                                    |x: i32, y: i32| [base[0] + zx + x, base[1] + zy + y, base[2]];
+                                match updates::ServerUpdate::decode(child) {
+                                    Ok(Some(updates::ServerUpdate::LocAdd {
+                                        x, y, id, ..
+                                    })) => self.loc_changes.push((n, at(x, y), Some(id))),
+                                    Ok(Some(updates::ServerUpdate::LocDel { x, y, .. })) => {
+                                        self.loc_changes.push((n, at(x, y), None))
+                                    }
+                                    other => panic!("{}: loc update {n}: {other:?}", self.name),
+                                }
+                            }
                         }
                     }
                     if self.base.is_some() {
@@ -1580,6 +1603,14 @@ async fn drive(
                 "items" => items_scenario(address, saves).await,
                 "wilderness" => wilderness_scenario(address, saves).await,
                 "scenery" => scenery_scenario(address, saves).await,
+                "interfaces" => interfaces_scenario(address, saves).await,
+                "interfacescombat" => interfaces_combat_scenario(address, saves).await,
+                "climb" => climb_scenario(address, saves).await,
+                "doors" => {
+                    let restore = tokio::spawn(door_restore_scenario(address, saves.to_path_buf()));
+                    door_scenario(address, saves).await;
+                    restore.await.expect("the door restoration scenario");
+                }
                 "combat" => combat_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -1616,6 +1647,7 @@ async fn drive(
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 "events" => events_scenario(address, saves).await,
                 "multiway" => multiway_scenario(address, saves).await,
+                "donie" => donie_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1655,9 +1687,15 @@ async fn drive(
     let healer = tokio::spawn(heal_scenario(address, saves.to_path_buf()));
     // Entity event dispatch reaching an engine hook: about a minute too.
     let hook = tokio::spawn(prayer_hook_scenario(address, saves.to_path_buf()));
+    // A door's 500-tick restoration, also beside the other scenarios.
+    let restorer = tokio::spawn(door_restore_scenario(address, saves.to_path_buf()));
     items_scenario(address, saves).await;
     wilderness_scenario(address, saves).await;
     scenery_scenario(address, saves).await;
+    door_scenario(address, saves).await;
+    interfaces_scenario(address, saves).await;
+    interfaces_combat_scenario(address, saves).await;
+    climb_scenario(address, saves).await;
     combat_scenario(address, saves).await;
     aggression_scenario(address, saves).await;
     block_scenario(address, saves).await;
@@ -1690,8 +1728,10 @@ async fn drive(
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
+    donie_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
     hook.await.expect("the prayer hook scenario");
+    restorer.await.expect("the door restoration scenario");
 }
 
 /// A player's death: a saved character with one hitpoint, the tutorial
@@ -3777,6 +3817,534 @@ async fn multiway_part(
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+
+/// The server frames' client-script ids from frame `from` on, with each
+/// frame's number.
+fn scripts_from(c: &Client, from: usize) -> Vec<(usize, i32)> {
+    c.frames
+        .iter()
+        .enumerate()
+        .skip(from)
+        .filter_map(|(n, f)| match updates::ServerUpdate::decode(f) {
+            Ok(Some(updates::ServerUpdate::RunClientScript { id, .. })) => Some((n, id)),
+            _ => None,
+        })
+        .collect()
+}
+/// The interface closes (149) from frame `from` on: (frame number, pane
+/// child).
+fn closes_from(c: &Client, from: usize) -> Vec<(usize, i32)> {
+    c.frames
+        .iter()
+        .enumerate()
+        .skip(from)
+        .filter(|(_, f)| f.opcode == 149 && f.payload.len() == 6)
+        .map(|(n, f)| {
+            (
+                n,
+                i32::from(u16::from_be_bytes([f.payload[4], f.payload[5]])),
+            )
+        })
+        .collect()
+}
+/// A main interface's pane child (fixed 11, resizable 6) and a single tab's
+/// (fixed 80, resizable 76).
+const MAIN_CHILD: [i32; 2] = [11, 6];
+const SINGLE_TAB_CHILD: [i32; 2] = [80, 76];
+
+/// The tab buttons that open interfaces through the global handlers'
+/// ContentAPI services (`openInterface`, `openSingleTab`), with their open
+/// and close listeners run where the interface manager calls them
+/// (world/live/global_ui.rs). Worn items' "Show equipment stats" (387:55)
+/// opens 667: its onOpen sends the access mask, EquipmentContainer.update's
+/// bonus texts and opens the single tab 670, whose onOpen generates the
+/// inventory items (script 150, key 93), all before 667's own interface
+/// packet. Close (184) runs 667's onClose, which closes the single tab
+/// (149 to child 80), then 667 itself closes (149 to child 11). "Items kept
+/// on death" (387:52) runs its onOpen's script 118 before 102's interface
+/// packet. The settings tab's graphics and audio buttons (261:16, 261:18)
+/// open 742 and 743; the stats tab's Attack (320:125) opens the skill guide
+/// 499 and sets varp 965 to its config 1.
+async fn interfaces_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3222, 3218, 0];
+    write_save(&players, "traceone", "ifaceone", at, &[(0, 1205, 1)]);
+    let (code, one) = Client::login(address, "ifaceone").await;
+    assert_eq!(code, 2, "ifaceone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "ifaceone's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+
+    // Show equipment stats: 670 (from 667's onOpen), then 667.
+    let opened = one.opened.len();
+    let frames = one.frames.len();
+    let texts = one.texts.len();
+    one.send(button(387, 55)).await;
+    one.until(Duration::from_secs(10), "the equipment stats screen", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 667)
+    })
+    .await;
+    let order: Vec<(usize, i32)> = one.opened[opened..]
+        .iter()
+        .copied()
+        .filter(|(_, id)| [667, 670].contains(id))
+        .collect();
+    assert_eq!(
+        order.iter().map(|(_, id)| *id).collect::<Vec<_>>(),
+        [670, 667],
+        "667's onOpen opens 670 before 667 itself"
+    );
+    let main_667 = order[1].0;
+    let script_150 = scripts_from(&one, frames)
+        .into_iter()
+        .find(|(_, id)| *id == 150)
+        .expect("the inventory side's items (InterfaceContainer script 150)");
+    assert!(
+        script_150.0 < main_667,
+        "670's onOpen (script 150) comes before 667's interface packet"
+    );
+    assert!(
+        one.texts[texts..]
+            .iter()
+            .any(|(n, p, t)| *p == (667 << 16 | 34) && t == "Attack bonus" && *n < main_667),
+        "EquipmentContainer.update's texts on 667, before its interface packet"
+    );
+    assert!(
+        one.texts[texts..]
+            .iter()
+            .any(|(_, p, t)| *p == (667 << 16 | 36) && t.starts_with("Stab: ")),
+        "the bonus texts on 667"
+    );
+    // Close: 667's onClose closes the single tab 670, then 667 closes.
+    let frames = one.frames.len();
+    one.send(close_interface()).await;
+    one.until(
+        Duration::from_secs(10),
+        "667 and its single tab closed",
+        |c| {
+            let closes = closes_from(c, frames);
+            closes.iter().any(|(_, ch)| SINGLE_TAB_CHILD.contains(ch))
+                && closes.iter().any(|(_, ch)| MAIN_CHILD.contains(ch))
+        },
+    )
+    .await;
+    let closes = closes_from(&one, frames);
+    let tab = closes
+        .iter()
+        .position(|(_, ch)| SINGLE_TAB_CHILD.contains(ch))
+        .unwrap();
+    let main = closes
+        .iter()
+        .position(|(_, ch)| MAIN_CHILD.contains(ch))
+        .unwrap();
+    assert!(
+        tab < main,
+        "667's onClose closes the single tab before 667 itself"
+    );
+    eprintln!("ifaceone: equipment stats opened 670 then 667; Close closed 670, then 667");
+
+    // Items kept on death: script 118 from 102's onOpen, then 102.
+    let opened = one.opened.len();
+    let frames = one.frames.len();
+    one.send(button(387, 52)).await;
+    one.until(Duration::from_secs(10), "items kept on death", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 102)
+    })
+    .await;
+    let opened_102 = one.opened[opened..]
+        .iter()
+        .find(|(_, id)| *id == 102)
+        .unwrap()
+        .0;
+    let script_118 = scripts_from(&one, frames)
+        .into_iter()
+        .find(|(_, id)| *id == 118)
+        .expect("102's onOpen runs script 118");
+    assert!(
+        script_118.0 < opened_102,
+        "102's onOpen (script 118) comes before 102's interface packet"
+    );
+    one.send(close_interface()).await;
+    one.pump(Duration::from_millis(600)).await;
+    eprintln!("ifaceone: items kept on death ran script 118, then opened 102");
+
+    // The settings tab's graphics (742) and audio (743) settings: each
+    // opens as the main interface and Close closes it.
+    for (child, id) in [(16, 742), (18, 743)] {
+        let opened = one.opened.len();
+        one.send(button(261, child)).await;
+        one.until(Duration::from_secs(10), "a settings interface", |c| {
+            c.opened[opened..].iter().any(|(_, i)| *i == id)
+        })
+        .await;
+        let frames = one.frames.len();
+        one.send(close_interface()).await;
+        one.until(
+            Duration::from_secs(10),
+            "the settings interface closed",
+            |c| {
+                closes_from(c, frames)
+                    .iter()
+                    .any(|(_, ch)| MAIN_CHILD.contains(ch))
+            },
+        )
+        .await;
+    }
+    eprintln!("ifaceone: the settings tab opened and closed 742 and 743");
+
+    // The stats tab's Attack: the skill guide 499 and varp 965 = 1.
+    let opened = one.opened.len();
+    let frames = one.frames.len();
+    one.send(button(320, 125)).await;
+    one.until(Duration::from_secs(10), "the skill guide", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 499)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let varp = one.frames[frames..].iter().any(|f| {
+        matches!(
+            updates::ServerUpdate::decode(f),
+            Ok(Some(updates::ServerUpdate::Varp { id: 965, value: 1 }))
+        )
+    });
+    assert!(varp, "the skill guide's varp 965 = 1");
+    one.send(close_interface()).await;
+    one.pump(Duration::from_millis(600)).await;
+    eprintln!("ifaceone: the stats tab opened the skill guide 499 (varp 965 = 1)");
+
+    // The graphics options' display modes: DISPLAY_UPDATE (243) runs
+    // InterfaceManager.switchWindowMode. The test client logged in with
+    // window mode 2; mode 1 (the fixed pane 548) and back to 2 (746) each
+    // send the tabs again, then the chat options 751 and the chat frame
+    // 752, in that order. `ifaceone` has not completed the
+    // tutorial: the live world opens the default tabs for it (the options
+    // tab 261 among them), as its login does.
+    for mode in [1u8, 2] {
+        let opened = one.opened.len();
+        one.send(frame(243, &[&[mode], &be16(1024), &be16(768), &[0]]))
+            .await;
+        one.until(
+            Duration::from_secs(10),
+            "the window mode's interfaces",
+            |c| c.opened[opened..].iter().any(|(_, id)| *id == 752),
+        )
+        .await;
+        let ids: Vec<i32> = one.opened[opened..].iter().map(|(_, id)| *id).collect();
+        let at = |id: i32| ids.iter().position(|i| *i == id);
+        let options = at(261).unwrap_or_else(|| panic!("mode {mode}: the options tab, {ids:?}"));
+        let chat_options =
+            at(751).unwrap_or_else(|| panic!("mode {mode}: the chat options, {ids:?}"));
+        let chat = at(752).unwrap();
+        assert!(
+            options < chat_options && chat_options < chat,
+            "mode {mode}: tabs, then 751, then 752: {ids:?}"
+        );
+    }
+    // The same mode again changes nothing.
+    let opened = one.opened.len();
+    one.send(frame(243, &[&[2u8], &be16(1024), &be16(768), &[0]]))
+        .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert!(
+        one.opened[opened..].is_empty(),
+        "the window mode the client already has opens nothing"
+    );
+    eprintln!("ifaceone: display modes 1 and 2 reopened the tabs, 751 and 752");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The combat close path: `CombatPulse.setCombatFlags` closes the
+/// attacking player's interfaces (`entity.interfaceManager.close()`) and a
+/// victim player's (world/live/combat/host.rs) with the world's interface
+/// context, so the equipment screen's onClose runs there too. `ifacefight`
+/// (full hitpoints, next to the Lumbridge swamp's giant rats) attacks the
+/// nearest giant rat itself (no random aggressor), then opens the equipment
+/// stats (667 with its single tab 670); the next swing of the fight, its
+/// own or the rat's, closes 670 (149 to child 80) and then 667.
+async fn interfaces_combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const GIANT_RATS: [i32; 4] = [86, 87, 446, 950];
+    let players = saves.join("players");
+    let at = [3196, 3206, 0];
+    write_save_with(&players, "traceone", "ifacefight", at, &[], |save| {
+        let list = save
+            .as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]));
+        list.as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+    });
+    let (code, one) = Client::login(address, "ifacefight").await;
+    assert_eq!(code, 2, "ifacefight's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "ifacefight's lobby", |c| {
+        c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+    })
+    .await;
+    one.send(button(378, 140)).await;
+    one.until(
+        Duration::from_secs(10),
+        "ifacefight in the game world with giant rats in view",
+        |c| {
+            !c.updates.is_empty()
+                && c.npcs
+                    .actors
+                    .values()
+                    .any(|n| GIANT_RATS.contains(&n.type_id))
+        },
+    )
+    .await;
+    // Attack a giant rat, then open the equipment screen while the fight
+    // goes on; a rat that dies before a swing lands while 667 is open is
+    // replaced by the next nearest (at most three fights).
+    let started = Instant::now();
+    let mut fights = 0;
+    'fight: loop {
+        fights += 1;
+        assert!(
+            fights <= 3,
+            "ifacefight: three fights and no swing closed the equipment screen"
+        );
+        let rat = attack_nearest(&mut one, &GIANT_RATS, "giant rat").await;
+        let opened = one.opened.len();
+        // From before the button: a swing in the tick that opens 667 can
+        // close it in the same batch of frames.
+        let frames = one.frames.len();
+        one.send(button(387, 55)).await;
+        one.until(Duration::from_secs(10), "the equipment stats screen", |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 667)
+        })
+        .await;
+        let end = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < end {
+            one.pump(Duration::from_secs(1)).await;
+            one.send(Frame {
+                opcode: 93,
+                payload: vec![],
+            })
+            .await;
+            let closes = closes_from(&one, frames);
+            if closes.iter().any(|(_, ch)| MAIN_CHILD.contains(ch)) {
+                let tab = closes
+                    .iter()
+                    .position(|(_, ch)| SINGLE_TAB_CHILD.contains(ch));
+                let main = closes
+                    .iter()
+                    .position(|(_, ch)| MAIN_CHILD.contains(ch))
+                    .unwrap();
+                assert!(
+                    tab.is_some_and(|t| t < main),
+                    "the combat close runs 667's onClose (670 closed first): {closes:?}"
+                );
+                eprintln!(
+                    "ifacefight: the fight with giant rat {rat} closed the equipment screen after {:.1} s: 670, then 667",
+                    started.elapsed().as_secs_f64()
+                );
+                break 'fight;
+            }
+        }
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A two-way staircase: Lumbridge castle's north staircase on the middle
+/// floor (36777, options Climb, Climb-up, Climb-down). Its first option,
+/// "Climb", finds a staircase above and below, so ClimbActionHandler sends
+/// the options "Climb Up." / "Climb Down." (chatbox 228) and sets
+/// ClimbDialogue as the player's dialogue (world/live/global_ui.rs). The
+/// chosen option (Continue 132 on 228:2 or 228:3) locks the player, submits
+/// the one-tick pulse and ends the dialogue (`end()`: the chatbox back to
+/// 137); the pulse climbs: one character reaches the top floor, another the
+/// ground floor, each on its staircase's destination tile. Another Continue
+/// on 228 then does nothing (the dialogue is cleared). A third character
+/// clicks a settings button while the options are up: IfAction closes the
+/// dialogue first (PacketProcessor.processIfAction), the chatbox goes back
+/// to 137, the button still opens 742, and a late Continue on the options
+/// climbs nowhere. A fourth walks away while the options are up:
+/// processWalkPacket closes the options chatbox (228 is not walkable) and
+/// the dialogue, then walks.
+async fn climb_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3206, 3229, 1];
+    let offered = |c: &Client, from: usize| {
+        let at = |child: i32, text: &str| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, p, t)| *p == (228 << 16 | child) && t == text)
+        };
+        at(2, "Climb Up.") && at(3, "Climb Down.")
+    };
+    for (name, child, destination) in [
+        ("stairup", 2, CLIMBED_UP),
+        ("stairdown", 3, CLIMBED_DOWN),
+        ("stairleave", 0, at),
+        ("stairwalk", -1, WALKED_OFF),
+    ] {
+        write_save(&players, "traceone", name, at, &[]);
+        let (code, one) = Client::login(address, name).await;
+        assert_eq!(code, 2, "{name}'s login");
+        let mut one = one.unwrap();
+        one.until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+        assert_eq!(one.players.plane, 1, "{name} starts on the middle floor");
+        let from = one.texts.len();
+        let opened = one.opened.len();
+        one.send(scenery_option1(36777, STAIRS[0], STAIRS[1])).await;
+        one.until(Duration::from_secs(10), "the climb options", |c| {
+            offered(c, from)
+        })
+        .await;
+        assert!(
+            one.texts[from..]
+                .iter()
+                .any(|(_, p, t)| *p == (228 << 16 | 1) && t == "What would you like to do?"),
+            "the options' title"
+        );
+        assert!(
+            one.opened[opened..].iter().any(|(_, id)| *id == 228),
+            "the options chatbox 228"
+        );
+        let opened = one.opened.len();
+        let frames = one.frames.len();
+        if child == 0 {
+            // Interrupted: a settings button closes the dialogue first.
+            one.send(button(261, 16)).await;
+            one.until(
+                Duration::from_secs(10),
+                "the dialogue closed, 742 open",
+                |c| {
+                    chatbox_restored(c, frames).is_some()
+                        && c.opened[opened..].iter().any(|(_, id)| *id == 742)
+                },
+            )
+            .await;
+            let back = chatbox_restored(&one, frames).unwrap();
+            let settings = one.opened[opened..]
+                .iter()
+                .find(|(_, id)| *id == 742)
+                .unwrap()
+                .0;
+            assert!(
+                back < settings,
+                "IfAction closes the dialogue before the button runs"
+            );
+            one.send(close_interface()).await;
+        } else if child < 0 {
+            // Interrupted by a walk: processWalkPacket closes the options
+            // chatbox (not walkable) and the dialogue, then walks.
+            one.send(actions::worldspace_walk(
+                destination[0],
+                destination[1],
+                false,
+            ))
+            .await;
+            one.until(Duration::from_secs(10), "the walk off the stairs", |c| {
+                c.position() != at
+            })
+            .await;
+            one.pump(Duration::from_secs(3)).await;
+            let closes = closes_from(&one, frames);
+            eprintln!(
+                "stairwalk: at {:?}, closes {closes:?}, scripts {:?}",
+                one.position(),
+                scripts_from(&one, frames)
+            );
+            assert!(
+                chatbox_restored(&one, frames).is_some(),
+                "the walk closed the options and the dialogue: {closes:?}"
+            );
+            assert_eq!(one.position(), destination, "stairwalk walked off");
+        } else {
+            one.send(continue_option(228, child)).await;
+            one.until(Duration::from_secs(10), "the chosen floor", |c| {
+                c.players.plane == destination[2]
+            })
+            .await;
+            assert!(
+                chatbox_restored(&one, frames).is_some(),
+                "end(): the options closed and the chatbox back to 137"
+            );
+            // The rebuild after the climb (the client's base follows).
+            one.pump(Duration::from_secs(1)).await;
+            let [x, y, _] = one.position();
+            assert_eq!(
+                [x, y, one.players.plane],
+                destination,
+                "{name}: the staircase's destination tile"
+            );
+        }
+        // The dialogue is cleared: another Continue on the options climbs
+        // nowhere.
+        let plane = one.players.plane;
+        let [x, y, _] = one.position();
+        let late = one.frames.len();
+        let texts = one.texts.len();
+        one.send(continue_option(228, 2)).await;
+        one.pump(Duration::from_secs(2)).await;
+        let [x2, y2, _] = one.position();
+        eprintln!(
+            "{name}: after the late Continue: closes {:?}, scripts {:?}",
+            closes_from(&one, late),
+            scripts_from(&one, late)
+        );
+        // A ClimbDialogue left behind would run `end()` again (its close and
+        // script 101) and could offer the options again.
+        assert!(
+            chatbox_restored(&one, late).is_none(),
+            "{name}: no dialogue left to end"
+        );
+        assert!(
+            !offered(&one, texts),
+            "{name}: the options are not offered again"
+        );
+        assert_eq!(
+            [x2, y2, one.players.plane],
+            [x, y, plane],
+            "{name}: a Continue after the dialogue ended does nothing"
+        );
+        eprintln!(
+            "{name}: Climb on the staircase 36777 offered Climb Up./Climb Down.; {} at {:?} on plane {}",
+            match child {
+                0 => "a settings button closed the dialogue; stayed".to_owned(),
+                -1 => "a walk closed the dialogue and walked off".to_owned(),
+                c => format!("option {c} climbed"),
+            },
+            [x2, y2],
+            one.players.plane
+        );
+        one.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+/// DialoguePlugin.close's `closeChatbox()` then `openChatbox(137)`: the
+/// options chatbox closed (149 to the chatbox pane's child 12) and script
+/// 101 (137 is opened without a packet when the closed chatbox was a
+/// dialogue); the frame number of the script.
+fn chatbox_restored(c: &Client, from: usize) -> Option<usize> {
+    let closed = closes_from(c, from)
+        .into_iter()
+        .find(|(_, ch)| *ch == 12)?
+        .0;
+    scripts_from(c, closed)
+        .into_iter()
+        .find(|(_, id)| *id == 101)
+        .map(|(n, _)| n)
+}
+/// The staircase 36777 on Lumbridge castle's middle floor.
+const STAIRS: [i32; 2] = [3204, 3229];
+/// Where `stairwalk` walks while the options are up (three tiles south).
+const WALKED_OFF: [i32; 3] = [3206, 3226, 1];
+/// Where its Climb Up. and Climb Down. choices land.
+const CLIMBED_UP: [i32; 3] = [3206, 3229, 2];
+const CLIMBED_DOWN: [i32; 3] = [3206, 3229, 0];
 
 /// Item on an NPC and on scenery (`processUseWith`): no listener, plugin or
 /// UseWithHandler takes a bronze dagger on Lumbridge's shop keeper or on the
@@ -9558,6 +10126,157 @@ async fn bank_refusals_scenario(address: std::net::SocketAddr, saves: &std::path
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// A ported content dialogue (world/content, docs/donie-dialogue.md):
+/// `donieone` stands near Donie (2238, who wanders around 3219,3247 in
+/// Lumbridge). Talk-to goes through NPCTalkListener to
+/// `DialogueInterpreter.open(2238, npc)`, which finds the DonieDialogue
+/// prototype `Live::install_ported` registered at boot; its handle opens
+/// the DialogueLabeller conversation: the greeting (241), Continue, the
+/// three options (230), "How are you today?" spoken by the player (64),
+/// Continue, Donie's two-line answer (242) naming the world (the
+/// configuration's SERVER_NAME through `GameWorld.settings?.name`), the rest
+/// of the section to its last line, and the Continue after it that closes
+/// the chatbox (CloseInterface) with nothing more said.
+async fn donie_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(&players, "traceone", "donieone", [3221, 3247, 0], &[]);
+    let (code, one) = Client::login(address, "donieone").await;
+    assert_eq!(code, 2, "donieone's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "donieone's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let donie = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 2238)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until(Duration::from_secs(15), "Donie in view", |c| {
+        donie(c).is_some()
+    })
+    .await;
+    let index = donie(&one).unwrap();
+    let said = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    let at = |c: &Client, from: usize, what: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t.contains(what))
+            .map(|(_, p, _)| *p)
+            .unwrap()
+    };
+
+    // Talk-to: the greeting, a one-line NPC dialogue.
+    let from = one.texts.len();
+    one.send(npc_option1(index)).await;
+    one.until(Duration::from_secs(20), "Donie's greeting", |c| {
+        said(c, from, "Hello there, can I help you?")
+    })
+    .await;
+    assert_eq!(
+        at(&one, from, "Hello there") >> 16,
+        241,
+        "the greeting is chatbox 241"
+    );
+    // Continue: the three options.
+    let from = one.texts.len();
+    one.send(continue_option(241, 5)).await;
+    one.until(Duration::from_secs(10), "Donie's options", |c| {
+        said(c, from, "How are you today?")
+    })
+    .await;
+    for option in ["Where am I?", "Your shoe lace is untied."] {
+        assert!(said(&one, from, option), "the option {option:?}");
+    }
+    let how = at(&one, from, "How are you today?");
+    assert_eq!(how >> 16, 230, "three options are chatbox 230");
+    // The chosen option: the player speaks it.
+    let from = one.texts.len();
+    one.send(continue_option(how >> 16, how & 0xffff)).await;
+    one.until(Duration::from_secs(10), "the player's question", |c| {
+        said(c, from, "How are you today?")
+    })
+    .await;
+    assert_eq!(
+        at(&one, from, "How are you today?") >> 16,
+        64,
+        "the player's line is chatbox 64"
+    );
+    // Continue: Donie's two-line answer, the world's name on its second line.
+    let from = one.texts.len();
+    one.send(continue_option(64, 5)).await;
+    one.until(Duration::from_secs(10), "Donie's answer", |c| {
+        said(c, from, "this fine day.")
+    })
+    .await;
+    assert!(said(
+        &one,
+        from,
+        "Aye, not too bad thank you. Lovely weather in"
+    ));
+    let line = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t.contains("this fine day."))
+        .map(|(_, p, t)| (*p, t.clone()))
+        .unwrap();
+    assert_eq!(line.0 >> 16, 242, "a two-line NPC dialogue is chatbox 242");
+    eprintln!("donieone: Donie said {:?}", line.1);
+    // GameWorld.settings?.name is the configuration's SERVER_NAME (world.name).
+    // The template's name is "2009Scape", Donie's own default too: the corpus
+    // (serverName "Gielinor") is what tells the two apart.
+    let (_, data) = inputs().unwrap();
+    let configuration =
+        rs09_server::config::Configuration::load(&data.join("worldprops/default.conf")).unwrap();
+    let server_name = configuration.constants()["SERVER_NAME"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(line.1, format!("{server_name} this fine day."));
+    // The rest of the section, one Continue each, to its end.
+    for (said_now, chatbox) in [
+        ("Weather?", 64),
+        ("Yes weather, you know.", 241),
+        ("moisture, wind velocity, and barometric pressure.", 243),
+        ("...", 64),
+        ("Not just a pretty face eh? Ha ha ha.", 241),
+    ] {
+        let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+        let from = one.texts.len();
+        one.send(continue_option(last >> 16, 5)).await;
+        one.until(Duration::from_secs(10), said_now, |c| {
+            c.texts[from..].iter().any(|(_, _, t)| t == said_now)
+        })
+        .await;
+        assert_eq!(
+            at(&one, from, said_now) >> 16,
+            chatbox,
+            "{said_now:?}'s chatbox"
+        );
+    }
+    // The last Continue ends the conversation: the labeller hits no further
+    // stage and the interpreter closes the chatbox; nothing more is said.
+    let (frames, texts) = (one.frames.len(), one.texts.len());
+    one.send(continue_option(241, 5)).await;
+    one.pump(Duration::from_secs(2)).await;
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "the end closes the chatbox (CloseInterface, 149): frames {after:?}"
+    );
+    assert_eq!(one.texts.len(), texts, "nothing is said after the end");
+    one.send(close_interface()).await;
+    one.pump(Duration::from_secs(1)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// A saved character made from another's save: its location and inventory
 /// replaced (the native parser loads it at login like any returning one).
 fn write_save(
@@ -11292,4 +12011,399 @@ fn live_world_bank_booth_refuses_a_pin_holder_outside_development_mode() {
     });
     running.stop();
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Doors (DoorManagingPlugin over the live scene, super::doors): `doorone`,
+/// saved in Lumbridge castle's kitchen south of its north door (12348 at
+/// 3207,3217, a wall on the tile's north side), uses Open (254). The walk
+/// to `DoorActionHandler.getDestination`'s tile, the delayed arrival,
+/// `DoorActionHandler.handle`: sound 62, the door replaced by its open form
+/// (10327 at 3207,3218, the 500-tick restoration submitted) and the
+/// collision changed, so `doorone` walks through to the tile north of the
+/// door. `doortwo`, standing north of the kitchen, sees the change in its
+/// chunk updates (195 then 179). `doorone` then uses Close on the open door:
+/// the constructed door's replaced original comes back (sound 60), and
+/// `doortwo` sees 12348 at 3207,3217 again.
+async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const DOOR: i32 = 12348;
+    const OPEN: i32 = 10327;
+    let at = [3207, 3217, 0];
+    let opened_at = [3207, 3218, 0];
+    let players = saves.join("players");
+    write_save(&players, "traceone", "doorone", [3207, 3216, 0], &[]);
+    write_save(&players, "traceone", "doortwo", [3210, 3221, 0], &[]);
+    let mut one = enter(address, "doorone").await;
+    let mut two = enter(address, "doortwo").await;
+    assert_eq!(one.position(), [3207, 3216, 0], "doorone's saved location");
+    let (one_from, two_from) = (one.loc_changes.len(), two.loc_changes.len());
+    let frames_from = one.frames.len();
+    one.send(scenery_option1(DOOR, at[0], at[1])).await;
+    let saw_open = |c: &Client, from: usize| {
+        c.loc_changes[from..]
+            .iter()
+            .any(|(_, tile, id)| *tile == opened_at && *id == Some(OPEN))
+    };
+    one.until(Duration::from_secs(10), "the open door", |c| {
+        saw_open(c, one_from)
+    })
+    .await;
+    two.until(Duration::from_secs(5), "doortwo sees the open door", |c| {
+        saw_open(c, two_from)
+    })
+    .await;
+    assert!(
+        two.loc_changes[two_from..]
+            .iter()
+            .any(|(_, tile, id)| *tile == at && id.is_none()),
+        "doortwo sees the closed door removed: {:?}",
+        &two.loc_changes[two_from..]
+    );
+    let sounds: Vec<i32> = one.frames[frames_from..]
+        .iter()
+        .filter_map(|f| match updates::ServerUpdate::decode(f) {
+            Ok(Some(updates::ServerUpdate::SynthSound { id, .. })) => Some(id),
+            _ => None,
+        })
+        .collect();
+    assert!(sounds.contains(&62), "the door's open sound 62: {sounds:?}");
+    eprintln!(
+        "doorone opened door {DOOR} at {at:?} from {:?}: {OPEN} at {opened_at:?}; doortwo saw {:?}",
+        one.position(),
+        &two.loc_changes[two_from..]
+    );
+    // Through the doorway: north of the door, where the closed door's wall
+    // stood between the tiles.
+    let through = [3207, 3219, 0];
+    assert_eq!(one.position(), at, "doorone on the door's tile");
+    one.send(actions::worldspace_walk(through[0], through[1], false))
+        .await;
+    let steps = track_walk(&mut one, Duration::from_secs(10), through).await;
+    assert_eq!(
+        steps,
+        [at, opened_at, through],
+        "doorone's steps go straight through the doorway"
+    );
+    eprintln!("doorone walked through the doorway: {steps:?}");
+
+    // Close: the constructed open door's replaced original comes back.
+    let (one_from, two_from) = (one.loc_changes.len(), two.loc_changes.len());
+    let frames_from = one.frames.len();
+    one.send(scenery_option1(OPEN, opened_at[0], opened_at[1]))
+        .await;
+    let saw_closed = |c: &Client, from: usize| {
+        c.loc_changes[from..]
+            .iter()
+            .any(|(_, tile, id)| *tile == at && *id == Some(DOOR))
+    };
+    one.until(Duration::from_secs(10), "the closed door", |c| {
+        saw_closed(c, one_from)
+    })
+    .await;
+    two.until(
+        Duration::from_secs(5),
+        "doortwo sees the door closed",
+        |c| saw_closed(c, two_from),
+    )
+    .await;
+    let sounds: Vec<i32> = one.frames[frames_from..]
+        .iter()
+        .filter_map(|f| match updates::ServerUpdate::decode(f) {
+            Ok(Some(updates::ServerUpdate::SynthSound { id, .. })) => Some(id),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        sounds.contains(&60),
+        "the door's close sound 60: {sounds:?}"
+    );
+    eprintln!(
+        "doorone closed the door: doortwo saw {:?}",
+        &two.loc_changes[two_from..]
+    );
+    // The wall is back: a walk to the kitchen tile south of the door never
+    // steps through the door's tiles (it goes round, or stops).
+    let kitchen = [3207, 3216, 0];
+    one.send(actions::worldspace_walk(kitchen[0], kitchen[1], false))
+        .await;
+    let steps = track_walk(&mut one, Duration::from_secs(8), kitchen).await;
+    assert!(
+        !steps.windows(2).any(|w| w[0] == opened_at && w[1] == at),
+        "the walk back went through the closed door: {steps:?}"
+    );
+    assert!(
+        steps.len() > 4 || steps.last() != Some(&kitchen),
+        "the walk back did not go round the closed door: {steps:?}"
+    );
+    eprintln!("doorone's walk back after the close: {steps:?}");
+    one.writer.close(1000, "logout").await.unwrap();
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The castle's entrance: the large double door (12349 at 3213,3221 and
+    // 12350 at 3213,3222, walls on the tiles' west sides). `bigone` opens it
+    // from the courtyard: both leaves are replaced by their open form 11382
+    // one tile west (`DoorActionHandler.open` with the second door), the
+    // player walks into the castle, then closes it: both leaves come back.
+    write_save(&players, "traceone", "bigone", [3215, 3221, 0], &[]);
+    write_save(&players, "traceone", "bigtwo", [3217, 3225, 0], &[]);
+    let mut one = enter(address, "bigone").await;
+    let mut two = enter(address, "bigtwo").await;
+    let leaves = [([3213, 3221, 0], 12349), ([3213, 3222, 0], 12350)];
+    let open_leaves = [[3212, 3221, 0], [3212, 3222, 0]];
+    let (one_from, two_from) = (one.loc_changes.len(), two.loc_changes.len());
+    one.send(scenery_option1(12349, 3213, 3221)).await;
+    let opened = |c: &Client, from: usize| {
+        open_leaves.iter().all(|tile| {
+            c.loc_changes[from..]
+                .iter()
+                .any(|(_, t, id)| t == tile && *id == Some(11382))
+        }) && leaves.iter().all(|(tile, _)| {
+            c.loc_changes[from..]
+                .iter()
+                .any(|(_, t, id)| t == tile && id.is_none())
+        })
+    };
+    one.until(Duration::from_secs(10), "the open double door", |c| {
+        opened(c, one_from)
+    })
+    .await;
+    two.until(
+        Duration::from_secs(5),
+        "bigtwo sees the double door open",
+        |c| opened(c, two_from),
+    )
+    .await;
+    let inside = [3211, 3221, 0];
+    one.send(actions::worldspace_walk(inside[0], inside[1], false))
+        .await;
+    one.until(Duration::from_secs(10), "bigone inside the castle", |c| {
+        c.position() == inside
+    })
+    .await;
+    eprintln!(
+        "bigone opened the castle's double door and walked in to {inside:?}; bigtwo saw {:?}",
+        &two.loc_changes[two_from..]
+    );
+    let (one_from, two_from) = (one.loc_changes.len(), two.loc_changes.len());
+    one.send(scenery_option1(11382, 3212, 3221)).await;
+    let closed = |c: &Client, from: usize| {
+        leaves.iter().all(|(tile, id)| {
+            c.loc_changes[from..]
+                .iter()
+                .any(|(_, t, i)| t == tile && *i == Some(*id))
+        })
+    };
+    one.until(Duration::from_secs(10), "the double door closed", |c| {
+        closed(c, one_from)
+    })
+    .await;
+    two.until(Duration::from_secs(5), "bigtwo sees it closed", |c| {
+        closed(c, two_from)
+    })
+    .await;
+    eprintln!(
+        "bigone closed the double door: bigtwo saw {:?}",
+        &two.loc_changes[two_from..]
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A door the map holds open (36848 at 3233,3203, whose option is
+    // Close): DoorActionHandler.handle's close branch with the door
+    // configuration's row for 36848 (DoorConfigLoader's reverse entry): the
+    // open sound, then the closed form 36847 one tile east, permanently.
+    write_save(&players, "traceone", "shutone", [3233, 3203, 0], &[]);
+    let mut one = enter(address, "shutone").await;
+    let (from, frames_from) = (one.loc_changes.len(), one.frames.len());
+    one.send(scenery_option1(36848, 3233, 3203)).await;
+    one.until(Duration::from_secs(10), "the map's open door closed", |c| {
+        c.loc_changes[from..]
+            .iter()
+            .any(|(_, t, id)| *t == [3234, 3203, 0] && *id == Some(36847))
+            && c.loc_changes[from..]
+                .iter()
+                .any(|(_, t, id)| *t == [3233, 3203, 0] && id.is_none())
+    })
+    .await;
+    let sounds: Vec<i32> = one.frames[frames_from..]
+        .iter()
+        .filter_map(|f| match updates::ServerUpdate::decode(f) {
+            Ok(Some(updates::ServerUpdate::SynthSound { id, .. })) => Some(id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sounds, [62], "the close branch's sound");
+    eprintln!(
+        "shutone closed the map's open door 36848: {:?}",
+        &one.loc_changes[from..]
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Content that claims a door before DoorManagingPlugin is not ported
+    // (`world::door_claims`, from the booted original). The Al Kharid toll
+    // gate's Open is TollGateOptionPlugin's handler on the gate's
+    // definition: InteractPlugin walks `tollone` (three tiles west) to the
+    // gate as the original does for that handler, then the handler step is
+    // refused by name: the gate does not change and no message comes ("the
+    // door handler would open it; a handler answering false would say
+    // "Nothing interesting happens.").
+    let start = [3265, 3227, 0];
+    write_save(&players, "traceone", "tollone", start, &[]);
+    let mut one = enter(address, "tollone").await;
+    let (from, messages_from) = (one.loc_changes.len(), one.messages.len());
+    one.send(scenery_option1(35549, 3268, 3227)).await;
+    one.pump(Duration::from_secs(5)).await;
+    assert!(
+        one.loc_changes[from..].is_empty(),
+        "the toll gate did not open: {:?}",
+        &one.loc_changes[from..]
+    );
+    assert!(
+        one.messages[messages_from..].is_empty(),
+        "no message for a refused click: {:?}",
+        &one.messages[messages_from..]
+    );
+    eprintln!(
+        "tollone: the toll gate's Open is refused (TollGateOptionPlugin not ported); tollone at {:?}",
+        one.position()
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A PluginInteractionManager OBJECT plugin is asked before the option
+    // handler and its walk: the Fishing Contest gate (47 at 2642,3442,
+    // GateInteraction) is refused at that step, so `gateone`, three tiles
+    // east, does not move and the gate does not change.
+    let start = [2645, 3442, 0];
+    write_save(&players, "traceone", "gateone", start, &[]);
+    let mut one = enter(address, "gateone").await;
+    let (from, messages_from) = (one.loc_changes.len(), one.messages.len());
+    one.send(scenery_option1(47, 2642, 3442)).await;
+    one.pump(Duration::from_secs(5)).await;
+    assert!(
+        one.loc_changes[from..].is_empty(),
+        "the Fishing Contest gate did not open: {:?}",
+        &one.loc_changes[from..]
+    );
+    assert_eq!(one.position(), start, "gateone did not walk to the gate");
+    assert!(
+        one.messages[messages_from..].is_empty(),
+        "no message for a refused click: {:?}",
+        &one.messages[messages_from..]
+    );
+    eprintln!(
+        "gateone: the Fishing Contest gate is refused before any walk (GateInteraction not ported)"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A door's restoration: `restoreone` opens the castle's north-east door
+/// (36846 at 3230,3235, a wall on the tile's north side; away from the
+/// other scenarios' players, whom it would otherwise stand beside for five
+/// minutes) and waits: the open form is a temporary replacement whose restoration pulse
+/// (`SceneryBuilder.replace(..., 500)`) runs on GameWorld.Pulser (the
+/// driver's runner). About 500 ticks later the
+/// closed door is back in the client's chunk updates. It runs beside the
+/// other scenarios and sends PING (93) while it waits.
+async fn door_restore_scenario(address: std::net::SocketAddr, saves: PathBuf) {
+    let players = saves.join("players");
+    write_save(&players, "traceone", "restoreone", [3230, 3234, 0], &[]);
+    let mut one = enter(address, "restoreone").await;
+    let from = one.loc_changes.len();
+    one.send(scenery_option1(36846, 3230, 3235)).await;
+    one.until(Duration::from_secs(10), "the north-east door opened", |c| {
+        c.loc_changes[from..]
+            .iter()
+            .any(|(_, t, id)| *t == [3230, 3235, 0] && id.is_none())
+    })
+    .await;
+    let opened = Instant::now();
+    // The open form one tile north (rotation 1's point), as 36848.
+    let open_at = [3230, 3236, 0];
+    assert!(
+        one.loc_changes
+            .iter()
+            .any(|(_, t, id)| *t == open_at && *id == Some(36848)),
+        "the open form at {open_at:?}: {:?}",
+        &one.loc_changes[from..]
+    );
+    let from = one.loc_changes.len();
+    let restored = |c: &Client, from: usize| {
+        c.loc_changes[from..]
+            .iter()
+            .any(|(_, t, id)| *t == [3230, 3235, 0] && *id == Some(36846))
+            && c.loc_changes[from..]
+                .iter()
+                .any(|(_, t, id)| *t == open_at && id.is_none())
+    };
+    // A second viewer arrives while the door is open: the chunk's
+    // synchronisation shows it the open door, then the restoration.
+    one.until_pinging(Duration::from_secs(270), "the door still open", |_| {
+        opened.elapsed() >= Duration::from_secs(260)
+    })
+    .await;
+    assert!(!restored(&one, from), "restored before 260 s");
+    write_save(&players, "traceone", "restoretwo", [3231, 3236, 0], &[]);
+    let mut two = enter(address, "restoretwo").await;
+    assert!(
+        two.loc_changes
+            .iter()
+            .any(|(_, t, id)| *t == open_at && *id == Some(36848)),
+        "restoretwo sees the open door on arrival: {:?}",
+        two.loc_changes
+    );
+    let two_from = two.loc_changes.len();
+    // Both clients read and PING (93) while they wait.
+    let end = Instant::now() + Duration::from_secs(80);
+    let mut ping = Instant::now();
+    while !restored(&one, from) {
+        assert!(
+            Instant::now() < end && !one.closed && !two.closed,
+            "restoreone: timed out waiting for the north-east door restored"
+        );
+        if ping.elapsed() > Duration::from_secs(5) {
+            one.send(frame(93, &[])).await;
+            two.send(frame(93, &[])).await;
+            ping = Instant::now();
+        }
+        one.pump(Duration::from_millis(100)).await;
+        two.pump(Duration::from_millis(100)).await;
+    }
+    let after = opened.elapsed().as_secs_f64();
+    // 500 ticks of 600 ms, from the tick the door opened.
+    assert!(
+        (285.0..=330.0).contains(&after),
+        "the restoration after {after:.1} s, not about 500 ticks"
+    );
+    two.until(
+        Duration::from_secs(5),
+        "restoretwo sees the restoration",
+        |c| restored(c, two_from),
+    )
+    .await;
+    eprintln!(
+        "restoreone: the door 36846 came back after {after:.1} s, seen by both: {:?}",
+        &one.loc_changes[from..]
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Reads until the client stands on `target` (or `limit` passes) and
+/// returns each distinct tile it stood on, starting with the current one.
+async fn track_walk(c: &mut Client, limit: Duration, target: [i32; 3]) -> Vec<[i32; 3]> {
+    let end = Instant::now() + limit;
+    let mut steps = vec![c.position()];
+    while Instant::now() < end && c.position() != target {
+        c.pump(Duration::from_millis(100)).await;
+        let here = c.position();
+        if steps.last() != Some(&here) {
+            steps.push(here);
+        }
+    }
+    steps
 }

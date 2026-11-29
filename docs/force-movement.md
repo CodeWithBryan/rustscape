@@ -86,7 +86,7 @@ stack trace. `is_player` is a plain type test.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test force_movement
+cargo test -p rs09-server --test all suite::force_movement::
 cargo xtask force-movement-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 

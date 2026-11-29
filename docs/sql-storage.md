@@ -49,7 +49,7 @@ is a separate, unfinished feature. Driver 26 is pinned for Rust 1.86 compatibili
 ## Verification
 
 ```powershell
-cargo test -p xtask --test sql
+cargo test -p xtask --test all suite::sql::
 cargo xtask sql-oracle --check --java-home PATH_TO_JDK_11
 ```
 

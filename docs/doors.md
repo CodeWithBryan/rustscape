@@ -62,7 +62,7 @@ attributes, definition decoding, child configuration or destruction/restore puls
 ## Verification and remaining world integration
 
 ```powershell
-cargo test -p rs09-server --test doors
+cargo test -p rs09-server --test all suite::doors::
 cargo xtask doors-oracle --check --python <python> --java-home <jdk11>
 ```
 

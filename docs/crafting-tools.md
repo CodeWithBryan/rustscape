@@ -39,8 +39,8 @@ original makes outside these classes is a required method with no default.
   unmodified `SkillPulse`, `Pulse`, `NodeUsageEvent`, `IntType`, `Plugin`
   and `Initializable`, compiled with Kotlin 1.8.20/JDK 11
   (`oracle/crafting-tools/generate.py`, `cargo xtask
-  crafting-tools-oracle`), and `cargo test -p rs09-server --test
-  crafting_tools` replays every case over this module and compares each
+  crafting-tools-oracle`), and `cargo test -p rs09-server --test all
+  suite::crafting_tools::` replays every case over this module and compares each
   result and each recorded call in order. One operation compares the
   tables row by row and another the `addHandler` calls and the `onUseWith`
   registration with its lambda class.

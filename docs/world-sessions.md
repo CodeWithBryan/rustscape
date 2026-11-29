@@ -47,7 +47,8 @@ The decoder does not run authoritative player simulation or infer completed
 animation/chat/audio effects from field parsing.
 
 ```powershell
-cargo test -p rs09-server --test player_render --test rebuild --test appearance --test world_session
+cargo test -p rs09-server --test all -- suite::player_render:: suite::rebuild:: suite::appearance::
+cargo test -p rs09-server --test world_session
 cargo xtask player-render-oracle --check --python <python> --java-home <jdk11>
 cargo xtask appearance-oracle --check --python <python> --java-home <jdk11>
 ```

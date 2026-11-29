@@ -24,7 +24,7 @@ than directly reading public Java fields. Initial adapter results and failures
 are preserved in runs/map-chunk-render-first-adapter.zip.
 
 ```powershell
-cargo test -p rs09-server --test map_chunk_render
+cargo test -p rs09-server --test all suite::map_chunk_render::
 cargo xtask map-chunk-render-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

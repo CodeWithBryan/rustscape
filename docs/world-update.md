@@ -59,7 +59,7 @@ stale ingress and release of world owners. The test scene archive is unused by
 those lifecycle cases; separate live probes use real pinned collision assets.
 
 ```powershell
-cargo test -p rs09-server --test world_update
+cargo test -p rs09-server --test all suite::world_update::
 cargo test -p rs09-server --example movement_session
 cargo xtask world-update-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```

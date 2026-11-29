@@ -95,7 +95,7 @@ INSTANCE, a new ModeratorZone, DarkZone, KaramjaZone and BankZone.
 
 ```powershell
 cargo xtask wilderness-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
-cargo test -p rs09-server --test wilderness
+cargo test -p rs09-server --test all suite::wilderness::
 ```
 
 The oracle compiles the unchanged WildernessZone, DarkZone, LightSource,
@@ -128,7 +128,7 @@ failures, 225 NullPointerException, 2 ClassCast, 2 ConcurrentModification,
 | light | 10 | the LightSource table and getRawIds, forId/forProductId over every raw and lit id, getActiveLightSource and hasActiveLightSource over inventory and equipment holdings, a failing equipment snapshot |
 | startup | 3 | ZoneBuilder.startup with the six real zones; DarkZone.configure; entry at each dark area's corners |
 
-`cargo test -p rs09-server --test wilderness` replays every case through the
+`cargo test -p rs09-server --test all suite::wilderness::` replays every case through the
 native libraries and compares results, the ordered call record, every
 monitor's zone list, every player's overlay and stored pulse (with its running
 flag), every region's zone list, the pulse queue, the queued script and task

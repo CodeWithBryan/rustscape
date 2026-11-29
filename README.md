@@ -162,6 +162,11 @@ downloads:
     cargo fmt --check
     cargo clippy --workspace --all-targets -- -D warnings
 
+`cargo nextest run --workspace` (what CI runs) runs the same tests faster.
+The integration tests of rs09-server, rs09-client and xtask are one binary
+per crate; one suite runs with `cargo test -p rs09-server --test all
+suite::<suite>::` (AGENTS.md has the details).
+
 To recreate expected outputs from the original, unmodified JVM classes:
 
     cargo xtask bootstrap

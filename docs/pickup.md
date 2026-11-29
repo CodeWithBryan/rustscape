@@ -49,7 +49,7 @@ numeric2582 adapter. This is not verification of the missing external library.
 Locking/verifying that dependency remains necessary for full constants parity.
 
 ```powershell
-cargo test -p rs09-server --test pickup --test inventory --test ground_manager --test ground_spawn
+cargo test -p rs09-server --test all -- suite::pickup:: suite::inventory:: suite::ground_manager:: suite::ground_spawn::
 cargo xtask pickup-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

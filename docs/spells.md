@@ -190,7 +190,7 @@ combat spells.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test spells
+cargo test -p rs09-server --test all suite::spells::
 cargo xtask spells-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 

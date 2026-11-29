@@ -110,7 +110,7 @@ static placeholder to isolate world state. The adapter does not replace the
 original container algorithms with a model of their expected result.
 
 ```powershell
-cargo test -p rs09-server --test inventory
+cargo test -p rs09-server --test all suite::inventory::
 cargo xtask inventory-oracle --check --java-home PATH_TO_JDK_11
 ```
 

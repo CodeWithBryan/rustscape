@@ -24,8 +24,8 @@ docs/thieving-doors.md.
 - `fixtures/thieving-stalls/oracle.jsonl` (1,842 cases, about 12,200
   operations) is recorded from the unmodified Java sources compiled with
   Kotlin 1.8.20/JDK 11 (`oracle/thieving-stalls/generate.py`, `cargo xtask
-  thieving-stalls-oracle`), and `cargo test -p rs09-server --test
-  thieving_stalls` replays every case over this module and compares each
+  thieving-stalls-oracle`), and `cargo test -p rs09-server --test all
+  suite::thieving_stalls::` replays every case over this module and compares each
   result and each recorded call in order. One operation compares every
   constant's fields; others ask `forObject` for every listed id and its
   neighbours and `getEmpty` of every constant for every listed id.

@@ -111,7 +111,7 @@ values; and injected failures in messages, writes, the cipher, attributes,
 logs, the pulse queue, varps, account storage and the mask registry.
 
 ```powershell
-cargo test -p rs09-server --test social
+cargo test -p rs09-server --test all suite::social::
 cargo xtask social-oracle --check --java-home PATH_TO_JDK_11
 ```
 

@@ -213,7 +213,7 @@ player's display name as the repository key, the class name of
 ran only a few of the 152 sets).
 
 ```powershell
-cargo test -p rs09-server --test bots
+cargo test -p rs09-server --test all suite::bots::
 cargo xtask bots-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

@@ -49,7 +49,7 @@ rejected to bound malformed work; original huge loops are not oracle inputs.
 ## Verification
 
 ```powershell
-cargo test -p rs09-server --test scenery --test clipping --test chunk --test landscape
+cargo test -p rs09-server --test all -- suite::scenery:: suite::clipping:: suite::chunk:: suite::landscape::
 cargo xtask scenery-oracle --check --python <python> --java-home <jdk11>
 cargo xtask clipping-oracle --check --python <python> --java-home <jdk11>
 cargo xtask chunk-oracle --check --python <python> --java-home <jdk11>
@@ -100,7 +100,7 @@ Floor clipping normalizes unknown tiles without erasing existing wall/object
 bits. Region/cache delivery and ownership remain separate native integration.
 
 ```powershell
-cargo test -p rs09-server --test mapscape
+cargo test -p rs09-server --test all suite::mapscape::
 cargo xtask mapscape-oracle --check --python <python> --java-home <jdk11>
 ```
 

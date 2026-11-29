@@ -24,7 +24,7 @@ bots that smelt.
 **There is no JVM differential corpus for this module.** It was ported by
 reading the pinned sources.
 
-- `cargo test -p rs09-server --test smelting`: a recording host written
+- `cargo test -p rs09-server --test all suite::smelting::`: a recording host written
   from the same sources checks the calls of each branch in order (the
   chatbox, the Edgeville furnace's diary refusal, the destination, the bar
   buttons and Smelt-X, five ticks a bar, the ores running out, the level,
