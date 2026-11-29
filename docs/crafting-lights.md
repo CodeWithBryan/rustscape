@@ -113,13 +113,15 @@ definitions' "extinguish" option handler. The binding has no JVM corpus.
 - The warning goes to the server log. The lock is the action lock. The
   snelm pulse runs on the player's pulse manager; `start()` runs inside
   the manager's `run` and `SkillPulse.stop()` (the animation reset) when
-  the pulse finishes and when the manager stops it. A pulse does not watch
-  its shell.
+  the pulse finishes and when the manager stops it. The pulse keeps the
+  event's shell item and reads its slot when it runs, so a slot switch in
+  between moves the snelm with it. A pulse does not otherwise watch its
+  shell.
 
 The live world's `gather` scenario covers it with one character.
 `lightman`, at Crafting 20 and Firemaking 4 in Lumbridge, puts a candle
 in an empty candle lantern, lights it with the tinderbox, puts it out with
 its Extinguish option and chisels a blamish myre shell into a myre snelm
-(32 experience shown). No live check covers the oil and bullseye
+(32 experience shown), switching the shell with bones right after the chisel so the pulse replaces the slot the shell moved to. No live check covers the oil and bullseye
 lanterns, the level refusals, the damp platform, the Temple of Ikov or a
 pulse another action interrupts.

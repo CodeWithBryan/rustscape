@@ -7575,8 +7575,8 @@ async fn lights_part(address: std::net::SocketAddr, players: &std::path::Path) {
                 .map(|(slot, _)| *slot)
         })
     };
-    // A tinderbox, an empty candle lantern, a candle, a chisel and a blamish
-    // myre shell, at Crafting 20 and Firemaking 4.
+    // A tinderbox, an empty candle lantern, a candle, a chisel, a blamish
+    // myre shell and bones, at Crafting 20 and Firemaking 4.
     let start = [3222, 3218, 0];
     let inventory = [
         (0, 590, 1),
@@ -7584,6 +7584,7 @@ async fn lights_part(address: std::net::SocketAddr, players: &std::path::Path) {
         (2, 36, 1),
         (3, 1755, 1),
         (4, 3345, 1),
+        (5, 526, 1),
     ];
     write_save_with(players, "traceone", "lightman", start, &inventory, |save| {
         for (skill, level) in [(11, "4"), (12, "20")] {
@@ -7629,11 +7630,14 @@ async fn lights_part(address: std::net::SocketAddr, players: &std::path::Path) {
         })
         .await;
 
-    // The chisel on the shell: SnelmCraftPulse replaces it in its slot.
+    // The chisel on the shell, and at once the shell switched with the
+    // bones: SnelmCraftPulse runs a tick later and replaces the shell's slot
+    // as it is then (`node.slot`), not the slot it was used from.
     light.send(use_item_on_item(1755, 3, 3345, 4)).await;
+    light.send(slot_switch(4, 5)).await;
     light
         .until_pinging(Duration::from_secs(20), "the myre snelm", |c| {
-            slot_of(c, 3327) == Some(4) && said(c, from, "You craft the shell into a helmet.")
+            slot_of(c, 3327) == Some(5) && said(c, from, "You craft the shell into a helmet.")
         })
         .await;
     light.pump(Duration::from_secs(2)).await;
@@ -7642,10 +7646,11 @@ async fn lights_part(address: std::net::SocketAddr, players: &std::path::Path) {
             slot_of(&light, 590),
             slot_of(&light, 1755),
             slot_of(&light, 3345),
+            slot_of(&light, 526),
             light.skills.get(&12).map(|s| s.1)
         ),
-        (Some(0), Some(3), None, Some(32)),
-        "the tools kept, the shell made into a snelm for 32.5 experience"
+        (Some(0), Some(3), None, Some(4), Some(32)),
+        "the tools and the bones kept, the moved shell made into a snelm for 32.5 experience"
     );
     eprintln!("lightman filled, lit and put out a candle lantern and made a myre snelm");
     light.writer.close(1000, "logout").await.unwrap();

@@ -9,8 +9,9 @@
 //! levels, messages, the location and its region, the teleport location,
 //! the dialogue interpreter and chatbox, the action locks, the experience,
 //! the item definitions' names, the log, the animator and the entity event
-//! hooks (`LitLightSourceEvent`). Not joined: a pulse does not watch its
-//! shell.
+//! hooks (`LitLightSourceEvent`). The snelm pulse keeps the event's shell
+//! item and reads its slot when it runs. Not joined: a pulse does not
+//! otherwise watch its shell.
 use super::{
     super::{host::Live, now_millis},
     Ctx, Node, P,
@@ -52,8 +53,11 @@ impl option_handler::NativeOptionHandler for ExtinguishPlugin {}
 pub struct CraftingLightsWorld {
     /// The extinguisher (`this` of `newInstance`).
     pub plugin: Option<option_handler::Handle>,
-    /// The snelm pulses with their player.
-    pulses: Vec<(pulses::Handle, usize, SnelmPulse)>,
+    /// The used item of the event `SnelmCraftPlugin.handle` is running on.
+    shell: Option<Node>,
+    /// The snelm pulses with their player and their shell (`SkillPulse.node`,
+    /// the event's item itself, whose slot a slot switch moves).
+    pulses: Vec<(pulses::Handle, usize, SnelmPulse, Option<Node>)>,
 }
 
 fn fail(e: impl std::fmt::Debug) -> Error {
@@ -332,7 +336,12 @@ impl Live {
                 Some(event) => lights::lighter_handle(&mut host, Some(event)),
                 None => Err(Error::Cast),
             },
-            _ => lights::snelm_handle(&mut host, used),
+            _ => {
+                host.live.round.crafting_lights.shell = Some(event.used.clone());
+                let handled = lights::snelm_handle(&mut host, used);
+                host.live.round.crafting_lights.shell = None;
+                handled
+            }
         };
         self.inner.drain(player);
         result.map_err(bind)
@@ -356,6 +365,7 @@ impl Live {
             .crafting_lights
             .pulses
             .retain(|(handle, ..)| handle.read().running);
+        let shell = self.round.crafting_lights.shell.clone();
         // `Pulse(1, player, node)`: the shell is not watched (the module
         // comment); the player leaving stops the pulse.
         let handle = Shared::new(pulses::Pulse::new(
@@ -380,7 +390,7 @@ impl Live {
         if submitted {
             self.walk.stopping_pulses.push(handle.clone());
             let pulses = &mut self.round.crafting_lights.pulses;
-            pulses.push((handle, p.node(), pulse));
+            pulses.push((handle, p.node(), pulse, shell));
         }
         Ok(())
     }
@@ -389,7 +399,12 @@ impl Live {
     pub fn crafting_lights_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Bound<bool>> {
         let pulses = &mut self.round.crafting_lights.pulses;
         let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
-        let (handle, owner, mut task) = pulses.remove(at);
+        let (handle, owner, mut task, shell) = pulses.remove(at);
+        // `node.slot` is read from the shell when the pulse runs: a slot
+        // switch since the submission moved it.
+        if let (Some(node), Some(Node::Item(item))) = (task.node.as_mut(), shell.as_ref()) {
+            node.slot = item.read().index;
+        }
         if !self.inner.players.contains_key(&owner) {
             // The player left: the pulse ends.
             return Some(Ok(true));
@@ -402,7 +417,7 @@ impl Live {
         match task.pulse(&mut host) {
             Ok(false) => {
                 let pulses = &mut self.round.crafting_lights.pulses;
-                pulses.push((handle, owner, task));
+                pulses.push((handle, owner, task, shell));
                 Some(Ok(false))
             }
             finished => {
@@ -419,7 +434,7 @@ impl Live {
     pub fn crafting_lights_pulse_stopped(&mut self, pulse: &pulses::Handle) -> Option<Bound<()>> {
         let pulses = &mut self.round.crafting_lights.pulses;
         let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
-        let (_, owner, mut task) = pulses.remove(at);
+        let (_, owner, mut task, _) = pulses.remove(at);
         if !self.inner.players.contains_key(&owner) {
             return Some(Ok(()));
         }
