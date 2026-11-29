@@ -13,10 +13,15 @@
 //! port at the marker.
 #![allow(unused_imports)]
 use super::{kit, native::Model};
-use rs09_server::world::{
-    content,
-    dialogue::{Result, Text},
+use rs09_server::{
+    player::ironman::Mode,
+    world::{
+        content,
+        dialogue::{NodeHandle, Result, Text},
+        player_managers::diary_data::TYPES,
+    },
 };
+use serde_json::json;
 
 impl content::Services for Model {
     fn settings_name(&mut self) -> Result<Option<Text>> {
@@ -26,219 +31,107 @@ impl content::Services for Model {
 
 impl content::lumbridge::donie_dialogue::Host for Model {}
 
-impl content::lumbridge::crafting_tutor_dialogue::Host for Model {
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()> {
-        self.emit("switch(...)", vec![])
-    }
-}
+impl content::lumbridge::crafting_tutor_dialogue::Host for Model {}
 
+/// The kit's Skills and Container stand-ins (oracle/content-kit/stand-ins):
+/// the player's oid is 0, and so is its inventory's.
 impl content::lumbridge::woodsman_tutor_dialogue::Host for Model {
-    /// `player.getSkills().getLevel(Skills.WOODCUTTING)`.
-    fn player_get_skills(&mut self) -> Result<()> {
-        self.emit("player.getSkills().getLevel(Skills.WOODCUTTING)", vec![])
+    fn skill_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
+        self.emit("skillLevel", vec![json!(0), json!(skill)])?;
+        let level = &self.source["skills"][skill.to_string()];
+        Ok(level.as_i64().map_or(1, |v| v as i32))
     }
-    /// `player.getInventory().freeSlots()`.
-    fn player_get_inventory(&mut self) -> Result<()> {
-        self.emit("player.getInventory().freeSlots()", vec![])
+    fn mastered_skills(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("masteredSkills", vec![json!(0)])?;
+        Ok(self.source["mastered"].as_i64().map_or(0, |v| v as i32))
     }
-    /// `player.getInventory().contains(995,99000)`.
-    fn player_get_inventory_(&mut self) -> Result<()> {
-        self.emit("player.getInventory().contains(995,99000)", vec![])
+    fn free_slots(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("invFreeSlots", vec![json!(0)])?;
+        Ok(self.source["freeSlots"].as_i64().map_or(28, |v| v as i32))
     }
-    /// `player.getInventory().remove`.
-    fn player_get_inventory__(&mut self) -> Result<()> {
-        self.emit("player.getInventory().remove", vec![])
+    fn inventory_contains(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        self.emit("invContains", vec![json!(0), json!(id), json!(amount)])?;
+        let held = self.source["inventory"][id.to_string()].as_i64().unwrap_or(0);
+        Ok(held >= i64::from(amount))
     }
-    /// `player.getInventory().add`.
-    fn player_get_inventory___(&mut self) -> Result<()> {
-        self.emit("player.getInventory().add", vec![])
+    fn inventory_remove(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
+        self.emit("invRemove", vec![json!(0), json!(item)])?;
+        Ok(true)
     }
-    /// `player.getSkills().getMasteredSkills()`.
-    fn player_get_skills_(&mut self) -> Result<()> {
-        self.emit("player.getSkills().getMasteredSkills()", vec![])
-    }
-    /// `interpreter.sendDoubleItemMessage(1511,1521,"")`.
-    fn interpreter_send_double_item_message(&mut self) -> Result<()> {
-        self.emit("interpreter.sendDoubleItemMessage(1511,1521,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(1517,"")`.
-    fn interpreter_send_item_message(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(1517,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(1513,"")`.
-    fn interpreter_send_item_message_(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(1513,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(1351,"")`.
-    fn interpreter_send_item_message__(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(1351,\"\")", vec![])
-    }
-    /// `interpreter.sendDoubleItemMessage(1349,1353,"")`.
-    fn interpreter_send_double_item_message_(&mut self) -> Result<()> {
-        self.emit("interpreter.sendDoubleItemMessage(1349,1353,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(1359,"")`.
-    fn interpreter_send_item_message___(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(1359,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(1515,"")`.
-    fn interpreter_send_item_message____(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(1515,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(1519,"")`.
-    fn interpreter_send_item_message_____(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(1519,\"\")", vec![])
-    }
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()> {
-        self.emit("switch(...)", vec![])
+    fn inventory_add(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
+        self.emit("invAdd", vec![json!(0), json!(item)])?;
+        Ok(true)
     }
 }
 
-impl content::lumbridge::fishing_tutor_dialogue::Host for Model {
-    /// `interpreter.sendItemMessage(303,"")`.
-    fn interpreter_send_item_message(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(303,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(305,"")`.
-    fn interpreter_send_item_message_(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(305,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(307,"")`.
-    fn interpreter_send_item_message__(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(307,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(315,"")`.
-    fn interpreter_send_item_message___(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(315,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(355,"")`.
-    fn interpreter_send_item_message____(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(355,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(351,"")`.
-    fn interpreter_send_item_message_____(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(351,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(309,"")`.
-    fn interpreter_send_item_message______(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(309,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(329,"")`.
-    fn interpreter_send_item_message_______(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(329,\"\")", vec![])
-    }
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()> {
-        self.emit("switch(...)", vec![])
+impl content::lumbridge::fishing_tutor_dialogue::Host for Model {}
+
+impl content::lumbridge::miningtutor_dialogue::Host for Model {}
+
+impl content::lumbridge::cooking_tutor_dialogue::Host for Model {}
+
+impl content::lumbridge::prayer_tutor_dialogue::Host for Model {}
+
+/// The ironman mode as the kit's IronmanManager stand-in holds it: the
+/// case's `ironman` (absent: NONE, null: a null mode), rewritten by
+/// setIronmanMode for the rest of the case.
+fn ironman(model: &Model) -> Option<&str> {
+    match model.source.get("ironman") {
+        None => Some("NONE"),
+        Some(mode) => mode.as_str(),
     }
 }
 
-impl content::lumbridge::miningtutor_dialogue::Host for Model {
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()> {
-        self.emit("switch(...)", vec![])
+fn ironman_name(mode: Mode) -> &'static str {
+    match mode {
+        Mode::None => "NONE",
+        Mode::Standard => "STANDARD",
+        Mode::Hardcore => "HARDCORE",
+        Mode::Ultimate => "ULTIMATE",
     }
 }
 
-impl content::lumbridge::cooking_tutor_dialogue::Host for Model {
-    /// `interpreter.sendDoubleItemMessage(2132,2142,"")`.
-    fn interpreter_send_double_item_message(&mut self) -> Result<()> {
-        self.emit("interpreter.sendDoubleItemMessage(2132,2142,\"\")", vec![])
-    }
-    /// `interpreter.sendDoubleItemMessage(1911,1905,"")`.
-    fn interpreter_send_double_item_message_(&mut self) -> Result<()> {
-        self.emit("interpreter.sendDoubleItemMessage(1911,1905,\"\")", vec![])
-    }
-    /// `interpreter.sendDoubleItemMessage(1942,7058,"")`.
-    fn interpreter_send_double_item_message__(&mut self) -> Result<()> {
-        self.emit("interpreter.sendDoubleItemMessage(1942,7058,\"\")", vec![])
-    }
-    /// `interpreter.sendDoubleItemMessage(1929,1933,"")`.
-    fn interpreter_send_double_item_message___(&mut self) -> Result<()> {
-        self.emit("interpreter.sendDoubleItemMessage(1929,1933,\"\")", vec![])
-    }
-    /// `interpreter.sendDoubleItemMessage(6697,1985,"")`.
-    fn interpreter_send_double_item_message____(&mut self) -> Result<()> {
-        self.emit("interpreter.sendDoubleItemMessage(6697,1985,\"\")", vec![])
-    }
-    /// `interpreter.sendDoubleItemMessage(2313,1953,"")`.
-    fn interpreter_send_double_item_message_____(&mut self) -> Result<()> {
-        self.emit("interpreter.sendDoubleItemMessage(2313,1953,\"\")", vec![])
-    }
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()> {
-        self.emit("switch(...)", vec![])
-    }
-}
-
-impl content::lumbridge::prayer_tutor_dialogue::Host for Model {
-    /// `interpreter.sendItemMessage(526,"")`.
-    fn interpreter_send_item_message(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(526,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(532,"")`.
-    fn interpreter_send_item_message_(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(532,\"\")", vec![])
-    }
-    /// `interpreter.sendItemMessage(536,"")`.
-    fn interpreter_send_item_message__(&mut self) -> Result<()> {
-        self.emit("interpreter.sendItemMessage(536,\"\")", vec![])
-    }
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()> {
-        self.emit("switch(...)", vec![])
-    }
-}
-
+/// The kit's Player, IronmanManager, Properties, AchievementDiaryManager,
+/// ModeratorZone and Graphics stand-ins.
 impl content::lumbridge::lumbridge_guide_dialogue::Host for Model {
-    /// `player.isStaff`.
-    fn player_is_staff(&mut self) -> Result<()> {
-        self.emit("player.isStaff", vec![])
+    fn is_staff(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("isStaff", vec![json!(0)])?;
+        Ok(self.source["staff"] == json!(true))
     }
-    /// `player.ironmanManager.isIronman`.
-    fn player_ironman_manager_is_ironman(&mut self) -> Result<()> {
-        self.emit("player.ironmanManager.isIronman", vec![])
+    fn is_ironman(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("isIronman", vec![json!(0)])?;
+        Ok(ironman(self) != Some("NONE"))
     }
-    /// `player.properties.currentCombatLevel`.
-    fn player_properties_current_combat_level(&mut self) -> Result<()> {
-        self.emit("player.properties.currentCombatLevel", vec![])
+    fn ironman_mode(&mut self, _: &NodeHandle) -> Result<Option<Mode>> {
+        self.emit("ironmanMode", vec![json!(0)])?;
+        Ok(ironman(self).map(|name| match name {
+            "NONE" => Mode::None,
+            "STANDARD" => Mode::Standard,
+            "HARDCORE" => Mode::Hardcore,
+            "ULTIMATE" => Mode::Ultimate,
+            other => panic!("unknown ironman mode {other}"),
+        }))
     }
-    /// `player.achievementDiaryManager.finishTask(player,DiaryType.LUMBRIDGE,0,17)`.
-    fn player_achievement_diary_manager_finish_task(&mut self) -> Result<()> {
-        self.emit(
-            "player.achievementDiaryManager.finishTask(player,DiaryType.LUMBRIDGE,0,17)",
-            vec![],
-        )
+    fn set_ironman_mode(&mut self, _: &NodeHandle, mode: Option<Mode>) -> Result<()> {
+        let name = mode.map(ironman_name);
+        self.emit("setIronmanMode", vec![json!(0), json!(name)])?;
+        self.source["ironman"] = json!(name);
+        Ok(())
     }
-    /// `ModeratorZone.teleport(player)`.
-    fn moderator_zone_teleport(&mut self) -> Result<()> {
-        self.emit("ModeratorZone.teleport(player)", vec![])
+    fn current_combat_level(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("combatLevel", vec![json!(0)])?;
+        Ok(self.source["combatLevel"].as_i64().map_or(3, |v| v as i32))
     }
-    /// `player.ironmanManager.mode`.
-    fn player_ironman_manager_mode(&mut self) -> Result<()> {
-        self.emit("player.ironmanManager.mode", vec![])
+    fn finish_diary_task(&mut self, _: &NodeHandle, diary: usize, level: i32, index: i32) -> Result<()> {
+        let kind = TYPES[diary].constant;
+        let args = vec![json!(0), json!(0), json!(kind), json!(level), json!(index)];
+        self.emit("finishTask", args)
     }
-    /// `IronmanMode.HARDCORE`.
-    fn ironman_mode_hardcore(&mut self) -> Result<()> {
-        self.emit("IronmanMode.HARDCORE", vec![])
+    fn moderator_teleport(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("moderatorTeleport", vec![json!(0)])
     }
-    /// `player.location`.
-    fn player_location(&mut self) -> Result<()> {
-        self.emit("player.location", vec![])
-    }
-    /// `IronmanMode.NONE`.
-    fn ironman_mode_none(&mut self) -> Result<()> {
-        self.emit("IronmanMode.NONE", vec![])
-    }
-    /// `isQuestComplete(...)`.
-    fn is_quest_complete(&mut self) -> Result<()> {
-        self.emit("isQuestComplete(...)", vec![])
-    }
-    /// `sendGraphics(...)`.
-    fn send_graphics(&mut self) -> Result<()> {
-        self.emit("sendGraphics(...)", vec![])
+    fn send_graphics(&mut self, id: i32, l: &(i32, i32, i32)) -> Result<()> {
+        self.emit("graphicsSend", vec![json!(id), json!([l.0, l.1, l.2])])
     }
 }
 

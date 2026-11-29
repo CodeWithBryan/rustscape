@@ -1,35 +1,21 @@
 //! `CraftingTutorDialogue` (content/region/misthalin/lumbridge/dialogue/CraftingTutorDialogue.java).
-//! TODO: one sentence on what the content does.
+//! The Lumbridge crafting tutor (4900): the player asks for the basics and
+//! the tutor answers in three lines, then the dialogue ends. It gives no
+//! items.
 //!
-//! Checked against fixtures/crafting-tutor-dialogue (oracle/crafting-tutor-dialogue); docs/crafting-tutor-dialogue.md has
-//! the scope and the services. Every call outside the dialogue library is
-//! a required [`Host`] or [`content::Services`] service with no default.
-//!
-//! Scaffold output: the bodies are stubs ("not ported yet") and the `Host`
-//! list is a text heuristic (it misses calls through locals, `it`, extension
-//! receivers and call results). The class enters the live world only
-//! through `content::LIVE_DIALOGUES`, added by hand once it is ported.
-#![allow(unused_imports)] // the scaffold imports what a port usually needs: trim it
+//! Checked against fixtures/crafting-tutor-dialogue (oracle/crafting-tutor-dialogue);
+//! docs/crafting-tutor-dialogue.md has the scope. It calls nothing outside the
+//! dialogue library.
 use crate::world::{
-    content,
-    dialogue::{self as d, Arg, NodeHandle, Plugin, PluginBody, Result, Text},
-    dialogue_dsl::{
-        ChatAnim, Dialogue, api,
-        labeller::{self, Conversation, DialogueOption, Dsl},
-        texts,
-    },
+    content::{self, java_plugin as j},
+    dialogue::{Arg, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},
 };
 
-/// An NPC id of getIds.
-pub const NPC_4900: i32 = 4900;
+/// `NPCs.CRAFTING_TUTOR_4900`.
+pub const CRAFTING_TUTOR: i32 = 4900;
 
-/// The calls CraftingTutorDialogue.java makes outside the dialogue library, as the
-/// scaffold found them: give each its original signature, move one that other
-/// content shares to [`content::Services`], delete what is not a service.
-pub trait Host: content::Services {
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()>;
-}
+/// The calls CraftingTutorDialogue.java makes outside the dialogue library: none.
+pub trait Host: content::Services {}
 
 /// `CraftingTutorDialogue`, the registered prototype (ClassScanner: `CraftingTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {
@@ -43,7 +29,7 @@ impl<H: content::Host> PluginBody<H> for CraftingTutorDialogue {
         "CraftingTutorDialogue"
     }
     fn ids(&self, _: &mut H, _: &Plugin<H>) -> Result<Vec<i32>> {
-        Ok(vec![NPC_4900])
+        Ok(vec![CRAFTING_TUTOR])
     }
     fn new_instance(
         &self,
@@ -53,17 +39,47 @@ impl<H: content::Host> PluginBody<H> for CraftingTutorDialogue {
     ) -> Result<Option<Plugin<H>>> {
         Plugin::new(host, player, CraftingTutorDialogue).map(Some)
     }
-    fn handle(
-        &self,
-        _host: &mut H,
-        _this: &Plugin<H>,
-        _interface_id: i32,
-        _button_id: i32,
-    ) -> Result<bool> {
-        // TODO: CraftingTutorDialogue.handle.
-        Err(d::Error::Binding(
-            "CraftingTutorDialogue.handle is not ported yet".into(),
-        ))
+    fn open(&self, host: &mut H, this: &Plugin<H>, args: &[Arg<H>]) -> Result<bool> {
+        j::npc_arg(this, args)?;
+        let l = j::lines(&["Can you teach me the basics of crafting please?"]);
+        j::player(host, this, Some(F::HalfGuilty), &l)?;
+        this.set_stage(0);
+        Ok(true)
+    }
+    fn handle(&self, host: &mut H, this: &Plugin<H>, _: i32, _: i32) -> Result<bool> {
+        let g = Some(F::HalfGuilty);
+        let next = match this.stage() {
+            0 => {
+                let l = j::lines(&[
+                    "Firstly, you should know that not all places associated",
+                    "with crafting will be marked on your mini map. Some",
+                    "take quite a bit of hunting down to find, don't lose",
+                    "heart!",
+                ]);
+                j::npc(host, this, g, &l)?;
+                1
+            }
+            1 => {
+                let l = j::lines(&["I see... so where should I start?"]);
+                j::player(host, this, g, &l)?;
+                2
+            }
+            2 => {
+                let l = j::lines(&[
+                    "When you have a full inventory, take it to the bank,",
+                    "you can find it on the roof of this very castle.",
+                ]);
+                j::npc(host, this, g, &l)?;
+                3
+            }
+            3 => {
+                this.end(host)?;
+                return Ok(true);
+            }
+            _ => return Ok(true),
+        };
+        this.set_stage(next);
+        Ok(true)
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self

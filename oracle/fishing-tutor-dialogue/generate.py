@@ -27,7 +27,11 @@ SCOPE = (
     'content/region/misthalin/lumbridge/dialogue/FishingTutorDialogue.java compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins. Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). TODO: what the cases cover and what they do not. '
+    'talking is DialogueInterpreter.open(id, npc). '
+    'The cases cover the four-topic menu and every branch (the basics with the menu again, the fish menu '
+    'with small net, big net, rod and fly and the way back, where to fish, goodbye), buttons outside a '
+    "menu's range, an unregistered key, an open without an NPC, a close mid-way and registration alone, "
+    'with failure sweeps. '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 

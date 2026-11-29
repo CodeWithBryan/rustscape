@@ -1,52 +1,39 @@
 //! `CookingTutorDialogue` (content/region/misthalin/lumbridge/dialogue/CookingTutorDialogue.java).
-//! TODO: one sentence on what the content does.
+//! The Lumbridge cooking tutor (4899): the basics of cooking and a menu of
+//! foods (fish and meat, brewing, vegetables, pie), each leading back to
+//! its menu. It gives no items.
 //!
-//! Checked against fixtures/cooking-tutor-dialogue (oracle/cooking-tutor-dialogue); docs/cooking-tutor-dialogue.md has
-//! the scope and the services. Every call outside the dialogue library is
-//! a required [`Host`] or [`content::Services`] service with no default.
-//!
-//! Scaffold output: the bodies are stubs ("not ported yet") and the `Host`
-//! list is a text heuristic (it misses calls through locals, `it`, extension
-//! receivers and call results). The class enters the live world only
-//! through `content::LIVE_DIALOGUES`, added by hand once it is ported.
-#![allow(unused_imports)] // the scaffold imports what a port usually needs: trim it
+//! Checked against fixtures/cooking-tutor-dialogue (oracle/cooking-tutor-dialogue);
+//! docs/cooking-tutor-dialogue.md has the scope. It calls nothing outside the
+//! dialogue library.
 use crate::world::{
-    content,
-    dialogue::{self as d, Arg, NodeHandle, Plugin, PluginBody, Result, Text},
-    dialogue_dsl::{
-        ChatAnim, Dialogue, api,
-        labeller::{self, Conversation, DialogueOption, Dsl},
-        texts,
-    },
+    content::{self, java_plugin as j},
+    dialogue::{Arg, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},
 };
 
-/// An NPC id of getIds.
-pub const NPC_4899: i32 = 4899;
+/// `NPCs.COOKING_TUTOR_4899`.
+pub const COOKING_TUTOR: i32 = 4899;
 
-/// The calls CookingTutorDialogue.java makes outside the dialogue library, as the
-/// scaffold found them: give each its original signature, move one that other
-/// content shares to [`content::Services`], delete what is not a service.
-pub trait Host: content::Services {
-    /// `interpreter.sendDoubleItemMessage(2132,2142,"")`.
-    fn interpreter_send_double_item_message(&mut self) -> Result<()>;
-    /// `interpreter.sendDoubleItemMessage(1911,1905,"")`.
-    fn interpreter_send_double_item_message_(&mut self) -> Result<()>;
-    /// `interpreter.sendDoubleItemMessage(1942,7058,"")`.
-    fn interpreter_send_double_item_message__(&mut self) -> Result<()>;
-    /// `interpreter.sendDoubleItemMessage(1929,1933,"")`.
-    fn interpreter_send_double_item_message___(&mut self) -> Result<()>;
-    /// `interpreter.sendDoubleItemMessage(6697,1985,"")`.
-    fn interpreter_send_double_item_message____(&mut self) -> Result<()>;
-    /// `interpreter.sendDoubleItemMessage(2313,1953,"")`.
-    fn interpreter_send_double_item_message_____(&mut self) -> Result<()>;
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()>;
-}
+/// The calls CookingTutorDialogue.java makes outside the dialogue library: none.
+pub trait Host: content::Services {}
 
 /// `CookingTutorDialogue`, the registered prototype (ClassScanner: `CookingTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(CookingTutorDialogue)
 }
+
+const MENU: [&str; 3] = [
+    "Can you teach me the basics of cooking please?",
+    "Tell me about different food I can make.",
+    "Goodbye.",
+];
+const FOODS: [&str; 5] = [
+    "Fish and Meat",
+    "Brewing",
+    "Vegetables",
+    "Pie",
+    "Go back to teaching",
+];
 
 /// `CookingTutorDialogue`.
 pub struct CookingTutorDialogue;
@@ -55,7 +42,7 @@ impl<H: content::Host> PluginBody<H> for CookingTutorDialogue {
         "CookingTutorDialogue"
     }
     fn ids(&self, _: &mut H, _: &Plugin<H>) -> Result<Vec<i32>> {
-        Ok(vec![NPC_4899])
+        Ok(vec![COOKING_TUTOR])
     }
     fn new_instance(
         &self,
@@ -65,17 +52,180 @@ impl<H: content::Host> PluginBody<H> for CookingTutorDialogue {
     ) -> Result<Option<Plugin<H>>> {
         Plugin::new(host, player, CookingTutorDialogue).map(Some)
     }
-    fn handle(
-        &self,
-        _host: &mut H,
-        _this: &Plugin<H>,
-        _interface_id: i32,
-        _button_id: i32,
-    ) -> Result<bool> {
-        // TODO: CookingTutorDialogue.handle.
-        Err(d::Error::Binding(
-            "CookingTutorDialogue.handle is not ported yet".into(),
-        ))
+    fn open(&self, host: &mut H, this: &Plugin<H>, args: &[Arg<H>]) -> Result<bool> {
+        j::npc_arg(this, args)?;
+        j::options(host, this, "Select an Option", &MENU)?;
+        this.set_stage(0);
+        Ok(true)
+    }
+    fn handle(&self, host: &mut H, this: &Plugin<H>, _: i32, button: i32) -> Result<bool> {
+        let g = Some(F::HalfGuilty);
+        let next = match this.stage() {
+            0 => match button {
+                1 => {
+                    let l = j::lines(&["Can you teach me the basics of cooking please?"]);
+                    j::player(host, this, g, &l)?;
+                    10
+                }
+                2 => {
+                    let l = j::lines(&["Tell me about different food I can make."]);
+                    j::player(host, this, g, &l)?;
+                    20
+                }
+                3 => {
+                    j::player(host, this, g, &j::lines(&["Goodbye."]))?;
+                    30
+                }
+                _ => return Ok(true),
+            },
+            10 => {
+                let l = j::lines(&["The simplest thing to cook is raw meat or fish."]);
+                j::npc(host, this, g, &l)?;
+                11
+            }
+            11 => {
+                let l = j::lines(&[
+                    "Fish can be caught, speak to the fishing tutor south of",
+                    "here in the swamp. Killing cows or chickens will yield",
+                    "raw meat to cook too.",
+                ]);
+                j::npc(host, this, g, &l)?;
+                12
+            }
+            12 => {
+                let l = j::lines(&[
+                    "You can use your own fire... but it's not as effective",
+                    "and you'll burn more. To build a fire use a tinderbox",
+                    "on logs.",
+                ]);
+                j::npc(host, this, g, &l)?;
+                13
+            }
+            13 => {
+                let l = j::lines(&[
+                    "Once you've found your range, click on your raw",
+                    "meat or fish in your inventory, then click on the",
+                    "cooking range. This will bring up an interface which",
+                    "you can right-click on to select the number to cook.",
+                ]);
+                j::npc(host, this, g, &l)?;
+                14
+            }
+            14 => {
+                j::options(host, this, "Select an Option", &MENU)?;
+                0
+            }
+            20 => {
+                j::options(host, this, "Select an Option", &FOODS)?;
+                21
+            }
+            21 => match button {
+                1 => {
+                    j::double_item(
+                        host,
+                        this,
+                        2132,
+                        2142,
+                        "Fish and meat of most varieties can be cooked very simply on either a fire or range, experiment which one works for you.",
+                    )?;
+                    20
+                }
+                2 => {
+                    j::double_item(
+                        host,
+                        this,
+                        1911,
+                        1905,
+                        "You can brew your own beers using the fermenting vats in either Keldagrim or Port Phasmatys. Use two buckets of water, two handfuls of barley malt, 4 hops of your choice and a pot of ale yeast, then leave to",
+                    )?;
+                    220
+                }
+                3 => {
+                    j::double_item(
+                        host,
+                        this,
+                        1942,
+                        7058,
+                        "Baked potatoes are excellent foods and they are healthy too! You'll need to churn some butter and cheese. Look for the churn icon on the mini map. There is a churn in the farm building northwest of Lumbridge.",
+                    )?;
+                    230
+                }
+                4 => {
+                    j::double_item(
+                        host,
+                        this,
+                        1929,
+                        1933,
+                        "Use a pot of flour with a bucket of water. You will then get an option to make bread dough, pitta bread dough, pastry dough, or pizza dough. Select pizza or pastry dough.",
+                    )?;
+                    240
+                }
+                5 => {
+                    j::options(host, this, "Select an Option", &MENU)?;
+                    0
+                }
+                _ => return Ok(true),
+            },
+            220 => {
+                j::double_item(host, this, 1911, 1905, "ferment for a few days!")?;
+                221
+            }
+            221 => {
+                j::double_item(
+                    host,
+                    this,
+                    1911,
+                    1905,
+                    "Simply turn the tap and let the ale flow into the barrel next to the vat, then use empty beer glasses on the barrel.",
+                )?;
+                20
+            }
+            230 => {
+                j::double_item(
+                    host,
+                    this,
+                    6697,
+                    1985,
+                    "The nearest dairy cow is noth of the nearby water mill. Take buckets of milk with you to the churn and use the milk on the churn to make butter or cheese.",
+                )?;
+                20
+            }
+            240 => {
+                j::double_item(
+                    host,
+                    this,
+                    2313,
+                    1953,
+                    "Use the pastry dough with a pie dish then add your filling such as apple or red berries.",
+                )?;
+                241
+            }
+            241 => {
+                let l = j::lines(&[
+                    "Finally cook your pie by using the unbaked pie on a",
+                    "cooking range. Mmmm...pie.",
+                ]);
+                j::npc(host, this, g, &l)?;
+                242
+            }
+            242 => {
+                let l = j::lines(&[
+                    "There's pizza too! Find yourself some tomato and",
+                    "cheese, use on the Pizza dough. Cook the pizza on a",
+                    "range then add any other topping you want, such as",
+                    "anchovies.",
+                ]);
+                j::npc(host, this, g, &l)?;
+                20
+            }
+            30 => {
+                this.end(host)?;
+                return Ok(true);
+            }
+            _ => return Ok(true),
+        };
+        this.set_stage(next);
+        Ok(true)
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self

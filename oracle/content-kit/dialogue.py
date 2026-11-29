@@ -21,6 +21,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -48,9 +49,27 @@ def stand_ins():
     return {p.relative_to(folder).as_posix(): p for p in sorted(folder.rglob('*')) if p.is_file()}
 
 
+ORIGINAL_MARKER = re.compile(r'/\* ORIGINAL_(METHOD|LINE) (\S+) :: (.+?) \*/')
+
+
+def insert_original(text):
+    """Replace each `/* ORIGINAL_METHOD <path> :: <signature> */` with that member of the pinned source (from the
+    signature to its closing brace) and each `/* ORIGINAL_LINE <path> :: <prefix> */` with the one line of the pinned
+    source that starts with the prefix: original text a kit stand-in needs, read at generation time, not retyped."""
+    def original(m):
+        source = c.read(SERVER / m.group(2))
+        if m.group(1) == 'METHOD':
+            return c.method(source, m.group(3))
+        found = [line.strip() for line in source.split('\n') if line.strip().startswith(m.group(3))]
+        if len(found) != 1:
+            raise RuntimeError(f'expected one line of {m.group(2)} starting with {m.group(3)}: {found}')
+        return found[0]
+    return ORIGINAL_MARKER.sub(original, text)
+
+
 def kit_bundles(original_bundles):
     """The dialogue-dsl bundles with the kit's stand-ins in place of their namesakes and the kit actions spliced in."""
-    replacements = {name: c.read(path) for name, path in stand_ins().items()}
+    replacements = {name: insert_original(c.read(path)) for name, path in stand_ins().items()}
     stems = {name.rsplit('.', 1)[0] for name in replacements}
 
     def bundles(inserted):

@@ -27,7 +27,15 @@ SCOPE = (
     'content/region/misthalin/lumbridge/dialogue/WoodsmanTutorDialogue.java compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins. Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). TODO: what the cases cover and what they do not. '
+    'talking is DialogueInterpreter.open(id, npc). '
+    'The kit stand-ins add Skills (getLevel, getMasteredSkills; the constants inserted from Skills.java) '
+    "and the inventory's freeSlots, contains, remove and add, each recorded and answered from the case. "
+    'The cases cover the menu below 99 Woodcutting and every branch (trees and axes with each tree topic '
+    'and the axes, the cape, goodbye), the skillcape offer at 99 with yes and no, the purchase with '
+    '99,000 coins (cape 9807, or 9808 with two mastered skills, and hood 9809), too few coins, exactly '
+    'one free slot (refused, then still bought with the coins), a full inventory, buttons outside a '
+    "menu's range, an unregistered key, an open without an NPC, closes and registration alone, with "
+    'failure sweeps. Not the real inventory or skills (their answers are case inputs). '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 

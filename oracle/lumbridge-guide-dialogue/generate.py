@@ -27,7 +27,18 @@ SCOPE = (
     'content/region/misthalin/lumbridge/dialogue/LumbridgeGuideDialogue.kt compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins. Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). TODO: what the cases cover and what they do not. '
+    'talking is DialogueInterpreter.open(id, npc). '
+    'The kit stand-ins add Player.isStaff, IronmanManager (isIronman keeping the original body, getMode, '
+    'setMode), Properties.getCurrentCombatLevel, AchievementDiaryManager.finishTask, DiaryType, '
+    'ModeratorZone.teleport and Graphics.send, and insert isQuestComplete and sendGraphics from '
+    'ContentAPI.kt and the Quests constants from Quests.kt. The cases cover the greeting and every topic '
+    "(the quest answers by the Cook's Assistant and Sheep Shearer stages, the monsters by combat level 29"
+    ' and 30, money, security with its diary task, the bank), the staff and ironman second menu with the '
+    'P-Mod room (end, a second isStaff read, the teleport), de-ironing with the warnings, yes and no, the'
+    ' hardcore refusal, standard, ultimate and null modes and a missing location, a topic button out of '
+    'range, an unregistered key, an open without an NPC, a close mid-way and registration alone, with '
+    'failure sweeps. Not the real rights, ironman manager, diary, zone or graphics (case inputs and '
+    'recorded calls). '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 

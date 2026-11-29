@@ -12,6 +12,7 @@
 //! scan's order among themselves (world/live/ported).
 use crate::world::{dialogue::Plugin, dialogue_dsl};
 
+pub mod java_plugin;
 pub mod lumbridge;
 // content-scaffold: modules
 

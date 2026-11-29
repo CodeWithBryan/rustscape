@@ -1,56 +1,33 @@
 //! `FishingTutorDialogue` (content/region/misthalin/lumbridge/dialogue/FishingTutorDialogue.java).
-//! TODO: one sentence on what the content does.
+//! The Lumbridge fishing tutor (4901), in the swamp south of the castle:
+//! a menu of four topics (the basics, the fish, where to fish, goodbye)
+//! that each lead back to it. It gives no items.
 //!
-//! Checked against fixtures/fishing-tutor-dialogue (oracle/fishing-tutor-dialogue); docs/fishing-tutor-dialogue.md has
-//! the scope and the services. Every call outside the dialogue library is
-//! a required [`Host`] or [`content::Services`] service with no default.
-//!
-//! Scaffold output: the bodies are stubs ("not ported yet") and the `Host`
-//! list is a text heuristic (it misses calls through locals, `it`, extension
-//! receivers and call results). The class enters the live world only
-//! through `content::LIVE_DIALOGUES`, added by hand once it is ported.
-#![allow(unused_imports)] // the scaffold imports what a port usually needs: trim it
+//! Checked against fixtures/fishing-tutor-dialogue (oracle/fishing-tutor-dialogue);
+//! docs/fishing-tutor-dialogue.md has the scope. It calls nothing outside the
+//! dialogue library.
 use crate::world::{
-    content,
-    dialogue::{self as d, Arg, NodeHandle, Plugin, PluginBody, Result, Text},
-    dialogue_dsl::{
-        ChatAnim, Dialogue, api,
-        labeller::{self, Conversation, DialogueOption, Dsl},
-        texts,
-    },
+    content::{self, java_plugin as j},
+    dialogue::{Arg, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},
 };
 
-/// An NPC id of getIds.
-pub const NPC_4901: i32 = 4901;
+/// `NPCs.FISHING_TUTOR_4901`.
+pub const FISHING_TUTOR: i32 = 4901;
 
-/// The calls FishingTutorDialogue.java makes outside the dialogue library, as the
-/// scaffold found them: give each its original signature, move one that other
-/// content shares to [`content::Services`], delete what is not a service.
-pub trait Host: content::Services {
-    /// `interpreter.sendItemMessage(303,"")`.
-    fn interpreter_send_item_message(&mut self) -> Result<()>;
-    /// `interpreter.sendItemMessage(305,"")`.
-    fn interpreter_send_item_message_(&mut self) -> Result<()>;
-    /// `interpreter.sendItemMessage(307,"")`.
-    fn interpreter_send_item_message__(&mut self) -> Result<()>;
-    /// `interpreter.sendItemMessage(315,"")`.
-    fn interpreter_send_item_message___(&mut self) -> Result<()>;
-    /// `interpreter.sendItemMessage(355,"")`.
-    fn interpreter_send_item_message____(&mut self) -> Result<()>;
-    /// `interpreter.sendItemMessage(351,"")`.
-    fn interpreter_send_item_message_____(&mut self) -> Result<()>;
-    /// `interpreter.sendItemMessage(309,"")`.
-    fn interpreter_send_item_message______(&mut self) -> Result<()>;
-    /// `interpreter.sendItemMessage(329,"")`.
-    fn interpreter_send_item_message_______(&mut self) -> Result<()>;
-    /// `switch(...)`.
-    fn switch(&mut self) -> Result<()>;
-}
+/// The calls FishingTutorDialogue.java makes outside the dialogue library: none.
+pub trait Host: content::Services {}
 
 /// `FishingTutorDialogue`, the registered prototype (ClassScanner: `FishingTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(FishingTutorDialogue)
 }
+
+const MENU: [&str; 4] = [
+    "Can you teach me the basics of fishing please?",
+    "Tell me about different fish.",
+    "Where and what should I fish?",
+    "Goodbye.",
+];
 
 /// `FishingTutorDialogue`.
 pub struct FishingTutorDialogue;
@@ -59,7 +36,7 @@ impl<H: content::Host> PluginBody<H> for FishingTutorDialogue {
         "FishingTutorDialogue"
     }
     fn ids(&self, _: &mut H, _: &Plugin<H>) -> Result<Vec<i32>> {
-        Ok(vec![NPC_4901])
+        Ok(vec![FISHING_TUTOR])
     }
     fn new_instance(
         &self,
@@ -69,17 +46,196 @@ impl<H: content::Host> PluginBody<H> for FishingTutorDialogue {
     ) -> Result<Option<Plugin<H>>> {
         Plugin::new(host, player, FishingTutorDialogue).map(Some)
     }
-    fn handle(
-        &self,
-        _host: &mut H,
-        _this: &Plugin<H>,
-        _interface_id: i32,
-        _button_id: i32,
-    ) -> Result<bool> {
-        // TODO: FishingTutorDialogue.handle.
-        Err(d::Error::Binding(
-            "FishingTutorDialogue.handle is not ported yet".into(),
-        ))
+    fn open(&self, host: &mut H, this: &Plugin<H>, args: &[Arg<H>]) -> Result<bool> {
+        j::npc_arg(this, args)?;
+        j::options(host, this, "Select an Option", &MENU)?;
+        this.set_stage(1);
+        Ok(true)
+    }
+    fn handle(&self, host: &mut H, this: &Plugin<H>, _: i32, button: i32) -> Result<bool> {
+        let next = match this.stage() {
+            1 => match button {
+                1 => {
+                    let l = j::lines(&["Can you teach me the basics of fishing please?"]);
+                    j::player(host, this, Some(F::Asking), &l)?;
+                    10
+                }
+                2 => {
+                    let l = j::lines(&["Tell me about different fish."]);
+                    j::player(host, this, Some(F::HalfAsking), &l)?;
+                    20
+                }
+                3 => {
+                    let l = j::lines(&["Where and what should I fish?"]);
+                    j::player(host, this, Some(F::Asking), &l)?;
+                    30
+                }
+                4 => {
+                    j::player(host, this, Some(F::Friendly), &j::lines(&["Goodbye."]))?;
+                    40
+                }
+                _ => return Ok(true),
+            },
+            10 => {
+                let l = j::lines(&[
+                    "Ahoy, to fish, you click on your net in your inventory,",
+                    "then on the fishin' spot to put it in. Then you pull the",
+                    "net out and see if you got any shrimp.",
+                ]);
+                j::npc(host, this, Some(F::Happy), &l)?;
+                11
+            }
+            11 => {
+                let l = j::lines(&["I see.. is that it?"]);
+                j::player(host, this, Some(F::Thinking), &l)?;
+                12
+            }
+            12 => {
+                let l = j::lines(&[
+                    "There's far more as you progress, not just shrimps,",
+                    "you get more equipment, bigger fish and other things",
+                    "too...",
+                ]);
+                j::npc(host, this, Some(F::Friendly), &l)?;
+                13
+            }
+            13 => {
+                let l = j::lines(&[
+                    "When you have a full inventory, you can cook it or",
+                    "take it to the bank. You can find a bank on the roof of",
+                    "the castle in Lumbridge and a cookin' range in the",
+                    "castles kitchen.",
+                ]);
+                j::npc(host, this, Some(F::Friendly), &l)?;
+                14
+            }
+            14 => {
+                let l = j::lines(&[
+                    "Arrr.. if yer lookin' fer quests you should head to",
+                    "the Mountain Dwarf who lies north-west of Taverley",
+                    "and have a chat with him, I'm sure he can point you in",
+                    "the right direction.",
+                ]);
+                j::npc(host, this, Some(F::Friendly), &l)?;
+                15
+            }
+            15 | 31 => {
+                j::options(host, this, "Select an Option", &MENU)?;
+                1
+            }
+            20 => {
+                let topics = [
+                    "Small Net Fish",
+                    "Big Net Fish",
+                    "Rod and Fly Fishing",
+                    "Tell me about...",
+                ];
+                j::options(host, this, "Select an Option", &topics)?;
+                21
+            }
+            21 => match button {
+                1 => {
+                    j::item(
+                        host,
+                        this,
+                        303,
+                        "Ahoy, small net fishin' you can do just south of Draynor Village and in these very spots here. Aye.",
+                    )?;
+                    210
+                }
+                2 => {
+                    j::item(
+                        host,
+                        this,
+                        305,
+                        "Aye, you can net yourself some big fish in Catherby, which is a good place to fish for most things, Gar!",
+                    )?;
+                    220
+                }
+                3 => {
+                    j::item(
+                        host,
+                        this,
+                        307,
+                        "Aye, rod fishin' can be practiced here at these spots, as well as south of Draynor Village and in the Lumbridge river, depending upon your experience. You can get bait at any fishin' shop, there be one in Port Sarim.",
+                    )?;
+                    230
+                }
+                4 => {
+                    j::options(host, this, "Select an Option", &MENU)?;
+                    1
+                }
+                _ => return Ok(true),
+            },
+            210 => {
+                j::item(
+                    host,
+                    this,
+                    315,
+                    "Shrimps and anchovies can be caught with your small fishin' net",
+                )?;
+                20
+            }
+            220 => {
+                j::item(
+                    host,
+                    this,
+                    355,
+                    "Mackerel and Cod will form the backbone of your catch when big net fishin'.. except for the added extras...",
+                )?;
+                221
+            }
+            221 => {
+                let l = j::lines(&[
+                    "Some rich rewards for big net fishin', make sure you be",
+                    "using a big net fishing spot though...",
+                ]);
+                j::npc(host, this, None, &l)?;
+                20
+            }
+            230 => {
+                j::item(
+                    host,
+                    this,
+                    351,
+                    "With a rod you can catch pike, sardines and herring. Good eating on them.",
+                )?;
+                231
+            }
+            231 => {
+                j::item(
+                    host,
+                    this,
+                    309,
+                    "The art of fly fishin' can be done in rivers, so the Lumbridge river here would suffice.",
+                )?;
+                232
+            }
+            232 => {
+                j::item(
+                    host,
+                    this,
+                    329,
+                    "Aye, you can catch yourself a delicious trout or salmon.",
+                )?;
+                20
+            }
+            30 => {
+                let l = j::lines(&[
+                    "Herrin' can be fished from Catherby and some other",
+                    "places when you reach level 10.",
+                ]);
+                j::npc(host, this, Some(F::Friendly), &l)?;
+                31
+            }
+            40 => {
+                this.end(host)?;
+                return Ok(true);
+            }
+            _ => return Ok(true),
+        };
+        this.set_stage(next);
+        Ok(true)
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self

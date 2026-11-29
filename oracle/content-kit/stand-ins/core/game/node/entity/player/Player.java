@@ -1,0 +1,45 @@
+// Replaces the dialogue-dsl Player stand-in (oracle/dialogue-dsl/Standins.java): every member it has, unchanged,
+// plus what the Lumbridge tutors and the Lumbridge Guide read: getSkills(), getIronmanManager(), isStaff(),
+// getProperties() and getAchievementDiaryManager(). Like getInventory(), the accessors of an owned object record
+// nothing; the object's own members record their calls and answer from the case's world.
+package core.game.node.entity.player;
+import oracle.Rec;import java.util.*;
+import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
+public class Player extends core.game.node.entity.Entity {
+ public final int oid;private PacketDispatch dispatch;private InterfaceManager manager;private DialogueInterpreter interpreter;
+ private String username;private boolean male=true;private final Map<String,Object> attributes=new TreeMap<>();
+ public Location rawLocation=new Location(3222,3218,0);
+ private final core.game.container.Container inventory;private final QuestRepository quests;
+ private final core.game.node.entity.skill.Skills skills;private final IronmanManager ironman;
+ private final core.game.node.entity.impl.Properties properties;private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries;
+ public Player(int oid){this.oid=oid;this.username="Player"+oid;inventory=new core.game.container.Container(oid);quests=new QuestRepository(oid);
+  skills=new core.game.node.entity.skill.Skills(oid);ironman=new IronmanManager(oid);properties=new core.game.node.entity.impl.Properties(oid);
+  diaries=new core.game.node.entity.player.link.diary.AchievementDiaryManager(oid);}
+ public void raw(PacketDispatch d,InterfaceManager m,DialogueInterpreter i){dispatch=d;manager=m;interpreter=i;}
+ public void rawMale(boolean b){male=b;}
+ public Map<String,Object> rawAttributes(){return attributes;}
+ public int oid(){return oid;}
+ public int getId(){Rec.emit("playerId",oid);return 0;}
+ public PacketDispatch getPacketDispatch(){Rec.emit("dispatch",oid);return dispatch;}
+ public InterfaceManager getInterfaceManager(){Rec.emit("manager",oid);return manager;}
+ public DialogueInterpreter getDialogueInterpreter(){Rec.emit("interpreter",oid);return interpreter;}
+ public String getUsername(){Rec.emit("username",oid);return username;}
+ public boolean isMale(){Rec.emit("male",oid);return male;}
+ public boolean isDebug(){Rec.emit("isDebug",oid);return false;}
+ public Location getLocation(){Rec.emit("location",oid);return rawLocation;}
+ public core.game.container.Container getInventory(){return inventory;}
+ public QuestRepository getQuestRepository(){return quests;}
+ public core.game.node.entity.skill.Skills getSkills(){return skills;}
+ public IronmanManager getIronmanManager(){return ironman;}
+ public core.game.node.entity.impl.Properties getProperties(){return properties;}
+ public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager(){return diaries;}
+ /** {@code getDetails().getRights() != Rights.REGULAR_PLAYER}: the world's {@code staff}. */
+ public boolean isStaff(){Rec.emit("isStaff",oid);return oracle.Oracle.worldFlag("staff");}
+ public void sendMessage(String s){Rec.emit("message",oid,Rec.units(s));}
+ public void debug(String s){Rec.emit("debug",oid,Rec.units(s));}
+ public void setAttribute(String key,Object value){Rec.emit("setAttribute",oid,key,oracle.Describe.value(value));attributes.put(key,value);}
+ @SuppressWarnings("unchecked") public <T> T getAttribute(String key,T fail){Rec.emit("getAttribute",oid,key);Object v=attributes.get(key);return v==null?fail:(T)v;}
+ @Override public void dispatch(Event e){Rec.emit("event",oid,oracle.Describe.event(e));super.dispatch(e);}
+ @Override public void hook(Class<?> event,EventHook hook){Rec.emit("hook",oid,event.getSimpleName());super.hook(event,hook);}
+ @Override public void unhook(EventHook hook){Rec.emit("unhook",oid);super.unhook(hook);}
+}
