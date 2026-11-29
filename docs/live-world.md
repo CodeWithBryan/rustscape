@@ -247,14 +247,24 @@ Ending the process:
   termination may not finish there. A kill (SIGKILL, Task Manager's End
   task) is not covered.
 - The worker thread notifies its end from a drop guard, so a panic cannot
-  leave `run()` waiting. The ticks run under `catch_unwind`: after a panic,
-  the shutdown hook still runs with what is left. If the termination never
-  reached `MajorUpdateWorker.stop()` (a panic inside the manager loses it),
-  every player of the repository is saved as a last resort
-  (`details.save()` and the save text, each failure printed).
-- The saver writes each save to `<name>.json.tmp` and renames it over the
-  save, so a kill in the middle leaves the last good save. A failed write
-  is printed as `SAVE FAILED` and counted.
+  leave `run()` waiting. The ticks run under `catch_unwind`, and after a
+  panic the shutdown hook still runs with what is left.
+- The termination counts as complete only once it reaches its last log
+  line ("Server successfully terminated!"). Every save handed to the saver
+  after `MajorUpdateWorker.stop()` is recorded by name. If the termination
+  did not complete (a panic before or inside it), an emergency save runs:
+  every player still in the repository or the disconnection queue whose
+  save was not recorded gets `details.save()` and the save text, each
+  failure printed. Nobody is saved twice.
+- Once the worker has ended, closing the transport (at most 10 s) and
+  draining the saver (at most 30 s) are bounded too. A signal there, or
+  the limit, exits with code 2 and prints the saves queued, written and
+  failed and how many were not written.
+- The saver writes each save to `<name>.json.tmp`, `sync_all`s it and
+  renames it over the save, so a kill in the middle leaves the last good
+  save. A failed write is printed as `SAVE FAILED` and counted. At start-up,
+  `.tmp` files a forced exit left in the players' directory are removed and
+  logged; the saves they were replacing are kept.
 - `Running::stop` answers a `server::Summary`: saves queued, written and
   failed; saves `saveImmediately` skipped (a save never parsed, each named
   aloud); a worker panic; and what the termination found and left (players
@@ -281,6 +291,17 @@ Each time the test checks:
 - the save on disk has the location and coins changed just before;
 - no `.tmp` file is left.
 
+The robustness paths have tests of their own:
+- With `--features test-hooks` (never enabled for `rs09-server`),
+  `live_world_termination_survives_a_panic_in_the_hook` uses
+  `server::start_with_faults` to panic inside the termination before its
+  second save. The emergency save then saves the other character, both
+  save files hold the changes, each character is saved once, and the
+  summary reports the problem.
+- Unit tests in `server.rs` cover a stuck worker (the 30 s limit), a second
+  signal, the report of unwritten saves, the stale `.tmp` cleanup and
+  `Summary::problems`.
+
 Measured before this change: Ctrl+C stopped the transport, then the
 worker, whose exit ran an Autosave of every playing character. The save
 did reach the disk (location and inventory as they were), and the client
@@ -291,12 +312,23 @@ persists, and `::shutdown`/`::update` were refused.
 ## Deviations from the original
 
 - Termination: after `::shutdown` or the updater's last pulse, the rest of
-  that tick runs here (the original's world thread never returns from
-  `exitProcess`). From `MajorUpdateWorker.stop()` on, no packet is handled
-  and no world pulse body runs (each ends at once, recorded by name), so a
-  cleared player cannot change after its save was built and no login pulse
-  admits a player; the tick's frames reach no client, because the sessions
-  are closed. Once `save(directory)`'s drain has run one
+  that tick's `handleTickActions` runs here (the original's world thread
+  never returns from `exitProcess`). From `MajorUpdateWorker.stop()` on:
+  - These run nothing: packets (dropped), world pulse bodies (ended at
+    once), tick listeners with the canonical movement runner, managers and
+    `NPC.tick`. Each is recorded by name or returns at once, so a cleared
+    player cannot change after its save was built and no login pulse
+    admits a player.
+  - These still run, with no effect on a saved player:
+    - the disconnects phase;
+    - the update sequence's player half over no players (the forced clear
+      removed every one from the repository and the renderable list);
+    - its NPC render and `NPC.reset`;
+    - `GroundItemManager.pulse`;
+    - the write queue's flush;
+    - `server::tick`'s save tasks (they build the saves the drain left),
+      the management pump, delivery (no session has a link) and
+      collection. Once `save(directory)`'s drain has run one
   `DisconnectionQueue.update()`, its clock reads answer past the 5 s bound.
   The worker is stopped, so the tick counter (`update()` acts only on a
   multiple of 3) and every `allowRemoval` input are frozen, and the

@@ -504,6 +504,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         )?,
         system: Default::default(),
         saves_skipped: Vec::new(),
+        #[cfg(feature = "test-hooks")]
+        test_faults: Default::default(),
     };
     // The start-up's NPCs in the live repository and the scene's chunks;
     // the tab content's component plugins and interface listeners.

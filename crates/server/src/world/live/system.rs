@@ -90,6 +90,13 @@ pub struct SystemState {
     pub drain_updated: bool,
     /// What the termination found and left (for the process's report).
     pub report: TerminationReport,
+    /// `SystemTermination.terminate()` reached its last log line ("Server
+    /// successfully terminated!"): everything it does ran to the end.
+    pub completed: bool,
+    /// The characters whose save text was handed to the saver thread since
+    /// the worker was stopped, in that order (the emergency save skips
+    /// them, so nobody is saved twice).
+    pub saved: Vec<String>,
 }
 
 /// What a termination found and left behind.
@@ -118,6 +125,8 @@ impl Default for SystemState {
             terminated: false,
             drain_updated: false,
             report: TerminationReport::default(),
+            completed: false,
+            saved: Vec::new(),
         }
     }
 }
@@ -208,6 +217,10 @@ impl sm::Host for SystemHost<'_> {
         // core.api.log at INFO: the console, as the original's logger.
         println!("[{origin}] {message}");
         self.live.inner.log_line(format!("{origin}: {message}"));
+        // terminate()'s last statement: the termination ran to its end.
+        if origin == sm::TERMINATION && message == "Server successfully terminated!" {
+            self.live.system.completed = true;
+        }
         Ok(())
     }
     fn data_path(&mut self) -> Option<String> {
@@ -389,19 +402,38 @@ impl Live {
         self.system.terminated
     }
 
-    /// The last resort when the worker panicked before the termination
-    /// could stop it: every player of the repository is saved as
-    /// `save(player, false)` does (`details.save()`, then the save text
-    /// handed to the saver thread), each failure printed.
+    /// The last resort when the termination did not run to its end (a
+    /// panic in a tick or in the termination itself): every player still
+    /// in the repository or the disconnection queue whose save was not
+    /// handed to the saver since the worker stopped is saved as
+    /// `save(player, false)` does (`details.save()`, then the save text),
+    /// each failure printed. Players already saved are not saved again.
     pub fn system_emergency_save(&mut self) {
-        let players: Vec<P> = self
+        let mut players: Vec<P> = self
             .repository
             .players()
             .occupied()
             .into_iter()
             .map(|(_, p)| p)
             .collect();
+        for (_, p, _) in self.repository.disconnection_queue().entries() {
+            if !players.contains(&p) {
+                players.push(p);
+            }
+        }
+        // From here on every save counts as a termination save.
+        self.system.terminated = true;
         for p in players {
+            let name = self
+                .inner
+                .with_profile(&p, |profile| profile.name.clone())
+                .ok();
+            if name
+                .as_ref()
+                .is_some_and(|name| self.system.saved.contains(name))
+            {
+                continue;
+            }
             let saved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 self.details_save(&p)
                     .and_then(|()| repository::Host::save_immediately(self, &p))

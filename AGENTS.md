@@ -1991,10 +1991,15 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   problem (a failed or skipped save, a panic, a player left). No LOGOUT
   reaches the client, as in the original (the reactor is terminated before
   the players are cleared, so IoSession.write's key.isValid() check
-  disconnects instead): keep it. After touching any of this run the
-  live_world test `live_world_termination_saves_every_player` and the
-  command_sets suite with command-sets-oracle (docs/live-world.md,
-  "Termination").
+  disconnects instead): keep it. A termination that does not complete
+  is followed by an emergency save of everyone not yet saved; stale .tmp
+  saves are removed at boot. After touching any of this run the live_world
+  test `live_world_termination_saves_every_player`, `cargo test -p
+  rs09-server --features test-hooks --test live_world
+  live_world_termination_survives_a_panic_in_the_hook` (the feature is
+  test-only fault injection, never enabled for rs09-server), the
+  `world::live::server::tests` unit tests and the command_sets suite with
+  command-sets-oracle (docs/live-world.md, "Termination").
   The eighth round (world/live/round.rs holds its state): one dialogue
   interpreter per player made when first asked for, the live world itself
   as dialogue::Host/dialogue_dsl::Host/BankHost (talk.rs), Continue through

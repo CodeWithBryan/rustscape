@@ -1033,6 +1033,144 @@ fn live_world_termination_saves_every_player() {
     }
 }
 
+/// A panic inside the termination (`--features test-hooks` only:
+/// `server::start_with_faults` injects it right before the second save the
+/// termination hands to the saver). Two characters change something saved;
+/// a signal terminates the world. The termination saves the first of them,
+/// panics before the second, and does not reach its end, so the emergency
+/// save saves the second, and only it. Both save files hold the changes,
+/// each character is saved once after the worker stopped, and the summary
+/// reports the problem (`run()` would exit with an error).
+#[cfg(feature = "test-hooks")]
+#[test]
+fn live_world_termination_survives_a_panic_in_the_hook() {
+    let Some((cache, data)) = inputs() else {
+        eprintln!(
+            "SKIPPED: the live world needs assets/cache and runs/startup-loaders-oracle/template (or RS09_CACHE / RS09_STARTUP_WORLD)"
+        );
+        return;
+    };
+    let saves = std::env::temp_dir().join(format!("rs09-live-panic-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&saves);
+    let running = server::start_with_faults(
+        Options {
+            data,
+            cache: cache.clone(),
+            saves: saves.clone(),
+            verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        },
+        rs09_server::world::live::test_hooks::Faults::panic_before_termination_save(1),
+    )
+    .expect("the live world boots");
+    let limits = rs09_cache::Limits::default();
+    let catalog = Arc::new(
+        rs09_server::catalog::Catalog::new(
+            rs09_cache::store::Store::open(
+                &cache,
+                rs09_cache::store::StorageMode::Resident,
+                limits,
+            )
+            .unwrap(),
+            limits,
+            1024,
+            16 * 1024 * 1024,
+        )
+        .unwrap(),
+    );
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .unwrap();
+    let service = Service::new(
+        catalog,
+        Config {
+            authenticator: Some(running.authenticator.clone()),
+            world: Some(running.gate.clone()),
+            ..Config::default()
+        },
+        530,
+    )
+    .unwrap();
+    let names = ["panicone", "panictwo"];
+    let ended = running.ended();
+    let terminate = running.terminate_flag();
+    tokio.block_on(async {
+        let server = service
+            .start("127.0.0.1:0".parse().unwrap(), None)
+            .await
+            .unwrap();
+        let mut clients = Vec::new();
+        for (n, name) in names.iter().enumerate() {
+            let mut c = enter(server.tcp, name).await;
+            let x = 3221 + n as i32;
+            c.send(command(&format!("tele {x} 3219 0"))).await;
+            c.until(Duration::from_secs(10), "::tele", |c| {
+                c.position() == [x, 3219, 0]
+            })
+            .await;
+            c.send(command("item 995 9")).await;
+            c.until(Duration::from_secs(5), "::item 995 9", |c| {
+                c.containers
+                    .get(&93)
+                    .is_some_and(|c| c.values().any(|&(id, n)| id == 995 && n == 9))
+            })
+            .await;
+            clients.push(c);
+        }
+        let fire = Arc::new(tokio::sync::Notify::new());
+        fire.notify_one();
+        let signal = || {
+            let fire = fire.clone();
+            async move { fire.notified().await }
+        };
+        let outcome =
+            server::await_termination(&terminate, &ended, signal, Duration::from_secs(60)).await;
+        assert_eq!(
+            outcome,
+            server::Ended::Terminated,
+            "the worker ends after the panic"
+        );
+        server.shutdown().await.unwrap();
+        drop(clients);
+    });
+    let summary = running.stop();
+    eprintln!("{summary:?}");
+    assert!(
+        !summary.worker_panicked,
+        "the panic was in the hook, not a tick"
+    );
+    assert!(summary.termination.failures >= 1, "{summary:?}");
+    assert!(!summary.problems().is_empty(), "run() fails: {summary:?}");
+    let mut saved = summary.termination_saves.clone();
+    saved.sort();
+    assert_eq!(
+        saved, names,
+        "each character saved once after the worker stopped"
+    );
+    assert_eq!(summary.saves_failed, 0);
+    assert_eq!(summary.saves_written, summary.saves_queued);
+    for (n, name) in names.iter().enumerate() {
+        let text = std::fs::read_to_string(saves.join(format!("players/{name}.json")))
+            .unwrap_or_else(|e| panic!("{name}.json: {e}"));
+        let saved: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            saved["core_data"]["location"].as_str().map(str::to_owned),
+            Some(format!("{},3219,0", 3221 + n)),
+            "{name}'s saved location"
+        );
+        assert!(
+            saved["core_data"]["inventory"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| i["id"].as_str() == Some("995") && i["amount"].as_str() == Some("9")),
+            "{name}'s saved coins"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&saves);
+}
+
 /// The scenario a headless client drives against a running live world at
 /// `address` whose saves directory is `saves`: a new character, its login
 /// tick against the world trace, a walk, a second character, both logouts,

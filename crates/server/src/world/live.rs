@@ -67,6 +67,8 @@ pub mod subclasses;
 pub mod system;
 pub mod tabs;
 pub mod talk;
+#[cfg(feature = "test-hooks")]
+pub mod test_hooks;
 pub mod timers;
 pub mod trading;
 pub mod walk;
