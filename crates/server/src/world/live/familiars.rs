@@ -42,6 +42,7 @@
 pub mod pouches;
 
 use super::{P, combat::Attr, host::Live};
+use crate::player::save::ActiveFamiliar;
 use crate::{
     definitions::{item::Shared, option_handler},
     inventory::{
@@ -179,6 +180,43 @@ pub struct FamiliarWorld {
     pub npc_plugin: Option<option_handler::Handle>,
     /// The classes `install_familiars` registered, in order.
     pub registered: Vec<&'static str>,
+    /// Each familiar NPC's owner (filled at `NPC.init`, emptied at
+    /// `NPC.clear`): `node instanceof Familiar` without a scan.
+    pub npcs: BTreeMap<Node, Node>,
+    /// The familiar a player's save names whose class is not installed
+    /// here: written back unchanged by every save while the player has no
+    /// familiar, so the save does not lose it.
+    pub held: BTreeMap<Node, ActiveFamiliar>,
+}
+
+/// A copy of a saved familiar (`ActiveFamiliar` has no `Clone`).
+fn copy_active(active: &ActiveFamiliar) -> ActiveFamiliar {
+    match active {
+        ActiveFamiliar::None => ActiveFamiliar::None,
+        ActiveFamiliar::Pet { item_id } => ActiveFamiliar::Pet { item_id: *item_id },
+        ActiveFamiliar::Familiar {
+            original_id,
+            ticks,
+            special_points,
+            burden,
+            lifepoints,
+        } => ActiveFamiliar::Familiar {
+            original_id: *original_id,
+            ticks: *ticks,
+            special_points: *special_points,
+            burden: burden.clone(),
+            lifepoints: *lifepoints,
+        },
+    }
+}
+
+/// A saved number: JSON-simple's text, or the one int the saver writes.
+fn saved_int(value: Option<&Json>) -> Option<i32> {
+    match value? {
+        Json::Int(v) => i32::try_from(*v).ok(),
+        Json::Text(t) => t.parse().ok(),
+        _ => None,
+    }
 }
 
 /// `familiar.getContainer()`'s listener context: BurdenContainerListener's
@@ -409,12 +447,13 @@ impl Live {
     /// The familiar object whose NPC this is (`node instanceof Familiar`):
     /// the current familiar of a player's manager.
     pub fn familiar_of_npc(&self, node: Node) -> Option<Familiar<Live>> {
+        let owner = self.inner.familiars.npcs.get(&node)?;
         self.inner
             .familiars
             .managers
-            .values()
-            .filter_map(|m| m.familiar())
-            .find(|f| f.npc().node() == node)
+            .get(owner)
+            .and_then(|m| m.familiar())
+            .filter(|f| f.npc().node() == node)
     }
 
     /// The familiar classes, SummonFamiliarPlugin, FamiliarNPCOptionPlugin
@@ -482,8 +521,14 @@ impl Live {
         // QuestRepository.isComplete(WOLF_WHISTLE): the stage the save holds
         // (no quest class is registered; nothing in this world advances it).
         let complete = self.wolf_whistle_stage(p)? >= 100;
-        let cutscene = self.inner.attribute(p.node(), "in-cutscene").is_some();
-        if !complete && !cutscene {
+        if !complete && self.inner.attribute(p.node(), "in-cutscene").is_some() {
+            // `getAttribute("in-cutscene", null) != null`: only the Wolf
+            // Whistle cutscene sets it, and cutscenes are not ported.
+            return refuse(
+                "SummonFamiliarPlugin inside a cutscene (the in-cutscene attribute: cutscenes are not ported)",
+            );
+        }
+        if !complete {
             fm::Host::packet_message(
                 self,
                 p,
@@ -689,10 +734,55 @@ impl Live {
     }
 
     /// `FamiliarManager.parse(familiarData)` of the save file just loaded.
-    pub fn familiar_parse(&mut self, p: &P) -> Result<()> {
-        let Some(data) = self.inner.familiars.pending.remove(&p.node()) else {
+    ///
+    /// A saved familiar whose class is not installed here (only
+    /// SpiritWolfNPC and ThornySnailNPC are) would fail `FAMILIARS.get` and
+    /// with it every login of the account: it is refused by name instead,
+    /// parsed without its `familiar` entry, and the entry is held so each
+    /// save writes it back unchanged ([`FamiliarWorld::held`]).
+    pub fn familiar_parse(&mut self, p: &P, data: Option<Json>) -> Result<()> {
+        let Some(mut data) = data else {
             return Ok(());
         };
+        let has_pet = matches!(&data, Json::Object(e) if e.iter().any(|(k, _)| k == "currentPet"));
+        let unknown = match data.get("familiar") {
+            Some(f @ Json::Object(_)) if !has_pet => saved_int(f.get("originalId"))
+                .filter(|id| self.inner.familiars.registry.get(*id).is_none())
+                .map(|id| (id, f.clone())),
+            _ => None,
+        };
+        if let Some((original_id, saved)) = unknown {
+            self.inner.not_ported.skip(
+                "FamiliarManager.parse of a saved familiar whose class is not installed (kept in the save, not spawned)",
+            );
+            self.inner.log_line(format!(
+                "familiar {original_id} of the save is not installed: held, not spawned"
+            ));
+            let burden = match saved.get("inventory") {
+                Some(inventory @ Json::Array(_)) => {
+                    let defs = self.inner.items.clone();
+                    let mut c = self
+                        .inner
+                        .factory
+                        .create(30, ContainerType::Default, SortType::Id)
+                        .map_err(bind)?;
+                    c.parse(&json_value(inventory), &defs).map_err(bind)?;
+                    Some(c)
+                }
+                _ => None,
+            };
+            let held = ActiveFamiliar::Familiar {
+                original_id,
+                ticks: saved_int(saved.get("ticks")).ok_or(Error::Number)?,
+                special_points: saved_int(saved.get("specialPoints")).ok_or(Error::Number)?,
+                burden,
+                lifepoints: saved_int(saved.get("lifepoints")).ok_or(Error::Number)?,
+            };
+            self.inner.familiars.held.insert(p.node(), held);
+            if let Json::Object(entries) = &mut data {
+                entries.retain(|(k, _)| k != "familiar");
+            }
+        }
         let manager = self.familiar_manager(p)?;
         manager.parse(self, &data)
     }
@@ -702,7 +792,13 @@ impl Live {
         let Some(manager) = self.inner.familiars.managers.get(&p.node()).cloned() else {
             return Ok(());
         };
-        let active = manager.saved_active(self)?;
+        let mut active = manager.saved_active(self)?;
+        if manager.has_familiar() {
+            // A familiar summoned here replaces the one the save held.
+            self.inner.familiars.held.remove(&p.node());
+        } else if let Some(held) = self.inner.familiars.held.get(&p.node()) {
+            active = copy_active(held);
+        }
         self.inner
             .with_profile(p, |profile| profile.persisted.familiars.active = active)
             .map_err(bind)
@@ -717,6 +813,8 @@ impl Live {
     pub fn familiar_forget(&mut self, node: Node) {
         self.inner.familiars.managers.remove(&node);
         self.inner.familiars.pending.remove(&node);
+        self.inner.familiars.held.remove(&node);
+        self.inner.familiars.npcs.retain(|_, owner| *owner != node);
     }
     /// FamiliarNPCOptionPlugin's handler object.
     pub fn is_familiar_npc_plugin(handle: &option_handler::Handle) -> bool {
@@ -923,6 +1021,18 @@ impl fm::Host for Live {
     }
     fn npc_init(&mut self, npc: &P) -> Result<()> {
         // NPC.init(): the base body (a familiar is never an AbstractNPC).
+        // The NPC's owner is recorded first: init's `this instanceof
+        // Familiar` (the saved hp) asks for it.
+        let owner = self
+            .inner
+            .familiars
+            .managers
+            .iter()
+            .find(|(_, m)| m.familiar().is_some_and(|f| f.npc().node() == npc.node()))
+            .map(|(owner, _)| *owner);
+        if let Some(owner) = owner {
+            self.inner.familiars.npcs.insert(npc.node(), owner);
+        }
         self.npc_init_base(npc.node()).map_err(bind)?;
         self.familiar_npc_inert(npc);
         Ok(())
@@ -930,6 +1040,7 @@ impl fm::Host for Live {
     fn npc_clear(&mut self, npc: &P) -> Result<()> {
         let mover = npc.node();
         self.walk.familiar_follows.retain(|(_, n)| *n != mover);
+        self.inner.familiars.npcs.remove(&mover);
         Live::npc_clear(self, &npc.0).map_err(bind)
     }
     fn npc_transform(&mut self, npc: &P, id: i32) -> Result<()> {
@@ -992,7 +1103,13 @@ impl fm::Host for Live {
         Ok(self.npc_renderable(node))
     }
     fn walking_update(&mut self, node: &P) -> Result<()> {
-        refuse("WalkingQueue.update of an unrendered familiar outside the update sequence")
+        // getWalkingQueue().update(): the teleport location `call` set is
+        // applied (with the NPC's region move) right away.
+        let n = node.node();
+        self.with_walk(|world| world.walking_update(n))
+            .map_err(bind)?;
+        self.project_npc(n);
+        Ok(())
     }
     fn masks_prepare(&mut self, node: &P) -> Result<()> {
         self.npc_prepare_masks(node.node()).map_err(bind)

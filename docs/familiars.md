@@ -236,5 +236,8 @@ tab's call, withdraw-all and "Dismiss now", and `RegionManager.getSpawnLocation`
 Refused by name there: the individual specials and `SummoningScroll`, the
 familiar dialogues, `DismissDialoguePlugin`, the beast of burden interface
 (store and withdraw), familiar combat (the combat libraries see a familiar's
-NPC as a plain NPC), forager production and every other familiar class.
-See docs/live-world.md.
+NPC as a plain NPC, and `isAttackable` with a familiar is a named refusal),
+forager production and every other familiar class. A saved familiar whose
+class is not installed does not fail the login: it is refused by name, not
+spawned, and written back unchanged by every save until a familiar is
+summoned. See docs/live-world.md.

@@ -1051,6 +1051,14 @@ impl<S: Services> World<'_, S> {
             Arrival::Interaction(approach),
         )
     }
+    /// `entity.getWalkingQueue().update()` on its own, outside the entity's
+    /// tick (`Familiar.call` of an unrendered familiar: the live world's
+    /// familiars).
+    pub fn walking_update(&mut self, node: Node) -> Result<()> {
+        let mut q = self.queue(node)?;
+        q.update(&mut Walking { world: self, node })
+            .map_err(Error::Walking)
+    }
     pub fn run_motion(&mut self, node: Node, motion: Movement) -> Result<()> {
         let manager = self.state.actor(node)?.manager.clone();
         self.run_motion_captured(node, manager, motion)

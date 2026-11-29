@@ -858,6 +858,15 @@ impl cp::Host for Live {
         style: Option<CombatStyle>,
         message: bool,
     ) -> Result<bool> {
+        // Familiar.isAttackable and a familiar attacking: the familiar
+        // combat rules are not joined (super::super::familiars).
+        if self.familiar_of_npc(victim.node()).is_some()
+            || self.familiar_of_npc(attacker.node()).is_some()
+        {
+            return refuse(
+                "Familiar.isAttackable / a familiar in combat (familiar combat rules are not joined)",
+            );
+        }
         npc_behaviour::combat::is_attackable(self, victim, attacker, style, message)
     }
     fn face(&mut self, entity: &P, target: Option<&P>) -> Result<()> {

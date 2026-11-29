@@ -961,11 +961,14 @@ impl login::Host<P> for Live {
         });
         // The messages and skull calls of the timers the parse registered.
         self.run_timer_calls();
+        // The familiarManager object the save host kept, taken now so a
+        // failure below leaves nothing behind for a later login.
+        let familiar_data = self.inner.familiars.pending.remove(&p.node());
         let outcome = outcome.map_err(native)?;
-        // FamiliarManager.parse(familiarData): the save host kept the
-        // object; the world parses it now (super::familiars). A failure is
-        // the parse's own failure, printed as PlayerParser.parse prints it.
-        if let Err(error) = self.familiar_parse(p) {
+        // FamiliarManager.parse(familiarData): the world parses it now
+        // (super::familiars). A failure is the parse's own failure, printed
+        // as PlayerParser.parse prints it.
+        if let Err(error) = self.familiar_parse(p, familiar_data) {
             self.drain_all();
             self.inner
                 .log_line(format!("PlayerParser.parse printed {error:?}"));

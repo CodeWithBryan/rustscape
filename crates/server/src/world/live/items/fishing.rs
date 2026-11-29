@@ -12,8 +12,9 @@
 //! `incrementAttribute`, `RandomFunction.RANDOM.nextDouble()` and the
 //! world's dev-mode setting.
 //!
-//! Not ported, and answered by name (docs/live-world.md): the familiar
-//! (none, so no forager acts and the boost is 0), SkillcapePerks
+//! The familiar and its boost are the player's familiar manager's
+//! (super::super::familiars; no forager class is installed, so none acts).
+//! Not ported, and answered by name (docs/live-world.md): SkillcapePerks
 //! (inactive), the ResourceProducedEvent and the Fist of Guthix gloves'
 //! charges (skipped). Barehand fishing's Fremennik diary task is a
 //! refusal; nothing here sets the barbarian training attribute it needs.
