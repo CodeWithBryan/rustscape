@@ -259,6 +259,22 @@ impl Ctx<'_> {
             .node_location(p.node())
             .map_err(lerr)?
             .ok_or(listeners::Error::Null)?;
+        let option = String::from_utf16_lossy(option);
+        self.zone_ask(p, &location, kind, target, &option, None, installed_asked)
+    }
+    /// [`Self::content_zones`] with the option as a string and the item's
+    /// value when the caller read it.
+    #[allow(clippy::too_many_arguments)]
+    fn zone_ask(
+        &mut self,
+        p: &P,
+        location: &crate::world::doors::Location,
+        kind: super::content_zones::Kind,
+        target: &super::content_zones::Target,
+        option: &str,
+        item_value: Option<i64>,
+        installed_asked: bool,
+    ) -> listeners::Result<bool> {
         let player = self.0.inner.canonical(p).player.clone();
         // PhasmatysZone.hasAmulet and GnomeCopterActivity's "gc:flying".
         let facts = super::content_zones::Facts {
@@ -267,14 +283,14 @@ impl Ctx<'_> {
                 player.attributes().get("gc:flying"),
                 Some(crate::player::attributes::AttributeValue::Bool(true))
             ),
+            item_value,
         };
-        let option = String::from_utf16_lossy(option);
         super::content_zones::entity_interact(
             &mut self.0.inner.not_ported,
-            &location,
+            location,
             kind,
             target,
-            &option,
+            option,
             &facts,
             installed_asked,
         )
@@ -961,14 +977,46 @@ impl item_option::Context for Ctx<'_> {
         Ok(())
     }
     fn zone_interact(&mut self, player: &Node, node: &Node, option: &OptionHandle) -> Result<bool> {
+        // ZoneMonitor.interact(item, option) before the ITEM listeners: the
+        // recorded zones at the player's location (super::content_zones),
+        // the installed ones (DarkZone's light source) read there too.
         let p = self.player_of(player)?;
-        let _ = (node, option);
-        let monitor = self.0.monitor(&p.0);
-        if monitor.zones().is_empty() {
-            // ZoneMonitor.interact with no zone: false.
-            return Ok(false);
-        }
-        refused("ZoneMonitor.interact inside a region zone (zone interactions are content)")
+        let Node::Item(item) = node else {
+            return refused("InteractPlugin.handleItemOption's zone check for a non-item");
+        };
+        let option = option.read().name().ok_or(Error::Null)?;
+        let (id, name, value) = {
+            let item = item.read();
+            // `getValue()`, read only for BountyHunterActivity's "drop".
+            let value = if option == "drop" {
+                item.value(&self.0.inner.items).ok()
+            } else {
+                None
+            };
+            (item.id(), item.name.clone(), value)
+        };
+        let location = self
+            .0
+            .inner
+            .state
+            .node_location(p.node())
+            .map_err(err)?
+            .ok_or(Error::Null)?;
+        let target = super::content_zones::Target {
+            id,
+            wrapper: None,
+            name: name.as_deref(),
+        };
+        self.zone_ask(
+            &p,
+            &location,
+            super::content_zones::Kind::Item,
+            &target,
+            &option,
+            value,
+            false,
+        )
+        .map_err(err)
     }
     fn handler_handle(&mut self, handler: usize, _: &Node, _: &Node, _: &str) -> Result<bool> {
         refused(&format!(

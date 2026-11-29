@@ -646,7 +646,8 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   ground item targets ask the same zones (Kind, SCENERY_ONLY and Facts in
   content_zones.rs, wired in items.rs `zone_on` and ground_items.rs
   `zone`); after touching that run the live_world `zonenpc` scenario
-  (from `shop`) too. Inventory item options are not wired. See
+  (from `shop`) too; inventory item options ask them in items.rs
+  `zone_interact` (handleItemOption, before the ITEM listeners). See
   docs/live-world-zones.md.
 - For cooking (world/cooking: CookingRewrite's use-with listener, the
   Standard/Pie/Pizza/IntentionalBurn pulses, CookingDialogue and

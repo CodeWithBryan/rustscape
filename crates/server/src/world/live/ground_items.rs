@@ -828,23 +828,27 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             let item = ground.read().item.clone();
             let item = item.read();
             (Kind::Ground, item.id(), item.name.clone())
-        } else {
+        } else if cz::any_override(&player) {
             return Err(legacy::Error::Binding(Some(
-                "not ported in the live world: ZoneMonitor.interact for a legacy target that is not scenery, a player or a ground item".into(),
+                "not ported in the live world: ZoneMonitor.interact inside an overriding zone for a legacy target that is not scenery, a player, an NPC row or a ground item".into(),
             )));
+        } else {
+            // No recorded zone overrides interact here: ZoneMonitor.interact
+            // answers false whatever the target.
+            return Ok(false);
         };
         // PhasmatysZone.hasAmulet and GnomeCopterActivity's "gc:flying".
-        let facts = self
-            .players
-            .get(&p)
-            .map(|slot| Facts {
-                ghostspeak: slot.canonical.player.equipment().contains(552, 1),
-                gc_flying: matches!(
-                    slot.canonical.player.attributes().get("gc:flying"),
-                    Some(crate::player::attributes::AttributeValue::Bool(true))
-                ),
-            })
-            .unwrap_or_default();
+        let slot = self.players.get(&p).ok_or(legacy::Error::Null)?;
+        let facts = Facts {
+            ghostspeak: slot.canonical.player.equipment().contains(552, 1),
+            gc_flying: matches!(
+                slot.canonical.player.attributes().get("gc:flying"),
+                Some(crate::player::attributes::AttributeValue::Bool(true))
+            ),
+            // No legacy target here is dropped: BountyHunterActivity's value
+            // branch ("drop") is not reached from this path.
+            item_value: None,
+        };
         let target = cz::Target {
             id,
             wrapper: None,

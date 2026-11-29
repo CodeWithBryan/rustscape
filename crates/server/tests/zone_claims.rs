@@ -465,3 +465,110 @@ fn entity_cases() {
         Decision::False
     );
 }
+
+/// `decide_for` for inventory items (`handleItemOption`), the installed
+/// zones read when no monitor is asked, and a null name.
+#[test]
+fn item_and_null_cases() {
+    use content_zones::{Decision, Facts, Kind, Target};
+    use rs09_server::world::{dark_zone::LightSource, live::content_zones};
+    let refused = |d: &Decision| matches!(d, Decision::Refused(_));
+    let t = |id, name| Target {
+        id,
+        wrapper: None,
+        name: Some(name),
+    };
+    let no = Facts::default();
+    // A duel area takes an inventory "Drop" too.
+    let duel = zone_claims::rows()
+        .iter()
+        .find(|r| r.class == "content.minigame.duel.DuelArea")
+        .unwrap();
+    let [x, y] = duel.rect.south_west;
+    let z = duel.rect.plane;
+    let d = content_zones::decide_for(x, y, z, Kind::Item, &t(1923, "Bowl"), "Drop", &no, false);
+    assert!(refused(&d), "{d:?}");
+    // Lumbridge: nothing takes an inventory option.
+    assert_eq!(
+        content_zones::decide_for(
+            3222,
+            3218,
+            0,
+            Kind::Item,
+            &t(315, "Shrimps"),
+            "Eat",
+            &no,
+            false
+        ),
+        Decision::False
+    );
+    // The Bounty Hunter crater: "drop" (case sensitive) of an item worth
+    // more than 1000; "Drop" and cheap items pass; an unread value refuses.
+    let bh = |option, value| {
+        let facts = Facts {
+            item_value: value,
+            ..Facts::default()
+        };
+        content_zones::decide_for(
+            1560,
+            5780,
+            0,
+            Kind::Item,
+            &t(1, "Item"),
+            option,
+            &facts,
+            false,
+        )
+    };
+    assert!(refused(&bh("drop", Some(1001))));
+    assert_eq!(bh("drop", Some(1000)), Decision::False);
+    assert_eq!(bh("Drop", Some(5000)), Decision::False);
+    assert!(refused(&bh("drop", None)));
+    // DarkZone (installed) read when no monitor is asked: a lit candle's
+    // "Drop" (lowered) is taken; with the monitor asked it is left to it.
+    let candle = LightSource::Candle.product();
+    let dark = |asked| {
+        content_zones::decide_for(
+            1750,
+            5150,
+            0,
+            Kind::Item,
+            &t(candle, "Lit candle"),
+            "Drop",
+            &no,
+            asked,
+        )
+    };
+    assert!(refused(&dark(false)));
+    assert_eq!(dark(true), Decision::False);
+    // WildernessZone (installed): an NPC named like a Revenant, read
+    // without a monitor.
+    let rev = content_zones::decide_for(
+        3100,
+        3600,
+        0,
+        Kind::Npc,
+        &t(6604, "Revenant imp"),
+        "Talk-to",
+        &no,
+        false,
+    );
+    assert!(refused(&rev), "{rev:?}");
+    // A null name where a branch reads it: the original throws.
+    let unnamed = Target {
+        id: 1,
+        wrapper: None,
+        name: None,
+    };
+    let Decision::Refused(why) =
+        content_zones::decide_for(3660, 3490, 0, Kind::Npc, &unnamed, "Talk-to", &no, true)
+    else {
+        panic!("a nameless NPC in Port Phasmatys was not refused");
+    };
+    assert!(why.contains("getName() is null"), "{why}");
+    // ... and where no branch reads it, nothing happens.
+    assert_eq!(
+        content_zones::decide_for(3222, 3218, 0, Kind::Npc, &unnamed, "Talk-to", &no, true),
+        Decision::False
+    );
+}

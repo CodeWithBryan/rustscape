@@ -1,9 +1,8 @@
 # Content zones before options (`world/live/content_zones.rs`)
 
 Scope: `ZoneMonitor.interact(target, option)` for a **scenery**, **NPC**,
-**player** or **ground item** target in `rs09-server --world`, for the
-content zones the original registers at start-up. Inventory item options
-are not changed by this work (see "Not covered").
+**player**, **ground item** or **inventory item** target in `rs09-server
+--world`, for the content zones the original registers at start-up.
 
 ## The original's order
 
@@ -116,9 +115,16 @@ after the message; the live world did not before this binding. The zone's
 write of its shared `player` field on every call is not observable and
 not kept.
 
-## NPC, player and ground item targets
+## NPC, player, ground item and inventory item targets
 
 The same zones are asked, at the original's points:
+
+- Inventory items: `InteractPlugin.handleItemOption`'s pulse asks
+  `ZoneMonitor.interact(item, option)` before `InteractionListeners.run(...,
+  ITEM, ...)` (the instant-listener exemption is inside `run`, so it does
+  not apply here): `zone_interact` in `items.rs`, over the recorded zones
+  with the installed ones read (DarkZone's light source). Before this, any
+  item option inside an installed zone was refused whole.
 
 - Legacy path (`InteractPlugin`'s walk, delayed and default arrivals):
   `WalkHost::zone` in `ground_items.rs` for a player target (the player
@@ -163,10 +169,23 @@ What each override does with a non-scenery target, from the pinned source
   their option cast the target to a scenery: refused for another kind.
 - DuelArea takes every target (no duel session in this world).
 - BountyHunterActivity takes a ground item's "take" (case sensitive; the
-  cache's ground option is "Take", so in practice never).
-- GnomeCopterActivity takes any ground item (a GroundItem is an Item)
-  while the player's "gc:flying" attribute is true; nothing in this world
-  sets it (flyGnomeCopter is behind the refused scenery 30032).
+  cache's ground option is "Take", so in practice never) and an item's
+  "drop" (case sensitive; inventory options are "Drop") worth more than
+  1000 by `Item.getValue()` (read only for that option; an unreadable
+  value is refused by name).
+- GnomeCopterActivity takes any item or ground item (a GroundItem is an
+  Item) while the player's "gc:flying" attribute is true; nothing in this
+  world sets it (flyGnomeCopter is behind the refused scenery 30032).
+- DarkZone (installed) takes a light source's lowered "drop" or
+  "extinguish" for an item or ground item; refused by name (its message
+  and `true` are not run from here).
+- A branch that reads `target.getName()` of a target with no name (the
+  original throws a NullPointerException, caught and logged at the
+  arrival) is refused by name ("getName() is null"); a branch that does
+  not read it is unaffected.
+- A legacy target that is neither scenery, a player, an NPC with a start-up
+  or runtime row nor a ground item is refused only where a recorded zone
+  overrides `interact`; elsewhere the answer is false, as before.
 - VarrockGuardSignpost's zone: an option containing "pickpocket" on a
   target whose lowered name contains "guard" is
   `GlobalStats.incrementGuardPickpockets()`, a named skip ("statistics
@@ -207,20 +226,29 @@ scenery. The option's handler does not run and the player gets no message.
 
 ## Not covered
 
-- Inventory item options (`InteractPlugin.handleItemOption`, still refused
-  inside any installed zone, and the listener path's ITEM type, which is
-  instant in the original and asks no zone).
+- The listener path's ITEM type itself: it is instant in the original and
+  asks no zone (the zone check is `handleItemOption`'s, above).
 - `handleUseWith`, `actionButton` and the other MapZone members of content
   zones.
 
 ## Evidence
 
 - live_world `zonenpc` (run from `shop`): Port Phasmatys' ghost
-  shopkeeper (1699) "Trade" opens no shop without the amulet of ghostspeak
-  and opens the Port Phasmatys General Store with it; a bowl dropped in a
-  duel arena cannot be taken back. The `shop` scenario's Lumbridge trade
-  and the `items` scenario's drop and take are the same options outside
-  any zone.
+  shopkeeper (1699) "Trade" opens no interface and sends no message
+  without the amulet of ghostspeak (the walk to it runs: the zone is asked
+  at the arrival) and opens the Port Phasmatys General Store with it; in a
+  duel arena an inventory Drop (item path), Follow (legacy path) and Trade
+  with (listener path) do nothing and say nothing; a pickpocket of a
+  Varrock guard inside the guard zone reaches ThievingListeners (the level
+  message). The `shop`, `items` and `follow`/`trade` scenarios are the
+  same options outside any zone; the `grave` scenario reads a grave (a
+  runtime NPC's listener option).
+- No ground item option is checked live inside a zone that takes it: no
+  ground spawn lies in one, and a drop inside a duel arena is now refused.
+  No NPC Attack is checked inside a zone that would take it: no NPC
+  spawns in a duel arena and Port Phasmatys' ghosts are not attackable
+  targets for a test; Attack (AttackListener, instant) asks no zone in
+  the original and here.
 - `tests/zone_claims.rs` `entity_cases`: Thakkrad, the Rellekka sailors,
   Barrows' scenery-only ids, the ghosts with and without the amulet, the
   ghost banker, the Varrock guard's skip, the MTA arena items on the

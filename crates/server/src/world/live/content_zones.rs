@@ -100,6 +100,14 @@ pub enum Kind {
     Player,
     /// A GroundItem (which is also an `Item`).
     Ground,
+    /// An inventory (or other container) Item: `InteractPlugin.handleItemOption`.
+    Item,
+}
+impl Kind {
+    /// `target instanceof Item` (a GroundItem is one).
+    fn is_item(self) -> bool {
+        matches!(self, Kind::Item | Kind::Ground)
+    }
 }
 
 /// The overrides whose id branches all sit under `target instanceof
@@ -128,6 +136,9 @@ pub struct Facts {
     pub ghostspeak: bool,
     /// `getAttribute("gc:flying", false)`.
     pub gc_flying: bool,
+    /// `((Item) target).getValue()` (BountyHunterActivity's "drop"), when
+    /// the caller could read it; `None` refuses that branch by name.
+    pub item_value: Option<i64>,
 }
 
 /// `NPCs.GHOST_BANKER_1702`, for which PhasmatysZone answers false first.
@@ -313,6 +324,7 @@ fn refusal(row: &zone_claims::Row, kind: Kind, id: i32, option: &str) -> String 
         Kind::Npc => "NPC",
         Kind::Player => "player",
         Kind::Ground => "ground item",
+        Kind::Item => "item",
     };
     format!(
         "not ported in the live world: {}.interact for {kind} {id} \"{option}\" (zone {})",
@@ -350,6 +362,16 @@ pub struct Target<'a> {
     pub id: i32,
     pub wrapper: Option<i32>,
     pub name: Option<&'a str>,
+}
+
+/// A branch read `target.getName()` and the target has none: the original
+/// throws (a NullPointerException on `getName().toLowerCase()`, `.equals`,
+/// `.contains`), which the arrival catches and logs; refused here.
+fn null_name(row: &zone_claims::Row, kind: Kind, id: i32, option: &str) -> Decision {
+    Decision::Refused(format!(
+        "{}: getName() is null (the original throws)",
+        refusal(row, kind, id, option)
+    ))
 }
 
 /// `ZoneMonitor.interact(scenery, option)` over the recorded content zones
@@ -392,8 +414,12 @@ pub fn decide_for(
             continue;
         }
         if INSTALLED.contains(&row.interact) {
-            if !installed_asked && installed_takes(row, kind, target, option) {
-                return Decision::Refused(refusal(row, kind, target.id, option));
+            if !installed_asked {
+                match installed_takes(row, kind, target, option) {
+                    Some(false) => {}
+                    Some(true) => return Decision::Refused(refusal(row, kind, target.id, option)),
+                    None => return null_name(row, kind, target.id, option),
+                }
             }
             continue;
         }
@@ -426,25 +452,51 @@ pub fn decide_for(
                         .any(|(zone, crate_id)| *zone == row.name && *crate_id == target.id)
             }
             Scenery::Alchemist(any, by_option) => {
-                listed(any) || gated(by_option) || target.name == Some("Cupboard")
+                if listed(any) || gated(by_option) {
+                    true
+                } else {
+                    match target.name {
+                        Some(name) => name == "Cupboard",
+                        None => return null_name(row, kind, target.id, option),
+                    }
+                }
             }
             Scenery::Options(names) => names.contains(&option),
             Scenery::Pickpocket => {
-                if lowercase_root(option).contains("pickpocket")
-                    && target
-                        .name
-                        .is_some_and(|n| lowercase_root(n).contains("guard"))
-                {
-                    skip = Some(GUARD_PICKPOCKET);
+                if lowercase_root(option).contains("pickpocket") {
+                    let Some(name) = target.name else {
+                        return null_name(row, kind, target.id, option);
+                    };
+                    if lowercase_root(name).contains("guard") {
+                        skip = Some(GUARD_PICKPOCKET);
+                    }
                 }
                 false
             }
-            Scenery::GroundTake => kind == Kind::Ground && option == "take",
+            // `target instanceof GroundItem && "take"`, then `target
+            // instanceof Item && "drop"` with `getValue() > 1000`.
+            Scenery::GroundTake => {
+                if kind == Kind::Ground && option == "take" {
+                    true
+                } else if kind.is_item() && option == "drop" {
+                    match facts.item_value {
+                        Some(value) => value > 1000,
+                        None => {
+                            return Decision::Refused(format!(
+                                "{}: the item's value could not be read",
+                                refusal(row, kind, target.id, option)
+                            ));
+                        }
+                    }
+                } else {
+                    false
+                }
+            }
             Scenery::GnomeCopter(ids) => {
                 if scenery {
                     listed(ids)
                 } else {
-                    kind == Kind::Ground && facts.gc_flying
+                    kind.is_item() && facts.gc_flying
                 }
             }
             Scenery::Phasmatys(ids) => {
@@ -453,11 +505,12 @@ pub fn decide_for(
                         // The zone answers false for the ghost banker.
                         continue;
                     }
-                    let ghost = target.name.is_some_and(|n| {
-                        lowercase_root(n).contains("ghost")
-                            || n.eq_ignore_ascii_case("velorina")
-                            || n.contains("husband")
-                    });
+                    let Some(n) = target.name else {
+                        return null_name(row, kind, target.id, option);
+                    };
+                    let ghost = lowercase_root(n).contains("ghost")
+                        || n.eq_ignore_ascii_case("velorina")
+                        || n.contains("husband");
                     if ghost && !facts.ghostspeak {
                         return Decision::Refused(refusal(row, kind, target.id, option));
                     }
@@ -494,21 +547,27 @@ pub fn decide_for(
 
 /// The installed zones' overrides (WildernessZone, DarkZone) for a target,
 /// read from the pinned source, for a caller that asks no monitor.
-fn installed_takes(row: &zone_claims::Row, kind: Kind, target: &Target, option: &str) -> bool {
-    match row.interact {
+/// `None`: the branch read a null name (the original throws).
+fn installed_takes(
+    row: &zone_claims::Row,
+    kind: Kind,
+    target: &Target,
+    option: &str,
+) -> Option<bool> {
+    Some(match row.interact {
         // `target instanceof NPC && getName().contains("Revenant")`.
         "core.game.world.map.zone.impl.WildernessZone" => {
-            kind == Kind::Npc && target.name.is_some_and(|n| n.contains("Revenant"))
+            kind == Kind::Npc && target.name?.contains("Revenant")
         }
         // `target instanceof Item` (a ground item is one), a light source's
         // product id, and the lowered option "drop" or "extinguish".
         "core.game.world.map.zone.impl.DarkZone" => {
-            kind == Kind::Ground
+            kind.is_item()
                 && crate::world::dark_zone::LightSource::for_product_id(target.id).is_some()
                 && matches!(lowercase_root(option).as_str(), "drop" | "extinguish")
         }
         _ => false,
-    }
+    })
 }
 
 /// `player.getZoneMonitor().interact(scenery, option)` over the recorded
@@ -592,4 +651,13 @@ pub fn entity_interact(
         Decision::Refused(what) => Err(what),
         Decision::Swap(_) => Err(format!("unexpected trapdoor swap for a {kind:?} target")),
     }
+}
+
+/// Whether any recorded zone at the location overrides `interact` (a
+/// target this world cannot describe is refused only there).
+pub fn any_override(player: &Location) -> bool {
+    let [x, y, z] = player.coordinates();
+    zone_claims::at(x, y, z)
+        .iter()
+        .any(|row| row.overrides_interact())
 }
