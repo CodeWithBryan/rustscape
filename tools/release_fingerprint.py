@@ -25,6 +25,7 @@ a checkout does not change the fingerprint.
 
     release_fingerprint.py compute COMPONENT --toolchain V [--commit SHA] > fingerprint.txt
     release_fingerprint.py decide COMPONENT --toolchain V --repo OWNER/NAME --out DIR [--force] [--existing TAG]
+    release_fingerprint.py latest-tag COMPONENT --repo OWNER/NAME
 
 `decide` (run by the release workflow, with `gh` signed in) finds the
 component's last release, downloads its fingerprint.txt, and writes
@@ -511,9 +512,15 @@ def main():
     d.add_argument("--out", type=pathlib.Path, required=True)
     d.add_argument("--force", action="store_true")
     d.add_argument("--existing", metavar="TAG", help="attach to this hand-made release")
+    t = sub.add_parser("latest-tag", help="print the tag of a component's newest release")
+    t.add_argument("component", choices=COMPONENTS)
+    t.add_argument("--repo", required=True)
     args = parser.parse_args()
     if args.command == "compute":
         sys.stdout.write(compute(args.component, args.toolchain, args.commit))
+    elif args.command == "latest-tag":
+        last = latest_release(args.component, all_releases(args.repo))
+        print(last["tag_name"] if last else "")
     else:
         decide(args.component, args.toolchain, args.repo, args.out, args.force, args.existing)
 

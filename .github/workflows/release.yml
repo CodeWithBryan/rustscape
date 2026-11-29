@@ -216,12 +216,24 @@ jobs:
             cat deploy/client/release-notes.md release/notes.md > release/body.md
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
               --title "Windows client ${TAG#client-}" --notes-file release/body.md $assets
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+            # Published and kept off "latest" in one call: a release published
+            # without --latest=false becomes latest, and a later
+            # --latest=false does not take that back.
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
           fi
-          # Never "latest", a hand-made client release included: that stays
-          # the server's (the hosted world's updater of before the split asks
-          # GitHub for the latest release).
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest=false
+          # "Latest" stays the server's (the hosted world's updater of before
+          # the split asks GitHub for the latest release). If a client
+          # release holds it (one published by hand with "Set as latest"),
+          # give it back to the newest server release.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          case "$latest" in
+            client-*)
+              server=$(python tools/release_fingerprint.py latest-tag server --repo "$GITHUB_REPOSITORY")
+              if [ -n "$server" ]; then
+                gh release edit "$server" --repo "$GITHUB_REPOSITORY" --latest
+              fi
+              ;;
+          esac
       - name: Remove an unpublished draft
         if: failure() && steps.decide.outputs.existing == 'false' && steps.decide.outputs.release == 'true'
         env:
