@@ -78,6 +78,7 @@ fn seeded_character_kills_a_lumbridge_goblin_and_gains_experience() {
         cache: cache.clone(),
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        event_probe: Vec::new(),
     })
     .expect("the live world boots");
     let limits = rs09_cache::Limits::default();

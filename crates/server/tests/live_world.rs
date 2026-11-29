@@ -841,6 +841,7 @@ fn live_world_termination_saves_every_player() {
             cache: cache.clone(),
             saves: saves.clone(),
             verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+            event_probe: Vec::new(),
         })
         .expect("the live world boots");
         let limits = rs09_cache::Limits::default();
@@ -1117,6 +1118,7 @@ fn live_world_termination_survives_a_panic_in_the_hook() {
             cache: cache.clone(),
             saves: saves.clone(),
             verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+            event_probe: Vec::new(),
         },
         rs09_server::world::live::test_hooks::Faults::panic_before_termination_save(1),
     )
