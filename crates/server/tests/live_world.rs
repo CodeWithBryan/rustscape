@@ -3790,13 +3790,19 @@ async fn multiway_part(
     };
     one.until(Duration::from_secs(15), "Zeke", |c| zeke(c).is_some())
         .await;
-    let (index, _) = zeke(&one).unwrap();
-    one.send(npc_option1(index)).await;
-    one.until(Duration::from_secs(30), "the walk to Zeke", |c| {
-        let Some((_, z)) = zeke(c) else { return false };
-        let p = c.position();
-        (p[0] - z[0]).abs().max((p[1] - z[1]).abs()) <= 1
-    })
+    // Zeke wanders: a walk that ends a tile beyond him clicks him again
+    // where he now stands (npc_action_until).
+    npc_action_until(
+        &mut one,
+        "the walk to Zeke",
+        |c| zeke(c).map(|(i, _)| i),
+        npc_option1,
+        |c| {
+            let Some((_, z)) = zeke(c) else { return false };
+            let p = c.position();
+            (p[0] - z[0]).abs().max((p[1] - z[1]).abs()) <= 1
+        },
+    )
     .await;
     one.pump(Duration::from_secs(2)).await;
     let closes: Vec<i32> = one.frames[frames_from..]
@@ -4376,6 +4382,12 @@ async fn use_with_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     })
     .await;
     let index = keeper(&one).unwrap();
+    // Where the shop keeper stood when the dagger was used on it.
+    let clicked = {
+        let base = one.base.unwrap();
+        let tile = one.npcs.actors.get(&(index as usize)).unwrap().tile;
+        [base[0] + tile[0], base[1] + tile[1]]
+    };
     let from = one.messages.len();
     one.send(use_with_npc(1205, 0, index)).await;
     one.until(Duration::from_secs(20), "nothing interesting (NPC)", |c| {
@@ -4397,11 +4409,15 @@ async fn use_with_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         .find(|(_, m)| m.starts_with("With: "))
         .map(|(_, m)| m.clone());
     eprintln!("useone's debug line: {with:?}");
-    // The debug line carries the shop keeper's tile when the walk arrived:
-    // useone is never on it (DestinationFlag.ENTITY). The shop keeper
-    // wanders, and MovementPulse leads a walking target
+    // The debug line carries the shop keeper's tile when the walk arrived.
+    // A shop keeper standing still is reached from a tile next to it
+    // (DestinationFlag.ENTITY; a mover inside it steps out first). The shop
+    // keeper wanders, and MovementPulse leads a walking target
     // (checkForEntityPathInterrupt) and reaches it from a tile around the
-    // led point, so the arrival is one to three tiles from it.
+    // led point, so the arrival is one to three tiles from it, or none when
+    // the shop keeper's own step in that tick took it onto useone's tile:
+    // the led-point test (`radius` 1 while the target has a path) does not
+    // look at the target's tile.
     let with = with.expect("useone's debug line for the shop keeper");
     let tile: Vec<i32> = with
         .strip_prefix("With: NPC 520, [")
@@ -4412,8 +4428,8 @@ async fn use_with_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         .collect();
     let arrival = (at[0] - tile[0]).abs().max((at[1] - tile[1]).abs());
     assert!(
-        (1..=3).contains(&arrival),
-        "useone near the shop keeper at arrival, not {arrival} tiles from {tile:?}"
+        (1..=3).contains(&arrival) || (arrival == 0 && tile[..2] != clicked),
+        "useone near the shop keeper at arrival, not {arrival} tiles from {tile:?} (it stood at {clicked:?} when used on)"
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -8843,14 +8859,20 @@ async fn use_content_scenario(address: std::net::SocketAddr, saves: &std::path::
         stray(c).is_some()
     })
     .await;
-    let index = stray(&dog).unwrap();
+    // The stray dog wanders: a walk that ends without reaching it uses the
+    // bones on it again (npc_action_until).
     let from = dog.messages.len();
-    dog.send(use_with_npc(526, 0, index)).await;
-    dog.until(Duration::from_secs(30), "the dog fed", |c| {
-        c.messages[from..]
-            .iter()
-            .any(|(_, m)| m == "You feed the stray dog your bones.")
-    })
+    let index = npc_action_until(
+        &mut dog,
+        "the dog fed",
+        stray,
+        |index| use_with_npc(526, 0, index),
+        |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "You feed the stray dog your bones.")
+        },
+    )
     .await;
     dog.until(Duration::from_secs(5), "the bones gone", |c| {
         held(c, 526) == 0
@@ -9456,6 +9478,51 @@ const ALTAR: [i32; 2] = [3243, 3206];
 const ALTAR_STAND: [i32; 2] = [3243, 3208];
 /// Otto's bed (scenery 25268) in his grotto.
 const OTTO_BED: [i32; 2] = [2500, 3490];
+/// Sends `packet` for the NPC `find` picks (its index) and waits for
+/// `done`, for an NPC that wanders. The walk to a walking NPC leads it and
+/// can end a tile or two from where it then stands (or, when it walks out
+/// of reach, never end), which depends only on where it happens to step.
+/// So when the player has stood still for three seconds, or 20 seconds
+/// passed, without `done`, the NPC is picked again where it now is and the
+/// packet sent again, as a player clicks again; at most four times. Returns
+/// the index of the last send.
+async fn npc_action_until(
+    one: &mut Client,
+    what: &str,
+    find: impl Fn(&Client) -> Option<i32>,
+    packet: impl Fn(i32) -> Frame,
+    done: impl Fn(&Client) -> bool,
+) -> i32 {
+    let mut ping = Instant::now();
+    for attempt in 1..=4 {
+        let index = find(one).unwrap_or_else(|| panic!("{}: no NPC for {what}", one.name));
+        one.send(packet(index)).await;
+        let sent = Instant::now();
+        let (mut last, mut still) = (one.position(), Instant::now());
+        while !done(one) {
+            assert!(!one.closed, "{}: closed waiting for {what}", one.name);
+            if sent.elapsed() > Duration::from_secs(20) || still.elapsed() > Duration::from_secs(3)
+            {
+                eprintln!(
+                    "{}: {what} not yet after attempt {attempt} (at {:?}); the NPC is picked again",
+                    one.name,
+                    one.position()
+                );
+                break;
+            }
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            if one.position() != last {
+                (last, still) = (one.position(), Instant::now());
+            }
+        }
+        if done(one) {
+            return index;
+        }
+    }
+    panic!("{}: {what} after four attempts", one.name);
+}
+
 /// NPC_ACTION_1 (78): an NPC's first option.
 fn npc_option1(index: i32) -> Frame {
     frame(78, &[&le16(index)])
@@ -10036,7 +10103,6 @@ async fn donie_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         donie(c).is_some()
     })
     .await;
-    let index = donie(&one).unwrap();
     let said = |c: &Client, from: usize, what: &str| {
         c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
     };
@@ -10048,10 +10114,10 @@ async fn donie_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
             .unwrap()
     };
 
-    // Talk-to: the greeting, a one-line NPC dialogue.
+    // Talk-to: the greeting, a one-line NPC dialogue. Donie wanders: a walk
+    // that ends without reaching him clicks him again (npc_action_until).
     let from = one.texts.len();
-    one.send(npc_option1(index)).await;
-    one.until(Duration::from_secs(20), "Donie's greeting", |c| {
+    npc_action_until(&mut one, "Donie's greeting", donie, npc_option1, |c| {
         said(c, from, "Hello there, can I help you?")
     })
     .await;
@@ -10454,7 +10520,6 @@ async fn shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
         keeper(c).is_some()
     })
     .await;
-    let index = keeper(&one).unwrap();
     let coins = |c: &Client| {
         c.containers
             .get(&93)
@@ -10467,9 +10532,10 @@ async fn shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
             .map(|i| i.values().filter(|(id, _)| *id == 1931).count())
             .unwrap_or(0)
     };
+    // The shop keeper wanders: a walk that ends without reaching it trades
+    // with it again (npc_action_until).
     let opened = one.opened.len();
-    one.send(npc_option3(index)).await;
-    one.until(Duration::from_secs(20), "the shop interface", |c| {
+    npc_action_until(&mut one, "the shop interface", keeper, npc_option3, |c| {
         c.opened[opened..].iter().any(|(_, id)| *id == 620)
             && c.opened[opened..].iter().any(|(_, id)| *id == 621)
     })
