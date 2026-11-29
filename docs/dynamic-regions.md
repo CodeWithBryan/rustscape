@@ -117,7 +117,7 @@ the written packet bytes. Set `DYNAMIC_REGIONS_DUMP` (oracle) or
 `DYNAMIC_REGIONS_NATIVE_DUMP` (test) to a directory to write the hashed text
 of each step.
 
-`cargo test -p rs09-server --test dynamic_regions` replays it against the
+`cargo test -p rs09-server --test all suite::dynamic_regions::` replays it against the
 port with the real native scene over the exported cache. One difference is
 pinned: toggleMulticombat on an instance that was never given borders stores a
 RegionZone with null borders in the original (which fails at the next zone

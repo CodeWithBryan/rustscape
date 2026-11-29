@@ -11,7 +11,7 @@ The 81-case JVM corpus compiles both complete unchanged original classes. The
 Player adapter forwards only sendMessage to the explicit recording callback.
 It compares defaults, nulls, every threshold, icons, aliases, message reentry and
 failure. Run `cargo xtask ironman-oracle --check --python PYTHON --java-home JDK11`
-and `cargo test -p rs09-server --test ironman --test owned_player`.
+and `cargo test -p rs09-server --test all -- suite::ironman:: suite::owned_player::`.
 
 Each canonical player owns its actual manager. The manager's final player field
 is an internal graph edge counted once per native object. An exposed manager

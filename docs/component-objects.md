@@ -56,7 +56,7 @@ anchors inside their own graph. This is not full UI/client/server completion or
 a performance/capacity claim.
 
 ```powershell
-cargo test -p rs09-server --test interfaces --test bank_pin --test owned_player
+cargo test -p rs09-server --test all -- suite::interfaces:: suite::bank_pin:: suite::owned_player::
 cargo xtask interfaces-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
 ```
 

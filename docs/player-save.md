@@ -230,7 +230,7 @@ every one it finds to both hook lists). None is ported; all stay behind
 ## Verification
 
 ```powershell
-cargo test -p rs09-server --test player_save --test player_state
+cargo test -p rs09-server --test all -- suite::player_save:: suite::player_state::
 cargo xtask player-save-oracle --check --python <python> --java-home <jdk11>
 ```
 

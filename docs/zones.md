@@ -47,7 +47,7 @@ ConcurrentModification, IllegalArgument, Arithmetic, IllegalState):
 | activity | 39 | viewer counts, the 50-tick inactivity pulse over runner ticks, region timeouts, duplicate submissions, unload refusals, forced unloads, reactivation, Region.load's lookup and its failure, NPC handling, failures and callbacks midway |
 | concrete | 87 | configure of the four ported zones, Karamja rum, ModeratorZone entry/toggle/home, MultiwayCombatZone interfaces and the NPC-stacking rule, isStandingIn |
 
-`cargo test -p rs09-server --test zones` replays every case through the
+`cargo test -p rs09-server --test all suite::zones::` replays every case through the
 native libraries with the same inputs as required services, comparing results,
 the ordered call record, every monitor's zone and music lists, every region's
 activity state and zone list, every non-empty chunk's lists, update-flag count
@@ -58,7 +58,7 @@ fixture hash and the source hashes.
 
 ```powershell
 cargo xtask zones-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
-cargo test -p rs09-server --test zones
+cargo test -p rs09-server --test all suite::zones::
 ```
 
 The oracle needs `json-simple-1.1.1.jar` and `ConstLib-1.4.28.jar` in

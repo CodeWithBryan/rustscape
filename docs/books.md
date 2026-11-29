@@ -63,7 +63,7 @@ cleared models on pages and `isLastPage`. After every operation the replay
 compares the result or error, every recorded call with its arguments in order
 and the player's attributes (the callback by its Kotlin class).
 
-`cargo test -p rs09-server --test books` replays it and checks that
+`cargo test -p rs09-server --test all suite::books::` replays it and checks that
 `register_scanned` installs the listeners into the native registries in the
 manifest's order. Of twelve deliberate breaks (the left arrow's hiding, the
 single-page test, an index row, the house store of the diary, the callback's

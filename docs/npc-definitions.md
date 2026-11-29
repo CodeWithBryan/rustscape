@@ -52,7 +52,7 @@ are not a new game save format or arbitrary Java-object serialization contract.
 ## Reproduction and remaining work
 
 ```powershell
-cargo test -p rs09-server --test npc_definitions --test item_config
+cargo test -p rs09-server --test all -- suite::npc_definitions:: suite::item_config::
 cargo xtask npc-definition-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 python tools/port_npc_schema.py --check
 cargo run --release -p xtask -- npc-definition-audit --python PATH_TO_PYTHON --java-home PATH_TO_JDK11

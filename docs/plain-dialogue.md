@@ -41,6 +41,6 @@ is not a combined full-server or full-client comparison. See
 [live input acceptance](input-prompt.md).
 
 ```powershell
-cargo test -p rs09-server --test plain_dialogue --test input_prompt --test interfaces --test bank_interface
+cargo test -p rs09-server --test all -- suite::plain_dialogue:: suite::input_prompt:: suite::interfaces:: suite::bank_interface::
 cargo xtask plain-dialogue-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
 ```

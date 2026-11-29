@@ -131,7 +131,7 @@ queries with `entity_regions::local`, and runs `head_icon_pulse` from
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test prayer
+cargo test -p rs09-server --test all suite::prayer::
 cargo xtask prayer-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

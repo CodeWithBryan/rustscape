@@ -19,7 +19,7 @@ by the gathering corpus).
 **There is no JVM differential corpus for this module.** It was ported by
 reading the pinned sources.
 
-- `cargo test -p rs09-server --test cooking`: a recording host written from
+- `cargo test -p rs09-server --test all suite::cooking::`: a recording host written from
   the same sources checks the calls of each branch in order (one item, a
   burn, the dialogue and its buttons, Cook-X, the Lumbridge range, a level
   too low, gauntlets, the intentional burn, pies and pizzas away from a

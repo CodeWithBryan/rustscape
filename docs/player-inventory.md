@@ -38,7 +38,7 @@ Other Settings APIs, full Player/session startup and full familiar gameplay are
 explicit external boundaries of that corpus.
 
 ~~~powershell
-cargo test -p rs09-server --test player_inventory --test inventory_listener --test settings
+cargo test -p rs09-server --test all -- suite::player_inventory:: suite::inventory_listener:: suite::settings::
 cargo xtask player-inventory-oracle --check --python PYTHON_PATH --java-home JDK11_PATH
 cargo test -p rs09-server --example movement_session --example npc_session
 cargo test -p rs09-headless

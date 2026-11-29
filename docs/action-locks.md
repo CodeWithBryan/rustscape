@@ -62,7 +62,7 @@ and container packet generation. This prepares real UI closure during a script
 tick; DialogueInterpreter and ordered closeAllInterfaces remain required joins.
 
 ```powershell
-cargo test -p rs09-server --test action_locks --test owned_player
+cargo test -p rs09-server --test all -- suite::action_locks:: suite::owned_player::
 cargo test -p rs09-server --example movement_session --example npc_session --example player_session
 cargo xtask action-locks-oracle --check --python <python> --java-home <jdk11>
 ```

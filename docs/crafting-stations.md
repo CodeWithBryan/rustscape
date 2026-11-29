@@ -39,8 +39,8 @@ original makes outside these classes is a required method with no default.
   `itemDefinition`, `getAttribute`, `setAttribute` and the Boolean
   `sendInputDialogue` spliced verbatim, compiled with Kotlin 1.8.20/JDK 11
   (`oracle/crafting-stations/generate.py`, `cargo xtask
-  crafting-stations-oracle`), and `cargo test -p rs09-server --test
-  crafting_stations` replays every case over this module and compares
+  crafting-stations-oracle`), and `cargo test -p rs09-server --test all
+  suite::crafting_stations::` replays every case over this module and compares
   each result and each recorded call in order. One operation compares the
   two tables row by row and another the registrations with their classes.
 - What the corpus does not establish (see `scope` in

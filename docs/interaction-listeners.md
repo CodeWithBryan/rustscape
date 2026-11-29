@@ -66,6 +66,6 @@ services and bank booth/banker content registration. PIN, profiles, dialogue tre
 use-with content, full game replacement and measured performance remain open.
 
 ```powershell
-cargo test -p rs09-server --test interaction_listeners --test scripts --test interaction_runtime
+cargo test -p rs09-server --test all -- suite::interaction_listeners:: suite::scripts:: suite::interaction_runtime::
 cargo xtask interaction-listeners-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
 ```

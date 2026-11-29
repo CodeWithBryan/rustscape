@@ -6,7 +6,7 @@ every top-level function of `ContentAPI.kt` and the other files of
 `fixtures/content-api` (`cargo xtask content-api-oracle [--check]`), which
 compiles `ContentAPI.kt` and the other core/api files **unchanged** on JDK 11
 with Kotlin 1.8.20 and replays every case against the Rust bodies
-(`cargo test -p rs09-server --test content_api`).
+(`cargo test -p rs09-server --test all suite::content_api::`).
 
 ## Scope
 

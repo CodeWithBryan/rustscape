@@ -35,8 +35,8 @@ world.
   `NodeUsageEvent`, `ChildPositionContext`, `Plugin`, `Quests` and
   `IntType`, compiled with Kotlin 1.8.20/JDK 11
   (`oracle/herblore-tools/generate.py`, `cargo xtask
-  herblore-tools-oracle`), and `cargo test -p rs09-server --test
-  herblore_tools` replays every case over this module and compares each
+  herblore-tools-oracle`), and `cargo test -p rs09-server --test all
+  suite::herblore_tools::` replays every case over this module and compares each
   result and each recorded call in order. One operation compares the three
   tables row by row and another the 29 `onUseWith` registrations with
   their lambda classes and the 22 `addHandler` calls.

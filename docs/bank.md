@@ -47,7 +47,7 @@ upstream.lock.json and earlier fixture provenance are unchanged.
 
 ```powershell
 cargo xtask bank-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
-cargo test -p rs09-server --test bank --test owned_player
+cargo test -p rs09-server --test all -- suite::bank:: suite::owned_player::
 ```
 
 The native PIN manager/status and button program now have a separate855-case

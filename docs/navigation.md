@@ -37,7 +37,7 @@ after 500-tick restoration. It also checks private Location-node dispatch with a
 mover whose ID is usize::MAX.
 
 ```powershell
-cargo test -p rs09-server --test navigation --test path_dispatch --test walking --test movement --test pathfinding --test scene
+cargo test -p rs09-server --test all -- suite::navigation:: suite::path_dispatch:: suite::walking:: suite::movement:: suite::pathfinding:: suite::scene::
 cargo xtask path-dispatch-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask navigation-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```

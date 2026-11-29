@@ -1,0 +1,13 @@
+# cargo nextest configuration.
+#
+# live_world drives a real-time world (600 ms ticks) and its clients wait for
+# it with timeouts of up to 20 s. Run it alone: no other test shares the CPU
+# with it, as when `cargo test` runs its own binary after the others
+# (tools/merge_tests.py keeps it out of the merged `all` binary).
+[test-groups]
+live-world = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "binary(live_world)"
+test-group = "live-world"
+threads-required = "num-cpus"

@@ -30,7 +30,7 @@ explicit recording services. Snapshots copy flag values after each action.
 Native integration tests use actual Scene terrain loading, underlay marks,
 mutable chunk bases, missing regions and both flag stores.
 
-Run `cargo test -p rs09-server --test region_queries` and
+Run `cargo test -p rs09-server --test all suite::region_queries::` and
 `cargo xtask region-queries-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1`,
 plus the related gates in AGENTS.md. Full RegionManager lifecycle, dynamic-region
 ownership, water-NPC supplier selection and authoritative Take are still open.

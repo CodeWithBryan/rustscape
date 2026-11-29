@@ -23,8 +23,8 @@ docs/thieving-doors.md.
 - `fixtures/thieving-chests/oracle.jsonl` (271 cases, about 2,200
   operations) is recorded from the unmodified Java source compiled with
   Kotlin 1.8.20/JDK 11 (`oracle/thieving-chests/generate.py`, `cargo xtask
-  thieving-chests-oracle`), and `cargo test -p rs09-server --test
-  thieving_chests` replays every case over this module and compares each
+  thieving-chests-oracle`), and `cargo test -p rs09-server --test all
+  suite::thieving_chests::` replays every case over this module and compares each
   result and each recorded call in order. One operation compares every
   constant's fields and another the handler keys `newInstance` puts on each
   definition.

@@ -72,7 +72,7 @@ a forced teleport); the pulse is submitted; a player's interfaces close.
 
 ```powershell
 cargo xtask teleport-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
-cargo test -p rs09-server --test teleport
+cargo test -p rs09-server --test all suite::teleport::
 ```
 
 The oracle compiles the unchanged TeleportManager, TeleportPulse, Pulse,
@@ -115,7 +115,7 @@ and type and zone list, every pulse's class/running/ticks/counter, the runner
 queue and the clock. No random generator is reached by these sources, so the
 corpus has no draws.
 
-`cargo test -p rs09-server --test teleport` replays every case through the
+`cargo test -p rs09-server --test all suite::teleport::` replays every case through the
 native library with a host whose pulse runner and `update_base`, Animator,
 ActionLocks, walking queue, zone monitor walk and `is_tele_blocked`, script
 processor delay field and GameAttributes store are the real native ones, and

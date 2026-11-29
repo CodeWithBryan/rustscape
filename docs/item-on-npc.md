@@ -27,7 +27,7 @@ does (`add_use_arrays` for the stray dogs, `add_any` for the sheepdog).
 reading `FeedOnStrayDog.kt`, `FeedFaladorSheepdog.kt`, `CiderOnForester.kt`,
 `Bones.kt` and `Meat.kt`:
 
-- `cargo test -p rs09-server --test item_on_npc`: a recording host written
+- `cargo test -p rs09-server --test all suite::item_on_npc::`: a recording host written
   from the same sources checks each branch's calls in order (plain, burnt,
   ogre-family, big, dragon bones; meat; a failed removal; the casts), the
   two tables' sizes and filter, and the registry rows `define` writes. It

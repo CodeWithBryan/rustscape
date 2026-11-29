@@ -129,7 +129,7 @@ flags and container contents, pending alert pulses and the tick.
 compares all of it.
 
 ```powershell
-cargo test -p rs09-server --test trade
+cargo test -p rs09-server --test all suite::trade::
 cargo xtask trade-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

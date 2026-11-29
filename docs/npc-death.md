@@ -171,7 +171,7 @@ covers the roll); every behaviour, zone and item plugin implementation.
 ## Reproduction
 
 ```powershell
-cargo test -p rs09-server --test npc_death --test drop_tables
+cargo test -p rs09-server --test all -- suite::npc_death:: suite::drop_tables::
 cargo xtask npc-death-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

@@ -34,7 +34,7 @@ registration, `getSwingHandler`, ContentAPI `sendMessage`, the killerwatt
 behaviour, `Entity.attack`, the attribute map, the packet dispatch and the
 rights are recording adapters. Each case runs in a class loader of its own.
 355 cases (178 designed, 177 with one injected failure) / 2,161 operations /
-2,419 recorded calls. `cargo test -p rs09-server --test helpers` replays them:
+2,419 recorded calls. `cargo test -p rs09-server --test all suite::helpers::` replays them:
 recorded calls in order with their arguments, results, errors and the
 attribute map after every operation.
 

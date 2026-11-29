@@ -50,7 +50,7 @@ init and clear for NPCs and players, placed or not, in or out of a full or
 empty repository; transforms between every pair of ids, back, repeated, with
 each ordinal answer, a missing definition, a table that changes under a live
 NPC or between two lookups; and a random walk.
-`cargo test -p rs09-server --test npc_runtime` replays them over a host whose
+`cargo test -p rs09-server --test all suite::npc_runtime::` replays them over a host whose
 repository is the native `NodeList`: recorded calls in order, every field of
 every entity after every operation, the repository's slots, results and
 errors.
