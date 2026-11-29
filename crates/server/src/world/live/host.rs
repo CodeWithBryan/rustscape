@@ -214,6 +214,15 @@ impl Live {
                     self.run_player_handler(call);
                     None
                 }
+                Deferred::NpcFace(node, target) => self.combat_entity(node).map(|npc| {
+                    let target = target.and_then(|t| self.combat_entity(t));
+                    self.entity_face(&npc, target.as_ref())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}")))
+                }),
+                Deferred::NpcHandler(call) => {
+                    self.run_familiar_npc_handler(call);
+                    None
+                }
                 Deferred::Follow(option) => {
                     self.follow_arrival(&option);
                     None
@@ -307,6 +316,10 @@ impl Live {
     pub fn npc_tick_unisolated(&mut self, npc: &P) -> driver::Result<()> {
         // A subclass whose tick replaces NPC.tick (the grave's Grave.tick).
         if let Some(result) = self.grave_npc_tick(npc) {
+            return result.map_err(fail);
+        }
+        // A familiar's NPC: Familiar.handleTickActions (super::familiars).
+        if let Some(result) = self.familiar_npc_tick(npc) {
             return result.map_err(fail);
         }
         // NPC.tick() with a subclass's override (super::subclasses).
@@ -538,14 +551,14 @@ impl repository::Host<P> for Live {
         self.door_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("autowalk logout listener: {e}")))
     }
-    fn has_familiar(&mut self, _: &P) -> repository::Result<bool> {
-        self.inner
-            .not_ported
-            .default_answer("FamiliarManager.hasFamiliar (not ported: false)");
-        Ok(false)
+    fn has_familiar(&mut self, p: &P) -> repository::Result<bool> {
+        // familiarManager.hasFamiliar() (super::familiars).
+        Ok(self.has_familiar_of(p.node()))
     }
-    fn familiar_clear(&mut self, _: &P) -> repository::Result<()> {
-        Err(repository::Error::Exception("not ported: familiars".into()))
+    fn familiar_clear(&mut self, p: &P) -> repository::Result<()> {
+        // familiarManager.getFamiliar().clear(): the familiar's NPC.
+        self.familiar_logout_clear(p)
+            .map_err(|e| repository::Error::Exception(format!("Familiar.clear: {e:?}")))
     }
     fn interface_close(&mut self, p: &P) -> repository::Result<()> {
         let (ui, manager) = self.ui_of(p);
@@ -667,6 +680,10 @@ impl repository::Host<P> for Live {
             self.saves_skipped.push(name);
             return Ok(());
         }
+        // PlayerSaver.saveFamiliarManager reads the current familiar off the
+        // manager (super::familiars).
+        self.familiar_before_save(p)
+            .map_err(|e| repository::Error::Exception(format!("saveFamiliarManager: {e:?}")))?;
         let text = self
             .inner
             .environment_run(p, |player, state, env| {
@@ -977,7 +994,20 @@ impl login::Host<P> for Live {
         });
         // The messages and skull calls of the timers the parse registered.
         self.run_timer_calls();
+        // The familiarManager object the save host kept, taken now so a
+        // failure below leaves nothing behind for a later login.
+        let familiar_data = self.inner.familiars.pending.remove(&p.node());
         let outcome = outcome.map_err(native)?;
+        // FamiliarManager.parse(familiarData): the world parses it now
+        // (super::familiars). A failure is the parse's own failure, printed
+        // as PlayerParser.parse prints it.
+        if let Err(error) = self.familiar_parse(p, familiar_data) {
+            self.drain_all();
+            self.inner
+                .log_line(format!("PlayerParser.parse printed {error:?}"));
+            return Ok(None);
+        }
+        self.drain_all();
         if let Some(location) = outcome.location {
             let node = p.node();
             let Inner { state, players, .. } = &mut self.inner;
@@ -1319,11 +1349,12 @@ impl login::Host<P> for Live {
         self.inner.queue_native(p, updates::run_energy(energy));
         Ok(())
     }
-    fn familiar_login(&mut self, _: &P) -> login::Result<()> {
-        self.inner
-            .not_ported
-            .skip("FamiliarManager.login (summoning not ported)");
-        Ok(())
+    fn familiar_login(&mut self, p: &P) -> login::Result<()> {
+        // FamiliarManager.login() (super::familiars).
+        let manager = self.familiar_manager(p).map_err(native)?;
+        let result = manager.login(self).map_err(native);
+        self.drain_all();
+        result
     }
     fn quest_synchronize_tab(&mut self, p: &P) -> login::Result<()> {
         // QuestRepository.syncronizeTab, native over the profile's stages

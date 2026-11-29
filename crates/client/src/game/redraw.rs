@@ -31,6 +31,7 @@ impl Game {
         let capture_due = self.capture_due();
         #[cfg(not(target_arch = "wasm32"))]
         let pick_probe = self.pick_probe.take();
+        let ui_nodes = self.take_ui_nodes();
         let mut workbench = &mut self.workbench;
         let npc_replay = &mut self.npc_replay;
         let replay = &mut self.replay;
@@ -130,7 +131,6 @@ impl Game {
         let mut click_cross = std::mem::take(&mut self.click_cross);
         let mut last_render_metrics = std::mem::take(&mut self.last_render_metrics);
         let hover_menu = std::mem::take(&mut self.hover_menu);
-        let ui_nodes = std::mem::take(&mut self.ui_nodes);
         let input_camera = self.input_camera.take().expect("input_camera");
         let origin = workbench.navigation.origin;
         // `Cheat.shiftClick && Keyboard.pressedKeys[KEY_SHIFT]`: the left

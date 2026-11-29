@@ -22,8 +22,9 @@
 //! persisted Lost City stage and the Firemaking experience of a log the
 //! inferno adze burns (`Log.forId`).
 //!
-//! Not ported, and answered by name (docs/live-world.md): the familiar's
-//! boost (0: no familiar), SkillcapePerks (inactive), the bird nest drop,
+//! The familiar, its boost and hasFamiliar are the player's familiar
+//! manager's (super::super::familiars). Not ported, and answered by name
+//! (docs/live-world.md): SkillcapePerks (inactive), the bird nest drop,
 //! the ResourceProducedEvent and the inferno adze's projectile (skipped),
 //! and the farming patch of a farmed tree (none found, so such a tree's
 //! depletion ends without a stump, as the original's does for an object
@@ -416,11 +417,27 @@ impl Context for Gather<'_> {
                 }
             }
             S::FamiliarGetBoost | S::ApiGetFamiliarBoost => {
-                self.live
-                    .inner
-                    .not_ported
-                    .default_answer("FamiliarManager.getBoost (familiars not ported: 0)");
-                Ok(0.into())
+                // FamiliarManager.getBoost(skill) (super::super::familiars):
+                // no installed familiar class adds a boost.
+                let skill = int(args.first())?;
+                let node = self.p.node();
+                Ok(self
+                    .live
+                    .familiar_of_player(node)
+                    .map_or(0, |f| f.get_boost(skill))
+                    .into())
+            }
+            S::FamiliarGetFamiliar => {
+                // familiarManager.getFamiliar(): whether it is a Forager and
+                // its NPC (super::super::familiars).
+                let node = self.p.node();
+                Ok(match self.live.familiar_of_player(node) {
+                    None => Arg::Null,
+                    Some(f) => Arg::List(vec![
+                        Arg::Bool(f.is_forager()),
+                        Arg::Int(f.npc().node() as i64),
+                    ]),
+                })
             }
             S::DiaryIsComplete => match text(args.first())? {
                 "SEERS_VILLAGE" => Ok(self.seers_level_complete(int(args.get(1))?)?.into()),
@@ -904,11 +921,8 @@ impl Context for Gather<'_> {
                 }
             }
             S::FamiliarHasFamiliar => {
-                self.live
-                    .inner
-                    .not_ported
-                    .default_answer("FamiliarManager.hasFamiliar (not ported: false)");
-                Ok(false.into())
+                // familiarManager.hasFamiliar() (super::super::familiars).
+                Ok(self.live.has_familiar_of(self.p.node()).into())
             }
             S::NpcLocation => {
                 // `npc.location` and the Location object's identity, which

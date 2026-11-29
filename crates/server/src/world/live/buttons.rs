@@ -79,6 +79,13 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.shop_button(&callback, player, button) {
             return result;
         }
+        // SummoningTabListener's on(662) (super::familiars).
+        if callback.value::<super::familiars::TabButtons>().is_some() {
+            return self
+                .live
+                .summoning_tab_button(&P(player.clone()), button.opcode, button.button)
+                .map_err(ui);
+        }
         // GlassCraftingListener's on(542) (super::items::crafting_wares).
         if let Some(result) = self.live.glass_button(&callback, player, button) {
             return result.map_err(ui);

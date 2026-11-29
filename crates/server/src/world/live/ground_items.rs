@@ -622,6 +622,18 @@ fn lerror(e: impl std::fmt::Debug) -> legacy::Error {
 }
 
 impl WalkHost<'_> {
+    /// FamiliarNPCOptionPlugin, the one NPC option handler installed
+    /// (super::familiars): an OptionHandler without overrides of isWalk,
+    /// isWalk(player, node) or isDelayed.
+    fn npc_handler(&self, id: usize) -> legacy::Result<()> {
+        let handler = self.walk.ground.options.handler(id).map_err(lerror)?;
+        if Live::is_familiar_npc_plugin(&handler) {
+            return Ok(());
+        }
+        Err(legacy::Error::Binding(Some(format!(
+            "not ported in the live world: NPC option handler {id}"
+        ))))
+    }
     fn pickup_program(&self, id: usize) -> legacy::Result<pickup::Program> {
         self.walk.ground.program(id).ok_or_else(|| {
             legacy::Error::Binding(Some(format!(
@@ -664,6 +676,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.is_walk());
         }
+        if self.walk.npc_dispatch {
+            return self.npc_handler(id).map(|_| true);
+        }
         if self.walk.scenery_dispatch {
             // A global handler's OptionHandler (super::scenery).
             return self.scenery_handler(id).map(|h| h.is_walk());
@@ -681,6 +696,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.is_walk_for());
         }
+        if self.walk.npc_dispatch {
+            return self.npc_handler(id).map(|_| false);
+        }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_walk_for());
         }
@@ -695,6 +713,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.is_delayed());
         }
+        if self.walk.npc_dispatch {
+            return self.npc_handler(id).map(|_| true);
+        }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_delayed());
         }
@@ -703,6 +724,11 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
     fn handler_name(&mut self, _: &mut State, id: usize) -> legacy::Result<String> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.class().into());
+        }
+        if self.walk.npc_dispatch {
+            return self
+                .npc_handler(id)
+                .map(|_| "FamiliarNPCOptionPlugin".into());
         }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.class().into());
@@ -731,6 +757,24 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
                     plugin,
                     player,
                     target,
+                    option: option.to_owned(),
+                },
+            ));
+            return Ok(true);
+        }
+        if self.npcs.rows.contains_key(&target_node) {
+            // An NPC option handler (FamiliarNPCOptionPlugin), run with the
+            // whole world right after this walking call returns
+            // (super::familiars).
+            self.npc_handler(id)?;
+            let player = state
+                .retain_node(p.ok_or(legacy::Error::Null)?)
+                .map_err(lerror)?;
+            let npc = state.retain_node(target_node).map_err(lerror)?;
+            self.deferred.push(super::walk::Deferred::NpcHandler(
+                super::familiars::NpcHandlerCall {
+                    player,
+                    npc,
                     option: option.to_owned(),
                 },
             ));
@@ -771,17 +815,99 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
     }
     fn zone(
         &mut self,
-        _: &mut State,
-        _: Option<Node>,
-        _: Option<Node>,
-        _: Option<&OptionHandle>,
+        state: &mut State,
+        p: Option<Node>,
+        target: Option<Node>,
+        option: Option<&OptionHandle>,
     ) -> legacy::Result<bool> {
-        // ZoneMonitor.interact: no installed region zone handles a ground
-        // item option (none overrides interact for one).
-        self.not_ported.default_answer(
-            "ZoneMonitor.interact for ground items (no installed zone handles one: false)",
-        );
-        Ok(false)
+        // A scenery target (the arrival runs after the packet, when
+        // `scenery_dispatch` is off again).
+        if let Some(target) = target
+            && !self.players.contains_key(&target)
+            && let Ok(object) = state.scenery(target)
+        {
+            // ZoneMonitor.interact for a scenery option: the installed
+            // zones (WildernessZone, DarkZone) answer false for scenery;
+            // the recorded content zones are super::content_zones.
+            let player = state
+                .node_location(p.ok_or(legacy::Error::Null)?)
+                .map_err(lerror)?
+                .ok_or(legacy::Error::Null)?;
+            let name = option
+                .ok_or(legacy::Error::Null)?
+                .read()
+                .name()
+                .ok_or(legacy::Error::Null)?;
+            return super::content_zones::scenery_interact(
+                self.walk,
+                self.not_ported,
+                &player,
+                &object,
+                &name,
+            )
+            .map_err(|e| legacy::Error::Binding(Some(e)));
+        }
+        // A player target (the player option handlers) or a ground item
+        // (PickupPlugin): ZoneMonitor.interact over the recorded zones at
+        // the player's location, the installed ones (WildernessZone,
+        // DarkZone) read there too since this path asks no monitor.
+        use super::content_zones::{self as cz, Facts, Kind};
+        let p = p.ok_or(legacy::Error::Null)?;
+        let target = target.ok_or(legacy::Error::Null)?;
+        let player = state
+            .node_location(p)
+            .map_err(lerror)?
+            .ok_or(legacy::Error::Null)?;
+        let option = option
+            .ok_or(legacy::Error::Null)?
+            .read()
+            .name()
+            .ok_or(legacy::Error::Null)?;
+        let (kind, id, name) = if let Some(slot) = self.players.get(&target) {
+            // Node.getId() of a player is -1; getName() its username.
+            (Kind::Player, -1, Some(slot.name.clone()))
+        } else if let Some(row) = self.npcs.rows.get(&target) {
+            (Kind::Npc, row.id, row.definition.read().name.clone())
+        } else if let Ok(ground) = state.ground(target) {
+            let item = ground.read().item.clone();
+            let item = item.read();
+            (Kind::Ground, item.id(), item.name.clone())
+        } else if cz::any_override(&player) {
+            return Err(legacy::Error::Binding(Some(
+                "not ported in the live world: ZoneMonitor.interact inside an overriding zone for a legacy target that is not scenery, a player, an NPC row or a ground item".into(),
+            )));
+        } else {
+            // No recorded zone overrides interact here: ZoneMonitor.interact
+            // answers false whatever the target.
+            return Ok(false);
+        };
+        // PhasmatysZone.hasAmulet and GnomeCopterActivity's "gc:flying".
+        let slot = self.players.get(&p).ok_or(legacy::Error::Null)?;
+        let facts = Facts {
+            ghostspeak: slot.canonical.player.equipment().contains(552, 1),
+            gc_flying: matches!(
+                slot.canonical.player.attributes().get("gc:flying"),
+                Some(crate::player::attributes::AttributeValue::Bool(true))
+            ),
+            // No legacy target here is dropped: BountyHunterActivity's value
+            // branch ("drop") is not reached from this path.
+            item_value: None,
+        };
+        let target = cz::Target {
+            id,
+            wrapper: None,
+            name: name.as_deref(),
+        };
+        cz::entity_interact(
+            self.not_ported,
+            &player,
+            kind,
+            &target,
+            &option,
+            &facts,
+            false,
+        )
+        .map_err(|e| legacy::Error::Binding(Some(e)))
     }
     fn combat_stop(&mut self, _: &mut State, _: Option<Node>) -> legacy::Result<()> {
         self.not_ported

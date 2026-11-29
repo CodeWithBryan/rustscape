@@ -69,8 +69,10 @@ impl component::Context for Ctx<'_> {
         self.0.drain_all();
         Ok(())
     }
-    fn has_familiar(&mut self, _: &Node) -> Result<bool> {
-        refused("familiarManager.hasFamiliar (summoning is not ported)")
+    fn has_familiar(&mut self, player: &Node) -> Result<bool> {
+        // familiarManager.hasFamiliar() (super::super::familiars).
+        let p = self.player_of(player)?;
+        Ok(self.0.has_familiar_of(p.node()))
     }
     fn familiar_special(
         &mut self,
@@ -80,7 +82,9 @@ impl component::Context for Ctx<'_> {
         _: i32,
         _: Option<&Node>,
     ) -> Result<()> {
-        refused("Familiar.executeSpecialMove (summoning is not ported)")
+        refused(
+            "Familiar.executeSpecialMove from a scroll on an entity (familiar specials and scrolls are not ported)",
+        )
     }
 }
 

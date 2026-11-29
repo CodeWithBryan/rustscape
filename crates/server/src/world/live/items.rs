@@ -190,26 +190,6 @@ pub struct ItemActions {
     pub use_handlers: crate::world::packet_handlers::use_with::Registry,
 }
 
-/// The item ids `Pets.forId` answers (every constant's baby, grown and
-/// overgrown item id), extracted from the pinned Pets.java, sorted. An absent
-/// stage's -1 is not among them: `Pets.forId(-1)` is null.
-const PET_ITEMS: &[i32] = &[
-    1555, 1556, 1557, 1558, 1559, 1560, 1561, 1562, 1563, 1564, 1565, 1566, 1567, 1568, 1569, 1570,
-    1571, 1572, 7581, 7582, 7583, 7771, 7772, 12469, 12470, 12471, 12472, 12473, 12474, 12475,
-    12476, 12481, 12482, 12484, 12485, 12486, 12487, 12488, 12489, 12490, 12491, 12492, 12493,
-    12496, 12497, 12498, 12499, 12500, 12501, 12503, 12504, 12505, 12506, 12507, 12508, 12509,
-    12510, 12511, 12512, 12513, 12514, 12515, 12516, 12517, 12518, 12519, 12520, 12521, 12522,
-    12523, 12548, 12549, 12550, 12551, 12552, 12553, 12682, 12683, 12684, 12685, 12686, 12687,
-    12688, 12689, 12690, 12691, 12692, 12693, 12694, 12695, 12696, 12697, 12698, 12699, 12700,
-    12701, 12702, 12703, 12704, 12705, 12706, 12707, 12708, 12709, 12710, 12711, 12712, 12713,
-    12714, 12715, 12716, 12717, 12718, 12719, 12720, 12721, 12722, 12723, 12724, 12725, 12726,
-    12727, 12728, 12729, 12730, 12731, 12732, 12733, 12734, 12735, 12736, 12737, 12738, 12739,
-    12740, 12741, 12742, 12743, 12744, 12745, 12746, 12747, 12748, 12749, 12750, 12751, 12752,
-    12753, 12754, 12755, 12756, 12757, 12758, 12759, 12760, 12761, 12762, 12763, 12764, 12765,
-    12766, 12767, 12768, 12769, 12770, 12771, 12772, 12773, 12774, 12775, 13335, 14089, 14090,
-    14533, 14626, 14627, 15092,
-];
-
 /// The handlers' world over the live world.
 pub struct Ctx<'a>(pub &'a mut Live);
 
@@ -241,6 +221,61 @@ fn string(t: &[u16]) -> String {
 }
 
 impl Ctx<'_> {
+    /// `ZoneMonitor.interact(target, option)` over the recorded zones at
+    /// the player's location (super::content_zones) for an NPC, player or
+    /// ground item target.
+    fn content_zones(
+        &mut self,
+        p: &P,
+        kind: super::content_zones::Kind,
+        target: &super::content_zones::Target,
+        option: &Text,
+        installed_asked: bool,
+    ) -> listeners::Result<bool> {
+        let location = self
+            .0
+            .inner
+            .state
+            .node_location(p.node())
+            .map_err(lerr)?
+            .ok_or(listeners::Error::Null)?;
+        let option = String::from_utf16_lossy(option);
+        self.zone_ask(p, &location, kind, target, &option, None, installed_asked)
+    }
+    /// [`Self::content_zones`] with the option as a string and the item's
+    /// value when the caller read it.
+    #[allow(clippy::too_many_arguments)]
+    fn zone_ask(
+        &mut self,
+        p: &P,
+        location: &crate::world::doors::Location,
+        kind: super::content_zones::Kind,
+        target: &super::content_zones::Target,
+        option: &str,
+        item_value: Option<i64>,
+        installed_asked: bool,
+    ) -> listeners::Result<bool> {
+        let player = self.0.inner.canonical(p).player.clone();
+        // PhasmatysZone.hasAmulet and GnomeCopterActivity's "gc:flying".
+        let facts = super::content_zones::Facts {
+            ghostspeak: player.equipment().contains(552, 1),
+            gc_flying: matches!(
+                player.attributes().get("gc:flying"),
+                Some(crate::player::attributes::AttributeValue::Bool(true))
+            ),
+            item_value,
+        };
+        super::content_zones::entity_interact(
+            &mut self.0.inner.not_ported,
+            location,
+            kind,
+            target,
+            option,
+            &facts,
+            installed_asked,
+        )
+        .map_err(listeners::Error::Binding)
+    }
     fn player_of(&self, node: &Node) -> Result<P> {
         match node {
             Node::Player(h) if self.0.inner.players.contains_key(&h.node) => Ok(P(h.clone())),
@@ -324,6 +359,8 @@ impl Ctx<'_> {
                 definition,
                 not_ported: &mut self.0.inner.not_ported,
                 constants: &self.0.inner.options,
+                handlers: &self.0.walk.npc_option_handlers,
+                registry: &self.0.walk.ground.options,
             },
             &table,
         )
@@ -458,6 +495,9 @@ struct NpcOptions<'a> {
     definition: npc::Handle,
     not_ported: &'a mut super::not_ported::NotPorted,
     constants: &'a options::Constants,
+    /// `NPCDefinition.OPTION_HANDLERS` (super::familiars).
+    handlers: &'a std::collections::BTreeMap<String, handlers::Handle>,
+    registry: &'a crate::world::ground_options::Registry,
 }
 impl options::Context for NpcOptions<'_> {
     type Definition = npc::Handle;
@@ -487,9 +527,19 @@ impl options::Context for NpcOptions<'_> {
         &mut self,
         _: options::Kind,
         _: i32,
-        _: &str,
+        name: &str,
     ) -> options::Result<Option<usize>> {
-        // NPCDefinition's option handlers are registered by content plugins.
+        // NPCDefinition.getOptionHandler(id, name): the definition's own
+        // "option:" configuration (set only by content plugins, none
+        // installed), then OPTION_HANDLERS (FamiliarNPCOptionPlugin's five
+        // options, super::familiars).
+        if let Some(handler) = self.handlers.get(name) {
+            return self
+                .registry
+                .bind(handler.clone())
+                .map(Some)
+                .map_err(|e| options::Error::Binding(format!("{e:?}")));
+        }
         self.not_ported.default_answer(
             "NPCDefinition.getOptionHandler (NPC option handlers are content: null)",
         );
@@ -746,12 +796,17 @@ impl Base for Ctx<'_> {
         // A player's InteractPlugin: its option handlers are the player
         // handler arena's (super::follow).
         let of_player = matches!(&interaction.owner, Node::Player(_));
+        // An NPC's InteractPlugin: its option handlers are the NPC
+        // definitions' (super::familiars).
+        let of_npc = matches!(&interaction.owner, Node::Npc(_));
         self.0
             .with_walk_host(|state, host| {
                 host.walk.player_dispatch = of_player;
+                host.walk.npc_dispatch = of_npc;
                 let result =
                     legacy_runtime::handle(state, host, Some(target), Some(p.node()), Some(option));
                 host.walk.player_dispatch = false;
+                host.walk.npc_dispatch = false;
                 result
             })
             .map_err(err)
@@ -922,19 +977,75 @@ impl item_option::Context for Ctx<'_> {
         Ok(())
     }
     fn zone_interact(&mut self, player: &Node, node: &Node, option: &OptionHandle) -> Result<bool> {
+        // ZoneMonitor.interact(item, option) before the ITEM listeners: the
+        // recorded zones at the player's location (super::content_zones),
+        // the installed ones (DarkZone's light source) read there too.
         let p = self.player_of(player)?;
-        let _ = (node, option);
-        let monitor = self.0.monitor(&p.0);
-        if monitor.zones().is_empty() {
-            // ZoneMonitor.interact with no zone: false.
-            return Ok(false);
-        }
-        refused("ZoneMonitor.interact inside a region zone (zone interactions are content)")
+        let Node::Item(item) = node else {
+            return refused("InteractPlugin.handleItemOption's zone check for a non-item");
+        };
+        let option = option.read().name().ok_or(Error::Null)?;
+        let (id, name, value) = {
+            let item = item.read();
+            // `getValue()`, read only for BountyHunterActivity's "drop".
+            let value = if option == "drop" {
+                item.value(&self.0.inner.items).ok()
+            } else {
+                None
+            };
+            (item.id(), item.name.clone(), value)
+        };
+        let location = self
+            .0
+            .inner
+            .state
+            .node_location(p.node())
+            .map_err(err)?
+            .ok_or(Error::Null)?;
+        let target = super::content_zones::Target {
+            id,
+            wrapper: None,
+            name: name.as_deref(),
+        };
+        self.zone_ask(
+            &p,
+            &location,
+            super::content_zones::Kind::Item,
+            &target,
+            &option,
+            value,
+            false,
+        )
+        .map_err(err)
     }
-    fn handler_handle(&mut self, handler: usize, _: &Node, _: &Node, _: &str) -> Result<bool> {
-        refused(&format!(
-            "the item option handler {handler} (item option handlers are content)"
-        ))
+    fn handler_handle(
+        &mut self,
+        handler: usize,
+        player: &Node,
+        node: &Node,
+        _: &str,
+    ) -> Result<bool> {
+        // SummonFamiliarPlugin ("summon", super::familiars) is the one item
+        // option handler installed.
+        let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
+        if !Live::is_summon_plugin(&h) {
+            return refused(&format!(
+                "the item option handler {handler} (item option handlers are content)"
+            ));
+        }
+        let p = self.player_of(player)?;
+        let item = Self::item(node)?;
+        let value = {
+            let i = item.read();
+            crate::world::familiars::Item {
+                id: i.id(),
+                amount: i.amount(),
+                slot: i.index,
+            }
+        };
+        self.0
+            .summon_option(&p, value)
+            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
     }
     fn handler_name(&mut self, handler: usize) -> Result<String> {
         let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
@@ -981,12 +1092,25 @@ impl drop::Context for Ctx<'_> {
         }
     }
     fn is_pet(&mut self, id: i32) -> Result<bool> {
-        // Pets.forId(id) != null: the baby, grown and overgrown item ids of
-        // the Pets enum (its static maps, -1 included).
-        Ok(PET_ITEMS.binary_search(&id).is_ok())
+        // Pets.forId(id) != null: the baby, then grown, then overgrown maps
+        // (world::familiars::pets; -1 is never a key).
+        Ok(crate::world::familiars::pets::Pet::for_id(id).is_some())
     }
-    fn summon(&mut self, _: &Node, _: &Node, _: bool, _: bool) -> Result<()> {
-        refused("FamiliarManager.summon")
+    fn summon(&mut self, player: &Node, item: &Node, pet: bool, deposit: bool) -> Result<()> {
+        // player.familiarManager.summon(item, pet, deposit) (super::familiars).
+        let p = self.player_of(player)?;
+        let item = Self::item(item)?;
+        let value = {
+            let i = item.read();
+            crate::world::familiars::Item {
+                id: i.id(),
+                amount: i.amount(),
+                slot: i.index,
+            }
+        };
+        self.0
+            .summon_dropped(&p, value, pet, deposit)
+            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
     }
     fn has_grave_at(&mut self, at: Option<[i32; 3]>) -> Result<bool> {
         // GraveController.hasGraveAt over the active graves (super::graves).
@@ -1528,7 +1652,7 @@ impl listeners::Context for Ctx<'_> {
     fn zone(&mut self, p: &Node) -> listeners::Result<Node> {
         Ok(p.clone())
     }
-    fn zone_on(&mut self, z: Node, n: &Node, _: Text, _: i32) -> listeners::Result<bool> {
+    fn zone_on(&mut self, z: Node, n: &Node, text: Text, _: i32) -> listeners::Result<bool> {
         // player.zoneMonitor.interact(node, option): the region zones the
         // player is in (none of the installed zones takes an entity option
         // but the wilderness' and the multiway zone's own checks).
@@ -1540,9 +1664,52 @@ impl listeners::Context for Ctx<'_> {
             // only WildernessZone and DarkZone override interact, the first
             // for a Revenant NPC and the second for an Item, so every one
             // answers false.
-            Node::Scenery(_) => return Ok(false),
-            // An item is not a zone target here: with no zone the answer
-            // is false, and inside one the call is refused.
+            // The recorded content zones (super::content_zones) for
+            // InteractionListeners' arrival: a scenery listener runs only
+            // after them.
+            Node::Scenery(object) => {
+                let location = self
+                    .0
+                    .inner
+                    .state
+                    .node_location(p.node())
+                    .map_err(lerr)?
+                    .ok_or(listeners::Error::Null)?;
+                let option = String::from_utf16_lossy(&text);
+                let live = &mut *self.0;
+                return super::content_zones::scenery_interact(
+                    &mut live.walk,
+                    &mut live.inner.not_ported,
+                    &location,
+                    object,
+                    &option,
+                )
+                .map_err(listeners::Error::Binding);
+            }
+            // A ground item: the recorded zones, the installed ones read
+            // there too (DarkZone's light-source branch; the monitor's
+            // zones host has no option name to give it).
+            Node::Ground(g) => {
+                let (id, name) = {
+                    let item = g.read().item.clone();
+                    let item = item.read();
+                    (item.id(), item.name.clone())
+                };
+                let target = super::content_zones::Target {
+                    id,
+                    wrapper: None,
+                    name: name.as_deref(),
+                };
+                return self.content_zones(
+                    &p,
+                    super::content_zones::Kind::Ground,
+                    &target,
+                    &text,
+                    false,
+                );
+            }
+            // An inventory item is not a zone target here: with no zone the
+            // answer is false, and inside one the call is refused.
             _ if monitor.zones().is_empty() => return Ok(false),
             _ => {
                 return lrefused(
@@ -1550,9 +1717,44 @@ impl listeners::Context for Ctx<'_> {
                 );
             }
         };
-        monitor
+        // The installed zones (ZoneBuilder.startup's) first, then the
+        // recorded content zones (the original asks them all in the order
+        // the player entered them; see docs/live-world-zones.md).
+        if monitor
             .interact(self.0, Some(&target), Some(&()))
-            .map_err(lerr)
+            .map_err(lerr)?
+        {
+            return Ok(true);
+        }
+        let (kind, id, name) = match n {
+            Node::Npc(h) => {
+                let id = listeners::Context::id(self, n)?;
+                let name = self
+                    .0
+                    .inner
+                    .npcs
+                    .rows
+                    .get(&h.node)
+                    .and_then(|row| row.definition.read().name.clone());
+                (super::content_zones::Kind::Npc, id, name)
+            }
+            // Node.getId() of a player is -1; getName() its username.
+            _ => (
+                super::content_zones::Kind::Player,
+                -1,
+                self.0
+                    .inner
+                    .players
+                    .get(&target.node)
+                    .map(|s| s.name.clone()),
+            ),
+        };
+        let target = super::content_zones::Target {
+            id,
+            wrapper: None,
+            name: name.as_deref(),
+        };
+        self.content_zones(&p, kind, &target, &text, true)
     }
     fn as_item(&mut self, n: &Node) -> listeners::Result<Node> {
         match n {
