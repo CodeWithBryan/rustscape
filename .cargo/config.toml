@@ -9,3 +9,10 @@ incompatible-rust-versions = "fallback"
 # turn undefined symbols into imports unless asked.
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "link-arg=--import-undefined"]
+
+# The LLVM linker that ships with the toolchain (lib/rustlib/<host>/bin; rustc
+# finds it there) instead of MSVC's link.exe. Test builds are mostly linking:
+# each integration-test binary links the whole server or client library.
+# x86_64-unknown-linux-gnu already links with rust-lld by default since 1.90.
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"

@@ -36,3 +36,14 @@ test-hooks = []
 sha2.workspace = true
 futures-util.workspace = true
 tokio-tungstenite = { workspace = true, features = ["connect"] }
+
+# The controlled sessions' tests run with every `cargo test` / `cargo nextest
+# run` of the workspace, in the same build as the other tests (examples are
+# otherwise only compiled). The other examples are compiled, not tested.
+[[example]]
+name = "movement_session"
+test = true
+
+[[example]]
+name = "npc_session"
+test = true

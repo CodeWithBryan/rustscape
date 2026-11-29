@@ -1363,7 +1363,7 @@ mod tests {
             screen_width: 1280,
             screen_height: 720,
         };
-        admit(&mut p, node, client.clone()).unwrap();
+        admit(&mut p, node, client).unwrap();
         let captured = inventory_binding::capture(&mut p, node).unwrap();
         let old_counter = p.host.ui.as_ref().unwrap().players[&node]
             .manager
@@ -1736,7 +1736,7 @@ mod tests {
             display_mode: 0,
         };
         assert!(process(&mut p, node, &display).unwrap());
-        assert!(p.host.frames.get(&node).is_none());
+        assert!(!p.host.frames.contains_key(&node));
         let display = ClientAction::TrackingDisplayUpdate {
             window_mode: 1,
             screen_width: 765,
