@@ -612,7 +612,9 @@ persists, and `::shutdown`/`::update` were refused.
 ## Answers by name (`world::live::not_ported`)
 
 Skipped (the original runs content or a system without a port; nothing is
-sent or changed; the first call of each is logged with `--verbose`):
+sent or changed; the first call of each is logged with `--verbose`, and
+every call with `RS09_NOT_PORTED_LOG=every`, which only the refusal census
+uses: [refusal-census.md](refusal-census.md)):
 the termination's `PlayerMonitor.flushRemainingEventsImmediately`,
 `ServerStore.save` and `GraveController.serializeToServerStore` (no archive
 writes are ported), a packet after the termination (dropped) and a world
