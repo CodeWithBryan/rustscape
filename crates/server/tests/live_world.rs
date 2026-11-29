@@ -8253,6 +8253,40 @@ async fn barbarian_part(address: std::net::SocketAddr, players: &std::path::Path
     eprintln!("barbrun ran a lap of the Barbarian Outpost course");
     run.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // At Agility 1 the log fails unless the second Math.random draw is under
+    // a fiftieth of the first (about one time in a hundred): the walk to the
+    // middle of the log, then the swim pulse, whose own walk out of the
+    // water is AgilityHandler.walk's MovementPulse to its start tile.
+    write_save_with(players, "traceone", "swimrun", [2551, 3549, 0], &[], |_| {});
+    let (code, swim) = Client::login(address, "swimrun").await;
+    assert_eq!(code, 2, "swimrun's login");
+    let mut swim = swim.unwrap();
+    swim.until(Duration::from_secs(10), "swimrun's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = swim.messages.len();
+    swim.send(scenery_option1(2294, 2550, 3546)).await;
+    swim.until_pinging(Duration::from_secs(40), "off the log", |c| {
+        at(c, [2545, 3542, 0]) || said(c, from, "...You make it safely to the other side.")
+    })
+    .await;
+    if said(&swim, from, "...You make it safely to the other side.") {
+        eprintln!("swimrun crossed the log at Agility 1 (the rare success)");
+    } else {
+        assert!(
+            said(
+                &swim,
+                from,
+                "...You loose your footing and fall into the water."
+            ) && said(&swim, from, "Something in the water bites you."),
+            "the swim pulse's messages"
+        );
+        eprintln!("swimrun fell off the log and swam out of the water");
+    }
+    swim.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The studded and snakeskin armour part of the gather scenario.

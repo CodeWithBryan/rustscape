@@ -112,10 +112,13 @@ binding has no JVM corpus.
   `AnimateObjectUpdateFlag` on the object's chunk (a foreign chunk flag
   written as `AnimateObjectPacket.write`, dropped with the other chunk
   flags at the end of the tick).
-- Not bound, and refused by name: AgilityHandler.walk's MovementPulse to
-  the start tile (taken only by a player who is not on it), BarcrawlManager
-  (the Barbarian Outpost gates and the barcrawl card) and the guard's
-  dialogue. The barcrawl card's "read" and the scorpions' "pick-up"
+- AgilityHandler.walk's MovementPulse to the start tile (taken by a player
+  who is not on it, and by the swim pulse, whose teleport has not moved the
+  player yet when it walks out of the water) is `player_walk`'s
+  `location_motion`: a movement toward the tile whose arrival runs `walk`
+  again with the whole world.
+- Not bound, and refused by name: BarcrawlManager (the Barbarian Outpost
+  gates and the barcrawl card) and the guard's dialogue. The barcrawl card's "read" and the scorpions' "pick-up"
   options and the BarbarianGuardDialogue plugin are not registered (item
   and NPC definition option handlers have no live dispatch), and say so in
   the not-ported log at start-up.
@@ -125,6 +128,8 @@ binding has no JVM corpus.
   `barbarian_part` runs a Barbarian Outpost lap at Agility 99: the rope
   swing (and its ForceMove mask), the log, the net (20211 at (2538, 3545)),
   the ledge (65.5 experience so far), the ladder down (3205, the global
-  ClimbActionHandler) and the three low walls, for the lap's 152.2. No
-  obstacle fails at that level: the failures, the swim pulse and the gates
-  are not run live.
+  ClimbActionHandler) and the three low walls, for the lap's 152.2. A
+  player at Agility 1 then takes the log, which fails about 99 times in a
+  hundred: the swim pulse's messages and its end at (2545, 3542) (the rare
+  success is accepted and reported). The ledge's fall and the gates are
+  not run live.

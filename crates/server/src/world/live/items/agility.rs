@@ -16,8 +16,11 @@
 //! `Math.random`, the hurt audio, the scenery animation chunk flag
 //! (`AnimateObjectUpdateFlag`) and the world ticks.
 //!
-//! Not bound, and refused by name: AgilityHandler.walk's MovementPulse to
-//! the start tile (a player who is not on it), BarcrawlManager (the
+//! AgilityHandler.walk's MovementPulse to the start tile (a player who is
+//! not on it) is a movement of the canonical state toward that location
+//! whose arrival runs `walk` again.
+//!
+//! Not bound, and refused by name: BarcrawlManager (the
 //! Barbarian Outpost gates and the barcrawl card) and the guard's dialogue.
 //! The barcrawl card's "read" and the scorpions' "pick-up" options and the
 //! BarbarianGuardDialogue plugin are not registered: item and NPC
@@ -438,10 +441,41 @@ impl Host for Agile<'_> {
         kept.push((handle, p.node(), Kept::Movement(movement)));
         Ok(())
     }
-    fn run_approach(&mut self, _: AgilityPulse) -> Result<()> {
-        unbound(
-            "AgilityHandler.walk's MovementPulse to the obstacle's start tile (the player is not on it)",
-        )
+    fn run_approach(&mut self, pulse: AgilityPulse) -> Result<()> {
+        // `pulseManager.run(new MovementPulse(player, start) { ... },
+        // STANDARD)`: a movement to the start tile whose arrival runs the
+        // body (`walk` again) with the whole world.
+        let p = self.p()?;
+        let AgilityPulse::Approach { walk } = &pulse else {
+            return Err(Error::Binding("an approach that is not walk's".into()));
+        };
+        let option = Shared::new(crate::world::interaction::OptionData::new(None, -1));
+        let approaches = &mut self.live.walk.approaches;
+        approaches.arrivals.retain(|a| a.player != p.node());
+        approaches
+            .arrivals
+            .push(super::super::round::PendingArrival {
+                option: option.clone(),
+                player: p.node(),
+                pending: super::super::round::Pending::Agility(pulse.clone()),
+                lease: None,
+            });
+        let approach = crate::world::interaction::Approach {
+            player: p.node(),
+            target: None,
+            option: Some(option),
+            kind: crate::world::interaction::ApproachKind::Option,
+        };
+        let start = loc(walk.start);
+        let node = p.node();
+        let motion = self
+            .live
+            .with_walk(|world| world.location_motion(approach, start))
+            .map_err(fail)?;
+        motion.base().write().class_name = format!("{HANDLER}$7");
+        self.live
+            .with_walk(|world| world.run_motion(node, motion))
+            .map_err(fail)
     }
     fn walking_reset(&mut self) -> Result<()> {
         let p = self.p()?;
@@ -769,6 +803,18 @@ impl Live {
         };
         self.inner.drain(&p);
         Some(result.map_err(bind))
+    }
+
+    /// AgilityHandler.walk's MovementPulse arrived: `walk(...)` again,
+    /// `true`.
+    pub fn agility_arrival(&mut self, owner: usize, mut pulse: AgilityPulse) -> Bound<()> {
+        let Some(p) = self.agility_owner(owner) else {
+            return Ok(());
+        };
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = ag::pulse(&mut host, &mut pulse).map(|_| ());
+        self.inner.drain(&p);
+        result.map_err(bind)
     }
 
     /// An agility movement the runner stops: the subclass's `stop()`.
