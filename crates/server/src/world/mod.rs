@@ -24,6 +24,7 @@ pub mod cooking;
 pub mod crafting_armour;
 pub mod crafting_jewellery;
 pub mod crafting_leather;
+pub mod crafting_lights;
 pub mod crafting_pottery;
 pub mod crafting_stations;
 pub mod crafting_tools;

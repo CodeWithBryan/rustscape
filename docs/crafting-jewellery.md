@@ -10,8 +10,9 @@ vambraces are docs/crafting-wares.md; spinning and silver casting are
 docs/crafting-stations.md; leather with a needle is
 docs/crafting-leather.md; pottery is docs/crafting-pottery.md; weaving is
 docs/crafting-weaving.md; studded and snakeskin armour are
-docs/crafting-armour.md. The rest of the crafting package (tanning,
-light sources, snelms) is not ported.
+docs/crafting-armour.md; light sources and snelms are
+docs/crafting-lights.md. The rest of the crafting package (tanning) is not
+ported.
 
 | original | here |
 |---|---|

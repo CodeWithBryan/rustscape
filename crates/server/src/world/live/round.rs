@@ -90,6 +90,8 @@ pub struct Round {
     pub crafting_weaving: super::items::crafting_weaving::CraftingWeavingWorld,
     /// StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).
     pub crafting_armour: super::items::crafting_armour::CraftingArmourWorld,
+    /// The extinguisher and SnelmCraftPulse (super::items::crafting_lights).
+    pub crafting_lights: super::items::crafting_lights::CraftingLightsWorld,
     /// PotteryPulse and FirePotteryPulse (super::items::crafting_pottery).
     pub crafting_pottery: super::items::crafting_pottery::CraftingPotteryWorld,
     /// The wheel plugin, SpinningPulse, SilverCraftingPulse and the
