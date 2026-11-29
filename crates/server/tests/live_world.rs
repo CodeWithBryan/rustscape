@@ -94,7 +94,7 @@ struct Client {
     projectiles: Vec<(usize, updates::Projectile)>,
     /// Scenery changes in chunk updates (179 and 195 inside 230):
     /// (frame number, absolute tile, Some(id) added or None removed).
-    locs: Vec<(usize, [i32; 3], Option<i32>)>,
+    loc_changes: Vec<(usize, [i32; 3], Option<i32>)>,
     /// Interfaces opened (server opcode 155): (frame number, interface id).
     opened: Vec<(usize, i32)>,
     /// The window mode sent at login is resizable (mode > 1).
@@ -211,7 +211,7 @@ impl Client {
                 messages: Vec::new(),
                 npc_hits: Vec::new(),
                 projectiles: Vec::new(),
-                locs: Vec::new(),
+                loc_changes: Vec::new(),
                 opened: Vec::new(),
                 resizable: window_mode > 1,
                 texts: Vec::new(),
@@ -324,9 +324,9 @@ impl Client {
                                 match updates::ServerUpdate::decode(child) {
                                     Ok(Some(updates::ServerUpdate::LocAdd {
                                         x, y, id, ..
-                                    })) => self.locs.push((n, at(x, y), Some(id))),
+                                    })) => self.loc_changes.push((n, at(x, y), Some(id))),
                                     Ok(Some(updates::ServerUpdate::LocDel { x, y, .. })) => {
-                                        self.locs.push((n, at(x, y), None))
+                                        self.loc_changes.push((n, at(x, y), None))
                                     }
                                     other => panic!("{}: loc update {n}: {other:?}", self.name),
                                 }
@@ -11913,11 +11913,11 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let mut one = enter(address, "doorone").await;
     let mut two = enter(address, "doortwo").await;
     assert_eq!(one.position(), [3207, 3216, 0], "doorone's saved location");
-    let (one_from, two_from) = (one.locs.len(), two.locs.len());
+    let (one_from, two_from) = (one.loc_changes.len(), two.loc_changes.len());
     let frames_from = one.frames.len();
     one.send(scenery_option1(DOOR, at[0], at[1])).await;
     let saw_open = |c: &Client, from: usize| {
-        c.locs[from..]
+        c.loc_changes[from..]
             .iter()
             .any(|(_, tile, id)| *tile == opened_at && *id == Some(OPEN))
     };
@@ -11930,11 +11930,11 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     })
     .await;
     assert!(
-        two.locs[two_from..]
+        two.loc_changes[two_from..]
             .iter()
             .any(|(_, tile, id)| *tile == at && id.is_none()),
         "doortwo sees the closed door removed: {:?}",
-        &two.locs[two_from..]
+        &two.loc_changes[two_from..]
     );
     let sounds: Vec<i32> = one.frames[frames_from..]
         .iter()
@@ -11947,7 +11947,7 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     eprintln!(
         "doorone opened door {DOOR} at {at:?} from {:?}: {OPEN} at {opened_at:?}; doortwo saw {:?}",
         one.position(),
-        &two.locs[two_from..]
+        &two.loc_changes[two_from..]
     );
     // Through the doorway: north of the door, where the closed door's wall
     // stood between the tiles.
@@ -11964,12 +11964,12 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     eprintln!("doorone walked through the doorway: {steps:?}");
 
     // Close: the constructed open door's replaced original comes back.
-    let (one_from, two_from) = (one.locs.len(), two.locs.len());
+    let (one_from, two_from) = (one.loc_changes.len(), two.loc_changes.len());
     let frames_from = one.frames.len();
     one.send(scenery_option1(OPEN, opened_at[0], opened_at[1]))
         .await;
     let saw_closed = |c: &Client, from: usize| {
-        c.locs[from..]
+        c.loc_changes[from..]
             .iter()
             .any(|(_, tile, id)| *tile == at && *id == Some(DOOR))
     };
@@ -11996,7 +11996,7 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     );
     eprintln!(
         "doorone closed the door: doortwo saw {:?}",
-        &two.locs[two_from..]
+        &two.loc_changes[two_from..]
     );
     // The wall is back: a walk to the kitchen tile south of the door never
     // steps through the door's tiles (it goes round, or stops).
@@ -12028,15 +12028,15 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let mut two = enter(address, "bigtwo").await;
     let leaves = [([3213, 3221, 0], 12349), ([3213, 3222, 0], 12350)];
     let open_leaves = [[3212, 3221, 0], [3212, 3222, 0]];
-    let (one_from, two_from) = (one.locs.len(), two.locs.len());
+    let (one_from, two_from) = (one.loc_changes.len(), two.loc_changes.len());
     one.send(scenery_option1(12349, 3213, 3221)).await;
     let opened = |c: &Client, from: usize| {
         open_leaves.iter().all(|tile| {
-            c.locs[from..]
+            c.loc_changes[from..]
                 .iter()
                 .any(|(_, t, id)| t == tile && *id == Some(11382))
         }) && leaves.iter().all(|(tile, _)| {
-            c.locs[from..]
+            c.loc_changes[from..]
                 .iter()
                 .any(|(_, t, id)| t == tile && id.is_none())
         })
@@ -12060,13 +12060,13 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     .await;
     eprintln!(
         "bigone opened the castle's double door and walked in to {inside:?}; bigtwo saw {:?}",
-        &two.locs[two_from..]
+        &two.loc_changes[two_from..]
     );
-    let (one_from, two_from) = (one.locs.len(), two.locs.len());
+    let (one_from, two_from) = (one.loc_changes.len(), two.loc_changes.len());
     one.send(scenery_option1(11382, 3212, 3221)).await;
     let closed = |c: &Client, from: usize| {
         leaves.iter().all(|(tile, id)| {
-            c.locs[from..]
+            c.loc_changes[from..]
                 .iter()
                 .any(|(_, t, i)| t == tile && *i == Some(*id))
         })
@@ -12081,7 +12081,7 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     .await;
     eprintln!(
         "bigone closed the double door: bigtwo saw {:?}",
-        &two.locs[two_from..]
+        &two.loc_changes[two_from..]
     );
     one.writer.close(1000, "logout").await.unwrap();
     two.writer.close(1000, "logout").await.unwrap();
@@ -12093,13 +12093,13 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     // open sound, then the closed form 36847 one tile east, permanently.
     write_save(&players, "traceone", "shutone", [3233, 3203, 0], &[]);
     let mut one = enter(address, "shutone").await;
-    let (from, frames_from) = (one.locs.len(), one.frames.len());
+    let (from, frames_from) = (one.loc_changes.len(), one.frames.len());
     one.send(scenery_option1(36848, 3233, 3203)).await;
     one.until(Duration::from_secs(10), "the map's open door closed", |c| {
-        c.locs[from..]
+        c.loc_changes[from..]
             .iter()
             .any(|(_, t, id)| *t == [3234, 3203, 0] && *id == Some(36847))
-            && c.locs[from..]
+            && c.loc_changes[from..]
                 .iter()
                 .any(|(_, t, id)| *t == [3233, 3203, 0] && id.is_none())
     })
@@ -12114,7 +12114,7 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     assert_eq!(sounds, [62], "the close branch's sound");
     eprintln!(
         "shutone closed the map's open door 36848: {:?}",
-        &one.locs[from..]
+        &one.loc_changes[from..]
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -12130,13 +12130,13 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let start = [3265, 3227, 0];
     write_save(&players, "traceone", "tollone", start, &[]);
     let mut one = enter(address, "tollone").await;
-    let (from, messages_from) = (one.locs.len(), one.messages.len());
+    let (from, messages_from) = (one.loc_changes.len(), one.messages.len());
     one.send(scenery_option1(35549, 3268, 3227)).await;
     one.pump(Duration::from_secs(5)).await;
     assert!(
-        one.locs[from..].is_empty(),
+        one.loc_changes[from..].is_empty(),
         "the toll gate did not open: {:?}",
-        &one.locs[from..]
+        &one.loc_changes[from..]
     );
     assert!(
         one.messages[messages_from..].is_empty(),
@@ -12157,13 +12157,13 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let start = [2645, 3442, 0];
     write_save(&players, "traceone", "gateone", start, &[]);
     let mut one = enter(address, "gateone").await;
-    let (from, messages_from) = (one.locs.len(), one.messages.len());
+    let (from, messages_from) = (one.loc_changes.len(), one.messages.len());
     one.send(scenery_option1(47, 2642, 3442)).await;
     one.pump(Duration::from_secs(5)).await;
     assert!(
-        one.locs[from..].is_empty(),
+        one.loc_changes[from..].is_empty(),
         "the Fishing Contest gate did not open: {:?}",
-        &one.locs[from..]
+        &one.loc_changes[from..]
     );
     assert_eq!(one.position(), start, "gateone did not walk to the gate");
     assert!(
@@ -12190,10 +12190,10 @@ async fn door_restore_scenario(address: std::net::SocketAddr, saves: PathBuf) {
     let players = saves.join("players");
     write_save(&players, "traceone", "restoreone", [3230, 3234, 0], &[]);
     let mut one = enter(address, "restoreone").await;
-    let from = one.locs.len();
+    let from = one.loc_changes.len();
     one.send(scenery_option1(36846, 3230, 3235)).await;
     one.until(Duration::from_secs(10), "the north-east door opened", |c| {
-        c.locs[from..]
+        c.loc_changes[from..]
             .iter()
             .any(|(_, t, id)| *t == [3230, 3235, 0] && id.is_none())
     })
@@ -12202,18 +12202,18 @@ async fn door_restore_scenario(address: std::net::SocketAddr, saves: PathBuf) {
     // The open form one tile north (rotation 1's point), as 36848.
     let open_at = [3230, 3236, 0];
     assert!(
-        one.locs
+        one.loc_changes
             .iter()
             .any(|(_, t, id)| *t == open_at && *id == Some(36848)),
         "the open form at {open_at:?}: {:?}",
-        &one.locs[from..]
+        &one.loc_changes[from..]
     );
-    let from = one.locs.len();
+    let from = one.loc_changes.len();
     let restored = |c: &Client, from: usize| {
-        c.locs[from..]
+        c.loc_changes[from..]
             .iter()
             .any(|(_, t, id)| *t == [3230, 3235, 0] && *id == Some(36846))
-            && c.locs[from..]
+            && c.loc_changes[from..]
                 .iter()
                 .any(|(_, t, id)| *t == open_at && id.is_none())
     };
@@ -12227,13 +12227,13 @@ async fn door_restore_scenario(address: std::net::SocketAddr, saves: PathBuf) {
     write_save(&players, "traceone", "restoretwo", [3231, 3236, 0], &[]);
     let mut two = enter(address, "restoretwo").await;
     assert!(
-        two.locs
+        two.loc_changes
             .iter()
             .any(|(_, t, id)| *t == open_at && *id == Some(36848)),
         "restoretwo sees the open door on arrival: {:?}",
-        two.locs
+        two.loc_changes
     );
-    let two_from = two.locs.len();
+    let two_from = two.loc_changes.len();
     // Both clients read and PING (93) while they wait.
     let end = Instant::now() + Duration::from_secs(80);
     let mut ping = Instant::now();
@@ -12264,7 +12264,7 @@ async fn door_restore_scenario(address: std::net::SocketAddr, saves: PathBuf) {
     .await;
     eprintln!(
         "restoreone: the door 36846 came back after {after:.1} s, seen by both: {:?}",
-        &one.locs[from..]
+        &one.loc_changes[from..]
     );
     one.writer.close(1000, "logout").await.unwrap();
     two.writer.close(1000, "logout").await.unwrap();
