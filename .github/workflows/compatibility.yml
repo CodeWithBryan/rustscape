@@ -192,8 +192,10 @@ jobs:
         with:
           path: reference
           key: reference-${{ hashFiles('upstream.lock.json') }}
-      - name: Fetch locked original sources
-        run: cargo xtask bootstrap
+      # Python and the JDKs are set up before bootstrap builds xtask:
+      # setup-python sets PKG_CONFIG_PATH, which the pkg-config build script
+      # watches, so setting it up afterwards made the oracle step rebuild
+      # xtask (about 1.5 minutes).
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -210,6 +212,8 @@ jobs:
           "RS09_ORACLE_JAVA_HOME=$env:JAVA_HOME_11_X64" >> $env:GITHUB_ENV
           "JAVA_HOME=$env:JAVA_HOME_25_X64" >> $env:GITHUB_ENV
           (Join-Path $env:JAVA_HOME_25_X64 'bin') >> $env:GITHUB_PATH
+      - name: Fetch locked original sources
+        run: cargo xtask bootstrap
       # Pinned downloads. The oracles check each file's size and SHA-256 before
       # using it and download it again if it differs, so a cache cannot change
       # what runs; it only skips the download (and its outages).
