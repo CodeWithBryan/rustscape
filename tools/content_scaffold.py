@@ -503,7 +503,9 @@ def main():
     if f'"{topic}-oracle"' not in ci.read_text(encoding='utf-8'):
         names = ', '.join(n for n, _ in found)
         with ci.open('a', encoding='utf-8', newline='\n') as f:
-            f.write(f'\n[[check]]\nname = "Reproduce original {names} content ({topic})"\nxtask = ["{topic}-oracle", "--check"]\n')
+            f.write(f'\n[[check]]\nname = "Reproduce original {names} content ({topic})"\nxtask = ["{topic}-oracle", "--check"]\n'
+                    # tools/run_oracles.py --check-inputs: the `<topic>-oracle` fallback arm has no generator it can resolve.
+                    'always = "runs through xtask\'s <topic>-oracle fallback arm, whose generator the input check cannot resolve"\n')
         written.append('oracle/ci.toml (registered)')
     rustfmt(written)
     print('Wrote:\n' + '\n'.join('  ' + w for w in written))
