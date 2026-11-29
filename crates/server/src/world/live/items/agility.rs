@@ -1,23 +1,27 @@
 //! Agility in the live world (`world::agility`, whose library has the JVM
 //! corpus `fixtures/agility`; this binding has none): GnomeStrongholdCourse
-//! as the option handler of its ten obstacles' scenery definitions, its
-//! `getDestination`, the five gnome trainers of `configure`, the
-//! AgilityHandler pulses and ForceMovement subclasses on the world pulser,
-//! the player's course extension and the "forcewalk" and "agility" logout
-//! listeners.
+//! and BarbarianOutpostCourse as the option handlers of their obstacles'
+//! scenery definitions, their `getDestination`, the five gnome trainers of
+//! `configure`, the AgilityHandler pulses, the swim pulse and the
+//! ForceMovement subclasses on the world pulser, the player's course
+//! extension and the "forcewalk" and "agility" logout listeners.
 //!
 //! Joined: the location, the walking queue (`reset`, `addPath(x, y,
-//! runDisabled)` and its size), the impact handler's disabled ticks, the
-//! ForceMove mask (`prepared_masks`), `updateRegion`, the teleport location,
-//! the locks, the animator, the render animation and appearance sync, the
-//! run energy, messages, the dynamic level, experience, the face mask, NPC
-//! creation and force chat, and the world ticks.
+//! runDisabled)` and its size), the impact handler's disabled ticks and
+//! manual hits, the ForceMove mask (`prepared_masks`), `updateRegion`, the
+//! teleport location, the locks, the animator (animations, forced
+//! animations, graphics and animation durations), the render animation and
+//! appearance sync, the run energy, messages, the dynamic level and
+//! lifepoints, experience, the face mask, NPC creation and force chat,
+//! `Math.random`, the hurt audio, the scenery animation chunk flag
+//! (`AnimateObjectUpdateFlag`) and the world ticks.
 //!
 //! Not bound, and refused by name: AgilityHandler.walk's MovementPulse to
-//! the start tile (a player who is not on it), and the members only the
-//! failing obstacles of other courses reach (`fail`, `failWalk`,
-//! `hasFailed`, impacts, `Math.random`, the instant teleport). The Gnome
-//! course never fails.
+//! the start tile (a player who is not on it), BarcrawlManager (the
+//! Barbarian Outpost gates and the barcrawl card) and the guard's dialogue.
+//! The barcrawl card's "read" and the scorpions' "pick-up" options and the
+//! BarbarianGuardDialogue plugin are not registered: item and NPC
+//! definition option handlers have no live dispatch.
 use super::{
     super::host::Live,
     P,
@@ -33,22 +37,41 @@ use crate::{
             Scenery,
         },
         animation::{Animation, Priority as AnimPriority},
+        chunk_sync::{self, Buffer, Flag},
         combat_pulse::{self as cp, impact},
         combat_swing,
         doors::{self, Location},
         force_movement::{self as fm, AnimationHandle, ForceMoveCtx, Node, Priority, Statics},
+        ground_manager as gm,
     },
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// The anonymous classes' names (`getClass().getName()`), for the pulse
 /// runner's metrics.
 const HANDLER: &str = "content.global.skill.agility.AgilityHandler";
 
-/// The GnomeStrongholdCourse object on its scenery definitions.
-#[derive(Clone, Copy, Debug)]
-pub struct GnomePlugin;
-impl option_handler::NativeOptionHandler for GnomePlugin {}
+/// The course object on its obstacles' scenery definitions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoursePlugin {
+    /// GnomeStrongholdCourse.
+    Gnome,
+    /// BarbarianOutpostCourse.
+    Barbarian,
+}
+impl option_handler::NativeOptionHandler for CoursePlugin {}
+impl CoursePlugin {
+    pub fn class(self) -> &'static str {
+        match self {
+            Self::Gnome => ag::GNOME_CLASS,
+            Self::Barbarian => ag::BARB_CLASS,
+        }
+    }
+}
+
+/// Keys of the scenery animation chunk flags start here (above the
+/// projectiles').
+const ANIMATION_BASE: usize = 1 << 41;
 
 /// What a submitted world pulse of this binding is.
 #[derive(Clone)]
@@ -60,8 +83,17 @@ enum Kept {
 /// The state of agility in this world.
 #[derive(Default)]
 pub struct AgilityWorld {
-    /// The plugin (`this` of `newInstance`).
+    /// The GnomeStrongholdCourse plugin (`this` of `newInstance`).
     pub plugin: Option<option_handler::Handle>,
+    /// The BarbarianOutpostCourse plugin.
+    pub barbarian: Option<option_handler::Handle>,
+    /// BarbarianOutpostCourse's companion `ropeDelay`.
+    rope_delay: i32,
+    /// The scenery animations flagged on chunks this tick
+    /// (`AnimateObjectUpdateFlag`): the object's location, type and
+    /// rotation and the animation id.
+    animated: HashMap<usize, (crate::world::command_packets::AnimatedObject, i32)>,
+    next_animated: usize,
     /// `TRAINERS`: the gnome trainers' NPC nodes.
     trainers: [Option<usize>; 5],
     /// `USED_PIPES`.
@@ -104,8 +136,20 @@ fn priority(p: Priority) -> AnimPriority {
 struct Agile<'a> {
     live: &'a mut Live,
     p: Option<P>,
+    /// The plugin `configure` registers.
+    plugin: Option<option_handler::Handle>,
+    /// The scenery node of `handle`.
+    object: Option<doors::Handle>,
 }
-impl Agile<'_> {
+impl<'a> Agile<'a> {
+    fn new(live: &'a mut Live, p: Option<P>) -> Self {
+        Self {
+            live,
+            p,
+            plugin: None,
+            object: None,
+        }
+    }
     fn p(&self) -> Result<P> {
         self.p
             .clone()
@@ -266,10 +310,12 @@ impl Host for Agile<'_> {
         combat_swing::Host::level(self.live, &p, skill).map_err(fail)
     }
     fn lifepoints(&mut self) -> Result<i32> {
-        unbound("AgilityCourse.getHitAmount (no Gnome obstacle fails)")
+        let p = self.p()?;
+        combat_swing::Host::lifepoints(self.live, &p).map_err(fail)
     }
     fn random(&mut self) -> Result<f64> {
-        unbound("AgilityHandler.hasFailed (no Gnome obstacle fails)")
+        // Math.random().
+        Ok(self.live.inner.generators.math_random())
     }
     fn message(&mut self, message: &str) -> Result<()> {
         let p = self.p()?;
@@ -285,17 +331,34 @@ impl Host for Agile<'_> {
         self.live.inner.drain(&p);
         added.map_err(fail)
     }
-    fn impact(&mut self, _: i32) -> Result<()> {
-        unbound("ContentAPI.impact of a failed obstacle (no Gnome obstacle fails)")
+    fn impact(&mut self, hit: i32) -> Result<()> {
+        // ContentAPI.impact: `manualHit(entity, amount, type)`, then
+        // `playHurtAudio(entity)`.
+        self.manual_hit(hit)?;
+        let p = self.p()?;
+        self.live.content_hurt_audio(&p, 0);
+        Ok(())
     }
-    fn force_animate(&mut self, _: i32, _: Priority) -> Result<()> {
-        unbound("AgilityHandler.fail's forced animation (no Gnome obstacle fails)")
+    fn force_animate(&mut self, id: i32, priority: Priority) -> Result<()> {
+        // ContentAPI.animate(entity, anim, forced = true):
+        // `animator.forceAnimation(anim)`.
+        let p = self.p()?;
+        let animation = Animation::with(id, 0, Some(self::priority(priority)));
+        let animator = self.live.inner.canonical(&p).animator.clone();
+        animator
+            .force_animation(&mut self.live.walk.animations, Some(animation))
+            .map(|_| ())
+            .map_err(fail)
     }
-    fn animation_duration(&mut self, _: i32) -> Result<i32> {
-        unbound("AgilityHandler.fail's animation duration (no Gnome obstacle fails)")
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(Animation::new(id).duration(&mut self.live.walk.animations))
     }
-    fn teleport(&mut self, _: fm::Location) -> Result<bool> {
-        unbound("AgilityHandler.fail's instant teleport (no Gnome obstacle fails)")
+    fn teleport(&mut self, dest: fm::Location) -> Result<bool> {
+        // ContentAPI.teleport(entity, loc, INSTANT):
+        // `entity.properties.teleportLocation = loc`, true.
+        let p = self.p()?;
+        fm::Host::set_teleport_location(self, p.node(), Some(dest)).map_err(Error::from)?;
+        Ok(true)
     }
     fn lock_for(&mut self, ticks: i32) -> Result<()> {
         let p = self.p()?;
@@ -331,15 +394,22 @@ impl Host for Agile<'_> {
             AgilityPulse::Delayed { delay, .. } => (*delay, true, "$5"),
             AgilityPulse::Climb { delay, .. } => (*delay, false, "$6"),
             AgilityPulse::Walk { delay, .. } => (*delay, true, "$8"),
+            // BarbarianOutpostCourse.getSwimPulse: `Pulse(1, player)`.
+            AgilityPulse::Swim { .. } => (1, true, "$swim"),
             AgilityPulse::Approach { .. } => {
                 return unbound("AgilityHandler.walk's MovementPulse as a world pulse");
             }
+        };
+        let name = if class == "$swim" {
+            format!("{}$getSwimPulse$1", ag::BARB_CLASS)
+        } else {
+            format!("{HANDLER}{class}")
         };
         let handle = Shared::new(pulses::Pulse::new(
             delay,
             checks.then(|| Shared::new(vec![Some(p.node())])),
             pulses::Class::Other,
-            format!("{HANDLER}{class}"),
+            name,
         ));
         self.live
             .driver
@@ -487,9 +557,6 @@ impl Host for Agile<'_> {
     }
     fn register_option(&mut self, id: i32, option: &str) -> Result<()> {
         let plugin = self
-            .live
-            .round
-            .agility
             .plugin
             .clone()
             .ok_or_else(|| Error::Binding("the course is not installed".into()))?;
@@ -507,28 +574,140 @@ impl Host for Agile<'_> {
         let slot = self.live.inner.players.get_mut(&node).ok_or(Error::Null)?;
         super::super::walk::place(&self.live.inner.state, node, slot, &loc(at)).map_err(fail)
     }
+    fn teleport_location(&mut self, at: fm::Location) -> Result<()> {
+        let p = self.p()?;
+        fm::Host::set_teleport_location(self, p.node(), Some(at)).map_err(Error::from)
+    }
+    fn player_animate(&mut self, id: i32) -> Result<()> {
+        // player.animate(Animation.create(id)).
+        let p = self.p()?;
+        self.live
+            .entity_visualize(&p, Some(Animation::new(id)), None)
+            .map_err(fail)
+    }
+    fn graphics(&mut self, id: i32) -> Result<()> {
+        // player.graphics(Graphics.create(id)).
+        let p = self.p()?;
+        let graphics = crate::world::animation::Graphics::new(id, 0, 0);
+        self.live
+            .entity_visualize(&p, None, Some(graphics))
+            .map_err(fail)
+    }
+    fn manual_hit(&mut self, hit: i32) -> Result<()> {
+        let p = self.p()?;
+        let kind = Some(cp::HitsplatType::Normal);
+        impact::manual_hit(self.live, &p, Some(&p), hit, kind)
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn scenery_animation(&mut self, object: Scenery, id: i32) -> Result<()> {
+        // sendSceneryAnimation(object, animation, global = true): a copy of
+        // the animation with the object set, flagged on the object's chunk
+        // as an AnimateObjectUpdateFlag.
+        let handle = self
+            .object
+            .clone()
+            .filter(|o| o.read().id == object.id)
+            .ok_or_else(|| Error::Binding("a scenery animation of another object".into()))?;
+        let animated = {
+            let o = handle.read();
+            crate::world::command_packets::AnimatedObject {
+                location: o.location.coordinates(),
+                kind: o.shape,
+                rotation: o.rotation,
+            }
+        };
+        let world = &mut self.live.round.agility;
+        let key = ANIMATION_BASE + world.next_animated;
+        world.next_animated += 1;
+        world.animated.insert(key, (animated, id));
+        let chunk = gm::Context::chunk(self.live, loc(object.location)).map_err(fail)?;
+        let live = &mut *self.live;
+        chunk_sync::flag_with(&chunk, Some(Shared::new(Flag::Foreign(key))), &mut |c| {
+            gm::Context::flagged(live, c).map_err(|e| chunk_sync::Error::Binding(format!("{e:?}")))
+        })
+        .map_err(fail)
+    }
+    fn barcrawl_finished(&mut self) -> Result<bool> {
+        unbound("BarcrawlManager.isFinished (quest content)")
+    }
+    fn barcrawl_started(&mut self) -> Result<bool> {
+        unbound("BarcrawlManager.isStarted (quest content)")
+    }
+    fn barcrawl_read(&mut self) -> Result<()> {
+        unbound("BarcrawlManager.read (quest content)")
+    }
+    fn open_dialogue(&mut self, _: i32) -> Result<()> {
+        unbound("BarbarianGuardDialogue (dialogue 384)")
+    }
+    fn autowalk_door(&mut self, _: Scenery) -> Result<()> {
+        unbound("ContentAPI.handleAutowalkDoor of the Barbarian Outpost gates (BarcrawlManager)")
+    }
+    fn rope_delay(&mut self) -> Result<i32> {
+        Ok(self.live.round.agility.rope_delay)
+    }
+    fn set_rope_delay(&mut self, value: i32) -> Result<()> {
+        self.live.round.agility.rope_delay = value;
+        Ok(())
+    }
+    fn register_item_option(&mut self, _: i32, _: &str) -> Result<()> {
+        self.live.inner.not_ported.skip(
+            "ItemDefinition option handlers (BarbarianOutpostCourse's barcrawl card \"read\")",
+        );
+        Ok(())
+    }
+    fn register_npc_option(&mut self, _: i32, _: &str) -> Result<()> {
+        self.live
+            .inner
+            .not_ported
+            .skip("NPCDefinition option handlers (BarbarianOutpostCourse's scorpions \"pick-up\")");
+        Ok(())
+    }
+    fn define_guard_dialogue(&mut self) -> Result<()> {
+        self.live
+            .inner
+            .not_ported
+            .skip("ClassScanner.definePlugin(BarbarianGuardDialogue)");
+        Ok(())
+    }
 }
 
 impl Live {
-    /// `GnomeStrongholdCourse.newInstance(null)`: `configure()`, if the
-    /// class scan names it.
+    /// The courses' `newInstance(null)`: `configure()`, for each course the
+    /// class scan names, in its order.
     pub fn install_agility(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
-        if !scanned.contains(&ag::GNOME_CLASS) {
-            return Ok(());
+        self.round.agility.statics = Some(Statics::default());
+        for class in scanned {
+            let course = match class {
+                ag::GNOME_CLASS => CoursePlugin::Gnome,
+                ag::BARB_CLASS => CoursePlugin::Barbarian,
+                _ => continue,
+            };
+            let plugin = option_handler::Handler::new(class, course);
+            let world = &mut self.round.agility;
+            match course {
+                CoursePlugin::Gnome => world.plugin = Some(plugin.clone()),
+                CoursePlugin::Barbarian => world.barbarian = Some(plugin.clone()),
+            }
+            let mut host = Agile::new(self, None);
+            host.plugin = Some(plugin);
+            match course {
+                CoursePlugin::Gnome => ag::gnome_configure(&mut host),
+                CoursePlugin::Barbarian => ag::barbarian_configure(&mut host),
+            }
+            .map_err(|e| format!("{class}.configure: {e:?}"))?;
         }
-        let world = &mut self.round.agility;
-        world.plugin = Some(option_handler::Handler::new(ag::GNOME_CLASS, GnomePlugin));
-        world.statics = Some(Statics::default());
-        ag::gnome_configure(&mut Agile {
-            live: self,
-            p: None,
-        })
-        .map_err(|e| format!("GnomeStrongholdCourse.configure: {e:?}"))
+        Ok(())
     }
 
-    /// `GnomeStrongholdCourse.handle(player, node, option)`.
-    pub fn agility_handle(&mut self, player: &P, object: &doors::Handle) -> Bound<bool> {
+    /// The course's `handle(player, node, option)`.
+    pub fn agility_handle(
+        &mut self,
+        course: CoursePlugin,
+        player: &P,
+        object: &doors::Handle,
+    ) -> Bound<bool> {
         let scenery = {
             let o = object.read();
             Scenery {
@@ -536,11 +715,14 @@ impl Live {
                 location: o.location.coordinates(),
             }
         };
-        let mut host = Agile {
-            live: self,
-            p: Some(player.clone()),
+        let mut host = Agile::new(self, Some(player.clone()));
+        host.object = Some(object.clone());
+        let result = match course {
+            CoursePlugin::Gnome => ag::gnome_handle(&mut host, scenery),
+            CoursePlugin::Barbarian => {
+                ag::barbarian_handle(&mut host, ag::Target::Scenery(scenery))
+            }
         };
-        let result = ag::gnome_handle(&mut host, scenery);
         self.inner.drain(player);
         result.map_err(bind)
     }
@@ -563,10 +745,7 @@ impl Live {
             self.round.agility.pulses.remove(at);
             return Some(Ok(true));
         };
-        let mut host = Agile {
-            live: self,
-            p: Some(p.clone()),
-        };
+        let mut host = Agile::new(self, Some(p.clone()));
         let result = match kept {
             Kept::Pulse(mut task) => {
                 let done = ag::pulse(&mut host, &mut task);
@@ -607,10 +786,7 @@ impl Live {
             pulses::stop_base(pulse);
             return Some(Ok(()));
         };
-        let mut host = Agile {
-            live: self,
-            p: Some(p.clone()),
-        };
+        let mut host = Agile::new(self, Some(p.clone()));
         let stopped = ag::movement_stop(&mut host, &m);
         self.inner.drain(&p);
         Some(stopped.map_err(bind))
@@ -623,13 +799,42 @@ impl Live {
         let Some(listeners) = self.round.agility.logout.remove(&p.node()) else {
             return Ok(());
         };
-        let mut host = Agile {
-            live: self,
-            p: Some(p.clone()),
-        };
+        let mut host = Agile::new(self, Some(p.clone()));
         for action in listeners.values() {
             ag::logout(&mut host, action).map_err(|e| format!("{e:?}"))?;
         }
         Ok(())
     }
+
+    /// `AnimateObjectUpdateFlag.write(buffer)` for the flag `key`:
+    /// `AnimateObjectPacket.write`.
+    pub fn write_scenery_animation_flag(
+        &mut self,
+        key: usize,
+        buffer: &Buffer,
+    ) -> chunk_sync::Result<()> {
+        let (object, animation) =
+            *self.round.agility.animated.get(&key).ok_or_else(|| {
+                chunk_sync::Error::Binding(format!("an unknown chunk flag {key}"))
+            })?;
+        let [x, y, _] = object.location;
+        let mut w = rs09_protocol::buffer::Writer::new();
+        w.p1(20);
+        w.p1sub(((x & 7) << 4) | (y & 7));
+        w.p1sub((object.kind << 2).wrapping_add(object.rotation & 0x3));
+        w.ip2(animation);
+        buffer.write().payload.extend(w.into_vec());
+        Ok(())
+    }
+
+    /// `ChunkUpdateTracker.resetAll`: the scenery animation flags go with
+    /// the other chunk flags.
+    pub fn clear_scenery_animation_flags(&mut self) {
+        self.round.agility.animated.clear();
+    }
+}
+
+/// Whether a foreign chunk flag key is a scenery animation's.
+pub fn owns_flag(key: usize) -> bool {
+    key >= ANIMATION_BASE
 }

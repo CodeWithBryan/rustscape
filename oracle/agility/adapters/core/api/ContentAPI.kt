@@ -23,5 +23,9 @@ fun teleport(entity: Entity, loc: Location, type: TeleportManager.TeleportType =
 fun impact(entity: Entity, amount: Int, type: ImpactHandler.HitsplatType = ImpactHandler.HitsplatType.NORMAL) {
     oracle.W.emit("impact", oracle.W.label(entity), amount, type.name)
 }
+fun handleAutowalkDoor(entity: Entity?, door: core.game.node.scenery.Scenery?): Boolean {
+    oracle.W.emit("autowalk_door", oracle.W.label(entity), door!!.id, oracle.W.loc(door.location))
+    return true
+}
 fun lock(entity: Entity, duration: Int) { entity.lock(duration) }
 fun submitWorldPulse(pulse: Pulse) { oracle.W.emit("world_pulse", oracle.W.keep(pulse)) }

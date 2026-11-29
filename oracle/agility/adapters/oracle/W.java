@@ -17,6 +17,10 @@ import org.json.simple.JSONObject;
  * state; they are service inputs, not ports of the original subsystems.
  */
 public final class W {
+    /** An item or NPC node of the case: only its id is read. */
+    public static final class Thing extends core.game.node.Node {
+        public Thing(int id) { super(null, null); this.id = id; }
+    }
     public static Player player;
     public static final List<NPC> npcs = new ArrayList<>();
     public static final List<Pulse> pulses = new ArrayList<>();
@@ -88,6 +92,12 @@ public final class W {
                     row.add(field(ForceMovement.class, p, "pathSpeed"));
                     Object d = field(ForceMovement.class, p, "direction");
                     row.add(d == null ? null : ((Enum<?>) d).name());
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            } else if (p.getClass().getName().contains("getSwimPulse")) {
+                try {
+                    row.add(field(p.getClass(), p, "counter"));
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalStateException(e);
                 }

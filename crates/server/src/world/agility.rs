@@ -1,5 +1,7 @@
 //! Agility: the pinned `content/global/skill/agility/AgilityHandler.java`,
-//! `AgilityCourse.java` and `GnomeStrongholdCourse.kt`.
+//! `AgilityCourse.java`, `GnomeStrongholdCourse.kt` and
+//! `BarbarianOutpostCourse.kt` (its `BarbarianGuardDialogue` is only
+//! registered here, not ported).
 //!
 //! The bodies are functions over [`Host`], which extends
 //! `force_movement::Host` (the obstacles drive the ported ForceMovement and
@@ -21,6 +23,31 @@ pub const GNOME_CLASS: &str = "content.global.skill.agility.GnomeStrongholdCours
 /// `GnomeStrongholdCourse`'s obstacle count and lap experience.
 pub const GNOME_SIZE: usize = 7;
 pub const GNOME_COMPLETION: f64 = 39.0;
+/// `BarbarianOutpostCourse`'s class name, obstacle count and lap experience.
+pub const BARB_CLASS: &str = "content.global.skill.agility.BarbarianOutpostCourse";
+pub const BARB_SIZE: usize = 6;
+pub const BARB_COMPLETION: f64 = 46.2;
+/// `BarbarianGuardDialogue`'s class name and its dialogue id.
+pub const BARB_GUARD_CLASS: &str =
+    "content.global.skill.agility.BarbarianOutpostCourse$BarbarianGuardDialogue";
+pub const BARB_GUARD: i32 = 384;
+/// `BarbarianOutpostCourse.configure`'s handlers, in order: the scenery
+/// options, then the barcrawl card's and the scorpions' (`Kind`).
+pub const BARB_SCENERY_OPTIONS: [(i32, &str); 7] = [
+    (2115, "open"),
+    (2116, "open"),
+    (2282, "swing-on"),
+    (2294, "walk-across"),
+    (20211, "climb-over"),
+    (2302, "walk-across"),
+    (1948, "climb-over"),
+];
+/// `BarcrawlManager.BARCRAWL_CARD`'s id (its "read" option).
+pub const BARCRAWL_CARD: i32 = 455;
+/// The three scorpions' "pick-up" option.
+pub const SCORPIONS: [i32; 3] = [385, 386, 387];
+/// `ClimbActionHandler.CLIMB_UP`'s id.
+pub const CLIMB_UP: i32 = 828;
 /// The gnome trainer NPC and its five spawns (`configure`).
 pub const TRAINER: i32 = 162;
 pub const TRAINERS: [Location; 5] = [
@@ -50,6 +77,8 @@ pub enum Error {
     Null,
     /// An ArrayIndexOutOfBoundsException.
     Index,
+    /// A ClassCastException.
+    Cast,
     /// A failure of the binding, not of the original.
     Binding(String),
 }
@@ -95,6 +124,14 @@ impl AgilityCourse {
             class: GNOME_CLASS,
             passed: vec![false; GNOME_SIZE],
             completion_experience: GNOME_COMPLETION,
+        }
+    }
+    /// `BarbarianOutpostCourse(player)`.
+    pub fn barbarian() -> Self {
+        Self {
+            class: BARB_CLASS,
+            passed: vec![false; BARB_SIZE],
+            completion_experience: BARB_COMPLETION,
         }
     }
     /// `isCompleted()`.
@@ -147,6 +184,7 @@ pub fn get_course<H: Host + ?Sized>(h: &mut H, class: &'static str) -> Result<Co
         _ => {
             let course = Shared::new(match class {
                 GNOME_CLASS => AgilityCourse::gnome(),
+                BARB_CLASS => AgilityCourse::barbarian(),
                 other => return Err(Error::Binding(format!("no course {other}"))),
             });
             h.set_course(course.clone())?;
@@ -248,6 +286,9 @@ pub enum AgilityPulse {
     },
     /// `walk`'s `MovementPulse(player, start)`, whose `pulse` walks again.
     Approach { walk: Walk },
+    /// BarbarianOutpostCourse's `getSwimPulse`: `Pulse(1, player)` with its
+    /// counter.
+    Swim { counter: i32 },
 }
 
 /// An `AgilityMovement` inside a pulse value.
@@ -354,6 +395,37 @@ pub trait Host: fm::Host {
     fn register_option(&mut self, id: i32, option: &str) -> Result<()>;
     /// `p.setLocation(at)` (a logout listener's body).
     fn set_location(&mut self, at: Location) -> Result<()>;
+    /// `player.getProperties().setTeleportLocation(at)` (the swim pulse's
+    /// own, not ForceMovement's).
+    fn teleport_location(&mut self, at: Location) -> Result<()>;
+    /// `player.animate(Animation.create(id))`.
+    fn player_animate(&mut self, id: i32) -> Result<()>;
+    /// `player.graphics(Graphics.create(id))`.
+    fn graphics(&mut self, id: i32) -> Result<()>;
+    /// `player.getImpactHandler().manualHit(player, hit, NORMAL)`.
+    fn manual_hit(&mut self, hit: i32) -> Result<()>;
+    /// `player.getPacketDispatch().sendSceneryAnimation(object,
+    /// Animation.create(id), true)`.
+    fn scenery_animation(&mut self, object: Scenery, id: i32) -> Result<()>;
+    /// `BarcrawlManager.getInstance(player).isFinished()`.
+    fn barcrawl_finished(&mut self) -> Result<bool>;
+    /// `BarcrawlManager.getInstance(player).isStarted()`.
+    fn barcrawl_started(&mut self) -> Result<bool>;
+    /// `BarcrawlManager.getInstance(player).read()`.
+    fn barcrawl_read(&mut self) -> Result<()>;
+    /// `player.getDialogueInterpreter().open(id)`.
+    fn open_dialogue(&mut self, id: i32) -> Result<()>;
+    /// ContentAPI `handleAutowalkDoor(player, door)`.
+    fn autowalk_door(&mut self, door: Scenery) -> Result<()>;
+    /// BarbarianOutpostCourse's companion `ropeDelay`.
+    fn rope_delay(&mut self) -> Result<i32>;
+    fn set_rope_delay(&mut self, value: i32) -> Result<()>;
+    /// `ItemDefinition.forId(id).getHandlers()["option:" + option] = this`.
+    fn register_item_option(&mut self, id: i32, option: &str) -> Result<()>;
+    /// `NPCDefinition.forId(id).getHandlers()["option:" + option] = this`.
+    fn register_npc_option(&mut self, id: i32, option: &str) -> Result<()>;
+    /// `ClassScanner.definePlugin(new BarbarianGuardDialogue())`.
+    fn define_guard_dialogue(&mut self) -> Result<()>;
 }
 
 /// The host as a `force_movement::Host` for the ported movement's bodies.
@@ -716,6 +788,40 @@ pub fn pulse<H: Host + ?Sized>(h: &mut H, p: &mut AgilityPulse) -> Result<bool> 
             walk(h, w.clone())?;
             Ok(true)
         }
+        AgilityPulse::Swim { counter } => {
+            *counter = counter.wrapping_add(1);
+            match *counter {
+                6 => {
+                    h.player_animate(771)?;
+                    h.message("...You loose your footing and fall into the water.")?;
+                    h.message("Something in the water bites you.")?;
+                }
+                7 => {
+                    h.graphics(68)?;
+                    h.teleport_location(location(2545, 3545, 0))?;
+                    let hit = hit_amount(h)?;
+                    h.manual_hit(hit)?;
+                    walk(
+                        h,
+                        Walk {
+                            course_index: -1,
+                            start: location(2545, 3545, 0),
+                            end: location(2545, 3543, 0),
+                            animation: Some(152),
+                            experience: 0.0,
+                            message: None,
+                            infinite_run: false,
+                        },
+                    )?;
+                }
+                11 => {
+                    h.teleport_location(location(2545, 3542, 0))?;
+                    return Ok(true);
+                }
+                _ => {}
+            }
+            Ok(false)
+        }
     }
 }
 
@@ -924,6 +1030,237 @@ pub fn gnome_configure<H: Host + ?Sized>(h: &mut H) -> Result<()> {
         h.register_option(id, option)?;
     }
     Ok(())
+}
+
+/// The node `BarbarianOutpostCourse.handle` is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    Scenery(Scenery),
+    /// An item (the barcrawl card): its id.
+    Item(i32),
+    /// An NPC (a scorpion): its id.
+    Npc(i32),
+}
+impl Target {
+    fn id(self) -> i32 {
+        match self {
+            Self::Scenery(s) => s.id,
+            Self::Item(id) | Self::Npc(id) => id,
+        }
+    }
+    /// `node as Scenery`: a ClassCastException for another node.
+    fn scenery(self) -> Result<Scenery> {
+        match self {
+            Self::Scenery(s) => Ok(s),
+            _ => Err(Error::Cast),
+        }
+    }
+    /// `node.location`: the scenery's; an item or NPC node of the course
+    /// has none (the NullPointerException of reading it).
+    fn location(self) -> Result<Location> {
+        match self {
+            Self::Scenery(s) => Ok(s.location),
+            _ => Err(Error::Null),
+        }
+    }
+}
+
+/// `BarbarianOutpostCourse.handle(player, node, option)`: always true.
+pub fn barbarian_handle<H: Host + ?Sized>(h: &mut H, node: Target) -> Result<bool> {
+    get_course(h, BARB_CLASS)?;
+    match node.id() {
+        2115 | 2116 => {
+            if !h.barcrawl_finished()? || h.barcrawl_started()? {
+                h.open_dialogue(BARB_GUARD)?;
+            } else {
+                h.autowalk_door(node.scenery()?)?;
+            }
+        }
+        2282 => rope_swing(h, node.scenery()?)?,
+        2294 => log_balance(h)?,
+        2302 => ledge_balance(h)?,
+        20211 => {
+            if h.player_location()?[0] < node.location()?[0] {
+                return Ok(true);
+            }
+            // `player.location` is read again for the destination.
+            let at = h.player_location()?;
+            climb(
+                h,
+                2,
+                Some(animation(CLIMB_UP)),
+                Some(transform(at, -1, 0, 1)),
+                8.0,
+                Some("You climb the netting..."),
+                2,
+            )?;
+        }
+        1948 => {
+            let x = h.player_location()?[0];
+            let wall = node.location()?;
+            if x > wall[0] {
+                h.message("You cannot climb from this side.")?;
+                return Ok(true);
+            }
+            let flag = if wall == location(2536, 3553, 0) {
+                4
+            } else if wall == location(2539, 3553, 0) {
+                5
+            } else {
+                6
+            };
+            h.api_message("You climb the low wall...")?;
+            force_walk(
+                h,
+                flag,
+                Some(transform(wall, -1, 0, 0)),
+                Some(transform(wall, 1, 0, 0)),
+                Some(animation(839)),
+                10,
+                13.5,
+                None,
+                None,
+            )?;
+        }
+        455 => h.barcrawl_read()?,
+        385..=387 => {
+            h.api_message("The scorpion stings you!")?;
+            h.manual_hit(3)?;
+        }
+        _ => {}
+    }
+    Ok(true)
+}
+
+/// `handleRopeSwing(player, object)`.
+fn rope_swing<H: Host + ?Sized>(h: &mut H, object: Scenery) -> Result<()> {
+    if h.player_location()?[1] < 3554 {
+        return h.api_message("You cannot do that from here.");
+    }
+    if h.rope_delay()? > h.world_ticks()? {
+        return h.api_message("The rope is being used.");
+    }
+    if has_failed(h, 1, 0.1)? {
+        let hit = hit_amount(h)?;
+        return fail(
+            h,
+            location(2549, 9951, 0),
+            None,
+            hit,
+            Some("You slip and fall to the pit below."),
+        );
+    }
+    let ticks = h.world_ticks()?;
+    h.set_rope_delay(ticks.wrapping_add(2))?;
+    h.scenery_animation(object, 497)?;
+    let at = h.player_location()?;
+    force_walk_delayed(
+        h,
+        0,
+        Some(at),
+        Some(location(2551, 3549, 0)),
+        Some(animation(751)),
+        50,
+        22.0,
+        Some("You skillfully swing across."),
+        1,
+    )?;
+    Ok(())
+}
+
+/// `handleLogBalance(player, object)`.
+fn log_balance<H: Host + ?Sized>(h: &mut H) -> Result<()> {
+    let failed = has_failed(h, 1, 0.5)?;
+    let end = if failed {
+        location(2545, 3546, 0)
+    } else {
+        location(2541, 3546, 0)
+    };
+    h.api_message("You walk carefully across the slippery log...")?;
+    walk(
+        h,
+        Walk {
+            course_index: if failed { -1 } else { 1 },
+            start: location(2551, 3546, 0),
+            end,
+            animation: Some(155),
+            experience: if failed { 0.0 } else { 13.5 },
+            message: (!failed).then(|| "...You make it safely to the other side.".into()),
+            infinite_run: false,
+        },
+    )?;
+    if failed {
+        let at = h.player_location()?;
+        walk(
+            h,
+            Walk {
+                course_index: -1,
+                start: at,
+                end: location(2545, 3546, 0),
+                animation: Some(155),
+                experience: 0.0,
+                message: None,
+                infinite_run: false,
+            },
+        )?;
+        h.submit_pulse(AgilityPulse::Swim { counter: 0 })?;
+    }
+    Ok(())
+}
+
+/// `handleLedgeBalance(player, object)`.
+fn ledge_balance<H: Host + ?Sized>(h: &mut H) -> Result<()> {
+    let failed = has_failed(h, 1, 0.3)?;
+    let end = if failed {
+        location(2534, 3547, 1)
+    } else {
+        location(2532, 3547, 1)
+    };
+    walk(
+        h,
+        Walk {
+            course_index: if failed { -1 } else { 3 },
+            start: location(2536, 3547, 1),
+            end,
+            animation: Some(157),
+            experience: if failed { 0.0 } else { 22.0 },
+            message: (!failed).then(|| "You skillfully edge across the gap.".into()),
+            infinite_run: false,
+        },
+    )?;
+    h.api_message("You put your foot on the ledge and try to edge across..")?;
+    if failed {
+        let hit = hit_amount(h)?;
+        // `new Animation(760)`: priority MID.
+        fail(
+            h,
+            location(2534, 3545, 0),
+            Some((760, Priority::Mid)),
+            hit,
+            Some("You slip and fall to the pit below."),
+        )?;
+    }
+    Ok(())
+}
+
+/// `BarbarianOutpostCourse.getDestination(node, n)`: the rope swing's tile.
+pub fn barbarian_destination(n: Target) -> Option<Location> {
+    match n {
+        Target::Scenery(s) if s.id == 2282 => Some(location(2551, 3554, 0)),
+        _ => None,
+    }
+}
+
+/// `BarbarianOutpostCourse.configure()`.
+pub fn barbarian_configure<H: Host + ?Sized>(h: &mut H) -> Result<()> {
+    for (id, option) in BARB_SCENERY_OPTIONS {
+        h.register_option(id, option)?;
+    }
+    h.register_item_option(BARCRAWL_CARD, "read")?;
+    for id in SCORPIONS {
+        h.register_npc_option(id, "pick-up")?;
+    }
+    h.define_guard_dialogue()
 }
 
 /// A logout listener's body.

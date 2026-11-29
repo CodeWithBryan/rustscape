@@ -79,8 +79,8 @@ pub enum SceneryPlugin {
     Oven,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
     Loom,
-    /// GnomeStrongholdCourse (super::items::agility).
-    Agility,
+    /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
+    Agility(super::items::agility::CoursePlugin),
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -96,7 +96,7 @@ impl SceneryPlugin {
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
-            Self::Agility => crate::world::agility::GNOME_CLASS,
+            Self::Agility(course) => course.class(),
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -113,7 +113,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::Loom
-            | Self::Agility => true,
+            | Self::Agility(_) => true,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -130,7 +130,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::Loom
-            | Self::Agility => false,
+            | Self::Agility(_) => false,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -147,7 +147,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::Loom
-            | Self::Agility => true,
+            | Self::Agility(_) => true,
         }
     }
 }
@@ -224,11 +224,8 @@ impl WalkHost<'_> {
         {
             return Ok(SceneryPlugin::Loom);
         }
-        if handler
-            .value::<super::items::agility::GnomePlugin>()
-            .is_some()
-        {
-            return Ok(SceneryPlugin::Agility);
+        if let Some(course) = handler.value::<super::items::agility::CoursePlugin>() {
+            return Ok(SceneryPlugin::Agility(*course));
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

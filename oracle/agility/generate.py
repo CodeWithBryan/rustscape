@@ -1,4 +1,4 @@
-"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold course) over a recording world.
+"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses) over a recording world.
 
 Java/Kotlin are the test oracle only. --check never rewrites the fixture.
 """
@@ -30,6 +30,7 @@ UNMODIFIED = [
     AGILITY + "AgilityHandler.java",
     AGILITY + "AgilityCourse.java",
     AGILITY + "GnomeStrongholdCourse.kt",
+    AGILITY + "BarbarianOutpostCourse.kt",
     "core/game/node/entity/impl/ForceMovement.java",
     "core/game/system/task/Pulse.java",
     "core/game/world/map/Direction.java",
@@ -60,11 +61,22 @@ OBSERVED = [
     "core/game/node/entity/skill/Skills.java",
     "core/game/world/GameWorld.kt",
     "core/game/world/map/Location.kt",
+    "content/region/kandarin/barcrawl/BarcrawlManager.java",
+    "core/cache/def/impl/ItemDefinition.java",
+    "core/cache/def/impl/NPCDefinition.java",
+    "core/game/dialogue/DialogueInterpreter.java",
+    "core/game/dialogue/DialoguePlugin.java",
+    "core/game/global/action/ClimbActionHandler.java",
+    "core/game/node/entity/player/link/PacketDispatch.java",
+    "core/game/world/update/flag/context/Graphics.java",
+    "core/plugin/ClassScanner.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
-    "Complete unchanged AgilityHandler, AgilityCourse, GnomeStrongholdCourse, ForceMovement, Pulse, Direction, Point, "
+    "Complete unchanged AgilityHandler, AgilityCourse, GnomeStrongholdCourse, BarbarianOutpostCourse (its "
+    "BarbarianGuardDialogue compiled, registered and never run), ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled with Kotlin 1.8.20/JDK 11. "
+    "ClimbActionHandler.CLIMB_UP, "
     "Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
     "hashCode and transform(x, y, z), Animator.Priority and the Skills constants are pinned text spliced into adapter "
     "shells. Math.random is the JDK's own, its generator seeded per case by reflection. The player (location, setLocation, "
@@ -72,7 +84,9 @@ SCOPE = (
     "updateRegion, reset, addPath and queue size, the properties' teleport location, lock, unlock, faceLocation, the "
     "skills' getLevel, getLifepoints and addExperience, the packet dispatch's sendMessage, the pulse manager's run, the "
     "appearance's setAnimations and sync, the settings' run energy, the extensions and the logout listeners), the NPCs "
-    "(create, init, walkRadius, sendChat), SceneryDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
+    "(create, init, walkRadius, sendChat), the barcrawl (isFinished, isStarted, read), the dialogue interpreter's open, "
+    "the impact handler's manualHit, graphics, the packet dispatch's sendSceneryAnimation (sendMessages is pinned "
+    "text), ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
     "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
@@ -130,6 +144,7 @@ def splices():
         "/* LOCATION_TRANSFORM */": line(location, "fun transform(diffX: Int, diffY: Int, z: Int): Location"),
         "/* LOCATION_HASH */": c.method(location[hash_start:], "@JvmInline\n    value class LocationHash(val hash: Int) {"),
         "/* PRIORITY */": c.method(animator, "public static enum Priority"),
+        "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
     }
 
 
