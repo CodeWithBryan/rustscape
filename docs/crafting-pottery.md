@@ -111,7 +111,8 @@ spins a bowl with "Make 1" and two pots with "Make 5" (the pulse ends with
 bowl from the oven's (2643) "fire" option and the two pots from an unfired
 pot used on the oven with "Make 10" (27.6 more; "You remove a empty pot
 from the oven."). No live check covers the two diaries or the spun-bowl
-attribute: a character cannot log in at the Barbarian Village potter's
-house, where a zone's window pane is not ported. Nor does one cover
+attribute at the Barbarian Village potter's house, a multiway area (the
+zone's overlay was refused there until PR #63, and no scenario logs in
+there yet). Nor does one cover
 "Make X", the dish, the plant pot, the other wheels and ovens, or a pulse
 another action interrupts.

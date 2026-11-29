@@ -891,10 +891,15 @@ impl gh::Host for GHost<'_> {
         self.live.prayer_toggle(&p, prayer).map_err(bind)
     }
     fn has_familiar(&mut self, player: &Self::Node) -> Result<bool> {
-        refuse("has_familiar")
+        // familiarManager.hasFamiliar() (super::familiars).
+        let p = self.player(player)?;
+        Ok(self.live.has_familiar_of(p.node()))
     }
     fn is_burden_beast(&mut self, player: &Self::Node) -> Result<bool> {
-        refuse("is_burden_beast")
+        // familiarManager.getFamiliar().isBurdenBeast(); none throws.
+        let p = self.player(player)?;
+        let familiar = self.live.familiar_of_player(p.node()).ok_or(Error::Null)?;
+        Ok(familiar.is_burden_beast())
     }
     fn beast_container(&mut self, player: &Self::Node) -> Result<Self::Container> {
         refuse("beast_container")

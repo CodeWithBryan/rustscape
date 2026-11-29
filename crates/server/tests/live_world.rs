@@ -94,8 +94,15 @@ struct Client {
     projectiles: Vec<(usize, updates::Projectile)>,
     /// Interfaces opened (server opcode 155): (frame number, interface id).
     opened: Vec<(usize, i32)>,
+    /// The window mode sent at login is resizable (mode > 1).
+    resizable: bool,
     /// Interface texts (171): (frame number, component pointer, text).
     texts: Vec<(usize, i32, String)>,
+    /// Scenery updates (LocAdd 179 / LocDel 195, alone after a zone origin
+    /// or inside 230): (frame number, added, absolute [x, y], shape, id).
+    locs: Vec<(usize, bool, [i32; 2], i32, i32)>,
+    /// The last zone origin (26/112), relative to the scene base.
+    zone_origin: [i32; 2],
 }
 
 /// Item metadata for the ground reducer: the test reads lists, not piles.
@@ -119,6 +126,19 @@ impl ground::Context for NoMeta {
 }
 
 impl Client {
+    /// A LocAdd or LocDel at a zone origin (relative to the scene base).
+    fn loc(&mut self, n: usize, origin: [i32; 2], frame: &Frame) {
+        let Some(base) = self.base else { return };
+        let (added, x, y, shape, id) = match updates::ServerUpdate::decode(frame) {
+            Ok(Some(updates::ServerUpdate::LocAdd {
+                x, y, shape, id, ..
+            })) => (true, x, y, shape, id),
+            Ok(Some(updates::ServerUpdate::LocDel { x, y, shape, .. })) => (false, x, y, shape, -1),
+            _ => return,
+        };
+        let at = [base[0] + origin[0] + x, base[1] + origin[1] + y];
+        self.locs.push((n, added, at, shape, id));
+    }
     async fn login(address: std::net::SocketAddr, name: &str) -> (i32, Option<Client>) {
         Self::login_as(address, name, false).await
     }
@@ -129,6 +149,17 @@ impl Client {
         name: &str,
         reconnect: bool,
     ) -> (i32, Option<Client>) {
+        Self::login_with(address, name, reconnect, 2).await
+    }
+
+    /// A login with the client's window mode (1 fixed, 2 resizable: the
+    /// server's `isResizable` is `windowMode > 1`).
+    async fn login_with(
+        address: std::net::SocketAddr,
+        name: &str,
+        reconnect: bool,
+        window_mode: u8,
+    ) -> (i32, Option<Client>) {
         let mut peer = LoginPeer::connect(address, false, name.as_bytes())
             .await
             .expect("login handshake");
@@ -137,7 +168,7 @@ impl Client {
                 LoginRequest {
                     username: name.as_bytes(),
                     password: b"livetest",
-                    window_mode: 2,
+                    window_mode: window_mode.into(),
                     screen_width: 765,
                     screen_height: 503,
                     reconnect,
@@ -178,7 +209,10 @@ impl Client {
                 npc_hits: Vec::new(),
                 projectiles: Vec::new(),
                 opened: Vec::new(),
+                resizable: window_mode > 1,
                 texts: Vec::new(),
+                locs: Vec::new(),
+                zone_origin: [0, 0],
             }),
         )
     }
@@ -254,6 +288,17 @@ impl Client {
                         let id =
                             i32::from(u16::from_be_bytes([frame.payload[7], frame.payload[8]]));
                         self.opened.push((n, id));
+                    }
+                    match updates::ServerUpdate::decode(&frame) {
+                        Ok(Some(updates::ServerUpdate::ZoneOrigin { x, y, .. })) => {
+                            self.zone_origin = [x, y];
+                        }
+                        Ok(Some(updates::ServerUpdate::ZoneEnclosed { x, y, frames })) => {
+                            for child in &frames {
+                                self.loc(n, [x, y], child);
+                            }
+                        }
+                        _ => self.loc(n, self.zone_origin, &frame),
                     }
                     if frame.opcode == 230
                         && let Ok(Some(updates::ServerUpdate::ZoneEnclosed { frames, .. })) =
@@ -486,7 +531,8 @@ const COUNTER_OPCODES: [u8; 16] = [
 const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
     ("CropCircleController.login", 1),
     ("FriendsListInterface.open", 2),
-    ("FamiliarManager.login", 3),
+    // FamiliarManager.login is native (super::familiars of the live world):
+    // its three varbits are compared with the rest.
     // The first entry of syncronizeTab (the quest points varp 101) is
     // native; the other 103 are the registered quests' configs and
     // updateVarps (content; the live registry is empty).
@@ -1090,12 +1136,16 @@ async fn drive(
                 "eat" => eat_scenario(address, saves).await,
                 "usewith" => use_with_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
+                "zonedoor" => zone_door_part(address, &saves.join("players")).await,
+                "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
+                "familiar" => familiar_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
+                "multiway" => multiway_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1160,7 +1210,9 @@ async fn drive(
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
+    familiar_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
+    multiway_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
 }
 
@@ -1398,6 +1450,23 @@ async fn grave_scenario(
         "graveone died at {died_at:?} after {:.1} s: kept {kept:?}, grave items {ground:?}, the grave NPC 6565 seen by gravewatch",
         started.elapsed().as_secs_f64()
     );
+    // A runtime NPC's option (GraveController's "read", a walking listener
+    // whose arrival asks ZoneMonitor.interact): the grave's text (266).
+    let grave = watch
+        .npcs
+        .actors
+        .iter()
+        .find(|(_, n)| n.type_id == 6565)
+        .map(|(i, _)| *i as i32)
+        .unwrap();
+    let opened = watch.opened.len();
+    watch.send(npc_option1(grave)).await;
+    watch
+        .until_pinging(Duration::from_secs(15), "the grave's text", |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 266)
+        })
+        .await;
+    eprintln!("gravewatch read graveone's grave (a runtime NPC's listener option)");
     one.writer.close(1000, "logout").await.unwrap();
     watch.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -3046,6 +3115,174 @@ async fn scenery_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         "climbone climbed the ladder 36768 at [3229, 3213, 0]: now on plane {} at {:?} (climb animation 828 seen: {climbed})",
         one.players.plane,
         one.players.self_player().tile()
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The multiway overlay of `MultiwayCombatZone` (world/zone_impls.rs) in
+/// Al Kharid's palace (region 13105, borders 3282..3303 x 3159..3177),
+/// where the live world used to refuse "the window pane id from a zone" and
+/// so the walk. `enter` sends Interface(getWindowPaneId(), 7 fixed or 17
+/// resizable, 745, walkable) and then the config (745, 1, shown); `leave`
+/// sends CloseInterface with the same pane and child. Run once resizable
+/// and once fixed.
+async fn multiway_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    multiway_part(address, saves, "multione", 2).await;
+    multiway_part(address, saves, "multitwo", 1).await;
+}
+
+/// The counter `c` for which `build(c)` writes exactly `frame`'s payload.
+fn counter_of(frame: &Frame, build: impl Fn(i32) -> Frame) -> Option<i32> {
+    (0..=0xFFFF).find(|&c| {
+        let expected = build(c);
+        expected.opcode == frame.opcode && expected.payload == frame.payload
+    })
+}
+
+/// One character of [`multiway_scenario`]. It logs in inside the palace
+/// without the tutorial, so `LoginConfiguration.configureGameWorld` runs at
+/// login: `sendGameConfiguration` opens the WindowsPane (746 resizable, 548
+/// fixed) before `RegionManager.move` reaches the zone's enter, so the
+/// overlay's pane is that WindowsPane. It uses bread on an Al-Kharid warrior
+/// (18; no handler: "Nothing interesting happens." on arrival), walks out of
+/// the palace (the leave) and talks to Zeke (541): that walk reaches him.
+async fn multiway_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    window_mode: u8,
+) {
+    let players = saves.join("players");
+    let start = [3293, 3168, 0];
+    write_save(&players, "traceone", name, start, &[(0, 2309, 1)]);
+    let (code, one) = Client::login_with(address, name, false, window_mode).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "the rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    assert_eq!(one.position(), start, "{name}'s saved location");
+    let (pane, child) = if one.resizable { (746, 17) } else { (548, 7) };
+    let pointer = (pane << 16) | child;
+    let overlay = |f: &Frame| {
+        f.opcode == 155
+            && f.payload.len() == 9
+            && u16::from_be_bytes([f.payload[7], f.payload[8]]) == 745
+    };
+    one.until(
+        Duration::from_secs(10),
+        "the multiway overlay at login",
+        |c| c.frames.iter().any(overlay),
+    )
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    let opens: Vec<usize> = (0..one.frames.len())
+        .filter(|&i| overlay(&one.frames[i]))
+        .collect();
+    assert_eq!(opens.len(), 1, "{name}: one overlay open at login");
+    let open_at = opens[0];
+    let open_count = counter_of(&one.frames[open_at], |c| {
+        updates::open_interface(1, pointer, c, 745)
+    })
+    .unwrap_or_else(|| {
+        panic!(
+            "{name}: the overlay open is not Interface({pane}, {child}, 745, walkable): {}",
+            hex(&one.frames[open_at].payload)
+        )
+    });
+    // The WindowsPane of sendGameConfiguration comes first.
+    let windows = updates::windows_pane(pane, 0, 0);
+    let pane_at = one
+        .frames
+        .iter()
+        .position(|f| {
+            f.opcode == windows.opcode
+                && f.payload.len() == windows.payload.len()
+                && f.payload[..2] == windows.payload[..2]
+        })
+        .unwrap_or_else(|| panic!("{name}: no WindowsPane {pane}"));
+    assert!(
+        pane_at < open_at,
+        "{name}: WindowsPane {pane} before the overlay"
+    );
+    // sendInterfaceConfig(745, 1, false) after it, with the next count.
+    let config = updates::interface_hidden(false, (open_count + 1) & 0xFFFF, (745 << 16) | 1);
+    let config_at = one.frames[open_at + 1..]
+        .iter()
+        .position(|f| f.opcode == config.opcode && f.payload == config.payload)
+        .map(|i| i + open_at + 1);
+    assert!(
+        config_at.is_some(),
+        "{name}: the overlay's config (745, 1, shown) with count {} after the open",
+        open_count + 1
+    );
+    eprintln!(
+        "{name} (window mode {window_mode}): WindowsPane {pane} at frame {pane_at}; Interface({pane}, {child}, 745) count {open_count} at frame {open_at}; config at {config_at:?}"
+    );
+
+    // Bread on the nearest Al-Kharid warrior: the walk runs inside the zone.
+    let warrior = |c: &Client| nearest_npcs(c, &[18]).first().map(|(i, _)| *i as i32);
+    one.until(Duration::from_secs(15), "an Al-Kharid warrior", |c| {
+        warrior(c).is_some()
+    })
+    .await;
+    let index = warrior(&one).unwrap();
+    let from = one.messages.len();
+    one.send(use_with_npc(2309, 0, index)).await;
+    one.until(
+        Duration::from_secs(20),
+        "nothing interesting (warrior)",
+        |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "Nothing interesting happens.")
+        },
+    )
+    .await;
+    let at = one.position();
+    eprintln!("{name} used bread on an Al-Kharid warrior (index {index}): {start:?} -> {at:?}");
+
+    // Walk out of the palace toward Zeke (out of view from the hall): the
+    // walk leaves the zone, CloseInterface 149 with the same pointer.
+    let frames_from = one.frames.len();
+    one.send(actions::worldspace_walk(3290, 3183, false)).await;
+    one.until(Duration::from_secs(30), "the walk out of the palace", |c| {
+        c.position()[1] > 3177
+    })
+    .await;
+    // Talk to Zeke: the walk reaches him.
+    let zeke = |c: &Client| {
+        nearest_npcs(c, &[541])
+            .first()
+            .map(|(i, p)| (*i as i32, *p))
+    };
+    one.until(Duration::from_secs(15), "Zeke", |c| zeke(c).is_some())
+        .await;
+    let (index, _) = zeke(&one).unwrap();
+    one.send(npc_option1(index)).await;
+    one.until(Duration::from_secs(30), "the walk to Zeke", |c| {
+        let Some((_, z)) = zeke(c) else { return false };
+        let p = c.position();
+        (p[0] - z[0]).abs().max((p[1] - z[1]).abs()) <= 1
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let closes: Vec<i32> = one.frames[frames_from..]
+        .iter()
+        .filter(|f| f.opcode == 149)
+        .filter_map(|f| counter_of(f, |c| updates::close_interface(c, pointer)))
+        .collect();
+    let at = one.position();
+    eprintln!(
+        "{name} walked out of the palace and talked to Zeke: at {at:?}; CloseInterface({pane}, {child}) counts {closes:?}"
+    );
+    assert!(at[1] > 3177, "{name} left the multiway box");
+    assert_eq!(
+        closes.len(),
+        1,
+        "{name}: one CloseInterface({pane}, {child}) of the overlay"
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -5023,6 +5260,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     stall_part(address, &players).await;
     chest_part(address, &players).await;
     door_part(address, &players).await;
+    zone_door_part(address, &players).await;
     pick_part(address, &players).await;
     herb_part(address, &players).await;
     grind_part(address, &players).await;
@@ -5192,6 +5430,183 @@ async fn door_part(address: std::net::SocketAddr, players: &std::path::Path) {
         .await;
     eprintln!("doorman opened a Lumbridge door, walked in, closed it, opened it and walked out");
     walker.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The zone part of the gather scenario: ZoneMonitor.interact before a
+/// scenery option (super::content_zones).
+///
+/// - The Port Phasmatys bar's trapdoor (7434 at 3681, 3498) is inside
+///   PhasmatysZone, whose interact swaps it for the open trapdoor 7435 on
+///   "Open" and back on "Close" and then answers false, so
+///   DoorManagingPlugin's trapdoor branch still runs after it: "This
+///   doesn't seem to go anywhere." both times, with the scene updates.
+/// - The trapdoor 5267 (3653, 3519) is one PhasmatysZone takes and this
+///   world does not run: refused on the legacy path, so the player faces it
+///   (the arrival ran) and gets no message and no movement, where
+///   DoorManagingPlugin alone would have answered.
+/// - The mining camp's mithril rock (19012 at 3318, 9463) is inside
+///   MiningCampZone, which acts only on "Equip"/"Wear": "Prospect" passes
+///   the zone check on the listener path and ProspectListener runs. No
+///   listener this world installs is on a scenery a zone refuses, so the
+///   listener path's refusal is checked by tests/zone_claims.rs only.
+async fn zone_door_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    // A LocDel of the trapdoor's shape (22) at the tile, then the LocAdd of
+    // `id` there.
+    let swapped = |c: &Client, from: usize, at: [i32; 2], id: i32| {
+        let mut seen = c
+            .locs
+            .iter()
+            .filter(|l| l.0 >= from && l.2 == at && l.3 == 22);
+        seen.position(|l| !l.1).is_some() && seen.any(|l| l.1 && l.4 == id)
+    };
+    const NOWHERE: &str = "This doesn't seem to go anywhere.";
+
+    // The bar trapdoor, from the tile south of it (the tile east of it is
+    // behind the bar).
+    let trapdoor = [3681, 3498];
+    let start = [trapdoor[0], trapdoor[1] - 1, 0];
+    write_save(players, "traceone", "phasman", start, &[]);
+    let (code, client) = Client::login(address, "phasman").await;
+    assert_eq!(code, 2, "phasman's login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "phasman's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    assert!(
+        !client
+            .locs
+            .iter()
+            .any(|&(_, add, tile, _, id)| add && tile == trapdoor && id == 7435),
+        "the bar trapdoor is open before anyone opened it"
+    );
+    // "Open" (the first option) on the closed trapdoor: the scene gets 7435.
+    let from = client.messages.len();
+    let frames = client.frames.len();
+    client
+        .send(scenery_option1(7434, trapdoor[0], trapdoor[1]))
+        .await;
+    client
+        .until_pinging(Duration::from_secs(10), "the opened trapdoor", |c| {
+            said(c, from, NOWHERE) && swapped(c, frames, trapdoor, 7435)
+        })
+        .await;
+    // "Close" (its second option) on 7435 at the same tile: 7434 is back.
+    let from = client.messages.len();
+    let frames = client.frames.len();
+    client
+        .send(scenery_option2(7435, trapdoor[0], trapdoor[1]))
+        .await;
+    client
+        .until_pinging(Duration::from_secs(10), "the closed trapdoor", |c| {
+            said(c, from, NOWHERE) && swapped(c, frames, trapdoor, 7434)
+        })
+        .await;
+    assert_eq!(
+        client.position(),
+        start,
+        "the trapdoor took phasman nowhere"
+    );
+    eprintln!(
+        "phasman opened and closed the Port Phasmatys bar trapdoor through PhasmatysZone: {:?}",
+        client
+            .locs
+            .iter()
+            .filter(|l| l.2 == trapdoor)
+            .collect::<Vec<_>>()
+    );
+    client.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The refused trapdoor, from the tile east of it.
+    let refused = [3653, 3519];
+    let start = [refused[0] + 1, refused[1], 0];
+    write_save(players, "traceone", "phasnot", start, &[]);
+    let (code, client) = Client::login(address, "phasnot").await;
+    assert_eq!(code, 2, "phasnot's login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "phasnot's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    client.pump(Duration::from_secs(1)).await;
+    let from = client.messages.len();
+    let updates = client.updates.len();
+    let frames = client.frames.len();
+    client
+        .send(scenery_option1(5267, refused[0], refused[1]))
+        .await;
+    // The arrival faced the trapdoor before asking the zones.
+    client
+        .until_pinging(
+            Duration::from_secs(10),
+            "phasnot facing the trapdoor",
+            |c| {
+                c.updates[updates..].iter().any(|(_, u)| {
+                    u.extended.iter().any(|e| {
+                        e.fields
+                            .iter()
+                            .any(|f| matches!(f, players::Field::FaceTile(_)))
+                    })
+                })
+            },
+        )
+        .await;
+    client.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        client.messages[from..],
+        [],
+        "the refused trapdoor answered (DoorManagingPlugin ran)"
+    );
+    assert_eq!(
+        client.position(),
+        start,
+        "the refused trapdoor moved phasnot"
+    );
+    assert!(
+        !client
+            .locs
+            .iter()
+            .any(|&(n, _, tile, _, _)| n >= frames && tile == refused),
+        "the refused trapdoor changed the scene"
+    );
+    eprintln!("phasnot faced the trapdoor 5267, which PhasmatysZone takes: refused, nothing sent");
+    client.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The listener path through a zone that lets "Prospect" pass.
+    let rock = [3318, 9463];
+    let start = [rock[0] + 1, rock[1], 0];
+    write_save(players, "traceone", "campman", start, &[]);
+    let (code, client) = Client::login(address, "campman").await;
+    assert_eq!(code, 2, "campman's login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "campman's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let from = client.messages.len();
+    client.send(scenery_option2(19012, rock[0], rock[1])).await;
+    client
+        .until_pinging(Duration::from_secs(15), "the prospected mithril", |c| {
+            said(c, from, "You examine the rock for ores...")
+        })
+        .await;
+    client
+        .until_pinging(Duration::from_secs(15), "the mithril", |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m.starts_with("This rock contains") && m.contains("ithril"))
+        })
+        .await;
+    eprintln!("campman prospected mithril inside MiningCampZone (the listener path)");
+    client.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
@@ -7866,6 +8281,271 @@ async fn shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+    // The same "trade" listener inside a content zone, and a ground item.
+    zone_npc_part(address, &players).await;
+}
+
+/// ZoneMonitor.interact before an NPC or ground item option
+/// (super::content_zones), next to the shop scenario's Lumbridge trade
+/// (outside any zone, unaffected) and the items scenario's drop and take.
+///
+/// - Port Phasmatys' ghost shopkeeper (1699) is inside PhasmatysZone, whose
+///   interact takes any NPC named like a ghost while the player has no
+///   amulet of ghostspeak (552) equipped (it opens the NPC's dialogue,
+///   which this world does not run): "Trade" is refused at the arrival of
+///   Shops' listener, so no shop opens. With the amulet equipped the zone
+///   answers false and the shop opens.
+/// - A duel area (DuelArea, 3332..=3357, 3244..=3258) takes every option
+///   of a player without a duel session: an inventory Drop
+///   (`handleItemOption` asks the zones before the ITEM listeners), Follow
+///   (the legacy path's walk and arrival) and Trade with (the listener
+///   path's arrival) do nothing and say nothing.
+/// - The Varrock guard zone counts a pickpocket of a guard (a named skip)
+///   and lets ThievingListeners answer.
+async fn zone_npc_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let keeper_at = [3659, 3480];
+    let shopkeeper = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 1699)
+            .map(|(i, _)| *i as i32)
+    };
+    for (name, amulet) in [("ghostnot", false), ("ghostyes", true)] {
+        write_save_with(
+            players,
+            "traceone",
+            name,
+            [keeper_at[0] + 1, keeper_at[1], 0],
+            &[],
+            |save| {
+                if amulet {
+                    save["core_data"]["equipment"] = serde_json::json!([
+                        {"slot": "2", "id": "552", "amount": "1", "charge": "1000"}
+                    ]);
+                }
+            },
+        );
+        let (code, client) = Client::login(address, name).await;
+        assert_eq!(code, 2, "{name}'s login");
+        let mut client = client.unwrap();
+        client
+            .until(Duration::from_secs(10), "the rebuild", |c| {
+                c.base.is_some() && !c.updates.is_empty()
+            })
+            .await;
+        client
+            .until(Duration::from_secs(15), "the ghost shopkeeper", |c| {
+                shopkeeper(c).is_some()
+            })
+            .await;
+        let index = shopkeeper(&client).unwrap();
+        let (opened, messages) = (client.opened.len(), client.messages.len());
+        client.send(npc_option3(index)).await;
+        if amulet {
+            client
+                .until_pinging(Duration::from_secs(20), "the ghost's shop", |c| {
+                    c.opened[opened..].iter().any(|(_, id)| *id == 620)
+                })
+                .await;
+            assert!(
+                client
+                    .texts
+                    .iter()
+                    .any(|(_, _, t)| t == "Port Phasmatys General Store"),
+                "the ghost shop's title"
+            );
+            client.send(close_interface()).await;
+            eprintln!("{name} (amulet of ghostspeak) traded with the ghost shopkeeper");
+        } else {
+            client.pump(Duration::from_secs(8)).await;
+            // The walk to the shopkeeper runs (the zone is asked at the
+            // arrival, as in the original); then nothing: no shop, no
+            // dialogue or other interface, no message.
+            assert_eq!(
+                client.opened[opened..],
+                [],
+                "an interface opened for the refused ghost Trade (PhasmatysZone not asked)"
+            );
+            assert_eq!(
+                game_messages(&client, messages),
+                Vec::<String>::new(),
+                "the refused ghost Trade answered"
+            );
+            eprintln!("{name} (no amulet): PhasmatysZone took the ghost's Trade, no shop");
+        }
+        client.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+
+    // A duel area (no duel session): the inventory drop
+    // (`handleItemOption`'s zone check), a player's Follow (the legacy
+    // path, FollowOptionPlugin's walk and arrival) and Trade with (the
+    // listener path, RequestOption's walk and arrival) are all taken.
+    let one_at = [3345, 3250, 0];
+    let two_at = [3347, 3250, 0];
+    write_save(players, "traceone", "duelone", one_at, &[(0, 1923, 1)]);
+    write_save(players, "traceone", "dueltwo", two_at, &[]);
+    let mut one = enter(address, "duelone").await;
+    let mut two = enter(address, "dueltwo").await;
+    let index_two = two.index;
+    one.until(Duration::from_secs(10), "dueltwo in view", |c| {
+        c.players.players[index_two as usize].is_some()
+    })
+    .await;
+    // Drop: refused before DropListener, the bowl stays in the inventory.
+    let (messages, opened) = (one.messages.len(), one.opened.len());
+    one.send(item_option5(1923, 0)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        one.slot_of(93, 1923),
+        Some(0),
+        "the bowl was dropped in the arena"
+    );
+    assert!(
+        !one.ground_ids(one_at).contains(&1923),
+        "the bowl is on the arena floor"
+    );
+    assert_eq!(
+        game_messages(&one, messages),
+        Vec::<String>::new(),
+        "the refused drop answered"
+    );
+    assert_eq!(
+        one.opened[opened..],
+        [],
+        "the refused drop opened an interface"
+    );
+    // Follow (a walking handler): duelone walks to where dueltwo stood,
+    // the arrival is refused, and it does not follow dueltwo away.
+    let messages = one.messages.len();
+    one.send(player_follow(index_two)).await;
+    let target = [3351, 3250, 0];
+    two.send(actions::worldspace_walk(target[0], target[1], false))
+        .await;
+    two.until_pinging(Duration::from_secs(15), "dueltwo's walk", |c| {
+        c.position() == target
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let here = one.position();
+    assert!(
+        (here[0] - target[0]).abs() > 1 || (here[1] - target[1]).abs() > 1,
+        "duelone followed dueltwo inside the arena: at {here:?}"
+    );
+    assert_eq!(
+        game_messages(&one, messages),
+        Vec::<String>::new(),
+        "the refused follow answered"
+    );
+    // Trade with: duelone walks up to dueltwo, then the arrival is refused:
+    // no offer message for either and no trade request for dueltwo.
+    let (messages_one, messages_two) = (one.messages.len(), two.messages.len());
+    let (opened_one, opened_two) = (one.opened.len(), two.opened.len());
+    one.send(player_trade(index_two)).await;
+    for _ in 0..6 {
+        one.pump(Duration::from_secs(1)).await;
+        two.pump(Duration::from_millis(50)).await;
+    }
+    assert_eq!(
+        game_messages(&one, messages_one),
+        Vec::<String>::new(),
+        "the refused trade answered duelone"
+    );
+    assert_eq!(
+        game_messages(&two, messages_two),
+        Vec::<String>::new(),
+        "dueltwo got a trade request"
+    );
+    assert_eq!(
+        one.opened[opened_one..],
+        [],
+        "a trade screen opened for duelone"
+    );
+    assert_eq!(
+        two.opened[opened_two..],
+        [],
+        "a trade screen opened for dueltwo"
+    );
+    eprintln!(
+        "duelone in a duel arena: DuelArea took Drop, Follow and Trade with (bowl kept, duelone at {:?})",
+        one.position()
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The Varrock guard zone (3198..=3225, 3445..=3471): a pickpocket of a
+    // guard (5920) counts it (a named skip) and answers false, so
+    // ThievingListeners runs: level 1 is below the guard's 40.
+    let start = [3214, 3459, 0];
+    write_save(players, "traceone", "guardthief", start, &[]);
+    let mut thief = enter(address, "guardthief").await;
+    let guard = |c: &Client| {
+        let base = c.base?;
+        c.npcs
+            .actors
+            .iter()
+            .filter(|(_, n)| n.type_id == 5920)
+            .min_by_key(|(_, n)| {
+                let (dx, dy) = (
+                    base[0] + n.tile[0] - start[0],
+                    base[1] + n.tile[1] - start[1],
+                );
+                dx.abs().max(dy.abs())
+            })
+            .map(|(i, _)| *i as i32)
+    };
+    thief
+        .until_pinging(Duration::from_secs(15), "a guard in view", |c| {
+            guard(c).is_some()
+        })
+        .await;
+    const LEVEL: &str = "You need a Thieving level of 40 to do that.";
+    let mut answered = false;
+    for _ in 0..4 {
+        let from = thief.messages.len();
+        thief.send(npc_option3(guard(&thief).unwrap())).await;
+        for _ in 0..12 {
+            thief.pump(Duration::from_secs(1)).await;
+            if thief.messages[from..].iter().any(|(_, m)| m == LEVEL) {
+                answered = true;
+                break;
+            }
+        }
+        if answered {
+            break;
+        }
+    }
+    assert!(
+        answered,
+        "the guard's pickpocket never answered (the zone refused it?)"
+    );
+    eprintln!("guardthief pickpocketed a Varrock guard inside the guard zone: \"{LEVEL}\"");
+    thief.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The chat messages since `from` without the development-mode debug lines
+/// (`player.debug`: the packet handlers' interaction dumps and
+/// InteractPlugin's request lines), which the original also sends before
+/// any zone is asked.
+fn game_messages(c: &Client, from: usize) -> Vec<String> {
+    const DEBUG: [&str; 9] = [
+        "[ITEM INTERACT]",
+        "[NPC INTERACT]",
+        "ID: ",
+        "Option: ",
+        "SpawnLoc: ",
+        "WrapperID: ",
+        "-----",
+        "Received interaction request",
+        "Option handler being used",
+    ];
+    c.messages[from..]
+        .iter()
+        .map(|(_, m)| m.clone())
+        .filter(|m| !DEBUG.iter().any(|d| m.starts_with(d)))
+        .collect()
 }
 /// PLAYER_ACTION: Follow (71, option index 2) and Trade with (180, index 3).
 fn player_follow(index: i32) -> Frame {
@@ -8278,6 +8958,298 @@ async fn eat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Summoning (the live world's familiars): a saved character with Wolf
+/// Whistle complete (quest 146 at stage 100) and Summoning 13 in Lumbridge,
+/// with a spirit wolf pouch (12047), a kitten (1555) and a thorny snail
+/// pouch (12019).
+/// - "Summon" on the pouch: the pouch goes, the spirit wolf (6829, a base NPC
+///   made at runtime) appears beside the player, the summoning tab (662)
+///   opens and varps 448 and 1174 are set; it follows a walk; after a
+///   teleport to Edgeville and back it is called to the owner each time.
+/// - Two relogs, watched by a second player: the save holds the familiar
+///   (originalId, a drained timer, special points, lifepoints, the
+///   location); it is restored beside the player and the watcher sees
+///   exactly one wolf each time.
+/// - "Dismiss now" (196 on 662:53) dismisses it.
+/// - The thorny snail: summoned, the tab's withdraw-all answers "Your
+///   familiar is not carrying any items.", dismissed.
+/// - The kitten: dropped (DropListener's summon), it grows and gets hungry
+///   for a few ticks, the save keeps it as currentPet with its details, a
+///   relog restores it, and "Pick-up" (NPC option 1) puts it back.
+/// - A save naming a familiar whose class is not installed (6873): the
+///   login succeeds, nothing is spawned, and the save writes it back.
+async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3222, 3222, 0];
+    write_save_with(
+        &players,
+        "traceone",
+        "famone",
+        start,
+        &[(0, 12047, 1), (1, 1555, 1), (2, 12019, 1)],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            // Summoning 13: the Thorny snail's level.
+            save["skills"][23]["static"] = Value::String("13".into());
+            save["skills"][23]["dynamic"] = Value::String("13".into());
+            save["skills"][23]["experience"] = Value::String("2107.0".into());
+        },
+    );
+    let mut one = enter(address, "famone").await;
+    let near = |c: &Client, ids: &[i32], within: i32| {
+        let here = c.position();
+        nearest_npcs(c, ids).first().is_some_and(|(_, t)| {
+            (t[0] - here[0]).abs() <= within && (t[1] - here[1]).abs() <= within
+        })
+    };
+    let count = |c: &Client, id: i32| c.npcs.actors.values().filter(|n| n.type_id == id).count();
+    let varp = |c: &Client, id: i32| {
+        varps(c)
+            .iter()
+            .rev()
+            .find(|(_, v, _)| *v == id)
+            .map(|(_, _, value)| *value)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+
+    // Summon: "Summon" is the pouch's fourth option (ITEM_ACTION_4).
+    one.send(item_option4(12047, 0)).await;
+    one.until_pinging(Duration::from_secs(15), "the spirit wolf summoned", |c| {
+        c.slot_of(93, 12047).is_none() && near(c, &[6829], 3)
+    })
+    .await;
+    assert_eq!(varp(&one, 448), Some(12047), "varp 448: the pouch");
+    assert_eq!(
+        varp(&one, 1174),
+        Some(6829),
+        "varp 1174: the familiar's NPC"
+    );
+    assert!(
+        one.opened.iter().any(|(_, id)| *id == 662),
+        "the summoning tab opened: {:?}",
+        one.opened
+    );
+    eprintln!(
+        "famone: summoned the spirit wolf at {:?} (player at {:?})",
+        nearest_npcs(&one, &[6829]).first(),
+        one.position()
+    );
+
+    // It follows a walk.
+    let target = [3215, 3222, 0];
+    one.send(actions::worldspace_walk(target[0], target[1], false))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "famone's walk", |c| {
+        c.position() == target
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(15), "the spirit wolf following", |c| {
+        near(c, &[6829], 3)
+    })
+    .await;
+    eprintln!(
+        "famone: walked to {target:?}; the spirit wolf followed to {:?}",
+        nearest_npcs(&one, &[6829]).first()
+    );
+
+    // A teleport more than a region away: the familiar is called to the
+    // owner (getSpawnLocation, then the walking queue's teleport).
+    let far = [3093, 3493, 0];
+    one.send(command(&format!("tele {} {} {}", far[0], far[1], far[2])))
+        .await;
+    one.until_pinging(Duration::from_secs(10), "famone in Edgeville", |c| {
+        c.position() == far
+    })
+    .await;
+    one.until_pinging(
+        Duration::from_secs(30),
+        "the spirit wolf called to Edgeville",
+        |c| near(c, &[6829], 3),
+    )
+    .await;
+    eprintln!(
+        "famone: teleported to {far:?}; the spirit wolf came to {:?}",
+        nearest_npcs(&one, &[6829]).first()
+    );
+    one.send(command(&format!(
+        "tele {} {} {}",
+        target[0], target[1], target[2]
+    )))
+    .await;
+    one.until_pinging(Duration::from_secs(10), "famone back in Lumbridge", |c| {
+        c.position() == target
+    })
+    .await;
+    one.until_pinging(
+        Duration::from_secs(30),
+        "the spirit wolf called back to Lumbridge",
+        |c| near(c, &[6829], 3),
+    )
+    .await;
+
+    // A second player watches the relogs: one wolf, never a leaked NPC.
+    write_save(&players, "traceone", "famtwo", [3217, 3222, 0], &[]);
+    let mut two = enter(address, "famtwo").await;
+    two.until_pinging(
+        Duration::from_secs(10),
+        "famtwo sees the spirit wolf",
+        |c| count(c, 6829) == 1,
+    )
+    .await;
+
+    for round in 1..=2 {
+        // Log out: the save holds the familiar.
+        let before = one.position();
+        one.writer.close(1000, "logout").await.unwrap();
+        two.until_pinging(
+            Duration::from_secs(15),
+            "the spirit wolf gone with famone",
+            |c| count(c, 6829) == 0,
+        )
+        .await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let text = std::fs::read_to_string(players.join("famone.json")).unwrap();
+        let save: Value = serde_json::from_str(&text).unwrap();
+        let familiar = &save["familiarManager"]["familiar"];
+        assert_eq!(
+            familiar["originalId"], "6829",
+            "the saved familiar: {}",
+            save["familiarManager"]
+        );
+        let ticks: i32 = familiar["ticks"].as_str().unwrap().parse().unwrap();
+        assert!(
+            (1..600).contains(&ticks),
+            "the saved timer drained: {ticks}"
+        );
+        assert_eq!(familiar["specialPoints"], "60", "the saved special points");
+        assert_eq!(familiar["lifepoints"], 15, "the saved lifepoints");
+        assert_eq!(
+            save["core_data"]["location"],
+            format!("{},{},{}", before[0], before[1], before[2]),
+            "the saved location"
+        );
+        eprintln!("famone (round {round}): saved {}", save["familiarManager"]);
+
+        // Log back in: restored beside the player, and the watcher sees one.
+        one = enter(address, "famone").await;
+        one.until_pinging(Duration::from_secs(15), "the spirit wolf restored", |c| {
+            near(c, &[6829], 3)
+        })
+        .await;
+        assert_eq!(varp(&one, 448), Some(12047), "varp 448 after the login");
+        two.until_pinging(
+            Duration::from_secs(10),
+            "famtwo sees the restored wolf",
+            |c| count(c, 6829) == 1,
+        )
+        .await;
+        two.pump(Duration::from_secs(2)).await;
+        assert_eq!(count(&two, 6829), 1, "famtwo sees exactly one spirit wolf");
+        eprintln!(
+            "famone (round {round}): logged back in; the spirit wolf is at {:?}",
+            nearest_npcs(&one, &[6829]).first()
+        );
+    }
+
+    // Dismiss now.
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the spirit wolf dismissed", |c| {
+        nearest_npcs(c, &[6829]).is_empty() && varp(c, 448) == Some(-1)
+    })
+    .await;
+    two.until_pinging(Duration::from_secs(10), "famtwo no longer sees it", |c| {
+        count(c, 6829) == 0
+    })
+    .await;
+    eprintln!("famone: dismissed the spirit wolf");
+
+    // The Thorny snail (a beast of burden): withdraw-all from the tab.
+    let slot = one.slot_of(93, 12019).expect("the snail pouch");
+    one.send(item_option4(12019, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the thorny snail summoned", |c| {
+        c.slot_of(93, 12019).is_none() && near(c, &[6806], 3)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 67, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the empty beast of burden", |c| {
+        said(c, from, "Your familiar is not carrying any items.")
+    })
+    .await;
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the thorny snail dismissed", |c| {
+        nearest_npcs(c, &[6806]).is_empty() && varp(c, 448) == Some(-1)
+    })
+    .await;
+    eprintln!("famone: summoned the thorny snail, withdrew nothing, dismissed it");
+
+    // The kitten: drop it to summon it; it grows; the save keeps it.
+    let slot = one.slot_of(93, 1555).expect("the kitten in the inventory");
+    one.send(item_option5(1555, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the kitten summoned", |c| {
+        c.slot_of(93, 1555).is_none() && !nearest_npcs(c, &[761]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let text = std::fs::read_to_string(players.join("famone.json")).unwrap();
+    let save: Value = serde_json::from_str(&text).unwrap();
+    let manager = &save["familiarManager"];
+    assert_eq!(manager["currentPet"], "1555", "the saved pet: {manager}");
+    let details = manager["petDetails"]["1555"][0].clone();
+    let growth: f64 = details["growth"].as_str().unwrap().parse().unwrap();
+    let hunger: f64 = details["hunger"].as_str().unwrap().parse().unwrap();
+    assert!(growth > 0.0, "the kitten grew: {details}");
+    assert!(hunger > 0.0, "the kitten got hungry: {details}");
+    eprintln!("famone: the kitten's details after a few ticks {details}");
+    one = enter(address, "famone").await;
+    one.until_pinging(Duration::from_secs(15), "the kitten restored", |c| {
+        near(c, &[761], 3)
+    })
+    .await;
+    let (kitten, at) = nearest_npcs(&one, &[761])[0];
+    eprintln!("famone: the kitten restored: NPC 761 (index {kitten}) at {at:?}");
+    one.send(npc_option1(kitten as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the kitten picked up", |c| {
+        c.slot_of(93, 1555).is_some() && nearest_npcs(c, &[761]).is_empty()
+    })
+    .await;
+    eprintln!("famone: picked the kitten up again");
+    one.writer.close(1000, "logout").await.unwrap();
+    two.writer.close(1000, "logout").await.unwrap();
+
+    // A save naming a familiar whose class is not installed (6873, a pack
+    // yak): the login succeeds, the familiar is not spawned, and the next
+    // save writes it back unchanged.
+    let held = serde_json::json!({"originalId": "6873", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
+    write_save_with(&players, "traceone", "famthree", start, &[], |save| {
+        save["familiarManager"] = serde_json::json!({"petDetails": {}, "familiar": held.clone()});
+    });
+    let mut three = enter(address, "famthree").await;
+    three.pump(Duration::from_secs(3)).await;
+    assert!(
+        nearest_npcs(&three, &[6873, 6874]).is_empty(),
+        "no pack yak is spawned"
+    );
+    three.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let text = std::fs::read_to_string(players.join("famthree.json")).unwrap();
+    let save: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        save["familiarManager"]["familiar"], held,
+        "the held familiar written back"
+    );
+    eprintln!(
+        "famthree: logged in and out with an uninstalled familiar held: {}",
+        save["familiarManager"]
+    );
 }
 
 /// `StringUtils.stringToLong` for a lower-case name.

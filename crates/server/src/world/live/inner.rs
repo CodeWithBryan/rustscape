@@ -134,6 +134,8 @@ pub struct WorldSettings {
 
 /// What the live hosts answer from.
 pub struct Inner {
+    /// The players' familiar managers and `FAMILIARS` (super::familiars).
+    pub familiars: super::familiars::FamiliarWorld,
     pub state: State,
     pub frames: BTreeMap<Node, Vec<Frame>>,
     pub items: Arc<Items>,
@@ -337,6 +339,7 @@ impl Inner {
                 hooks: self.hooks,
                 ticks: self.ticks,
                 skipped: Vec::new(),
+                familiars: None,
             },
             failures: Vec::new(),
         };
@@ -358,6 +361,7 @@ impl Inner {
             hooks: self.hooks,
             ticks: self.ticks,
             skipped: Vec::new(),
+            familiars: None,
         };
         let clock = self.clock.clone();
         let path = self.attribute_path.clone();
@@ -373,6 +377,11 @@ impl Inner {
         let failures = std::mem::take(&mut saving.failures);
         for what in rest.skipped {
             self.not_ported.skip(what);
+        }
+        // The save file's familiarManager, parsed by the world right after
+        // the load (super::familiars).
+        if let Some(data) = rest.familiars {
+            self.familiars.pending.insert(p.node(), data);
         }
         for line in lines.into_iter().chain(failures) {
             self.log_line(line);
@@ -627,9 +636,13 @@ impl interfaces::Context for Inner {
             .map_err(ui_error)
     }
     fn has_familiar(&mut self) -> interfaces::Result<bool> {
-        self.not_ported
-            .default_answer("FamiliarManager.hasFamiliar (not ported: false)");
-        Ok(false)
+        // familiarManager.hasFamiliar() (super::familiars).
+        let p = self.current()?;
+        Ok(self
+            .familiars
+            .managers
+            .get(&p.node())
+            .is_some_and(|m| m.has_familiar()))
     }
     fn friends_component(&mut self) -> interfaces::Result<interfaces::Handle> {
         let p = self.current()?;
@@ -1821,11 +1834,14 @@ impl interaction_options::Context for OptionsContext<'_> {
 // ---------------------------------------------------- the save file's services
 
 /// The services that stay outside the canonical player during a save or a
-/// load: content hooks and house/familiar parsing are not ported.
+/// load: content hooks and house parsing are not ported; the familiars'
+/// part of the file is kept for `FamiliarManager.parse`, which needs the
+/// world (super::familiars).
 pub struct Rest {
     pub hooks: usize,
     pub ticks: i32,
     pub skipped: Vec<&'static str>,
+    pub familiars: Option<rs09_game_core::java_json::Json>,
 }
 impl Remaining for Rest {
     fn log(&mut self, level: SaveLevel, message: &str) {
@@ -1857,8 +1873,9 @@ impl Remaining for Rest {
             .push("PersistPlayer content hook parse (content, reads nothing)");
         Ok(())
     }
-    fn parse_familiars(&mut self, _: &rs09_game_core::java_json::Json) -> save::Result<()> {
-        self.skipped.push("FamiliarManager.parse (not ported)");
+    fn parse_familiars(&mut self, data: &rs09_game_core::java_json::Json) -> save::Result<()> {
+        // FamiliarManager.parse: run by the world right after this load.
+        self.familiars = Some(data.clone());
         Ok(())
     }
     fn parse_house(&mut self, _: &rs09_game_core::java_json::Json) -> save::Result<()> {
