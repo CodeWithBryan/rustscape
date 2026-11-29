@@ -78,12 +78,15 @@ An empty cache directory is filled from the server on the first run.
 
 ## Updates from releases
 
-Publishing a GitHub release runs `.github/workflows/release.yml`, which
-builds the Linux server from the release's tag and attaches
-`rs09-server-linux-x86_64.tar.gz` with its checksum. In the container,
-`rs09-update.timer` runs `rs09-update` every five minutes: when the newest
-release's tag differs from `/opt/rs09/RELEASE` and the asset's checksum
-matches, it stops the world (which saves every character), swaps the binary
+`.github/workflows/release.yml` publishes server releases
+(`server-YYYY.MM.DD-SHA`, with `rs09-server-linux-x86_64.tar.gz` and its
+checksum) and, separately, Windows client releases (`client-...`); see
+[docs/releases.md](../docs/releases.md). Publishing a release by hand still
+builds the server from its tag and attaches it. In the container,
+`rs09-update.timer` runs `rs09-update` every five minutes. It considers only
+server releases (`server-*`, and the hand-made `vX.Y.Z` ones), never a
+client release: when the newest of them with the server asset has a tag
+different from `/opt/rs09/RELEASE` and the asset's checksum matches, it stops the world (which saves every character), swaps the binary
 (the old one is kept as `rs09-server.previous`), refreshes the files of this
 directory and starts the world again. The server pulls; no credential for
 the server exists anywhere else. Players online are disconnected for the

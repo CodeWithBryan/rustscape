@@ -23,13 +23,14 @@ Files are identified by their git blob id, so the line-ending conversion of
 a checkout does not change the fingerprint.
 
     release_fingerprint.py compute COMPONENT --toolchain V [--commit SHA] > fingerprint.txt
-    release_fingerprint.py decide COMPONENT --toolchain V --repo OWNER/NAME --out DIR [--force]
+    release_fingerprint.py decide COMPONENT --toolchain V --repo OWNER/NAME --out DIR [--force] [--existing TAG]
 
 `decide` (run by the release workflow, with `gh` signed in) finds the
 component's last release, downloads its fingerprint.txt, and writes
 DIR/fingerprint.txt and DIR/notes.md and, to $GITHUB_OUTPUT, release=true or
 false, tag and reason. It skips when the fingerprint is unchanged, and when
-the checked-out commit is older than the last release's.
+the checked-out commit is older than the last release's. With --existing
+(a release published by hand) it always builds and attaches to that tag.
 """
 import argparse
 import hashlib
@@ -370,15 +371,29 @@ def is_strict_ancestor(older, newer):
     ).returncode == 0
 
 
-def decide(component, toolchain, repo, out, force):
-    import datetime
+def write_outputs(**values):
     import os
+
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as file:
+            file.writelines(f"{key}={value}\n" for key, value in values.items())
+
+
+def decide(component, toolchain, repo, out, force, existing=None):
+    import datetime
     import tempfile
 
     out.mkdir(parents=True, exist_ok=True)
     head = git("rev-parse", "HEAD").strip()
     new_text = compute(component, toolchain, head)
     (out / "fingerprint.txt").write_text(new_text, encoding="utf-8")
+    if existing:
+        # A release published by hand: build and attach to it, whatever the
+        # fingerprint says. Its fingerprint.txt makes it the baseline.
+        print(f"{component}: attaching to the hand-made release {existing}")
+        write_outputs(release="true", tag=existing, sha=head, existing="true", reason="published by hand")
+        return
     new = parse(new_text)
     last = latest_release(component, json.loads(gh("api", f"repos/{repo}/releases?per_page=100")))
     old = old_body = base = None
@@ -416,10 +431,7 @@ def decide(component, toolchain, repo, out, force):
             f"Fingerprint `{new[0]}` (the fingerprint.txt asset lists the inputs).\n"
         )
         (out / "notes.md").write_text(text, encoding="utf-8")
-    output = os.environ.get("GITHUB_OUTPUT")
-    if output:
-        with open(output, "a", encoding="utf-8") as file:
-            file.write(f"release={str(release).lower()}\ntag={tag}\nsha={head}\nreason={reason}\n")
+    write_outputs(release=str(release).lower(), tag=tag, sha=head, existing="false", reason=reason)
 
 
 def main():
@@ -437,11 +449,12 @@ def main():
     d.add_argument("--repo", required=True)
     d.add_argument("--out", type=pathlib.Path, required=True)
     d.add_argument("--force", action="store_true")
+    d.add_argument("--existing", metavar="TAG", help="attach to this hand-made release")
     args = parser.parse_args()
     if args.command == "compute":
         sys.stdout.write(compute(args.component, args.toolchain, args.commit))
     else:
-        decide(args.component, args.toolchain, args.repo, args.out, args.force)
+        decide(args.component, args.toolchain, args.repo, args.out, args.force, args.existing)
 
 
 if __name__ == "__main__":

@@ -1,17 +1,29 @@
 name: Release builds
 
-# Publishes the Linux server and the Windows client as separate releases
-# (server-YYYY.MM.DD-SHA, client-YYYY.MM.DD-SHA), each only when what that
-# binary is built from changed since its last release.
+# Builds and publishes the Linux server and the Windows client as separate
+# releases (server-YYYY.MM.DD-SHA, client-YYYY.MM.DD-SHA).
 #
-# It runs after "Rust and JVM compatibility" passes on a push to main (never
-# after a failed run, and never for pull requests), on the commit that run
-# tested. tools/release_fingerprint.py lists a binary's inputs: the files of
-# every workspace crate it is built from (cargo metadata), its resolved
-# dependency tree (cargo tree), the toolchain and this recipe. A component is
-# published when that list differs from the fingerprint.txt stored on its
-# last release, so several merges roll into one release and a failed publish
-# is retried by the next green run. Otherwise the job logs "skipped: inputs
+# Three ways in:
+# - Run this workflow by hand (Actions > Release builds > Run workflow),
+#   choosing server, client or both. A component is published only when
+#   what its binary is built from changed since its last release, unless
+#   "force" is ticked. This is the normal way to release.
+# - Publish a GitHub release by hand: the server (or, for a client-* tag,
+#   the client) is built from that tag and attached to it, as before.
+# - Automatically after "Rust and JVM compatibility" passes on a push to
+#   main (never after a failed run, never for pull requests), on the commit
+#   that run tested, with the same "only what changed" rule. This is OFF
+#   unless the repository variable AUTO_RELEASE is "true" (Settings >
+#   Secrets and variables > Actions > Variables; deleting the variable or
+#   setting it to anything else turns it off again). See
+#   docs/releases.md.
+#
+# tools/release_fingerprint.py lists a binary's inputs: the files of every
+# workspace crate it is built from (cargo metadata), its resolved dependency
+# tree (cargo tree), the toolchain and this recipe. A component counts as
+# changed when that list differs from the fingerprint.txt stored on its last
+# release, so several merges roll into one release and a failed publish is
+# retried by the next run. Otherwise the job logs "skipped: inputs
 # unchanged".
 #
 # A hosted world installs the newest server release itself
@@ -19,24 +31,27 @@ name: Release builds
 # no credentials for any server. Server releases are marked "latest"; client
 # releases never are.
 on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Which component to release
+        type: choice
+        options: [both, server, client]
+        default: both
+      force:
+        description: Publish even if the inputs are unchanged
+        type: boolean
+        default: false
+      ref:
+        description: Branch, tag or commit to build (default main)
+        required: false
+        default: main
+  release:
+    types: [published]
   workflow_run:
     workflows: ['Rust and JVM compatibility']
     types: [completed]
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      ref:
-        description: Branch, tag or commit to release (default main)
-        required: false
-        default: main
-      force_server:
-        description: Publish the server even if its inputs are unchanged
-        type: boolean
-        default: false
-      force_client:
-        description: Publish the client even if its inputs are unchanged
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -44,16 +59,19 @@ permissions:
 env:
   CARGO_INCREMENTAL: '0'
   RUST_TOOLCHAIN: '1.97.0'
-  # The commit the green CI run tested, or the dispatch's ref.
-  RELEASE_REF: ${{ github.event.workflow_run.head_sha || inputs.ref || github.sha }}
+  # The commit the green CI run tested, the hand-made release's tag, or the
+  # dispatch's ref.
+  RELEASE_REF: ${{ github.event.workflow_run.head_sha || github.event.release.tag_name || inputs.ref || github.sha }}
   GH_TOKEN: ${{ github.token }}
 
 jobs:
   server:
     name: Linux server release
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event_name == 'workflow_dispatch' && inputs.component != 'client') ||
+      (github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'client-')) ||
+      (github.event_name == 'workflow_run' && vars.AUTO_RELEASE == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     # The binary links this runner's glibc (2.39): the host must be Ubuntu
@@ -79,7 +97,8 @@ jobs:
         run: >-
           python3 tools/release_fingerprint.py decide server
           --toolchain "$RUST_TOOLCHAIN" --repo "$GITHUB_REPOSITORY" --out release
-          ${{ inputs.force_server && '--force' || '' }}
+          ${{ inputs.force && '--force' || '' }}
+          ${{ github.event_name == 'release' && format('--existing {0}', github.event.release.tag_name) || '' }}
       - name: Build the server
         if: steps.decide.outputs.release == 'true'
         run: cargo build --release --locked -p rs09-server
@@ -99,14 +118,19 @@ jobs:
         env:
           TAG: ${{ steps.decide.outputs.tag }}
           SHA: ${{ steps.decide.outputs.sha }}
+          EXISTING: ${{ steps.decide.outputs.existing }}
         run: |
+          if [ "$EXISTING" = true ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber               rs09-server-linux-x86_64.tar.gz rs09-server-linux-x86_64.tar.gz.sha256 release/fingerprint.txt
+            exit 0
+          fi
           # A draft first: the updater never sees a release without its asset.
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
             --title "Server ${TAG#server-}" --notes-file release/notes.md \
             rs09-server-linux-x86_64.tar.gz rs09-server-linux-x86_64.tar.gz.sha256 release/fingerprint.txt
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
       - name: Remove an unpublished draft
-        if: failure() && steps.decide.outputs.release == 'true'
+        if: failure() && steps.decide.outputs.existing == 'false' && steps.decide.outputs.release == 'true'
         env:
           TAG: ${{ steps.decide.outputs.tag }}
         run: |
@@ -117,8 +141,10 @@ jobs:
   client:
     name: Windows client release
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event_name == 'workflow_dispatch' && inputs.component != 'server') ||
+      (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'client-')) ||
+      (github.event_name == 'workflow_run' && vars.AUTO_RELEASE == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: windows-2022
@@ -144,7 +170,8 @@ jobs:
         run: >-
           python tools/release_fingerprint.py decide client
           --toolchain "$RUST_TOOLCHAIN" --repo "$GITHUB_REPOSITORY" --out release
-          ${{ inputs.force_client && '--force' || '' }}
+          ${{ inputs.force && '--force' || '' }}
+          ${{ github.event_name == 'release' && format('--existing {0}', github.event.release.tag_name) || '' }}
       - name: Build the client
         if: steps.decide.outputs.release == 'true'
         run: cargo build --release --locked -p rs09-client
@@ -167,7 +194,12 @@ jobs:
         env:
           TAG: ${{ steps.decide.outputs.tag }}
           SHA: ${{ steps.decide.outputs.sha }}
+          EXISTING: ${{ steps.decide.outputs.existing }}
         run: |
+          if [ "$EXISTING" = true ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber               rs09-client-windows-x86_64.zip rs09-client-windows-x86_64.zip.sha256 release/fingerprint.txt
+            exit 0
+          fi
           cat deploy/client/release-notes.md release/notes.md > release/body.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
             --title "Windows client ${TAG#client-}" --notes-file release/body.md \
@@ -176,7 +208,7 @@ jobs:
           # updater of before the split asks GitHub for the latest release).
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
       - name: Remove an unpublished draft
-        if: failure() && steps.decide.outputs.release == 'true'
+        if: failure() && steps.decide.outputs.existing == 'false' && steps.decide.outputs.release == 'true'
         env:
           TAG: ${{ steps.decide.outputs.tag }}
         run: |
