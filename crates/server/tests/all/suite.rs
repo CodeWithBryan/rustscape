@@ -10,9 +10,6 @@ pub mod action_locks;
 #[path = "../activities.rs"]
 pub mod activities;
 
-#[path = "../admission.rs"]
-pub mod admission;
-
 #[path = "../animator.rs"]
 pub mod animator;
 
@@ -129,9 +126,6 @@ pub mod crafting_wares;
 
 #[path = "../crafting_weaving.rs"]
 pub mod crafting_weaving;
-
-#[path = "../crowd.rs"]
-pub mod crowd;
 
 #[path = "../defence_animation.rs"]
 pub mod defence_animation;
@@ -279,9 +273,6 @@ pub mod live_npc_timers;
 
 #[path = "../live_spell_effects.rs"]
 pub mod live_spell_effects;
-
-#[path = "../login.rs"]
-pub mod login;
 
 #[path = "../map_chunk_render.rs"]
 pub mod map_chunk_render;
@@ -496,9 +487,6 @@ pub mod timers;
 #[path = "../trade.rs"]
 pub mod trade;
 
-#[path = "../transport.rs"]
-pub mod transport;
-
 #[path = "../update_masks.rs"]
 pub mod update_masks;
 
@@ -522,9 +510,6 @@ pub mod world_login;
 
 #[path = "../world_pulses.rs"]
 pub mod world_pulses;
-
-#[path = "../world_session.rs"]
-pub mod world_session;
 
 #[path = "../world_trace.rs"]
 pub mod world_trace;

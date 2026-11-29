@@ -51,7 +51,8 @@ Run the native differential tests and reproduce the reference output with
 Python 3.10+ and JDK 11:
 
 ```powershell
-cargo test -p rs09-server --test all -- suite::player:: suite::admission::
+cargo test -p rs09-server --test all suite::player::
+cargo test -p rs09-server --test admission
 cargo xtask player-oracle --check --java-home PATH_TO_JDK_11
 ```
 

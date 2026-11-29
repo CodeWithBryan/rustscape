@@ -29,3 +29,23 @@ sha2.workspace = true
 [[test]]
 name = "all"
 path = "tests/all/main.rs"
+
+# Its own binary: a reference peer over real sockets with timeouts, which a busy CPU makes expire.
+[[test]]
+name = "account_creation"
+path = "tests/account_creation.rs"
+
+# Its own binary: real sockets with timeouts, which a busy CPU makes expire.
+[[test]]
+name = "lifecycle_live"
+path = "tests/lifecycle_live.rs"
+
+# Its own binary: real sockets with timeouts, which a busy CPU makes expire.
+[[test]]
+name = "session"
+path = "tests/session.rs"
+
+# Its own binary: real sockets with timeouts, which a busy CPU makes expire.
+[[test]]
+name = "login_seam"
+path = "tests/login_seam.rs"

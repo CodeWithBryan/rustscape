@@ -1161,13 +1161,15 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   After adding or removing a suite file run `python tools/merge_tests.py`;
   CI fails until it is current. Suites now share one process under
   `cargo test`: no process-wide state (env vars, current directory, fixed
-  ports) without a lock. live_world stays its own binary (`--test
-  live_world`): its real-time world times out when it shares the CPU with
-  the other suites, so `cargo test` runs it alone after them and
-  .config/nextest.toml gives it the whole machine. Never loosen its waits.
-  `cargo test --workspace` stays the gate and is checked to pass with the
-  merged binaries; `cargo nextest run --workspace` (CI) runs the same tests
-  in parallel processes and is faster.
+  ports, folders named by process id alone) without a lock. Suites that
+  run in real time (live_world's world, the ones over real sockets with
+  timeouts: `SEPARATE` in the script) stay binaries of their own
+  (`--test live_world`, `--test transport`, ...): sharing the CPU with the
+  other suites makes their timeouts expire, so `cargo test` runs each alone
+  after the others, and .config/nextest.toml gives live_world the whole
+  machine. Never loosen their waits. `cargo test --workspace` stays the
+  gate and is checked to pass with the merged binaries; `cargo nextest run
+  --workspace` (CI) runs the same tests in parallel processes and is faster.
 - Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, and `cargo xtask oracle --check` before reporting a
   verified milestone. Record unavailable checks and remaining parity work.

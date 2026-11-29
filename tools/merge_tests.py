@@ -66,9 +66,21 @@ HEADER = """\
 # Suites that stay test binaries of their own, and why. `cargo test` runs
 # test binaries one after another, so a separate binary runs alone; inside
 # `all` it would share the CPU with every other suite's threads.
+SOCKETS = "real sockets with timeouts, which a busy CPU makes expire"
 SEPARATE = {
     "crates/server": {
         "live_world": "a real-time world (600 ms ticks) its clients wait on for up to 20 s",
+        "crowd": f"500 cache clients over {SOCKETS}",
+        "transport": SOCKETS,
+        "login": SOCKETS,
+        "world_session": SOCKETS,
+        "admission": SOCKETS,
+    },
+    "crates/client": {
+        "account_creation": f"a reference peer over {SOCKETS}",
+        "lifecycle_live": SOCKETS,
+        "session": SOCKETS,
+        "login_seam": SOCKETS,
     },
 }
 
@@ -201,8 +213,20 @@ def rewrite_docs(text: str) -> str:
         g = (lambda k: m.group(k)) if inline else (lambda k: m.group("l_" + k))
         names = re.findall(r"--test\s+([a-z_0-9]+)", g("tests"))
         known = set(suites(ROOT / PACKAGES[g("pkg")]))
-        if not all(n in known for n in names):
+        own = SEPARATE.get(PACKAGES[g("pkg")], {})
+        if not all(n in known or n in own for n in names):
             return m.group(0)
+        # Suites kept as binaries of their own get a command of their own: a
+        # suite:: filter would skip their tests.
+        apart = [n for n in names if n in own]
+        names = [n for n in names if n in known]
+        if not names:
+            return m.group(0)
+        extra = None
+        if apart:
+            extra = ["cargo", "test", *g("pre").split(), "-p", g("pkg")]
+            for n in apart:
+                extra += ["--test", n]
         examples = filter_word = None
         if not inline:
             examples, filter_word = m.group("l_examples"), m.group("l_filter")
@@ -220,11 +244,16 @@ def rewrite_docs(text: str) -> str:
             tokens += ["--", *after, *filters]
         if not inline:
             line = " ".join(tokens)
+            if extra:
+                line += "\n" + " ".join(extra)
             if examples:
                 # The examples' tests are not in `all`; a filter would skip them.
                 line += "\n" + " ".join(["cargo", "test", *g("pre").split(), "-p", g("pkg"), *examples.split()])
             return line
         tokens[0], tokens[-1] = "`" + tokens[0], tokens[-1] + "`"
+        if extra:
+            tokens[-1] += " and"
+            tokens += ["`" + extra[0], *extra[1:-1], extra[-1] + "`"]
         if "\n" not in m.group(0):
             return " ".join(tokens)
         start = text.rfind("\n", 0, m.start()) + 1

@@ -4,9 +4,6 @@
 // `cargo test -p rs09-client --test all suite::<suite>::`.
 // After adding or removing a suite file, run `python tools/merge_tests.py`.
 
-#[path = "../account_creation.rs"]
-pub mod account_creation;
-
 #[path = "../actor_animation.rs"]
 pub mod actor_animation;
 
@@ -91,9 +88,6 @@ pub mod legacy_buttons;
 #[path = "../lifecycle.rs"]
 pub mod lifecycle;
 
-#[path = "../lifecycle_live.rs"]
-pub mod lifecycle_live;
-
 #[path = "../lighting.rs"]
 pub mod lighting;
 
@@ -105,9 +99,6 @@ pub mod loc_placement;
 
 #[path = "../login_flow.rs"]
 pub mod login_flow;
-
-#[path = "../login_seam.rs"]
-pub mod login_seam;
 
 #[path = "../masked_animation.rs"]
 pub mod masked_animation;
@@ -180,9 +171,6 @@ pub mod scrollbars;
 
 #[path = "../server_events.rs"]
 pub mod server_events;
-
-#[path = "../session.rs"]
-pub mod session;
 
 #[path = "../sized_routes.rs"]
 pub mod sized_routes;
