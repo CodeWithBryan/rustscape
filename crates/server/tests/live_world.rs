@@ -10854,6 +10854,7 @@ fn live_world_bank_booth_refuses_a_pin_holder_outside_development_mode() {
         cache: cache.clone(),
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        event_probe: Vec::new(),
     })
     .expect("the live world boots with dev = false");
     let limits = rs09_cache::Limits::default();
