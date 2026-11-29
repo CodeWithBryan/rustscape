@@ -550,8 +550,8 @@ persists, and `::shutdown`/`::update` were refused.
   global_ui.rs) advances it once, as the original's `generate` does, and
   the unkeyed one (the deposit box; banks.rs) through
   `sets_interface::generate_items`.
-- `FamiliarManager.hasFamiliar` answers false for the global handlers as
-  for the interface context (named default: summoning is not installed).
+- `FamiliarManager.hasFamiliar` answers the global handlers from the
+  player's familiar manager (super::familiars), as the interface context does.
 - The global handlers' scenery OptionHandlers (LadderManagingPlugin,
   look-at, search) run right after the walking call that reached them
   returns (they need the whole world); a handler answering false sends
