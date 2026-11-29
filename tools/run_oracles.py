@@ -38,8 +38,8 @@ Every entry declares either `inputs`, the files its result depends on, or
 whose xtask command calls the workspace crates). A pure check compares the
 original's JVM output with a committed fixture; its result is fixed by its
 inputs. Its hash covers its manifest table, the files its `inputs` globs
-match, its xtask driver (the command's dispatch arm and `run` in
-xtask/src/main.rs, its module, login_oracle.rs), the GLOBAL files below (the
+match, its xtask driver (all of xtask/src/main.rs, its module,
+login_oracle.rs), the GLOBAL files below (the
 manifest, this runner, the workflow, the pinned reference, the shared
 compiler harness) and the environment (OS, Python, both JDKs, rustfmt).
 
@@ -48,7 +48,8 @@ skips a group of entries (those sharing runs/ folders, as for --shard) when
 every member is pure and has its marker; `--no-skip` runs everything and
 still records. The log lists every entry as run, skipped or always.
 Whenever a pure entry does run, the Python it starts is traced
-(tools/oracle_trace) and a read of a tracked file its inputs do not cover
+(tools/oracle_trace, with an empty bytecode cache so every imported module
+is read from source) and a read of a tracked file its inputs do not cover
 fails it, so a missing input shows up on the next full run, not as a wrong
 skip. `--check-inputs` checks the declarations without running anything:
 each entry has `inputs` or `always`, each glob matches a tracked file, and
@@ -62,6 +63,7 @@ import os
 import pathlib
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -120,7 +122,10 @@ def driver(entry, main_rs):
     command = re.escape(entry["xtask"][0])
     arm = re.search(r'Some\("' + command + r'"\)\s*=>\s*\{?\s*([a-z_]+)(::[a-z_]+)?\(([^)]*)\)', main_rs)
     run = re.search(r"\n(?:pub(?:\(crate\))? )?fn run\(.*?\n}\n", main_rs, re.S)
-    files, generators = {"xtask/src/login_oracle.rs"}, set()
+    # All of main.rs: its argument handling and helpers run before the arm.
+    # A change there reruns every check, as a new oracle command's manifest
+    # entry does anyway.
+    files, generators = {"xtask/src/main.rs", "xtask/src/login_oracle.rs"}, set()
     if arm and arm.group(2):
         module = f"xtask/src/{arm.group(1)}.rs"
         files.add(module)
@@ -429,12 +434,20 @@ def main():
         output, ok = [], True
         trace = None
         environ = dict(os.environ)
+        pycache = None
         if entry["covered"] is not None:
             handle, trace = tempfile.mkstemp(prefix="oracle-trace-", suffix=".log")
             os.close(handle)
             trace = pathlib.Path(trace)
             environ["RS09_ORACLE_TRACE"] = str(trace)
             environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(TRACE), environ.get("PYTHONPATH")]))
+            # A module imported from a valid __pycache__/*.pyc is never opened
+            # as source, so the trace would miss it (another entry may have
+            # compiled oracle/login/generate.py before). An empty cache prefix
+            # makes Python ignore every existing .pyc, and nothing is written.
+            pycache = tempfile.mkdtemp(prefix="oracle-pycache-")
+            environ["PYTHONPYCACHEPREFIX"] = pycache
+            environ["PYTHONDONTWRITEBYTECODE"] = "1"
         for command in commands:
             process = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=environ)
             output.append(f"$ {' '.join(map(str, command[1:] if command[0] == xtask else command))}\n")
@@ -442,6 +455,8 @@ def main():
             if process.returncode:
                 ok = False
                 break
+        if pycache:
+            shutil.rmtree(pycache, ignore_errors=True)
         if trace:
             missing = undeclared(entry, trace)
             trace.unlink(missing_ok=True)

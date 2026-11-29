@@ -15,11 +15,14 @@ _LOG = os.environ.get("RS09_ORACLE_TRACE")
 
 
 def _install(log):
-    busy = False
+    import threading
+
+    # Per thread: generators read files from several threads (the login
+    # compiler helper does), and one thread's write must not hide another's.
+    state = threading.local()
 
     def write(kind, value):
-        nonlocal busy
-        busy = True
+        state.busy = True
         try:
             fd = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
             try:
@@ -29,7 +32,7 @@ def _install(log):
         except OSError:
             pass
         finally:
-            busy = False
+            state.busy = False
 
     def path_of(value):
         if isinstance(value, int):
@@ -40,7 +43,7 @@ def _install(log):
             return None
 
     def hook(event, args):
-        if busy:
+        if getattr(state, "busy", False):
             return
         if event == "open" and args:
             path = path_of(args[0])

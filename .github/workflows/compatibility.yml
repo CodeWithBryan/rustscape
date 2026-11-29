@@ -47,10 +47,13 @@ env:
 jobs:
   lint:
     name: Rust formatting and lints (${{ matrix.os == 'ubuntu-latest' && 'Linux' || 'Windows' }})
+    # On Windows too for a pull request: clippy --all-targets compiles every
+    # cfg(windows) item and links nothing, so a Windows-only break shows up
+    # before main at a fraction of the test job's cost.
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -297,3 +300,31 @@ jobs:
       - name: Compare complete pinned item configuration over native cache definitions
         if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo run --release -p xtask -- item-config-audit
+
+  # The shipped binaries link with rust-lld on Windows (.cargo/config.toml).
+  # Build them as released on main and manual runs, and start the server.
+  release:
+    name: Windows release build
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup default 1.97.0
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+      - name: Build rs09-server and rs09-client for release
+        run: cargo build --locked --release -p rs09-server -p rs09-client
+      # Cache-only mode over the portable cache fixture: it binds, prints its
+      # listening line and is stopped after a few seconds.
+      - name: Start the release server
+        shell: pwsh
+        run: |
+          $server = Start-Process -PassThru -NoNewWindow -RedirectStandardOutput server.log -FilePath target/release/rs09-server.exe -ArgumentList '--cache','fixtures/cache','--tcp','127.0.0.1:0'
+          Start-Sleep -Seconds 5
+          if ($server.HasExited) { Get-Content server.log; throw "rs09-server exited with $($server.ExitCode)" }
+          Stop-Process -Id $server.Id
+          Get-Content server.log
+          if (-not (Select-String -Path server.log -Pattern 'listening on TCP' -Quiet)) { throw 'rs09-server did not report listening' }
