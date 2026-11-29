@@ -38,7 +38,10 @@ async fn five_hundred_tcp_and_websocket_cache_clients_share_frames_and_shutdown_
         )
         .await
         .unwrap();
+    // `connected`: every client has finished its handshake. `go`: the count of
+    // active connections has been read, so no client can have closed yet.
     let barrier = Arc::new(Barrier::new(501));
+    let go = Arc::new(Barrier::new(501));
     let mut tasks = JoinSet::new();
     for i in 0..500 {
         let websocket = i % 2 != 0;
@@ -48,12 +51,14 @@ async fn five_hundred_tcp_and_websocket_cache_clients_share_frames_and_shutdown_
             server.tcp
         };
         let barrier = Arc::clone(&barrier);
+        let go = Arc::clone(&go);
         let expected = Arc::clone(&expected);
         tasks.spawn(async move {
             timeout(Duration::from_secs(15), async {
                 let key = [0, 1, 128, 255][i % 4];
                 let mut peer = CachePeer::connect(address, websocket, key, 1_000_000).await?;
                 barrier.wait().await;
+                go.wait().await;
                 for round in 0..4 {
                     let received = peer
                         .fetch(Request {
@@ -74,6 +79,7 @@ async fn five_hundred_tcp_and_websocket_cache_clients_share_frames_and_shutdown_
         .await
         .unwrap();
     assert_eq!(service.metrics.active.load(Ordering::Relaxed), 500);
+    go.wait().await;
     while let Some(result) = tasks.join_next().await {
         result.unwrap().unwrap();
     }

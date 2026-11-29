@@ -11,6 +11,10 @@
 #   name      the label printed in the CI log
 #   xtask     the arguments of `cargo xtask`
 #   tools     scripts run as `python <tool> --check` after the xtask command
+#   windows   true if the check only holds on Windows (it records the
+#             original running there, or its harness is Windows-only). For a
+#             pull request CI runs these in a Windows job and the rest on
+#             Linux (`--subset windows` / `--subset portable`).
 #
 # Checks that need the complete pinned cache stay as manual-only steps in
 # .github/workflows/compatibility.yml.
@@ -18,381 +22,1251 @@
 [[check]]
 name = "Reproduce original JVM outputs and source hashes"
 xtask = ["oracle", "--check"]
+always = "xtask oracle runs the rs09-protocol codecs against the RT4 fixtures"
 
 [[check]]
 name = "Reproduce original cache reader and extraction fixtures"
 xtask = ["cache-oracle", "--check"]
+always = "cache_oracle.rs runs the rs09-cache reader"
 
 [[check]]
 name = "Reproduce original network and lobby fixtures"
 xtask = ["network-oracle", "--check"]
+always = "network_oracle.rs runs the rs09-server transport"
 
 [[check]]
 name = "Reproduce original RT4 game connection liveness boundaries"
 xtask = ["headless-lifecycle-oracle", "--check"]
+inputs = [
+  "oracle/headless-lifecycle/**",
+  "oracle/visual/**",
+  "fixtures/headless-lifecycle/**",
+  "fixtures/visual/**",
+  "crates/client/tests/support/packs.rs",
+]
 
 [[check]]
 name = "Reproduce original Java and Kotlin login cases"
 xtask = ["login-oracle", "--check"]
 # Downloads the pinned Kotlin compiler every later Kotlin oracle uses.
 exclusive = true
+always = "login_oracle.rs runs the Rust login codecs (rs09-server, rs09-net, rs09-protocol)"
 
 [[check]]
 name = "Reproduce original item instances, containers, events and callbacks"
 xtask = ["inventory-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/inventory/**",
+  "fixtures/auth/**",
+  "fixtures/inventory/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original inventory listener, container packet bytes and pouch keys"
 xtask = ["inventory-listener-oracle", "--check"]
 tools = ["tools/port_summoning_pouch_ids.py"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/scenery/**",
+  "tools/port_summoning_pouch_ids.py",
+  "crates/server/src/inventory/pouch_ids.rs",
+]
 
 [[check]]
 name = "Reproduce original interaction dispatch and captured arrival bodies"
 xtask = ["legacy-interaction-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/legacy-interaction/**",
+  "fixtures/auth/**",
+  "fixtures/legacy-interaction/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original interface metadata and gameframe orchestration"
 xtask = ["interfaces-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/interfaces/**",
+  "fixtures/auth/**",
+  "fixtures/interfaces/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce complete server animation records, definitions and controller"
 xtask = ["animator-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/animator/**",
+  "oracle/auth/**",
+  "fixtures/animator/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Verify original and Rust login codecs over real sockets"
 xtask = ["login-interop"]
+always = "interop: Rust login codecs against the original over sockets"
 
 [[check]]
 name = "Reproduce original account and password rules"
 xtask = ["auth-oracle", "--check"]
+always = "auth_oracle.rs runs rs09-server account code"
 
 [[check]]
 name = "Reproduce complete original configuration parser and settings"
 xtask = ["config-oracle", "--check"]
+# The fixture records ServerConfigParser.parsePath on Windows: it joins paths
+# with java.io.File.separator, so the original writes `data\cache\` there and
+# `data/cache/` elsewhere (docs/configuration.md).
+windows = true
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/config/**",
+  "fixtures/auth/**",
+  "fixtures/config/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original player metadata and communication data behavior"
 xtask = ["player-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/player/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/player/**",
+]
 
 [[check]]
 name = "Reproduce original character saved records and numeric strings"
 xtask = ["saved-data-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/saved-data/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/saved-data/**",
+]
 
 [[check]]
 name = "Reproduce original attribute store, JSON save/load and legacy XML files"
 xtask = ["attributes-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/attributes/**",
+  "oracle/auth/**",
+  "fixtures/attributes/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce complete original Ironman mode, manager and callback behavior"
 xtask = ["ironman-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/ironman/**",
+  "fixtures/auth/**",
+  "fixtures/ironman/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce complete original bank container, listener and item ownership"
 xtask = ["bank-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/bank/**",
+  "oracle/doors/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/bank/**",
+  "fixtures/doors/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original bank interface, callback registries and interface packet bodies"
 xtask = ["bank-interface-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/bank/**",
+  "oracle/bank-interface/**",
+  "oracle/doors/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/bank/**",
+  "fixtures/bank-interface/**",
+  "fixtures/doors/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original input parser, prompt cleanup and bank transfer callback"
 xtask = ["input-prompt-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/input-prompt/**",
+  "fixtures/auth/**",
+  "fixtures/input-prompt/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Original plain dialogue and Continue behavior"
 xtask = ["plain-dialogue-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/plain-dialogue/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/plain-dialogue/**",
+]
 
 [[check]]
 name = "Original modern interaction listeners and scheduling"
 xtask = ["interaction-listeners-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/input-prompt/**",
+  "oracle/interaction-listeners/**",
+  "fixtures/auth/**",
+  "fixtures/input-prompt/**",
+  "fixtures/interaction-listeners/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original player variables, definitions, loader and packets"
 xtask = ["variables-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/variables/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/variables/**",
+]
 
 [[check]]
 name = "Reproduce original bank PIN manager, status and interface handler"
 xtask = ["bank-pin-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/bank/**",
+  "oracle/bank-pin/**",
+  "oracle/doors/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/bank/**",
+  "fixtures/bank-pin/**",
+  "fixtures/doors/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original skill rules, callbacks and profile sections"
 xtask = ["skills-oracle", "--check"]
+always = "skills_oracle.rs runs rs09-server skills"
 
 [[check]]
 name = "Reproduce original item definitions, templates and JDK case comparison"
 xtask = ["item-oracle", "--check"]
 tools = ["tools/port_jdk_case.py"]
+always = "item_oracle.rs runs the rs09-server item definitions over rs09-cache"
 
 [[check]]
 name = "Reproduce shared container receivers and exposed listener references"
 xtask = ["container-ownership-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/container-ownership/**",
+  "oracle/inventory/**",
+  "fixtures/auth/**",
+  "fixtures/container-ownership/**",
+  "fixtures/inventory/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce distinct native listener objects, aliases and callback rebinding"
 xtask = ["container-listeners-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/container-listeners/**",
+  "oracle/container-ownership/**",
+  "oracle/inventory/**",
+  "fixtures/auth/**",
+  "fixtures/container-listeners/**",
+  "fixtures/container-ownership/**",
+  "fixtures/inventory/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce canonical distinct-player listener fields and wire recipients"
 xtask = ["owned-player-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/owned-player/**",
+  "oracle/player-inventory/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/owned-player/**",
+  "fixtures/player-inventory/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original equipment container, listener and bonus methods"
 xtask = ["equipment-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/equipment/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/equipment/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce full player appearance, shared defaults and retained receivers"
 xtask = ["player-appearance-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/animator/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/player-appearance/**",
+  "oracle/scenery/**",
+  "fixtures/animator/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/player-appearance/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce late appearance receivers, shared output and failed byte prefixes"
 xtask = ["appearance-writer-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/animator/**",
+  "oracle/appearance/**",
+  "oracle/appearance-writer/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/player-appearance/**",
+  "oracle/scenery/**",
+  "fixtures/animator/**",
+  "fixtures/appearance/**",
+  "fixtures/appearance-writer/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/player-appearance/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce joined player inventory, weight and packet effects"
 xtask = ["player-inventory-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/player-inventory/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/player-inventory/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce complete original item configuration loader and typed values"
 xtask = ["item-config-oracle", "--check"]
 tools = ["tools/port_item_config.py"]
+always = "item_config_oracle.rs runs the rs09-server item configuration"
 
 [[check]]
 name = "Reproduce original timer manager, persistence and core player profiles"
 xtask = ["core-profile-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/core-profile/**",
+  "oracle/inventory/**",
+  "oracle/timers/**",
+  "fixtures/auth/**",
+  "fixtures/core-profile/**",
+  "fixtures/inventory/**",
+  "fixtures/login/**",
+  "fixtures/timers/**",
+]
 
 [[check]]
 name = "Reproduce original timer registry, factories and automatic installation"
 xtask = ["timer-registry-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/timer-registry/**",
+  "oracle/timers/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/timer-registry/**",
+  "fixtures/timers/**",
+]
 
 [[check]]
 name = "Reproduce original pulses, entity manager and world queue"
 xtask = ["pulses-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/pulses/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/pulses/**",
+]
 
 [[check]]
 name = "Reproduce original script processor, movement phases and script APIs"
 xtask = ["scripts-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/scripts/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/scripts/**",
+]
 
 [[check]]
 name = "Reproduce revision-530 actions, state fields and outgoing game packets"
 xtask = ["game-packets-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/game-packets/**",
+  "fixtures/auth/**",
+  "fixtures/game-packets/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original ground item lists, packet updates and pile selection"
 xtask = ["ground-items-oracle", "--check"]
+inputs = [
+  "oracle/ground-items/**",
+  "oracle/visual/**",
+  "fixtures/ground-items/**",
+  "fixtures/visual/**",
+  "crates/client/tests/support/packs.rs",
+]
 
 [[check]]
 name = "Reproduce original door rules, configuration and autowalk pulse bodies"
 xtask = ["doors-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original scenery replacement, restoration and object updates"
 xtask = ["scenery-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original server chunk collision flags and mutation order"
 xtask = ["clipping-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/clipping/**",
+  "fixtures/auth/**",
+  "fixtures/clipping/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original chunk scenery storage, copies and rebasing"
 xtask = ["chunk-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/chunk/**",
+  "oracle/doors/**",
+  "fixtures/auth/**",
+  "fixtures/chunk/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original landscape decoding, storage and collision application"
 xtask = ["landscape-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/landscape/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/landscape/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original terrain parsing and floor clipping over native chunks"
 xtask = ["mapscape-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/mapscape/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/mapscape/**",
+]
 
 [[check]]
 name = "Reproduce original scenery constructors, morph families and geometry"
 xtask = ["scenery-node-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/scenery-node/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+  "fixtures/scenery-node/**",
+]
 
 [[check]]
 name = "Reproduce original Region.load ordering and failure prefixes"
 xtask = ["region-load-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/region-load/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/region-load/**",
+]
 
 [[check]]
 name = "Reproduce joined region, door, collision, packets and restoration"
 xtask = ["scene-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/scene/**",
+  "oracle/scenery/**",
+  "oracle/scenery-definitions/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+  "fixtures/scene/**",
+  "fixtures/scenery/**",
+  "fixtures/scenery-definitions/**",
+]
 
 [[check]]
 name = "Reproduce original player renderer and normal scene rebuild"
 xtask = ["player-render-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/player-render/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+  "fixtures/player-render/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original appearance fields and naked-body preparation"
 xtask = ["appearance-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/appearance/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/scenery/**",
+  "fixtures/appearance/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original walking queue, energy, teleports and zone vetoes"
 xtask = ["walking-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/walking/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/walking/**",
+]
 
 [[check]]
 name = "Reproduce original pathfinding, heap ties and interaction reach"
 xtask = ["pathfinding-oracle", "--check"]
 tools = ["tools/port_reach.py"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/pathfinding/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/pathfinding/**",
+  "tools/port_reach.py",
+  "crates/server/src/world/pathfinding/reach_generated.rs",
+]
 
 [[check]]
 name = "Reproduce original movement pulses and destination geometry"
 xtask = ["movement-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/movement/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/movement/**",
+]
 
 [[check]]
 name = "Reproduce original node destination and collision supplier dispatch"
 xtask = ["path-dispatch-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/path-dispatch/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/path-dispatch/**",
+]
 
 [[check]]
 name = "Reproduce joined movement pulses, smart routes and walking queues"
 xtask = ["navigation-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/navigation/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/navigation/**",
+]
 
 [[check]]
 name = "Reproduce original walk requests and arrival pulses"
 xtask = ["walk-request-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/walk-request/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/walk-request/**",
+]
 
 [[check]]
 name = "Reproduce original scenery click dispatch and retained interactions"
 xtask = ["scenery-action-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/scenery-action/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/scenery-action/**",
+]
 
 [[check]]
 name = "Reproduce original option tables, defaults and retained aliases"
 xtask = ["interaction-options-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/interaction-options/**",
+  "oracle/legacy-interaction/**",
+  "fixtures/auth/**",
+  "fixtures/interaction-options/**",
+  "fixtures/legacy-interaction/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce ground click lookup and ordered interaction dispatch"
 xtask = ["ground-action-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/chunk-sync/**",
+  "oracle/ground-action/**",
+  "oracle/ground-manager/**",
+  "oracle/ground-spawn/**",
+  "fixtures/auth/**",
+  "fixtures/chunk-sync/**",
+  "fixtures/ground-action/**",
+  "fixtures/ground-manager/**",
+  "fixtures/ground-spawn/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce canonical ground targets joined to original walking"
 xtask = ["ground-target-oracle", "--check"]
+inputs = [
+  "oracle/ground-target/**",
+  "fixtures/ground-target/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/navigation/**",
+  "fixtures/player-walk/**",
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/navigation/**",
+  "oracle/player-walk/**",
+]
 
 [[check]]
 name = "Reproduce native item option registration and definition precedence"
 xtask = ["item-option-registry-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/item-option-registry/**",
+  "fixtures/auth/**",
+  "fixtures/item-option-registry/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce landscape, clipping, water and teleport predicates"
 xtask = ["region-queries-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/region-queries/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/region-queries/**",
+]
 
 [[check]]
 name = "Reproduce ground defaults joined to native item option lookup"
 xtask = ["ground-options-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/ground-options/**",
+  "oracle/legacy-interaction/**",
+  "fixtures/auth/**",
+  "fixtures/ground-options/**",
+  "fixtures/legacy-interaction/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce scenery defaults joined to native scenery option lookup"
 xtask = ["scenery-options-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/legacy-interaction/**",
+  "oracle/scenery-options/**",
+  "fixtures/auth/**",
+  "fixtures/legacy-interaction/**",
+  "fixtures/login/**",
+  "fixtures/scenery-options/**",
+]
 
 [[check]]
 name = "Reproduce original major and entity tick phase order"
 xtask = ["tick-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/tick/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/tick/**",
+]
 
 [[check]]
 name = "Reproduce joined player walk requests, scheduling and movement"
 xtask = ["player-walk-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/navigation/**",
+  "oracle/player-walk/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/navigation/**",
+  "fixtures/player-walk/**",
+]
 
 [[check]]
 name = "Reproduce joined legacy arrivals and canonical plain/movement scheduling"
 xtask = ["interaction-runtime-oracle", "--check"]
+inputs = [
+  "oracle/interaction-runtime/**",
+  "fixtures/interaction-runtime/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/navigation/**",
+  "fixtures/player-walk/**",
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/navigation/**",
+  "oracle/player-walk/**",
+]
 
 [[check]]
 name = "Reproduce shared entity/scenery pulse ordering and restoration"
 xtask = ["world-pulses-oracle", "--check"]
+inputs = [
+  "oracle/interaction-runtime/**",
+  "oracle/world-pulses/**",
+  "fixtures/interaction-runtime/**",
+  "fixtures/world-pulses/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/navigation/**",
+  "fixtures/player-walk/**",
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/navigation/**",
+  "oracle/player-walk/**",
+]
 
 [[check]]
 name = "Reproduce original map viewport traversal and retained chunk identities"
 xtask = ["map-chunk-render-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/map-chunk-render/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/map-chunk-render/**",
+]
 
 [[check]]
 name = "Reproduce original chunk rebuilds, item visibility and dirty reset"
 xtask = ["chunk-sync-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/chunk-sync/**",
+  "fixtures/auth/**",
+  "fixtures/chunk-sync/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original viewport chunk clearing and packet boundaries"
 xtask = ["clear-chunk-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/chunk-sync/**",
+  "oracle/clear-chunk/**",
+  "oracle/ground-manager/**",
+  "fixtures/auth/**",
+  "fixtures/chunk-sync/**",
+  "fixtures/clear-chunk/**",
+  "fixtures/ground-manager/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original ground-item management and owner packet delivery"
 xtask = ["ground-manager-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/chunk-sync/**",
+  "oracle/ground-manager/**",
+  "fixtures/auth/**",
+  "fixtures/chunk-sync/**",
+  "fixtures/ground-manager/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original ground-spawn subtype and respawn scheduler"
 xtask = ["ground-spawn-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/chunk-sync/**",
+  "oracle/ground-manager/**",
+  "oracle/ground-spawn/**",
+  "fixtures/auth/**",
+  "fixtures/chunk-sync/**",
+  "fixtures/ground-manager/**",
+  "fixtures/ground-spawn/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce complete ground-spawn loader and pinned world spawn data"
 xtask = ["ground-spawn-loader-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/chunk-sync/**",
+  "oracle/ground-manager/**",
+  "oracle/ground-spawn/**",
+  "oracle/ground-spawn-loader/**",
+  "fixtures/auth/**",
+  "fixtures/chunk-sync/**",
+  "fixtures/ground-manager/**",
+  "fixtures/ground-spawn/**",
+  "fixtures/ground-spawn-loader/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original pickup restrictions and ordered item transfer"
 xtask = ["pickup-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/chunk-sync/**",
+  "oracle/ground-manager/**",
+  "oracle/ground-spawn/**",
+  "oracle/pickup/**",
+  "fixtures/auth/**",
+  "fixtures/chunk-sync/**",
+  "fixtures/ground-manager/**",
+  "fixtures/ground-spawn/**",
+  "fixtures/login/**",
+  "fixtures/pickup/**",
+]
 
 [[check]]
 name = "Reproduce packet queues, entity lifecycle and joined update sequence"
 xtask = ["world-update-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/world-update/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/world-update/**",
+]
 
 [[check]]
 name = "Reproduce original NPC renderer"
 xtask = ["npc-render-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/npc-render/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+  "fixtures/npc-render/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original NPC definitions and configuration"
 xtask = ["npc-definition-oracle", "--check"]
 tools = ["tools/port_npc_schema.py"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/npc-definitions/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/npc-definitions/**",
+  "tools/port_npc_schema.py",
+  "crates/server/src/definitions/npc/data.rs",
+]
 
 [[check]]
 name = "Reproduce original NPC tick and wandering"
 xtask = ["npc-tick-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/npc-tick/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/npc-tick/**",
+]
 
 [[check]]
 name = "Reproduce original NPC factory and initialization"
 xtask = ["npc-init-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/npc-init/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/npc-init/**",
+]
 
 [[check]]
 name = "Reproduce entity chunk membership and ordered local queries"
 xtask = ["entity-regions-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/entity-regions/**",
+  "fixtures/auth/**",
+  "fixtures/entity-regions/**",
+  "fixtures/login/**",
+]
 
 [[check]]
 name = "Reproduce original player settings and captured service ordering"
 xtask = ["settings-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/settings/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/settings/**",
+]
 
 [[check]]
 name = "Reproduce original update-mask lifecycle and live encoder traversal"
 xtask = ["update-masks-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/update-masks/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/update-masks/**",
+]
 
 [[check]]
 name = "Reproduce joined entity facing and prepared player mask bytes"
 xtask = ["prepared-masks-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/doors/**",
+  "oracle/prepared-masks/**",
+  "oracle/scenery/**",
+  "oracle/update-masks/**",
+  "fixtures/auth/**",
+  "fixtures/doors/**",
+  "fixtures/login/**",
+  "fixtures/prepared-masks/**",
+  "fixtures/scenery/**",
+  "fixtures/update-masks/**",
+]
 
 [[check]]
 name = "Reproduce original full NPC spawn data and loader"
 xtask = ["npc-spawns-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/npc-spawns/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/npc-spawns/**",
+]
 
 [[check]]
 name = "Reproduce original NPC drop tables, shared tables and seeded rolls"
 xtask = ["drop-tables-oracle", "--check"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/bank/**",
+  "oracle/doors/**",
+  "oracle/drop-tables/**",
+  "oracle/inventory/**",
+  "oracle/inventory-listener/**",
+  "oracle/scenery/**",
+  "fixtures/auth/**",
+  "fixtures/bank/**",
+  "fixtures/doors/**",
+  "fixtures/drop-tables/**",
+  "fixtures/inventory/**",
+  "fixtures/inventory-listener/**",
+  "fixtures/login/**",
+  "fixtures/scenery/**",
+]
 
 [[check]]
 name = "Reproduce original DUMB pathfinder"
 xtask = ["dumb-path-oracle", "--check"]
 tools = ["tools/port_dumb.py"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/dumb-path/**",
+  "oracle/pathfinding/**",
+  "fixtures/auth/**",
+  "fixtures/dumb-path/**",
+  "fixtures/login/**",
+  "fixtures/pathfinding/**",
+  "tools/port_dumb.py",
+  "crates/server/src/world/pathfinding/dumb_generated.rs",
+  "crates/server/src/world/pathfinding/reach_generated.rs",
+  "tools/port_reach.py",
+]
 
 [[check]]
 name = "Reproduce original server scenery definitions, aliases and child queries"
 xtask = ["scenery-definition-oracle", "--check"]
 tools = ["tools/port_scenery_schema.py"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/scenery-definitions/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/scenery-definitions/**",
+  "tools/port_scenery_schema.py",
+  "crates/server/src/definitions/scenery/data.rs",
+]
 
 [[check]]
 name = "Reproduce JDK ROOT casing and authored Unicode/word data"
 xtask = ["string-case-oracle", "--check"]
 tools = ["tools/port_jdk_lower.py"]
+inputs = [
+  "oracle/adapters/**",
+  "oracle/auth/**",
+  "oracle/string-case/**",
+  "fixtures/auth/**",
+  "fixtures/login/**",
+  "fixtures/string-case/**",
+  "tools/port_jdk_lower.py",
+  "crates/game-core/src/java_lower_data.rs",
+]
 
 [[check]]
 name = "Verify default-cost password hashes in both runtimes"
 xtask = ["auth-interop"]
+always = "interop: Rust password hashes against the original"
 
 [[check]]
 name = "Verify SQL provider against original on isolated MariaDB, plaintext and TLS"
 xtask = ["sql-oracle", "--check"]
+# The pinned MariaDB is the portable Windows build (oracle/sql/database.py).
+windows = true
+always = "sql_oracle.rs runs the rs09-server SQL provider against MariaDB"
 
 [[check]]
 name = "Reproduce original DonieDialogue, DonieDialogueFile, DonieDialogueShoelaceFile content (donie-dialogue)"
 xtask = ["donie-dialogue-oracle", "--check"]
+always = "runs through xtask\'s <topic>-oracle fallback arm, whose generator the input check cannot resolve"
