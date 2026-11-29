@@ -135,6 +135,13 @@ impl Live {
                 self.crafting_armour_handle(handler, player, event)
                     .map_err(bind),
             ),
+            // LanternCrafting, LightSourceLighter and SnelmCraftPlugin.
+            super::crafting_lights::LANTERN_HANDLER
+            | super::crafting_lights::LIGHTER_HANDLER
+            | super::crafting_lights::SNELM_HANDLER => Some(
+                self.crafting_lights_handle(handler, player, event)
+                    .map_err(bind),
+            ),
             // SpikyVambraces.handle.
             super::crafting_wares::VAMBRACES_HANDLER => {
                 Some(self.crafting_ware_handle(player, event).map_err(bind))
@@ -210,6 +217,10 @@ impl Live {
             }
             // The studded and snakeskin pulses: SkillPulse.stop().
             if let Some(result) = self.crafting_armour_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // SnelmCraftPulse: SkillPulse.stop().
+            if let Some(result) = self.crafting_lights_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // The pottery pulses: SkillPulse.stop().

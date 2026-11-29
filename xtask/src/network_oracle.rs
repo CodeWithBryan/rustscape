@@ -142,6 +142,7 @@ pub fn interop(root: &Path) -> Result<()> {
         service.start("127.0.0.1:0".parse().unwrap(), None).await
     })?;
     let java = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .arg("-cp")
         .arg(build.join("classes"))
         .args(["NetworkProbe", "127.0.0.1"])
@@ -354,6 +355,7 @@ pub fn generate(root: &Path, check: bool) -> Result<()> {
         .arg(build.join("classes"))
         .args(&sources))?;
     let output = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .arg("-cp")
         .arg(build.join("classes"))
         .arg("NetworkOracle"))?;

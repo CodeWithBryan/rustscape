@@ -6259,6 +6259,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     pottery_part(address, &players).await;
     weaving_part(address, &players).await;
     armour_part(address, &players).await;
+    lights_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -8064,6 +8065,100 @@ async fn armour_part(address: std::net::SocketAddr, players: &std::path::Path) {
     );
     eprintln!("studman studded chaps and a body and made a snakeskin bandana");
     studs.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The light sources and snelms part of the gather scenario.
+async fn lights_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let slot_of = |c: &Client, id: i32| -> Option<i32> {
+        c.containers.get(&93).and_then(|slots| {
+            slots
+                .iter()
+                .find(|(_, (item, _))| *item == id)
+                .map(|(slot, _)| *slot)
+        })
+    };
+    // A tinderbox, an empty candle lantern, a candle, a chisel, a blamish
+    // myre shell and bones, at Crafting 20 and Firemaking 4.
+    let start = [3222, 3218, 0];
+    let inventory = [
+        (0, 590, 1),
+        (1, 4527, 1),
+        (2, 36, 1),
+        (3, 1755, 1),
+        (4, 3345, 1),
+        (5, 526, 1),
+    ];
+    write_save_with(players, "traceone", "lightman", start, &inventory, |save| {
+        for (skill, level) in [(11, "4"), (12, "20")] {
+            save["skills"][skill]["static"] = Value::String(level.into());
+            save["skills"][skill]["dynamic"] = Value::String(level.into());
+            save["skills"][skill]["experience"] = Value::String("0.0".into());
+        }
+    });
+    let (code, light) = Client::login(address, "lightman").await;
+    assert_eq!(code, 2, "lightman's login");
+    let mut light = light.unwrap();
+    light
+        .until(Duration::from_secs(10), "lightman's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let from = light.messages.len();
+
+    // The candle on the empty lantern: the packet handler makes the lantern
+    // (the higher id) the used item, so LanternCrafting fills it.
+    light.send(use_item_on_item(36, 2, 4527, 1)).await;
+    light
+        .until_pinging(Duration::from_secs(20), "the filled lantern", |c| {
+            slot_of(c, 4529).is_some()
+                && slot_of(c, 36).is_none()
+                && said(c, from, "You place the unlit candle inside the lantern.")
+        })
+        .await;
+    // The tinderbox on it: LightSourceLighter lights it.
+    let lantern = slot_of(&light, 4529).unwrap();
+    light.send(use_item_on_item(590, 0, 4529, lantern)).await;
+    light
+        .until_pinging(Duration::from_secs(20), "the lit lantern", |c| {
+            slot_of(c, 4531).is_some() && slot_of(c, 4529).is_none()
+        })
+        .await;
+    // Its second option, Extinguish: LightSourceExtinguisher puts it out.
+    let lantern = slot_of(&light, 4531).unwrap();
+    light.send(item_option2(4531, lantern)).await;
+    light
+        .until_pinging(Duration::from_secs(20), "the extinguished lantern", |c| {
+            slot_of(c, 4529).is_some() && slot_of(c, 4531).is_none()
+        })
+        .await;
+
+    // The chisel on the shell, and at once the shell switched with the
+    // bones: SnelmCraftPulse runs a tick later and replaces the shell's slot
+    // as it is then (`node.slot`), not the slot it was used from.
+    light.send(use_item_on_item(1755, 3, 3345, 4)).await;
+    light.send(slot_switch(4, 5)).await;
+    light
+        .until_pinging(Duration::from_secs(20), "the myre snelm", |c| {
+            slot_of(c, 3327) == Some(5) && said(c, from, "You craft the shell into a helmet.")
+        })
+        .await;
+    light.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        (
+            slot_of(&light, 590),
+            slot_of(&light, 1755),
+            slot_of(&light, 3345),
+            slot_of(&light, 526),
+            light.skills.get(&12).map(|s| s.1)
+        ),
+        (Some(0), Some(3), None, Some(4), Some(32)),
+        "the tools and the bones kept, the moved shell made into a snelm for 32.5 experience"
+    );
+    eprintln!("lightman filled, lit and put out a candle lantern and made a myre snelm");
+    light.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

@@ -336,6 +336,7 @@ fn oracle() -> Result<()> {
         .args(&sources)
         .args(&generated))?;
     run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(&root)
         .arg("-cp")
         .arg(&classes)
@@ -520,6 +521,7 @@ fn underwater() -> Result<()> {
         .args(&sources)
         .args(&generated))?;
     run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(&root)
         .arg("-cp")
         .arg(&classes)

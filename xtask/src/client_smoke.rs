@@ -4,7 +4,8 @@
 //! NPCs, can point at a goblin, opens a menu with Attack for it and sends
 //! the attack (docs/client-smoke.md).
 //!
-//! It opens a window: run it only when that is wanted. The client is always
+//! It opens a window, so it refuses unless `RS09_ALLOW_VISUAL=1` is set
+//! (crate::visual). The client is always
 //! started with `--mute`; on Windows its window starts minimized and is not
 //! activated (`--show` shows it, still without taking focus). The client and
 //! the world it started are stopped when it ends, on failure too. Port 43594
@@ -52,6 +53,7 @@ const CAPTURE_FILES: [&str; 5] = [
 ];
 
 pub fn run(root: &Path, args: &[String]) -> Result<()> {
+    crate::visual::require("cargo xtask client-smoke")?;
     let mut data = None;
     let mut cache = None;
     let mut build = true;

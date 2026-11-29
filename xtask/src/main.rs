@@ -41,6 +41,7 @@ mod test_world;
 mod title_oracle;
 mod ui_fidelity_oracle;
 mod underwater_material_oracle;
+mod visual;
 use std::{
     collections::BTreeMap,
     error::Error,
@@ -231,6 +232,7 @@ fn main() -> Result<()> {
             profile_oracle::generate(root, &args, "crafting-leather")?
         }
         Some("crafting-armour-oracle") => profile_oracle::generate(root, &args, "crafting-armour")?,
+        Some("crafting-lights-oracle") => profile_oracle::generate(root, &args, "crafting-lights")?,
         Some("crafting-pottery-oracle") => {
             profile_oracle::generate(root, &args, "crafting-pottery")?
         }
@@ -728,6 +730,7 @@ fn oracle(root: &Path, check: bool) -> Result<()> {
         .arg(build.join("classes"))
         .args(&sources))?;
     let output = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .current_dir(root)
         .arg("-cp")
         .arg(build.join("classes"))

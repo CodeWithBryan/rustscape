@@ -33,6 +33,10 @@ param(
     [string]$Build = ''
 )
 $ErrorActionPreference = 'Stop'
+# Visual runs are opt-in (AGENTS.md): the original client opens a window.
+if ($env:RS09_ALLOW_VISUAL -ne '1') {
+    throw "run-original.ps1 opens the original client's window, so it does not run by default: tests and agents are headless. Set RS09_ALLOW_VISUAL=1 to run it when a check needs real rendering (its preferences are silent; Stop-RcAll closes it afterwards)."
+}
 $base = Join-Path $Copy 'runs\refcompare'
 $orig = $Build
 if (-not $orig) { $orig = Join-Path $base 'orig' }

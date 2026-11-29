@@ -12,7 +12,8 @@ are docs/crafting-stations.md; jewellery casting is
 docs/crafting-jewellery.md; leather with a needle is
 docs/crafting-leather.md; pottery is docs/crafting-pottery.md; weaving is
 docs/crafting-weaving.md; studded and snakeskin armour are
-docs/crafting-armour.md. The rest of the crafting package (tanning and
+docs/crafting-armour.md; light sources and snelms are
+docs/crafting-lights.md. The rest of the crafting package (tanning and
 the rest) is not ported.
 
 | original | here |

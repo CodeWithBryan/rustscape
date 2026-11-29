@@ -36,6 +36,7 @@ pub fn generate(root: &Path, check: bool) -> Result<()> {
         .arg(build.join("classes"))
         .args(&sources))?;
     let output = run(Command::new("java")
+        .arg("-Djava.awt.headless=true")
         .arg("-cp")
         .arg(build.join("classes"))
         .args(["CacheOracle", "fixtures"])
@@ -268,6 +269,7 @@ pub fn audit(root: &Path, jvm: bool) -> Result<()> {
             .collect();
         fs::write(&key_path, text)?;
         let jvm = run(Command::new("java")
+            .arg("-Djava.awt.headless=true")
             .arg("-Xmx2g")
             .arg("-XX:MaxDirectMemorySize=512m")
             .arg("-cp")

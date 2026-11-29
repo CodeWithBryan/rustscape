@@ -1,6 +1,12 @@
 //! `cargo xtask display-oracle [--check]`: the unchanged RT4 `DisplayMode`
 //! class runs over recording adapters; its observations become
 //! `fixtures/display`.
+//!
+//! Not headless, unlike the other JVM oracles: `DisplayMode` needs real
+//! `java.awt.Frame`s, which headless mode refuses. The driver and adapters
+//! size those frames but must never show them (no `setVisible`, `show` or
+//! `pack`), so no window appears. They are hashed into the fixture's
+//! provenance, which is why this note is here and not in them.
 use crate::{Result, normalized, run};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

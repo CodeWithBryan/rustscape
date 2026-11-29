@@ -50,6 +50,7 @@ pub mod cooking;
 pub mod crafting_armour;
 pub mod crafting_jewellery;
 pub mod crafting_leather;
+pub mod crafting_lights;
 pub mod crafting_pottery;
 pub mod crafting_stations;
 pub mod crafting_tools;
@@ -1027,16 +1028,32 @@ impl item_option::Context for Ctx<'_> {
         node: &Node,
         _: &str,
     ) -> Result<bool> {
-        // SummonFamiliarPlugin ("summon", super::familiars) is the one item
-        // option handler installed.
+        // SummonFamiliarPlugin ("summon", super::familiars) and
+        // LightSourceExtinguisher ("extinguish", crafting_lights) are the
+        // item option handlers installed.
         let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
-        if !Live::is_summon_plugin(&h) {
+        let extinguish = Live::is_extinguish_plugin(&h);
+        if !Live::is_summon_plugin(&h) && !extinguish {
             return refused(&format!(
                 "the item option handler {handler} (item option handlers are content)"
             ));
         }
         let p = self.player_of(player)?;
         let item = Self::item(node)?;
+        if extinguish {
+            let value = {
+                let i = item.read();
+                crate::world::crafting_lights::Item {
+                    id: i.id(),
+                    amount: i.amount(),
+                    slot: i.index,
+                }
+            };
+            return self
+                .0
+                .extinguish_option(&p, value)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         let value = {
             let i = item.read();
             crate::world::familiars::Item {

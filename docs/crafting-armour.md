@@ -5,8 +5,9 @@ Scope: the pinned `content/global/skill/crafting/StuddedArmourPlugin.java`
 `armour/SnakeSkin.java`, `armour/SnakeSkinPulse.java`,
 `StitchCraftPlugin.java` and `LeatherCrafting.decayThread`, with
 `SkillPulse`'s `start`, `pulse` and `stop`. Leather with a needle is
-docs/crafting-leather.md. Tanning, yak armour, light sources, snelms and
-the rest of the crafting package are not ported.
+docs/crafting-leather.md; light sources and snelms are
+docs/crafting-lights.md. Tanning, yak armour and the rest of the crafting
+package are not ported.
 
 | original | here |
 |---|---|

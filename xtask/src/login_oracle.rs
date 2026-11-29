@@ -88,6 +88,7 @@ pub fn interop(root: &Path, args: &[String]) -> Result<()> {
         Command::new(setup["java"].as_str().ok_or("missing Java executable")?)
             .current_dir(root)
             .args([
+                "-Djava.awt.headless=true",
                 "-cp",
                 setup["classpath"].as_str().ok_or("missing JVM classpath")?,
                 "LoginProbe",
