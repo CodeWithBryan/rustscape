@@ -7,11 +7,18 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   and the headless agent. Run the visual client only when a check needs real
   rendering or click picking, with `RS09_ALLOW_VISUAL=1` (`cargo xtask
   client-smoke` and the `oracle/refcompare` launchers refuse without it), muted,
-  closed afterwards, and say why in the PR or brief. Running `rs09-client` by
-  hand and `tools/play.ps1` are not gated. The xtask JVM oracles pass
-  `-Djava.awt.headless=true`, except display-oracle (`DisplayOracle`,
-  `ScreenOracle`): the original `DisplayMode` needs real `java.awt.Frame`s,
-  which headless mode refuses; they are sized but never shown. The Python
+  closed afterwards, and say why in the PR or brief. The variable gates only
+  those automation wrappers: the client binary itself never checks it, so an
+  agent must not start it directly (`cargo run -p rs09-client`, `rs09-client.exe`)
+  without the same opt-in and a stated reason. A person running it by hand and
+  `tools/play.ps1` for local play are not gated. The xtask JVM oracles and the
+  `terrain_oracle` example pass `-Djava.awt.headless=true`, with two
+  exceptions that need a real display: display-oracle (`DisplayOracle`,
+  `ScreenOracle`), because the original `DisplayMode` needs real
+  `java.awt.Frame`s, which headless mode refuses (they are sized but never
+  shown, and must never be); and the `screen_modes` example, because
+  `FullScreenManager` asks `GraphicsDevice.getDisplayModes()` of the real
+  screen (a query, no window). The Python
   harnesses create no window and are unchanged (their generators are hashed
   into the fixtures' provenance); a new one that touches AWT passes the flag.
 
