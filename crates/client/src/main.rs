@@ -4021,6 +4021,10 @@ async fn main() {
     // An opt-in difference from RT4, off by default (the owner's decision of
     // 2026-11-29): rs09_client::ui::modal_backdrop.
     ui_renderer.full_window_backdrop = std::env::args().any(|arg| arg == "--full-window-backdrop");
+    // An intentional difference from RT4, on by default (the owner's decision
+    // of 2026-11-30): clicking the compass faces the camera north,
+    // rs09_client::ui::compass_north.
+    let compass_north = !std::env::args().any(|arg| arg == "--no-compass-north");
     let mut ui_models =
         ui_model_render::Renderer::new(&workbench.textures).expect("UI model shader");
     let ground_renderer = ground_render::Renderer::default();
@@ -4639,6 +4643,7 @@ async fn main() {
         replay,
         ui,
         ui_renderer,
+        compass_north,
         ui_models,
         ground_renderer,
         world_picker,

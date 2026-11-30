@@ -391,6 +391,26 @@ impl Renderer {
             self.fine,
         ))
     }
+    /// Whether `point` is on the compass (client code 1339) inside the click
+    /// mask it is drawn with. Only the "Face North" difference asks
+    /// (`rs09_client::ui::compass_north`); RT4 gives the compass no input.
+    pub fn over_compass(
+        &mut self,
+        pack: &Pack,
+        c: &Component,
+        node: &DrawNode,
+        point: [i32; 2],
+    ) -> Result<bool, String> {
+        if !node.clip.contains(point) {
+            return Ok(false);
+        }
+        self.mask(pack, c)?;
+        Ok(rs09_client::ui::compass_north::inside(
+            [node.rect.w, node.rect.h],
+            &self.masks[&c.sprite_id].rows,
+            [point[0] - node.rect.x, point[1] - node.rect.y],
+        ))
+    }
     fn source_plane(workbench: &crate::Workbench, plane: usize, x: i32, y: i32) -> Option<usize> {
         if crate::tile(&workbench.regions, 1, x, y).flags & 2 != 0 {
             (plane < 3).then_some(plane + 1)

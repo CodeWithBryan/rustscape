@@ -2891,3 +2891,6 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   Full-window modal backdrop is an opt-in difference, default off (the
   owner's decision of 2026-11-29): `--full-window-backdrop`,
   ui/modal_backdrop.rs, docs/visual-client.md.
+  Compass click faces the camera north: an intentional difference, on by
+  default (the owner's decision of 2026-11-30): `--no-compass-north`,
+  ui/compass_north.rs, docs/visual-client.md.
