@@ -92,6 +92,7 @@ SHARED_SERVICES = {
     r'player\.getSkills\(\)\.addExperience\(.*\)': 'content::Services::add_experience',
     r'(getStatLevel|getDynLevel)\(.*\)': 'content::everyday::get_stat_level / get_dyn_level',
     r'RandomFunction\.roll\(.*\)': 'content::everyday::roll',
+    r'openNpcShop\(.*\)': 'content::Services::open_npc_shop',
 }
 LIBRARY_RECEIVERS = {'ChatAnim', 'FacialExpression', 'Topic', 'IfTopic', 'DialogueOption', 'super', 'this'}
 

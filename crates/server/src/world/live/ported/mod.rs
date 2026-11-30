@@ -215,6 +215,9 @@ impl content::Services for Live {
     fn add_experience(&mut self, player: &NodeHandle, skill: i32, experience: f64) -> Result<()> {
         self.content_add_experience(player, skill, experience)
     }
+    fn open_npc_shop(&mut self, player: &NodeHandle, npc: i32) -> Result<bool> {
+        self.content_open_npc_shop(player, npc)
+    }
 }
 
 impl Live {

@@ -16,13 +16,15 @@ use super::{kit, native::Model};
 use rs09_server::{
     player::ironman::Mode,
     world::{
-        content::{self, Actor, Anim, Attr, Container, Gfx, everyday::Priority},
+        content::{self, lumbridge::tutors::Container},
         dialogue::{self as d, NodeHandle, Result, Text},
         dialogue_dsl::Host as _,
         player_managers::diary_data::TYPES,
     },
 };
 use serde_json::{Value as J, json};
+// The everyday services' types (world/content/everyday.rs).
+use rs09_server::world::content::{Actor, Anim, Attr, Gfx, everyday::Priority};
 
 /// The kit's stand-ins for the shared content services: ServerConstants
 /// (SERVER_NAME, an unrecorded field from the case's "serverName"),
@@ -304,6 +306,13 @@ impl content::Services for Model {
             vec![json!(0), json!(skill), json!(experience)],
         )
     }
+    fn open_npc_shop(&mut self, _: &NodeHandle, npc: i32) -> Result<bool> {
+        // ContentAPI openNpcShop: true for an id in the case's "npcShops".
+        self.emit("openNpcShop", vec![json!(0), json!(npc)])?;
+        Ok(self.source["npcShops"]
+            .as_array()
+            .is_some_and(|ids| ids.contains(&json!(npc))))
+    }
 }
 
 /// A recorded text: a string, or its UTF-16 units when it holds a lone
@@ -466,14 +475,45 @@ impl content::lumbridge::tutors::Host for Model {
     fn constant_item(&mut self, id: i32, amount: i32) -> Result<usize> {
         Ok(Model::constant_item(self, id, amount))
     }
-    fn contains_item(&mut self, p: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
-        content::Services::container_contains_item(self, p, c, item)
+    fn contains_item(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit(
+            "containsItem",
+            vec![json!(c.name()), json!(id), json!(amount)],
+        )?;
+        let held = container(self, c.name())
+            .get(&id.to_string())
+            .and_then(J::as_i64)
+            .unwrap_or(0);
+        Ok(held >= i64::from(amount))
     }
-    fn add_item(&mut self, p: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
-        content::Services::container_add(self, p, c, item)
+    fn add_item(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit("add", vec![json!(c.name()), json!(id), json!(amount)])?;
+        let room = match self.kit.get("room") {
+            Some(room) => room.as_i64().unwrap(),
+            None => self.source["room"].as_i64().unwrap_or(i64::MAX),
+        };
+        if room <= 0 {
+            return Ok(false);
+        }
+        self.kit.insert("room".into(), json!(room - 1));
+        let mut items = container(self, c.name());
+        let held = items.get(&id.to_string()).and_then(J::as_i64).unwrap_or(0);
+        items.insert(id.to_string(), json!(held + i64::from(amount)));
+        self.kit
+            .insert(format!("container:{}", c.name()), J::Object(items));
+        Ok(true)
     }
-    fn free_slots(&mut self, p: &NodeHandle, c: Container) -> Result<i32> {
-        content::Services::container_free_slots(self, p, c)
+    fn free_slots(&mut self, _: &NodeHandle, c: Container) -> Result<i32> {
+        self.emit("freeSlots", vec![json!(c.name())])?;
+        Ok(self.source["freeSlots"].as_i64().unwrap_or(28) as i32)
     }
     // The Woodsman tutor's, from the kit's Skills and Container stand-ins
     // (the player's oid is 0, and so is its inventory's).
@@ -486,11 +526,16 @@ impl content::lumbridge::tutors::Host for Model {
         self.emit("masteredSkills", vec![json!(0)])?;
         Ok(self.source["mastered"].as_i64().map_or(0, |v| v as i32))
     }
-    fn inventory_contains(&mut self, p: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
-        content::Services::container_contains(self, p, Container::Inventory, id, amount)
+    fn inventory_contains(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        self.emit("invContains", vec![json!(0), json!(id), json!(amount)])?;
+        let held = self.source["inventory"][id.to_string()]
+            .as_i64()
+            .unwrap_or(0);
+        Ok(held >= i64::from(amount))
     }
-    fn inventory_remove(&mut self, p: &NodeHandle, item: &usize) -> Result<bool> {
-        content::Services::container_remove(self, p, Container::Inventory, item)
+    fn inventory_remove(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
+        self.emit("invRemove", vec![json!(0), item_ref(*item)])?;
+        Ok(true)
     }
     fn static_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
         self.emit("staticLevel", vec![json!(skill)])?;

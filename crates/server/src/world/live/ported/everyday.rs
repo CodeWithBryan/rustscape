@@ -295,6 +295,29 @@ impl Live {
         Ok(())
     }
 
+    pub(super) fn content_open_npc_shop(
+        &mut self,
+        player: &NodeHandle,
+        npc: i32,
+    ) -> d::Result<bool> {
+        // openNpcShop: `Shops.shopsByNpc[npc]?.openFor(player)` over the live
+        // shops (world::shops), as NPC.openShop's own path does.
+        let p = self.content_player(player)?;
+        let opened = self
+            .shop_call(None, |host| {
+                match crate::world::shops::Host::world(host)?.shop_by_npc(npc) {
+                    None => Ok(false),
+                    Some(shop) => {
+                        crate::world::shops::shop::open_for(host, &shop, &p.0, None)?;
+                        Ok(true)
+                    }
+                }
+            })
+            .map_err(bind);
+        self.inner.drain(&p);
+        opened
+    }
+
     pub(super) fn content_add_experience(
         &mut self,
         player: &NodeHandle,

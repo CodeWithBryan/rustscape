@@ -209,6 +209,19 @@ fn roll_is_free_for_one_and_wins_on_a_draw_of_one() {
 }
 
 #[test]
+fn open_npc_shop_answers_from_the_shops() {
+    let s = call(json!({ "npcShops": [520] }), |m| {
+        let player = m.node.clone();
+        Ok(json!([
+            content::Services::open_npc_shop(m, &player, 520)?,
+            content::Services::open_npc_shop(m, &player, 1)?,
+        ]))
+    });
+    assert_eq!(s["result"], json!([true, false]));
+    assert_eq!(s["events"][0], json!(["openNpcShop", 0, 520]));
+}
+
+#[test]
 fn the_probe_records_its_pass_in_order() {
     let row = json!({
         "npcs": [5423],

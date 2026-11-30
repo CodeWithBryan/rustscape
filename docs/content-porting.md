@@ -172,6 +172,7 @@ files with a dialogue class under `content/` calling the member (1,110 such file
 | `getAttribute(key, default)`, `setAttribute` (with `"/save:"`), `removeAttribute` | `everyday::get_attribute(_int/_bool)/set_attribute/remove_attribute`; `Services::attribute/put_attribute/remove_attribute_key`; `Attr` (Int, Long, Bool, String) | the canonical player's GameAttributes (`"/save:"` saved with the player) | get 203, set 179, remove 57, `/save:` 81 |
 | ContentAPI `openInterface`, `closeInterface` | `Services::open_interface/close_interface` | the interface manager with the world's interface context | 28 + 8 (InterfaceManager.open/close 25 + 17) |
 | ContentAPI `sendMessage` (split at 86) | `everyday::send_message` over `Services::send_messages` | PacketDispatch.sendMessage of each line | 201 |
+| ContentAPI `openNpcShop(player, npc)` | `Services::open_npc_shop` | the live shops (`Shops.shopsByNpc`, `openFor`), as `npc.openShop` | 26 classes blocked by it alone (the dialogue census) |
 | ContentAPI `rewardXP`, `skills.addExperience` | `everyday::reward_xp`, `Services::add_experience` | `Skills.addExperience` on the canonical skills | 22 |
 | `getStatLevel`, `getDynLevel` | `everyday::get_stat_level/get_dyn_level` | `tutors::Host::static_level/skill_level` | 31 + 29 |
 | `RandomFunction.random(a, b)`, `random(max)`, `RANDOM.nextInt`, `roll(chance)` | `content::random_between/random_below`, `Services::random_next_int`, `everyday::roll` | the world's shared generator | 59 |

@@ -223,6 +223,10 @@ pub trait Services: dialogue_dsl::Host {
         player: &dialogue::NodeHandle,
         lines: &[dialogue::Text],
     ) -> dialogue::Result<()>;
+    /// ContentAPI `openNpcShop(player, npc)`: the shop `Shops.shopsByNpc`
+    /// holds for the NPC id opened for the player (`shop.openFor(player)`),
+    /// false when it holds none.
+    fn open_npc_shop(&mut self, player: &dialogue::NodeHandle, npc: i32) -> dialogue::Result<bool>;
     /// `player.getSkills().addExperience(skill, experience)` (not a player
     /// modifier).
     fn add_experience(
