@@ -52,6 +52,9 @@ pub mod dual_pose;
 #[path = "../entity_menu.rs"]
 pub mod entity_menu;
 
+#[path = "../fire_animation.rs"]
+pub mod fire_animation;
+
 #[path = "../frustum.rs"]
 pub mod frustum;
 
