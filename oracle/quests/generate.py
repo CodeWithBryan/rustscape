@@ -1,0 +1,286 @@
+"""Run the unchanged quest framework on JDK 11 and record what it does.
+
+Compiled unchanged: Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils,
+Globals.kt, CommandSet, QuestCommandSet and CooksAssistant. The members named in
+`markers` are original text inserted into the adapters of adapters.py at generation
+time: the ContentAPI quest functions, ClassScanner's QUEST branch, the Log enum and
+the Skills constants. Everything else is a recording adapter answering from the case.
+Java/Kotlin are test oracles only; --check never rewrites a fixture.
+"""
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+HERE = pathlib.Path(__file__).resolve().parent
+RUN = ROOT / 'runs/quests-oracle'
+SERVER = ROOT / 'reference/server/Server/src/main'
+FIXTURES = ROOT / 'fixtures/quests'
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+c = load('compiler', ROOT / 'oracle/login/generate.py')
+adapters = load('quests_adapters', HERE / 'adapters.py')
+corpus = load('quests_cases', HERE / 'cases.py')
+
+UNCHANGED = [
+    'core/game/node/entity/player/link/quest/Quest.java',
+    'core/game/node/entity/player/link/quest/QuestRepository.java',
+    'content/data/Quests.kt',
+    'core/game/requirement/Requirement.kt',
+    'content/global/handlers/iface/tabs/QuestTabUtils.kt',
+    'core/tools/Globals.kt',
+    'core/game/system/command/sets/CommandSet.kt',
+    'core/game/system/command/sets/QuestCommandSet.kt',
+    'content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt',
+]
+API = [
+    'fun getQuestPoints(player: Player): Int',
+    'fun getQuestStage(player: Player, quest: Quests): Int',
+    'fun setQuestStage(player: Player, quest: Quests, stage: Int)',
+    'fun isQuestInProgress(player: Player, quest: Quests, startStage: Int, endStage: Int): Boolean',
+    'fun isQuestStarted(player: Player, quest: Quests): Boolean',
+    'fun isQuestComplete(player: Player, quest: Quests): Boolean',
+    'fun getQuest(player: Player, quest: Quests): Quest',
+    'fun startQuest(player: Player, quest: Quests): Boolean',
+    'fun finishQuest(player: Player, quest: Quests)',
+    'fun hasRequirement(player: Player, req: QuestReq, message: Boolean = true) : Boolean',
+    '@JvmOverloads\nfun hasRequirement(player: Player, quest: Quests, message: Boolean = true) : Boolean',
+    'fun requireQuest(player: Player, quest: Quests, message: String) : Boolean',
+]
+# org.rs09.consts.Vars values the quest table resolves from ConstLib (tools/port_quests.py, CONSTLIB).
+VARS = {'VARP_QUEST_CHOMPY': 293}
+SCOPE = (
+    'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet and CooksAssistant on JDK 11 with Kotlin 1.8.20 and the '
+    'published ConstLib 1.4.28. Original text inserted into adapters at generation time: the ContentAPI functions getQuestPoints, '
+    'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
+    'hasRequirement overloads and requireQuest; ClassScanner\'s QUEST branch; the Log enum; the Skills constants and SKILL_NAME. '
+    'Everything else is a recording adapter answering from the case: varps, varbits, jingles, logging, getStatLevel, ContentAPI '
+    'sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, '
+    'InterfaceManager.open, Player.sendMessage, attributes, the inventory, Skills.addExperience, Repository.getPlayerByName and '
+    'the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish\'s `new Random()` is the '
+    'JDK\'s unseeded generator: its draw is read off the jingle it selects, not controlled. The 66 registered quest classes\' '
+    'constructor values (world/quests/table.rs ORIGINAL) come from tools/port_quests.py over the sources, not from this corpus; '
+    'their Quests, QuestRequirements and getNameForButton tables are compared here (provenance tables).'
+)
+
+
+def lines(text, prefix):
+    found = [candidate.strip() for candidate in text.split('\n') if candidate.strip().startswith(prefix)]
+    if not found:
+        raise RuntimeError(f'no line starts with {prefix}')
+    return '\n    '.join(found)
+
+
+def markers():
+    read = lambda name: c.read(SERVER / name)
+    logger = read('core/tools/SystemLogger.kt')
+    log = logger[logger.index('enum class Log {'):]
+    log = log[:log.index('}') + 1]
+    skills = read('core/game/node/entity/skill/Skills.java')
+    api = read('core/api/ContentAPI.kt')
+    scanner = read('core/plugin/ClassScanner.kt')
+    return {
+        'ORIGINAL_LOG': log,
+        'ORIGINAL_SKILL_CONSTANTS': lines(skills, 'public static final int ATTACK = 0,'),
+        'ORIGINAL_SKILL_NAME': lines(skills, 'public static final String[] SKILL_NAME = {'),
+        'ORIGINAL_CONTENT_API': '\n\n'.join(c.method(api, s) for s in API),
+        'ORIGINAL_SCAN_QUEST': c.method(scanner, 'PluginType.QUEST ->'),
+    }
+
+
+def libraries():
+    """Pinned jars: this run directory first, then any other oracle's run directory, each checked against its pin."""
+    found = []
+    for name, lock_path in [('json-simple-1.1.1.jar', 'oracle/auth/json.lock.json'), ('ConstLib-1.4.28.jar', 'oracle/bank/constants.lock.json')]:
+        pin = json.loads(c.read(ROOT / lock_path))['sha256']
+        candidates = [RUN / name] + sorted((ROOT / 'runs').glob(f'*-oracle/{name}'))
+        jar = next((p for p in candidates if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == pin), None)
+        if jar is None:
+            # Pinned by hash; this generator never downloads.
+            raise RuntimeError(f'{name} matching its pin was not found in runs/quests-oracle or another runs/*-oracle directory')
+        if jar != RUN / name:
+            shutil.copyfile(jar, RUN / name)
+        found.append(RUN / name)
+    return found
+
+
+def javap():
+    return c.JAVA_HOME / 'bin' / ('javap.exe' if os.name == 'nt' else 'javap') if c.JAVA_HOME else 'javap'
+
+
+def constants_match(classpath):
+    """Components constants carry their value as their suffix; the Vars the quest table resolves are the jar's."""
+    sources = ''.join(c.read(SERVER / name) for name in UNCHANGED)
+    text = subprocess.run([str(javap()), '-cp', classpath, '-constants', 'org.rs09.consts.Components'], capture_output=True, check=True).stdout.decode()
+    names = sorted(set(re.findall(r'Components\.([A-Z0-9_]+)', sources)))
+    for name in names:
+        found = re.search(r'int ' + name + r' = (-?\d+);', text)
+        if found is None or found.group(1) != name.rsplit('_', 1)[1]:
+            raise RuntimeError(f'Components.{name} differs from its suffix')
+    text = subprocess.run([str(javap()), '-cp', classpath, '-constants', 'org.rs09.consts.Vars'], capture_output=True, check=True).stdout.decode()
+    for name, value in VARS.items():
+        found = re.search(r'int ' + name + r' = (-?\d+);', text)
+        if found is None or int(found.group(1)) != value:
+            raise RuntimeError(f'Vars.{name} is not {value}')
+    return dict(Components=names, Vars=VARS)
+
+
+def build():
+    lock = json.loads(c.read(ROOT / 'upstream.lock.json'))
+    for part in ['server', 'client']:
+        reference = ROOT / 'reference' / part
+        if c.run(['git', '-C', reference, 'rev-parse', 'HEAD']).stdout.decode().strip() != lock[part]['commit']:
+            raise RuntimeError('Reference pin differs')
+        c.run(['git', '-C', reference, 'diff', '--quiet', 'HEAD', '--'])
+    RUN.mkdir(parents=True, exist_ok=True)
+    jars = c.artifacts()
+    stdlib = next(path for path in jars if path.name.startswith('kotlin-stdlib-'))
+    libs = [stdlib, *libraries()]
+    kotlin, java = [], []
+    for name in UNCHANGED:
+        path = SERVER / name
+        c.read(path)
+        (kotlin if path.suffix == '.kt' else java).append(path)
+    inserted = markers()
+    folder = RUN / 'adapters'
+    if folder.exists():
+        shutil.rmtree(folder)
+    for name, text in sorted(adapters.ADAPTERS.items()):
+        for marker, original in inserted.items():
+            text = text.replace(f'/* {marker} */', original)
+        if 'ORIGINAL_' in text:
+            raise RuntimeError(f'Unfilled marker in {name}')
+        target = folder / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding='utf-8', newline='\n')
+        (kotlin if target.suffix == '.kt' else java).append(target)
+    c.read(HERE / 'adapters.py')
+    c.read(HERE / 'cases.py')
+    c.read(HERE / 'Support.java')
+    c.read(ROOT / 'tools/port_quests.py')
+    java.append(HERE / 'Support.java')
+    classes = RUN / 'classes'
+    if classes.exists():
+        shutil.rmtree(classes)
+    classes.mkdir()
+    c.run(['java', '-Xmx768m', '-cp', os.pathsep.join(map(str, jars)), 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', '-no-stdlib', '-no-reflect',
+           '-jvm-target', '11', '-nowarn', '-classpath', os.pathsep.join(map(str, libs)), '-d', classes, *kotlin, *java])
+    classpath = os.pathsep.join(map(str, [classes, *libs]))
+    c.run(['javac', '--release', '11', '-encoding', 'UTF-8', '-nowarn', '-XDignore.symbol.file', '-cp', classpath, '-d', classes, *java])
+    checked = constants_match(os.pathsep.join(map(str, libs)))
+    return lock, classpath, checked
+
+
+def java_bin():
+    return c.JAVA_HOME / 'bin' / ('java.exe' if os.name == 'nt' else 'java') if c.JAVA_HOME else 'java'
+
+
+def execute(classpath, cases):
+    payload = ''.join(json.dumps(case) + '\n' for case in cases).encode()
+    result = subprocess.run([str(java_bin()), '-Xmx1g', '-Dfile.encoding=UTF-8', '-Duser.language=en', '-Duser.country=US', '-cp', classpath,
+                             'oracle.Support'], input=payload, cwd=ROOT, capture_output=True, timeout=900)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors='replace') + result.stdout.decode(errors='replace')[-2000:])
+    rows = [json.loads(text) for text in result.stdout.splitlines() if text]
+    if len(rows) != len(cases):
+        raise RuntimeError(f'{len(rows)} results for {len(cases)} cases')
+    return rows
+
+
+def tables(classpath):
+    result = subprocess.run([str(java_bin()), '-Dfile.encoding=UTF-8', '-cp', classpath, 'oracle.Support', '--tables'], cwd=ROOT, capture_output=True, timeout=300)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors='replace'))
+    return json.loads(result.stdout.decode('utf-8'))
+
+
+EXPECTED = ('Null', 'Cast', 'Binding')
+
+
+def generate(check):
+    lock, classpath, checked = build()
+    planned = list(corpus.cases())
+    cases = [case for case, _ in planned]
+    rows = execute(classpath, cases)
+    # Second pass: in each marked operation every recorded call fails once in turn.
+    failing = []
+    for (case, sweep), row in zip(planned, rows):
+        if sweep is None:
+            continue
+        for at in range(1, len(row['expected'][sweep]['events']) + 1):
+            ops = [dict(op, failAt=at) if k == sweep else op for k, op in enumerate(case['ops'][:sweep + 1])]
+            failing.append(dict(case, ops=ops))
+    rows += execute(classpath, failing)
+    cases += failing
+    mistakes = {}
+    for number, row in enumerate(rows):
+        for op, step in zip(row['input']['ops'], row['expected']):
+            error = step['error']
+            if error is None:
+                continue
+            if error.startswith('Unexpected') or not (error in EXPECTED or error.startswith('Index: ') or error.startswith('IllegalState: ')):
+                mistakes.setdefault(error, (number, op))
+            elif error == 'Binding' and 'failAt' not in op:
+                mistakes.setdefault(error, (number, op))
+            elif error.startswith('IllegalState: case names') or error.startswith('IllegalState: unknown op'):
+                mistakes.setdefault(error, (number, op))
+    if mistakes:
+        raise RuntimeError(f'unexpected outcomes (corpus or stand-in mistakes): {mistakes}')
+    data = ''.join(json.dumps(row, sort_keys=True, separators=(',', ':')) + '\n' for row in rows).encode()
+    c.read(pathlib.Path(__file__))
+    c.read(ROOT / 'oracle/login/generate.py')
+    operations, events, errors = {}, {}, {}
+    for row in rows:
+        for op, step in zip(row['input']['ops'], row['expected']):
+            operations[op['op']] = operations.get(op['op'], 0) + 1
+            if step['error']:
+                errors[step['error']] = errors.get(step['error'], 0) + 1
+            for event in step['events']:
+                events[event[0]] = events.get(event[0], 0) + 1
+    coverage = dict(actions=sum(operations.values()), operations=dict(sorted(operations.items())), recordedCalls=sum(events.values()),
+                    events=dict(sorted(events.items())), errors=dict(sorted(errors.items())), designedCases=len(planned),
+                    failureCases=len(failing))
+    for needed in corpus.NEEDED_EVENTS:
+        if needed not in events:
+            raise RuntimeError(f'the corpus never reaches {needed}')
+    for needed in corpus.NEEDED_OPS:
+        if needed not in operations:
+            raise RuntimeError(f'the corpus never runs {needed}')
+    provenance = dict(
+        format=1, upstream=lock, sources=dict(sorted(c.SOURCES.items())), caseCount=len(rows), fixtureSha256=hashlib.sha256(data).hexdigest(),
+        coverage=coverage, sourceHashAlgorithm='sha256, CR removed', kotlinCompiler='1.8.20', locale='en-US', unchanged=UNCHANGED,
+        constantsJar=dict(lock='oracle/bank/constants.lock.json', checked=checked), tables=tables(classpath), scope=SCOPE)
+    summary = (f'{len(rows)} original quest framework cases ({len(planned)} designed, {len(failing)} failure cases; '
+               f'{coverage["actions"]} actions, {coverage["recordedCalls"]} recorded calls)')
+    if check:
+        if (FIXTURES / 'oracle.jsonl').read_bytes() != data or json.loads((FIXTURES / 'provenance.json').read_text(encoding='utf-8')) != provenance:
+            raise RuntimeError('quest fixtures/provenance differ; inspect before regeneration')
+        print(f'{summary} reproduced.')
+    else:
+        FIXTURES.mkdir(parents=True, exist_ok=True)
+        (FIXTURES / 'oracle.jsonl').write_bytes(data)
+        (FIXTURES / 'provenance.json').write_text(json.dumps(provenance, sort_keys=True, indent=2) + '\n', encoding='utf-8', newline='\n')
+        print(f'Generated {summary}.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true')
+    parser.add_argument('--java-home', type=pathlib.Path)
+    args = parser.parse_args()
+    c.JAVA_HOME = args.java_home or (pathlib.Path(os.environ['RS09_ORACLE_JAVA_HOME']) if 'RS09_ORACLE_JAVA_HOME' in os.environ else None)
+    generate(args.check)

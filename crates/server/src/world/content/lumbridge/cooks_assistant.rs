@@ -6,6 +6,7 @@
 //! Replayed against the quests corpus (fixtures/quests), which compiles the
 //! unchanged class over the framework's recording adapters.
 use crate::world::quests::{self, Definition, Host, Player, Quest, Result, quest};
+use std::sync::Arc;
 
 /// The class name.
 pub const CLASS: &str = "content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant";
@@ -228,10 +229,9 @@ impl Quest for CooksAssistant {
         Ok(())
     }
 
-    fn finish(&self, h: &mut dyn Host, player: Player) -> Result<()> {
+    fn finish(self: Arc<Self>, h: &mut dyn Host, player: Player) -> Result<()> {
         let mut ln = 10;
-        let this = quests::registered(h, &self.definition, CLASS)?;
-        quest::finish(h, this, player)?;
+        quest::finish(h, self.clone(), player)?;
         h.send_string(
             player,
             "You have completed the Cook's Assistant Quest!",

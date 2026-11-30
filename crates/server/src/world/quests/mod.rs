@@ -59,18 +59,13 @@ pub enum Error {
 }
 
 impl Error {
-    /// Whether `catch (e: Exception)` catches it: everything the original
-    /// throws, not a service failure.
-    pub fn is_exception(&self) -> bool {
-        !matches!(self, Self::Binding(_))
-    }
-    /// `Throwable.getMessage()`.
+    /// `Throwable.getMessage()`. A service failure has none (it is not the
+    /// original's own exception).
     pub fn message(&self) -> Option<String> {
         match self {
-            Self::Null | Self::Cast => None,
+            Self::Null | Self::Cast | Self::Binding(_) => None,
             Self::Index(m) => Some(m.clone()),
             Self::IllegalState(m) => m.clone(),
-            Self::Binding(m) => Some(m.clone()),
         }
     }
 }
@@ -191,10 +186,10 @@ pub trait Quest: Send + Sync {
     fn draw_journal(&self, h: &mut dyn Host, player: Player, stage: i32) -> Result<()> {
         quest::draw_journal(h, self.definition(), player, stage)
     }
-    /// `finish(player)`. The base body is [`quest::finish`], which needs the
-    /// object itself (the reward component's close event captures `this`):
-    /// a content class calls it with its registered object.
-    fn finish(&self, h: &mut dyn Host, player: Player) -> Result<()>;
+    /// `finish(player)`. The base body is [`quest::finish`], which keeps
+    /// the object itself for the reward component's close event (the
+    /// original's lambda captures `this`): an implementation passes `self`.
+    fn finish(self: Arc<Self>, h: &mut dyn Host, player: Player) -> Result<()>;
     /// `reset(player)`.
     fn reset(&self, _h: &mut dyn Host, _player: Player) -> Result<()> {
         Ok(())
@@ -225,19 +220,6 @@ pub trait Quest: Send + Sync {
     fn set_stage(&self, h: &mut dyn Host, player: Player, stage: i32) -> Result<()> {
         quest::set_stage(h, self.definition(), player, stage)
     }
-}
-
-/// The registered object of a quest, for a base `finish` that captures
-/// `this`: the registry's entry for the definition's constant.
-pub fn registered(
-    h: &mut dyn Host,
-    definition: &Definition,
-    class: &str,
-) -> Result<Arc<dyn Quest>> {
-    h.registry()
-        .get(definition.quest)
-        .cloned()
-        .ok_or_else(|| Error::Binding(format!("{class} is not registered")))
 }
 
 /// `QuestRepository.QUESTS` (a `TreeMap` keyed by the `Quests` constant:
@@ -292,8 +274,8 @@ impl Registry {
 
 /// `ClassScanner`'s QUEST branch: `plugin.newInstance(null)`, then
 /// `QuestRepository.register(plugin)`. A failure of `newInstance` is caught
-/// (`catch (e: Throwable) { e.printStackTrace() }`): the quest is not
-/// registered and the scan goes on.
+/// (`catch (e: Throwable) { e.printStackTrace() }`, a service failure
+/// included): the quest is not registered and the scan goes on.
 pub fn scan_register(
     h: &mut dyn Host,
     registry: &mut Registry,
@@ -304,7 +286,6 @@ pub fn scan_register(
             registry.register(quest);
             Ok(())
         }
-        Err(error @ Error::Binding(_)) => Err(error),
         Err(error) => h.print_stack_trace(&error),
     }
 }
@@ -357,12 +338,11 @@ impl Quest for NotPorted {
         }
         quest::draw_journal(h, &self.definition, player, stage)
     }
-    fn finish(&self, h: &mut dyn Host, player: Player) -> Result<()> {
+    fn finish(self: Arc<Self>, h: &mut dyn Host, player: Player) -> Result<()> {
         if self.overrides("finish") {
             return h.not_ported(self.row.class, "finish");
         }
-        let this = registered(h, &self.definition, self.row.class)?;
-        quest::finish(h, this, player)
+        quest::finish(h, self, player)
     }
     fn reset(&self, h: &mut dyn Host, _player: Player) -> Result<()> {
         if self.overrides("reset") {

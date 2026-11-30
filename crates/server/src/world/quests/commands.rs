@@ -40,19 +40,17 @@ fn notify(h: &mut dyn Host, player: Player, message: &str) -> Result<()> {
     h.player_message(player, &colorize(&format!("-->{message}")))
 }
 
-/// `allquest`: every registered quest's `finish`, an exception logged (its
-/// message, when it has one) and the next quest tried.
+/// `allquest`: every registered quest's `finish`; whatever it throws is
+/// caught (`catch (e: Exception)`), its message logged when it has one, and
+/// the next quest tried. A service failure is caught too (in the original it
+/// is a thrown exception), and carries no message.
 fn allquest(h: &mut dyn Host, player: Player) -> Result<()> {
     let quests: Vec<_> = h.registry().values().cloned().collect();
     for object in quests {
-        match object.finish(h, player) {
-            Ok(()) => {}
-            Err(error) if error.is_exception() => {
-                if let Some(message) = error.message() {
-                    h.log(CLASS, Level::Warn, &message)?;
-                }
+        if let Err(error) = object.finish(h, player) {
+            if let Some(message) = error.message() {
+                h.log(CLASS, Level::Warn, &message)?;
             }
-            Err(error) => return Err(error),
         }
     }
     Ok(())
