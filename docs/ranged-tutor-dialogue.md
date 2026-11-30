@@ -29,7 +29,7 @@ names "the Ranged Combat tutor" (Nemarti says it of himself); "wether" and "arro
 ## The corpus
 
 `cargo xtask ranged-tutor-dialogue-oracle --check` (Python, JDK 11) compiles both sources unchanged over the dialogue
-content kit and reproduces the fixture; `cargo test -p rs09-server --test all suite::content_ranged_tutor_dialogue::`
+content kit and reproduces the fixture; `cargo test -p rs09-server --test all suite::content_dialogues::ranged_tutor_dialogue`
 replays it natively. 715 cases: 29 designed and 686 injected failures; 2,447 actions, 38,019 recorded calls.
 
 The designed cases: Talk-to, the basics, fletching back to the options, Goodbye; the option's registration; Claim, its
@@ -49,7 +49,7 @@ DSLs' `dispatch_message`. Nemarti's own `Host` trait is empty.
 
 ## In the live world
 
-The class is listed in `content::LIVE_DIALOGUES`: `Live::install_ported` registers it at boot (ClassScanner's DIALOGUE
+The class is marked live (its `PORT`, `live: true`): `Live::install_ported` registers it at boot (ClassScanner's DIALOGUE
 branch, in scan order among the listed classes), so Talk-to (NPCTalkListener's `DialogueInterpreter.open(id, npc)`)
 opens it. Its outside calls are answered by `world/live/ported/tutors.rs` (docs/combat-tutors.md): the canonical
 inventory, bank and equipment through their listeners, the saved `GlobalData.tutorClaim`, the wall clock and the

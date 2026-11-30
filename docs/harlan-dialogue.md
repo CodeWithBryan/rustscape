@@ -27,7 +27,7 @@ What the original does that the source does not make obvious, kept by the port:
 
 `cargo xtask harlan-dialogue-oracle --check` (Python, JDK 11, the pinned reference and ConstLib 1.4.28) compiles the
 source unchanged over the dialogue content kit and reproduces `fixtures/harlan-dialogue`; `cargo test -p rs09-server
---test all suite::content_harlan_dialogue::` replays it natively. 582 cases: 27 designed and 555 injected failures
+--test all suite::content_dialogues::harlan_dialogue` replays it natively. 582 cases: 27 designed and 555 injected failures
 (every recorded call of each swept action failing once in turn, each distinct failure once); 4,993 actions, 144,864
 recorded calls.
 
@@ -49,7 +49,7 @@ static items (`constant_item`). Harlan's own `Host` trait is empty.
 
 ## In the live world
 
-The class is listed in `content::LIVE_DIALOGUES`: `Live::install_ported` registers it at boot (ClassScanner's DIALOGUE
+The class is marked live (its `PORT`, `live: true`): `Live::install_ported` registers it at boot (ClassScanner's DIALOGUE
 branch, in scan order among the listed classes), so Talk-to (NPCTalkListener's `DialogueInterpreter.open(705, npc)`)
 opens it. Its outside calls are answered by `world/live/ported/tutors.rs`: the canonical inventory, bank and equipment
 (an add goes through the inventory's listeners, which send the container update), and the canonical skills.

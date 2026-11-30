@@ -17,9 +17,12 @@ use crate::world::{
 /// `NPCs.PRAYER_TUTOR_4903`.
 pub const PRAYER_TUTOR: i32 = 4903;
 
-/// The calls PrayerTutorDialogue.java makes outside the dialogue library:
-/// none of its own (the username is the dialogue host's read).
-pub trait Host: content::Services {}
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.PrayerTutorDialogue",
+    topic: "prayer-tutor-dialogue",
+    live: true,
+};
 
 /// `PrayerTutorDialogue`, the registered prototype (ClassScanner: `PrayerTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {

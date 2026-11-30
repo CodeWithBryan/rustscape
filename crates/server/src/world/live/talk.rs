@@ -14,7 +14,7 @@
 //! `DialogueInterpreter.PLUGINS`) holds SkillDialoguePlugin
 //! (super::items::fletching), LeatherCraftDialogue
 //! (super::items::crafting_leather) and the ported content plugins
-//! (`world::content`, the classes of `content::LIVE_DIALOGUES`, registered by
+//! (`world::content`, the live classes of `content::PORTS`, registered by
 //! `super::ported`); for any other NPC `open(key)` answers false as the
 //! original does with nothing registered for that key.
 use super::{
@@ -42,7 +42,7 @@ use std::{collections::HashMap, sync::Arc};
 #[derive(Default)]
 pub struct TalkWorld {
     /// `DialogueInterpreter.PLUGINS` (SkillDialoguePlugin, LeatherCraftDialogue
-    /// and the ported content plugins of `content::LIVE_DIALOGUES`).
+    /// and the live ported content plugins of `content::PORTS`).
     pub registry: d::Registry<Live>,
     /// Each player's interpreter, by node.
     pub interpreters: HashMap<usize, Interpreter<Live>>,

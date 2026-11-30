@@ -14,8 +14,12 @@ use crate::world::{
 /// `NPCs.COOKING_TUTOR_4899`.
 pub const COOKING_TUTOR: i32 = 4899;
 
-/// The calls CookingTutorDialogue.java makes outside the dialogue library: none.
-pub trait Host: content::Services {}
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue",
+    topic: "cooking-tutor-dialogue",
+    live: true,
+};
 
 /// `CookingTutorDialogue`, the registered prototype (ClassScanner: `CookingTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {

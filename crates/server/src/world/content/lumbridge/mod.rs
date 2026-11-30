@@ -12,4 +12,3 @@ pub mod prayer_tutor_dialogue;
 pub mod ranged_tutor_dialogue;
 pub mod tutors;
 pub mod woodsman_tutor_dialogue;
-// content-scaffold: modules

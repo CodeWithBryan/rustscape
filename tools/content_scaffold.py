@@ -4,25 +4,26 @@
     cargo xtask content-scaffold dialogue <source>          (the same, through xtask)
 
 `dialogue` is for a DialoguePlugin / DialogueLabeller / DialogueBuilderFile source. It writes, for topic T (the
-first class's name in kebab case) and module M (snake case) in area A (the source's region folder):
+first class's name in kebab case) and module M (snake case) in area A (the source's region folder), only files of
+the port's own:
 
     oracle/T/generate.py            the oracle: the source compiled unchanged over the dialogue content kit
     oracle/T/cases.py               an empty corpus with the actions the kit offers, ready to fill
+    oracle/ci.d/T.toml              its CI entry (tools/run_oracles.py reads every fragment after oracle/ci.toml)
     crates/server/src/world/content/A/M.rs
-                                    the native module: the classes as PluginBody/Conversation stubs, their ids,
-                                    and a `Host` trait listing the outside calls the scaffold found in the source
-    crates/server/tests/content_M.rs
-                                    the replay test (oracle/content-kit/dialogue.rs over the recording host)
-    oracle/content-kit/hosts.rs     (appended) the recording host's answers to the port's services, one block per
-                                    port in one file, since every content test needs every port's answers
-    crates/server/src/world/live/ported/M.rs
-                                    the live world's answers to the port's Host (each refuses until written)
+                                    the native module: the classes as PluginBody/Conversation stubs, their ids, its
+                                    `pub const PORT` (live: false) and, only if the source calls something outside the
+                                    dialogue library that no shared service answers, a `Host` trait of those calls
     docs/T.md                       the port's document, with the scope and the services to fill in
-and registers the port: `world/content` (module, Host bound, the replay table `dialogue_plugin`), live/ported
-(module), oracle/ci.toml (an entry). It then runs the generator once (unless --no-generate), which shows the source
-compiles over the kit. The empty corpus is not a port: `--check` and the replay refuse it (no designed cases, a TODO
-scope) until the cases are written. The live world registers the class only once it is added to
-`content::LIVE_DIALOGUES` by hand. Nothing is overwritten without --force.
+and one sorted line, `pub mod M;`, in world/content/A/mod.rs. The registry, the replay test
+(`suite::content_dialogues::M`) and the union `content::Host` are generated from the module by
+crates/server/build.rs. Only a port with its own `Host` also writes oracle/content-kit/hosts.rs (a block at its
+marker) and crates/server/src/world/live/ported/M.rs (each answer refuses until written) with its `mod` line: move
+such calls to a shared service instead where other content will need them (docs/content-porting.md). It then runs
+the generator once (unless --no-generate), which shows the source compiles over the kit. The empty corpus is not a
+port: `--check` and the replay refuse it (no designed cases, a TODO scope) until the cases are written. The live
+world registers the class only once its `PORT` says `live: true`, set by hand. It prints a live_world scenario
+template (crates/server/tests/live_dialogues/) with the NPC's start-up spawn. Nothing is overwritten without --force.
 
 `generic` (an InteractionListener, an option handler, anything else) writes the native module (its `Host` trait is
 not joined to `content::Host`), the area registration and the docs stub, and lists the outside calls: the kit has no
@@ -180,6 +181,48 @@ def insert(path, marker, line, written):
     written.append(path.relative_to(ROOT).as_posix() + ' (registered)')
 
 
+def add_mod(path, name, written, public=True):
+    """Adds `pub mod name;` (or `mod name;`) after a mod.rs's last module line; rustfmt sorts the run, so parallel
+    ports each add one line at a different place."""
+    path = ROOT / path
+    line = f'{"pub " if public else ""}mod {name};'
+    lines = path.read_text(encoding='utf-8').split('\n')
+    if line in (l.strip() for l in lines):
+        return
+    mods = [i for i, l in enumerate(lines) if re.match(r'(pub )?mod \w+;', l.strip())]
+    at = mods[-1] + 1 if mods else next(i for i, l in enumerate(lines) if not l.startswith('//!'))
+    lines.insert(at, line)
+    path.write_text('\n'.join(lines), encoding='utf-8', newline='\n')
+    written.append(path.relative_to(ROOT).as_posix() + ' (registered)')
+
+
+def spawn_of(npc):
+    """The NPC's first start-up spawn [x, y, plane] in the template's npc_spawns.json, if it is there."""
+    import json
+    spawns = ROOT / 'runs/startup-loaders-oracle/template/data/configs/npc_spawns.json'
+    if not spawns.is_file():
+        return None
+    for row in json.loads(spawns.read_text(encoding='utf-8')):
+        if row['npc_id'] == str(npc):
+            m = re.search(r'\{(-?\d+),(-?\d+),(-?\d+),', row['loc_data'])
+            return [int(m[1]), int(m[2]), int(m[3])] if m else None
+    return None
+
+
+def scenario_template(module, ids):
+    npc = ids[0][1] if ids else 'TODO'
+    at = spawn_of(npc) if ids else None
+    name = module.replace('_dialogue', '').replace('_', '')[:12]
+    return (f"crates/server/tests/live_dialogues/{name}.toml (a template; the format is in that folder's README.md):\n\n"
+            f"npc = {npc}\n"
+            f"at = {at if at else '[TODO, TODO, 0]'}  # its start-up spawn: stand a tile or two away\n"
+            "items = 0\n\n"
+            "[[step]]\n"
+            'press = "talk"\n'
+            'expect = "TODO: the first line said"\n'
+            "chatbox = 241\n")
+
+
 def rust_str(s):
     return s.replace('\\', '\\\\').replace('"', '\\"')
 
@@ -197,7 +240,7 @@ def split_shared(calls):
     return left, shared
 
 
-def native_module(relative, topic, plugin_classes, file_classes, ids, calls, shared):
+def native_module(relative, topic, plugin_classes, file_classes, ids, calls, shared, prefix):
     class_list = ', '.join(f'`{n}`' for n, _ in plugin_classes + file_classes)
     out = [f'//! {class_list} ({relative}).',
            '//! TODO: one sentence on what the content does.',
@@ -209,7 +252,7 @@ def native_module(relative, topic, plugin_classes, file_classes, ids, calls, sha
            '//! Scaffold output: the bodies are stubs ("not ported yet") and the `Host`',
            '//! list is a text heuristic (it misses calls through locals, `it`, extension',
            '//! receivers and call results). The class enters the live world only',
-           '//! through `content::LIVE_DIALOGUES`, added by hand once it is ported.',
+           '//! through its `PORT` (`live: true`), set by hand once it is ported.',
            '#![allow(unused_imports)] // the scaffold imports what a port usually needs: trim it',
            'use crate::world::{',
            '    content,',
@@ -223,18 +266,29 @@ def native_module(relative, topic, plugin_classes, file_classes, ids, calls, sha
            '']
     for name, value in ids:
         out += [f'/// `NPCs.{name}`.' if name else '/// An NPC id of getIds.', f'pub const {const_name(name, value)}: i32 = {value};']
-    out += ['',
-            f'/// The calls {pathlib.PurePosixPath(relative).name} makes outside the dialogue library, as the',
-            '/// scaffold found them: give each its original signature, move one that other',
-            '/// content shares to [`content::Services`], delete what is not a service.',
-            'pub trait Host: content::Services {']
-    for call, name in zip(calls, method_names(calls)):
-        out += [f'    /// `{call}`.', f'    fn {name}(&mut self) -> Result<()>;']
-    out += ['}', '']
+    out += ['']
+    if calls:
+        out += [f'/// The calls {pathlib.PurePosixPath(relative).name} makes outside the dialogue library, as the',
+                '/// scaffold found them: give each its original signature, move one that other',
+                '/// content shares to [`content::Services`], delete what is not a service (and',
+                '/// this trait, its oracle/content-kit/hosts.rs block and live/ported file with',
+                '/// it, once nothing is left).',
+                'pub trait Host: content::Services {']
+        for call, name in zip(calls, method_names(calls)):
+            out += [f'    /// `{call}`.', f'    fn {name}(&mut self) -> Result<()>;']
+        out += ['}', '']
     for call, service in shared:
-        out.insert(out.index('pub trait Host: content::Services {'), f'/// `{call}` is already [`content::Services::{service}`].')
+        out += [f'// `{call}` is already `content::Services::{service}`.']
+    if shared:
+        out += ['']
     const_ids = ', '.join(const_name(n, v) for n, v in ids)
     for name, _ in plugin_classes:
+        out += ["/// This module's entry in the content registry (crates/server/build.rs).",
+                'pub const PORT: content::Port = content::Port {',
+                f'    class: "{prefix}{name}",',
+                f'    topic: "{topic}",',
+                '    live: false,',
+                '};', '']
         out += [f'/// `{name}`, the registered prototype (ClassScanner: `{name}()`, then `init()`).',
                 'pub fn prototype<H: content::Host>() -> Plugin<H> {',
                 f'    Plugin::prototype({name})',
@@ -355,36 +409,6 @@ def recording_host(module, area, calls):
     return '\n'.join(lines + ['}', ''])
 
 
-def test_rs(topic, module, area):
-    return '\n'.join([
-        f'//! Replays the JVM {topic} corpus (oracle/{topic}) against',
-        f'//! `world::content::{area}::{module}` over the dialogue-dsl recording host',
-        '//! and the dialogue content kit (oracle/content-kit), and pins the fixture.',
-        '#[path = "../../../oracle/content-kit/hosts.rs"]',
-        'mod hosts;',
-        '#[path = "../../../oracle/content-kit/dialogue.rs"]',
-        'mod kit;',
-        '#[path = "../../../oracle/dialogue-dsl/native.rs"]',
-        'mod native;',
-        'use native::Model;',
-        'use rs09_server::world::{content, dialogue::Plugin};',
-        '',
-        'fn prototype(class: &str) -> Option<Plugin<Model>> {',
-        '    content::dialogue_plugin(class)',
-        '}',
-        '',
-        '#[test]',
-        f'fn original_{module}_observations_match() {{',
-        '    kit::replay(',
-        f'        "{topic}",',
-        f'        include_str!("../../../fixtures/{topic}/oracle.jsonl"),',
-        f'        include_str!("../../../fixtures/{topic}/provenance.json"),',
-        '        prototype,',
-        '    );',
-        '}',
-        ''])
-
-
 def live_rs(module, area, calls, relative):
     out = [f"//! The live world's answers to `world::content::{area}::{module}::Host`",
            f'//! ({relative}). An answer that needs a system without a port refuses',
@@ -417,7 +441,7 @@ TODO: the classes and members, and what the live world does with them (registrat
 ## The corpus
 
 `cargo xtask {topic}-oracle --check` (Python, JDK 11, the pinned reference and ConstLib) compiles the source unchanged
-over the dialogue content kit and reproduces `fixtures/{topic}`; `cargo test -p rs09-server --test all suite::content_{snake(topic)}::`
+over the dialogue content kit and reproduces `fixtures/{topic}`; `cargo test -p rs09-server --test all suite::content_dialogues::{snake(topic)}`
 replays it natively. TODO: the cases and their counts.
 
 ## Services
@@ -470,14 +494,15 @@ def main():
     package = re.search(r'(?m)^package\s+([\w.]+)', text)
     prefix = package.group(1) + '.' if package else ''
     written = []
+    if len(plugin_classes) > 1:
+        sys.exit(f'{relative} declares {len(plugin_classes)} DialoguePlugins: a module has one PORT; split it by hand')
     write(f'crates/server/src/world/content/{area}/{module}.rs',
-          native_module(relative, topic, plugin_classes, file_classes, ids, calls, shared), args.force, written)
+          native_module(relative, topic, plugin_classes, file_classes, ids, calls, shared, prefix), args.force, written)
     if not (ROOT / f'crates/server/src/world/content/{area}/mod.rs').exists():
         write(f'crates/server/src/world/content/{area}/mod.rs',
-              f'//! Ported content of `{pathlib.PurePosixPath(relative).parent.as_posix()}`.\n// content-scaffold: modules\n',
-              False, written)
-        insert('crates/server/src/world/content/mod.rs', '// content-scaffold: modules', f'pub mod {area};', written)
-    insert(f'crates/server/src/world/content/{area}/mod.rs', '// content-scaffold: modules', f'pub mod {module};', written)
+              f'//! Ported content of `{pathlib.PurePosixPath(relative).parent.as_posix()}`.\n', False, written)
+        add_mod('crates/server/src/world/content/mod.rs', area, written)
+    add_mod(f'crates/server/src/world/content/{area}/mod.rs', module, written)
     write(f'docs/{topic}.md', doc_md(topic, relative, found, calls + [f'{c} (content::Services::{s})' for c, s in shared], args.kind),
           args.force, written)
     if args.kind == 'generic':
@@ -486,32 +511,20 @@ def main():
         print(f'\nThe generic kind has no shared oracle layer yet: write oracle/{topic}/ from the closest existing corpus '
               '(docs/content-porting.md, "Other content").')
         return
-    # content::Host is the union every content test and the live world implement: only a kind that writes both
-    # answers (live/ported, hosts.rs) joins it, or the build fails (E0277).
-    insert('crates/server/src/world/content/mod.rs', '// content-scaffold: hosts', f'{area}::{module}::Host,', written)
-    # The replay table only: the live world registers a class once it is listed in content::LIVE_DIALOGUES by hand.
-    for name, _ in plugin_classes:
-        insert('crates/server/src/world/content/mod.rs', '// content-scaffold: dialogue plugins',
-               f'"{prefix}{name}" => {area}::{module}::prototype(),', written)
-    write(f'crates/server/src/world/live/ported/{module}.rs', live_rs(module, area, calls, relative), args.force, written)
-    insert('crates/server/src/world/live/ported/mod.rs', '// content-scaffold: live modules', f'mod {module};', written)
+    if calls:
+        # The port's own Host joins content::Host (generated): both hosts must answer it or the build fails (E0277).
+        write(f'crates/server/src/world/live/ported/{module}.rs', live_rs(module, area, calls, relative), args.force, written)
+        add_mod('crates/server/src/world/live/ported/mod.rs', module, written, public=False)
+        insert('oracle/content-kit/hosts.rs', '// content-scaffold: recording hosts', recording_host(module, area, calls), written)
     write(f'oracle/{topic}/generate.py', generate_py(relative, topic, found), args.force, written)
     write(f'oracle/{topic}/cases.py', cases_py(topic, plugin_classes, ids, prefix), args.force, written)
-    write(f'crates/server/tests/content_{module}.rs', test_rs(topic, module, area), args.force, written)
-    insert('oracle/content-kit/hosts.rs', '// content-scaffold: recording hosts', recording_host(module, area, calls), written)
-    ci = ROOT / 'oracle/ci.toml'
-    if f'"{topic}-oracle"' not in ci.read_text(encoding='utf-8'):
-        names = ', '.join(n for n, _ in found)
-        with ci.open('a', encoding='utf-8', newline='\n') as f:
-            f.write(f'\n[[check]]\nname = "Reproduce original {names} content ({topic})"\nxtask = ["{topic}-oracle", "--check"]\n'
-                    # tools/run_oracles.py --check-inputs: the `<topic>-oracle` fallback arm has no generator it can resolve.
-                    'always = "runs through xtask\'s <topic>-oracle fallback arm, whose generator the input check cannot resolve"\n')
-        written.append('oracle/ci.toml (registered)')
+    names = ', '.join(n for n, _ in found)
+    # tools/run_oracles.py --check-inputs: the `<topic>-oracle` fallback arm has no generator it can resolve.
+    write(f'oracle/ci.d/{topic}.toml',
+          f'[[check]]\nname = "Reproduce original {names} content ({topic})"\nxtask = ["{topic}-oracle", "--check"]\n'
+          'always = "runs through xtask\'s <topic>-oracle fallback arm, whose generator the input check cannot resolve"\n',
+          args.force, written)
     rustfmt(written)
-    # The new tests/content_<module>.rs is a suite of the merged test binary:
-    # list it (and turn the docs' new --test command into the merged form).
-    subprocess.run([sys.executable, str(ROOT / 'tools/merge_tests.py')], cwd=ROOT, check=True)
-    written.append('crates/server/tests/all/suite.rs (tools/merge_tests.py)')
     print('Wrote:\n' + '\n'.join('  ' + w for w in written))
     print('\nOutside calls found (now Host methods; fix their signatures):\n' + ('\n'.join('  ' + c for c in calls) or '  none'))
     if shared:
@@ -527,8 +540,9 @@ def main():
     print(f'\nThe empty corpus is not a port yet: --check and the replay refuse a corpus without designed cases or '
           f'a scope with TODO in it.\nNext: fill oracle/{topic}/cases.py and SCOPE, run `cargo xtask {topic}-oracle` '
           f'(then --check), port the stubs in world/content/{area}/{module}.rs and run `cargo test -p rs09-server '
-          f'--test all suite::content_{module}::`. Then answer live/ported/{module}.rs and list the class in '
-          'content::LIVE_DIALOGUES (docs/content-porting.md, step 6).')
+          f'--test all suite::content_dialogues::{module}`. Then set its PORT to live: true (docs/content-porting.md, '
+          'step 6) and add a live_world scenario (step 7):\n')
+    print(scenario_template(module, ids))
 
 
 if __name__ == '__main__':

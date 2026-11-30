@@ -304,8 +304,22 @@ def shard(entries, index, count):
     return [entry for i, entry in enumerate(entries) if i in chosen]
 
 
-def load(manifest, subset="all", part=(0, 1)):
+def manifest_entries(manifest):
+    """The manifest's [[check]] tables, then those of every fragment in the
+    `ci.d` folder beside it (one file per content port: `oracle/ci.d/<topic>.toml`,
+    so parallel ports never edit the same manifest), in file name order. A
+    fragment holds [[check]] tables like the manifest."""
     entries = tomllib.loads(manifest.read_text(encoding="utf-8"))["check"]
+    for fragment in sorted((manifest.parent / "ci.d").glob("*.toml")):
+        checks = tomllib.loads(fragment.read_text(encoding="utf-8")).get("check", [])
+        if not checks:
+            raise SystemExit(f"{fragment}: no [[check]] table")
+        entries.extend(checks)
+    return entries
+
+
+def load(manifest, subset="all", part=(0, 1)):
+    entries = manifest_entries(manifest)
     if subset != "all":
         entries = [entry for entry in entries if entry.get("windows", False) == (subset == "windows")]
     main_rs = (ROOT / "xtask/src/main.rs").read_text(encoding="utf-8")

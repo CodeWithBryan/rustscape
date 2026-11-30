@@ -62,7 +62,7 @@ dialogue-dsl-oracle still reproduces its 3,600 cases.
 
 ## The live binding
 
-`content::LIVE_DIALOGUES` lists the three dialogues and `content::LIVE_NPC_OPTION_HANDLERS` lists GameInstructorPlugin;
+The three dialogues are live `content::PORTS` and `content::LIVE_NPC_OPTION_HANDLERS` lists GameInstructorPlugin;
 `Live::install_ported` registers both in scan order. The NPC InteractPlugin's `getOptionHandler` now reads the
 definitions' own handler map before OPTION_HANDLERS, and the legacy arrival defers a content handler's `handle` to run
 with the whole world (`Deferred::ContentNpcHandler`). The live destination service answered an option handler's
@@ -77,7 +77,7 @@ the tutors keep the start-up's NPC behaviour.
 
 - `cargo xtask harlan-dialogue-oracle --check`, `ranged-tutor-dialogue-oracle --check` and
   `magic-tutor-dialogue-oracle --check` (JDK 11), and `cargo test -p rs09-server --test all --
-  suite::content_harlan_dialogue:: suite::content_ranged_tutor_dialogue:: suite::content_magic_tutor_dialogue::
+  suite::content_dialogues::harlan_dialogue suite::content_dialogues::ranged_tutor_dialogue suite::content_dialogues::magic_tutor_dialogue
   suite::content_registry::`;
 - `RS09_LIVE_SCENARIOS=harlan,nemarti,mikasi cargo test -p rs09-server --test live_world` (the cache and the start-up
   template), and the whole live_world.

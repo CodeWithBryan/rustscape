@@ -3,7 +3,7 @@
 Seven DialoguePlugins of `content/region/misthalin/lumbridge/dialogue/`, ported to `world::content::lumbridge`, and
 the Smelting tutor's `SmithingApparenticeDialogue` of `content/region/misthalin/varrock/dialogue/`, ported to
 `world::content::varrock`, with the content porting kit (docs/content-porting.md), each checked against its own JVM
-corpus and installed in `rs09-server --world` through `content::LIVE_DIALOGUES`:
+corpus and installed in `rs09-server --world` through the live `content::PORTS`:
 
 | Class | NPC | Module | Corpus | Gives items |
 | --- | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ second time after `end()` before `ModeratorZone.teleport`, and compares a nullab
 
 Each corpus compiles its source unchanged over the dialogue content kit (`oracle/content-kit`) on JDK 11:
 `cargo xtask <topic>-oracle --check` reproduces it, and `cargo test -p rs09-server --test all
-suite::content_<module>::` replays it natively over the dialogue-dsl recording host and the kit's recording hosts.
+suite::content_dialogues::<module>` replays it natively over the dialogue-dsl recording host and the kit's recording hosts.
 
 | Corpus | Cases | Designed | Failure cases | Failures of a content service | Failures of a library call |
 | --- | --- | --- | --- | --- | --- |

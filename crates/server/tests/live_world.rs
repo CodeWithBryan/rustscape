@@ -1844,7 +1844,9 @@ async fn drive(
                 "harlan" => harlan_scenario(address, saves).await,
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
-                "smeltingtutor" => smelting_tutor_scenario(address, saves).await,
+                other if dialogue_scenario_path(other).is_file() => {
+                    dialogue_scenario(address, saves, other).await
+                }
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1933,7 +1935,9 @@ async fn drive(
     harlan_scenario(address, saves).await;
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
-    smelting_tutor_scenario(address, saves).await;
+    for name in dialogue_scenarios() {
+        dialogue_scenario(address, saves, &name).await;
+    }
     healer.await.expect("the heal scenario");
     hook.await.expect("the prayer hook scenario");
     restorer.await.expect("the door restoration scenario");
@@ -11153,51 +11157,6 @@ async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path:
 /// the hood 9809 added, then the farewell. 99 Woodcutting with 98,999 coins:
 /// the refusal "Sorry, I don't seem to have enough coins." with the coins
 /// kept.
-/// The Lumbridge Smelting tutor (4904, SmithingApparenticeDialogue in
-/// world/content/varrock, docs/lumbridge-tutors.md): a new character beside
-/// its spawn north of the castle, Talk-to through NPCTalkListener to the
-/// ported plugin, the player's question, the tutor's three lines and the
-/// Continue that ends it. Nothing is given: the inventory stays empty.
-async fn smelting_tutor_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
-    use Press::{Next, Talk};
-    let (mut one, npc) = near_npc(
-        address,
-        saves,
-        "smelttutor",
-        [3228, 3252, 0],
-        &[],
-        |_| {},
-        4904,
-    )
-    .await;
-    converse(
-        &mut one,
-        npc,
-        Talk,
-        "Can you teach me the basics of smelting please?",
-        64,
-    )
-    .await;
-    let from = one.texts.len();
-    converse(&mut one, npc, Next, "how to do this.", 243).await;
-    let answer = [
-        "You'll need to have mined some ore to smelt first. Go",
-        "see the mining tutor to the south if you're not sure",
-        "how to do this.",
-    ];
-    let said = said_since(&one, from);
-    assert!(
-        said.windows(3).any(|w| w == answer),
-        "the tutor's answer, in order: {said:?}"
-    );
-    assert_eq!(
-        one.containers.get(&93).map_or(0, |c| c.len()),
-        0,
-        "no item from the smelting tutor"
-    );
-    conversation_ends(one).await;
-}
-
 async fn woodsman_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     use Press::{Next, Pick, Talk};
     let at = [3231, 3244, 0];
@@ -14101,4 +14060,120 @@ async fn mikasi_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         "the claim ends the dialogue: frames {after:?}"
     );
     tutor_logout(two).await;
+}
+
+/// The folder of the data-driven dialogue scenarios: one
+/// `<name>.toml` per scenario, run as `RS09_LIVE_SCENARIOS=<name>` and, in
+/// the full run, after the coded scenarios in file name order. A content
+/// port adds its scenario here instead of editing this file
+/// (docs/content-porting.md, step 7; the format is in
+/// tests/live_dialogues/README.md).
+fn dialogue_scenarios_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/live_dialogues")
+}
+
+fn dialogue_scenario_path(name: &str) -> std::path::PathBuf {
+    dialogue_scenarios_dir().join(format!("{name}.toml"))
+}
+
+/// Every data-driven dialogue scenario, by name, in name order.
+fn dialogue_scenarios() -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dialogue_scenarios_dir())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+        .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// One data-driven dialogue scenario (tests/live_dialogues/<name>.toml): a
+/// character made from traceone's save at `at` with `inventory`, Talk-to on
+/// the NPC `npc` and the scripted steps, each waiting for its `expect` text
+/// on its `chatbox` (and, with `lines`, those texts in order among the
+/// step's), then the end: `close` (the last Continue closes the chatbox and
+/// nothing more is said) or `stay` (logs out with the dialogue open). With
+/// `items`, the inventory then holds that many stacks.
+async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
+    let path = dialogue_scenario_path(name);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let spec: toml::Table =
+        toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let int = |v: &toml::Value| v.as_integer().unwrap() as i32;
+    let character = spec
+        .get("character")
+        .and_then(|v| v.as_str())
+        .unwrap_or(name)
+        .to_owned();
+    assert!(
+        character.len() <= 12,
+        "{name}: the character name {character:?} is longer than 12"
+    );
+    let at: Vec<i32> = spec["at"].as_array().unwrap().iter().map(int).collect();
+    let inventory: Vec<(i32, i32, i32)> = spec
+        .get("inventory")
+        .and_then(|v| v.as_array())
+        .map_or(Vec::new(), |items| {
+            items
+                .iter()
+                .map(|i| {
+                    let i: Vec<i32> = i.as_array().unwrap().iter().map(int).collect();
+                    (i[0], i[1], i[2])
+                })
+                .collect()
+        });
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        &character,
+        [at[0], at[1], at[2]],
+        &inventory,
+        |_| {},
+        int(&spec["npc"]),
+    )
+    .await;
+    let steps = spec["step"].as_array().unwrap();
+    for (i, step) in steps.iter().enumerate() {
+        let step = step.as_table().unwrap();
+        let press = match step["press"].as_str().unwrap() {
+            "talk" => Press::Talk,
+            "next" => Press::Next,
+            "pick" => {
+                let option = step["option"].as_str().unwrap().to_owned();
+                Press::Pick(Box::leak(option.into_boxed_str()))
+            }
+            other => panic!("{name} step {i}: press {other:?} (talk, next or pick)"),
+        };
+        let expect = step["expect"].as_str().unwrap();
+        let from = one.texts.len();
+        converse(&mut one, npc, press, expect, int(&step["chatbox"])).await;
+        if let Some(lines) = step.get("lines").and_then(|v| v.as_array()) {
+            let lines: Vec<String> = lines
+                .iter()
+                .map(|l| l.as_str().unwrap().to_owned())
+                .collect();
+            let said = said_since(&one, from);
+            assert!(
+                said.windows(lines.len()).any(|w| w == lines.as_slice()),
+                "{name} step {i}: the lines {lines:?} in order among {said:?}"
+            );
+        }
+    }
+    if let Some(items) = spec.get("items") {
+        assert_eq!(
+            one.containers.get(&93).map_or(0, |c| c.len()),
+            int(items) as usize,
+            "{name}: the inventory's stacks"
+        );
+    }
+    match spec.get("end").and_then(|v| v.as_str()).unwrap_or("close") {
+        "close" => conversation_ends(one).await,
+        "stay" => {
+            one.writer.close(1000, "logout").await.unwrap();
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+        other => panic!("{name}: end {other:?} (close or stay)"),
+    }
+    eprintln!("{name}: the dialogue scenario passed");
 }

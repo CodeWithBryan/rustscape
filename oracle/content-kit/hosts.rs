@@ -30,10 +30,6 @@ impl content::Services for Model {
     }
 }
 
-impl content::lumbridge::donie_dialogue::Host for Model {}
-
-impl content::lumbridge::crafting_tutor_dialogue::Host for Model {}
-
 /// The kit's Skills and Container stand-ins (oracle/content-kit/stand-ins):
 /// the player's oid is 0, and so is its inventory's.
 impl content::lumbridge::woodsman_tutor_dialogue::Host for Model {
@@ -58,14 +54,6 @@ impl content::lumbridge::woodsman_tutor_dialogue::Host for Model {
         Ok(true)
     }
 }
-
-impl content::lumbridge::fishing_tutor_dialogue::Host for Model {}
-
-impl content::lumbridge::miningtutor_dialogue::Host for Model {}
-
-impl content::lumbridge::cooking_tutor_dialogue::Host for Model {}
-
-impl content::lumbridge::prayer_tutor_dialogue::Host for Model {}
 
 /// The ironman mode as the kit's IronmanManager stand-in holds it: the
 /// case's `ironman` (absent: NONE, null: a null mode), rewritten by
@@ -284,7 +272,5 @@ impl content::lumbridge::harlan_dialogue::Host for Model {}
 impl content::lumbridge::ranged_tutor_dialogue::Host for Model {}
 
 impl content::lumbridge::magic_tutor_dialogue::Host for Model {}
-
-impl content::varrock::smithing_apparentice_dialogue::Host for Model {}
 
 // content-scaffold: recording hosts

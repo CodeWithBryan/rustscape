@@ -47,6 +47,13 @@ pub trait Host: content::Services {
     fn inventory_remove(&mut self, player: &NodeHandle, item: &Self::Item) -> Result<bool>;
 }
 
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue",
+    topic: "woodsman-tutor-dialogue",
+    live: true,
+};
+
 /// `WoodsmanTutorDialogue`, the registered prototype (ClassScanner: `WoodsmanTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(WoodsmanTutorDialogue)

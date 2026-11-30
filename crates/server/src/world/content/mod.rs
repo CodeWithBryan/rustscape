@@ -5,11 +5,16 @@
 //! for the generator that lays a port out.
 //!
 //! Every call a port makes outside its library is a required service with
-//! no default: shared ones on [`Services`], a port's own on its module's
-//! `Host` trait. A host that cannot answer refuses (it never fabricates a
-//! success). [`dialogue_plugin`] is the table the replay tests read; the
-//! live world registers only the classes of [`LIVE_DIALOGUES`], in the class
-//! scan's order among themselves (world/live/ported).
+//! no default: shared ones on [`Services`] (and the shared traits beside it,
+//! such as `lumbridge::tutors::Host`), a port's own on its module's `Host`
+//! trait. A host that cannot answer refuses (it never fabricates a success).
+//!
+//! The registry is generated (crates/server/build.rs): every module with a
+//! `pub const PORT: Port` is in [`PORTS`] and [`dialogue_plugin`], and has a
+//! replay test; every module with a `pub trait Host` is in [`Host`]. A port
+//! adds its own files and one `pub mod` line in its area's `mod.rs`, nothing
+//! else here. The live world registers the [`PORTS`] marked `live`, in the
+//! class scan's order among themselves (world/live/ported).
 use crate::world::{
     dialogue::{self, Plugin},
     dialogue_dsl,
@@ -18,7 +23,6 @@ use crate::world::{
 pub mod java_plugin;
 pub mod lumbridge;
 pub mod varrock;
-// content-scaffold: modules
 
 /// Services content in general reads, beyond the dialogue DSLs' host.
 pub trait Services: dialogue_dsl::Host {
@@ -26,53 +30,42 @@ pub trait Services: dialogue_dsl::Host {
     fn settings_name(&mut self) -> dialogue_dsl::Result<Option<dialogue_dsl::Text>>;
 }
 
+/// One ported scanned plugin class: what a module declares as
+/// `pub const PORT: Port` (the generated registry reads it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Port {
+    /// The scanned class name (`scan.initializable`).
+    pub class: &'static str,
+    /// Its corpus: `oracle/<topic>` and `fixtures/<topic>`, checked by
+    /// `cargo xtask <topic>-oracle --check` (CI: `oracle/ci.d/<topic>.toml`).
+    pub topic: &'static str,
+    /// Registered by the live world (`Live::install_ported`). Set by hand
+    /// once the bodies are ported, the corpus has designed cases and
+    /// replays, and the live Host answers are written
+    /// (docs/content-porting.md, step 6): until then Talk-to keeps the named
+    /// not_ported answer. The scaffold writes `false`, and the
+    /// content_registry test fails while a live port's module keeps a "not
+    /// ported yet" stub.
+    pub live: bool,
+}
+
 /// Declares [`Host`], everything the ported content calls ([`Services`]
-/// and each port's own `Host` trait), with its blanket implementation.
+/// and each module's own `Host` trait), with its blanket implementation.
 macro_rules! hosts {
     ($($port:path),* $(,)?) => {
         /// Everything the ported content calls: [`Services`] and each
-        /// port's own `Host` trait.
+        /// module's own `Host` trait.
         pub trait Host: Services $(+ $port)* {}
         impl<T: Services $(+ $port)*> Host for T {}
     };
 }
-hosts! {
-    lumbridge::donie_dialogue::Host,
-    lumbridge::crafting_tutor_dialogue::Host,
-    lumbridge::woodsman_tutor_dialogue::Host,
-    lumbridge::fishing_tutor_dialogue::Host,
-    lumbridge::miningtutor_dialogue::Host,
-    lumbridge::cooking_tutor_dialogue::Host,
-    lumbridge::prayer_tutor_dialogue::Host,
-    lumbridge::lumbridge_guide_dialogue::Host,
-    lumbridge::tutors::Host,
-    lumbridge::harlan_dialogue::Host,
-    lumbridge::ranged_tutor_dialogue::Host,
-    lumbridge::magic_tutor_dialogue::Host,
-    varrock::smithing_apparentice_dialogue::Host,
-    // content-scaffold: hosts
-}
+include!(concat!(env!("OUT_DIR"), "/content_registry.rs"));
 
-/// The dialogue plugins the live world registers (`Live::install_ported`).
-/// A class goes here by hand once its bodies are ported, its corpus has
-/// designed cases and replays, and its live Host answers are written
-/// (docs/content-porting.md, step 6): until then Talk-to keeps the named
-/// not_ported answer. The scaffold never adds one, and the content_registry
-/// test fails while a module of a listed class keeps a "not ported yet" stub.
-pub const LIVE_DIALOGUES: &[&str] = &[
-    "content.region.misthalin.lumbridge.dialogue.DonieDialogue",
-    "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue",
-    "content.region.misthalin.lumbridge.dialogue.CraftingTutorDialogue",
-    "content.region.misthalin.lumbridge.dialogue.FishingTutorDialogue",
-    "content.region.misthalin.lumbridge.dialogue.LumbridgeGuideDialogue",
-    "content.region.misthalin.lumbridge.dialogue.MiningtutorDialogue",
-    "content.region.misthalin.lumbridge.dialogue.PrayerTutorDialogue",
-    "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue",
-    "content.region.misthalin.lumbridge.dialogue.HarlanDialogue",
-    "content.region.misthalin.lumbridge.dialogue.RangedTutorDialogue",
-    "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue",
-    "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue",
-];
+/// The dialogue plugins the live world registers: the classes of the
+/// [`PORTS`] marked `live`.
+pub fn live_dialogues() -> impl Iterator<Item = &'static str> {
+    PORTS.iter().filter(|p| p.live).map(|p| p.class)
+}
 
 /// The NPC option handler plugins the live world registers
 /// (`Live::install_ported`, ClassScanner's OPTION_HANDLER branch:
@@ -99,51 +92,4 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
         }),
         _ => None,
     }
-}
-
-/// The native prototype of a ported `DialoguePlugin`, by the scanned class
-/// name (`scan.initializable`), for ClassScanner's DIALOGUE branch
-/// (`init()` registers its ids).
-pub fn dialogue_plugin<H: Host>(class: &str) -> Option<Plugin<H>> {
-    let plugin = match class {
-        "content.region.misthalin.lumbridge.dialogue.DonieDialogue" => {
-            lumbridge::donie_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.CraftingTutorDialogue" => {
-            lumbridge::crafting_tutor_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue" => {
-            lumbridge::woodsman_tutor_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.FishingTutorDialogue" => {
-            lumbridge::fishing_tutor_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.MiningtutorDialogue" => {
-            lumbridge::miningtutor_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue" => {
-            lumbridge::cooking_tutor_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.PrayerTutorDialogue" => {
-            lumbridge::prayer_tutor_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.LumbridgeGuideDialogue" => {
-            lumbridge::lumbridge_guide_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.HarlanDialogue" => {
-            lumbridge::harlan_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.RangedTutorDialogue" => {
-            lumbridge::ranged_tutor_dialogue::prototype()
-        }
-        "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue" => {
-            lumbridge::magic_tutor_dialogue::prototype()
-        }
-        "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue" => {
-            varrock::smithing_apparentice_dialogue::prototype()
-        }
-        // content-scaffold: dialogue plugins
-        _ => return None,
-    };
-    Some(plugin)
 }
