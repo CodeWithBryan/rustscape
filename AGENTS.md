@@ -1372,8 +1372,9 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   by world/live/items/bones.rs: the "bury" option only, no altar and no
   BoneBuryEvent; docs/bone-burying.md), praying at altars
   (world/prayer_altar.rs, run live by world/live/items/altar.rs: the
-  tribal statue never recharges because no quest is registered, and the
-  chaos altar 61's "check" is not installed; docs/prayer-altar.md),
+  tribal statue asks hasRequirement(Tai Bwo Wannai Trio) of the save's
+  stage through world/quests, and the chaos altar 61's "check" is not
+  installed; docs/prayer-altar.md),
   fletching logs with a knife (world/fletching_logs.rs, run live by
   world/live/items/fletching.rs with the make-X skill dialogue;
   docs/fletching-logs.md), stringing bows and assembling arrows
@@ -1394,8 +1395,9 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   docs/thieving-pickpocket.md), market stalls (world/thieving_stall.rs,
   run live by world/live/items/stalls.rs; replayed against the JVM
   corpus fixtures/thieving-stalls from oracle/thieving-stalls, the live
-  binding is not; the Rellekka fur and fish stalls always refuse because
-  no quest is ported; docs/thieving-stalls.md), thieving chests
+  binding is not; the Rellekka fur and fish stalls ask isQuestComplete of
+  the save's Fremennik Trials stage through world/quests;
+  docs/thieving-stalls.md), thieving chests
   (world/thieving_chest.rs, run live by world/live/items/chests.rs;
   replayed against the JVM corpus fixtures/thieving-chests from
   oracle/thieving-chests, the live binding is not;
@@ -1411,7 +1413,8 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   docs/thieving-doors.md), herblore's herb cleaning and potion mixing
   (world/herblore.rs, run live by world/live/items/herblore.rs; replayed
   against the JVM corpus fixtures/herblore from oracle/herblore, the live
-  binding is not; the potions that ask hasRequirement always refuse;
+  binding is not; the potions that ask hasRequirement answer through
+  world/quests;
   docs/herblore.md), herblore's grinding, herb tar and barbarian mixes
   (world/herblore_tools.rs, run live by
   world/live/items/herblore_tools.rs through UseWithHandler's
@@ -1466,8 +1469,8 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   docs/agility.md) and Otto
   Godblessed's barbarian
   training conversation (dialogue_dsl/otto.rs, run live by
-  world/live/items/otto.rs; its spear topic always rejects because no
-  quest is registered, and the two books cannot be read); of the
+  world/live/items/otto.rs; its spear topic asks hasRequirement(Tai Bwo
+  Wannai Trio) through world/quests, and the two books cannot be read); of the
   library the listeners are installed in a live world (the woodcutting
   pulse, WoodcuttingListener's, MiningListener's and FishingListener's
   scripts and ProspectListener: world/live/items/woodcutting.rs, mining.rs

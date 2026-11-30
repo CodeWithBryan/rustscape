@@ -87,9 +87,10 @@ prompt). `InterfaceContainer.generateItems` is sent as the client script
 counter kept in `SmithingWorld`; the grand exchange's port has its own
 copy of that counter and is not in the live world. The three game
 attributes are kept per player beside the attribute map (they hold enum
-constants) and dropped at logout. Quests and quest requirements answer
-false by name, so Doric's anvil 2782 always refuses and dart tips and claws
-are never smithed; the skillcape perk answers false by name;
+constants) and dropped at logout. The quest checks (`isComplete`,
+`hasRequirement`) go through the quest framework over the save's stages
+(docs/quests.md): Doric's anvil 2782, dart tips and claws follow the saved
+quests; the skillcape perk answers false by name;
 `ResourceProducedEvent` is dispatched (docs/entity-events.md); the two dialogue plugins are
 refused by name. The plugin and the interface are registered at boot when
 the class scan names them.
