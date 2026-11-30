@@ -31,21 +31,16 @@ pub const CAPE: i32 = 9807;
 /// The Woodcutting hood.
 pub const HOOD: i32 = 9809;
 
-/// The calls WoodsmanTutorDialogue.java makes outside the dialogue library,
-/// each on the plugin's player. Its inventory's `freeSlots()` and `add(item)`
-/// are the combat tutors' shared services (`tutors::Host::free_slots` and
-/// `add_item` on the inventory).
-pub trait Host: content::Services {
-    /// `player.getSkills().getLevel(skill)`.
-    fn skill_level(&mut self, player: &NodeHandle, skill: i32) -> Result<i32>;
-    /// `player.getSkills().getMasteredSkills()`: the skills whose static
-    /// level is at least 99.
-    fn mastered_skills(&mut self, player: &NodeHandle) -> Result<i32>;
-    /// `player.getInventory().contains(id, amount)`.
-    fn inventory_contains(&mut self, player: &NodeHandle, id: i32, amount: i32) -> Result<bool>;
-    /// `player.getInventory().remove(item)`; the tutor discards the answer.
-    fn inventory_remove(&mut self, player: &NodeHandle, item: &Self::Item) -> Result<bool>;
-}
+// The calls WoodsmanTutorDialogue.java makes outside the dialogue library,
+// each on the plugin's player (its skill level, mastered skills and
+// inventory), are the shared `tutors::Host` services.
+
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue",
+    topic: "woodsman-tutor-dialogue",
+    live: true,
+};
 
 /// `WoodsmanTutorDialogue`, the registered prototype (ClassScanner: `WoodsmanTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {

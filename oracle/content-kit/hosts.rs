@@ -24,48 +24,77 @@ use rs09_server::{
 };
 use serde_json::{Value as J, json};
 
+/// The kit's stand-ins for the shared content services: ServerConstants
+/// (SERVER_NAME, an unrecorded field from the case's "serverName"),
+/// RandomFunction (RANDOM.nextInt from the case's "draws" in order), NPC
+/// (openShop from the case's "shop") and AchievementDiary (isComplete from
+/// the case's "diaryComplete").
 impl content::Services for Model {
     fn settings_name(&mut self) -> Result<Option<Text>> {
         kit::settings_name(self)
     }
+    fn server_name(&mut self) -> Result<Text> {
+        let name = self.source["serverName"].as_str().unwrap_or("2009scape");
+        Ok(name.encode_utf16().collect())
+    }
+    fn random_next_int(&mut self, bound: i32) -> Result<i32> {
+        self.emit("RANDOM.nextInt", vec![json!(bound)])?;
+        let next = self
+            .source
+            .get_mut("draws")
+            .and_then(J::as_array_mut)
+            .filter(|draws| !draws.is_empty())
+            .map(|draws| draws.remove(0));
+        Ok(next.and_then(|v| v.as_i64()).map_or(0, |v| v as i32))
+    }
+    fn open_shop(&mut self, npc: &usize, _: &NodeHandle) -> Result<bool> {
+        self.emit("openShop", vec![json!(npc), json!(0)])?;
+        Ok(self.source.get("shop") != Some(&J::Bool(false)))
+    }
+    fn diary_is_complete(
+        &mut self,
+        _: &NodeHandle,
+        diary: &str,
+        level: i32,
+        index: i32,
+    ) -> Result<bool> {
+        self.emit(
+            "diaryComplete",
+            vec![json!(diary), json!(level), json!(index)],
+        )?;
+        Ok(self.source["diaryComplete"] == J::Bool(true))
+    }
+    fn diary_update_task(
+        &mut self,
+        _: &NodeHandle,
+        diary: &str,
+        level: i32,
+        index: i32,
+        complete: bool,
+    ) -> Result<()> {
+        self.emit(
+            "diaryUpdateTask",
+            vec![
+                json!(diary),
+                json!(0),
+                json!(level),
+                json!(index),
+                json!(complete),
+            ],
+        )
+    }
 }
 
-impl content::lumbridge::donie_dialogue::Host for Model {}
-
-impl content::lumbridge::crafting_tutor_dialogue::Host for Model {}
-
-/// The kit's Skills and Container stand-ins (oracle/content-kit/stand-ins):
-/// the player's oid is 0, and so is its inventory's.
-impl content::lumbridge::woodsman_tutor_dialogue::Host for Model {
-    fn skill_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
-        self.emit("skillLevel", vec![json!(0), json!(skill)])?;
-        let level = &self.source["skills"][skill.to_string()];
-        Ok(level.as_i64().map_or(1, |v| v as i32))
-    }
-    fn mastered_skills(&mut self, _: &NodeHandle) -> Result<i32> {
-        self.emit("masteredSkills", vec![json!(0)])?;
-        Ok(self.source["mastered"].as_i64().map_or(0, |v| v as i32))
-    }
-    fn inventory_contains(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
-        self.emit("invContains", vec![json!(0), json!(id), json!(amount)])?;
-        let held = self.source["inventory"][id.to_string()]
-            .as_i64()
-            .unwrap_or(0);
-        Ok(held >= i64::from(amount))
-    }
-    fn inventory_remove(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
-        self.emit("invRemove", vec![json!(0), json!(item)])?;
-        Ok(true)
+/// An item's recorded ref: the kit's Item stand-in records a content
+/// constant (`constant_item`, which the dialogue-dsl Model numbers from 1 << 32)
+/// as -1.
+fn item_ref(item: usize) -> J {
+    if item >= 1 << 32 {
+        json!(-1)
+    } else {
+        json!(item)
     }
 }
-
-impl content::lumbridge::fishing_tutor_dialogue::Host for Model {}
-
-impl content::lumbridge::miningtutor_dialogue::Host for Model {}
-
-impl content::lumbridge::cooking_tutor_dialogue::Host for Model {}
-
-impl content::lumbridge::prayer_tutor_dialogue::Host for Model {}
 
 /// The ironman mode as the kit's IronmanManager stand-in holds it: the
 /// case's `ironman` (absent: NONE, null: a null mode), rewritten by
@@ -211,6 +240,28 @@ impl content::lumbridge::tutors::Host for Model {
         self.emit("freeSlots", vec![json!(c.name())])?;
         Ok(self.source["freeSlots"].as_i64().unwrap_or(28) as i32)
     }
+    // The Woodsman tutor's, from the kit's Skills and Container stand-ins
+    // (the player's oid is 0, and so is its inventory's).
+    fn skill_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
+        self.emit("skillLevel", vec![json!(0), json!(skill)])?;
+        let level = &self.source["skills"][skill.to_string()];
+        Ok(level.as_i64().map_or(1, |v| v as i32))
+    }
+    fn mastered_skills(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("masteredSkills", vec![json!(0)])?;
+        Ok(self.source["mastered"].as_i64().map_or(0, |v| v as i32))
+    }
+    fn inventory_contains(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        self.emit("invContains", vec![json!(0), json!(id), json!(amount)])?;
+        let held = self.source["inventory"][id.to_string()]
+            .as_i64()
+            .unwrap_or(0);
+        Ok(held >= i64::from(amount))
+    }
+    fn inventory_remove(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
+        self.emit("invRemove", vec![json!(0), item_ref(*item)])?;
+        Ok(true)
+    }
     fn static_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
         self.emit("staticLevel", vec![json!(skill)])?;
         Ok(self.source["levels"][skill.to_string()]
@@ -284,7 +335,5 @@ impl content::lumbridge::harlan_dialogue::Host for Model {}
 impl content::lumbridge::ranged_tutor_dialogue::Host for Model {}
 
 impl content::lumbridge::magic_tutor_dialogue::Host for Model {}
-
-impl content::varrock::smithing_apparentice_dialogue::Host for Model {}
 
 // content-scaffold: recording hosts

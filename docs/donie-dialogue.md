@@ -27,7 +27,7 @@ It is the kit's first port.
   "shoelace" stage that opens `DonieDialogueShoelaceFile` with `open(player!!, DonieDialogueShoelaceFile(), npc!!)`.
 - `DonieDialogueShoelaceFile`, a DialogueLabeller of four lines.
 
-The class is listed in `content::LIVE_DIALOGUES`, so the live world registers the plugin at boot
+The class is marked live (its `PORT`, `live: true`), so the live world registers the plugin at boot
 (`Live::install_ported`: ClassScanner's DIALOGUE branch, in the class scan's order among the listed classes, after the
 world's other installs), and Talk-to on Donie (NPCTalkListener's `DialogueInterpreter.open(2238, npc)`) opens it
 instead of answering false. The live_world `donie` scenario talks to her over the protocol: the greeting (241), the
@@ -40,7 +40,7 @@ default, so the live run cannot tell them apart; the corpus does (`serverName: "
 
 `cargo xtask donie-dialogue-oracle --check` (Python, JDK 11, the pinned reference and ConstLib 1.4.28) compiles the
 source unchanged over the dialogue content kit and reproduces `fixtures/donie-dialogue`; `cargo
-test -p rs09-server --test all suite::content_donie_dialogue::` replays it natively. 322 cases: 15 designed and 307 injected failures (every recorded
+test -p rs09-server --test all suite::content_dialogues::lumbridge::donie_dialogue` replays it natively. 322 cases: 15 designed and 307 injected failures (every recorded
 call of each swept action failing once in turn, each distinct failure once); 1,196 actions, 32,154 recorded calls.
 
 The designed cases: the greeting; the options; each of the three branches to the end and past it; the weather line

@@ -7,19 +7,28 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
 
 - For ported content (world/content, live/ported) or the content kit
   (tools/content_scaffold.py, oracle/content-kit, the dialogue-dsl native.rs
-  extension point), follow docs/content-porting.md: lay a port out with
-  `cargo xtask content-scaffold dialogue <source>`, fill its cases, port the
-  bodies, bind its Host live (refusals, never fabricated success). Each port
-  runs `cargo xtask <topic>-oracle --check` with Python/JDK 11 and `cargo test
-  -p rs09-server --test all suite::content_<module>::`, plus dialogue_dsl, dialogue,
-  plain_dialogue and live_world; a kit change also reruns every content
-  oracle and dialogue-dsl-oracle (its 3,600 cases byte-identical) and the
-  content_registry test. --check and the replay refuse a corpus with no
-  designed cases or a TODO scope. A class enters the live world only when
-  listed by hand in content::LIVE_DIALOGUES (content_registry fails while
-  its module keeps a "not ported yet" stub); listed classes register in
-  scan.initializable order after the other installs, through ClassScanner's
-  branch for their type (DIALOGUE: init(), a failure printed, not fatal).
+  extension point, crates/server/build.rs, oracle/ci.d,
+  tests/content_dialogues.rs and tests/live_dialogues), follow
+  docs/content-porting.md: lay a port out with `cargo xtask content-scaffold
+  dialogue <source>`, fill its cases, port the bodies, bind its Host live
+  (refusals, never fabricated success). A port adds its own files and one
+  sorted `pub mod` line: the registry, its replay test and its live
+  registration come from its `pub const PORT` (crates/server/build.rs), its
+  CI entry is oracle/ci.d/<topic>.toml and its live_world scenario
+  tests/live_dialogues/<name>.toml. Each port runs `cargo xtask
+  <topic>-oracle --check` with Python/JDK 11 and `cargo test -p rs09-server
+  --test all -- suite::content_dialogues:: suite::content_registry::`, plus
+  dialogue_dsl, dialogue, plain_dialogue and live_world; a kit or stand-in
+  change also reruns every content oracle (rows byte-identical, provenance
+  regenerated) and dialogue-dsl-oracle (its 3,600 cases byte-identical).
+  --check and the replay refuse a corpus with no designed cases or a TODO
+  scope. A class enters the live world only when its `PORT` says `live: true`
+  (content_registry fails while its module keeps a "not ported yet" stub);
+  live classes register in scan.initializable order after the other
+  installs, through ClassScanner's branch for their type (DIALOGUE: init(),
+  a failure printed, not fatal). A dialogue that reaches a named refusal
+  (`content::refused`) is closed with DialogueInterpreter.close() and the
+  refusal is listed in docs/live-world.md ("Dead ends" below).
 
 ## Overview
 
@@ -39,20 +48,30 @@ apply to the libraries a port runs on.
 
 ## What a port is made of
 
+A port adds files of its own. The only shared file it edits is its area's `mod.rs`, with one sorted line; everything
+that used to be a shared list is discovered from the port's own files.
+
 | Piece | Where | Made by |
 | --- | --- | --- |
 | The oracle: the original source compiled **unchanged** over recording stand-ins, run on JDK 11 | `oracle/<topic>/generate.py` | scaffold |
 | The cases: worlds and actions to run | `oracle/<topic>/cases.py` | porter |
 | The corpus and its provenance (source hashes, counts, scope) | `fixtures/<topic>/` | the generator |
-| The native module: the classes and a `Host` trait of the calls they make outside their library | `crates/server/src/world/content/<area>/<module>.rs` | scaffold, then porter |
-| The replay test: the corpus against the native module over a recording host | `crates/server/tests/content_<module>.rs` | scaffold |
-| The recording host's answers to the port's services (one shared file: every content test needs every port's answers, since `content::Host` is their union) | `oracle/content-kit/hosts.rs` | scaffold (a block recording each call), then porter |
-| Registration for the replay: the module, its Host bound, its class name in the `dialogue_plugin` table | `world/content/mod.rs` | scaffold |
-| Registration for the live world: the class name in `content::LIVE_DIALOGUES` | `world/content/mod.rs` | porter, once ported |
-| The live world's answers to the port's Host | `crates/server/src/world/live/ported/<module>.rs` | scaffold (refusals), then porter |
-| CI: `cargo xtask <topic>-oracle --check` | `oracle/ci.toml` | scaffold |
-| The port's document and an AGENTS.md bullet | `docs/<topic>.md`, `AGENTS.md` | scaffold (doc stub), porter |
-| A live_world scenario | `crates/server/tests/live_world.rs` | porter |
+| CI: `cargo xtask <topic>-oracle --check` | `oracle/ci.d/<topic>.toml` (tools/run_oracles.py reads every fragment after `oracle/ci.toml`) | scaffold |
+| The native module: the classes, its `pub const PORT` (class, topic, `live`) and, only if it calls something no shared service answers, a `Host` trait of those calls | `crates/server/src/world/content/<area>/<module>.rs` | scaffold, then porter |
+| Its declaration: `pub mod <module>;` (rustfmt keeps the list sorted, so parallel ports add lines at different places) | `world/content/<area>/mod.rs` | scaffold |
+| The registry (`content::PORTS`, `content::dialogue_plugin`, the union `content::Host`) and the replay test `suite::content_dialogues::<area>::<module>` | generated by `crates/server/build.rs` from each module's `PORT` and `pub trait Host` | nobody |
+| Registration for the live world: `live: true` in the module's `PORT` | the module | porter, once ported |
+| A live_world scenario: a data file run by `dialogue_scenario` | `crates/server/tests/live_dialogues/<name>.toml` (format in that folder's README.md) | porter (the scaffold prints a template) |
+| The port's document, and a row in the index of ported content | `docs/<topic>.md`, `docs/content-index.md` | scaffold (doc stub), porter |
+| Only for a port with its own `Host`: the recording host's answers and the live world's answers | a block in `oracle/content-kit/hosts.rs`, `crates/server/src/world/live/ported/<module>.rs` (and its `mod` line) | scaffold (recording and refusing blocks), then porter |
+
+A port's calls outside the dialogue library belong on shared services wherever other content will call them too:
+`content::Services`, `lumbridge::tutors::Host` and the dialogue DSLs' host, which the kit's stand-ins, the recording
+hosts (`oracle/content-kit/dialogue.rs`, `oracle/content-kit/hosts.rs`) and the live world (`world/live/talk.rs`,
+`world/live/ported/`) already answer. The kit's stand-ins cover every member the plain Lumbridge dialogues of
+docs/lumbridge-census.md call, so such a port changes no stand-in and no shared host. A port's own `Host` is the
+exception (a call only it makes); it brings back two shared edits (a block in hosts.rs, a module line in
+live/ported/mod.rs), so prefer a shared service.
 
 `cargo xtask <topic>-oracle` needs no xtask edit: any `oracle/<topic>/generate.py` is reachable as `<topic>-oracle`,
 and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` line.
@@ -96,33 +115,67 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
    new file are evaluated on every pass). Give each outside call its real signature on the port's `Host` trait,
    or on `content::Services` when other content will need it too (then add its pattern to the scaffold's
    `SHARED_SERVICES`).
-5. **Replay.** `cargo test -p rs09-server --test all suite::content_<module>::`. The recording host answers the port's services
+5. **Replay.** `cargo test -p rs09-server --test all suite::content_dialogues::<area>::<module>` (the test is generated
+   from the module's `PORT`; nothing to write). The recording host answers the port's services
    in `oracle/content-kit/hosts.rs` exactly as the oracle's stand-ins do (same recorded name, same values from the
    case). The first difference is printed as a JSON path into the snapshot (`/1/chat: native=1, original=0`).
-6. **Bind it live.** Fill `live/ported/<module>.rs` with the live world's answers. A service that needs a system
-   without a port refuses with a named error and is listed in docs/live-world.md; never answer with a fabricated
-   success. Then add the class to `content::LIVE_DIALOGUES` (the scaffold never does): `Live::install_ported` walks
-   `scan.initializable` and initialises the listed classes in that order among themselves, after the world's other
-   installs (the original registers every scanned plugin in one pass). As in ClassScanner.definePlugin, a failing
-   `init()` is printed and skipped, not fatal. The `content_registry` test fails while a listed class's module still
-   has a scaffold stub ("not ported yet"). Until it is listed, Talk-to on the NPC keeps the named not_ported answer.
-7. **Prove it live.** Add a scenario to `crates/server/tests/live_world.rs` that does what a player does (log in
-   next to the NPC, Talk-to, Continue, choose) and asserts what the client receives. Run it with the cache and the
-   template (`RS09_LIVE_SCENARIOS=<name>`); a SKIPPED run establishes nothing.
+6. **Bind it live.** If the port has its own `Host`, fill `live/ported/<module>.rs` with the live world's answers. A
+   service that needs a system without a port refuses by name (`content::refused`, "Dead ends" below) and is listed
+   in docs/live-world.md; never answer with a fabricated success. Then set `live: true` in the module's `PORT` (the
+   scaffold writes `false`): `Live::install_ported` walks `scan.initializable` and initialises the live ports' classes
+   in that order among themselves, after the world's other installs (the original registers every scanned plugin in
+   one pass). As in ClassScanner.definePlugin, a failing `init()` is printed and skipped, not fatal. The
+   `content_registry` test fails while a live port's module still has a scaffold stub ("not ported yet"), or when a
+   port lacks its oracle, fixture or `oracle/ci.d` fragment. Until it is live, Talk-to on the NPC keeps the named
+   not_ported answer.
+7. **Prove it live.** Add `crates/server/tests/live_dialogues/<name>.toml`: where the character logs in, the NPC, and
+   the steps a player takes (Talk-to, Continue, an option), each with the text it must receive and the chatbox it
+   arrives on; the full live_world run picks the file up, and `RS09_LIVE_SCENARIOS=<name>` runs it alone. A check the
+   format cannot express (a save edit, frames, a second player) is a coded scenario in `live_world.rs`. Run it with
+   the cache and the template; a SKIPPED run establishes nothing.
 8. **Document.** Fill `docs/<topic>.md` (what is ported, the cases and counts, how many failure cases fail a call
    of the content itself and how many a call of the library under it, what each service became, what is not
-   covered) and add an AGENTS.md bullet naming the suites and the oracle to run and the quirks to keep.
+   covered, and a `## Rules for changes` section with the quirks to keep) and add its row to docs/content-index.md.
+   AGENTS.md gets no line: its one content rule points here.
 9. **Check.** `cargo fmt --check`, `cargo +1.97.0 clippy --workspace --all-targets -- -D warnings`,
-   `cargo xtask <topic>-oracle --check`, the port's test, `content_registry`, the suites of the libraries it runs on
+   `cargo xtask <topic>-oracle --check`, the port's test, `content_registry`, `python tools/run_oracles.py
+   --check-inputs`, the suites of the libraries it runs on
    (for a dialogue: `dialogue_dsl`, `dialogue`, `plain_dialogue`, `live_world`) and `cargo xtask dialogue-dsl-oracle
    --check` if the kit or the dialogue-dsl host changed.
 
 ### Files every port edits
 
-Each port adds a line to `world/content/mod.rs` (module, `hosts!` list, `dialogue_plugin`, `LIVE_DIALOGUES`),
-`world/content/<area>/mod.rs`, `oracle/content-kit/hosts.rs`, `world/live/ported/mod.rs` and `oracle/ci.toml`.
-Porters working in parallel conflict there: keep the one-line-per-port entries (each at its marker), take both sides
-when merging, and rerun `content_registry` and the content tests after a merge.
+One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. Two ports collide
+there only when their lines land next to each other; take both sides. A port with its own `Host` also edits
+`oracle/content-kit/hosts.rs` (its block, at the marker) and `world/live/ported/mod.rs` (`mod <module>;`). A port
+that has to change a stand-in or a shared host changes every port's provenance (below): that belongs in its own PR,
+not in a wave of parallel ports.
+
+## Dead ends
+
+A dialogue can reach a system that has no port in the middle of a conversation (Harlan's skillcape purchase,
+`Skillcape.purchase`; the Lumbridge Guide's de-iron spell, `Graphics.send` at a location, and its P-Mod room
+teleport, `ModeratorZone.teleport`; any quest read through the dialogue host). The rule:
+
+- The live answer is a **named refusal**, `content::refused("<the original call> (<what it needs>)")` (the dialogue
+  host's `refuse` builds the same message): never a fabricated success, never a silent default, never a guess at what
+  the original would have done.
+- The refusal **ends the dialogue cleanly with the original's close**: `Live::end_refused_dialogue` (on the Continue
+  packet and on Talk-to's open) calls `DialogueInterpreter.close()`, so the chatbox closes and the plugin finishes,
+  as when the player closes it. The rule is general, not a list of cases: it closes the open dialogue on **any**
+  error whose message carries `content::REFUSED` ("not ported in the live world: "), whoever raised it: a port's own
+  `content::refused`, a shared service's (`content::Services`, `tutors::Host`), or the dialogue hosts' `refuse` in
+  world/live/talk.rs (a quest stage, a slayer task, the bank PIN settings, a morphing NPC's shown id, ...). Any other
+  error (a ClassCastException, a null, a failing service) is left as it was: logged, the dialogue untouched. Nothing the refused call or the lines after it would have done happens; what the
+  dialogue did before it (lines sent, attributes written) stays, like the original's failure prefix. The caller
+  still logs the refusal.
+- It is **listed in docs/live-world.md** (its refusals paragraph) and in the port's doc, and a live_world scenario
+  that reaches it asserts the close (the `lumbridgeguide` scenario's de-iron does).
+- The corpus is not affected: the oracle runs the original over its stand-ins, which answer every call. A refusal is
+  a live-world answer only.
+- A plain dialogue (docs/lumbridge-census.md) has no dead end. A dialogue whose main path needs an unported system
+  (a quest stage it always reads, a shop it always opens through a missing system) waits for that system instead of
+  being ported around it.
 
 ## The dialogue kit
 
@@ -163,8 +216,8 @@ their corpora are byte-identical, or explain why not.
 ## Two conventions in the tree
 
 - **The kit** (this page): new content ports, dialogues first, go through `world/content` (the native module, checked
-  against its own JVM corpus) and `world/live/ported` (the live world's answers and the registration through
-  `content::LIVE_DIALOGUES`). Use it for every new dialogue port.
+  against its own JVM corpus, registered by its `PORT`) and `world/live/ported` (the live world's answers and
+  `Live::install_ported`). Use it for every new dialogue port.
 - **`world/live/items/*`**: the earlier hand-written live bindings (cooking, smelting, smithing, crafting, fletching,
   herblore, milking, stalls, chests, the item-on-object and item-on-NPC listeners, ...). Each installs a library
   ported elsewhere (`world/cooking`, `world/smithing`, ...) with its own `install_*` call in `boot.rs`; most have a

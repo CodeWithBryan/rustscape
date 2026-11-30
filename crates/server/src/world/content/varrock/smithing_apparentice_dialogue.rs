@@ -19,9 +19,12 @@ pub const SMITHING_APPRENTICE: i32 = 7959;
 /// `NPCs.SMELTING_TUTOR_4904`, Lumbridge.
 pub const SMELTING_TUTOR: i32 = 4904;
 
-/// The calls SmithingApparenticeDialogue.java makes outside the dialogue
-/// library: none.
-pub trait Host: content::Services {}
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue",
+    topic: "smithing-apparentice-dialogue",
+    live: true,
+};
 
 /// `SmithingApparenticeDialogue`, the registered prototype (ClassScanner: `SmithingApparenticeDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {

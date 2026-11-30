@@ -26,7 +26,7 @@ fn bind(e: impl std::fmt::Debug) -> Error {
 }
 
 fn refused(what: &str) -> Error {
-    Error::Binding(format!("{what} is not ported (LumbridgeGuideDialogue)"))
+    crate::world::content::refused(&format!("{what} (LumbridgeGuideDialogue)"))
 }
 
 impl Live {

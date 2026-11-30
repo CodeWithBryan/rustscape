@@ -122,6 +122,8 @@ Ported content (world/content, live/ported) and the content kit follow
 before porting or changing the kit. Each port's own rules are in its doc;
 [docs/content-index.md](docs/content-index.md) lists every port with its doc,
 corpus, case count and suite. A new port adds its row there, not a bullet here.
+[docs/lumbridge-census.md](docs/lumbridge-census.md) says which Lumbridge NPCs
+are ready to port and which wait on quests or other systems.
 
 ## Index
 
@@ -262,7 +264,7 @@ list of what else to run.
 | Content timers | `timers/content` | [docs/content-timers.md](docs/content-timers.md) | `suite::content_timers::`, `content-timers-oracle` |
 | Commands, quick chat, abuse reports | `world/commands`, `world/quick_chat.rs`, `world/abuse_report.rs` | [docs/commands.md](docs/commands.md) | `suite::commands::`, `commands-oracle` |
 | Command sets and system manager | `world/commands`, `world/system_manager.rs`, `world/command_packets.rs` | [docs/command-sets.md](docs/command-sets.md) | `suite::command_sets::`, `command-sets-oracle` |
-| Content kit and ported content | `world/content`, `world/live/ported` | [docs/content-porting.md](docs/content-porting.md) (ports: docs/content-index.md) | `suite::content_registry::`, each port's corpus |
+| Content kit and ported content | `world/content`, `world/live/ported` | [docs/content-porting.md](docs/content-porting.md) (ports: docs/content-index.md) | `suite::content_registry::`, `suite::content_dialogues::`, each port's corpus |
 | Visual client (JVM-checked parts) | `crates/client/src` | [docs/client-protocol-and-cache.md](docs/client-protocol-and-cache.md) | the named rs09-client tests and JDK 25 oracles in its Rules |
 | Music | `crates/audio/src` | [docs/client-protocol-and-cache.md](docs/client-protocol-and-cache.md) | `cargo test -p rs09-audio`, `music-oracle` |
 | Client smoke | `crates/client/src/game/npc_menu_capture.rs` | [docs/client-smoke.md](docs/client-smoke.md) | `cargo xtask client-smoke` (needs `RS09_ALLOW_VISUAL=1`) |

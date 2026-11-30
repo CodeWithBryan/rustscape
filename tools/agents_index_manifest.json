@@ -1093,7 +1093,7 @@
    "world/content/java_plugin.rs",
    "`cargo xtask content-scaffold dialogue <source>`",
    "`cargo xtask <topic>-oracle --check`",
-   "`cargo test -p rs09-server --test all suite::content_<module>::`",
+   "suite::content_dialogues::<area>::<module>",
    "`skilltutors`",
    "`woodsman`",
    "`lumbridgeguide`",
@@ -1112,9 +1112,9 @@
    "docs/combat-tutors.md"
   ],
   "tokens": [
-   "suite::content_harlan_dialogue::",
-   "suite::content_ranged_tutor_dialogue::",
-   "suite::content_magic_tutor_dialogue::",
+   "suite::content_dialogues::lumbridge::harlan_dialogue",
+   "suite::content_dialogues::lumbridge::ranged_tutor_dialogue",
+   "suite::content_dialogues::lumbridge::magic_tutor_dialogue",
    "suite::content_registry::",
    "harlan-dialogue-oracle",
    "ranged-tutor-dialogue-oracle",
@@ -1132,14 +1132,13 @@
    "`cargo xtask harlan-dialogue-oracle --check`",
    "`ranged-tutor-dialogue-oracle --check`",
    "`magic-tutor-dialogue-oracle --check`",
-   "`cargo test -p rs09-server --test all -- suite::content_harlan_dialogue:: suite::content_ranged_tutor_dialogue:: suite::content_magic_tutor_dialogue:: suite::content_registry::`",
    "`harlan`",
    "`nemarti`",
    "`mikasi`",
    "npc_options",
-   "content_harlan_dialogue",
-   "content_ranged_tutor_dialogue",
-   "content_magic_tutor_dialogue",
+   "harlan_dialogue",
+   "ranged_tutor_dialogue",
+   "magic_tutor_dialogue",
    "content_registry",
    "live_world",
    "constant_item"
@@ -1151,7 +1150,7 @@
    "docs/lumbridge-tutors.md"
   ],
   "tokens": [
-   "suite::content_smithing_apparentice_dialogue::",
+   "suite::content_dialogues::varrock::smithing_apparentice_dialogue",
    "suite::content_registry::",
    "smithing-apparentice-dialogue-oracle",
    "cargo xtask smithing-apparentice-dialogue-oracle",
@@ -1165,9 +1164,8 @@
    "Python/JDK",
    "docs/lumbridge-tutors.md",
    "`cargo xtask smithing-apparentice-dialogue-oracle --check`",
-   "`cargo test -p rs09-server --test all -- suite::content_smithing_apparentice_dialogue:: suite::content_registry::`",
    "`smeltingtutor`",
-   "content_smithing_apparentice_dialogue",
+   "smithing_apparentice_dialogue",
    "content_registry",
    "live_world"
   ]

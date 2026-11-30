@@ -1,0 +1,24 @@
+# The Lumbridge Smelting tutor (4904, SmithingApparenticeDialogue in
+# world/content/varrock, docs/lumbridge-tutors.md): a new character beside
+# its spawn north of the castle, Talk-to through NPCTalkListener to the
+# ported plugin, the player's question, the tutor's three lines and the
+# Continue that ends it. Nothing is given: the inventory stays empty.
+npc = 4904
+at = [3228, 3252, 0]
+character = "smelttutor"
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Can you teach me the basics of smelting please?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "how to do this."
+chatbox = 243
+lines = [
+    "You'll need to have mined some ore to smelt first. Go",
+    "see the mining tutor to the south if you're not sure",
+    "how to do this.",
+]

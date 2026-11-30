@@ -13,8 +13,12 @@ use crate::world::{
 /// `NPCs.MINING_TUTOR_4902`.
 pub const MINING_TUTOR: i32 = 4902;
 
-/// The calls MiningtutorDialogue.java makes outside the dialogue library: none.
-pub trait Host: content::Services {}
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.MiningtutorDialogue",
+    topic: "miningtutor-dialogue",
+    live: true,
+};
 
 /// `MiningtutorDialogue`, the registered prototype (ClassScanner: `MiningtutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {

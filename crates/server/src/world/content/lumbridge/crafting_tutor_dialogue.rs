@@ -14,8 +14,12 @@ use crate::world::{
 /// `NPCs.CRAFTING_TUTOR_4900`.
 pub const CRAFTING_TUTOR: i32 = 4900;
 
-/// The calls CraftingTutorDialogue.java makes outside the dialogue library: none.
-pub trait Host: content::Services {}
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.CraftingTutorDialogue",
+    topic: "crafting-tutor-dialogue",
+    live: true,
+};
 
 /// `CraftingTutorDialogue`, the registered prototype (ClassScanner: `CraftingTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {

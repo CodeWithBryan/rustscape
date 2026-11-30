@@ -23,6 +23,13 @@ pub const SHIELD: i32 = 9704;
 /// [`tutors::Host`]'s.
 pub trait Host: tutors::Host {}
 
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.HarlanDialogue",
+    topic: "harlan-dialogue",
+    live: true,
+};
+
 /// `HarlanDialogue`, the registered prototype (ClassScanner: `HarlanDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(HarlanDialogue)

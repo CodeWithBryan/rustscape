@@ -596,6 +596,59 @@ impl Live {
             controller::npc_option(host, which, &player.0, &view)
         })
     }
+    /// `NPC.openShop(player)`, content's call (`content::Services::open_shop`,
+    /// the Lumbridge shopkeepers' "Yes, please. What are you selling?"):
+    /// an NPC whose name contains "assistant" opens the shop of the keeper
+    /// (`getId() - 1`) that `RegionManager.getNpc(location, id, 16)` finds
+    /// (the first such NPC of the local NPCs), when there is one; otherwise
+    /// the NPC's own shop from `Shops.getShopsByNpc()` (false without one),
+    /// then `getDialogue().end()` on the player's open dialogue (the
+    /// original's "fix for issue #11"). No corpus checks this body.
+    pub fn npc_open_shop(&mut self, npc: &P, player: &P) -> Result<bool> {
+        let row = self.inner.npcs.rows.get(&npc.node()).ok_or(Error::Null)?;
+        let id = row.id;
+        let name = row.definition.read().name.clone().ok_or(Error::Null)?;
+        if name.contains("assistant") {
+            let actor = self.inner.state.actor(npc.node()).map_err(service)?;
+            let [x, y, z] = actor
+                .queue
+                .entity()
+                .location
+                .as_ref()
+                .ok_or(Error::Null)?
+                .coordinates();
+            let at = crate::world::doors::Location::new(x, y, z);
+            let local = self
+                .local(at, 16, crate::world::entity_regions::Select::Npcs)
+                .map_err(service)?;
+            let keeper = local.into_iter().find(|n| {
+                self.inner
+                    .npcs
+                    .rows
+                    .get(&n.node)
+                    .is_some_and(|r| r.id == id.wrapping_sub(1))
+            });
+            if let Some(keeper) = keeper {
+                return self.npc_open_shop(&P(keeper), player);
+            }
+        }
+        let opened = self.shop_call(Some(npc.node()), |host| {
+            match shops::Host::world(host)?.shop_by_npc(id) {
+                None => Ok(false),
+                Some(shop) => {
+                    shops::shop::open_for(host, &shop, &player.0, None)?;
+                    Ok(true)
+                }
+            }
+        })?;
+        if !opened {
+            return Ok(false);
+        }
+        if let Some(dialogue) = self.interpreter_of(player).dialogue() {
+            dialogue.end(self).map_err(service)?;
+        }
+        Ok(true)
+    }
     /// `setDest(IntType.NPC, "trade", "shop")`'s override.
     pub fn shop_destination(&mut self, npc: &P) -> Result<[i32; 3]> {
         let view = self.shop_npc(npc)?;
