@@ -1,5 +1,6 @@
 //! Native replay of the agility corpus (AgilityHandler, AgilityCourse, the
-//! Gnome Stronghold course and the Barbarian Outpost course).
+//! Gnome Stronghold course, the Barbarian Outpost course and the first
+//! AgilityShortcut classes).
 //!
 //! The case's declared state answers every query, exactly as the oracle's
 //! recording world does, and every recorded call is logged in the same form;
@@ -12,6 +13,7 @@ use rs09_server::world::agility::{
     self as ag, After, AgilityCourse, AgilityMovement, AgilityPulse, BARB_CLASS, BARB_GUARD_CLASS,
     CourseHandle, Error, GNOME_CLASS, Host, Logout, Result, Scenery, Target, Walk,
 };
+use rs09_server::world::agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse};
 use rs09_server::world::force_movement::{
     self as fm, AnimationHandle, Direction, ForceMoveCtx, Location, Node, Priority, Statics,
 };
@@ -42,6 +44,9 @@ fn place(v: &Value) -> Option<Location> {
 enum Kept {
     Pulse(AgilityPulse),
     Movement(AgilityMovement),
+    /// A ForceMovement submitted by its own `run`.
+    Plain(fm::Handle),
+    Shortcut(ShortcutPulse),
 }
 
 pub struct World {
@@ -58,6 +63,9 @@ pub struct World {
     rope: i32,
     /// The course whose `configure` registers the options.
     registrar: &'static str,
+    /// The shortcuts put on scenery definitions, by id and option.
+    shortcuts: BTreeMap<(i32, String), Shortcut>,
+    shortcut_statics: sc::Statics,
 }
 
 impl World {
@@ -83,6 +91,14 @@ impl World {
         {
             return format!("k{at}");
         }
+        if let Kept::Plain(m) = &kept
+            && let Some(at) = self
+                .kept
+                .iter()
+                .position(|k| matches!(k, Kept::Plain(o) if o.same(m)))
+        {
+            return format!("k{at}");
+        }
         self.kept.push(kept);
         format!("k{}", self.kept.len() - 1)
     }
@@ -102,6 +118,19 @@ impl World {
                             json!([format!("{BARB_CLASS}$getSwimPulse$1"), 1, counter])
                         }
                     },
+                    Kept::Plain(m) => {
+                        let f = m.read();
+                        let pulse = f.pulse.read();
+                        json!([
+                            "core.game.node.entity.impl.ForceMovement",
+                            pulse.delay,
+                            pulse.running,
+                            f.commence_speed,
+                            f.path_speed,
+                            f.direction.map(Direction::name)
+                        ])
+                    }
+                    Kept::Shortcut(p) => json!([p.class(), p.delay()]),
                     Kept::Movement(m) => {
                         let n = match m.after {
                             After::FailWalk { .. } => 1,
@@ -206,8 +235,11 @@ impl fm::Host for World {
         self.emit(row);
         Ok(())
     }
-    fn submit(&mut self, _: &fm::Handle) -> pulses::Result<()> {
-        panic!("the handler submits its own movements")
+    fn submit(&mut self, m: &fm::Handle) -> pulses::Result<()> {
+        // ForceMovement.run of a shortcut: GameWorld.getPulser().submit.
+        let k = self.keep(Kept::Plain(m.clone()));
+        self.emit(json!(["submit", k]));
+        Ok(())
     }
     fn node_active(&mut self, _: Node) -> pulses::Result<bool> {
         panic!("Pulse.update is not driven")
@@ -647,6 +679,8 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                     json!(done?)
                 }
                 Kept::Movement(m) => json!(fm::pulse(&mut Fm(w), &m.fm).map_err(Error::from)?),
+                Kept::Plain(m) => json!(fm::pulse(&mut Fm(w), &m).map_err(Error::from)?),
+                Kept::Shortcut(p) => json!(sc::pulse(w, &p)?),
             }
         }
         "stop" => {
@@ -656,10 +690,26 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             };
             match kept {
                 // Pulse.stop(): the running flag only, which these pulses do not show.
-                Kept::Pulse(_) => {}
+                Kept::Pulse(_) | Kept::Shortcut(_) => {}
                 Kept::Movement(m) => ag::movement_stop(w, &m)?,
+                Kept::Plain(m) => fm::stop(&mut Fm(w), &m).map_err(Error::from)?,
             }
             Value::Null
+        }
+        "shortcut_configure" => {
+            sc::configure(w, &text(op, "class").unwrap())?;
+            Value::Null
+        }
+        "shortcut_handle" | "shortcut_destination" => {
+            let key = (n(op, "id"), text(op, "option").unwrap());
+            let Some(&s) = w.shortcuts.get(&key) else {
+                return Ok(json!("no handler"));
+            };
+            if op["op"] == "shortcut_handle" {
+                json!(sc::handle(w, s, scenery(op))?)
+            } else {
+                loc(sc::destination(w, s, scenery(op))?)
+            }
         }
         "logout" => {
             let key = text(op, "key").unwrap();
@@ -671,6 +721,43 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
         }
         other => panic!("unknown op {other}"),
     })
+}
+
+impl ShortcutHost for World {
+    fn send_dialogue(&mut self, text: &str) -> Result<()> {
+        self.emit(json!(["send_dialogue", [text]]));
+        Ok(())
+    }
+    fn diary_finish(&mut self, kind: usize, level: i32, index: i32) -> Result<()> {
+        self.emit(json!(["diary_finish", kind, level, index]));
+        Ok(())
+    }
+    fn diary_complete(&mut self, kind: usize, level: i32, index: i32) -> Result<bool> {
+        self.emit(json!(["diary_complete", kind, level, index]));
+        Ok(self.state.get("diary") == Some(&Value::Bool(true)))
+    }
+    fn diary_update(&mut self, kind: usize, level: i32, index: i32, complete: bool) -> Result<()> {
+        self.emit(json!(["diary_update", kind, level, index, complete]));
+        Ok(())
+    }
+    fn submit_shortcut_pulse(&mut self, pulse: ShortcutPulse) -> Result<()> {
+        let k = self.keep(Kept::Shortcut(pulse));
+        self.emit(json!(["submit", k]));
+        Ok(())
+    }
+    fn register_shortcut(&mut self, shortcut: Shortcut, id: i32, option: &str) -> Result<()> {
+        self.emit(json!([
+            "handler",
+            id,
+            format!("option:{option}"),
+            shortcut.class()
+        ]));
+        self.shortcuts.insert((id, option.to_string()), shortcut);
+        Ok(())
+    }
+    fn shortcut_statics(&self) -> sc::Statics {
+        self.shortcut_statics.clone()
+    }
 }
 
 /// The world as a plain `force_movement::Host` for a movement's own `pulse`.
@@ -735,6 +822,8 @@ pub fn replay(case: &Value) -> Value {
         logout: BTreeMap::new(),
         rope: 0,
         registrar: GNOME_CLASS,
+        shortcuts: BTreeMap::new(),
+        shortcut_statics: sc::Statics::default(),
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {

@@ -238,7 +238,8 @@ listeners, quests, tutorial, content item, NPC and scenery handlers other
 than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
-other than the Gnome Stronghold and Barbarian Outpost courses' (docs/agility.md),
+other than the Gnome Stronghold and Barbarian Outpost courses' and the first
+six agility shortcuts' (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.
@@ -1857,7 +1858,11 @@ reach with `dev = false`.
   pulse and ForceMovements on the world pulser, the ForceMove mask, the
   rope's scenery animation chunk flag, the course extension and the
   logout listeners. BarcrawlManager (the outpost's gates and the barcrawl
-  card) and the guard's dialogue are refused by name; the card's and the
+  card) and the guard's dialogue are refused by name. The first six
+  AgilityShortcut classes (crumbling wall, log balances, fence jump, Al
+  Kharid pit, Zanaris squeeze, strange floor) are their objects' option
+  handlers, with their ForceMovements and pulses on the world pulser, the
+  level dialogue and the diary tasks; the card's and the
   scorpions' item and NPC options are not registered. The other courses
   and the shortcuts are not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no

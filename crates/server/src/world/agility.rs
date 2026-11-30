@@ -429,7 +429,7 @@ pub trait Host: fm::Host {
 }
 
 /// The host as a `force_movement::Host` for the ported movement's bodies.
-struct Fm<'a, H: ?Sized>(&'a mut H);
+pub struct Fm<'a, H: ?Sized>(pub &'a mut H);
 impl<H: Host + ?Sized> fm::Host for Fm<'_, H> {
     fn is_player(&self, entity: Node) -> bool {
         self.0.is_player(entity)

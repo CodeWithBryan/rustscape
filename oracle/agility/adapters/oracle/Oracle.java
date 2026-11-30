@@ -49,6 +49,7 @@ public final class Oracle {
         W.npcs.clear();
         W.pulses.clear();
         W.extension = null;
+        W.handlers.clear();
         // The course's statics: USED_PIPES and TRAINERS start empty in each case.
         java.lang.reflect.Field companion = GnomeStrongholdCourse.class.getDeclaredField("USED_PIPES");
         companion.setAccessible(true);
@@ -139,6 +140,17 @@ public final class Oracle {
                         : course.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
             case "getCourse":
                 return (barb(op) ? barbarian.getCourse(p) : course.getCourse(p)).getClass().getName();
+            case "shortcut_configure":
+                ((core.plugin.Plugin<?>) Class.forName(text(op, "class")).getDeclaredConstructor().newInstance()).newInstance(null);
+                return null;
+            case "shortcut_handle":
+            case "shortcut_destination": {
+                Object handler = W.handlers.get(n(op, "id") + ":option:" + text(op, "option"));
+                if (handler == null) return "no handler";
+                core.game.interaction.OptionHandler h = (core.game.interaction.OptionHandler) handler;
+                Scenery object = new Scenery(n(op, "id"), at(op, "loc"));
+                return kind.equals("shortcut_handle") ? h.handle(p, object, text(op, "option")) : W.loc(h.getDestination(p, object));
+            }
             case "extension":
                 W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p)
                         : Boolean.TRUE.equals(op.get("barb")) ? new BarbarianOutpostCourse(p) : null;

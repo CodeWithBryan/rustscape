@@ -435,12 +435,13 @@ impl Client {
         while !done(self) {
             assert!(
                 Instant::now() < end && !self.closed,
-                "{}: timed out waiting for {what} (closed: {}, at {:?} plane {}, last messages {:?})",
+                "{}: timed out waiting for {what} (closed: {}, at {:?} plane {}, last messages {:?}, last texts {:?})",
                 self.name,
                 self.closed,
                 self.base.map(|_| self.position()),
                 self.players.plane,
-                &self.messages[self.messages.len().saturating_sub(5)..]
+                &self.messages[self.messages.len().saturating_sub(5)..],
+                &self.texts[self.texts.len().saturating_sub(5)..]
             );
             if ping.elapsed() > Duration::from_secs(5) {
                 self.send(frame(93, &[])).await;
@@ -6561,6 +6562,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     lights_part(address, &players).await;
     agility_part(address, &players).await;
     barbarian_part(address, &players).await;
+    shortcuts_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -8511,6 +8513,90 @@ async fn barbarian_part(address: std::net::SocketAddr, players: &std::path::Path
         eprintln!("swimrun fell off the log and swam out of the water");
     }
     swim.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The agility shortcuts part of the gather scenario: CrumblingWallShortcut
+/// west over Falador's crumbling wall 11844, FenceJumpShortcut's walk to
+/// (3240, 3331) and jump north over Varrock's fence 9300, and the same fence
+/// refused below Agility 13 with AgilityShortcut's dialogue.
+async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let at = |c: &Client, to: [i32; 3]| {
+        c.base.is_some() && {
+            let [x, y, _] = c.position();
+            [x, y, c.players.plane] == to
+        }
+    };
+    let level = |n: &'static str| {
+        move |save: &mut Value| {
+            save["skills"][16]["static"] = Value::String(n.into());
+            save["skills"][16]["dynamic"] = Value::String(n.into());
+        }
+    };
+    let login = |name: &'static str, start: [i32; 3], agility: &'static str| async move {
+        write_save_with(players, "traceone", name, start, &[], level(agility));
+        let (code, client) = Client::login(address, name).await;
+        assert_eq!(code, 2, "{name}'s login");
+        let mut client = client.unwrap();
+        client
+            .until(
+                Duration::from_secs(10),
+                "the shortcut player's rebuild",
+                |c| c.base.is_some() && !c.updates.is_empty(),
+            )
+            .await;
+        client
+    };
+    let mut wall = login("wallrun", [2936, 3355, 0], "99").await;
+    let updates = wall.updates.len();
+    wall.send(scenery_option1(11844, 2935, 3355)).await;
+    wall.until_pinging(Duration::from_secs(20), "over the crumbling wall", |c| {
+        at(c, [2934, 3355, 0])
+    })
+    .await;
+    let base = wall.base.expect("a rebuild");
+    let climbed = wall.updates[updates..]
+        .iter()
+        .flat_map(|(_, u)| &u.extended)
+        .filter(|e| e.index == players::SELF)
+        .flat_map(|e| &e.fields)
+        .any(|f| {
+            matches!(f, players::Field::ForcedMovement { start, destination, .. }
+                if *start == [2936 - base[0], 3355 - base[1]]
+                    && *destination == [2934 - base[0], 3355 - base[1]])
+        });
+    assert!(climbed, "the crumbling wall's ForceMove mask");
+    eprintln!("wallrun climbed over the crumbling wall");
+    wall.writer.close(1000, "logout").await.unwrap();
+
+    let mut fence = login("fencerun", [3240, 3328, 0], "99").await;
+    fence.send(scenery_option1(9300, 3240, 3335)).await;
+    fence
+        .until_pinging(Duration::from_secs(30), "over the fence", |c| {
+            at(c, [3240, 3335, 0])
+        })
+        .await;
+    eprintln!("fencerun jumped the Varrock fence");
+    fence.writer.close(1000, "logout").await.unwrap();
+
+    let mut low = login("fencelow", [3240, 3331, 0], "1").await;
+    let from = low.texts.len();
+    low.send(scenery_option1(9300, 3240, 3335)).await;
+    low.until_pinging(Duration::from_secs(20), "the fence's level dialogue", |c| {
+        // The interpreter may wrap the line: the texts joined by spaces.
+        let joined: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        joined
+            .join(" ")
+            .contains("You need an Agility level of at least 13 to negotiate this obstacle.")
+    })
+    .await;
+    eprintln!("fencelow was refused the fence below Agility 13");
+    low.pump(Duration::from_millis(1500)).await;
+    assert!(
+        at(&low, [3240, 3331, 0]),
+        "fencelow stays south of the fence"
+    );
+    low.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
