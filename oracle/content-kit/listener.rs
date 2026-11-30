@@ -25,7 +25,7 @@ use rs09_server::world::{
         self,
         listener::{Dest, Handler, ListenerHost, Node, On, Registration, Use},
     },
-    dialogue::{NodeHandle, Result},
+    dialogue::{Arg, Host as _, NodeHandle, Result},
 };
 use serde_json::{Value as J, json};
 use std::{cell::RefCell, collections::HashMap};
@@ -70,9 +70,11 @@ fn label<F>(class: &str, handler: &Handler<F>) -> String {
     })
 }
 
-/// The original's lowercasing of an option (`String.toLowerCase()`).
+/// The original's lowercasing of an option (`String.toLowerCase()` in the
+/// oracle's en-US locale: the JDK's ROOT casing, ported in
+/// `rs09_game_core::java_lower`).
 fn lower(option: &str) -> String {
-    option.to_lowercase()
+    rs09_game_core::java_lower::lowercase_root(option)
 }
 
 fn store_on(keys: Vec<String>, handler: On<Model>) {
@@ -275,6 +277,18 @@ impl ListenerHost for Model {
             vec![json!(scenery), json!(with), json!(ticks), json!(location)],
         )
     }
+    fn open_dialogue(
+        &mut self,
+        player: &NodeHandle,
+        key: i32,
+        args: &[Arg<Model>],
+    ) -> Result<bool> {
+        // player.dialogueInterpreter (recorded "interpreter"), then the open.
+        let interpreter = self
+            .interpreter(player)?
+            .ok_or(rs09_server::world::dialogue::Error::Null)?;
+        interpreter.open(self, key, args)
+    }
     fn open_interface(&mut self, _: &NodeHandle, id: i32) -> Result<()> {
         // player.interfaceManager (recorded "manager"), Component(id) (not
         // recorded), then open (recorded "openInterface" with its ref).
@@ -379,7 +393,8 @@ fn equip(model: &mut Model, a: &J) -> Result<J> {
 }
 
 /// The override `getOverride(type, id, option) ?: (type, id) ?: (type,
-/// option)` finds, invoked: [x, y, z].
+/// option lowercased)` finds, as `InteractionListeners.run` asks, invoked:
+/// [x, y, z].
 fn dest(model: &mut Model, a: &J) -> Result<J> {
     let (kind, id) = (int(a, "type"), int(a, "id"));
     let option = a["option"].as_str().unwrap();
@@ -388,7 +403,7 @@ fn dest(model: &mut Model, a: &J) -> Result<J> {
         r.dest
             .get(&format!("{kind}:{id}:{}", lower(option)))
             .or_else(|| r.dest.get(&format!("{kind}:{id}")))
-            .or_else(|| r.dest.get(&format!("{kind}:{option}")))
+            .or_else(|| r.dest.get(&format!("{kind}:{}", lower(option))))
             .copied()
     });
     let Some(handler) = found else {

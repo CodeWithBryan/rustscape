@@ -1444,8 +1444,13 @@ impl Live {
     /// destOverride)`: a movement of the canonical state toward the node
     /// whose arrival is kept by a fresh option handle. A destination
     /// override is evaluated now, when the pulse is made (the original
-    /// evaluates it at each path search; the overrides installed here are
-    /// BankerNPC's, over NPCs that do not walk while talked to).
+    /// evaluates it at each path search). That is the original's answer only
+    /// for an override that does not depend on where the target stands now:
+    /// BankerNPC's (over NPCs that do not walk while talked to) and the
+    /// ported listeners' (world/live/ported/listeners.rs: SawmillListener's
+    /// fixed tile). An override that reads the target's position needs the
+    /// per-search evaluation first (docs/content-porting.md, "The listener
+    /// kit").
     pub fn listener_movement(
         &mut self,
         arrival: Arrival<INode, INode>,

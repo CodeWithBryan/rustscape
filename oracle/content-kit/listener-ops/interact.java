@@ -1,0 +1,1 @@
+   case"interact":{kotlin.jvm.functions.Function2 h=Listen.on(Rec.n(a.get("type")),Rec.n(a.get("id")),(String)a.get("option"));if(h==null)return "none";return h.invoke(player,Listen.node((List)a.get("node")));}

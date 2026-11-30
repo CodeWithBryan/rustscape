@@ -41,8 +41,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   register in scan.contentInterfaces order (defineListeners, then
   defineDestinationOverrides) into the world's InteractionListeners registry; a
   failure is logged ("Error loading content") and the scan goes on. A change to
-  the listener kit (oracle/content-kit/listener.py, ListenerOps.java,
-  listener-stand-ins, listener.rs, world/content/listener.rs,
+  the listener kit (oracle/content-kit/listener.py, listener-ops,
+  listener-helpers, listener-stand-ins, listener.rs, world/content/listener.rs,
   world/live/ported/listeners.rs) reruns every listener oracle (rows
   byte-identical) and the listener scenarios; it must not change a dialogue
   port's provenance (its stand-ins and patches apply to listener builds only).
@@ -344,7 +344,10 @@ compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.k
   builds only: no dialogue port's provenance changes;
 - two patches applied in listener builds only: Item is a Node, and `InterfaceManager.open(component)` (recorded
   "openInterface");
-- the harness actions of `ListenerOps.java`, spliced in after the dialogue kit's (`DialogueOps.java` is unchanged):
+- the listener actions, one per file under the kit's rule (`oracle/content-kit/listener-ops/<op>.java`, each the one
+  action `case"op":{...}`, spliced after the kit's own), and the harness helper `Listen`
+  (`oracle/content-kit/listener-helpers/Listen.java`, a member of the Oracle class). They live outside the kit's `ops/`
+  and `helpers/` so that no dialogue port loads or hashes them:
   - `define` (class): ClassScanner's InteractionListener branch, the no-argument constructor then `defineListeners()`
     and `defineDestinationOverrides()`;
   - `interact` (type, id, option, node): the handler `get(id, type, option) ?: get(option, type)` finds, invoked with
@@ -356,8 +359,14 @@ compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.k
   A node is `["npc", i]` (the case's NPC), `["scenery", i]` (the case world's `scenery` entry `[id, x, y, z]`),
   `["item", i]` or `["player"]`. Every dialogue kit and dialogue-dsl action and world key stays available.
 
+`ListenerKit` (listener.py) is the dialogue kit's `Kit` with these added, each recorded at its own path: a listener
+port's provenance lists, as a dialogue port's does ("Per-port provenance" above), the kit and listener actions its cases
+call, the kit and listener stand-ins its JVM loaded (or may have copied from) with the original text inserted into
+them, every kit and listener helper, `listener.py` and `dialogue.py`.
+
 The lookups are the harness's (unrecorded): the registry's own lookups, lowercasing, duplicate checks, locks, events
-and movement are ported and checked by interaction-listeners-oracle. The corpus establishes what the content does:
+and movement are ported and checked by interaction-listeners-oracle. The destination lookup is
+`getOverride(type, id, option) ?: (type, id) ?: (type, option lowercased)`, as `InteractionListeners.run` asks. The corpus establishes what the content does:
 which registrations it makes in which order with which function objects, and what each handler does with its node.
 
 **Lambda identity.** Kotlin makes a lambda that captures nothing once, for every instance of the class, and one that
@@ -373,7 +382,10 @@ taking a number too); the recording host labels them as the JVM does.
 `l::on_equip`, `l::set_dest`, `l::set_dest_options`, `l::set_dest_ids`), the handler types (`On`, `Use`, `Dest`), the
 node a handler receives (`Node::{Npc, Scenery, Item, Player}` with the original's casts) and `ListenerHost`:
 `content::Host` (the shared services and the dialogue host) and `banker::BankHost` (ContentAPI `sendMessage`), plus
-`listen` (one registration), the scenery reads, `replace_scenery` and `open_interface`. A call no member answers is a
+`listen` (one registration), the scenery reads, `replace_scenery`, `open_interface` and `open_dialogue`
+(`dialogueInterpreter.open(key, args...)`; a node passed on as an Object is `Node::arg`, with no cast). Live,
+`open_dialogue` of a key with no ported dialogue plugin is a dead end (below): refused by name, never the silent false
+the empty registry would answer. A call no member answers is a
 new `ListenerHost` member (recorded identically in `oracle/content-kit/listener.rs`, answered live in
 `world/live/ported/listeners.rs` or refused by name), or, when only one port makes it, the port's own `Host`.
 
@@ -391,6 +403,11 @@ The registry's run paths do the rest (movement, the destination override, arriva
 function to `Live::ported_on`/`ported_use`/`ported_dest`, which run the handler with the whole world and send the
 frames it queued. As in ClassScanner, a class that fails to register is logged ("Error loading content") and the scan
 goes on. An NPC's own listener comes before NPCTalkListener's generic "talk-to", as in the original.
+
+A destination override is evaluated once, when the walk is made (`listener_movement`); the original evaluates it at
+each path search. That is the same answer for an override that does not depend on where the target stands (a fixed
+tile, as SawmillListener's); an override that reads the target's position (MTAListeners' tile next to a moving NPC)
+needs the per-search evaluation joined first, so such a port is not live until then.
 
 The live scenarios (`tests/live_listeners/<name>.toml`, run by `listener_scenario` in live_world.rs): where the
 character logs in, then steps that click an NPC's or a scenery's option (by its index in the definition) and wait for a

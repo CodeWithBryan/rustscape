@@ -183,6 +183,27 @@ impl ListenerHost for Live {
             .map_err(|e| bind(&e))?;
         builder::set_active(&mut world, scenery, false).map_err(|e| bind(&e))
     }
+    fn open_dialogue(
+        &mut self,
+        player: &NodeHandle,
+        key: i32,
+        args: &[d::Arg<Live>],
+    ) -> d::Result<bool> {
+        // player.dialogueInterpreter.open(key, args): the live registry holds
+        // only the ported plugins, so a key the original's content would open
+        // and this world cannot is a dead end, refused by name (and counted
+        // for the refusal census), not an answer of false shown as nothing.
+        let interpreter = self.interpreter_of(&P(player.clone()));
+        if interpreter.open(self, key, args)? {
+            return Ok(true);
+        }
+        self.inner.not_ported.skip(
+            "DialogueInterpreter.open of a key with no ported dialogue plugin, from a ported listener",
+        );
+        Err(content::refused(&format!(
+            "DialogueInterpreter.open({key}) from a ported listener (its dialogue plugin is not ported)"
+        )))
+    }
     fn open_interface(&mut self, player: &NodeHandle, id: i32) -> d::Result<()> {
         // player.interfaceManager.open(Component(id)), with the world's
         // interface context (its open closes what is open).

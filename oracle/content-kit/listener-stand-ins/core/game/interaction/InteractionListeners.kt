@@ -2,7 +2,7 @@
 // every member the unchanged InteractionListener.kt calls, with the original's signatures. Each records the
 // registration as it was called ("listen.<member>" with its arguments and the handler's label, "L<n>" by the first
 // registration of that function object) and stores the handler under the original's key, so a case can fire it
-// (ListenerOps.java). Not a port of InteractionListeners: the registry, its duplicate checks and its run paths are
+// (oracle/content-kit/listener-ops, listener-helpers/Listen.java). Not a port of InteractionListeners: the registry, its duplicate checks and its run paths are
 // ported and checked by interaction-listeners-oracle; the live world registers a port's registrations there.
 // Wildcards, interaction metadata and instant classes are not in the kit yet: they fail the case loudly.
 package core.game.interaction
@@ -11,7 +11,7 @@ import core.game.node.Node
 import core.game.node.entity.Entity
 import core.game.node.entity.player.Player
 import core.game.world.map.Location
-import oracle.Listen
+import oracle.Oracle.Listen
 import oracle.Rec
 
 object InteractionListeners {

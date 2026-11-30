@@ -34,10 +34,10 @@ overrides, so each option walks to (3302, 3491) before its handler runs (the liv
 walk is made, as it does for the bankers'). The live_world `sawmill` scenario (tests/live_listeners/sawmill.toml)
 clicks Buy-plank (the plank interface, 403, opens) and Trade (the shop, 620, opens).
 
-Talk-to opens the dialogue key 4250, whose plugin is SawmillOperator (another class, not ported): the live
-interpreter has nothing registered for it and answers false, as the original does with no plugin for a key, so Talk-to
-shows nothing until SawmillOperator is ported. The plank interface's buttons are SawmillPlankInterface's (another
-class, not ported). Both are listed in docs/live-world.md.
+Talk-to opens the dialogue key 4250, whose plugin is SawmillOperator (another class, not ported). Live, that is a dead
+end: `ListenerHost::open_dialogue` refuses the key by name (logged, counted for the refusal census) instead of the
+silent false an empty registry answers; it opens once SawmillOperator is ported. The plank interface's buttons are
+SawmillPlankInterface's (another class, not ported). Both are listed in docs/live-world.md.
 
 ## The corpus
 
@@ -55,8 +55,9 @@ The failures: 4 fail a registration; 12 fail Talk-to's calls (the interpreter re
 
 ## Services
 
-- `player.dialogueInterpreter` and `open(key, npc)`: the dialogue library (`dialogue::Host::interpreter`, the ported
-  interpreter).
+- `player.dialogueInterpreter.open(key, node)`: `ListenerHost::open_dialogue` with the node passed uncast
+  (`Node::arg`): the interpreter read (recorded "interpreter") and the ported interpreter's open; live, a named
+  refusal when no ported plugin opens.
 - `interfaceManager.open(Component(id))`: `ListenerHost::open_interface` (recorded "manager", then "openInterface" with
   the new component's ref); live, `interfaces::open_id` with the world's interface context.
 - `npc.openShop(player)`: `content::Services::open_shop` (shared).

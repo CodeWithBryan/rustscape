@@ -105,6 +105,17 @@ impl<H: ListenerHost> Node<H> {
             _ => Err(d::Error::Cast),
         }
     }
+    /// The node passed on as an `Object` (a dialogue argument, uncast): an
+    /// NPC as itself, any other kind by its class's simple name (all a
+    /// dialogue reads of it).
+    pub fn arg(&self) -> d::Arg<H> {
+        match self {
+            Self::Npc(n) => d::Arg::Npc(n.clone()),
+            Self::Scenery(_) => d::Arg::Other("Scenery"),
+            Self::Item(_) => d::Arg::Other("Item"),
+            Self::Player(_) => d::Arg::Other("Player"),
+        }
+    }
     /// `node.asItem()`: a ClassCastException for another kind.
     pub fn as_item(&self) -> d::Result<&H::Item> {
         match self {
@@ -248,6 +259,17 @@ pub trait ListenerHost: Host + BankHost {
         ticks: i32,
         location: Option<[i32; 3]>,
     ) -> d::Result<()>;
+    /// `player.getDialogueInterpreter().open(key, args...)` from a listener:
+    /// the interpreter read, then the open (its answer: whether a plugin
+    /// opened). The live world refuses by name a key with no ported dialogue
+    /// plugin (a dead end, docs/content-porting.md), where the original's
+    /// plugin would have opened.
+    fn open_dialogue(
+        &mut self,
+        player: &NodeHandle,
+        key: i32,
+        args: &[d::Arg<Self>],
+    ) -> d::Result<bool>;
     /// `player.getInterfaceManager().open(Component(id))`: the manager read,
     /// the new Component, then the open (Kotlin evaluates the receiver
     /// before the argument).

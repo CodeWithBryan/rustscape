@@ -5,7 +5,8 @@
 //!
 //! Talk-to opens the operator's dialogue by key
 //! (`player.dialogueInterpreter.open(4250, node)`: SawmillOperator, another
-//! class, answers it where it is registered), Buy-plank opens the plank
+//! class not ported yet, answers it in the original; the live world refuses
+//! the key by name), Buy-plank opens the plank
 //! interface (`interfaceManager.open(Component(403))`; its buttons are
 //! SawmillPlankInterface's, another class) and Trade opens the NPC's shop
 //! (`node.asNpc().openShop(player)`); each answers true. The three options'
@@ -13,7 +14,7 @@
 //! fixtures/sawmill-listener (docs/sawmill-listener.md).
 use crate::world::{
     content::listener::{self as l, Dest, Listener, ListenerHost, Node, On},
-    dialogue::{self as d, Arg, NodeHandle, Result},
+    dialogue::{NodeHandle, Result},
 };
 
 /// The scanned class name.
@@ -63,9 +64,7 @@ fn define_listeners<H: ListenerHost>(host: &mut H) -> Result<()> {
 
 /// `player.dialogueInterpreter.open(4250, node)`; true.
 fn talk_to<H: ListenerHost>(host: &mut H, player: &NodeHandle, node: &Node<H>) -> Result<bool> {
-    let interpreter = host.interpreter(player)?.ok_or(d::Error::Null)?;
-    let npc = node.as_npc()?.clone();
-    interpreter.open(host, OPERATOR, &[Arg::Npc(npc)])?;
+    host.open_dialogue(player, OPERATOR, &[node.arg()])?;
     Ok(true)
 }
 
