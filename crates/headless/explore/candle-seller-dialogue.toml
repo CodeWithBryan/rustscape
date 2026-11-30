@@ -1,0 +1,12 @@
+# The candle seller (CandleSellerDialogue, docs/candle-seller-dialogue.md):
+# the purchase branch depends on the coins held and a free slot.
+[[target]]
+npc = 1834
+at = [3169, 3176, 0]
+label = "1000 coins"
+inventory = [[0, 995, 1000]]
+
+[[target]]
+npc = 1834
+at = [3169, 3176, 0]
+label = "no coins"

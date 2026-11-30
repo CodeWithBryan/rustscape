@@ -17,4 +17,7 @@ sha2.workspace = true
 [dev-dependencies]
 rs09-server = { path = "../server" }
 rs09-cache.workspace = true
+# The dialogue explorer's target files (tests/dialogue_explorer.rs), pinned as
+# in rs09-server.
+toml = { version = "=0.8.23", default-features = false, features = ["parse"] }
 tokio = { workspace = true, features = ["test-util"] }

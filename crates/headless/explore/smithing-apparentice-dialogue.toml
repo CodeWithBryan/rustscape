@@ -1,0 +1,7 @@
+# SmithingApparenticeDialogue (docs/lumbridge-tutors.md): the Varrock
+# smithing apprentice and the Lumbridge smelting tutor.
+[[target]]
+npc = 7959
+
+[[target]]
+npc = 4904

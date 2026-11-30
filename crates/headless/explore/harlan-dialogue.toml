@@ -1,0 +1,9 @@
+# Harlan, the melee tutor (docs/harlan-dialogue.md): he hands out a
+# training sword and shield the player lacks.
+[[target]]
+npc = 705
+
+[[target]]
+npc = 705
+label = "holds the sword and shield"
+inventory = [[0, 9703, 1], [1, 9704, 1]]

@@ -1,0 +1,9 @@
+# Nemarti, the ranged tutor (docs/ranged-tutor-dialogue.md): he hands out
+# a training bow and arrows the player lacks.
+[[target]]
+npc = 1861
+
+[[target]]
+npc = 1861
+label = "holds the bow and arrows"
+inventory = [[0, 9705, 1], [1, 9706, 25]]

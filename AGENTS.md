@@ -270,3 +270,4 @@ list of what else to run.
 | Client smoke | `crates/client/src/game/npc_menu_capture.rs` | [docs/client-smoke.md](docs/client-smoke.md) | `cargo xtask client-smoke` (needs `RS09_ALLOW_VISUAL=1`) |
 | Headless sessions and scenery | `crates/headless/src`, `crates/client-data/src` | [docs/headless-scenery.md](docs/headless-scenery.md) | headless Session/scenery tests, `game-packets-oracle` |
 | Headless agent | `crates/headless/src/agent.rs` | [docs/headless-agent.md](docs/headless-agent.md) | headless agent tests, `live_agent` |
+| Dialogue explorer and the live log tap | `crates/headless/src/explore.rs`, `crates/headless/tests/dialogue_explorer.rs`, `crates/headless/explore`, `world/live/log_tap.rs` | [docs/dialogue-explorer.md](docs/dialogue-explorer.md) | headless explore tests, `RS09_EXPLORE=all` `dialogue_explorer` |

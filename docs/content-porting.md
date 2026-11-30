@@ -29,6 +29,9 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   a failure printed, not fatal). A dialogue that reaches a named refusal
   (`content::refused`) is closed with DialogueInterpreter.close() and the
   refusal is listed in docs/live-world.md ("Dead ends" below).
+- Before handing a port over, run the dialogue explorer on it (recipe step 8, docs/dialogue-explorer.md):
+  `RS09_EXPLORE=<topic> cargo test -p rs09-headless --test dialogue_explorer`, with its
+  `crates/headless/explore/<topic>.toml`. No path may hang, error or leave a refused dialogue open.
 
 ## Overview
 
@@ -133,11 +136,20 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
    arrives on; the full live_world run picks the file up, and `RS09_LIVE_SCENARIOS=<name>` runs it alone. A check the
    format cannot express (a save edit, frames, a second player) is a coded scenario in `live_world.rs`. Run it with
    the cache and the template; a SKIPPED run establishes nothing.
-8. **Document.** Fill `docs/<topic>.md` (what is ported, the cases and counts, how many failure cases fail a call
+8. **Explore it.** Before handing the port over, walk every branch of it in the live world with the dialogue
+   explorer ([dialogue-explorer.md](dialogue-explorer.md)): add `crates/headless/explore/<topic>.toml` (the NPC, and
+   one `[[target]]` per state a branch depends on: coins held, a skill level, an attribute, a quest stage), then
+   `RS09_EXPLORE=<topic> cargo test -p rs09-headless --test dialogue_explorer -- --nocapture`. It logs a fresh
+   character in for every path, takes every option and Continue, and fails on a path that hangs, errors, never
+   opens or leaves a refused dialogue open (the dead-end rule below). Read `target/dialogue-explorer/summary.txt`:
+   every refusal it lists must be one the port's doc and docs/live-world.md name. Put the summary's line for the
+   port in the PR. The scenario of step 7 stays: it checks texts and items, the explorer checks that every branch
+   ends.
+9. **Document.** Fill `docs/<topic>.md` (what is ported, the cases and counts, how many failure cases fail a call
    of the content itself and how many a call of the library under it, what each service became, what is not
    covered, and a `## Rules for changes` section with the quirks to keep) and add its row to docs/content-index.md.
    AGENTS.md gets no line: its one content rule points here.
-9. **Check.** `cargo fmt --check`, `cargo +1.97.0 clippy --workspace --all-targets -- -D warnings`,
+10. **Check.** `cargo fmt --check`, `cargo +1.97.0 clippy --workspace --all-targets -- -D warnings`,
    `cargo xtask <topic>-oracle --check`, the port's test, `content_registry`, `python tools/run_oracles.py
    --check-inputs`, the suites of the libraries it runs on
    (for a dialogue: `dialogue_dsl`, `dialogue`, `plain_dialogue`, `live_world`) and `cargo xtask dialogue-dsl-oracle
@@ -145,7 +157,8 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
 
 ### Files every port edits
 
-One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. Two ports collide
+One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. Its explorer target
+(`crates/headless/explore/<topic>.toml`) and live scenario are files of its own. Two ports collide
 there only when their lines land next to each other; take both sides. A port with its own `Host` also edits
 `oracle/content-kit/hosts.rs` (its block, at the marker) and `world/live/ported/mod.rs` (`mod <module>;`). A port
 that has to change a stand-in or a shared host changes every port's provenance (below): that belongs in its own PR,

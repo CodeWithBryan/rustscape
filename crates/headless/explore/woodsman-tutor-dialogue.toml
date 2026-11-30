@@ -1,0 +1,10 @@
+# Wilfred, the woodsman tutor (docs/lumbridge-tutors.md): the skillcape
+# branch needs level 99 Woodcutting (skill 8) and the coins for the cape.
+[[target]]
+npc = 4906
+
+[[target]]
+npc = 4906
+label = "99 woodcutting, 99000 coins"
+skills = [[8, 99]]
+inventory = [[0, 995, 99000]]
