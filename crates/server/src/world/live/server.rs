@@ -96,6 +96,29 @@ pub struct Stats {
     pub saves_written: AtomicU64,
     /// Saves the saver thread could not write.
     pub saves_failed: AtomicU64,
+    /// The world's log lines a tick wrote that are refusals ("not ported in
+    /// the live world: ...") or printed stack traces, in order: what a test
+    /// asserts a plain action does not cause.
+    pub logged: std::sync::Mutex<Vec<String>>,
+}
+impl Stats {
+    /// Copies the refusals and stack traces `log` gained since `from`.
+    fn tap(&self, log: &[String], from: usize) {
+        let from = if from <= log.len() { from } else { 0 };
+        let new: Vec<String> = log[from..]
+            .iter()
+            .filter(|l| {
+                l.contains(crate::world::content::REFUSED) || l.starts_with("printStackTrace")
+            })
+            .cloned()
+            .collect();
+        if !new.is_empty() {
+            self.logged
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .extend(new);
+        }
+    }
 }
 
 /// What the world's end left: the counts `run()` checks before it exits.
@@ -533,6 +556,7 @@ fn run_ticks(
             );
         }
         last_start = Some(start);
+        let logged = live.inner.log.len();
         // What an admission queues (the management events' packets) waits
         // in the write queue for this tick's flush, as the original's does.
         while let Ok(join) = admissions.try_recv() {
@@ -542,6 +566,7 @@ fn run_ticks(
         read_input(live);
         tick(live);
         worker_checks(live);
+        stats.tap(&live.inner.log, logged);
         stats.ticks.fetch_add(1, Ordering::Relaxed);
         stats
             .players

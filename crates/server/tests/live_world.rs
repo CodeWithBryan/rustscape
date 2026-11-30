@@ -657,7 +657,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
             .await
             .unwrap();
         let address = server.tcp;
-        drive(address, &saves, Some(&accounts)).await;
+        drive(address, &saves, Some(&accounts), Some(&stats.logged)).await;
         server.shutdown().await.unwrap();
     });
     let ticks = stats.ticks.load(Ordering::Relaxed);
@@ -1473,6 +1473,7 @@ async fn drive(
     address: std::net::SocketAddr,
     saves: &std::path::Path,
     accounts: Option<&Arc<dyn rs09_server::auth::storage::AccountStorage>>,
+    logged: Option<&std::sync::Mutex<Vec<String>>>,
 ) {
     // A new character.
     let (code, one) = Client::login(address, "traceone").await;
@@ -1485,6 +1486,14 @@ async fn drive(
         |c| c.base.is_some() && c.updates.len() >= 2,
     )
     .await;
+    // A plain login logs no refusal and prints no stack trace (the world's
+    // refusal and stack-trace lines, tapped per tick: server::Stats::logged).
+    // LoginValidationPlugin's quest point cape check reaches ContentAPI
+    // anyInEquipment, answered by the live ContentAPI binding.
+    if let Some(logged) = logged {
+        let lines = logged.lock().unwrap().clone();
+        assert!(lines.is_empty(), "a plain login logged {lines:?}");
+    }
     let rebuild = one.frames.iter().position(|f| f.opcode == 162).unwrap();
     let first_update = one.frames.iter().position(|f| f.opcode == 225).unwrap();
     eprintln!(
@@ -10001,7 +10010,7 @@ fn running_server_scenario() {
         .enable_all()
         .build()
         .unwrap()
-        .block_on(drive(address, std::path::Path::new(&saves), None));
+        .block_on(drive(address, std::path::Path::new(&saves), None, None));
     eprintln!("scenario finished in {} ms", started.elapsed().as_millis());
 }
 

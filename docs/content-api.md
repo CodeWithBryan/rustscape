@@ -91,7 +91,8 @@ with Kotlin 1.8.20 and replays every case against the Rust bodies
 - **The live binding is partial.** world/live/ported/content_api.rs binds
   `content_api::Host` to the live world for the functions the shared content
   services call (`content::Services`'s `api_*` members, docs/content-porting.md
-  "Shared services"): `Item`, the canonical player's containers
+  "Shared services") and the global handlers' `anyInEquipment`
+  (LoginValidationPlugin's quest point cape check at every login): `Item`, the canonical player's containers
   (add/remove/contains/getAmount/toArray/get/freeSlots/hasSpaceFor),
   `GroundItemManager.create`, `Player.sendMessages`, an NPC's
   `Entity.sendChat`, `Animator.animate`/`forceAnimation` and

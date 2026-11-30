@@ -688,6 +688,16 @@ impl Live {
         })
         .map_err(to_dialogue)
     }
+    /// ContentAPI `anyInEquipment(player, ids...)` for the world's other
+    /// hosts (the global handlers' LoginValidationPlugin quest point check).
+    pub fn content_api_any_in_equipment(
+        &mut self,
+        player: &NodeHandle,
+        ids: &[i32],
+    ) -> crate::world::dialogue::Result<bool> {
+        let node = self.content_api_player(player)?;
+        self.with_content_api(|h| api::items::any_in_equipment(h, &node, ids))
+    }
     /// The content_api node of a player of this world.
     pub fn content_api_player(&self, player: &NodeHandle) -> crate::world::dialogue::Result<Node> {
         self.content_player(player).map(Node::Player)
