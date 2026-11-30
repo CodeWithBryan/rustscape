@@ -14,6 +14,7 @@ pinned jar). `--check` regenerates in memory and fails if the file differs.
 import argparse
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
