@@ -785,6 +785,21 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   (recorded as GameWorld.settings, apart from the core's "settings"), the
   shoelace open's arguments evaluated every pass and the call-site null
   check of the plugin's npc field before openDialogue.
+  The Lumbridge skill tutors and the Lumbridge Guide
+  (docs/lumbridge-tutors.md: Woodsman, Fishing, Mining, Cooking, Crafting
+  and Prayer tutors, LumbridgeGuideDialogue; the *-tutor-dialogue,
+  miningtutor-dialogue and lumbridge-guide-dialogue oracles and
+  content_<module> suites, plus the live_world `skilltutors`, `woodsman`
+  and `lumbridgeguide` scenarios): preserve the 1,165/460/287/601/227/368/
+  1,398 cases. Keep the Woodsman's `freeSlots() == 1` refusal followed by the
+  coin check (whose stage replaces 99), the trimmed cape only above one
+  mastered skill, the unreachable stages, the mining tutor's "Are there are",
+  the Guide's four reads on every pass and second isStaff after end(). None
+  of these seven classes gives a starting tool in the original (the combat
+  tutors Harlan, Nemarti and Mikasi do give items: #86): never add one here. The Guide's
+  quest stages are its own service (the live dialogue host refuses
+  getStage); ModeratorZone.teleport and Graphics.send stay named refusals
+  live. Java DialoguePlugin field calls are world/content/java_plugin.rs.
 - For the Lumbridge combat tutors (world/content/lumbridge: HarlanDialogue,
   RangedTutorDialogue, MagicTutorDialogue, GameInstructorPlugin and their
   shared tutors::Host; world/live/ported/tutors.rs and npc_options.rs), run

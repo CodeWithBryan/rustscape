@@ -94,14 +94,32 @@ pub mod container_ownership;
 #[path = "../content_api.rs"]
 pub mod content_api;
 
+#[path = "../content_cooking_tutor_dialogue.rs"]
+pub mod content_cooking_tutor_dialogue;
+
+#[path = "../content_crafting_tutor_dialogue.rs"]
+pub mod content_crafting_tutor_dialogue;
+
 #[path = "../content_donie_dialogue.rs"]
 pub mod content_donie_dialogue;
+
+#[path = "../content_fishing_tutor_dialogue.rs"]
+pub mod content_fishing_tutor_dialogue;
 
 #[path = "../content_harlan_dialogue.rs"]
 pub mod content_harlan_dialogue;
 
+#[path = "../content_lumbridge_guide_dialogue.rs"]
+pub mod content_lumbridge_guide_dialogue;
+
 #[path = "../content_magic_tutor_dialogue.rs"]
 pub mod content_magic_tutor_dialogue;
+
+#[path = "../content_miningtutor_dialogue.rs"]
+pub mod content_miningtutor_dialogue;
+
+#[path = "../content_prayer_tutor_dialogue.rs"]
+pub mod content_prayer_tutor_dialogue;
 
 #[path = "../content_ranged_tutor_dialogue.rs"]
 pub mod content_ranged_tutor_dialogue;
@@ -111,6 +129,9 @@ pub mod content_registry;
 
 #[path = "../content_timers.rs"]
 pub mod content_timers;
+
+#[path = "../content_woodsman_tutor_dialogue.rs"]
+pub mod content_woodsman_tutor_dialogue;
 
 #[path = "../cooking.rs"]
 pub mod cooking;

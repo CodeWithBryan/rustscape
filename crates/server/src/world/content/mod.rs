@@ -15,6 +15,7 @@ use crate::world::{
     dialogue_dsl,
 };
 
+pub mod java_plugin;
 pub mod lumbridge;
 // content-scaffold: modules
 
@@ -36,6 +37,13 @@ macro_rules! hosts {
 }
 hosts! {
     lumbridge::donie_dialogue::Host,
+    lumbridge::crafting_tutor_dialogue::Host,
+    lumbridge::woodsman_tutor_dialogue::Host,
+    lumbridge::fishing_tutor_dialogue::Host,
+    lumbridge::miningtutor_dialogue::Host,
+    lumbridge::cooking_tutor_dialogue::Host,
+    lumbridge::prayer_tutor_dialogue::Host,
+    lumbridge::lumbridge_guide_dialogue::Host,
     lumbridge::tutors::Host,
     lumbridge::harlan_dialogue::Host,
     lumbridge::ranged_tutor_dialogue::Host,
@@ -51,6 +59,13 @@ hosts! {
 /// test fails while a module of a listed class keeps a "not ported yet" stub.
 pub const LIVE_DIALOGUES: &[&str] = &[
     "content.region.misthalin.lumbridge.dialogue.DonieDialogue",
+    "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.CraftingTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.FishingTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.LumbridgeGuideDialogue",
+    "content.region.misthalin.lumbridge.dialogue.MiningtutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.PrayerTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue",
     "content.region.misthalin.lumbridge.dialogue.HarlanDialogue",
     "content.region.misthalin.lumbridge.dialogue.RangedTutorDialogue",
     "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue",
@@ -90,6 +105,27 @@ pub fn dialogue_plugin<H: Host>(class: &str) -> Option<Plugin<H>> {
     let plugin = match class {
         "content.region.misthalin.lumbridge.dialogue.DonieDialogue" => {
             lumbridge::donie_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.CraftingTutorDialogue" => {
+            lumbridge::crafting_tutor_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue" => {
+            lumbridge::woodsman_tutor_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.FishingTutorDialogue" => {
+            lumbridge::fishing_tutor_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.MiningtutorDialogue" => {
+            lumbridge::miningtutor_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue" => {
+            lumbridge::cooking_tutor_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.PrayerTutorDialogue" => {
+            lumbridge::prayer_tutor_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.LumbridgeGuideDialogue" => {
+            lumbridge::lumbridge_guide_dialogue::prototype()
         }
         "content.region.misthalin.lumbridge.dialogue.HarlanDialogue" => {
             lumbridge::harlan_dialogue::prototype()

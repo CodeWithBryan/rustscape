@@ -1702,6 +1702,9 @@ async fn drive(
                 "events" => events_scenario(address, saves).await,
                 "multiway" => multiway_scenario(address, saves).await,
                 "donie" => donie_scenario(address, saves).await,
+                "skilltutors" => skill_tutors_scenario(address, saves).await,
+                "woodsman" => woodsman_scenario(address, saves).await,
+                "lumbridgeguide" => lumbridge_guide_scenario(address, saves, accounts).await,
                 "harlan" => harlan_scenario(address, saves).await,
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
@@ -1786,6 +1789,9 @@ async fn drive(
     events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
     donie_scenario(address, saves).await;
+    skill_tutors_scenario(address, saves).await;
+    woodsman_scenario(address, saves).await;
+    lumbridge_guide_scenario(address, saves, accounts).await;
     harlan_scenario(address, saves).await;
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
@@ -10473,6 +10479,655 @@ async fn donie_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     assert_eq!(one.texts.len(), texts, "nothing is said after the end");
     one.send(close_interface()).await;
     one.pump(Duration::from_secs(1)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// What one step of a scripted conversation sends (the tutor scenarios).
+#[derive(Clone, Copy)]
+enum Press {
+    /// Talk-to (NPC_ACTION_1) on the NPC.
+    Talk,
+    /// Continue on the chatbox the last line was sent to.
+    Next,
+    /// The option with this text on the options chatbox just shown.
+    Pick(&'static str),
+}
+
+/// A character made from traceone's save at `at` (with `inventory` and a
+/// further edit of its save), logged in and rebuilt, with an NPC of type
+/// `npc` in view: the client and that NPC's index.
+async fn near_npc(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    edit: impl FnOnce(&mut Value),
+    npc: i32,
+) -> (Client, i32) {
+    write_save_with(
+        &saves.join("players"),
+        "traceone",
+        name,
+        at,
+        inventory,
+        edit,
+    );
+    let mut one = enter(address, name).await;
+    let find = move |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == npc)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until(Duration::from_secs(15), "the NPC in view", |c| {
+        find(c).is_some()
+    })
+    .await;
+    let index = find(&one).unwrap();
+    (one, index)
+}
+
+/// One step: sends `press`, waits for a line containing `expect` and checks
+/// the chatbox it was sent to (241-244 an NPC's or an item message's 1-4
+/// lines, 64-67 the player's, 224 + 2 * n n options).
+async fn converse(one: &mut Client, npc: i32, press: Press, expect: &str, chatbox: i32) {
+    let frame = match press {
+        Press::Talk => npc_option1(npc),
+        Press::Next => {
+            let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+            continue_option(last >> 16, 5)
+        }
+        Press::Pick(option) => {
+            let at = one
+                .texts
+                .iter()
+                .rev()
+                .find(|(_, _, t)| t == option)
+                .map(|(_, p, _)| *p)
+                .unwrap_or_else(|| panic!("{}: no option {option:?} shown", one.name));
+            continue_option(at >> 16, at & 0xffff)
+        }
+    };
+    let from = one.texts.len();
+    one.send(frame).await;
+    one.until_pinging(Duration::from_secs(20), expect, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t.contains(expect))
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    assert_eq!(at >> 16, chatbox, "{}: {expect:?}'s chatbox", one.name);
+}
+
+/// The texts sent since `from`.
+fn said_since(one: &Client, from: usize) -> Vec<String> {
+    one.texts[from..]
+        .iter()
+        .map(|(_, _, t)| t.clone())
+        .collect()
+}
+
+/// The Continue that ends a conversation: the interpreter closes the
+/// chatbox (CloseInterface, 149) and nothing more is said. Then logs out.
+async fn conversation_ends(mut one: Client) {
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let (frames, texts) = (one.frames.len(), one.texts.len());
+    one.send(continue_option(last >> 16, 5)).await;
+    one.pump(Duration::from_secs(2)).await;
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "{}: the end closes the chatbox (149): frames {after:?}",
+        one.name
+    );
+    assert_eq!(
+        one.texts.len(),
+        texts,
+        "{}: nothing is said after the end",
+        one.name
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Lumbridge skill tutors without items (world/content/lumbridge,
+/// docs/lumbridge-tutors.md): a new character beside each, Talk-to through
+/// NPCTalkListener to the ported DialoguePlugin `Live::install_ported`
+/// registered, one main branch walked to its end. The fishing tutor (4901):
+/// the fish menu, small net fishing and its item messages, back to the menu,
+/// goodbye. The mining tutor (4902): the quests answer (the player's line
+/// keeps the original's "Are there are"), goodbye. The cooking tutor (4899):
+/// the food menu, the pie's double item messages and lines, back, goodbye.
+/// The crafting tutor (4900, upstairs in the castle): the whole dialogue.
+/// The prayer tutor (4903): the tips, whose first line names the player.
+/// None gives an item: each inventory is unchanged.
+async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    use Press::{Next, Pick, Talk};
+    let menu4 = 232;
+    let menu3 = 230;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "fishtutor",
+        [3244, 3157, 0],
+        &[],
+        |_| {},
+        4901,
+    )
+    .await;
+    converse(&mut one, npc, Talk, "Tell me about different fish.", menu4).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Tell me about different fish."),
+        "Tell me about different fish.",
+        64,
+    )
+    .await;
+    converse(&mut one, npc, Next, "Rod and Fly Fishing", menu4).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Small Net Fish"),
+        "Ahoy, small net fishin'",
+        241,
+    )
+    .await;
+    converse(&mut one, npc, Next, "Shrimps and anchovies", 241).await;
+    converse(&mut one, npc, Next, "Small Net Fish", menu4).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Tell me about..."),
+        "Where and what should I fish?",
+        menu4,
+    )
+    .await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    assert_eq!(
+        one.containers.get(&93).map_or(0, |c| c.len()),
+        0,
+        "no item from the fishing tutor"
+    );
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "minetutor",
+        [3227, 3148, 0],
+        &[],
+        |_| {},
+        4902,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "Are there any mining related quests?",
+        menu3,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Are there any mining related quests?"),
+        "Are there are mining related quests?",
+        64,
+    )
+    .await;
+    converse(&mut one, npc, Next, "speak to Doric", 243).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "Can you teach me the basics of mining please?",
+        menu3,
+    )
+    .await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "cooktutor",
+        [3231, 3198, 0],
+        &[],
+        |_| {},
+        4899,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "Tell me about different food I can make.",
+        menu3,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Tell me about different food I can make."),
+        "Tell me about different food",
+        64,
+    )
+    .await;
+    converse(&mut one, npc, Next, "Go back to teaching", 234).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Pie"),
+        "Use a pot of flour with a bucket of water.",
+        241,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "Use the pastry dough with a pie dish",
+        241,
+    )
+    .await;
+    converse(&mut one, npc, Next, "cooking range. Mmmm...pie.", 242).await;
+    converse(&mut one, npc, Next, "There's pizza too!", 244).await;
+    converse(&mut one, npc, Next, "Fish and Meat", 234).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Go back to teaching"),
+        "Can you teach me the basics of cooking please?",
+        menu3,
+    )
+    .await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "crafttutor",
+        [3211, 3213, 1],
+        &[],
+        |_| {},
+        4900,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "Can you teach me the basics of crafting please?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "with crafting will be marked on your mini map.",
+        244,
+    )
+    .await;
+    converse(&mut one, npc, Next, "I see... so where should I start?", 64).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "you can find it on the roof of this very castle.",
+        242,
+    )
+    .await;
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "prayertutor",
+        [3244, 3215, 0],
+        &[],
+        |_| {},
+        4903,
+    )
+    .await;
+    converse(&mut one, npc, Talk, "Tell me about different bones.", menu3).await;
+    let tip = "I already know about the basic prayers, got any tips?";
+    converse(&mut one, npc, Pick(tip), tip, 64).await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "? Always. There are many", 244).await;
+    assert!(
+        said_since(&one, from)
+            .iter()
+            .any(|t| t.starts_with("For you ") && t.to_lowercase().contains("prayertutor")),
+        "the tip names the player: {:?}",
+        said_since(&one, from)
+    );
+    converse(&mut one, npc, Next, "useful prayers.", 241).await;
+    converse(&mut one, npc, Next, "wilderness is protect item.", 243).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "a risky business, store your items",
+        243,
+    )
+    .await;
+    converse(&mut one, npc, Next, tip, menu3).await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    conversation_ends(one).await;
+}
+
+/// Wilfred, the woodcutting tutor (4906, docs/lumbridge-tutors.md), whose
+/// only item-giving branch is the Skillcape of Woodcutting. Level 1: the
+/// trees and axes menu, the axes branch (its item messages; "talk to me if
+/// you have mislaid yours" gives no axe), back, goodbye; the inventory stays
+/// empty. 99 Woodcutting with 99,000 coins: the offer, "Yes, please." and
+/// the purchase: the coins removed, the cape 9807 (one mastered skill) and
+/// the hood 9809 added, then the farewell. 99 Woodcutting with 98,999 coins:
+/// the refusal "Sorry, I don't seem to have enough coins." with the coins
+/// kept.
+async fn woodsman_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    use Press::{Next, Pick, Talk};
+    let at = [3231, 3244, 0];
+    let master = |save: &mut Value| {
+        save["skills"][8]["static"] = Value::String("99".into());
+        save["skills"][8]["dynamic"] = Value::String("99".into());
+        save["skills"][8]["experience"] = Value::String("13034431.0".into());
+    };
+
+    let (mut one, npc) = near_npc(address, saves, "woodsone", at, &[], |_| {}, 4906).await;
+    let trees = "Tell me about different trees and axes.";
+    converse(&mut one, npc, Talk, trees, 230).await;
+    converse(&mut one, npc, Pick(trees), trees, 64).await;
+    converse(&mut one, npc, Next, "Magic and other trees", 234).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Axes"),
+        "talk to me if you have mislaid yours.",
+        241,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "can wield your woodcutting axe as a weapon",
+        243,
+    )
+    .await;
+    converse(&mut one, npc, Next, "anything up to steel you can buy", 241).await;
+    converse(&mut one, npc, Next, "Rune axes can be player made", 241).await;
+    converse(&mut one, npc, Next, "Oak and Willow", 234).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Go back to teaching"),
+        "What is that cape you're wearing?",
+        230,
+    )
+    .await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    assert_eq!(
+        one.containers.get(&93).map_or(0, |c| c.len()),
+        0,
+        "no axe from the woodsman"
+    );
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "woodstwo",
+        at,
+        &[(0, 995, 99000)],
+        master,
+        4906,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "maybe you are interested in buying a Skillcape of",
+        244,
+    )
+    .await;
+    converse(&mut one, npc, Next, "No, thank you.", 228).await;
+    converse(&mut one, npc, Pick("Yes, please."), "Yes, please.", 64).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "Excellent! Wear that cape with pride my friend.",
+        241,
+    )
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the cape and hood", |c| {
+        c.slot_of(93, 9807).is_some()
+            && c.slot_of(93, 9809).is_some()
+            && c.slot_of(93, 995).is_none()
+    })
+    .await;
+    converse(&mut one, npc, Next, "Will do, Wilfred.", 64).await;
+    converse(&mut one, npc, Next, "Very well, farewell adventurer.", 241).await;
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "woodsthree",
+        at,
+        &[(0, 995, 98999)],
+        master,
+        4906,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "maybe you are interested in buying a Skillcape of",
+        244,
+    )
+    .await;
+    converse(&mut one, npc, Next, "No, thank you.", 228).await;
+    converse(&mut one, npc, Pick("Yes, please."), "Yes, please.", 64).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "Sorry, I don't seem to have enough coins.",
+        64,
+    )
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    let held = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(
+        held.get(&0),
+        Some(&(995, 98999)),
+        "the coins are kept: {held:?}"
+    );
+    assert!(
+        one.slot_of(93, 9807).is_none() && one.slot_of(93, 9809).is_none(),
+        "no cape without the coins"
+    );
+    converse(&mut one, npc, Next, "Very well, farewell adventurer.", 241).await;
+    conversation_ends(one).await;
+}
+
+/// Phileas, the Lumbridge Guide (2244, docs/lumbridge-tutors.md).
+/// Characters made from traceone's save are administrators (`isStaff`):
+/// the greeting, then four topics and "More Options..." (the bank hidden),
+/// whose topics offer the P-Mod room; its answer, then the Continue that
+/// ends the dialogue and reaches ModeratorZone.teleport, which the live
+/// world refuses by name: the chatbox closes and the player stays put.
+/// Regular players (accounts stored with rights 0; needs the in-process
+/// world's account storage): the five topics with the bank and no "More
+/// Options...", where to find a quest (no Cook's Assistant stage in the
+/// save: the Cook) and the end; security, its two lines (the second
+/// finishes a Lumbridge diary task) and back to the topics. A regular
+/// standard ironman: the bank moves to "More Options...", whose topics offer
+/// de-ironing; the three warnings, "Yes, I'm sure.", the check and "Sit
+/// still for a moment..."; the next Continue reaches the spell's
+/// Graphics.send at a location, refused by name, so the spell's line is
+/// never sent.
+async fn lumbridge_guide_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    accounts: Option<&Arc<dyn rs09_server::auth::storage::AccountStorage>>,
+) {
+    use Press::{Next, Pick, Talk};
+    let at = [3233, 3229, 0];
+
+    let (mut one, npc) = near_npc(address, saves, "guidestaff", at, &[], |_| {}, 2244).await;
+    converse(&mut one, npc, Talk, "I am Phileas, the Lumbridge", 243).await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "More Options...", 234).await;
+    assert!(
+        !said_since(&one, from)
+            .iter()
+            .any(|t| t == "Where can I find a bank?"),
+        "a staff member's bank topic is under More Options"
+    );
+    let pmod = "I would like to access the P-Mod room.";
+    converse(&mut one, npc, Pick("More Options..."), pmod, 230).await;
+    converse(&mut one, npc, Pick(pmod), pmod, 64).await;
+    converse(&mut one, npc, Next, "Yes, of course.", 241).await;
+    let before = one.position();
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let (frames, texts) = (one.frames.len(), one.texts.len());
+    one.send(continue_option(last >> 16, 5)).await;
+    one.pump(Duration::from_secs(3)).await;
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(after.contains(&149), "end() closes the chatbox: {after:?}");
+    assert_eq!(one.texts.len(), texts, "nothing is said after the end");
+    assert_eq!(one.position(), before, "the P-Mod room teleport is refused");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let Some(accounts) = accounts else {
+        eprintln!("SKIPPED: the Guide's regular players need their accounts in-process");
+        return;
+    };
+    let regular = |name: &str| {
+        let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
+        account.username = name.into();
+        account.rights = 0;
+        accounts.store(account.shared()).expect("a regular account");
+    };
+
+    regular("guideone");
+    let (mut one, npc) = near_npc(address, saves, "guideone", at, &[], |_| {}, 2244).await;
+    converse(&mut one, npc, Talk, "I am Phileas, the Lumbridge", 243).await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "Where can I find a bank?", 234).await;
+    assert!(
+        !said_since(&one, from)
+            .iter()
+            .any(|t| t == "More Options..."),
+        "no More Options for a player who is neither staff nor an ironman"
+    );
+    let quest = "Where can I find a quest to go on?";
+    converse(&mut one, npc, Pick(quest), quest, 64).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "You can try talking to the Cook in the Lumbridge",
+        242,
+    )
+    .await;
+    conversation_ends(one).await;
+
+    regular("guidetwo");
+    let (mut one, npc) = near_npc(address, saves, "guidetwo", at, &[], |_| {}, 2244).await;
+    converse(&mut one, npc, Talk, "I am Phileas, the Lumbridge", 243).await;
+    converse(&mut one, npc, Next, "Where can I find a bank?", 234).await;
+    let security = "I'd like to know more about security.";
+    converse(&mut one, npc, Pick(security), security, 64).await;
+    converse(&mut one, npc, Next, "Stronghold of Security", 244).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "bit of an adventure at the same time.",
+        244,
+    )
+    .await;
+    converse(&mut one, npc, Next, "Where can I find a bank?", 234).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    regular("guideiron");
+    let ironman = |save: &mut Value| save["ironManMode"] = Value::String("1".into());
+    let (mut one, npc) = near_npc(address, saves, "guideiron", at, &[], ironman, 2244).await;
+    converse(&mut one, npc, Talk, "I am Phileas, the Lumbridge", 243).await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "More Options...", 234).await;
+    assert!(
+        !said_since(&one, from)
+            .iter()
+            .any(|t| t == "Where can I find a bank?"),
+        "an ironman's bank topic is under More Options"
+    );
+    converse(
+        &mut one,
+        npc,
+        Pick("More Options..."),
+        "I would like to de-iron.",
+        230,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Pick("I would like to de-iron."),
+        "I would like to de-iron.",
+        64,
+    )
+    .await;
+    converse(&mut one, npc, Next, "let me give you a word of", 242).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "you will not have the option to return.",
+        242,
+    )
+    .await;
+    converse(&mut one, npc, Next, "remove ironman mode?", 242).await;
+    converse(&mut one, npc, Next, "No, I've changed my mind.", 228).await;
+    converse(&mut one, npc, Pick("Yes, I'm sure."), "Yes, I'm sure.", 64).await;
+    converse(&mut one, npc, Next, "let me just check one thing...", 241).await;
+    converse(&mut one, npc, Next, "Sit", 242).await;
+    let from = one.texts.len();
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert!(
+        !said_since(&one, from)
+            .iter()
+            .any(|t| t.contains("strange spell")),
+        "the spell is refused at Graphics.send: {:?}",
+        said_since(&one, from)
+    );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
