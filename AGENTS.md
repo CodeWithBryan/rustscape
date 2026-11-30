@@ -2906,3 +2906,8 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   Full-window modal backdrop is an opt-in difference, default off (the
   owner's decision of 2026-11-29): `--full-window-backdrop`,
   ui/modal_backdrop.rs, docs/visual-client.md.
+  Wrapping of dialogue lines too wide for the chatbox is an intentional
+  difference, on by default (the owner's decision of 2026-11-30):
+  `world.wrap_long_dialogue_lines`, world/dialogue/wrap.rs,
+  docs/dialogue-line-wrap.md. Interpreter::new installs no wrap, so every
+  oracle replay runs the original senders; only the live world passes it.

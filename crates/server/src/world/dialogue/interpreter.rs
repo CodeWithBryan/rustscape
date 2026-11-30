@@ -1,5 +1,6 @@
 //! DialogueInterpreter: the per-player stage machine, its registry and every
 //! `send*` form. No field guard is held across a host or content call.
+use super::wrap::{LineWrap, Wrapped};
 use super::{
     Action, Actions, Arg, END_DIALOGUE, EmptyPlugin, Entity, Error, Event, FacialExpression, File,
     Host, Lines, NodeHandle, Plugin, Result, ScriptValue, Selection, Target, Text, Topics, read,
@@ -65,6 +66,9 @@ struct Inner<H: Host> {
     key: RwLock<i32>,
     actions: Actions<H>,
     topics: Topics<H>,
+    /// Not an original field: the native-only line wrap (super::wrap). `None`
+    /// runs every sender exactly as the original.
+    wrap: Option<Arc<LineWrap>>,
 }
 /// DialogueInterpreter handle; clones are the same object.
 pub struct Interpreter<H: Host>(Arc<Inner<H>>);
@@ -152,6 +156,15 @@ impl<H: Host> plain::Context for Plain<'_, H> {
 impl<H: Host> Interpreter<H> {
     /// `new DialogueInterpreter(player)`; the reference accepts a null player.
     pub fn new(player: Option<NodeHandle>, registry: Registry<H>) -> Self {
+        Self::with_line_wrap(player, registry, None)
+    }
+    /// [`Self::new`] with the native-only dialogue line wrap (super::wrap)
+    /// installed when `wrap` is `Some`; `None` is [`Self::new`] exactly.
+    pub fn with_line_wrap(
+        player: Option<NodeHandle>,
+        registry: Registry<H>,
+        wrap: Option<Arc<LineWrap>>,
+    ) -> Self {
         Self(Arc::new(Inner {
             player,
             registry,
@@ -159,6 +172,7 @@ impl<H: Host> Interpreter<H> {
             key: RwLock::new(0),
             actions: Actions::<H>::new(Vec::new()),
             topics: Topics::<H>::new(Vec::new()),
+            wrap,
         }))
     }
     pub fn same(&self, other: &Self) -> bool {
@@ -196,6 +210,24 @@ impl<H: Host> Interpreter<H> {
     fn clear_topics(&self) {
         let old = std::mem::take(&mut *self.0.topics.write());
         drop(old);
+    }
+    /// The native-only line wrap (super::wrap): `Some` replacement lines when
+    /// it is installed and a line was too wide; `None` sends the caller's own
+    /// line object, untouched, as the original does.
+    fn wrapped(&self, host: &mut H, lines: &Lines) -> Result<Option<Lines>> {
+        let Some(policy) = self.0.wrap.as_ref() else {
+            return Ok(None);
+        };
+        match policy.apply(lines) {
+            Wrapped::Unchanged => Ok(None),
+            Wrapped::Lines(wrapped) => Ok(Some(wrapped)),
+            Wrapped::TooLong { log } => {
+                if let Some(message) = log {
+                    host.log("DialogueLineWrap", super::LogLevel::Warn, text(&message))?;
+                }
+                Ok(None)
+            }
+        }
     }
     fn own_player(&self) -> Result<NodeHandle> {
         self.0.player.clone().ok_or(Error::Null)
@@ -413,6 +445,17 @@ impl<H: Host> Interpreter<H> {
         host: &mut H,
         lines: Option<&Lines>,
     ) -> Result<Option<H::Component>> {
+        let wrapped = match lines {
+            Some(lines) => self.wrapped(host, lines)?,
+            None => None,
+        };
+        self.send_dialogue_body(host, wrapped.as_ref().or(lines))
+    }
+    fn send_dialogue_body(
+        &self,
+        host: &mut H,
+        lines: Option<&Lines>,
+    ) -> Result<Option<H::Component>> {
         let mut bridge = Plain {
             host,
             failure: None,
@@ -433,7 +476,9 @@ impl<H: Host> Interpreter<H> {
         hide_continue: bool,
         lines: &Lines,
     ) -> Result<Option<H::Component>> {
-        self.send_dialogue(host, Some(lines))?;
+        let wrapped = self.wrapped(host, lines)?;
+        let lines = wrapped.as_ref().unwrap_or(lines);
+        self.send_dialogue_body(host, Some(lines))?;
         let dispatch = self.dispatch(host)?;
         let chatbox = self.chatbox(host)?.ok_or(Error::Null)?;
         let id = host.component_id(&chatbox)?;
@@ -516,6 +561,8 @@ impl<H: Host> Interpreter<H> {
         item: &H::Item,
         lines: &Lines,
     ) -> Result<Option<H::Component>> {
+        let wrapped = self.wrapped(host, lines)?;
+        let lines = wrapped.as_ref().unwrap_or(lines);
         let interface = 240i32.wrapping_add(lines.read().len() as i32);
         self.config(host, interface, 1, false)?;
         self.config(host, interface, 2, false)?;
@@ -560,6 +607,8 @@ impl<H: Host> Interpreter<H> {
         second: &H::Item,
         lines: &Lines,
     ) -> Result<Option<H::Component>> {
+        let wrapped = self.wrapped(host, lines)?;
+        let lines = wrapped.as_ref().unwrap_or(lines);
         let interface = 240i32.wrapping_add(lines.read().len() as i32);
         self.config(host, interface, 1, false)?;
         self.config(host, interface, 2, false)?;
@@ -633,6 +682,8 @@ impl<H: Host> Interpreter<H> {
         hide: bool,
         lines: &Lines,
     ) -> Result<Option<H::Component>> {
+        let wrapped = self.wrapped(host, lines)?;
+        let lines = wrapped.as_ref().unwrap_or(lines);
         let count = lines.read().len();
         if !(1..=4).contains(&count) {
             host.stderr(text(&format!("Invalid amount of messages: {count}")))?;

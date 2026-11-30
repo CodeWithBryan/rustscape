@@ -807,6 +807,137 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// `world.wrap_long_dialogue_lines = false` restores the original: the
+/// Woodsman tutor's Bronze axe line (`sendItemMessage(1351, one string)`)
+/// goes out unsplit on the one-line item message 241, as in the original
+/// (the shared world runs with the wrap on, its default: the `woodsman`
+/// scenario). A world of its own, booted from a copy of the template with
+/// the setting added under `[world]`.
+#[test]
+fn live_world_dialogue_line_wrap_off_sends_the_original_lines() {
+    let Some((cache, data)) = inputs() else {
+        eprintln!(
+            "SKIPPED: the live world needs assets/cache and runs/startup-loaders-oracle/template (or RS09_CACHE / RS09_STARTUP_WORLD)"
+        );
+        return;
+    };
+    let root = std::env::temp_dir().join(format!("rs09-live-nowrap-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let world = root.join("data");
+    let saves = root.join("saves");
+    std::fs::create_dir_all(&world).unwrap();
+    copy_world(&data, &world, &|text| {
+        assert!(
+            !text.contains("wrap_long_dialogue_lines"),
+            "the template does not set the line wrap"
+        );
+        let text: String = text
+            .lines()
+            .map(|line| {
+                if line.trim() == "[world]" {
+                    format!(
+                        "{line}
+wrap_long_dialogue_lines = false
+"
+                    )
+                } else {
+                    format!(
+                        "{line}
+"
+                    )
+                }
+            })
+            .collect();
+        assert!(text.contains("wrap_long_dialogue_lines = false"));
+        text
+    });
+    let running = server::start(Options {
+        data: world,
+        cache: cache.clone(),
+        saves: saves.clone(),
+        verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
+        event_probe: Vec::new(),
+    })
+    .expect("the live world boots with the line wrap off");
+    let limits = rs09_cache::Limits::default();
+    let catalog = Arc::new(
+        rs09_server::catalog::Catalog::new(
+            rs09_cache::store::Store::open(
+                &cache,
+                rs09_cache::store::StorageMode::Resident,
+                limits,
+            )
+            .unwrap(),
+            limits,
+            1024,
+            16 * 1024 * 1024,
+        )
+        .unwrap(),
+    );
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .unwrap();
+    let service = Service::new(
+        catalog,
+        Config {
+            authenticator: Some(running.authenticator.clone()),
+            world: Some(running.gate.clone()),
+            ..Config::default()
+        },
+        530,
+    )
+    .unwrap();
+    tokio.block_on(async {
+        let server = service
+            .start("127.0.0.1:0".parse().unwrap(), None)
+            .await
+            .unwrap();
+        let address = server.tcp;
+        use Press::{Next, Pick, Talk};
+        // near_npc copies traceone's save: a new traceone logs in and out.
+        let players = saves.join("players");
+        let (code, base) = Client::login(address, "traceone").await;
+        assert_eq!(code, 2, "traceone's login");
+        let mut base = base.unwrap();
+        base.until(Duration::from_secs(10), "traceone's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+        base.writer.close(1000, "logout").await.unwrap();
+        let end = Instant::now() + Duration::from_secs(15);
+        while !players.join("traceone.json").exists() {
+            assert!(Instant::now() < end, "traceone's save was not written");
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let (mut one, npc) =
+            near_npc(address, &saves, "nowrapone", [3231, 3244, 0], &[], |_| {}, 4906).await;
+        let trees = "Tell me about different trees and axes.";
+        converse(&mut one, npc, Talk, trees, 230).await;
+        converse(&mut one, npc, Pick(trees), trees, 64).await;
+        converse(&mut one, npc, Next, "Magic and other trees", 234).await;
+        let from = one.texts.len();
+        let whole = "Bronze axes are easy to get, simply go visit Bob in his shop in Lumbridge, or talk to me if you have mislaid yours.";
+        converse(&mut one, npc, Pick("Axes"), whole, 241).await;
+        assert_eq!(sent_lines(&one, from, 241, 4..5), [whole]);
+        converse(
+            &mut one,
+            npc,
+            Next,
+            "can wield your woodcutting axe as a weapon",
+            243,
+        )
+        .await;
+        one.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        server.shutdown().await.unwrap();
+    });
+    running.stop();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// How the world is terminated in [`live_world_termination_saves_every_player`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Termination {
@@ -10725,6 +10856,25 @@ async fn converse(one: &mut Client, npc: i32, press: Press, expect: &str, chatbo
     assert_eq!(at >> 16, chatbox, "{}: {expect:?}'s chatbox", one.name);
 }
 
+/// The texts last sent to `interface`'s children `children` since `from`.
+fn sent_lines(
+    one: &Client,
+    from: usize,
+    interface: i32,
+    children: std::ops::Range<i32>,
+) -> Vec<String> {
+    children
+        .map(|child| {
+            one.texts[from..]
+                .iter()
+                .rev()
+                .find(|(_, p, _)| *p == interface << 16 | child)
+                .map(|(_, _, t)| t.clone())
+                .unwrap_or_else(|| panic!("{}: nothing sent to {interface}:{child}", one.name))
+        })
+        .collect()
+}
+
 /// The texts sent since `from`.
 fn said_since(one: &Client, from: usize) -> Vec<String> {
     one.texts[from..]
@@ -10800,10 +10950,12 @@ async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path:
         npc,
         Pick("Small Net Fish"),
         "Ahoy, small net fishin'",
-        241,
+        // One string wider than the line: wrapped onto 242 (the original's
+        // 241 with the wrap off, docs/dialogue-line-wrap.md).
+        242,
     )
     .await;
-    converse(&mut one, npc, Next, "Shrimps and anchovies", 241).await;
+    converse(&mut one, npc, Next, "Shrimps and anchovies", 242).await;
     converse(&mut one, npc, Next, "Small Net Fish", menu4).await;
     converse(
         &mut one,
@@ -10891,7 +11043,8 @@ async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path:
         npc,
         Pick("Pie"),
         "Use a pot of flour with a bucket of water.",
-        241,
+        // Wrapped onto 244 (241 in the original).
+        244,
     )
     .await;
     converse(
@@ -10899,7 +11052,7 @@ async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path:
         npc,
         Next,
         "Use the pastry dough with a pie dish",
-        241,
+        242,
     )
     .await;
     converse(&mut one, npc, Next, "cooking range. Mmmm...pie.", 242).await;
@@ -10938,7 +11091,8 @@ async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path:
         &mut one,
         npc,
         Next,
-        "with crafting will be marked on your mini map.",
+        // Four authored lines reflowed into four (the wrap).
+        "associated with crafting will be marked on your mini",
         244,
     )
     .await;
@@ -11058,24 +11212,42 @@ async fn woodsman_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     converse(&mut one, npc, Talk, trees, 230).await;
     converse(&mut one, npc, Pick(trees), trees, 64).await;
     converse(&mut one, npc, Next, "Magic and other trees", 234).await;
+    // sendItemMessage(1351, one string) is 241 with the whole text in 241:4
+    // in the original, wider than the chatbox line; the line wrap (on by
+    // default, docs/dialogue-line-wrap.md) sends it as three lines on 243.
+    let from = one.texts.len();
     converse(
         &mut one,
         npc,
         Pick("Axes"),
-        "talk to me if you have mislaid yours.",
-        241,
+        "his shop in Lumbridge, or talk to me if you have",
+        243,
     )
     .await;
+    assert_eq!(
+        sent_lines(&one, from, 243, 4..7),
+        [
+            "Bronze axes are easy to get, simply go visit Bob in",
+            "his shop in Lumbridge, or talk to me if you have",
+            "mislaid yours.",
+        ],
+        "the Bronze axe line, wrapped"
+    );
+    assert!(
+        !one.texts[from..].iter().any(|(_, p, _)| *p >> 16 == 241),
+        "the one-line item message is not sent"
+    );
+    // Three authored lines, the third 55 units wide: reflowed into four.
     converse(
         &mut one,
         npc,
         Next,
         "can wield your woodcutting axe as a weapon",
-        243,
+        244,
     )
     .await;
-    converse(&mut one, npc, Next, "anything up to steel you can buy", 241).await;
-    converse(&mut one, npc, Next, "Rune axes can be player made", 241).await;
+    converse(&mut one, npc, Next, "anything up to steel you can buy", 244).await;
+    converse(&mut one, npc, Next, "Rune axes can be player made", 244).await;
     converse(&mut one, npc, Next, "Oak and Willow", 234).await;
     converse(
         &mut one,
@@ -13813,21 +13985,22 @@ async fn nemarti_scenario(address: std::net::SocketAddr, saves: &std::path::Path
 
     let from = one.texts.len();
     one.send(claim(index)).await;
-    let bow = "Nemarti gives you a Training Shortbow. It can only be used with Training Arrows.";
+    // One string wider than the line: wrapped onto 242 (241 in the
+    // original, docs/dialogue-line-wrap.md).
+    let bow = "Nemarti gives you a Training Shortbow. It can only be";
     assert_eq!(
         tutor_says(&mut one, from, bow).await,
-        241,
+        242,
         "the bow's item message"
     );
     one.until(Duration::from_secs(10), "the training bow", |c| {
         tutor_held(c, 9705) == 1
     })
     .await;
-    let arrows =
-        "Nemarti gives you 25 training arrows. They can only be used with the Training Shortbow.";
+    let arrows = "Nemarti gives you 25 training arrows. They can only be";
     assert_eq!(
         tutor_continue(&mut one, arrows).await,
-        241,
+        242,
         "the arrows' item message"
     );
     one.until(Duration::from_secs(10), "25 training arrows", |c| {

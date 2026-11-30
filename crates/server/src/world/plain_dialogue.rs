@@ -30,7 +30,8 @@ fn tags(text: &[u16]) -> Vec<(usize, usize)> {
     }
     out
 }
-fn visible(text: &[u16]) -> usize {
+/// The visible length DialUtils measures: the text without its tags.
+pub fn visible(text: &[u16]) -> usize {
     text.len() - tags(text).into_iter().map(|(a, b)| b - a).sum::<usize>()
 }
 fn push(
@@ -76,6 +77,19 @@ fn push(
     Ok(())
 }
 pub fn split_lines(message: &[u16], limit: i32) -> Result<Vec<Text>> {
+    let mut lines = split_lines_untruncated(message, limit)?;
+    if lines.len() > 4 {
+        let fifth = lines[4].clone();
+        lines[3].extend("<br>".encode_utf16());
+        lines[3].extend(fifth);
+        lines.truncate(4);
+    }
+    Ok(lines)
+}
+/// `splitLines` before its four-line truncation: every line the greedy split
+/// produced. Not an original member; the native-only line wrap
+/// (world/dialogue/wrap.rs) needs the real count to refuse more than four.
+pub fn split_lines_untruncated(message: &[u16], limit: i32) -> Result<Vec<Text>> {
     if limit <= 0 {
         return Err(Error::Binding("nonpositive dialogue line limit".into()));
     }
@@ -135,12 +149,6 @@ pub fn split_lines(message: &[u16], limit: i32) -> Result<Vec<Text>> {
         &mut accumulator,
         &mut open,
     )?;
-    if lines.len() > 4 {
-        let fifth = lines[4].clone();
-        lines[3].extend("<br>".encode_utf16());
-        lines[3].extend(fifth);
-        lines.truncate(4);
-    }
     Ok(lines)
 }
 pub trait Context {
