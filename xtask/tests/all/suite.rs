@@ -7,6 +7,9 @@
 #[path = "../cache.rs"]
 pub mod cache;
 
+#[path = "../content_scaffold.rs"]
+pub mod content_scaffold;
+
 #[path = "../game_packets.rs"]
 pub mod game_packets;
 

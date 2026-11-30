@@ -1,0 +1,133 @@
+"""Tests of tools/content_scaffold.py's reading of the original sources, over the pinned files.
+
+    python tools/test_content_scaffold.py
+
+Needs the pinned reference checkout (`cargo xtask bootstrap`). Run by `cargo test -p xtask --test all
+suite::content_scaffold::` (CI's Rust test job has the checkout). The scaffold reads source text, not a parse tree:
+these cases pin what it must read right (indented declarations, qualified superclasses, the `open` arguments) and
+where it must stop rather than guess (docs/content-porting.md).
+"""
+import pathlib
+import re
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import content_scaffold as s  # noqa: E402
+
+LUMBRIDGE = 'content/region/misthalin/lumbridge/'
+MILLIE = LUMBRIDGE + 'quest/cooksassistant/MillieMillerDialogue.kt'
+GILLIE = LUMBRIDGE + 'quest/cooksassistant/GillieGroatsDialogue.kt'
+
+
+def read(relative):
+    return (s.SERVER / relative).read_text(encoding='utf-8')
+
+
+def ported_sources():
+    """{topic: the original sources} of every content port (each oracle/<topic>/generate.py's SOURCES)."""
+    out = {}
+    for generator in sorted((ROOT / 'oracle').glob('*/generate.py')):
+        text = generator.read_text(encoding='utf-8')
+        if 'content-kit/dialogue.py' in text:
+            found = re.search(r'(?s)^SOURCES = \[(.*?)\]', text, re.M)
+            out[generator.parent.name] = re.findall(r"'([^']+)'", found.group(1))
+    return out
+
+
+def host_calls(relative):
+    """(calls the scaffold would put in a Host of the port's own, calls a shared service answers)."""
+    text = read(relative)
+    found = s.classes(text)
+    return s.split_shared(s.outside_calls(text, {n for n, _ in found}, []))
+
+
+class Classes(unittest.TestCase):
+    def test_indented_kotlin_with_a_qualified_superclass(self):
+        # Every line of MillieMillerDialogue.kt starts with a space; its superclass is core.game.dialogue.DialoguePlugin.
+        self.assertTrue(read(MILLIE).startswith(' package'))
+        self.assertEqual(s.classes(read(MILLIE)), [('MillieMillerDialogue', 'DialoguePlugin')])
+
+    def test_gillie(self):
+        self.assertEqual(s.classes(read(GILLIE)), [('GillieGroatsDialogue', 'DialoguePlugin')])
+
+    def test_qualified_superclasses_elsewhere(self):
+        for relative in ['content/global/activity/penguinhns/LarryHandler.kt', 'content/global/skill/construction/EstateAgentDialogue.kt']:
+            with self.subTest(relative):
+                self.assertIn('DialoguePlugin', [superclass for _, superclass in s.classes(read(relative))])
+
+    def test_commented_out_source_declares_nothing(self):
+        # The whole file is inside a block comment.
+        self.assertEqual(s.classes(read('content/global/handlers/iface/ShoppingPlugin.java')), [])
+
+    def test_nested_classes_and_class_literals_are_not_top_level(self):
+        text = 'package a\nclass Outer : Base() {\n    class Inner : Other()\n    val k = Outer::class\n}\n'
+        self.assertEqual(s.classes(text), [('Outer', 'Base')])
+        java = 'package a;\npublic final class Top extends Base {\n static class In {}\n Object k = Top.class;\n}\n'
+        self.assertEqual(s.classes(java), [('Top', 'Base')])
+
+    def test_unreadable_declaration_fails_loudly(self):
+        with self.assertRaises(SystemExit) as raised:
+            s.classes('package a\nmystery class Odd : Base()\n')
+        self.assertIn('line 2', str(raised.exception))
+
+    def test_every_port_reads_its_dialogue_class(self):
+        # Each source of a port declares a class; together they declare a dialogue (a port may add an option handler).
+        ports = ported_sources()
+        self.assertTrue(ports)
+        dialogue = ('DialoguePlugin', 'SimpleDialoguePlugin', 'DialogueLabeller', 'DialogueFile', 'DialogueBuilderFile')
+        for topic, sources in ports.items():
+            with self.subTest(topic):
+                found = [c for relative in sources for c in s.classes(read(relative))]
+                self.assertTrue(all(s.classes(read(relative)) for relative in sources), sources)
+                self.assertTrue(any(superclass in dialogue for _, superclass in found), found)
+
+    def test_every_pinned_content_source_reads_or_names_the_line(self):
+        # No silent guess anywhere in the pinned content tree: each file reads, or names the line it cannot read.
+        for path in sorted((s.SERVER / 'content').rglob('*')):
+            if path.suffix in ('.kt', '.java'):
+                try:
+                    s.classes(path.read_text(encoding='utf-8', errors='replace'))
+                except SystemExit as e:
+                    self.assertIn('cannot read the class declaration at line', str(e))
+
+
+class OutsideCalls(unittest.TestCase):
+    def test_millie_needs_no_host(self):
+        # Fully qualified FacialExpression and ServerConstants are the library and a shared service, not calls out.
+        own, shared = host_calls(MILLIE)
+        self.assertEqual(own, [])
+        self.assertEqual([call for call, _ in shared], ['ServerConstants.SERVER_NAME'])
+
+    def test_gillie_reads_its_arguments_not_a_service(self):
+        # `if (args.size == 2) milk = true`: the vararg parameter of open.
+        self.assertIn('args.size', read(GILLIE))
+        self.assertEqual(host_calls(GILLIE), ([], []))
+
+    def test_java_varargs_parameter(self):
+        text = ('package a;\nclass D extends DialoguePlugin {\n'
+                ' public boolean open(Object... args) { if (args.length > 1) return true; return false; }\n}\n')
+        self.assertEqual(s.outside_calls(text, {'D'}), [])
+
+    def test_a_real_call_out_is_still_reported(self):
+        text = ('package a\nclass D : DialoguePlugin() {\n'
+                '    override fun open(vararg args: Any?): Boolean { player.questRepository.getStage("x"); return true }\n}\n')
+        self.assertEqual(s.outside_calls(text, {'D'}), ['player.questRepository.getStage("")'])
+
+    def test_no_host_trait_for_millie_or_gillie(self):
+        for relative in (MILLIE, GILLIE):
+            with self.subTest(relative):
+                text = read(relative)
+                found = s.classes(text)
+                own, shared = host_calls(relative)
+                package = re.search(r'(?m)^\s*package\s+([\w.]+)', text).group(1) + '.'
+                module = s.native_module(relative, s.kebab(found[0][0]), found, [], s.ids_of(text), own, shared, package)
+                self.assertNotIn('pub trait Host', module)
+                self.assertIn(package + found[0][0], module)
+
+
+if __name__ == '__main__':
+    if not s.SERVER.is_dir():
+        sys.exit(f'{s.SERVER} is missing: run `cargo xtask bootstrap` first')
+    unittest.main()

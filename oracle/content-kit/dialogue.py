@@ -8,9 +8,17 @@ DSLs the dialogue-dsl oracle already compiles unchanged over recording stand-ins
 - the kit's replacement stand-ins (`stand-ins/`), which take the place of a dialogue-dsl stand-in of the same path
   (GameWorld becomes a Kotlin object, so content's `GameWorld.settings?.name` compiles as it does against the
   original);
-- harness actions spliced into the dialogue-dsl Oracle.act (DialogueOps.java): `register` (ClassScanner's DIALOGUE
-  branch: the no-argument constructor, then init()) and `openId` (DialogueInterpreter.open(id, npc), the call
-  NPCTalkListener makes).
+- harness actions spliced into the dialogue-dsl Oracle.act (`ops/<op>.java`, one file per action): `register`
+  (ClassScanner's DIALOGUE branch: the no-argument constructor, then init()), `openId` (DialogueInterpreter.open(id,
+  npc), the call NPCTalkListener makes), `openArgs` (DialogueInterpreter.open(id, args...)), `registerOption` and
+  `option`; and helpers added to the Oracle class (`helpers/<name>.java`, one static method each) that the stand-ins
+  and actions call.
+
+A port's provenance hashes only the kit files its corpus depends on (`used_kit`): the actions its cases call, the
+stand-ins its JVM run loaded (plus, conservatively, those whose compile-time constants or inline functions a loaded
+class may have copied), the original text inserted into those, and the helpers they reach. A change to any other kit
+file cannot change the corpus, so it leaves the port's provenance alone; a change that makes the port load or call
+something new changes the recomputed provenance, which --check refuses.
 
 A topic's generate.py names its sources and cases module and calls `main`. The dialogue-dsl fixtures are not
 touched: this build writes to runs/<topic>-oracle. Java/Kotlin are test oracles only; --check never rewrites a fixture.
@@ -44,47 +52,219 @@ OPS_MARK = '   default:throw new AssertionError(a);'
 HELPERS_MARK = ' static Object comp(Component c)'
 
 
-def stand_ins():
-    folder = KIT / 'stand-ins'
-    return {p.relative_to(folder).as_posix(): p for p in sorted(folder.rglob('*')) if p.is_file()}
+def quiet(path):
+    """A kit file's text (CR removed) and its hash, not yet recorded in the provenance (`used_kit` records it)."""
+    data = path.read_bytes().replace(b'\r', b'')
+    return data.decode('utf-8'), hashlib.sha256(data).hexdigest()
+
+
+def rel(path):
+    return path.relative_to(ROOT).as_posix()
 
 
 ORIGINAL_MARKER = re.compile(r'/\* ORIGINAL_(METHOD|LINE) (\S+) :: (.+?) \*/')
+PACKAGE = re.compile(r'^package\s+([\w.]+)\s*;?\s*$', re.M)
+# Members another class may copy at compile time: a Java constant (a static final primitive or String, or an interface
+# field) is inlined by javac into the classes that name its class; a Kotlin const val or inline fun is copied by kotlinc
+# into its callers, which need not name the file.
+JAVA_CONSTANT = re.compile(r'\b(?:static\s+final|final\s+static)\s+(?:int|long|short|byte|char|boolean|float|double|String|java\.lang\.String)\b|\binterface\b')
+KOTLIN_COPIED = re.compile(r'\bconst\s+val\b|\binline\s+fun\b')
+HELPER_FIELD_INIT = re.compile(r'^\s*(?:public\s+|private\s+)?static\s+(?!final\b)[\w.<>\[\], ]+\s\w+\s*=', re.M)
 
 
-def insert_original(text):
-    """Replace each `/* ORIGINAL_METHOD <path> :: <signature> */` with that member of the pinned source (from the
-    signature to its closing brace) and each `/* ORIGINAL_LINE <path> :: <prefix> */` with the one line of the pinned
-    source that starts with the prefix: original text a kit stand-in needs, read at generation time, not retyped."""
-    def original(m):
-        source = c.read(SERVER / m.group(2))
-        if m.group(1) == 'METHOD':
-            return c.method(source, m.group(3))
-        found = [line.strip() for line in source.split('\n') if line.strip().startswith(m.group(3))]
-        if len(found) != 1:
-            raise RuntimeError(f'expected one line of {m.group(2)} starting with {m.group(3)}: {found}')
-        return found[0]
-    return ORIGINAL_MARKER.sub(original, text)
+class Kit:
+    """The kit's files: stand-ins (with the original text inserted), actions and helpers, read without recording."""
 
+    def __init__(self, overlay=None, unchanged=()):
+        """`overlay`: a port's own stand-in folder (laid out as stand-ins/), whose files replace a kit or dialogue-dsl
+        stand-in of the same path and are all recorded in that port's provenance. `unchanged`: the port's pinned
+        sources, each of which likewise replaces a stand-in of its path (the original compiled in place of the stub)."""
+        self.files = {}  # repo path -> hash
+        self.stand_ins, self.deps = self.read_stand_ins(KIT / 'stand-ins')  # path (relative to stand-ins/) -> text
+        self.overlay, overlay_deps = self.read_stand_ins(overlay) if overlay else ({}, {})
+        for name in self.overlay:
+            c.SOURCES[rel(overlay / name)] = self.files[rel(overlay / name)]
+            c.SOURCES.update(overlay_deps[name])
+        # Stems (paths without the extension) a port's own file replaces: the bundles and kit stand-ins of those paths
+        # are not compiled.
+        self.replaced = {name.rsplit('.', 1)[0] for name in self.overlay} | {name.rsplit('.', 1)[0] for name in unchanged}
+        self.ops = self.snippets('ops', lambda stem: re.compile(r'(?m)^\s*case"' + stem + r'":'))
+        self.helpers = self.snippets('helpers', lambda stem: re.compile(r'\bstatic\s+[\w.<>\[\], ]+\s' + stem + r'\s*\('))
+        for name, text in self.helpers.items():
+            if HELPER_FIELD_INIT.search(text):
+                raise RuntimeError(f'helpers/{name}.java initialises a static field: the Oracle class would run it in every port; set it in a method')
 
-def kit_bundles(original_bundles):
-    """The dialogue-dsl bundles with the kit's stand-ins in place of their namesakes and the kit actions spliced in."""
-    replacements = {name: insert_original(c.read(path)) for name, path in stand_ins().items()}
-    stems = {name.rsplit('.', 1)[0] for name in replacements}
-
-    def bundles(inserted):
-        out = []
-        for name, text in original_bundles(inserted):
-            if name.rsplit('.', 1)[0] in stems:
+    def read_stand_ins(self, folder):
+        texts, deps = {}, {}
+        for path in sorted(pathlib.Path(folder).rglob('*')):
+            if not path.is_file():
                 continue
-            if name == 'oracle/Oracle.java':
-                actions, helpers = c.read(KIT / 'DialogueOps.java').split('//// actions\n', 1)[1].split('//// helpers\n', 1)
-                if text.count(OPS_MARK) != 1 or text.count(HELPERS_MARK) != 1:
-                    raise RuntimeError('the dialogue-dsl harness changed: the kit actions no longer splice in')
-                text = text.replace(OPS_MARK, actions + OPS_MARK).replace(HELPERS_MARK, helpers + HELPERS_MARK)
-            out.append((name, text))
-        return out + sorted(replacements.items())
-    return bundles
+            name = path.relative_to(folder).as_posix()
+            text, digest = quiet(path)
+            package = PACKAGE.search(text)
+            if (package.group(1).replace('.', '/') if package else '') != name.rpartition('/')[0]:
+                raise RuntimeError(f'stand-in {name}: its package must match its folder (the provenance maps a loaded class to its file by both)')
+            self.files[rel(path)] = digest
+            deps[name] = {}
+            texts[name] = self.insert_original(text, deps[name])
+        return texts, deps
+
+    def compiled_stand_ins(self):
+        """The kit stand-ins this port compiles: those no file of the port's own replaces."""
+        return {name: text for name, text in self.stand_ins.items() if name.rsplit('.', 1)[0] not in self.replaced}
+
+    def snippets(self, folder, declares):
+        out = {}
+        for path in sorted((KIT / folder).glob('*.java')):
+            text, digest = quiet(path)
+            if len(declares(path.stem).findall(text)) != 1:
+                raise RuntimeError(f'{folder}/{path.name} must declare `{path.stem}` once (the file is named after what it declares)')
+            self.files[rel(path)] = digest
+            out[path.stem] = text
+        return out
+
+    def insert_original(self, text, deps):
+        """Replace each `/* ORIGINAL_METHOD <path> :: <signature> */` with that member of the pinned source (from the
+        signature to its closing brace) and each `/* ORIGINAL_LINE <path> :: <prefix> */` with the one line of the
+        pinned source that starts with the prefix: original text a kit stand-in needs, read at generation time, not
+        retyped. The pinned files read are the stand-in's `deps`."""
+        def original(m):
+            path = SERVER / m.group(2)
+            source, digest = quiet(path)
+            deps[rel(path)] = digest
+            if m.group(1) == 'METHOD':
+                return c.method(source, m.group(3))
+            found = [line.strip() for line in source.split('\n') if line.strip().startswith(m.group(3))]
+            if len(found) != 1:
+                raise RuntimeError(f'expected one line of {m.group(2)} starting with {m.group(3)}: {found}')
+            return found[0]
+        return ORIGINAL_MARKER.sub(original, text)
+
+    def bundles(self, original_bundles):
+        """The dialogue-dsl bundles with the kit's stand-ins and the port's overlay in place of their namesakes (a bundle
+        or kit stand-in a pinned source of the port replaces left out) and the kit actions spliced in."""
+        own = {**self.compiled_stand_ins(), **self.overlay}
+        stems = {name.rsplit('.', 1)[0] for name in self.stand_ins} | self.replaced
+        actions = ''.join(self.ops.values())
+        helpers = ''.join(self.helpers.values())
+
+        def bundles(inserted):
+            out = []
+            for name, text in original_bundles(inserted):
+                if name.rsplit('.', 1)[0] in stems:
+                    continue
+                if name == 'oracle/Oracle.java':
+                    if text.count(OPS_MARK) != 1 or text.count(HELPERS_MARK) != 1:
+                        raise RuntimeError('the dialogue-dsl harness changed: the kit actions no longer splice in')
+                    text = text.replace(OPS_MARK, actions + OPS_MARK).replace(HELPERS_MARK, helpers + HELPERS_MARK)
+                out.append((name, text))
+            return out + sorted(own.items())
+        return bundles
+
+
+def source_file(data):
+    """The SourceFile attribute of a class file (the name of the file it was compiled from), or None."""
+    def u2(at):
+        return int.from_bytes(data[at:at + 2], 'big')
+    count, at, utf8, index = u2(8), 10, {}, 1
+    while index < count:
+        tag = data[at]
+        if tag == 1:
+            length = u2(at + 1)
+            utf8[index] = data[at + 3:at + 3 + length].decode('utf-8', errors='replace')
+            at += 3 + length
+        else:
+            at += 1 + {3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4, 15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2}[tag]
+        index += 2 if tag in (5, 6) else 1
+    at += 6  # access flags, this class, super class
+    at += 2 + 2 * u2(at)  # interfaces
+    for _ in range(2):  # fields, then methods
+        members, at = u2(at), at + 2
+        for _ in range(members):
+            attributes, at = u2(at + 6), at + 8
+            for _ in range(attributes):
+                at += 6 + int.from_bytes(data[at + 2:at + 6], 'big')
+    attributes, at = u2(at), at + 2
+    for _ in range(attributes):
+        name, length = utf8.get(u2(at)), int.from_bytes(data[at + 2:at + 6], 'big')
+        if name == 'SourceFile':
+            return utf8[u2(at + 6)]
+        at += 6 + length
+    return None
+
+
+def execute(classpath, cases, log):
+    """dsl.execute, with the JVM logging every class it loads to `log` (JAVA_TOOL_OPTIONS reaches the java dsl.execute
+    starts, and only it; the log adds nothing to the corpus)."""
+    log.unlink(missing_ok=True)
+    flag = f'-Xlog:class+load=info:file={rel(log)}:none:filecount=0'
+    before = os.environ.get('JAVA_TOOL_OPTIONS')
+    os.environ['JAVA_TOOL_OPTIONS'] = f'{before} {flag}' if before else flag
+    try:
+        return dsl.execute(classpath, cases)
+    finally:
+        if before is None:
+            del os.environ['JAVA_TOOL_OPTIONS']
+        else:
+            os.environ['JAVA_TOOL_OPTIONS'] = before
+
+
+def loaded_sources(logs):
+    """The source files (relative to their source root) of every class of runs/<topic>-oracle/classes the JVM loaded,
+    with their text."""
+    classes, out = dsl.RUN / 'classes', {}
+    for log in logs:
+        for line in log.read_text(encoding='utf-8').splitlines():
+            name = line.split(' ', 1)[0]
+            path = classes / (name.replace('.', '/') + '.class')
+            if not name or not path.is_file():
+                continue
+            source = source_file(path.read_bytes())
+            if source is None:
+                raise RuntimeError(f'{name} has no SourceFile attribute: its source cannot be named')
+            package = name.rpartition('.')[0].replace('.', '/')
+            out.setdefault(f'{package}/{source}' if package else source, None)
+    for name in out:
+        for root in (dsl.RUN / 'adapters', SERVER):
+            if (root / name).is_file():
+                out[name] = (root / name).read_text(encoding='utf-8')
+                break
+        else:
+            raise RuntimeError(f'a loaded class was compiled from {name}, found in neither the adapters nor the pinned source')
+    return out
+
+
+def used_kit(kit, rows, loaded):
+    """Record the kit files the corpus depends on in the provenance (docs/content-porting.md, "Per-port provenance"):
+    the actions its cases call; the stand-ins the JVM loaded, a Java stand-in with compile-time constants whose class
+    a loaded source names, and every Kotlin stand-in with a const val or inline fun (the classes that copy those need
+    not load the stand-in); the pinned files inserted into those stand-ins; and the helpers they reach by name."""
+    ops = sorted({action['op'] for row in rows for action in row['actions']} & set(kit.ops))
+    loaded_text = '\n'.join(loaded.values())
+    stand_ins = []
+    for name, text in kit.compiled_stand_ins().items():
+        stem = name.rsplit('/', 1)[-1].rsplit('.', 1)[0]
+        if name in loaded:
+            stand_ins.append(name)
+        elif name.endswith('.kt') and KOTLIN_COPIED.search(text):
+            stand_ins.append(name)
+        elif name.endswith('.java') and JAVA_CONSTANT.search(text) and re.search(r'\b' + re.escape(stem) + r'\b', loaded_text):
+            stand_ins.append(name)
+    reached = [kit.ops[op] for op in ops] + [kit.stand_ins[name] for name in stand_ins]
+    helpers, grew = set(), True
+    while grew:
+        grew = False
+        for name, text in kit.helpers.items():
+            if name not in helpers and any(re.search(r'\b' + name + r'\s*\(', t) for t in reached):
+                helpers.add(name)
+                reached.append(text)
+                grew = True
+    paths = [f'oracle/content-kit/ops/{op}.java' for op in ops] + [f'oracle/content-kit/stand-ins/{n}' for n in stand_ins]
+    paths += [f'oracle/content-kit/helpers/{h}.java' for h in sorted(helpers)]
+    for path in paths:
+        c.SOURCES[path] = kit.files[path]
+    for name in stand_ins:
+        c.SOURCES.update(kit.deps[name])
 
 
 def pinned_jars(run):
@@ -105,7 +285,7 @@ def pinned_jars(run):
         (run / name).write_bytes(data)
 
 
-def main(topic, unchanged, cases, scope, doc=None):
+def main(topic, unchanged, cases, scope, doc=None, overlay=None):
     """Build, run and compare (or write) the topic's corpus.
 
     topic      the folder name under oracle/ and fixtures/ (`runs/<topic>-oracle` is the build directory)
@@ -113,6 +293,10 @@ def main(topic, unchanged, cases, scope, doc=None):
     cases      the topic's cases module: `cases()` yields (case, sweep) as the dialogue-dsl corpus does, sweep being
                the index of the action whose recorded calls each fail once in turn (None for no sweep)
     scope      what the corpus establishes and what it does not (provenance `scope`)
+    overlay    optional folder of the port's own stand-ins, laid out as oracle/content-kit/stand-ins: each replaces the
+               kit or dialogue-dsl stand-in of its path, and all of them are hashed into this port's provenance. A
+               pinned source in `unchanged` likewise replaces the stand-in of its path (QuestRepository.java compiled
+               in place of the dialogue-dsl stub).
     """
     parser = argparse.ArgumentParser(description=doc)
     parser.add_argument('--check', action='store_true')
@@ -122,14 +306,18 @@ def main(topic, unchanged, cases, scope, doc=None):
     fixtures = ROOT / 'fixtures' / topic
     dsl.RUN = ROOT / 'runs' / f'{topic}-oracle'
     dsl.UNCHANGED = list(dsl.UNCHANGED) + [name for name in unchanged if name not in dsl.UNCHANGED]
-    dsl.bundles = kit_bundles(dsl.bundles)
+    kit = Kit(overlay and pathlib.Path(overlay), unchanged)
+    dsl.bundles = kit.bundles(dsl.bundles)
     # The content sources name ConstLib constants (NPCs.DONIE_2238): check their values against their names too.
     check_constants = dsl.constants_match_names
     dsl.constants_match_names = lambda classpath, texts: check_constants(classpath, texts + [c.read(SERVER / n) for n in unchanged])
     pinned_jars(dsl.RUN)
     lock, classpath, checked = dsl.build()
     planned = list(cases.cases())
-    rows = dsl.execute(classpath, [case for case, _ in planned]) if planned else []
+    logs = [dsl.RUN / 'loaded-designed.log', dsl.RUN / 'loaded-failure.log']
+    for log in logs:
+        log.unlink(missing_ok=True)
+    rows = execute(classpath, [case for case, _ in planned], logs[0]) if planned else []
     # A failure case is the designed case cut after its swept action, with the at-th recorded call of that action
     # failing. Two designed cases with the same world and prefix give the same failure cases: keep the first only
     # (`failedEvents` then counts distinct failures).
@@ -152,7 +340,7 @@ def main(topic, unchanged, cases, scope, doc=None):
             failed_events[event[0]] = failed_events.get(event[0], 0) + 1
             failing.append(dict(case, name=f"{case['name']} fail {at}", actions=actions))
     if failing:
-        rows += dsl.execute(classpath, failing)
+        rows += execute(classpath, failing, logs[1])
     mistakes = {}
     for number, row in enumerate(rows):
         for action, step in zip(row['actions'], row['expected']):
@@ -174,9 +362,10 @@ def main(topic, unchanged, cases, scope, doc=None):
         row['expected'] = row['expected'][-1:]
         row['onlyLast'] = True
     data = ''.join(json.dumps(row, sort_keys=True, separators=(',', ':'), ensure_ascii=False) + '\n' for row in rows).encode('utf-8')
-    for path in [ROOT / 'oracle' / topic / 'generate.py', pathlib.Path(cases.__file__), KIT / 'dialogue.py', KIT / 'DialogueOps.java', ROOT / 'oracle/dialogue-dsl/generate.py',
-                 ROOT / 'oracle/login/generate.py', *stand_ins().values()]:
+    for path in [ROOT / 'oracle' / topic / 'generate.py', pathlib.Path(cases.__file__), KIT / 'dialogue.py', ROOT / 'oracle/dialogue-dsl/generate.py',
+                 ROOT / 'oracle/login/generate.py']:
         c.read(path)
+    used_kit(kit, rows, loaded_sources([log for log in logs if log.is_file()]))
     for needed in getattr(cases, 'NEEDED_EVENTS', []):
         if needed not in events:
             raise RuntimeError(f'the corpus never reaches {needed}')
