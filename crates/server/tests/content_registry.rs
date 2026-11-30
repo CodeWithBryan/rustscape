@@ -117,8 +117,8 @@ fn every_corpus_and_fragment_belongs_to_a_port() {
             "oracle/ci.d/{name} belongs to no content::PORTS entry"
         );
     }
-    // The dialogue library's own corpora, not content ports.
-    let libraries = ["plain-dialogue"];
+    // The dialogue and inventory libraries' own corpora, not content ports.
+    let libraries = ["plain-dialogue", "inventory-listener"];
     for (name, _) in names("fixtures") {
         let content = name.ends_with("-dialogue") || name.ends_with("-listener");
         if content && !libraries.contains(&name.as_str()) {
