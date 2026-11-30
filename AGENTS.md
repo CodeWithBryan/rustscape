@@ -794,8 +794,9 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   1,398 cases. Keep the Woodsman's `freeSlots() == 1` refusal followed by the
   coin check (whose stage replaces 99), the trimmed cape only above one
   mastered skill, the unreachable stages, the mining tutor's "Are there are",
-  the Guide's four reads on every pass and second isStaff after end(). No
-  tutor gives a starting tool in the original: never add one. The Guide's
+  the Guide's four reads on every pass and second isStaff after end(). None
+  of these seven classes gives a starting tool in the original (the combat
+  tutors Harlan, Nemarti and Mikasi do give items: #86): never add one here. The Guide's
   quest stages are its own service (the live dialogue host refuses
   getStage); ModeratorZone.teleport and Graphics.send stay named refusals
   live. Java DialoguePlugin field calls are world/content/java_plugin.rs.

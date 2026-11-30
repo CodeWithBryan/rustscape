@@ -85,14 +85,17 @@ dialogue host's `username`). The Woodsman's `Host`: `skill_level`, `mastered_ski
 `world/live/ported/*.rs` answers them from the canonical player, with no corpus of their own:
 
 - Woodsman: `Skills.getLevel` through the combat host's level read, `getMasteredSkills` from the profile's skills,
-  the native inventory's `freeSlots` and `contains`, `remove(item)` as ContentAPI's `removeItem`, and `add(item)` as
-  the virtual two-argument add.
+  the native inventory's `freeSlots` and `contains`, `remove(item)` as the native container's
+  `remove(Some(item), None, true, ...)` (through `Live::remove_from_inventory`, world/live/bank.rs), and `add(item)`
+  as the virtual two-argument add.
 - Guide: `isStaff` from the profile's rights, the native IronmanManager, the current combat level as the NPC
   behaviour host reads it, the Lumbridge diary's `finishTask` (the join of world/live/subclasses.rs), and
   `getStage` as the stage the save holds for the quest class's index (Cook's Assistant 15, Sheep Shearer 28; 0
   without one), as world/live/items/fletching.rs answers it. Refused by name: `ModeratorZone.teleport` (the P-Mod
   room is not ported) and `Graphics.send` at a location (no native GraphicUpdateFlag), so a staff member's P-Mod
-  room request ends the dialogue without the teleport, and a de-iron stops at the spell before the mode changes.
+  room request ends the dialogue without the teleport. An ironman who asks to de-iron reaches stage 312 ("Sit still
+  for a moment..."), where the next Continue hits the `Graphics.send` refusal. The stage stays 312, so every further
+  Continue refuses again, and the dialogue is stuck there until it is closed. The mode never changes.
 
 The live_world scenarios (`RS09_LIVE_SCENARIOS=skilltutors,woodsman,lumbridgeguide`) talk to each NPC over the
 protocol: `skilltutors` walks one main branch of each tutor without items to its end; `woodsman` the axes branch
