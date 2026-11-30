@@ -93,12 +93,52 @@ def area_of(relative):
     return 'misc'
 
 
+def blank(text):
+    """The text with every comment and string or char literal replaced by spaces (newlines kept), so offsets and
+    lines stay where they were and no bracket or keyword inside one is read as code."""
+    def spaces(m):
+        return re.sub(r'[^\n]', ' ', m.group(0))
+    return re.sub(r'(?s)/\*.*?\*/|//[^\n]*|"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'', spaces, text)
+
+
+def depth_at(code, offset):
+    """The brace depth at `offset` of blanked code."""
+    return code.count('{', 0, offset) - code.count('}', 0, offset)
+
+
+# A class declaration: annotations and modifiers, the name, a Kotlin primary constructor, then the superclass, which
+# may be qualified (`: core.game.dialogue.DialoguePlugin(player)`); its simple name is kept.
+CLASS = re.compile(r'(?:@\w+(?:\([^)]*\))?\s+)*'
+                   r'(?:(?:public|private|internal|protected|open|final|abstract|sealed|data|inner|static|enum|annotation|value)\s+)*'
+                   r'class\s+(\w+)\s*(?:<[^>{]*>\s*)?(?:(?:@\w+\s+)*(?:public|private|internal|protected)?\s*constructor\s*)?'
+                   r'(?:\((?:[^()]|\([^()]*\))*\))?\s*(?:(:|extends)\s*((?:[a-z_]\w*\s*\.\s*)*[A-Z]\w*))?')
+
+
 def classes(text):
-    """(name, superclass) of each top-level class the source declares."""
-    pattern = (r'(?m)^(?:@\w+\s+)*(?:(?:public|private|internal|protected|open|final|abstract|sealed|data|inner|static)\s+)*'
-               r'class\s+(\w+)\s*'
-               r'(?:\([^)]*\))?\s*(?::\s*(\w+)|extends\s+(\w+))?')
-    return [(m.group(1), m.group(2) or m.group(3)) for m in re.finditer(pattern, text)]
+    """(name, superclass) of each top-level class the source declares, indented or not; the superclass is its simple
+    name (None when it has none). A top-level `class` keyword this cannot read is an error, not a guess: the scaffold
+    would otherwise write stubs for the wrong class."""
+    code = blank(text)
+    out = []
+    for m in re.finditer(r'\bclass\b', code):
+        if depth_at(code, m.start()) != 0 or re.search(r'(::|\.)\s*$', code[:m.start()]):
+            continue  # nested, or `Foo::class` / `x.class`
+        start = code.rfind('\n', 0, m.start()) + 1
+        line = code[start:]
+        found = CLASS.match(code, start + len(line) - len(line.lstrip(' \t')))
+        # Without a superclass read, the header must end there (its body, the line's end, or the interfaces a Java
+        # class implements): anything else (`<T : Comparable<T>>`, constructor parentheses nested deeper than the
+        # pattern reads) is a header this did not read, not a class without a superclass.
+        rest = code[found.end():].lstrip(' \t') if found else ''
+        ended = found and re.search(r'\n[ \t]*$', found.group(0))  # the pattern's whitespace ran past the line's end
+        unread = found and not found.group(3) and not ended and not re.match(r'(?:\{|\n|;|$|implements\b|where\b)', rest)
+        if not found or found.start(1) < m.start() or unread:
+            end = code.find('\n', m.start())
+            raise SystemExit(f'cannot read the class declaration at line {code.count(chr(10), 0, m.start()) + 1}: '
+                             f'{text[start:end if end >= 0 else len(text)].strip()!r}')
+        superclass = re.sub(r'\s+', '', found.group(3)).rsplit('.', 1)[-1] if found.group(3) else None
+        out.append((found.group(1), superclass))
+    return out
 
 
 def balanced(text, start):
@@ -141,6 +181,10 @@ def outside_calls(text, local, skipped=None):
     code = re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
     code = re.sub(r'(?s)/\*.*?\*/|//[^\n]*', '', code)
     code = re.sub(r'(?m)^\s*(?:package|import)\s.*$', '', code)
+    # A fully qualified name is its simple name (`core.game.dialogue.FacialExpression.HAPPY`, `core.ServerConstants`).
+    code = re.sub(r'(?<![\w.])(?:core|content|org|java|javax|kotlin)\s*\.\s*(?:[a-z_]\w*\s*\.\s*)*(?=[A-Z])', '', code)
+    # The arguments `open` receives (`vararg args: Any?`, `Object... args`): `args.size` reads them, not a service.
+    local = set(local) | set(re.findall(r'\bvararg\s+(\w+)', code)) | set(re.findall(r'\.\.\.\s*(\w+)', code))
     found = {}
     # Receiver-qualified: GameWorld.settings?.name, player.questRepository.getStage(...)
     for m in re.finditer(r'(?<![\w.])([A-Za-z_]\w*)((?:\s*[?!]*\.\s*[A-Za-z_]\w*(?:\([^()]*\))?)+)', code):
@@ -406,6 +450,7 @@ def cases_py(topic, plugin_classes, ids, prefix):
              '`cases()` yields (case, sweep). A case is the dialogue-dsl world (npcs, attrs, items, male, ...: see',
              "oracle/dialogue-dsl/Harness.java `world`) plus the kit's (`settings`: null for no settings, `serverName`)",
              'and its `actions`. Actions: `register` (class: the scanned name), `openId` (key, npc: an index into npcs),',
+             '`openArgs` (key, args: open(id, args...); true/false, ints, strings, null, {"npc": i}, {"item": [id, n]}),',
              '`handle` (c: interface, b: button, the Continue packet), `close`, `input` (v), `closeEvent` and the other',
              'dialogue-dsl actions. `sweep` is the index of an action whose recorded calls each fail once in turn, or None.',
              '"""', '']
@@ -505,13 +550,14 @@ def main():
     file_classes = [(n, s) for n, s in found if s in ('DialogueLabeller', 'DialogueFile', 'DialogueBuilderFile')]
     if args.kind == 'dialogue' and not plugin_classes + file_classes:
         sys.exit(f'{relative} declares no dialogue class ({found}); use the generic kind')
-    topic = args.topic or kebab(found[0][0])
+    # Named after the dialogue class, not whichever class the file declares first (an enum or a helper class).
+    topic = args.topic or kebab((plugin_classes + file_classes + found)[0][0])
     module = snake(topic)
     area = args.area or area_of(relative)
     skipped = []
     calls, shared = split_shared(outside_calls(text, {n for n, _ in found}, skipped))
     ids = ids_of(text)
-    package = re.search(r'(?m)^package\s+([\w.]+)', text)
+    package = re.search(r'(?m)^\s*package\s+([\w.]+)', text)
     prefix = package.group(1) + '.' if package else ''
     written = []
     if len(plugin_classes) > 1:
