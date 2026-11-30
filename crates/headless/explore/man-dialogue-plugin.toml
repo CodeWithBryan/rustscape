@@ -1,0 +1,10 @@
+# ManDialoguePlugin (docs/man-dialogue-plugin.md): a Lumbridge man and
+# woman. The answer is one of five, drawn by RandomFunction.random(0, 5):
+# each run meets the one the draw picks.
+[[target]]
+npc = 1
+label = "man"
+
+[[target]]
+npc = 4
+label = "woman"
