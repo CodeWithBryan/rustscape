@@ -207,10 +207,10 @@ impl tab::Host for Tab<'_> {
         let result = object.get_config(&mut *self.h, self.player, stage);
         match result {
             Ok(config) => {
-                if let Some(config) = &config {
-                    if config.len() != 3 {
-                        self.last_config = config.len();
-                    }
+                if let Some(config) = &config
+                    && config.len() != 3
+                {
+                    self.last_config = config.len();
                 }
                 Ok(config)
             }

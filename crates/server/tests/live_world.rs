@@ -1572,8 +1572,9 @@ async fn drive(
         .take_while(|h| h.starts_with("3c") || h.starts_with("e2"))
         .collect();
     // A varp a skipped content override set in the original holds the
-    // native base config's value instead (The Golem's 437, ...).
-    let mut differ = 0;
+    // native base config's value instead: exactly The Golem's 437 (written
+    // as p2add, 01 35), which TheGolemQuest's updateVarps changes.
+    let mut differ = Vec::new();
     for varp in &native_varps {
         if original_varps.contains(varp) {
             continue;
@@ -1582,9 +1583,13 @@ async fn drive(
             varp_id(varp).is_some_and(|id| content_varps.contains(&id)),
             "reinitVarps: native {varp} is not the original's"
         );
-        differ += 1;
+        differ.push(varp_id(varp).unwrap());
     }
-    eprintln!("reinitVarps: {differ} varps hold values a skipped quest override changes");
+    assert_eq!(
+        differ,
+        ["0135"],
+        "reinitVarps: the varps a skipped quest override changes (only The Golem's 437)"
+    );
     // After reinitVarps the login tick has nothing the native world writes.
     assert_eq!(
         kept.len(),

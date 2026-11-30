@@ -484,8 +484,9 @@ persists, and `::shutdown`/`::update` were refused.
 - The quest registry holds the original's 66 quest classes (`quests.rs`,
   docs/quests.md): `syncronizeTab` sends the points varp and the configs of
   the 59 classes that do not override `getConfig`; the content overrides of
-  `getConfig` and `updateVarps` are named skips, and every other overridden
-  member of a class without a port is refused by name.
+  `getConfig` and `updateVarps` are named skips, counted per class (seven
+  `getConfig` overrides: GoblinDiplomacy, WolfWhistle, DwarfCannon, ElementalWorkshopQuest, LostTribe, AnimalMagnetism and WhatLiesBelow; twelve `updateVarps` overrides: DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine), and every
+  other overridden member of a class without a port is refused by name.
 - `timers.processTimers()` runs right after the walking call of
   `Entity.tick` returns (it is that call's last step), before the masks are
   prepared; the timers' messages and skull calls of a timer registered by a

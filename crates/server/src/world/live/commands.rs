@@ -280,10 +280,10 @@ impl Live {
     /// the `COMMAND` decoder reads it, then `CommandSystem.parse`.
     pub fn command_packet(&mut self, player: &P, payload: &[u8]) -> Result<()> {
         // The test probe of boot::Options::quest_probe (super::quests).
-        if let cmd::Decoded::Command(line) = cmd::decode(payload) {
-            if let Some(result) = self.inner.quest_probe_command(player, &line) {
-                return result.map_err(quest_error);
-            }
+        if let cmd::Decoded::Command(line) = cmd::decode(payload)
+            && let Some(result) = self.inner.quest_probe_command(player, &line)
+        {
+            return result.map_err(quest_error);
         }
         let registry = self.commands.registry.clone();
         let mut host = CommandHost {
@@ -1402,18 +1402,6 @@ impl sets::Host for CommandHost<'_> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn april_is_the_fourth_civil_month() {
-        // 2026-04-01T00:00Z and the millisecond before it.
-        assert!(super::april(1_775_001_600_000));
-        assert!(!super::april(1_775_001_599_999));
-        // 2026-11-27T00:00Z.
-        assert!(!super::april(1_795_737_600_000));
-    }
-}
-
 impl CommandHost<'_> {
     /// A `QuestCommandSet` body (`world::quests::commands`) over the quest
     /// framework's live host. `::quest -p <name>` looks the name up in the
@@ -1446,5 +1434,17 @@ fn quest_error(error: crate::world::quests::Error) -> Error {
         Q::Index(m) => Error::Index(m),
         Q::IllegalState(m) => Error::IllegalState(m),
         Q::Binding(m) => Error::Binding(Some(m)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn april_is_the_fourth_civil_month() {
+        // 2026-04-01T00:00Z and the millisecond before it.
+        assert!(super::april(1_775_001_600_000));
+        assert!(!super::april(1_775_001_599_999));
+        // 2026-11-27T00:00Z.
+        assert!(!super::april(1_795_737_600_000));
     }
 }

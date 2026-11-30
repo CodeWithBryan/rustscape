@@ -47,10 +47,10 @@ fn notify(h: &mut dyn Host, player: Player, message: &str) -> Result<()> {
 fn allquest(h: &mut dyn Host, player: Player) -> Result<()> {
     let quests: Vec<_> = h.registry().values().cloned().collect();
     for object in quests {
-        if let Err(error) = object.finish(h, player) {
-            if let Some(message) = error.message() {
-                h.log(CLASS, Level::Warn, &message)?;
-            }
+        if let Err(error) = object.finish(h, player)
+            && let Some(message) = error.message()
+        {
+            h.log(CLASS, Level::Warn, &message)?;
         }
     }
     Ok(())

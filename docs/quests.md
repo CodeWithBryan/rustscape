@@ -72,8 +72,10 @@ What a `NotPorted` object does with a member its class overrides
 
 - `getConfig` and `updateVarps` are named skips: that quest's varp is not sent
   and its own varps are not set. `syncronizeTab` runs at every login, so refusing
-  them would refuse every login. Seven classes override `getConfig`, nineteen
-  `updateVarps`.
+  them would refuse every login. Nineteen classes are skipped this way: seven
+  override `getConfig` (GoblinDiplomacy, WolfWhistle, DwarfCannon, ElementalWorkshopQuest, LostTribe, AnimalMagnetism and WhatLiesBelow) and twelve override `updateVarps` (DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
+  skip is counted under its class's name (`Foo.getConfig (...)`,
+  `Foo.updateVarps (...)`).
 - Everything else (`drawJournal`, `finish`, `start`, `reset`, `hasRequirements`,
   `setStage`, `questCloseEvent`) is refused by name and logged. Clicking such a
   quest in the quest tab refuses the click.

@@ -31,8 +31,11 @@ use rs09_game_core::random::JavaRandom;
 use rs09_protocol::game::updates;
 use std::sync::Arc;
 
+/// Makes the registered object of a ported quest class.
+pub type MakeQuest = fn() -> Arc<dyn Quest>;
+
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, fn() -> Arc<dyn Quest>); 1] = [(cooks_assistant::CLASS, || {
+pub const PORTED: [(&str, MakeQuest); 1] = [(cooks_assistant::CLASS, || {
     Arc::new(CooksAssistant::default())
 })];
 
@@ -51,6 +54,31 @@ pub fn registry() -> Registry {
 /// component (`component_objects::Close`).
 pub struct QuestRewardClose(pub RewardClose);
 impl crate::world::component_objects::NativeObject for QuestRewardClose {}
+
+/// The named skip of a class's `getConfig` or `updateVarps` override: one
+/// `'static` name per class and member, made once (there are 19 such classes).
+fn skip_name(class: &str, member: &str) -> &'static str {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static NAMES: OnceLock<Mutex<HashMap<(String, String), &'static str>>> = OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    names
+        .entry((class.to_string(), member.to_string()))
+        .or_insert_with(|| {
+            let simple = class.rsplit('.').next().unwrap_or(class);
+            let what = if member == "getConfig" {
+                format!("{simple}.getConfig (a quest class without a port: its varp is not sent)")
+            } else {
+                format!(
+                    "{simple}.updateVarps (a quest class without a port: its varps are not set)"
+                )
+            };
+            Box::leak(what.into_boxed_str())
+        })
+}
 
 fn binding<E: std::fmt::Debug>(e: E) -> Error {
     Error::Binding(format!("{e:?}"))
@@ -153,16 +181,9 @@ impl quests::Host for QuestHost<'_> {
     }
     fn not_ported(&mut self, class: &str, member: &str) -> Result<()> {
         match member {
-            "getConfig" => {
-                self.inner.not_ported.skip(
-                    "Quest.getConfig of a registered quest class without a port (its varp is not sent)",
-                );
-                Ok(())
-            }
-            "updateVarps" => {
-                self.inner
-                    .not_ported
-                    .skip("Quest.updateVarps of a registered quest class without a port");
+            "getConfig" | "updateVarps" => {
+                // One name per class, so the counter tells them apart.
+                self.inner.not_ported.skip(skip_name(class, member));
                 Ok(())
             }
             _ => {
