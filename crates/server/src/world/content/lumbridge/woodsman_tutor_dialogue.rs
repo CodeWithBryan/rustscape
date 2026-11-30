@@ -11,7 +11,10 @@
 //! call outside the dialogue library is a required [`Host`] service with no
 //! default.
 use crate::world::{
-    content::{self, java_plugin as j},
+    content::{
+        self, java_plugin as j,
+        lumbridge::tutors::{self, Container},
+    },
     dialogue::{self as d, Arg, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},
 };
 
@@ -29,21 +32,19 @@ pub const CAPE: i32 = 9807;
 pub const HOOD: i32 = 9809;
 
 /// The calls WoodsmanTutorDialogue.java makes outside the dialogue library,
-/// each on the plugin's player.
+/// each on the plugin's player. Its inventory's `freeSlots()` and `add(item)`
+/// are the combat tutors' shared services (`tutors::Host::free_slots` and
+/// `add_item` on the inventory).
 pub trait Host: content::Services {
     /// `player.getSkills().getLevel(skill)`.
     fn skill_level(&mut self, player: &NodeHandle, skill: i32) -> Result<i32>;
     /// `player.getSkills().getMasteredSkills()`: the skills whose static
     /// level is at least 99.
     fn mastered_skills(&mut self, player: &NodeHandle) -> Result<i32>;
-    /// `player.getInventory().freeSlots()`.
-    fn free_slots(&mut self, player: &NodeHandle) -> Result<i32>;
     /// `player.getInventory().contains(id, amount)`.
     fn inventory_contains(&mut self, player: &NodeHandle, id: i32, amount: i32) -> Result<bool>;
     /// `player.getInventory().remove(item)`; the tutor discards the answer.
     fn inventory_remove(&mut self, player: &NodeHandle, item: &Self::Item) -> Result<bool>;
-    /// `player.getInventory().add(item)`; the tutor discards the answer.
-    fn inventory_add(&mut self, player: &NodeHandle, item: &Self::Item) -> Result<bool>;
 }
 
 /// `WoodsmanTutorDialogue`, the registered prototype (ClassScanner: `WoodsmanTutorDialogue()`, then `init()`).
@@ -170,7 +171,7 @@ impl<H: content::Host> PluginBody<H> for WoodsmanTutorDialogue {
                 // after it (no else): either branch of the coin check then
                 // replaces stage 99.
                 let player = player_of(this)?;
-                if host.free_slots(&player)? == 1 {
+                if tutors::Host::free_slots(host, &player, Container::Inventory)? == 1 {
                     let l = j::lines(&["Sorry, I don't have enough inventory space."]);
                     j::player(host, this, g, &l)?;
                     this.set_stage(99);
@@ -182,10 +183,10 @@ impl<H: content::Host> PluginBody<H> for WoodsmanTutorDialogue {
                     let player = player_of(this)?;
                     let trimmed = i32::from(host.mastered_skills(&player)? > 1);
                     let cape = host.new_item_amount(CAPE + trimmed, 1)?;
-                    host.inventory_add(&player, &cape)?;
+                    tutors::Host::add_item(host, &player, Container::Inventory, &cape)?;
                     let player = player_of(this)?;
                     let hood = host.new_item_amount(HOOD, 1)?;
-                    host.inventory_add(&player, &hood)?;
+                    tutors::Host::add_item(host, &player, Container::Inventory, &hood)?;
                     let l = j::lines(&["Excellent! Wear that cape with pride my friend."]);
                     j::npc(host, this, g, &l)?;
                     107

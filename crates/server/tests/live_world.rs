@@ -1705,6 +1705,9 @@ async fn drive(
                 "skilltutors" => skill_tutors_scenario(address, saves).await,
                 "woodsman" => woodsman_scenario(address, saves).await,
                 "lumbridgeguide" => lumbridge_guide_scenario(address, saves, accounts).await,
+                "harlan" => harlan_scenario(address, saves).await,
+                "nemarti" => nemarti_scenario(address, saves).await,
+                "mikasi" => mikasi_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1789,6 +1792,9 @@ async fn drive(
     skill_tutors_scenario(address, saves).await;
     woodsman_scenario(address, saves).await;
     lumbridge_guide_scenario(address, saves, accounts).await;
+    harlan_scenario(address, saves).await;
+    nemarti_scenario(address, saves).await;
+    mikasi_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
     hook.await.expect("the prayer hook scenario");
     restorer.await.expect("the door restoration scenario");
@@ -13255,4 +13261,329 @@ async fn track_walk(c: &mut Client, limit: Duration, target: [i32; 3]) -> Vec<[i
         }
     }
     steps
+}
+
+/// The Lumbridge combat tutors (world/content/lumbridge, docs/combat-tutors.md):
+/// a tutor in view by its NPC id.
+struct Tutor {
+    id: i32,
+}
+impl Tutor {
+    fn index(&self, c: &Client) -> Option<i32> {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == self.id)
+            .map(|(i, _)| *i as i32)
+    }
+    async fn in_view(&self, one: &mut Client) -> i32 {
+        one.until(Duration::from_secs(15), "the tutor in view", |c| {
+            self.index(c).is_some()
+        })
+        .await;
+        self.index(one).unwrap()
+    }
+}
+/// The component pointer of the first text since `from` holding `what`.
+fn tutor_text(c: &Client, from: usize, what: &str) -> Option<i32> {
+    c.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t.contains(what))
+        .map(|(_, p, _)| *p)
+}
+/// Waits for `what` in a chatbox text since `from` and answers its chatbox.
+async fn tutor_says(one: &mut Client, from: usize, what: &str) -> i32 {
+    one.until(Duration::from_secs(15), what, |c| {
+        tutor_text(c, from, what).is_some()
+    })
+    .await;
+    tutor_text(one, from, what).unwrap() >> 16
+}
+/// Continue on the last chatbox, then waits for `what`; answers its chatbox.
+async fn tutor_continue(one: &mut Client, what: &str) -> i32 {
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let from = one.texts.len();
+    one.send(continue_option(last >> 16, 5)).await;
+    tutor_says(one, from, what).await
+}
+/// Chooses the option whose text holds `option` on the open options chatbox,
+/// then waits for `what`.
+async fn tutor_choose(one: &mut Client, option: &str, what: &str) -> i32 {
+    let pointer = one
+        .texts
+        .iter()
+        .rev()
+        .find(|(_, _, t)| t.contains(option))
+        .map(|(_, p, _)| *p)
+        .unwrap_or_else(|| panic!("no option {option:?}"));
+    let from = one.texts.len();
+    one.send(continue_option(pointer >> 16, pointer & 0xffff))
+        .await;
+    tutor_says(one, from, what).await
+}
+/// The amount of `id` in the client's inventory (container 93).
+fn tutor_held(c: &Client, id: i32) -> i32 {
+    c.containers.get(&93).map_or(0, |slots| {
+        slots
+            .values()
+            .filter(|(i, _)| *i == id)
+            .map(|(_, a)| a)
+            .sum()
+    })
+}
+/// The last Continue ends the dialogue: CloseInterface (149), nothing more said.
+async fn tutor_ends(one: &mut Client) {
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let (frames, texts) = (one.frames.len(), one.texts.len());
+    one.send(continue_option(last >> 16, 5)).await;
+    one.pump(Duration::from_secs(2)).await;
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "the end closes the chatbox: frames {after:?}"
+    );
+    assert_eq!(one.texts.len(), texts, "nothing is said after the end");
+}
+async fn tutor_login(address: std::net::SocketAddr, name: &str) -> Client {
+    let (code, one) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "the rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    one
+}
+async fn tutor_logout(mut one: Client) {
+    one.send(close_interface()).await;
+    one.pump(Duration::from_secs(1)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The tutors' Claim option: the slot of "Claim" in the cache definitions of
+/// Nemarti (1861) and Mikasi (4707).
+const CLAIM_SLOT: u8 = 2;
+fn claim(index: i32) -> Frame {
+    rs09_protocol::game::menu::npc_option(CLAIM_SLOT, index).unwrap()
+}
+
+/// Harlan (705, HarlanDialogue): Talk-to, "Can you tell me about different
+/// weapon types I can use?", the four pages, "I'd like a training sword and
+/// shield.": the training sword (9703) and then the training shield (9704)
+/// into an empty inventory, one item message (241) each, and the end. Asked
+/// again, Harlan finds both and refuses ("You already have them!").
+async fn harlan_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(&players, "traceone", "harlanone", [3209, 3253, 0], &[]);
+    let mut one = tutor_login(address, "harlanone").await;
+    let harlan = Tutor { id: 705 };
+    let index = harlan.in_view(&mut one).await;
+    for round in 0..2 {
+        let from = one.texts.len();
+        one.send(npc_option1(index)).await;
+        let chatbox = tutor_says(&mut one, from, "Please tell me about skillcapes.").await;
+        assert_eq!(chatbox, 230, "three options are chatbox 230");
+        let chatbox = tutor_choose(&mut one, "different weapon types", "use?").await;
+        assert_eq!(chatbox, 65, "the player's two lines are chatbox 65");
+        for (said, chatbox) in [
+            ("stabbing type weapons", 244),
+            ("for Defence and many forms of Attack.", 241),
+            ("It depends a lot on how you want to fight.", 244),
+            ("this rather good sword!", 241),
+        ] {
+            assert_eq!(tutor_continue(&mut one, said).await, chatbox, "{said:?}");
+        }
+        let ask = "I'd like a training sword and shield.";
+        assert_eq!(
+            tutor_continue(&mut one, ask).await,
+            228,
+            "two options are chatbox 228"
+        );
+        assert_eq!(
+            tutor_choose(&mut one, ask, ask).await,
+            64,
+            "the player's line"
+        );
+        if round == 0 {
+            let sword = "Harlan gives you a training sword.";
+            assert_eq!(
+                tutor_continue(&mut one, sword).await,
+                241,
+                "the sword's item message"
+            );
+            one.until(Duration::from_secs(10), "the training sword", |c| {
+                tutor_held(c, 9703) == 1
+            })
+            .await;
+            let shield = "Harlan gives you a training shield.";
+            assert_eq!(
+                tutor_continue(&mut one, shield).await,
+                241,
+                "the shield's item message"
+            );
+            one.until(Duration::from_secs(10), "the training shield", |c| {
+                tutor_held(c, 9704) == 1
+            })
+            .await;
+            tutor_ends(&mut one).await;
+        } else {
+            let chatbox = tutor_continue(&mut one, "You already have them!").await;
+            assert_eq!(chatbox, 242, "the refusal's two lines");
+            tutor_ends(&mut one).await;
+            assert_eq!(tutor_held(&one, 9703), 1, "still one sword");
+            assert_eq!(tutor_held(&one, 9704), 1, "still one shield");
+        }
+    }
+    tutor_logout(one).await;
+}
+
+/// Nemarti (1861, RangedTutorDialogue) and the Claim option
+/// (GameInstructorPlugin, `open(1861, npc, true)`): Talk-to shows the three
+/// options; Claim gives the training shortbow (9705) with its item message,
+/// Continue gives 25 training arrows (9706), the next Continue ends; a second
+/// Claim inside the 30 minutes refuses ("cheeky people try to take both!").
+/// A player already holding the bow is refused by name ("You have a training
+/// bow in your inventory.").
+async fn nemarti_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(&players, "traceone", "nemartione", [3209, 3255, 0], &[]);
+    write_save(
+        &players,
+        "traceone",
+        "nemartitwo",
+        [3209, 3255, 0],
+        &[(0, 9705, 1)],
+    );
+    let nemarti = Tutor { id: 1861 };
+    let mut one = tutor_login(address, "nemartione").await;
+    let index = nemarti.in_view(&mut one).await;
+    let from = one.texts.len();
+    one.send(npc_option1(index)).await;
+    assert_eq!(
+        tutor_says(&mut one, from, "What about fletching?").await,
+        230
+    );
+    assert_eq!(tutor_choose(&mut one, "Goodbye.", "Goodbye.").await, 64);
+    tutor_ends(&mut one).await;
+
+    let from = one.texts.len();
+    one.send(claim(index)).await;
+    let bow = "Nemarti gives you a Training Shortbow. It can only be used with Training Arrows.";
+    assert_eq!(
+        tutor_says(&mut one, from, bow).await,
+        241,
+        "the bow's item message"
+    );
+    one.until(Duration::from_secs(10), "the training bow", |c| {
+        tutor_held(c, 9705) == 1
+    })
+    .await;
+    let arrows =
+        "Nemarti gives you 25 training arrows. They can only be used with the Training Shortbow.";
+    assert_eq!(
+        tutor_continue(&mut one, arrows).await,
+        241,
+        "the arrows' item message"
+    );
+    one.until(Duration::from_secs(10), "25 training arrows", |c| {
+        tutor_held(c, 9706) == 25
+    })
+    .await;
+    tutor_ends(&mut one).await;
+    // A second claim inside the half hour.
+    let from = one.texts.len();
+    one.send(claim(index)).await;
+    let chatbox = tutor_says(&mut one, from, "cheeky people try to take both!").await;
+    assert_eq!(chatbox, 244, "the cooldown's four lines");
+    let chatbox = tutor_continue(&mut one, "either arrows OR runes, but not both.").await;
+    assert_eq!(chatbox, 243);
+    tutor_ends(&mut one).await;
+    assert_eq!(tutor_held(&one, 9705), 1, "still one bow");
+    assert_eq!(tutor_held(&one, 9706), 25, "still 25 arrows");
+    tutor_logout(one).await;
+
+    let mut two = tutor_login(address, "nemartitwo").await;
+    let index = nemarti.in_view(&mut two).await;
+    let from = two.texts.len();
+    two.send(claim(index)).await;
+    let refusal = "You have a training bow in your inventory.";
+    assert_eq!(tutor_says(&mut two, from, refusal).await, 241);
+    tutor_ends(&mut two).await;
+    assert_eq!(tutor_held(&two, 9706), 0, "no arrows for a bow holder");
+    tutor_logout(two).await;
+}
+
+/// Mikasi (4707, MagicTutorDialogue) and the Claim option: Talk-to shows the
+/// three options; Claim scans the 16x16 tiles for dropped runes, then gives
+/// 30 mind runes (558) and 30 air runes (556) with two game messages and no
+/// dialogue; a second Claim inside the 30 minutes refuses. A player holding
+/// mind runes hears "You have some mind runes already!" and the Continue
+/// gives the 30 air runes alone.
+async fn mikasi_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(&players, "traceone", "mikasione", [3211, 3253, 0], &[]);
+    write_save(
+        &players,
+        "traceone",
+        "mikasitwo",
+        [3211, 3254, 0],
+        &[(0, 558, 5)],
+    );
+    let mikasi = Tutor { id: 4707 };
+    let mut one = tutor_login(address, "mikasione").await;
+    let index = mikasi.in_view(&mut one).await;
+    let from = one.texts.len();
+    one.send(npc_option1(index)).await;
+    let options = tutor_says(&mut one, from, "Teach me about making runes.").await;
+    assert_eq!(options, 230);
+    assert_eq!(tutor_choose(&mut one, "Goodbye.", "Goodbye.").await, 64);
+    tutor_ends(&mut one).await;
+
+    let gave = |c: &Client, what: &str| c.messages.iter().any(|(_, m)| m == what);
+    one.send(claim(index)).await;
+    one.until(Duration::from_secs(15), "the runes", |c| {
+        tutor_held(c, 558) == 30 && tutor_held(c, 556) == 30
+    })
+    .await;
+    assert!(gave(&one, "Mikasi gives you 30 mind runes."));
+    assert!(gave(&one, "Mikasi gives you 30 air runes."));
+    let from = one.texts.len();
+    one.send(claim(index)).await;
+    let chatbox = tutor_says(&mut one, from, "cheeky people try to take both!").await;
+    assert_eq!(chatbox, 244, "the cooldown's four lines");
+    tutor_continue(&mut one, "either arrows OR runes, but not both.").await;
+    tutor_ends(&mut one).await;
+    let held = (tutor_held(&one, 558), tutor_held(&one, 556));
+    assert_eq!(held, (30, 30), "nothing more inside the half hour");
+    tutor_logout(one).await;
+
+    let mut two = tutor_login(address, "mikasitwo").await;
+    let index = mikasi.in_view(&mut two).await;
+    let from = two.texts.len();
+    two.send(claim(index)).await;
+    let held = tutor_says(&mut two, from, "You have some mind runes already!").await;
+    assert_eq!(held, 241);
+    let last = two.texts.last().map_or(0, |(_, p, _)| *p);
+    let frames = two.frames.len();
+    two.send(continue_option(last >> 16, 5)).await;
+    two.until(Duration::from_secs(10), "the air runes", |c| {
+        tutor_held(c, 556) == 30
+    })
+    .await;
+    two.pump(Duration::from_secs(1)).await;
+    assert!(gave(&two, "Mikasi gives you 30 air runes."));
+    assert!(!gave(&two, "Mikasi gives you 30 mind runes."));
+    assert_eq!(tutor_held(&two, 558), 5, "the held mind runes only");
+    let after: Vec<i32> = two.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "the claim ends the dialogue: frames {after:?}"
+    );
+    tutor_logout(two).await;
 }

@@ -137,7 +137,13 @@ def main(topic, unchanged, cases, scope, doc=None):
     for (case, sweep), row in zip(planned, rows):
         if sweep is None:
             continue
-        for at, event in enumerate(row['expected'][sweep]['events'], 1):
+        events = row['expected'][sweep]['events']
+        # `sweepLast`: only the last N recorded calls of the swept action fail (an action whose first calls repeat
+        # one call many times, such as a scan of 256 tiles, would otherwise give a failure case per repetition).
+        first = len(events) - case['sweepLast'] + 1 if 'sweepLast' in case else 1
+        for at, event in enumerate(events, 1):
+            if at < first:
+                continue
             actions = [dict(a, failAt=at) if k == sweep else a for k, a in enumerate(case['actions'][:sweep + 1])]
             key = json.dumps(dict(case, name=None, actions=actions), sort_keys=True)
             if key in seen:

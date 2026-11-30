@@ -1057,6 +1057,8 @@ impl Game {
         gl_use_default_material();
         display_host::camera();
         let mut overhead_draw_count = 0;
+        let mut overhead_cycle = self.overhead_cycle;
+        let mut overhead_loop = self.overhead_loop;
         if let Some(ui) = &mut ui {
             use rs09_client::overheads::{Actor, Config, NpcStyle};
             let mut actors = Vec::new();
@@ -1154,8 +1156,14 @@ impl Game {
                 );
             }
             actors[0].visible = !workbench.avatar.is_empty();
+            // ScriptRunner.drawOverheads and MiniMap.renderHeadHints compare
+            // with client.loop, the counter the hits and health bars were
+            // stamped with (PathingEntity.addHit, Protocol's hitpoints bar):
+            // ui_time. The world's animation clock falls behind it by every
+            // cycle that ran no world step (loading screens, map rebuilds), and
+            // a splat drawn against it stayed up that much longer.
             let mut config = Config {
-                cycle: animation_origin.wrapping_add(movement_tick as i32),
+                cycle: ui_time as i32,
                 render_cycle: frame,
                 viewport: [
                     scene_view.left,
@@ -1194,6 +1202,8 @@ impl Game {
                     &overhead_scene,
                 )
             };
+            overhead_cycle = config.cycle;
+            overhead_loop = ui_time as i32;
             match ui_renderer.overheads(&ui.pack, &workbench.pack, &actors, &mut config, project) {
                 Ok(count) => overhead_draw_count = count,
                 Err(e) => ui.diagnostic(format!("Overheads: {e}")),
@@ -1847,6 +1857,8 @@ impl Game {
         self.world_spot_tick = world_spot_tick;
         self.route_status = route_status;
         self.click_cross = click_cross;
+        self.overhead_cycle = overhead_cycle;
+        self.overhead_loop = overhead_loop;
         self.last_render_metrics = last_render_metrics;
         self.hover_menu = hover_menu;
         self.ui_nodes = ui_nodes;

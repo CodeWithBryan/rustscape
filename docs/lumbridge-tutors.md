@@ -74,9 +74,10 @@ Donie's corpus is byte-identical over the new kit; only its provenance lists the
 ## Services
 
 The five tutors without items call nothing outside the dialogue library (the Prayer tutor's `getUsername` is the
-dialogue host's `username`). The Woodsman's `Host`: `skill_level`, `mastered_skills`, `free_slots`,
-`inventory_contains`, `inventory_remove` and `inventory_add` (the item construction is the DSL host's
-`new_item_amount`). The Guide's `Host`: `guide_quest_stage` (`questRepository.getStage` inside `isQuestComplete`),
+dialogue host's `username`). The Woodsman's `Host`: `skill_level`, `mastered_skills`,
+`inventory_contains` and `inventory_remove`; its inventory's `freeSlots()` and `add(item)` are the combat tutors'
+shared `tutors::Host::free_slots` and `add_item` (docs/combat-tutors.md), recorded as `freeSlots` and `add` with
+the container's kind (the item construction is the DSL host's `new_item_amount`). The Guide's `Host`: `guide_quest_stage` (`questRepository.getStage` inside `isQuestComplete`),
 `is_staff`, `is_ironman`, `ironman_mode`, `set_ironman_mode`, `current_combat_level`, `finish_diary_task`,
 `moderator_teleport` and `send_graphics` (the location is the DSL host's `location`).
 
@@ -93,9 +94,10 @@ live_world scenarios.
 `world/live/ported/*.rs` answers them from the canonical player, with no corpus of their own:
 
 - Woodsman: `Skills.getLevel` through the combat host's level read, `getMasteredSkills` from the profile's skills,
-  the native inventory's `freeSlots` and `contains`, `remove(item)` as the native container's
-  `remove(Some(item), None, true, ...)` (through `Live::remove_from_inventory`, world/live/bank.rs), and `add(item)`
-  as the virtual two-argument add.
+  the native inventory's `contains`, `remove(item)` as the native container's
+  `remove(Some(item), None, true, ...)` (through `Live::remove_from_inventory`, world/live/bank.rs), and
+  `freeSlots()` and `add(item)` as the combat tutors' live answers (world/live/ported/tutors.rs: the native
+  container's `free_slots` and `add(item, true, -1)`).
 - Guide: `isStaff` from the profile's rights, the native IronmanManager, the current combat level as the NPC
   behaviour host reads it, the Lumbridge diary's `finishTask` (the join of world/live/subclasses.rs), and
   `getStage` as the stage the save holds for the quest class's index (Cook's Assistant 15, Sheep Shearer 28; 0

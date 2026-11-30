@@ -22,6 +22,8 @@ pub fn evaluate(row: &J, prototype: Prototype) -> J {
     native::evaluate_with(row, &mut |model, action| match action["op"].as_str()? {
         "register" => Some(register(model, action, prototype)),
         "openId" => Some(open_id(model, action)),
+        "registerOption" => Some(register_option(model, action)),
+        "option" => Some(option(model, action)),
         _ => None,
     })
 }
@@ -33,6 +35,33 @@ fn register(model: &mut Model, a: &J, prototype: Prototype) -> Result<J> {
     let registry = model.interp.registry();
     plugin.init(model, &registry)?;
     Ok(J::Null)
+}
+
+/// ClassScanner's OPTION_HANDLER branch: the handler's `newInstance(null)`.
+fn register_option(model: &mut Model, a: &J) -> Result<J> {
+    let class = a["class"].as_str().unwrap();
+    let handler = rs09_server::world::content::npc_option_handler::<Model>(class)
+        .unwrap_or_else(|| panic!("no native port of {class}"));
+    (handler.new_instance)(model)?;
+    Ok(J::Null)
+}
+
+/// The NPC option handler stored under "option:<name>" in the NPC's
+/// definition (an unrecorded harness lookup, as DialogueOps.java's), then its
+/// `handle(player, npc, name)`; "none" when nothing is stored.
+fn option(model: &mut Model, a: &J) -> Result<J> {
+    let npc = a["npc"].as_u64().unwrap() as usize;
+    let id = model.source["npcs"]
+        .as_array()
+        .map_or(494, |l| l[npc].as_i64().unwrap());
+    let name = a["option"].as_str().unwrap();
+    let Some(class) = model.kit.get(&format!("npcHandler:{id}:option:{name}")) else {
+        return Ok(json!("none"));
+    };
+    let class = class.as_str().unwrap().to_owned();
+    let handler = rs09_server::world::content::npc_option_handler::<Model>(&class).unwrap();
+    let player = model.node.clone();
+    Ok(json!((handler.handle)(model, &player, &npc, name)?))
 }
 
 /// `player.getDialogueInterpreter().open(id, npc)`, or `open(id)`.

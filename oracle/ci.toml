@@ -1304,4 +1304,16 @@ always = "runs through xtask's <topic>-oracle fallback arm, whose generator the 
 [[check]]
 name = "Reproduce original LumbridgeGuideDialogue content (lumbridge-guide-dialogue)"
 xtask = ["lumbridge-guide-dialogue-oracle", "--check"]
+name = "Reproduce original HarlanDialogue content (harlan-dialogue)"
+xtask = ["harlan-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original RangedTutorDialogue content (ranged-tutor-dialogue)"
+xtask = ["ranged-tutor-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original MagicTutorDialogue content (magic-tutor-dialogue)"
+xtask = ["magic-tutor-dialogue-oracle", "--check"]
 always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

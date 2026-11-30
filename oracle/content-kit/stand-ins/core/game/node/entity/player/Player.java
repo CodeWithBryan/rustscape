@@ -1,7 +1,8 @@
-// Replaces the dialogue-dsl Player stand-in (oracle/dialogue-dsl/Standins.java): every member it has, unchanged,
-// plus what the Lumbridge tutors and the Lumbridge Guide read: getSkills(), getIronmanManager(), isStaff(),
-// getProperties() and getAchievementDiaryManager(). Like getInventory(), the accessors of an owned object record
-// nothing; the object's own members record their calls and answer from the case's world.
+// Replaces the dialogue-dsl Player stand-in for content ports: the same members, plus the bank and equipment
+// (Containers of their own kind), Skills, SavedData, and what the Lumbridge skill tutors and the Lumbridge Guide
+// read: getIronmanManager(), isStaff(), getProperties() and getAchievementDiaryManager(). Like getInventory, these
+// getters are not recorded (the original's getBank picks the active bank: the case has one); the calls on what
+// they return are, and isStaff's own call is.
 package core.game.node.entity.player;
 import oracle.Rec;import java.util.*;
 import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
@@ -9,10 +10,10 @@ public class Player extends core.game.node.entity.Entity {
  public final int oid;private PacketDispatch dispatch;private InterfaceManager manager;private DialogueInterpreter interpreter;
  private String username;private boolean male=true;private final Map<String,Object> attributes=new TreeMap<>();
  public Location rawLocation=new Location(3222,3218,0);
- private final core.game.container.Container inventory;private final QuestRepository quests;
- private final core.game.node.entity.skill.Skills skills;private final IronmanManager ironman;
+ private final core.game.container.Container inventory,bank,equipment;private final QuestRepository quests;
+ private final core.game.node.entity.skill.Skills skills;private final SavedData savedData;private final IronmanManager ironman;
  private final core.game.node.entity.impl.Properties properties;private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries;
- public Player(int oid){this.oid=oid;this.username="Player"+oid;inventory=new core.game.container.Container(oid);quests=new QuestRepository(oid);
+ public Player(int oid){this.oid=oid;this.username="Player"+oid;inventory=new core.game.container.Container(oid,"inventory");bank=new core.game.container.Container(oid,"bank");equipment=new core.game.container.Container(oid,"equipment");quests=new QuestRepository(oid);savedData=new SavedData(oid);
   skills=new core.game.node.entity.skill.Skills(oid);ironman=new IronmanManager(oid);properties=new core.game.node.entity.impl.Properties(oid);
   diaries=new core.game.node.entity.player.link.diary.AchievementDiaryManager(oid);}
  public void raw(PacketDispatch d,InterfaceManager m,DialogueInterpreter i){dispatch=d;manager=m;interpreter=i;}
@@ -29,7 +30,10 @@ public class Player extends core.game.node.entity.Entity {
  public Location getLocation(){Rec.emit("location",oid);return rawLocation;}
  public core.game.container.Container getInventory(){return inventory;}
  public QuestRepository getQuestRepository(){return quests;}
+ public core.game.container.Container getBank(){return bank;}
+ public core.game.container.Container getEquipment(){return equipment;}
  public core.game.node.entity.skill.Skills getSkills(){return skills;}
+ public SavedData getSavedData(){return savedData;}
  public IronmanManager getIronmanManager(){return ironman;}
  public core.game.node.entity.impl.Properties getProperties(){return properties;}
  public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager(){return diaries;}

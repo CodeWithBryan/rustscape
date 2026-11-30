@@ -2,11 +2,11 @@
 //! (content/region/misthalin/lumbridge/dialogue/WoodsmanTutorDialogue.java),
 //! all from the canonical player: `Skills.getLevel` through the combat
 //! host's level read (the assist rule included), `getMasteredSkills` from
-//! the profile's skills, and the inventory's `freeSlots`, `contains`,
-//! `remove(item)` and `add(item)` on the native container (`add` is the
-//! virtual two-argument add, as the original's `Container.add(Item)`).
+//! the profile's skills, and the inventory's `contains` and `remove(item)`
+//! on the native container. Its `freeSlots()` and `add(item)` are the
+//! combat tutors' `tutors::Host` answers (world/live/ported/tutors.rs).
 //! The live binding has no corpus of its own.
-use super::super::{P, host::Live, now_millis};
+use super::super::{P, host::Live};
 use crate::{
     inventory::item::Handle as ItemHandle,
     world::{
@@ -42,10 +42,6 @@ impl woodsman_tutor_dialogue::Host for Live {
             .with_profile(&p, |profile| profile.skills.mastered_skills())
             .map_err(bind)
     }
-    fn free_slots(&mut self, player: &NodeHandle) -> Result<i32> {
-        let p = self.woodsman_player(player)?;
-        Ok(self.inner.canonical(&p).player.inventory().free_slots())
-    }
     fn inventory_contains(&mut self, player: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
         let p = self.woodsman_player(player)?;
         Ok(self
@@ -58,18 +54,5 @@ impl woodsman_tutor_dialogue::Host for Live {
     fn inventory_remove(&mut self, player: &NodeHandle, item: &ItemHandle) -> Result<bool> {
         let p = self.woodsman_player(player)?;
         self.remove_from_inventory(&p, item).map_err(bind)
-    }
-    fn inventory_add(&mut self, player: &NodeHandle, item: &ItemHandle) -> Result<bool> {
-        let p = self.woodsman_player(player)?;
-        let owner = self.inner.canonical(&p).player.clone();
-        let inner = &mut self.inner;
-        let result = owner.apply(
-            &mut inner.state,
-            &mut inner.frames,
-            now_millis,
-            |inventory, defs, ctx| inventory.add_two(Some(item), true, defs, ctx),
-        );
-        inner.drain(&p);
-        result.map_err(bind)
     }
 }
