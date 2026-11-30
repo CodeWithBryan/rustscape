@@ -63,3 +63,14 @@ Donie's own `Host` trait is empty.
 The corpus runs over the dialogue-dsl recording stand-ins: no packet bytes, real interfaces or definitions. The live
 scenario checks one path (How are you) over the protocol, not every branch. NPCTalkListener's checks before the open
 are world/npc_classes (npc-classes-oracle).
+
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here from AGENTS.md, whose content rule links it.
+
+- Donie (docs/donie-dialogue.md): preserve the 322 cases (15 designed, 307
+  distinct injected failures); keep the settings read on every pass
+  (recorded as GameWorld.settings, apart from the core's "settings"), the
+  shoelace open's arguments evaluated every pass and the call-site null
+  check of the plugin's npc field before openDialogue.

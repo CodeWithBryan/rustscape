@@ -125,8 +125,8 @@ live_world scenarios.
   without one), as world/live/items/fletching.rs answers it. Refused by name: `ModeratorZone.teleport` (the P-Mod
   room is not ported) and `Graphics.send` at a location (no native GraphicUpdateFlag), so a staff member's P-Mod
   room request ends the dialogue without the teleport. An ironman who asks to de-iron reaches stage 312 ("Sit still
-  for a moment..."), where the next Continue hits the `Graphics.send` refusal. The stage stays 312, so every further
-  Continue refuses again, and the dialogue is stuck there until it is closed. The mode never changes.
+  for a moment..."), where the next Continue hits the `Graphics.send` refusal, and the dead-end rule
+  (docs/content-porting.md) closes the dialogue there with `DialogueInterpreter.close()`. The mode never changes.
 
 The live_world scenarios (`RS09_LIVE_SCENARIOS=skilltutors,smeltingtutor,woodsman,lumbridgeguide`) talk to each NPC over the
 protocol: `skilltutors` walks one main branch of each tutor without items to its end; `smeltingtutor` talks to
@@ -145,3 +145,39 @@ the tutors' other options and the combat tutors (Harlan, Nemarti, Mikasi: a sepa
 `LumbridgeInstructorNPC` (the AbstractNPC of 4904 and six other Lumbridge tutors, walk radius 4 around the spawn):
 the tutors keep the start-up's NPC behaviour. No live_world scenario talks to the Varrock Smithing apprentice
 (7959); its path is the same plugin under the other key, which the corpus covers.
+
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here from AGENTS.md, whose content rule links it.
+
+- The Lumbridge skill tutors and the Lumbridge Guide
+  (docs/lumbridge-tutors.md: Woodsman, Fishing, Mining, Cooking, Crafting
+  and Prayer tutors, LumbridgeGuideDialogue; the *-tutor-dialogue,
+  miningtutor-dialogue and lumbridge-guide-dialogue oracles and
+  `suite::content_dialogues::<module>` tests, plus the live_world `skilltutors`, `woodsman`
+  and `lumbridgeguide` scenarios): preserve the 1,165/460/287/601/227/368/
+  1,398 cases. Keep the Woodsman's `freeSlots() == 1` refusal followed by the
+  coin check (whose stage replaces 99), the trimmed cape only above one
+  mastered skill, the unreachable stages, the mining tutor's "Are there are",
+  the Guide's four reads on every pass and second isStaff after end(). None
+  of these seven classes gives a starting tool in the original (the combat
+  tutors Harlan, Nemarti and Mikasi do give items: #86): never add one here. The Guide's
+  quest stages are its own service (the live dialogue host refuses
+  getStage); ModeratorZone.teleport and Graphics.send stay named refusals
+  live. Java DialoguePlugin field calls are world/content/java_plugin.rs.
+- For the Smelting tutor (world/content/varrock:
+  SmithingApparenticeDialogue, the Lumbridge Smelting tutor 4904 and the
+  Varrock Smithing apprentice 7959; it lives under varrock because the kit
+  lays content out by the source's region folder), run `cargo xtask
+  smithing-apparentice-dialogue-oracle --check` with Python/JDK 11, `cargo
+  test -p rs09-server --test all -- suite::content_dialogues::smithing_apparentice_dialogue
+  suite::content_registry::` and the live_world `smeltingtutor` scenario,
+  plus what a content port runs (docs/content-porting.md). Preserve the 219 cases (16
+  designed, 203 injected failures). Keep getIds' order {7959, 4904}, the
+  stage written only after its send returns, end() at stage 1 leaving the
+  stage at 1, other stages doing nothing and the button never read. The
+  class calls nothing outside the dialogue library: it has no Host of its
+  own and nothing is refused live. LumbridgeInstructorNPC (the
+  tutors' AbstractNPC, walk radius 4) is not ported. See
+  docs/lumbridge-tutors.md.

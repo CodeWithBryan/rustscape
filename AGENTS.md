@@ -766,78 +766,22 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   world/live/items/smithing.rs; after touching it run the live_world
   `usewith` scenario.
 - For ported content (world/content, live/ported) or the content kit
-  (tools/content_scaffold.py, oracle/content-kit, the dialogue-dsl native.rs
-  extension point), follow docs/content-porting.md: lay a port out with
-  `cargo xtask content-scaffold dialogue <source>`, fill its cases, port the
-  bodies, bind its Host live (refusals, never fabricated success). Each port
-  runs `cargo xtask <topic>-oracle --check` with Python/JDK 11 and `cargo test
-  -p rs09-server --test all suite::content_<module>::`, plus dialogue_dsl, dialogue,
-  plain_dialogue and live_world; a kit change also reruns every content
-  oracle and dialogue-dsl-oracle (its 3,600 cases byte-identical) and the
-  content_registry test. --check and the replay refuse a corpus with no
-  designed cases or a TODO scope. A class enters the live world only when
-  listed by hand in content::LIVE_DIALOGUES (content_registry fails while
-  its module keeps a "not ported yet" stub); listed classes register in
-  scan.initializable order after the other installs, through ClassScanner's
-  branch for their type (DIALOGUE: init(), a failure printed, not fatal).
-  Donie (docs/donie-dialogue.md): preserve the 322 cases (15 designed, 307
-  distinct injected failures); keep the settings read on every pass
-  (recorded as GameWorld.settings, apart from the core's "settings"), the
-  shoelace open's arguments evaluated every pass and the call-site null
-  check of the plugin's npc field before openDialogue.
-  The Lumbridge skill tutors and the Lumbridge Guide
-  (docs/lumbridge-tutors.md: Woodsman, Fishing, Mining, Cooking, Crafting
-  and Prayer tutors, LumbridgeGuideDialogue; the *-tutor-dialogue,
-  miningtutor-dialogue and lumbridge-guide-dialogue oracles and
-  content_<module> suites, plus the live_world `skilltutors`, `woodsman`
-  and `lumbridgeguide` scenarios): preserve the 1,165/460/287/601/227/368/
-  1,398 cases. Keep the Woodsman's `freeSlots() == 1` refusal followed by the
-  coin check (whose stage replaces 99), the trimmed cape only above one
-  mastered skill, the unreachable stages, the mining tutor's "Are there are",
-  the Guide's four reads on every pass and second isStaff after end(). None
-  of these seven classes gives a starting tool in the original (the combat
-  tutors Harlan, Nemarti and Mikasi do give items: #86): never add one here. The Guide's
-  quest stages are its own service (the live dialogue host refuses
-  getStage); ModeratorZone.teleport and Graphics.send stay named refusals
-  live. Java DialoguePlugin field calls are world/content/java_plugin.rs.
-- For the Lumbridge combat tutors (world/content/lumbridge: HarlanDialogue,
-  RangedTutorDialogue, MagicTutorDialogue, GameInstructorPlugin and their
-  shared tutors::Host; world/live/ported/tutors.rs and npc_options.rs), run
-  `cargo xtask harlan-dialogue-oracle --check`, `ranged-tutor-dialogue-oracle
-  --check` and `magic-tutor-dialogue-oracle --check` with Python/JDK 11, `cargo
-  test -p rs09-server --test all -- suite::content_harlan_dialogue::
-  suite::content_ranged_tutor_dialogue:: suite::content_magic_tutor_dialogue::
-  suite::content_registry::` and the live_world `harlan`, `nemarti` and
-  `mikasi` scenarios, plus what a content port runs (above). Preserve the
-  582, 715 and 835 cases. Keep Harlan's hasBoth count per container and
-  item, stage 16 repeating for a held shield, the stage written after a
-  refused add's end(); the claim time read before the clock, the refusal
-  order (bow, then arrows; inventory, bank, worn), BOW and ARROW built per
-  instance (the prototype's at its first getIds), the arrows retried at
-  stage 230; Mikasi's scan (x outer, two location reads per tile, droppedBy
-  storing the dropper, getDropper read twice, "mind" whenever a mind rune is
-  on the tile), worn runes unchecked and the claim without a dialogue. Static
-  Item constants are not recorded (the kit's Item stand-in, constant_item)
-  and no corpus compares them. The cases verify the dialogue and handler
-  logic over the kit's stand-in containers, skills and GlobalData, not
-  those services' original bodies; live container behaviour is covered
-  only by the three live_world scenarios.
-  Skillcape.purchase stays a refusal by name live. See docs/combat-tutors.md.
-- For the Smelting tutor (world/content/varrock:
-  SmithingApparenticeDialogue, the Lumbridge Smelting tutor 4904 and the
-  Varrock Smithing apprentice 7959; it lives under varrock because the kit
-  lays content out by the source's region folder), run `cargo xtask
-  smithing-apparentice-dialogue-oracle --check` with Python/JDK 11, `cargo
-  test -p rs09-server --test all -- suite::content_smithing_apparentice_dialogue::
-  suite::content_registry::` and the live_world `smeltingtutor` scenario,
-  plus what a content port runs (above). Preserve the 219 cases (16
-  designed, 203 injected failures). Keep getIds' order {7959, 4904}, the
-  stage written only after its send returns, end() at stage 1 leaving the
-  stage at 1, other stages doing nothing and the button never read. The
-  class calls nothing outside the dialogue library: its Host has no
-  members and nothing is refused live. LumbridgeInstructorNPC (the
-  tutors' AbstractNPC, walk radius 4) is not ported. See
-  docs/lumbridge-tutors.md.
+  (tools/content_scaffold.py, oracle/content-kit, crates/server/build.rs,
+  oracle/ci.d, tests/content_dialogues.rs and tests/live_dialogues), follow
+  docs/content-porting.md and the `## Rules for changes` of the port's own
+  doc; docs/content-index.md lists every port with its doc, corpus and
+  suite, and docs/lumbridge-census.md says which Lumbridge NPCs are ready to
+  port. A port adds its own files and one sorted `pub mod` line (the
+  registry, its replay test and its live registration come from its `pub
+  const PORT`); it runs `cargo xtask <topic>-oracle --check` with Python/JDK
+  11, `cargo test -p rs09-server --test all -- suite::content_dialogues::
+  suite::content_registry::`, dialogue_dsl, dialogue, plain_dialogue and
+  live_world. A kit or stand-in change reruns every content oracle (rows
+  byte-identical, provenance regenerated) and dialogue-dsl-oracle (its 3,600
+  cases byte-identical). Live answers refuse by name (`content::refused`,
+  never a fabricated success); a dialogue that reaches a refusal is closed
+  with DialogueInterpreter.close() and the refusal is listed in
+  docs/live-world.md. A content port adds no bullet here.
 - For core.api (world/content_api: every ContentAPI.kt function, its
   ContainerisedItem, GAMETAB, SecondaryBankAccountActivationResult and
   SkillDialogueBuilder, and the other core/api files: ApiExtensions,
@@ -1035,7 +979,7 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   per player and the Continue packet (world/live/talk.rs); the registry holds
   SkillDialoguePlugin (items/fletching), LeatherCraftDialogue
   (items/crafting_leather) and the ported content plugins of
-  content::LIVE_DIALOGUES there (Donie), and the capture graph join and all
+  the live content::PORTS there, and the capture graph join and all
   other content but the banker conversation remain required. See
   docs/dialogue.md.
 - For the dialogue DSLs (world/dialogue_dsl: DialogueLabeller with
