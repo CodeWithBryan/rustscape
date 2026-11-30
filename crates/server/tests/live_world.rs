@@ -1883,6 +1883,7 @@ async fn drive(
                 "eat" => eat_scenario(address, saves).await,
                 "run" => run_toggle_scenario(address, saves).await,
                 "usewith" => use_with_scenario(address, saves).await,
+                "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
@@ -9269,6 +9270,47 @@ async fn use_milk_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     );
     milk.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+    milk_without_bucket_scenario(address, saves).await;
+}
+
+/// CowMilkingPlugin without a bucket or a pail: `open(3807, true, true)`
+/// opens the ported GillieGroatsDialogue (world/content/lumbridge,
+/// docs/gillie-groats-dialogue.md), whose two arguments take her laughing
+/// lesson. Gillie (3807) stands by the cow; the lesson is walked to the
+/// Continue that closes it, and nothing is milked.
+async fn milk_without_bucket_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let (mut one, gillie) =
+        near_npc(address, saves, "nomilk", [3251, 3273, 0], &[], |_| {}, 3807).await;
+    let from = one.texts.len();
+    one.send(scenery_option1(8689, 3252, 3275)).await;
+    let first = "Tee hee! You've never milked a cow before, have you?";
+    one.until_pinging(Duration::from_secs(30), "Gillie's laugh", |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t == first)
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == first)
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    assert_eq!(at >> 16, 241, "nomilk: Gillie's first line's chatbox");
+    let steps = [
+        ("Erm... No. How could you tell?", 64),
+        ("spilling milk all over the floor", 242),
+        ("I really should have guessed that one", 65),
+        ("Try it again with", 242),
+        ("Right, I'll do that.", 64),
+    ];
+    for (expect, chatbox) in steps {
+        converse(&mut one, gillie, Press::Next, expect, chatbox).await;
+    }
+    assert_eq!(
+        one.containers.get(&93).map_or(0, |c| c.len()),
+        0,
+        "nomilk: nothing is milked"
+    );
+    conversation_ends(one).await;
+    eprintln!("nomilk: the cow without a bucket opened Gillie's lesson");
 }
 
 async fn use_cook_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
