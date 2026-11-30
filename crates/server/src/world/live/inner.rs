@@ -303,6 +303,25 @@ impl Inner {
         );
         Ok(())
     }
+    /// WalkingQueue reads `settings.isRunToggled()`, `getRunEnergy()`,
+    /// `getWeight()` and `skills.getLevel(AGILITY)` where it uses them;
+    /// `walking::Entity` keeps copies of the four, refreshed here from the
+    /// player's own Settings and skills. The assisted level `getLevel` may
+    /// answer is not reached: AssistSession is refused in this world.
+    pub fn sync_walking(&self, p: &P) -> crate::world::login::Result<()> {
+        let agility = self.with_profile(p, |profile| {
+            profile.skills.dynamic_levels[crate::world::agility::AGILITY as usize]
+        })?;
+        let settings = self.canonical(p).player.settings();
+        let fields = settings.fields.read();
+        let actor = self.state.actor(p.node()).map_err(native)?;
+        let mut state = actor.queue.state.write();
+        state.entity.run_toggled = fields.run_toggled;
+        state.entity.energy = fields.run_energy;
+        state.entity.weight = fields.weight;
+        state.entity.agility = agility;
+        Ok(())
+    }
     pub fn with_profile<T>(
         &self,
         p: &P,
@@ -1397,6 +1416,12 @@ impl settings::Context for SettingsContext<'_> {
     }
     fn run_energy(&mut self, state: &Settings, _: Option<usize>) -> settings::Result<()> {
         let energy = state.fields.read().run_energy;
+        // The walking queue's copy of getRunEnergy() follows at once, so a
+        // walking update later in the tick drains from this value
+        // (Inner::sync_walking refreshes the rest each tick).
+        if let Ok(actor) = self.inner.state.actor(self.p.node()) {
+            actor.queue.state.write().entity.energy = energy;
+        }
         self.inner
             .queue_native(&self.p, updates::run_energy(energy));
         Ok(())
