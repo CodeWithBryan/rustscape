@@ -31,6 +31,7 @@ public class Support {
     static Map<String, Player> players;
     static Map<String, Quest> objects;
     static Component opened;
+    static long seeds;
 
     public static class Failure extends RuntimeException {}
 
@@ -74,6 +75,12 @@ public class Support {
         return names != null && names.contains(name) ? players.get(name) : null;
     }
     public static void opened(Component c) { opened = c; }
+    /** The seed of a `new Random()` in Quest.class (redirected by Rewrite.java): 1, 2, ... per case, recorded. */
+    public static long nextSeed() {
+        long seed = ++seeds;
+        emit("new_random", seed);
+        return seed;
+    }
 
     public static String error(Throwable t) {
         if (t instanceof Failure) return "Binding";
@@ -119,6 +126,7 @@ public class Support {
         registry().clear();
         objects = new HashMap<>();
         opened = null;
+        seeds = 0;
         List quests = (List) c.get("quests");
         List late = new ArrayList();
         for (Object o : quests) {

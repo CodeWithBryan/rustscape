@@ -1,5 +1,5 @@
 {
-  "caseCount": 1291,
+  "caseCount": 1297,
   "constantsJar": {
     "checked": {
       "Components": [
@@ -7,15 +7,20 @@
       ],
       "Vars": {
         "VARP_QUEST_CHOMPY": 293
+      },
+      "redirectedCallSites": {
+        "core.game.node.entity.player.link.quest.Quest": {
+          "new Random()": 1
+        }
       }
     },
     "lock": "oracle/bank/constants.lock.json"
   },
   "coverage": {
-    "actions": 3147,
+    "actions": 3153,
     "designedCases": 89,
     "errors": {
-      "Binding": 1116,
+      "Binding": 1119,
       "IllegalState: Tried to complete quest Cook's Assistant twice, which is not allowed!": 1,
       "IllegalState: Tried to complete quest Doric's Quest twice, which is not allowed!": 2,
       "IllegalState: null": 674,
@@ -26,7 +31,7 @@
       "Null": 15
     },
     "events": {
-      "add_experience": 65,
+      "add_experience": 67,
       "api_message": 21,
       "attribute": 114,
       "close_event": 1,
@@ -35,29 +40,30 @@
       "has_requirements": 13,
       "interface_text": 48160,
       "inventory_contains": 38,
-      "item_zoom": 71,
-      "jingle": 204,
-      "log": 119,
+      "item_zoom": 73,
+      "jingle": 210,
+      "log": 122,
       "new_instance": 3,
-      "open_component": 1539,
+      "new_random": 216,
+      "open_component": 1551,
       "open_interface": 9,
-      "packet_message": 210,
+      "packet_message": 222,
       "player_by_name": 655,
       "player_message": 678,
       "print_stack_trace": 3,
-      "remove_attribute": 295,
+      "remove_attribute": 305,
       "reset": 4,
       "run_script": 4,
       "stat_level": 2016,
-      "string": 429504,
+      "string": 429714,
       "update_varps": 7,
-      "varbit": 216,
-      "varp": 1056
+      "varbit": 225,
+      "varp": 1100
     },
-    "failureCases": 1202,
+    "failureCases": 1208,
     "operations": {
       "api_complete": 8,
-      "api_finish": 24,
+      "api_finish": 25,
       "api_get_quest": 8,
       "api_has_quest_req": 5,
       "api_has_req": 19,
@@ -70,12 +76,12 @@
       "api_started": 8,
       "available_points": 4,
       "close_reward": 3,
-      "command": 2079,
+      "command": 2082,
       "dock_points": 1,
       "draw_journal": 342,
       "draw_reward": 1,
       "evaluate": 20,
-      "finish": 80,
+      "finish": 82,
       "for_button": 3,
       "for_index": 3,
       "get_config": 36,
@@ -104,23 +110,24 @@
       "sync_tab": 18,
       "to_string": 4
     },
-    "recordedCalls": 485333
+    "recordedCalls": 485859
   },
-  "fixtureSha256": "1beed80905ef0e9bbf75f392842f9f7016c8fe18188b7355ce63afd5d2c6452e",
+  "fixtureSha256": "b40721f221beea13a7a51d9d5c7d494efb40af402bcf3e0dca081be5ddb76398",
   "format": 1,
   "kotlinCompiler": "1.8.20",
   "locale": "en-US",
-  "scope": "Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet and CooksAssistant on JDK 11 with Kotlin 1.8.20 and the published ConstLib 1.4.28. Original text inserted into adapters at generation time: the ContentAPI functions getQuestPoints, getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both hasRequirement overloads and requireQuest; ClassScanner's QUEST branch; the Log enum; the Skills constants and SKILL_NAME. Everything else is a recording adapter answering from the case: varps, varbits, jingles, logging, getStatLevel, ContentAPI sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, InterfaceManager.open, Player.sendMessage, attributes, the inventory, Skills.addExperience, Repository.getPlayerByName and the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish's `new Random()` is the JDK's unseeded generator: its draw is read off the jingle it selects, not controlled. The 66 registered quest classes' constructor values (world/quests/table.rs ORIGINAL) come from tools/port_quests.py over the sources, not from this corpus; their Quests, QuestRequirements and getNameForButton tables are compared here (provenance tables).",
+  "scope": "Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet and CooksAssistant on JDK 11 with Kotlin 1.8.20 and the published ConstLib 1.4.28. Original text inserted into adapters at generation time: the ContentAPI functions getQuestPoints, getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both hasRequirement overloads and requireQuest; ClassScanner's QUEST branch; the Log enum; the Skills constants and SKILL_NAME. Everything else is a recording adapter answering from the case: varps, varbits, jingles, logging, getStatLevel, ContentAPI sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, InterfaceManager.open, Player.sendMessage, attributes, the inventory, Skills.addExperience, Repository.getPlayerByName and the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish's `new Random()` is redirected in the compiled class file (oracle/quests/Rewrite.java) to `new Random(seed)`, the seed recorded as a new_random event (1, 2, ... per case); the source is unchanged. The 66 registered quest classes' constructor values (world/quests/table.rs ORIGINAL) come from tools/port_quests.py over the sources, not from this corpus; their Quests, QuestRequirements and getNameForButton tables are compared here (provenance tables).",
   "sourceHashAlgorithm": "sha256, CR removed",
   "sources": {
     "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
     "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
-    "oracle/quests/Support.java": "51542b5ca5777f77afeba6fcf13312f56a41e926ea86659161a5cd91b9088c8e",
+    "oracle/quests/Rewrite.java": "a2c4ef06d9c3ebe4274a0a5b56b6141f92504705544ddf0e7c3e3687af667410",
+    "oracle/quests/Support.java": "663eed4b0ddc78643a915853a65746324749a2d0c1b867caa9243c200e66e264",
     "oracle/quests/adapters.py": "4705f2d40ef4b4153cf1a6ace51c86b352c930716e4f1ec66a308692f526b58e",
-    "oracle/quests/cases.py": "d449b69be2b878603c2550aa055a2107007dedff5ab4e3ab146d94bd825f4e04",
-    "oracle/quests/generate.py": "d5a2797c3c3882312aa0259c33638b862b5c0bbfd50261548aaa0796bb7b1c72",
+    "oracle/quests/cases.py": "8acf100c4ff12b8ad5d42caf7baba331790883ffcba0ae66e61c022d68ceb5c1",
+    "oracle/quests/generate.py": "8659207e173140f0b96fd8475fcd64176ac110d93eba5f9a309b4c0975867c55",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/global/handlers/iface/tabs/QuestTabUtils.kt": "5ec90efca84e0243a93c8b1e0e3728e47937577b080c8bf02aa167bbc5c9cf23",
     "reference/server/Server/src/main/content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt": "595f3ea2ed5a4c6cc23725073e3f172ee85e48257f69ecfb2f9f4a6068fc3494",

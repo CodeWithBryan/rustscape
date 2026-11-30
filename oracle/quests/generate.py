@@ -71,8 +71,9 @@ SCOPE = (
     'Everything else is a recording adapter answering from the case: varps, varbits, jingles, logging, getStatLevel, ContentAPI '
     'sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, '
     'InterfaceManager.open, Player.sendMessage, attributes, the inventory, Skills.addExperience, Repository.getPlayerByName and '
-    'the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish\'s `new Random()` is the '
-    'JDK\'s unseeded generator: its draw is read off the jingle it selects, not controlled. The 66 registered quest classes\' '
+    'the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish\'s `new Random()` is '
+    'redirected in the compiled class file (oracle/quests/Rewrite.java) to `new Random(seed)`, the seed recorded as a new_random '
+    'event (1, 2, ... per case); the source is unchanged. The 66 registered quest classes\' '
     'constructor values (world/quests/table.rs ORIGINAL) come from tools/port_quests.py over the sources, not from this corpus; '
     'their Quests, QuestRequirements and getNameForButton tables are compared here (provenance tables).'
 )
@@ -182,6 +183,19 @@ def build():
     classpath = os.pathsep.join(map(str, [classes, *libs]))
     c.run(['javac', '--release', '11', '-encoding', 'UTF-8', '-nowarn', '-XDignore.symbol.file', '-cp', classpath, '-d', classes, *java])
     checked = constants_match(os.pathsep.join(map(str, libs)))
+    # Quest.finish's `new Random()` becomes `new Random(Support.nextSeed())` in the class file (the source is unchanged).
+    embeddable = next(path for path in jars if path.name.startswith('kotlin-compiler-embeddable-'))
+    tool = RUN / 'tool'
+    if tool.exists():
+        shutil.rmtree(tool)
+    tool.mkdir()
+    c.read(HERE / 'Rewrite.java')
+    c.run(['javac', '--release', '11', '-nowarn', '-encoding', 'UTF-8', '-cp', embeddable, '-d', tool, HERE / 'Rewrite.java'])
+    quest_class = classes / 'core/game/node/entity/player/link/quest/Quest.class'
+    sites = int(c.run([str(java_bin()), '-cp', os.pathsep.join(map(str, [tool, embeddable])), 'Rewrite', quest_class]).stdout.decode().strip())
+    if sites != 1:
+        raise RuntimeError(f'Quest.class has {sites} new Random() sites, not 1')
+    checked['redirectedCallSites'] = {'core.game.node.entity.player.link.quest.Quest': {'new Random()': sites}}
     return lock, classpath, checked
 
 

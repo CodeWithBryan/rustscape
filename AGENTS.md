@@ -849,7 +849,7 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   player_state, canonical_player, global_handlers, dialogue_dsl and the
   live_world `quests` scenario (the full live_world after a live change: its
   login-tick comparison pins the quest tab's 60 native entries). Preserve the
-  1,291 cases (89 designed, 1,202 injected failures). The live world registers
+  1,297 cases (89 designed, 1,208 injected failures). The live world registers
   the original's 66 quest classes: a class without a port is a NotPorted object
   over its constructor values whose overridden members are Host::not_ported
   (named skips for getConfig/updateVarps, which every login's syncronizeTab

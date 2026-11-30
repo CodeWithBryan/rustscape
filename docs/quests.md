@@ -31,9 +31,9 @@ through this framework.
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet and CooksAssistant over recording adapters. The
 ContentAPI quest functions and ClassScanner's QUEST branch are inserted as
-original text. The corpus (fixtures/quests) has 1,291 cases: 89 designed and
-1,202 injected failures (every recorded call of a marked operation fails once in
-turn), with 3,147 operations. `cargo test -p rs09-server --test all
+original text. The corpus (fixtures/quests) has 1,297 cases: 89 designed and
+1,208 injected failures (every recorded call of a marked operation fails once in
+turn), with 3,153 operations. `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -49,8 +49,11 @@ Not covered by the corpus:
   they use (`Vars.VARP_QUEST_CHOMPY`) against the jar. No corpus compiles the 66
   classes; the live world's login compares its quest tab varps with the
   world-trace login (below).
-- `Quest.finish`'s `new Random()` is the JDK's unseeded generator: the corpus reads
-  its draw off the jingle it selected.
+- `Quest.finish`'s `new Random()` is unseeded in the original. The oracle
+  redirects that one call site in the compiled class file (oracle/quests/
+  Rewrite.java, the world-trace oracle's technique) to `new Random(seed)` with a
+  recorded seed (1, 2, ... per case), and the replay draws with the native
+  `java.util.Random` from the same seed. The source is unchanged.
 - The live binding (world/live/quests.rs) has no corpus of its own. The
   live_world `quests` scenario and the login-tick comparison check it.
 
@@ -155,7 +158,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 1,291 cases (89 designed, 1,202 injected failures).
+  Preserve the 1,297 cases (89 designed, 1,208 injected failures).
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);

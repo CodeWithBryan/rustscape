@@ -39,7 +39,7 @@ RUNE = quest('RUNE_MYSTERIES', 27, 26, 1, [63, 0, 1, 6])
 NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level', 'open_interface', 'close_interface',
                  'interface_text', 'string', 'packet_message', 'run_script', 'item_zoom', 'open_component', 'player_message',
                  'player_by_name', 'attribute', 'remove_attribute', 'inventory_contains', 'add_experience', 'print_stack_trace',
-                 'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance']
+                 'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',

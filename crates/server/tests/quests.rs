@@ -132,7 +132,8 @@ struct World {
     online: Vec<String>,
     opened: Option<(i32, Option<RewardClose>)>,
     recorder: Shared,
-    expected: Vec<Json>,
+    /// `new Random()`s so far: the oracle seeds the k-th with k.
+    seeds: i64,
 }
 
 impl World {
@@ -235,17 +236,14 @@ impl Host for World {
     fn jingle(&mut self, _: Player, id: i32) -> Result<()> {
         self.emit(json!(["jingle", id]))
     }
-    /// `new Random().nextInt(3)`: the original's unseeded draw is read off
-    /// the jingle it selected (the next jingle the original recorded).
+    /// `new Random().nextInt(bound)`: the oracle seeds the k-th
+    /// construction of a case with k (oracle/quests/Rewrite.java).
     fn random(&mut self, bound: i32) -> Result<i32> {
-        assert_eq!(bound, 3);
-        let done = self.recorder.lock().unwrap().events.len();
-        let jingle = self.expected[done..]
-            .iter()
-            .find(|e| e[0] == "jingle")
-            .map(|e| int(&e[1]))
-            .expect("the original selected a jingle");
-        Ok(jingle - 152)
+        self.seeds += 1;
+        self.emit(json!(["new_random", self.seeds]))?;
+        Ok(rs09_game_core::random::JavaRandom::new(self.seeds)
+            .next_bound(bound)
+            .expect("a positive bound"))
     }
     fn stat_level(&mut self, _: Player, skill: i32) -> Result<i32> {
         self.emit(json!(["stat_level", skill]))?;
@@ -357,7 +355,7 @@ fn world(input: &Json) -> World {
             .collect(),
         opened: None,
         recorder: recorder.clone(),
-        expected: Vec::new(),
+        seeds: 0,
     };
     let mut late = Vec::new();
     for spec in input["quests"].as_array().unwrap() {
@@ -547,7 +545,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 1291);
+    assert_eq!(provenance["caseCount"], 1297);
 }
 
 #[test]
@@ -607,7 +605,6 @@ fn native_quests_replay_the_original_corpus() {
                 recorder.calls = 0;
                 recorder.fail_at = op["failAt"].as_i64().unwrap_or(-1);
             }
-            w.expected = expected["events"].as_array().unwrap().clone();
             let outcome = run(&mut w, op);
             let (result, error) = match outcome {
                 Ok(v) => (v, Json::Null),
