@@ -823,6 +823,21 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   those services' original bodies; live container behaviour is covered
   only by the three live_world scenarios.
   Skillcape.purchase stays a refusal by name live. See docs/combat-tutors.md.
+- For the Smelting tutor (world/content/varrock:
+  SmithingApparenticeDialogue, the Lumbridge Smelting tutor 4904 and the
+  Varrock Smithing apprentice 7959; it lives under varrock because the kit
+  lays content out by the source's region folder), run `cargo xtask
+  smithing-apparentice-dialogue-oracle --check` with Python/JDK 11, `cargo
+  test -p rs09-server --test all -- suite::content_smithing_apparentice_dialogue::
+  suite::content_registry::` and the live_world `smeltingtutor` scenario,
+  plus what a content port runs (above). Preserve the 219 cases (16
+  designed, 203 injected failures). Keep getIds' order {7959, 4904}, the
+  stage written only after its send returns, end() at stage 1 leaving the
+  stage at 1, other stages doing nothing and the button never read. The
+  class calls nothing outside the dialogue library: its Host has no
+  members and nothing is refused live. LumbridgeInstructorNPC (the
+  tutors' AbstractNPC, walk radius 4) is not ported. See
+  docs/lumbridge-tutors.md.
 - For core.api (world/content_api: every ContentAPI.kt function, its
   ContainerisedItem, GAMETAB, SecondaryBankAccountActivationResult and
   SkillDialogueBuilder, and the other core/api files: ApiExtensions,

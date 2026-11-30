@@ -1,8 +1,9 @@
 # The Lumbridge skill tutors and the Lumbridge Guide
 
-Seven DialoguePlugins of `content/region/misthalin/lumbridge/dialogue/`, ported to `world::content::lumbridge` with
-the content porting kit (docs/content-porting.md), each checked against its own JVM corpus and installed in
-`rs09-server --world` through `content::LIVE_DIALOGUES`:
+Seven DialoguePlugins of `content/region/misthalin/lumbridge/dialogue/`, ported to `world::content::lumbridge`, and
+the Smelting tutor's `SmithingApparenticeDialogue` of `content/region/misthalin/varrock/dialogue/`, ported to
+`world::content::varrock`, with the content porting kit (docs/content-porting.md), each checked against its own JVM
+corpus and installed in `rs09-server --world` through `content::LIVE_DIALOGUES`:
 
 | Class | NPC | Module | Corpus | Gives items |
 | --- | --- | --- | --- | --- |
@@ -13,6 +14,23 @@ the content porting kit (docs/content-porting.md), each checked against its own 
 | `CraftingTutorDialogue.java` | 4900 | `crafting_tutor_dialogue.rs` | `crafting-tutor-dialogue` | no |
 | `PrayerTutorDialogue.java` | 4903 | `prayer_tutor_dialogue.rs` | `prayer-tutor-dialogue` | no |
 | `LumbridgeGuideDialogue.kt` | Phileas, 2244 | `lumbridge_guide_dialogue.rs` | `lumbridge-guide-dialogue` | no |
+| `SmithingApparenticeDialogue.java` | Smelting tutor 4904; Smithing apprentice 7959 (Varrock) | `varrock/smithing_apparentice_dialogue.rs` | `smithing-apparentice-dialogue` | no |
+
+## The Smelting tutor
+
+The Lumbridge Smelting tutor (4904, spawned at 3228, 3254 north of the castle) has no dialogue class in the
+lumbridge folder: its Talk-to reaches `SmithingApparenticeDialogue` in the varrock folder, whose `getIds` is
+`{ 7959, 4904 }`, so the Varrock Smithing apprentice (7959, at 3188, 3425) says the same. The module lives in
+`world::content::varrock` because the kit lays ported content out by the source's region folder (the scaffold's
+`--area` default), not by where the NPC stands.
+
+The whole class: `open` stores `npc = (NPC) args[0]`, sends the player's "Can you teach me the basics of smelting
+please?" (HALF_GUILTY) and sets stage 0; `handle` at stage 0 sends the NPC's three lines ("You'll need to have mined
+some ore to smelt first. Go" / "see the mining tutor to the south if you're not sure" / "how to do this.",
+HALF_GUILTY) and sets stage 1, at stage 1 calls `end()` and leaves the stage at 1, and at any other stage does
+nothing; every path answers true and the button is never read. A stage is set only after its send returns, as in
+the original. It calls nothing outside the dialogue library, so its `Host` has no members and the live world refuses
+nothing for it. It gives no items.
 
 ## No starting tools
 
@@ -54,13 +72,16 @@ suite::content_<module>::` replays it natively over the dialogue-dsl recording h
 | crafting-tutor-dialogue | 227 | 11 | 216 | 0 | 216 |
 | prayer-tutor-dialogue | 368 | 19 | 349 | 0 | 349 |
 | lumbridge-guide-dialogue | 1,398 | 44 | 1,354 | 121 | 1,233 |
+| smithing-apparentice-dialogue | 219 | 16 | 203 | 0 | 203 |
 
 The cases walk every branch and option of each class, the ends and a stale Continue after them, buttons outside a
 menu's range, an unregistered key, an open without an NPC, closes mid-way and registration alone; each provenance's
 `scope` lists them. The Woodsman's cover levels 98 and 99, the purchase with and without the coins, one and two other
 mastered skills, exactly one free slot and a full inventory; the Guide's cover both quest gates, combat levels 29
 and 30, staff, ironmen (standard, hardcore, ultimate and a null mode), both de-iron answers and a missing location.
-A failure case is a designed case cut after its swept action with one recorded call of it failing.
+The Smelting tutor's cover both ids as the key (each walked to its end, a Continue after the end and buttons the
+class never reads), an NPC whose id differs from the key (the chathead is the opened NPC), and closes before and
+after the answer. A failure case is a designed case cut after its swept action with one recorded call of it failing.
 
 The kit gained stand-ins (`oracle/content-kit/stand-ins`) for what the Woodsman and the Guide reach: Player
 (the dialogue-dsl stand-in with getSkills, getIronmanManager, isStaff, getProperties and getAchievementDiaryManager),
@@ -73,7 +94,7 @@ Donie's corpus is byte-identical over the new kit; only its provenance lists the
 
 ## Services
 
-The five tutors without items call nothing outside the dialogue library (the Prayer tutor's `getUsername` is the
+The five tutors without items and the Smelting tutor call nothing outside the dialogue library (the Prayer tutor's `getUsername` is the
 dialogue host's `username`). The Woodsman's `Host`: `skill_level`, `mastered_skills`,
 `inventory_contains` and `inventory_remove`; its inventory's `freeSlots()` and `add(item)` are the combat tutors'
 shared `tutors::Host::free_slots` and `add_item` (docs/combat-tutors.md), recorded as `freeSlots` and `add` with
@@ -107,8 +128,10 @@ live_world scenarios.
   for a moment..."), where the next Continue hits the `Graphics.send` refusal. The stage stays 312, so every further
   Continue refuses again, and the dialogue is stuck there until it is closed. The mode never changes.
 
-The live_world scenarios (`RS09_LIVE_SCENARIOS=skilltutors,woodsman,lumbridgeguide`) talk to each NPC over the
-protocol: `skilltutors` walks one main branch of each tutor without items to its end; `woodsman` the axes branch
+The live_world scenarios (`RS09_LIVE_SCENARIOS=skilltutors,smeltingtutor,woodsman,lumbridgeguide`) talk to each NPC over the
+protocol: `skilltutors` walks one main branch of each tutor without items to its end; `smeltingtutor` talks to
+the Smelting tutor (4904) in Lumbridge through the whole dialogue (the question, the three lines in order, the
+Continue that closes the chatbox; the inventory stays empty); `woodsman` the axes branch
 (no axe given), the cape bought with 99,000 coins (the coins gone, 9807 and 9809 in the inventory) and the refusal
 without them (the coins kept); `lumbridgeguide` a staff member's More Options and P-Mod room (the dialogue ends,
 the refused teleport leaves the player in place), and for regular players (accounts stored with rights 0) the quest
@@ -118,4 +141,7 @@ answer, security, and an ironman's More Options and de-iron up to the refused sp
 
 The live bindings have no corpus; the corpora's skills, inventory, rights, ironman mode, diary and quest stages are
 case inputs. Not ported: the jobs system (`WorkForInteractionListener`), ModeratorZone, the location graphics flag,
-the tutors' other options and the combat tutors (Harlan, Nemarti, Mikasi: a separate port).
+the tutors' other options and the combat tutors (Harlan, Nemarti, Mikasi: a separate port), and
+`LumbridgeInstructorNPC` (the AbstractNPC of 4904 and six other Lumbridge tutors, walk radius 4 around the spawn):
+the tutors keep the start-up's NPC behaviour. No live_world scenario talks to the Varrock Smithing apprentice
+(7959); its path is the same plugin under the other key, which the corpus covers.
