@@ -1,5 +1,25 @@
 # Native bank containers and item ownership
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For BankContainer or player item ownership changes, run bank/owned_player and
+  all existing ownership/container/listener/equipment/player/ground suites plus
+  both controlled examples; reproduce bank-oracle and affected existing JVM
+  corpora. Preserve the initial488 bank observations, open overload/listener
+  differences, captured close targets, charge/note conversion, virtual maximum
+  add, tab arithmetic and failed/reentrant prefixes. Banks own a real player
+  field and final listener separate from the exposed list: trace both physical
+  fields once even after clearing listeners. Primitive tab arrays do not retain
+  players. No guards span callbacks. Use the actual active primary/secondary
+  bank in inventory/bank/equipment ownership queries; exclude drop log. Preserve
+  the explicit external ConstLib range-resolution provenance. Full bank runtime
+  services/PIN/profile/UI/content/live admission remain pending; docs/bank.md.
+
+## Overview
+
 The Rust Bank implements the complete pinned BankContainer and private
 BankListener control flow over actual native Container objects. The546-case JVM
 corpus compiles the unchanged original class, original IfaceSettingsBuilder,

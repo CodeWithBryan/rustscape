@@ -1,5 +1,20 @@
 # Native skills and experience rules
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For skill changes, run `cargo test -p rs09-server --test all suite::skills::` and
+  `cargo xtask skills-oracle --check` with Python/JDK 11. Preserve fractional XP
+  boundaries, integer overflow/saturation, callback/error ordering, selective copy
+  and row-position-based profile loading. Entity/content bindings are explicit
+  adapters, not proof of a complete assist/perk/gear/world or packet subsystem.
+  The reference XP-by-level loop is unbounded for huge positive levels; use the
+  verified saturation prefix rather than sending billion-iteration oracle cases.
+
+## Overview
+
 `server::player::skills` implements the pinned Skills state and rules for all 24
 skills. It covers XP awards, level lookup, static/dynamic levels, healing/hits,
 prayer, level drains/boosts, combat-level calculation, refresh/restore, selective

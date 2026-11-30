@@ -1,5 +1,24 @@
 # Native item and container state
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For item-instance/container changes, run `cargo test -p rs09-server --test all suite::inventory::`
+  and `cargo xtask inventory-oracle --check` with Python/JDK 11. Preserve Java
+  wrapping, constructor/setter differences, shared items/events/arrays, ascending
+  slot order, ID-vs-hash differences, partial loads/mutations, listener reentrancy,
+  callback failures and ArrayList iterator checks. The factory owns one mutable
+  NULL_ITEM per world. Do not replace deferred event handles with value snapshots.
+  The complete original classes compile in this oracle, but Node/world, concrete
+  item plugins, degradation and ground spawning are explicit external adapters;
+  the tests do not establish live inventory/bank/equipment or player integration.
+  Changes to shared integer/String map ordering also require the portable SQL
+  collection tests; use original JVM collision/resize/tree-bin observations.
+
+## Overview
+
 `server::inventory` ports Item-owned state, Container mutations, ContainerEvent
 changes and synchronous listener ordering. The code uses Rust and the native
 definition registry. Transport, rendering and AI inference are outside these rules.

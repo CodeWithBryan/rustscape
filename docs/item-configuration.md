@@ -1,5 +1,22 @@
 # Native item configuration
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For item-configuration/property changes, run `cargo test -p rs09-server --test all suite::item_config::`
+  and `cargo xtask item-config-oracle --check` with Python/JDK 11. Preserve typed
+  arrays/maps/constructor objects, JSON-simple grammar and coercions, HashMap field
+  order, partial requirement writes and failed-reload state. With pinned assets,
+  also run release `item-config-audit` and `item-audit`; these verify all original
+  configuration rows and raw definitions. Native metadata/constructor states do
+  not establish full animation, content/plugin, equipment or world behavior.
+  Check authored constants with `tools/port_item_config.py --check`. Audit JSON
+  contains literal UTF-8 names; Python readers must select UTF-8 explicitly.
+
+## Overview
+
 `server::definitions::item_config` implements the pinned ItemConfigParser's
 loading and conversion rules. `definitions::property` stores the resulting
 runtime value types. The native server needs no JVM to apply configuration data.

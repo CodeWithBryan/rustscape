@@ -1,5 +1,23 @@
 # Block animations (`Properties.updateDefenceAnimation`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For Properties.updateDefenceAnimation (player/properties.rs
+  `update_defence_animation`) or its live call (world/live/inner.rs
+  `EquipmentContext::defence_animation`), run `cargo test -p rs09-server --test
+  all suite::defence_animation::` and `cargo xtask defence-animation-oracle
+  --check` with Python/JDK 11, plus equipment, canonical_player and the
+  live_world `block` scenario. Preserve the 264 cases. Keep the shield slot
+  before the weapon, Animation.create's new MID object for 1156/424/397,
+  the configured object's identity, the NPC's field kept without a
+  configuration, and the field untouched by a failing cast or null
+  definition.
+
+## Overview
+
 `player/properties.rs` ports `Properties.updateDefenceAnimation()` as
 `Properties::update_defence_animation(DefenceSource)`:
 

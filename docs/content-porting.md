@@ -1,5 +1,28 @@
 # Porting content
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For ported content (world/content, live/ported) or the content kit
+  (tools/content_scaffold.py, oracle/content-kit, the dialogue-dsl native.rs
+  extension point), follow docs/content-porting.md: lay a port out with
+  `cargo xtask content-scaffold dialogue <source>`, fill its cases, port the
+  bodies, bind its Host live (refusals, never fabricated success). Each port
+  runs `cargo xtask <topic>-oracle --check` with Python/JDK 11 and `cargo test
+  -p rs09-server --test all suite::content_<module>::`, plus dialogue_dsl, dialogue,
+  plain_dialogue and live_world; a kit change also reruns every content
+  oracle and dialogue-dsl-oracle (its 3,600 cases byte-identical) and the
+  content_registry test. --check and the replay refuse a corpus with no
+  designed cases or a TODO scope. A class enters the live world only when
+  listed by hand in content::LIVE_DIALOGUES (content_registry fails while
+  its module keeps a "not ported yet" stub); listed classes register in
+  scan.initializable order after the other installs, through ClassScanner's
+  branch for their type (DIALOGUE: init(), a failure printed, not fatal).
+
+## Overview
+
 How to port one piece of original content (an NPC's dialogue, a listener, an option handler) into the native server
 and the live world, checked against the original. The kit makes the common case, a dialogue, a short job:
 

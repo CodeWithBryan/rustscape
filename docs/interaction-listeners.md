@@ -1,5 +1,37 @@
 # Modern interaction listener dispatch
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For modern InteractionListeners changes, reproduce interaction-listeners-oracle
+  and affected scripts/legacy-interaction/interaction-runtime/player-walk/pulses
+  corpora; run interaction_listeners and those native suites plus all three examples.
+  Preserve initial1168 observations and all1278 current cases. Compile the complete
+  unchanged registry/interface/script sources with the declared reflection artifact.
+  Retain actual native function identity/captures; no observer IDs select gameplay.
+  Preserve scalar validation/bulk overwrite, partial registration, case/locale
+  differences, reversed use fallback, wildcard modCount, result-discard differences,
+  script/manager capture order and late IDs/zone/callback reads. No guard spans
+  gameplay callbacks. Private sorted views do not establish HashMap iteration.
+  Array identity hashes are explicit platform inputs. Canonical shared processor
+  ownership/native objects and a real actor-clock/tick phase bridge exist;
+  `rs09-server --world` runs `run` with the listener movement and arrival
+  for NPC, player and scenery targets (world/live/talk.rs,
+  world/live/scenery.rs) and installs a defineInteraction script in the
+  player's ScriptProcessor, whose body runs with the whole world inside the
+  script phase (world/live/scripts.rs: the woodcutting, mining and fishing
+  listeners' handlers, and the global handlers' bank booth, chest and
+  deposit box handlers in world/live/banks.rs; after touching them run the
+  live_world `gather`, `booth`, `chest`, `depositbox` and `bankrefusals`
+  scenarios); other defineInteraction scripts, content use-with listener
+  bodies and events are still required runtime joins (only the unhandled
+  use-with MovementPulse to NPCs, players and scenery is joined:
+  world/live/items/use_with.rs).
+
+## Overview
+
 `world/interaction_listeners.rs` ports the complete InteractionListeners registry
 and its three run paths. `rs09-server --world` installs it (world/live): NPC
 and player listeners with their movement and arrival (talk.rs), and for scenery

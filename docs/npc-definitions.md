@@ -1,5 +1,30 @@
 # Native server NPC definitions and configuration
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For NPC definition/configuration changes, run npc_definitions tests,
+  npc-definition-oracle --check with Python/JDK11 and tools/port_npc_schema.py
+  --check. With pinned assets, run release npc-definition-audit. Preserve lazy
+  lookup/publication and retained aliases, partially populated arrays and reader
+  positions, signed bytes/shorts, opcode126 fall-through, unknown-opcode behavior,
+  constructor defaults, child fallback and missing-varbit failures. Configuration
+  uses original JSONObject iteration, typed enums/animation constructors, strict
+  comma entries, Boolean parsing, captured handlers and partial failed loads.
+  Shared Property changes also require existing item_config tests and original
+  item-config-oracle, item-config-audit and item-audit gates. The NPC metadata
+  audit excludes opaque dropTables and does not establish complete NPC init,
+  drop/combat/content/behavior, general plugin invocation or live world startup.
+  The definition's `drop_tables` field is authored by port_npc_schema.py with
+  `#[serde(skip)]`: keep it out of the tool's stored-field list, the
+  observations and the audit. Changing that tool changes its hash in
+  fixtures/npc-definitions/provenance.json; update only that line and prove it
+  with npc-definition-oracle --check, whose 1,749 cases must stay byte-identical.
+
+## Overview
+
 `definitions/npc` ports the pinned server's cache decoding, lazy definition
 lookup, child selection and option queries. Its configuration parser uses the
 original JSON-simple DOM behavior and JSONObject field order. The runtime reads

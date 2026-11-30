@@ -1,5 +1,28 @@
 # Server ground-item management
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For GroundItemManager/chunk item mutation or tradeability, run ground_manager,
+  chunk_sync, map_chunk_render, scene, world_pulses, player_walk, entity_regions,
+  chunk, region_load, world_update, player_render/rebuild, inventory/attributes,
+  item_definitions/item_config and both live example targets. Reproduce ground-
+  manager/chunk-sync/map-chunk-render/scene/world-pulses/game-packets/inventory/
+  item/item-config oracles; use an isolated --output for item-audit and scene-audit
+  with pinned assets. Preserve first-reference removal, ArrayList modCount versus
+  slot replacement and captured lists, fixed pulse snapshots, late dropper reads,
+  Euclidean distance of 15 tiles, plugin receiver/argument order and failed prefixes.
+  Private sends are fixed 26 plus a separate item frame in one byte stream; use
+  direct_frames for native framing. Ground active/private subtype dispatch is
+  shared by manager and viewers. Exposed Item views use ground_item::as_item to
+  retain the owner without cycles. Preserve all prior 259 chunk-sync and 1,831 item
+  records when extending oracle assembly. GroundSpawn scheduling, owning-world
+  service bindings, Take/inventory and live fanout remain separate until bound.
+
+## Overview
+
 `server/world/ground_manager.rs` ports every GroundItemManager entry point and
 the original RegionChunk ground-item add/remove bodies. It uses the existing
 GroundItem state, canonical chunk lists, dirty flags and original wire writers.

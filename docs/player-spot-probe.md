@@ -1,5 +1,26 @@
 # Player spot-animation input
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For player Animate/SpotAnim payload or AudioPacket.write field changes, also run
+  appearance tests and appearance-oracle. That corpus now includes animation and
+  spot payloads and global/area sound wire bytes. Preserve wrapping addition in
+  `(height << 16) + delay`, transformed short/int bytes, the extended mask header
+  and Animate-before-Appearance-before-SpotAnim field order. The explicit
+  animation_probe example is controlled
+  rendering/audio input, not an emote handler or gameplay proof. Its composition
+  regression runs with `cargo test -p rs09-server --example player_session`.
+  Shared fixture actor changes also require player_render/rebuild tests and both
+  movement_session/npc_session example targets. Headless spot observations retain
+  exact decoded slots/packed words and bounded raw PLAYER_INFO payload history;
+  run rs09-headless tests and verify TCP/WebSocket self and nearby masks. Clearing
+  a transient server mask is distinct from sending the explicit ID65535 clear.
+
+## Overview
+
 The native `animation_probe` example can send actual PLAYER_INFO225 spot-animation
 masks to the Windows, browser and headless clients. This provides controlled
 rendering input while spell/combat handlers and complete gameplay integration

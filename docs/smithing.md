@@ -1,5 +1,24 @@
 # Smithing at anvils (`world::smithing`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For smithing at anvils (world/smithing: SmithingPlugin, SmithingBuilder,
+  SmithingInterface, SmithingPulse, Bars, BarType, SmithingType), run
+  `cargo test -p rs09-server --test all suite::smithing::`. There is no JVM corpus: the
+  test is a recording host written from the pinned sources plus a
+  comparison of the three tables with the source text, so do not call the
+  module differentially verified. Keep the quirks docs/smithing.md lists
+  (the amount replaced by the bar count, the first run that only sets the
+  delay, the studs' fifth button, the null type of a silver bar). The
+  shield and godsword dialogues are not ported. The live binding is
+  world/live/items/smithing.rs; after touching it run the live_world
+  `usewith` scenario.
+
+## Overview
+
 Scope: the anvil half of the pinned smithing content:
 
 | original | here |

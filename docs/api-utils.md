@@ -1,5 +1,30 @@
 # core/api/utils
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For core/api/utils WeightedTable, PlayerCamera or CameraUtils
+  (world/api_utils), run `cargo test -p rs09-server --test all suite::api_utils::` and
+  `cargo xtask api-utils-oracle --check` with Python/JDK 11 (the oracle JVM
+  runs with `--add-opens java.base/java.util=ALL-UNNAMED` to seed
+  Collections.shuffle's generator). Preserve the 395 cases (230 designed,
+  165 injected failures). roll draws from two generators kept as separate
+  services: the JDK's shared shuffle generator (`nextInt(i)` from the size
+  down to 2, on a copy) and then RandomFunction.RANDOM's nextDouble; a table
+  of one or none draws nothing. Keep add's total before the entry, remove
+  through removeAt (the weight leaves the total), the inherited list
+  members leaving the total alone, `min + (max - min) * d` with Math.min/
+  Math.max, `<= 0` as the stop, and null when nothing stops. PlayerCamera
+  stores the context before sending it, rotateBy works from the last
+  context of any type with wrapping sums, shake's five numbers fill x, y,
+  height, speed and zoom speed in that order. WeightBasedTable and
+  WeightedItem stay world/drop_tables, Vector world/content_api;
+  PlayerStatsCounter and Permadeath are not ported.
+
+## Overview
+
 The eight files of `core/api/utils` and where each is ported:
 
 | Original | Native | Corpus |

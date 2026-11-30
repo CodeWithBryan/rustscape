@@ -1,5 +1,26 @@
 # Player variables and varbit definitions
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For player variables, varbit definitions/loaders or canonical variable bindings,
+  run variables/owned_player, portable SQL integer-map tests, all ownership/player/
+  world/ground suites and all three examples. Reproduce variables-oracle and the
+  affected existing JVM corpora. Preserve actual public primitive maps, sticky
+  save flags, mutation-before-send failures, signed varc narrowing/shared counter,
+  reinit's captured map/order/modCount and retained clear capacity. Definitions
+  publish only after successful decode; old aliases survive replacement and
+  getValue resolves the current ID mapping. Custom loader failures preserve reader
+  and completed-row prefixes. No guards span callbacks. VarpManager's real final
+  player field is one graph edge; raw maps do not retain the player. Reject foreign
+  worlds before entry and never deliver old captures to a reused wire slot. Full
+  profiles, AIPlayer/session/cipher behavior, FileReader cursor/default charset,
+  arbitrary exposed registry iteration and live banking remain open; variables.md.
+
+## Overview
+
 The native implementation is `server/definitions/varbit.rs`,
 `server/player/variables.rs` and `server/player/owned/variables.rs`. It ports the
 pinned server's VarbitDefinition, VarpManager and CustomVarbitParser algorithms,

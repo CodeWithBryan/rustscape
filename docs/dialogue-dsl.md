@@ -1,5 +1,46 @@
 # Native dialogue DSLs and the banker conversation
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the dialogue DSLs (world/dialogue_dsl: DialogueLabeller with
+  DialogueOption and DialogueLabeller.open, DialogueBuilder/DialogueBuilderFile
+  and every node, SkillDialogueHandler/SkillDialogue/SkillDialoguePlugin,
+  ActivateEnchantedGem, ContentAPI openDialogue/sendInputDialogue,
+  Component.setUnclosable) or the banker conversation (BankerNPC's
+  BankerDialogueLabellerFile and canAccessBank), run `cargo test -p rs09-server
+  --test all suite::dialogue_dsl::` and `cargo xtask dialogue-dsl-oracle
+  --check` with Python/JDK 11, plus the dialogue, plain_dialogue,
+  input_prompt, interfaces, npc_classes, global_handlers,
+  interaction_listeners and bank_interface suites and dialogue-oracle.
+  Preserve the 3,600 cases (154 designed, 3,446 injected failures). Keep the
+  labeller's own stage beside `super.stage`, the label pass at stage -1 and
+  the starting stage 1 only for a leading label, at most eleven passes, the
+  jump-to-self stop, end when no stage is hit, the stage guard `stage ==
+  counter && jumpTo == null` (the option jump skips the jump check), options
+  filtered per pass with player then NPC required, one visible option
+  jumping and the spoken stage reading this pass's button, `open`'s
+  arguments (a new file) evaluated on every pass, `setUnclosable`'s
+  attribute before the close event, `afterClose` hooking only right after a
+  hit stage, the hook's unhook before its callback, `openDialogue`'s close
+  first; the builder's constructor-time clauses, the first matching clause,
+  END checked after the setter (a re-entering node can end twice),
+  per-entry player reads and re-filtering, `buttonID - 1` stored before the
+  index, `betweenStage`'s `stage + 2`, `iteml` split while building; the
+  skill plugin's manager read before the null type, end before create, each
+  type's display order and the printed "null" name; the banker's seal before
+  iron man and Odovacar's Item built before the removal. Everything outside
+  the dialogue package is a required dialogue_dsl::Host or banker::BankHost
+  service with no default; scripted content calls only original DSL members.
+  `rs09-server --world` binds these traits to the live world
+  (world/live/talk.rs) and answers the npc_classes `banker_conversation`
+  service with `banker::talk_to`; no other DSL content is installed. The
+  activity/cutscene framework is world/activities (docs/activities.md).
+
+## Overview
+
 `world/dialogue_dsl/` ports the rest of `core/game/dialogue/`: the DSLs most
 content dialogues are written in, on top of the native interpreter in
 `world/dialogue/` (see [dialogue](dialogue.md)).

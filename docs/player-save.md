@@ -1,5 +1,41 @@
 # The original character save file
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the whole character save file (player/save.rs and save/parser.rs, order.rs)
+  or the state behind save::Host (player/persisted), run
+  `cargo test -p rs09-server --test all -- suite::player_save:: suite::player_state::` and
+  `cargo xtask player-save-oracle --check` with Python/JDK 11; the composite also
+  reproduces the timer and inventory corpora. Also run the suites of the section
+  libraries it joins: core_data/timers, attributes, skills, settings, saved_data,
+  player_appearance, bank_pin and ironman. Preserve root and nested put order
+  (a JSONObject is a HashMap, so put order is part of the bytes), the integer
+  `version` and familiar `lifepoints` beside otherwise stringified numbers,
+  section order in both directions, casts before mutation, completed prefixes on
+  failure, Settings.isAcceptAid's ironman rule, one clock read per PIN delay
+  comparison, per-hook `saveFile!!`, and the JDK's single replacement of an
+  encoded surrogate. Systems without a native port stay behind save::Host as
+  required services: never give them success defaults and never model them in
+  this module. The 2,637 original cases compile PlayerSaver.kt and
+  PlayerSaveParser.kt unchanged, but Skills, Settings, Appearance and
+  BankPinManager contribute verbatim selected members there, and
+  kotlinx.coroutines is a same-thread stand-in. 267 appended state cases
+  compile both files again over the whole quest, music, emote, diary, pouch
+  and POH-storage classes; persisted::host::Native answers those Host
+  sections from native state, while house/familiar parsing, content hooks,
+  events and logging stay required services. Keep the first 2,637 fixture
+  lines byte for byte (player_state pins their SHA-256), append new cases,
+  and keep the brand-new-character file byte for byte. Not covered: the Java-below-11
+  script-engine output, default-charset files, unpaired UTF-16 escapes (rejected
+  natively), a null save path, most I/O failures, concurrent saves, and every
+  login, logout and playable-alpha call site; the alpha still writes its own
+  snapshot.
+
+## Overview
+
 `server::player::save` ports the two pinned files that write and read a whole
 character: `PlayerSaver.kt` and `PlayerSaveParser.kt`. It produces the JSON text
 the original writes and loads what the original writes, using the native

@@ -1,5 +1,43 @@
 # Native entity scripts and interactions
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For entity scripts, run scripts/script_objects/script_runtime/owned_player and affected
+  ownership/player/world suites plus all three controlled examples; reproduce
+  scripts-oracle/script-runtime-oracle and affected interaction/pulse/player-walk corpora with Python/
+  JDK11. Preserve initial295 observations and all328 current cases. Retain the
+  actual shared processor identity and immutable owner/world, actual native
+  function/node fields, capture-before-invoke and alias/reentry behavior. Numeric
+  executor IDs belong only to recording adapters. Trace physical fields once,
+  count incoming aliases separately and collect detached typed script cycles;
+  external/foreign views retain their exact local captures. Never clear foreign
+  or unscoped objects, and drop payloads outside guards. Validate actual world/
+  allocation before runtime admission; equal numeric IDs are insufficient.
+  All actors, including bare players and NPCs, share Entity.scripts with later
+  Player admission through a weak allocation-keyed index. Trace the actor and
+  Player's separate physical references to that same processor. Expired weak
+  entries are swept during collection, not on each admission. Retained primitive
+  clocks do not anchor actors; prepared animators share the actual entity array.
+  Preserve1064 original modal/clock/center helper observations and real nested
+  native queue/tick regressions. Callback bodies use actual capture fields and
+  Rust function pointers; validate nested node/PIN/container/header/attribute/
+  processor/script captures and arguments before body effects. No guards span
+  metadata, callbacks or destructors. Keep required UI closure/dialogue, combat
+  actions and modern arrival/content services explicit.
+  Preserve retained
+  current-script handles, callback execution/equality, indexed queue mutation,
+  strength-argument versus stored-strength differences, strict interaction versus
+  inclusive queue timing, movement-phase short circuits, shared locations and
+  partial resets/failures. Remaining interface/content bindings
+  are explicit; do not infer concrete content, event dispatch, full pathfinding,
+  player/world startup or packet delivery. Avoid unbounded oracle preMovement
+  loops when ticking clocks or wrapped deadlines keep repeating scripts due.
+
+## Overview
+
 `server::scripts` supplies Script state, all four concrete script forms,
 ScriptProcessor, and the ContentAPI delay/range/queue/stop/restart helpers.
 Every canonical actor, including bare players and NPCs, now owns one shared

@@ -1,5 +1,31 @@
 # Engine timers
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the engine timers (timers/content: SkillRestore, Poison, PoisonImmunity,
+  Disease, Frozen, FrozenImmunity, Teleblock, Skulled, HealOverTime, Miasmic,
+  MiasmicImmunity, DragonFireImmunity, SpellbookSwap, AntiMacro's timer and the
+  ContentAPI spawn/getOrStart/hasTimerActive/applyPoison/curePoison glue), run
+  `cargo test -p rs09-server --test all suite::content_timers::` and `cargo xtask
+  content-timers-oracle --check` with Python/JDK 11, plus the timers,
+  timer_registry, core_data, player_save, player_state, canonical_player and
+  prayer suites. Preserve the 2,311 cases. Keep Miasmic's 100-tick immunity
+  (the entity is getTimer's first argument), Poison's post-decrement damage,
+  lateinit source failures and numeric source-uid, applyPoison's order, the
+  second Disease removing itself, Frozen's boolean-only applyImmunity, the
+  double Skulled reset, SkillRestore's increment-before-compare counters and
+  its fixed 51-tick special energy (varp written at 100), SpellbookSwap's
+  null book failure before the dispatch and AntiMacro's draw order. Timer
+  fields live on the timer (Timer::content); hooks, dispatch, logout
+  listeners and every other outside call are required Host services with no
+  default; skills and special energy are native. The command and random event
+  content are not ported; the live world installs the timers (docs/live-world.md).
+
+## Overview
+
 `timers::content` ports the timers the engine itself defines in
 `core/game/system/timer/impl`: `SkillRestore`, `Poison`, `PoisonImmunity`,
 `Disease`, `Frozen`, `FrozenImmunity`, `Teleblock`, `Skulled`,

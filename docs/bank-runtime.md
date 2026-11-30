@@ -1,5 +1,29 @@
 # Canonical bank runtime binding
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For canonical bank runtime/listener/variable-archive bindings, run bank,
+  owned_player, variables, interfaces and all ownership/player/world/ground suites
+  plus all three examples; reproduce bank/variables/interfaces and affected JVM
+  corpora. BankListener uses its actual captured player and passed container;
+  bank-only tab/space reads resolve that player's current active bank. Keep packet
+  and completed variable prefixes on failure; false varbit flags mean save=false,
+  not suppressed sends. Ordinary inventory operations must dispatch installed
+  bank listeners too. Foreign callback fields reject before target mutation.
+  Bind immutable archive22 before canonical admission; exact-handle reuse is
+  idempotent, replacements/late first binding fail, and missing service differs
+  from an available archive's missing file. Real BankClose retains its bank and
+  may differ from the caller. No guards span UI/listener/variable callbacks.
+  The later BankInterface stage joins registration and basic live transactions;
+  banker, booth, chest and deposit box admission and deposit rendering are
+  joined in the live world (world/live/banks.rs); PIN entry and full input
+  services remain required. See docs/bank-runtime.md and docs/bank-interface.md.
+
+## Overview
+
 The existing Rust BankContainer kernel now uses actual canonical player fields,
 variables, interface components and captured close callbacks in the controlled
 movement/NPC composition. `examples/common/ui_bank.rs` provides its UI-facing

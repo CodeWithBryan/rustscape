@@ -1,5 +1,21 @@
 # Core player profiles and entity timers
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For timer/core-profile changes, run `cargo test -p rs09-server --test all --
+  suite::timers:: suite::core_data::` and `cargo xtask core-profile-oracle --check` with Python/JDK 11.
+  The composite oracle also reproduces timer and inventory corpora. Preserve
+  queued activation/removal, clock-call order, fail-fast iterators, callback
+  reentrancy, remaining-time overflow, partial loads and detached save publication.
+  Concrete content timers, registry/entity-startup wiring, actual inventory/bank/
+  equipment listeners, full profiles/file I/O and world scheduling are separate
+  work. Constructor/clock/registry adapters never establish playable world entry.
+
+## Overview
+
 `server::player::core_data` now holds inventory, equipment, two banks, bank tabs,
 the bank selector, location, varps and their save flags. Its native parse/save
 paths reproduce the original core profile methods. `server::timers` supplies

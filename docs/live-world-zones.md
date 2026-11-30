@@ -1,5 +1,29 @@
 # Content zones before options (`world/live/content_zones.rs`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For content zones before scenery options (world/zone_claims.rs,
+  world/live/content_zones.rs), run `cargo test -p rs09-server --test all
+  suite::zone_claims::` and `cargo xtask zone-claims-oracle --check` with Python/JDK
+  11, the cache and world-trace's compiled original (it boots it like
+  door-claims; never edit the world-trace harness for it), plus the zones
+  and doors suites and the live_world `gather` scenario. Keep
+  world/zone_claims.txt byte-identical to fixtures/zone-claims. The reading
+  of each zone's interact for a scenery target (RULES) has no JVM corpus:
+  a zone that can act on a scenery target refuses it by name, a recorded
+  override without a reading is refused whole, and only PhasmatysZone's
+  bar trapdoor (7434/7435: swap, then false) is ported. NPC, player and
+  ground item targets ask the same zones (Kind, SCENERY_ONLY and Facts in
+  content_zones.rs, wired in items.rs `zone_on` and ground_items.rs
+  `zone`); after touching that run the live_world `zonenpc` scenario
+  (from `shop`) too; inventory item options ask them in items.rs
+  `zone_interact` (handleItemOption, before the ITEM listeners).
+
+## Overview
+
 Scope: `ZoneMonitor.interact(target, option)` for a **scenery**, **NPC**,
 **player**, **ground item** or **inventory item** target in `rs09-server
 --world`, for the content zones the original registers at start-up.

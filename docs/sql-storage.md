@@ -1,5 +1,18 @@
 # Native SQL account storage
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For SQL storage changes, also run `cargo test -p xtask --test all suite::sql::` and
+  `cargo xtask sql-oracle --check` with Python/JDK 11 and OpenSSL on Windows.
+  This starts owned, temporary MariaDB instances and compares the complete
+  original provider against Rust over plaintext and TLS. Never redirect its
+  schema-reset commands to a user database or infer world-entry parity from it.
+
+## Overview
+
 `rs09-server::auth::sql::SqlStorage` implements the pinned SQLStorageProvider's
 queries, field conversions and mutation behavior using the native `mysql` crate.
 It can be constructed programmatically with `SqlConfig` and an online-player

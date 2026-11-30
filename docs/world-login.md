@@ -1,5 +1,35 @@
 # Login into the world (`world/login`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For login into the world (world/login: Login.proceedWith and the rest of
+  Login.kt after decoding, LoginParser, PlayerParser.parse, LoginWriteEvent,
+  Player.init/Entity.init, LoginConfiguration), run `cargo test -p rs09-server
+  --test all suite::world_login::` and `cargo xtask world-login-oracle --check` with
+  Python/JDK 11 and the pinned cache, plus the repository, social,
+  interfaces, canonical_player and world_trace suites. The oracle reruns the
+  three world-trace login scenarios on the world-trace build with
+  PacketWriteQueue's lists replaced by lists that record who queued each
+  packet; it is accepted only if every record is byte-identical to the
+  world-trace fixture's and two passes agree; never edit the world-trace
+  harness for it. Keep the original order and catch categories: the uid
+  check before anything else, the parse failure that still submits the pulse
+  with an unset parser, the pulse's Throwable recovery, the reply's rights
+  and index read through session.getPlayer(). Login listeners and plugins
+  are an input list by class name; every call without a native library is a
+  required Host service with no default. The test's replay stand-ins (the
+  original's packets for a not-ported call, found by its stack, with the
+  counter and varps they carry) are inputs, not ports: it pins 282 natively
+  written entries per new character's login (258 returning; the player tab
+  calls are world/player_tabs) and every replayed segment, and a closed gap or
+  a new difference must fail it. Nothing installs the library; the tick
+  driver is world/driver (docs/tick-driver.md).
+
+## Overview
+
 `crates/server/src/world/login.rs` and `world/login/` port what the original
 does between an authenticated login block and a player standing in the world
 with the client configured. It is a library and a test. Nothing installs it:

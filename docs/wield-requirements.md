@@ -1,5 +1,21 @@
 # The wield and use skill requirements (`ItemDefinition.hasRequirement`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For ItemDefinition.hasRequirement (world/packet_handlers/requirement.rs),
+  run `cargo test -p rs09-server --test all suite::wield_requirements::` and `cargo xtask
+  wield-requirements-oracle --check` with Python/JDK 11, plus live_world and
+  equipment. Preserve the 1,146 cases. The method is compiled verbatim from
+  the pinned ItemDefinition.java with SKILL_NAME and isPlusN; keep the JDK
+  HashMap key order of the configuration (insertion order), the skip of keys
+  outside the 24 skill names (24 included), the first failing skill's message
+  and the cast failure of a configuration of another class.
+
+## Overview
+
 `world/packet_handlers/requirement.rs` ports
 `ItemDefinition.hasRequirement(player, wield, message)`: the item
 configuration's `requirements` map (skill to level) walked in JDK `HashMap`

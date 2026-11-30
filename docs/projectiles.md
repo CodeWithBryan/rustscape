@@ -1,5 +1,31 @@
 # Projectile and ProjectileUpdateFlag
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For Projectile or ProjectileUpdateFlag changes (world/projectiles: the
+  factories, getSpeed, transform, copy, send, the chunk flag's write), run
+  `cargo test -p rs09-server --test all suite::projectiles::` and `cargo xtask
+  projectiles-oracle --check` with Python/JDK 11, plus the chunk_sync,
+  map_chunk_render, combat_swing and combat_pulse suites. Preserve the 787
+  cases (575 designed, 212 injected failures). A projectile is one shared
+  object: transform answers the same object and the chunk flag keeps it, so
+  setters after send show in the bytes. Keep the receiver-then-argument
+  order of `getDistance(victim.getLocation())` (the victim is asked before a
+  null source location fails), the `source == null ? 11` guard only in the
+  shorter create forms, transform's field writes before each failure, copy's
+  distance between plain locations with the template's distance, the target
+  index and victim location read when the flag is written, and the bytes
+  already put when write fails. Node.size/getLocation/getIndex are calls;
+  getCenterLocation reads the fields. Every Host service is required with no
+  default. `rs09-server --world` still uses its own port
+  (world/live/combat/projectiles.rs); docs/projectiles.md lists the
+  replacements.
+
+## Overview
+
 `crates/server/src/world/projectiles.rs` is the native `Projectile` class and
 its chunk flag: every factory (`create` in its seven forms, `magic`, `ranged`,
 the empty constructor), `getSpeed`, `getLocation`, both `transform` pairs,

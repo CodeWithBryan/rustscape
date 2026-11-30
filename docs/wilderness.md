@@ -1,5 +1,35 @@
 # Wilderness and dark zones
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For WildernessZone, DarkZone, LightSource or ZoneBuilder.startup
+  (world/wilderness_zone.rs, world/dark_zone.rs), run `cargo test -p rs09-server
+  --test all suite::wilderness::` and `cargo xtask wilderness-oracle --check`
+  with Python/JDK 11, plus the zones, teleport, combat_pulse, combat_swing
+  and npc_behaviour suites and zones-oracle. Preserve all 696 cases. Keep
+  the level formula (truncating division, the 6400 split), isInZone's unused
+  first location read over the INSTANCE borders the world keeps, show's
+  order (overlay, level, line read back, attack option only with PvP, flag),
+  leave closing a fresh component 381 (the manager's overlay field stays),
+  the artificial player's flag-then-level, the lower skull level read twice,
+  wrapping range tests, the revenant name test only for NPC targets, the
+  teleport item name read twice for slaying, the loot's id/name re-reads,
+  draw order (glove roll, byte-cast random(1, 14), seventeen gear rolls,
+  random(15, 50)), the deep halving, the glove name lower-cased but a null
+  gear name printed, and death returning false. DarkZone: the light source
+  read before the perk, no hook for a perk player, the running-pulse early
+  return before the component opens, the pulse stopped only after a close,
+  updateOverlay's two overlay reads and SOFT glow script, the first DarkZone
+  only in checkDarkArea. SkullManager, the InterfaceManager overlay, familiars,
+  aggression, names, ground items, news, scripts, tasks, hooks and the impact
+  handler are required services with no defaults; the insect pulse is a
+  native pulse dispatched by identity. Nothing installs the libraries.
+
+## Overview
+
 `world/wilderness_zone.rs` ports `core.game.world.map.zone.impl.WildernessZone`
 and `ZoneBuilder.startup`; `world/dark_zone.rs` ports
 `core.game.world.map.zone.impl.DarkZone` (with its DARKNESS_OVERLAY component

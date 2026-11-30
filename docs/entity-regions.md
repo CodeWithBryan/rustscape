@@ -1,5 +1,23 @@
 # Native entity regions
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For entity-region membership, move/local queries or tolerance changes, run
+  entity_regions/chunk/region_load/scene/player_walk/world_update tests, both
+  live example tests and fresh entity-regions-oracle/chunk-oracle/region-load-
+  oracle/scene-oracle checks with Python/JDK11. Preserve chunk identity versus
+  coordinates, duplicate/null list entries, x/y and player-before-NPC order,
+  repeated location reads, captured lists/maps, partial callback failures and
+  both clock draws for isTolerated. Chunk lists and query results retain canonical
+  node leases; numeric IDs from another world are different identities. Native
+  query work is bounded to65,536 visited chunks. Region activity/zone/cache/
+  dynamic routing remain explicit services until independently implemented.
+
+## Overview
+
 `world/entity_regions.rs` ports RegionManager.move and its generic local entity
 query, RegionChunk's four player/NPC list methods and Region.isTolerated. A
 227-scenario JVM corpus executes the original method bodies with explicit

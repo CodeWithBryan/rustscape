@@ -1,5 +1,38 @@
 # A player's death, kept items and graves
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For a player's death, kept items or graves (world/player_death:
+  getContainers, Player.commenceDeath/finalizeDeath, Grave, GraveController,
+  GraveType, BarrowsEquipment's grave rules, DeathInterface, the active-graves
+  server store), run `cargo test -p rs09-server --test all suite::player_death::` and
+  `cargo xtask player-death-oracle --check` with Python/JDK 11, plus the
+  npc_death, drop_tables, ground_manager, chunk_sync, pulses, inventory,
+  container_ownership, container_listeners, item_definitions, item_config,
+  ironman, player_save and player_state suites. Preserve all 938 cases. Keep
+  getContainers' repeated pass per kept slot, `<=` (a later equal value wins),
+  the push-out back into the worn container and the null-mode-is-not-ultimate
+  rule; finalizeDeath's order, the permadeath return that skips every reset,
+  bones for `k`, coins only for a player killer, all non-broken Barrows
+  dropping broken, the second plugin lookup in checkTransform, grave items
+  private to the owner's uid for good, Kotlin's direct `location` field
+  access, the controller's 150/50 versus addTime's 90/30 thresholds, the -1
+  grave that ends the whole tick, `String.valueOf` text for missing store
+  fields and map orders. Every outside call is a required service; the
+  driver order of the controller, ground pulse and grave NPC ticks is a case
+  input. Permadeath.kt, GravePurchaseInterface and the forcegravedeath
+  command are not ported; `rs09-server --world` installs commenceDeath,
+  finalizeDeath, getContainers and the death screen
+  (world/live/combat/player_death.rs) and graves over a grave NPC made at
+  runtime (world/live/graves.rs: GraveController.tick as a tick listener,
+  Grave.tick, the options' listeners, hasGraveAt; not the server-store
+  copy).
+
+## Overview
+
 `world/player_death` ports what happens when a player dies: the items kept on
 death, `Player.commenceDeath`/`finalizeDeath`, where the lost items go (a grave
 or the ground), the grave with its timer, blessing, repair, reading and

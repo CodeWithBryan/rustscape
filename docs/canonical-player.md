@@ -1,5 +1,31 @@
 # The canonical player's profile state and its save file
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the canonical player's profile state (player/owned/profile.rs: details,
+  skills, saved data, timers, Properties in player/properties.rs, spell book,
+  persisted state, Player's scalar fields) or its save/load binding, run
+  `cargo test -p rs09-server --test all -- suite::canonical_player::
+  suite::owned_player:: suite::player_save:: suite::player_state::`, all ownership suites and all three
+  examples, and reproduce `cargo xtask canonical-player-oracle --check` and
+  player-save-oracle with Python/JDK 11. The oracle reuses the world-trace
+  build and is accepted only with a byte-identical boot record; never edit the
+  world-trace harness for it. Keep: profile values store no node handle (the
+  original's entity back-references are implicit), operations take the profile
+  out and hold no player lock across services (reentry gets InUse), save.rs
+  and parser.rs unchanged with core_data projected from the player's own
+  containers, tabs, selector and variable store, and native answers only for
+  what the player owns (retaliating, combat levels, Settings' Properties and
+  ironman). Every NOT_HELD field and KNOWN difference in the test is listed in
+  docs/canonical-player.md; a new field must be compared or listed. Entity
+  location stays the actor's (save argument, load result). Login, Player.init,
+  LoginConfiguration and the tick driver are not ported here.
+
+## Overview
+
 `player::owned::Player` is the one native object for a player admitted to a
 canonical world. Before this step it held the containers, banks, Settings,
 appearance, value attributes, ironman, variables, PIN, scripts and prepared

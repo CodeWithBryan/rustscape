@@ -1,5 +1,28 @@
 # Prayer: the manager, the prayer types and their combat reads
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For Prayer/PrayerType/PrayerCategory, the prayer tab handler, Player
+  commenceDeath/fullRestore or the combat prayer reads (world/prayer), run
+  `cargo test -p rs09-server --test all suite::prayer::` and `cargo xtask prayer-oracle
+  --check` with Python/JDK 11, plus the combat_swing, combat_pulse, skills
+  and variables suites and combat-swing-oracle/combat-pulse-oracle. Preserve
+  the 3,145 cases. Keep the varp write before flag, a prayer switched off once
+  per conflicting bonus pair, permitted() also on switching off, the float
+  `(1/30f) * bonuses[12]` read once per active prayer, the zero check before
+  the drain, the decrement even of 0, reset leaving the tick counter and
+  clearing the head icon a tick later, and getFormattedHit's truncating int
+  multiply. Points, levels and healing are native Skills; every other call is
+  a required service. ConstLib 1.4.28 supplies the sound names. Training,
+  SkillRestore hooks and protect-item death are not ported; `rs09-server
+  --world` installs the library with the prayer tab and the drain
+  (world/live/combat/prayer.rs).
+
+## Overview
+
 `world::prayer` ports the player's prayers as the pinned server runs them:
 switching a prayer on and off, the conflicts between prayers, the drain each
 tick, the head icon, the varps and sounds, the reset, and the redemption and

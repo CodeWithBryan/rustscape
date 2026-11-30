@@ -1,5 +1,28 @@
 # Nine small item-on-object listeners (`world::item_on_object`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the nine small item-on-object listeners (world/item_on_object:
+  SapCollectListener, PoisonFountainListener, HairdresserCheeseListener,
+  FishEasterEgg, GWDEntranceRopeListener, AxeOnTree, CoalTruckListener
+  with the Seers' Village diary's coal truck hooks,
+  KaramjaBananaCrateListener, SwampHoleRopeListener), run `cargo test -p
+  rs09-server --test all suite::item_on_object::`. There is no JVM corpus: the test is a recording
+  host written from the pinned sources, so do not call the module
+  differentially verified. Keep the quirks docs/item-on-object.md lists
+  (the sap pulse submitted without a bucket, the cheese lambda's false
+  answer). The live binding is world/live/items/withobject.rs; after
+  touching it run the live_world `usewith` scenario. AxeOnTree starts the
+  corpus-verified gathering::woodcutting::Pulse through
+  world/live/items/woodcutting.rs, whose service answers have no corpus:
+  answer a new service natively or by name there, never with a silent
+  default.
+
+## Overview
+
 Scope: nine listener classes of the pinned
 `content/global/handlers/item/withobject` package. The package's other
 classes are either in `world::global_items2` (docs/global-items2.md),
