@@ -1406,6 +1406,19 @@ impl Game {
                 minimap_walk = Some([entry.args[0] + origin[0], entry.args[1] + origin[1]]);
             }
         }
+        // "Face North" on the compass (rs09_client::ui::compass_north): an
+        // intentional difference, on by default. The entry exists only while
+        // it is on; it sends nothing.
+        if let Some(entry) = &chosen
+            && entry.action == rs09_client::ui::compass_north::ACTION
+        {
+            let plane = self.workbench.ground.plane;
+            rs09_client::ui::compass_north::face_north(
+                &mut self.follow,
+                plane,
+                &self.scene_occlusion.scene(&self.workbench),
+            );
+        }
         self.route_run = route_run;
         self.manual = manual;
         self.route_status = route_status;

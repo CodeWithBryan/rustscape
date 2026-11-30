@@ -3,6 +3,7 @@ pub mod action_tooltip;
 pub mod actions;
 pub mod chat;
 pub mod client_code;
+pub mod compass_north;
 mod component_fields;
 mod component_handles;
 pub mod cs1;
