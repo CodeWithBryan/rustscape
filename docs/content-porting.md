@@ -151,6 +151,11 @@ there only when their lines land next to each other; take both sides. A port wit
 that has to change a stand-in or a shared host changes every port's provenance (below): that belongs in its own PR,
 not in a wave of parallel ports.
 
+## Shared services (what a port gets for free)
+
+In progress (the everyday calls: containers, chat, animations, varps, attributes, interfaces, messages, random draws,
+skills). The final list replaces this paragraph.
+
 ## Dead ends
 
 A dialogue can reach a system that has no port in the middle of a conversation (Harlan's skillcape purchase,
