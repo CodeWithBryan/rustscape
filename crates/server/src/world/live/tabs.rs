@@ -886,7 +886,7 @@ impl quests::Host for Tabs<'_> {
         &mut self,
         _: &crate::player::persisted::quests::Quest,
         _: i32,
-    ) -> player_tabs::Result<Vec<i32>> {
+    ) -> player_tabs::Result<Option<Vec<i32>>> {
         // The registry is empty in this world (quest classes are content).
         refused("Quest.getConfig of a registered quest (quests are content)")
     }
