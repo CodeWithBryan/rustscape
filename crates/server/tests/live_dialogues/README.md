@@ -7,7 +7,11 @@ its file here and edits nothing else (docs/content-porting.md, step 7).
 The runner is `dialogue_scenario` in `../live_world.rs`.
 
 ```toml
-npc = 4904                 # the NPC type to talk to (must be in view of `at`)
+npc = 4904                 # the NPC type to talk to (must be in view of `at`),
+                           # or a list of types (`npc = [1, 2, 3]`), any of
+                           # which will do. Each Talk-to attempt picks the next
+                           # NPC of those types in view, nearest first, so one
+                           # that has wandered out of reach is not retried.
 at = [3228, 3252, 0]       # where the character logs in
 character = "smelttutor"   # optional, at most 12 characters; default: the file name
 inventory = [[0, 995, 100]]  # optional: [slot, id, amount] stacks in the save

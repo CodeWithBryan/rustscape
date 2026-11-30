@@ -10139,8 +10139,12 @@ async fn npc_action_until(
             assert!(!one.closed, "{}: closed waiting for {what}", one.name);
             if sent.elapsed() > Duration::from_secs(20) || still.elapsed() > Duration::from_secs(3)
             {
+                let npc_at = one
+                    .base
+                    .zip(one.npcs.actors.get(&(index as usize)))
+                    .map(|(base, n)| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]);
                 eprintln!(
-                    "{}: {what} not yet after attempt {attempt} (at {:?}); the NPC is picked again",
+                    "{}: {what} not yet after attempt {attempt} (at {:?}, NPC {index} at {npc_at:?}); the NPC is picked again",
                     one.name,
                     one.position()
                 );
@@ -10935,6 +10939,48 @@ async fn near_npc(
     edit: impl FnOnce(&mut Value),
     npc: i32,
 ) -> (Client, i32) {
+    near_npc_of(address, saves, name, at, inventory, edit, &[npc]).await
+}
+
+/// Talk-to on an NPC of the types `ids`, waiting for a line containing
+/// `expect` on `chatbox`. Each of `npc_action_until`'s attempts picks the
+/// next of the NPCs in view, nearest first: an NPC that has wandered where
+/// the walk cannot reach (behind a wall or a closed door, as Lumbridge's men
+/// do over a long run) is not clicked four times over.
+async fn talk_to_any(one: &mut Client, ids: &[i32], expect: &str, chatbox: i32) {
+    let from = one.texts.len();
+    let attempt = std::cell::Cell::new(0usize);
+    npc_action_until(
+        one,
+        &format!("Talk-to's {expect:?}"),
+        |c| {
+            let n = attempt.replace(attempt.get() + 1);
+            let near = nearest_npcs(c, ids);
+            (!near.is_empty()).then(|| near[n % near.len()].0 as i32)
+        },
+        npc_option1,
+        |c| c.texts[from..].iter().any(|(_, _, t)| t.contains(expect)),
+    )
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t.contains(expect))
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    assert_eq!(at >> 16, chatbox, "{}: {expect:?}'s chatbox", one.name);
+}
+
+/// [`near_npc`] for an NPC of any of the types `ids`: the nearest one's
+/// index.
+async fn near_npc_of(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    edit: impl FnOnce(&mut Value),
+    ids: &[i32],
+) -> (Client, i32) {
     write_save_with(
         &saves.join("players"),
         "traceone",
@@ -10948,7 +10994,7 @@ async fn near_npc(
         c.npcs
             .actors
             .iter()
-            .find(|(_, n)| n.type_id == npc)
+            .find(|(_, n)| ids.contains(&n.type_id))
             .map(|(i, _)| *i as i32)
     };
     one.until(Duration::from_secs(15), "the NPC in view", |c| {
@@ -14611,14 +14657,19 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
                     })
                     .collect()
             });
-    let (mut one, npc) = near_npc(
+    // One NPC type or a list of them (any of which will do).
+    let ids: Vec<i32> = match &spec["npc"] {
+        toml::Value::Array(ids) => ids.iter().map(int).collect(),
+        id => vec![int(id)],
+    };
+    let (mut one, npc) = near_npc_of(
         address,
         saves,
         &character,
         [at[0], at[1], at[2]],
         &inventory,
         |_| {},
-        int(&spec["npc"]),
+        &ids,
     )
     .await;
     let steps = spec["step"].as_array().unwrap();
@@ -14635,7 +14686,10 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         };
         let expect = step["expect"].as_str().unwrap();
         let from = one.texts.len();
-        converse(&mut one, npc, press, expect, int(&step["chatbox"])).await;
+        match press {
+            Press::Talk => talk_to_any(&mut one, &ids, expect, int(&step["chatbox"])).await,
+            press => converse(&mut one, npc, press, expect, int(&step["chatbox"])).await,
+        }
         if let Some(lines) = step.get("lines").and_then(|v| v.as_array()) {
             let lines: Vec<String> = lines
                 .iter()
