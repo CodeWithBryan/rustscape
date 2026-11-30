@@ -94,9 +94,11 @@ the ported one).
 `rs09-server --world` registers CookingRewrite at boot
 (`world/live/items/everyday.rs`, at its place in the class scan among the
 other installed use-with classes) and binds `Host` in
-`world/live/items/cooking.rs`. See docs/live-world.md for the answers by
-name: no quest is complete (the Lumbridge castle range 114 always
-refuses), the Hasty Cooking perk is off, and cooking before the tutorial is complete is refused.
+`world/live/items/cooking.rs`. `QuestRepository.isComplete(Cook's Assistant)`
+goes through the quest framework (docs/quests.md): the Lumbridge castle range
+114 accepts a character whose save holds the quest complete. See
+docs/live-world.md for the answers by
+name: the Hasty Cooking perk is off, and cooking before the tutorial is complete is refused.
 
 ## Not ported
 

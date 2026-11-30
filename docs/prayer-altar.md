@@ -44,8 +44,8 @@ reading the pinned sources.
 ## Live world
 
 `world/live/items/altar.rs` registers the listener at boot when
-`PrayerAltarListener` is in the scan. `hasRequirement` answers false by name
-(no quest is registered in this world), so the tribal statue (3863) returns
-without a message, as the original does for a player without Tai Bwo Wannai
-Trio. `PrayerPointsRechargeEvent` is dispatched (docs/entity-events.md); no
+`PrayerAltarListener` is in the scan. `hasRequirement` goes through the quest
+framework (docs/quests.md) over the save's stages: the tribal statue (3863)
+returns without a message for a player without Tai Bwo Wannai Trio complete,
+as the original does. `PrayerPointsRechargeEvent` is dispatched (docs/entity-events.md); no
 hook registered in the live world listens for it.
