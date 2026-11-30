@@ -1,0 +1,256 @@
+"""Designed cases for the quest framework corpus.
+
+A case registers quests (CaseQuest objects with recorded overrides, or the unchanged
+CooksAssistant), builds its players' QuestRepositories, then runs operations. `cases()`
+yields (case, sweep): sweep is the index of the operation whose recorded calls fail
+one at a time in the failure pass, or None.
+"""
+
+
+def quest(constant, index, button, points, configs, when='before', **overrides):
+    return dict(kind='case', quest=constant, index=index, button=button, points=points, configs=list(configs), when=when, overrides=overrides)
+
+
+def cooks(when='before'):
+    return dict(kind='cooks', quest='COOKS_ASSISTANT', when=when)
+
+
+def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None):
+    out = dict(name=name, stages=[list(s) for s in stages], points=points)
+    if levels:
+        out['levels'] = {str(k): v for k, v in levels.items()}
+    if inventory:
+        out['inventory'] = {str(k): v for k, v in inventory.items()}
+    if attributes:
+        out['attributes'] = attributes
+    return out
+
+
+def case(quests, ops, players=None, online=None):
+    return dict(quests=quests, players=players or [player()], online=online or [], ops=ops)
+
+
+DORIC = quest('DORICS_QUEST', 17, 16, 1, [31, 0, 1, 100])
+SHEEP = quest('SHEEP_SHEARER', 28, 27, 1, [179, 0, 20, 21])
+GHOST = quest('THE_RESTLESS_GHOST', 25, 24, 1, [107, 0, 4, 5])
+TEARS = quest('TEARS_OF_GUTHIX', 120, 119, 1, [449, 451, 0, 1, 2])
+RUNE = quest('RUNE_MYSTERIES', 27, 26, 1, [63, 0, 1, 6])
+
+NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level', 'open_interface', 'close_interface',
+                 'interface_text', 'string', 'packet_message', 'run_script', 'item_zoom', 'open_component', 'player_message',
+                 'player_by_name', 'attribute', 'remove_attribute', 'inventory_contains', 'add_experience', 'print_stack_trace',
+                 'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random']
+NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
+              'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
+              'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
+              'for_button', 'for_index', 'has_completed_all', 'is_complete', 'has_started', 'stage_of', 'repo_get_stage', 'get_quest',
+              'points', 'evaluate', 'api_points', 'api_stage', 'api_set_stage', 'api_in_progress', 'api_started', 'api_complete',
+              'api_get_quest', 'api_start', 'api_finish', 'api_has_req', 'api_has_quest_req', 'api_require', 'show_requirements',
+              'command']
+
+
+def op(name, **fields):
+    if 'lambda_' in fields:
+        fields['lambda'] = fields.pop('lambda_')
+    return dict(op=name, **fields)
+
+
+def base_cases():
+    # start: the monotonic stage write, then the tab (points varp, each quest's varp or varbit).
+    yield case([DORIC, TEARS, GHOST], [op('start', quest='DORICS_QUEST'), op('start', quest='TEARS_OF_GUTHIX')]), 1
+    yield case([DORIC, SHEEP], [op('start', quest='SHEEP_SHEARER')], [player(stages=[(28, 20)])]), 0
+    # drawJournal's 311 empty lines and title.
+    yield case([GHOST], [op('draw_journal', quest='THE_RESTLESS_GHOST', stage=4)]), None
+    # finish: the reward screen, the stage, the points, the tab, the close event, the jingle.
+    closing = quest('PRINCE_ALI_RESCUE', 24, 23, 3, [273, 0, 1, 110], questCloseEvent=True)
+    yield case([DORIC, closing], [op('finish', quest='PRINCE_ALI_RESCUE'), op('close_reward')], [player(points=4)]), 0
+    yield case([DORIC], [op('finish', quest='DORICS_QUEST'), op('finish', quest='DORICS_QUEST'), op('close_reward')]), None
+    yield case([DORIC], [op('finish', quest='DORICS_QUEST')], [player(stages=[(17, 150)], points=2)]), None
+    # A quest object that is not registered: isComplete logs, the stage write fails unboxing.
+    yield case([DORIC, quest('IMP_CATCHER', 21, 20, 1, [160, 0, 1, 2], when='none')], [op('finish', quest='IMP_CATCHER')]), 0
+    # Journal lines.
+    messages = ['Plain text', 'I need !!red?? and %%bright%% and &&blue', 'A<n>split<n>line', 'Two<br><br>parts', 'Trailing<n>',
+                '<n>Leading', '<red>Red tag<blue>Blue tag', '---Struck/-- then normal', 'Mixed<n>---struck/--<n>!!red??',
+                '', '<n>', 'A<n><n>B', 'Only <br> one break']
+    ops = [op('line', quest='DORICS_QUEST', message=m, line=12 + i) for i, m in enumerate(messages)]
+    ops += [op('line_crossed', quest='DORICS_QUEST', message=m, line=40 + i, crossed=bool(i % 2)) for i, m in enumerate(messages)]
+    yield case([DORIC], ops), None
+    yield case([DORIC], [op('line', quest='DORICS_QUEST', message='A<n>B<n>C', line=2147483647)]), 0
+    yield case([DORIC], [op('limit_scrolling', quest='DORICS_QUEST', line=30, top=True),
+                         op('limit_scrolling', quest='DORICS_QUEST', line=5, top=False),
+                         op('limit_scrolling', quest='DORICS_QUEST', line=-2147483648, top=False),
+                         op('draw_reward', quest='DORICS_QUEST', text='1 Quest Point', line=10)]), 0
+    # setStage, getStage, isStarted, isCompleted at the stage boundaries.
+    for stage in [0, 1, 99, 100, 150, -3]:
+        yield case([DORIC], [op('get_stage', quest='DORICS_QUEST'), op('is_started', quest='DORICS_QUEST'),
+                             op('is_completed', quest='DORICS_QUEST'), op('set_stage', quest='DORICS_QUEST', stage=50),
+                             op('get_stage', quest='DORICS_QUEST')], [player(stages=[(17, stage)])]), None
+    # The stage of a quest registered after the repository was built: unboxing a missing index.
+    late = quest('VAMPIRE_SLAYER', 30, 29, 3, [178, 0, 1, 3], when='after')
+    yield case([DORIC, late], [op('get_stage', quest='VAMPIRE_SLAYER'), op('is_started', quest='VAMPIRE_SLAYER'),
+                               op('set_stage', quest='VAMPIRE_SLAYER', stage=10), op('sync_tab')]), None
+    # getConfig: too short, four values, five, six, none.
+    for shape in [[1, 2, 3], [5, 6, 7, 8], [9, 10, 11, 12, 13], [1, 2, 3, 4, 5, 6], []]:
+        q = quest('WITCHS_POTION', 31, 30, 1, shape)
+        yield case([q], [op('get_config', quest='WITCHS_POTION', stage=s) for s in [0, 1, 50, 99, 100, 101, -1]]), None
+    yield case([quest('WITCHS_POTION', 31, 30, 1, [1, 2, 3])], [op('sync_tab')]), None
+    # hasRequirements and toString.
+    gated = quest('LOST_CITY', 83, 82, 3, [147, 0, 1, 6], hasRequirements=False)
+    yield case([DORIC, gated], [op('has_requirements', quest='DORICS_QUEST'), op('has_requirements', quest='LOST_CITY'),
+                                op('to_string', quest='DORICS_QUEST'), op('to_string', quest='LOST_CITY')]), None
+    yield case([quest('WOLF_WHISTLE', 146, 145, 1, [])], [op('to_string', quest='WOLF_WHISTLE')]), None
+
+
+def repository_cases():
+    custom = [
+        quest('GOBLIN_DIPLOMACY', 20, 19, 5, [], getConfig=[62, 6]),
+        quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4], getConfig=[0, 2085, 3], updateVarps=True),
+        DORIC, TEARS, RUNE,
+    ]
+    yield case(custom, [op('sync_tab')], [player(stages=[(17, 100), (120, 50)], points=7)]), 0
+    yield case([quest('GOBLIN_DIPLOMACY', 20, 19, 5, [], getConfig=[62]), DORIC], [op('sync_tab')]), 0
+    yield case([quest('GOBLIN_DIPLOMACY', 20, 19, 5, [], getConfig=[]), DORIC], [op('sync_tab')]), None
+    yield case([DORIC, SHEEP, GHOST], [
+        op('repo_set_stage', quest='SHEEP_SHEARER', stage=10), op('repo_set_stage', quest='SHEEP_SHEARER', stage=10),
+        op('repo_set_stage', quest='SHEEP_SHEARER', stage=5), op('repo_set_stage_nonmonotonic', quest='SHEEP_SHEARER', stage=3),
+        op('repo_get_stage', quest='SHEEP_SHEARER'), op('increment_points', value=2147483647), op('increment_points', value=1),
+        op('points'), op('dock_points', value=5), op('sync_points'), op('points'), op('available_points'),
+        op('has_completed_all'), op('stage_of', quest='SHEEP_SHEARER'), op('stage_of', quest='DRAGON_SLAYER'),
+        op('get_quest', quest='DORICS_QUEST'), op('get_quest', quest='DRAGON_SLAYER')]), 2
+    yield case([DORIC, SHEEP], [op('is_complete', quest='DORICS_QUEST'), op('is_complete', quest='DRAGON_SLAYER'),
+                                op('has_started', quest='SHEEP_SHEARER'), op('has_started', quest='DRAGON_SLAYER')],
+               [player(stages=[(17, 100), (28, 1)])]), 1
+    # Points past Integer.MAX_VALUE and syncPoints over completed quests only.
+    big = quest('LEGENDS_QUEST', 82, 81, 2147483647, [139, 0, 1, 180])
+    yield case([big, DORIC, quest('HEROES_QUEST', 75, 74, 1, [188, 0, 1, 15])], [
+        op('available_points'), op('sync_points'), op('points'), op('has_completed_all')],
+        [player(stages=[(82, 100), (17, 100), (75, 99)])]), None
+    # Button and index lookups: the first in the enum's order wins.
+    twins = [quest('MERLINS_CRYSTAL', 87, 30, 6, [14, 0, 1, 7]), quest('ROMEO_JULIET', 26, 30, 5, [144, 0, 1, 100]),
+             quest('ERNEST_THE_CHICKEN', 26, 18, 4, [32, 0, 1, 3])]
+    yield case(twins, [op('for_button', button=30), op('for_button', button=18), op('for_button', button=999),
+                       op('for_index', index=26), op('for_index', index=87), op('for_index', index=-1)]), None
+    # A replacement registration and the map's iteration order through a resize.
+    names = ['DEMON_SLAYER', 'DRAGON_SLAYER', 'IMP_CATCHER', 'THE_KNIGHTS_SWORD', 'PRINCE_ALI_RESCUE', 'SHIELD_OF_ARRAV',
+             'VAMPIRE_SLAYER', 'ANIMAL_MAGNETISM', 'BIOHAZARD', 'CABIN_FEVER', 'CLOCK_TOWER', 'CONTACT', 'DEATH_PLATEAU',
+             'DESERT_TREASURE', 'DRUIDIC_RITUAL']
+    many = [quest(name, i, i - 1, 1, [100 + i, 0, 1, 2]) for i, name in enumerate(names, start=40)]
+    yield case(many + [quest('DEMON_SLAYER', 16, 15, 3, [222, 0, 1, 3])], [op('sync_tab'), op('available_points')],
+               [player(stages=[(1000, 3), (-5, 2), (33, 100), (17, 1)])]), None
+
+
+def requirement_cases():
+    levels = {0: 20, 14: 10, 12: 31, 8: 36, 5: 31, 10: 10}
+    for req in [['skill', 14, 10, True], ['skill', 14, 11, False], ['qp', 0], ['qp', 3], ['qp', 99999], ['qpc', 5],
+                ['quest', 'COOK_ASSIST', 100], ['quest', 'COOK_ASSIST', 10], ['quest', 'HERO', 100], ['quest', 'LOST_CITY', 100],
+                ['quest', 'LEGEND', 100], ['quest', 'GRAIL', 100]]:
+        sweep = 0 if req[0] in ('skill', 'qp') or req[1] in ('HERO', 'COOK_ASSIST') else None
+        yield case([cooks(), DORIC], [op('evaluate', req=req)], [player(stages=[(15, 10)], points=2, levels=levels)]), sweep
+
+
+def api_cases():
+    yield case([cooks(), DORIC], [
+        op('api_points'), op('api_stage', quest='COOKS_ASSISTANT'), op('api_stage', quest='SHEEP_SHEARER'),
+        op('api_in_progress', quest='COOKS_ASSISTANT', start=10, end=10), op('api_in_progress', quest='COOKS_ASSISTANT', start=11, end=99),
+        op('api_started', quest='COOKS_ASSISTANT'), op('api_started', quest='SHEEP_SHEARER'),
+        op('api_complete', quest='DORICS_QUEST'), op('api_complete', quest='COOKS_ASSISTANT'),
+        op('api_get_quest', quest='DORICS_QUEST'), op('api_get_quest', quest='SHEEP_SHEARER'),
+        op('api_set_stage', quest='COOKS_ASSISTANT', stage=20), op('api_set_stage', quest='SHEEP_SHEARER', stage=20),
+        op('api_require', quest='DORICS_QUEST', message='to use this.'), op('api_require', quest='COOKS_ASSISTANT', message='first.')],
+        [player(stages=[(15, 10), (17, 150)], points=1)]), 11
+    gated = quest('LOST_CITY', 83, 82, 3, [147, 0, 1, 6], hasRequirements=False)
+    open_ = quest('RUNE_MYSTERIES', 27, 26, 1, [63, 0, 1, 6], hasRequirements=True)
+    yield case([gated, open_, DORIC], [op('api_start', quest='LOST_CITY'), op('api_start', quest='RUNE_MYSTERIES'),
+                                       op('api_start', quest='DORICS_QUEST'), op('api_start', quest='SHEEP_SHEARER')]), 1
+    yield case([DORIC], [op('api_finish', quest='DORICS_QUEST'), op('api_finish', quest='SHEEP_SHEARER')]), 0
+    # hasRequirement over registered and unregistered quests, the two-unmet message and its absence.
+    levels = {0: 20, 14: 10, 12: 31, 8: 36}
+    for target, message in [('COOKS_ASSISTANT', True), ('LOST_CITY', True), ('HEROES_QUEST', True), ('HEROES_QUEST', False),
+                            ('MYTHS_OF_THE_WHITE_LANDS', True), ('DRAGON_SLAYER', True), ('NATURE_SPIRIT', True), ('BIOHAZARD', True)]:
+        sweep = 0 if target in ('HEROES_QUEST', 'BIOHAZARD') and message else None
+        yield case([cooks(), quest('PLAGUE_CITY', 98, 97, 1, [165, 0, 1, 29]), DORIC],
+                   [op('api_has_req', quest=target, message=message)], [player(stages=[(15, 10)], points=1, levels=levels)]), sweep
+    yield case([cooks(), DORIC], [op('api_has_quest_req', req=['quest', 'COOK_ASSIST', 10], message=True),
+                                  op('api_has_quest_req', req=['quest', 'COOK_ASSIST', 100], message=True),
+                                  op('api_has_quest_req', req=['quest', 'TEARS_OF_GUTHIX', 100], message=True)],
+               [player(stages=[(15, 10)], points=50, levels={11: 49, 12: 20, 14: 20})]), 1
+    yield case([cooks()], [op('api_has_req', quest='COOKS_ASSISTANT', message=True)], [player(stages=[(15, 100)], points=1)]), None
+
+
+def tab_cases():
+    levels = {0: 40, 14: 52, 12: 40, 8: 36, 6: 60, 13: 40, 7: 70, 10: 60, 15: 30}
+    for button, regs, stages in [(14, [], []), (14, [cooks()], [(15, 10)]), (74, [], []), (12, [], []), (999, [], []),
+                                 (101, [], []), (31, [], []), (82, [quest('LOST_CITY', 83, 82, 3, [147, 0, 1, 6])], [(83, 100)]),
+                                 (119, [], []), (24, [quest('THE_RESTLESS_GHOST', 25, 24, 1, [107, 0, 4, 5])], [(25, 100)])]:
+        sweep = 0 if button == 74 and not regs else None
+        yield case(regs + [DORIC], [op('show_requirements', button=button)], [player(stages=stages, points=3, levels=levels)]), sweep
+    # Enough quest points and skills: "Congratulations".
+    yield case([DORIC], [op('show_requirements', button=82)], [player(points=50, levels={12: 31, 8: 36})]), None
+
+
+def command_cases():
+    regs = [DORIC, SHEEP, cooks(), TEARS]
+    others = [player('admin', stages=[(17, 100), (28, 5)], points=1), player('Zezima', stages=[(17, 50), (28, 100)], points=1)]
+    yield case(regs, [op('command', lambda_=1, args=['allquest'])], others), 0
+    yield case(regs, [op('command', lambda_=2, args=['quest']), op('command', lambda_=2, args=['quest', 'sheep']),
+                      op('command', lambda_=2, args=['quest', 'no', 'match']), op('command', lambda_=2, args=['quest', '-P']),
+                      op('command', lambda_=2, args=['quest', '-p', 'nobody']), op('command', lambda_=2, args=['quest', '-p', 'Zezima']),
+                      op('command', lambda_=2, args=['quest', '-p', 'Zezima', 'DORIC', "'s"]), op('command', lambda_=2, args=['quest', ' '])],
+               others, online=['Zezima', 'admin']), 5
+    resettable = quest('SHEEP_SHEARER', 28, 27, 1, [179, 0, 20, 21], reset=True, updateVarps=True)
+    yield case([DORIC, resettable], [
+        op('command', lambda_=3, args=['setqueststage']), op('command', lambda_=3, args=['setqueststage', '17']),
+        op('command', lambda_=3, args=['setqueststage', 'x', '5']), op('command', lambda_=3, args=['setqueststage', '17', 'y']),
+        op('command', lambda_=3, args=['setqueststage', '99', '5']), op('command', lambda_=3, args=['setqueststage', '28', '0']),
+        op('command', lambda_=3, args=['setqueststage', '17', '7']), op('command', lambda_=3, args=['setqueststage', '+17', '-1'])],
+        [player(stages=[(17, 100), (28, 5)])]), 5
+    yield case(regs, [op('command', lambda_=4, args=['quests'])], [player(stages=[(17, 100), (15, 100)])]), None
+    names = ['DEMON_SLAYER', 'DRAGON_SLAYER', 'IMP_CATCHER', 'THE_KNIGHTS_SWORD', 'PRINCE_ALI_RESCUE', 'SHIELD_OF_ARRAV', 'VAMPIRE_SLAYER',
+             'ANIMAL_MAGNETISM', 'BIOHAZARD', 'CABIN_FEVER', 'CLOCK_TOWER', 'CONTACT', 'DEATH_PLATEAU', 'DESERT_TREASURE', 'DRUIDIC_RITUAL',
+             'DWARF_CANNON', 'EADGARS_RUSE', 'ELEMENTAL_WORKSHOP_I', 'FAMILY_CREST', 'FIGHT_ARENA', 'FISHING_CONTEST', 'GERTRUDES_CAT',
+             'HAZEEL_CULT', 'HEROES_QUEST', 'HOLY_GRAIL', 'JUNGLE_POTION', 'LEGENDS_QUEST', 'LOST_CITY', 'MERLINS_CRYSTAL', 'MONKS_FRIEND',
+             'MURDER_MYSTERY', 'NATURE_SPIRIT', 'OBSERVATORY_QUEST', 'PLAGUE_CITY', 'PRIEST_IN_PERIL', 'RAG_AND_BONE_MAN', 'REGICIDE',
+             'ROVING_ELVES', 'SCORPION_CATCHER', 'SEA_SLUG', 'SHEEP_HERDER', 'SHILO_VILLAGE', 'TEMPLE_OF_IKOV', 'THE_DIG_SITE',
+             'THE_GOLEM', 'THE_GRAND_TREE', 'THE_TOURIST_TRAP', 'TREE_GNOME_VILLAGE', 'TRIBAL_TOTEM', 'TROLL_STRONGHOLD',
+             'UNDERGROUND_PASS', 'WATERFALL_QUEST', 'WITCHS_HOUSE', 'ZOGRE_FLESH_EATERS', 'HAUNTED_MINE', 'HORROR_FROM_THE_DEEP',
+             'MOUNTAIN_DAUGHTER', 'ONE_SMALL_FAVOUR', 'RECRUITMENT_DRIVE', 'THE_FREMENNIK_TRIALS', 'TROLL_ROMANCE', 'WANTED',
+             'WHAT_LIES_BELOW', 'WOLF_WHISTLE', 'TEARS_OF_GUTHIX', 'THE_LOST_TRIBE', 'THE_FEUD', 'THE_GIANT_DWARF', 'SPIRITS_OF_THE_ELID',
+             'SHADES_OF_MORTTON', 'ROYAL_TROUBLE', 'RUM_DEAL', 'RATCATCHERS', 'SWAN_SONG', 'MAKING_HISTORY', 'LUNAR_DIPLOMACY',
+             'KINGS_RANSOM', 'GRIM_TALES', 'GHOSTS_AHOY', 'FORGETTABLE_TALE', 'ENAKHRAS_LAMENT', 'EAGLES_PEAK', 'DREAM_MENTOR',
+             'DEVIOUS_MINDS', 'COLD_WAR', 'BETWEEN_A_ROCK', 'A_SOULS_BANE', 'A_TAIL_OF_TWO_CATS', 'ALL_FIRED_UP', 'ANOTHER_SLICE_OF_HAM',
+             'BACK_TO_MY_ROOTS', 'BIG_CHOMPY_BIRD_HUNTING', 'CATAPULT_CONSTRUCTION', 'DEALING_WITH_SCABARAS', 'DEFENDER_OF_VARROCK',
+             'ELEMENTAL_WORKSHOP_II', 'ENLIGHTENED_JOURNEY', 'FAIRYTALE_I_GROWING_PAINS', 'FAIRYTALE_II_CURE_A_QUEEN']
+    many = [quest(name, i, i, 1, [100 + i, 0, 1, 2]) for i, name in enumerate(names, start=40)]
+    yield case(many, [op('command', lambda_=2, args=['quest'])]), None
+
+
+def scan_cases():
+    broken = quest('WATCHTOWER', 131, 130, 4, [212, 0, 1, 13], when='none', newInstance='broken constructor')
+    fine = quest('MONKS_FRIEND', 89, 88, 1, [30, 0, 1, 80], when='none')
+    yield case([DORIC, broken, fine], [op('scan', quest='WATCHTOWER'), op('scan', quest='MONKS_FRIEND'),
+                                       op('get_quest', quest='WATCHTOWER'), op('get_quest', quest='MONKS_FRIEND'),
+                                       op('repo_get_stage', quest='MONKS_FRIEND')]), 0
+    yield case([DORIC, quest('WATCHTOWER', 131, 130, 4, [212, 0, 1, 13], when='scan', newInstance='x')],
+               [op('get_quest', quest='WATCHTOWER'), op('available_points')]), None
+
+
+def cooks_cases():
+    for stage, inventory, attributes, sweep in [
+            (0, None, None, None), (5, None, None, None), (10, None, None, None), (10, {1927: 1, 1933: 2, 1944: 1}, None, 0),
+            (40, {1933: 1}, {'cooks_assistant:milk_submitted': True}, None),
+            (40, None, {'cooks_assistant:milk_submitted': True, 'cooks_assistant:flour_submitted': True,
+                        'cooks_assistant:egg_submitted': True}, None),
+            (40, None, {'cooks_assistant:all_submitted': True}, None), (99, {1944: 1}, None, None), (100, None, None, None),
+            (250, None, None, None)]:
+        yield case([cooks(), DORIC], [op('draw_journal', quest='COOKS_ASSISTANT', stage=-7)],
+                   [player(stages=[(15, stage)], inventory=inventory, attributes=attributes)]), sweep
+    yield case([cooks(), DORIC], [op('finish', quest='COOKS_ASSISTANT'), op('close_reward'), op('finish', quest='COOKS_ASSISTANT')],
+               [player(stages=[(15, 30)], points=0)]), 0
+    yield case([cooks(when='none'), DORIC], [op('finish', quest='COOKS_ASSISTANT'), op('draw_journal', quest='COOKS_ASSISTANT', stage=0)]), None
+    yield case([cooks(), DORIC], [op('start', quest='COOKS_ASSISTANT'), op('draw_journal', quest='COOKS_ASSISTANT', stage=10),
+                                  op('get_config', quest='COOKS_ASSISTANT', stage=10), op('to_string', quest='COOKS_ASSISTANT')]), None
+
+
+def cases():
+    for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases]:
+        yield from group()

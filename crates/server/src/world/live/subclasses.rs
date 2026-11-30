@@ -15,11 +15,8 @@
 //! The dragon classes (`dragonfire::dragons`) answer their swing handler
 //! through [`super::dragons`].
 //!
-//! The quest and diary calls are answered from the persisted state: a quest
-//! the original registers (Witch's Potion, the only one these classes name)
-//! exists, and its stage is the player's persisted quest stage (0 when the
-//! save holds none, as the original's repository puts 0 for every registered
-//! quest); the Falador diary is the persisted diary through
+//! The quest calls go through the quest framework over the world's registry
+//! of the original's quest classes (super::quests); the Falador diary is the persisted diary through
 //! `world::player_managers::diary` (`isComplete`, `updateTask` with its
 //! messages and the diary tab's status lines). Everything that would run
 //! other content (banker and talk listeners, random event and holiday NPCs,
@@ -41,9 +38,6 @@ use crate::{
     },
 };
 
-/// The quests `npc_classes` names, as the original registers them:
-/// `Quests` constant name and `Quest` index.
-const QUESTS: [(&str, i32); 1] = [(classes::WITCHS_POTION, 31)];
 /// `DiaryType.FALADOR`'s ordinal.
 const FALADOR: usize = 3;
 
@@ -492,29 +486,31 @@ impl nc::Host for Classes<'_, '_> {
     }
 
     fn get_quest(&mut self, player: &P, quest: &str) -> nc::Result<bool> {
-        self.player(player)?;
-        // getQuestRepository().getQuest(quest): the quests the original
-        // registers exist.
-        Ok(QUESTS.iter().any(|(name, _)| *name == quest))
+        // getQuestRepository().getQuest(quest) over the world's registry
+        // (super::quests).
+        let p = self.player(player)?;
+        self.live
+            .inner
+            .quest_call(&p, |h, _| {
+                Ok(
+                    crate::world::quests::repository::get_quest(h, super::quests::ordinal(quest)?)
+                        .is_some(),
+                )
+            })
+            .map_err(bind)
     }
     fn quest_started(&mut self, player: &P, quest: &str) -> nc::Result<bool> {
+        // quest.isStarted(player): 0 < getStage(player) < 100.
         let p = self.player(player)?;
-        let index = QUESTS
-            .iter()
-            .find(|(name, _)| *name == quest)
-            .map(|(_, index)| *index)
-            .ok_or(nc::Error::Null)?;
-        // Quest.isStarted: 0 < getStage(player) < 100, the stage the
-        // player's QuestRepository holds (0 for a quest its save lacks).
-        let stage = self
-            .live
+        self.live
             .inner
-            .with_profile(&p, |profile| {
-                profile.persisted.quests.stages.get(index).copied()
+            .quest_call(&p, |h, me| {
+                let object =
+                    crate::world::quests::repository::get_quest(h, super::quests::ordinal(quest)?)
+                        .ok_or(crate::world::quests::Error::Null)?;
+                crate::world::quests::quest::is_started(h, object.definition(), me)
             })
-            .map_err(bind)?
-            .unwrap_or(0);
-        Ok(stage > 0 && stage < 100)
+            .map_err(bind)
     }
     fn get_diary(&mut self, player: &P, diary: Diary) -> nc::Result<bool> {
         let p = self.player(player)?;

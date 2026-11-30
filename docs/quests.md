@@ -1,0 +1,191 @@
+# The quest framework
+
+The pinned original's quest engine, ported as `world::quests`
+(crates/server/src/world/quests) with a JVM differential oracle, and installed in
+`rs09-server --world` (crates/server/src/world/live/quests.rs). No quest content is
+ported here except Cook's Assistant's `Quest` class (its journal and reward screen),
+the quest the live scenario plays; its dialogue (the cook) is not.
+
+## What is ported
+
+| Original | Native |
+| --- | --- |
+| `core/game/node/entity/player/link/quest/Quest.java` | `quests::Quest` (the trait a quest class implements: each overridable member is a method whose default is the base body) and `quests::quest` (the base bodies: `start`, `drawJournal`, `finish`, both `line`s, `limitScrolling`, `drawReward`, `setStage`, `getConfig`, `getStage`, `isStarted`, `isCompleted`, `toString`) |
+| `QuestRepository.java` | `quests::repository`: the members over a host. The stage map and points are the player's persisted `Repository` (player/persisted/quests.rs); `syncronizeTab`, `forButtonId`, `forIndex` and the base `getConfig` are `world::player_tabs::quests`. Both are joined, not copied. `QUESTS` is `quests::Registry` |
+| `content/data/Quests.kt` | `quests::table::QUESTS` (generated) |
+| `core/game/requirement/Requirement.kt` | `quests::requirements` (`SkillReq`, `QuestReq`, `QPReq`, `QPCumulative`, `evaluate`) and `quests::table::REQUIREMENTS` (`QuestRequirements`, generated) |
+| `content/global/handlers/iface/tabs/QuestTabUtils.kt` | `quests::tab_utils` (`showRequirementsInterface`; `getNameForButton` as `table::BUTTON_NAMES`, generated) |
+| ContentAPI `getQuestPoints`, `getQuestStage`, `setQuestStage`, `isQuestInProgress`, `isQuestStarted`, `isQuestComplete`, `getQuest`, `startQuest`, `finishQuest`, both `hasRequirement`s, `requireQuest` | `quests::api` |
+| `core/game/system/command/sets/QuestCommandSet.kt` (`allquest`, `quest`, `setqueststage`, `quests`) | `quests::commands` |
+| ClassScanner's QUEST branch (`newInstance(null)`, then `QuestRepository.register`, inside `catch (e: Throwable)`) | `quests::scan_register` |
+| The 66 quest classes the original registers (their constructor values and the members each overrides) | `quests::table::ORIGINAL` (generated) and `quests::NotPorted` |
+| `content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt` | `world::content::lumbridge::cooks_assistant` |
+
+`QuestTabInterface` (the quest tab's button listener) was already
+`world::global_handlers::tabs::quest_journal`. Its quest services now answer
+through this framework.
+
+## Evidence
+
+`cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
+Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
+CommandSet, QuestCommandSet and CooksAssistant over recording adapters. The
+ContentAPI quest functions and ClassScanner's QUEST branch are inserted as
+original text. The corpus (fixtures/quests) has 1,297 cases: 89 designed and
+1,208 injected failures (every recorded call of a marked operation fails once in
+turn), with 3,153 operations. `cargo test -p rs09-server --test all
+suite::quests::` replays every case through the native library. It compares
+every recorded call, result, error and the state after each operation: the
+registry, each player's stage map in its HashMap order and points, and the
+opened component. It also compares the generated `Quests`, `QuestRequirements`
+and `getNameForButton` tables with the ones the compiled original reports (the
+provenance's `tables`).
+
+Not covered by the corpus:
+
+- The 66 rows of `table::ORIGINAL` come from `tools/port_quests.py`. It reads the
+  class scan's order (startup/scan_order.txt) and each class's constructor call
+  and overrides from the pinned sources. The oracle checks the one ConstLib value
+  they use (`Vars.VARP_QUEST_CHOMPY`) against the jar. No corpus compiles the 66
+  classes; the live world's login compares its quest tab varps with the
+  world-trace login (below).
+- `Quest.finish`'s `new Random()` is unseeded in the original. The oracle
+  redirects that one call site in the compiled class file (oracle/quests/
+  Rewrite.java, the world-trace oracle's technique) to `new Random(seed)` with a
+  recorded seed (1, 2, ... per case), and the replay draws with the native
+  `java.util.Random` from the same seed. The source is unchanged.
+- The live binding (world/live/quests.rs) has no corpus of its own. The
+  live_world `quests` scenario and the login-tick comparison check it.
+
+## In the live world
+
+The world registers the original's 66 quest classes at boot. Each is a
+`NotPorted` object over its constructor values, except the classes in
+`live::quests::PORTED` (Cook's Assistant). So every stage read, the points,
+`hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
+and the quest tab's varps answer for every quest the original has, from the
+player's persisted stages, whether or not its class is ported. A new character's
+save holds a stage for each of the 66, as the original's does.
+
+What a `NotPorted` object does with a member its class overrides
+(`Host::not_ported`):
+
+- `getConfig` and `updateVarps` are named skips: that quest's varp is not sent
+  and its own varps are not set. `syncronizeTab` runs at every login, so refusing
+  them would refuse every login. Nineteen classes are skipped this way: seven
+  override `getConfig` (GoblinDiplomacy, WolfWhistle, DwarfCannon, ElementalWorkshopQuest, LostTribe, AnimalMagnetism and WhatLiesBelow) and twelve override `updateVarps` (DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
+  skip is counted under its class's name (`Foo.getConfig (...)`,
+  `Foo.updateVarps (...)`).
+- Everything else (`drawJournal`, `finish`, `start`, `reset`, `hasRequirements`,
+  `setStage`, `questCloseEvent`) is refused by name and logged. Clicking such a
+  quest in the quest tab refuses the click.
+
+At login the native quest tab writes 60 entries: the points varp and one varp or
+varbit for each of the 59 classes that do not override `getConfig`. The live_world
+login-tick comparison keeps each `syncronizeTab` entry of the world-trace login
+that is, byte for byte, the next native entry, and pins both counts
+(`QUEST_TAB_NATIVE`, `QUEST_TAB_SKIPPED`). In `reinitVarps` one varp (The Golem's
+437) holds the base config's value where the original's skipped override changed
+it; the comparison allows exactly the varps those skipped entries write.
+
+These go through the framework:
+
+- the quest tab's journal (button, `forButtonId`, `drawJournal`) and the
+  requirement page of a quest without a registered class;
+- the reward screen (277), opened with `finish`'s close event; closing it runs
+  `questCloseEvent`;
+- `QuestCommandSet` (`::allquest`, `::quest`, `::setqueststage`, `::quests`);
+- the quest calls of the other live hosts: cooking, smelting, smithing, stalls,
+  shops, herblore, the prayer altar, Otto, the everyday items, cow milking's
+  sheep, the NPC class overrides, the dialogue DSL's `getStage` and the login's
+  spell book checks.
+
+`::allquest` catches whatever a quest's `finish` throws, refusals included, as the
+original catches every exception: a refused quest is skipped and the refusal is
+logged.
+
+`boot::Options::quest_probe` (test only; `rs09-server` leaves it false) adds
+`::questprobe start|finish <QUESTS_CONSTANT>`. It runs ContentAPI
+`startQuest`/`finishQuest` for the sender and tells them the outcome. No ported
+content calls those functions yet; the probe lets the live_world `quests`
+scenario reach them. It is not a command of the original and is never registered.
+
+Known differences of the live binding:
+
+- `syncronizeTab` reads a copy of the player's repository taken when it starts. A
+  content `updateVarps` that changed another quest's stage during the same sync
+  would not be seen by the quests after it. No ported class does that.
+- `Repository.getPlayerByName` (`::quest -p <name>`) is looked up before the body
+  runs (a read of the name map, nothing else).
+- `new Random()` is a `java.util.Random` seeded from the OS, apart from the world's
+  generators.
+
+The scenario's character has not completed the tutorial, so Cook's Assistant's
+300 Cooking experience is capped at 175, as `Skills.addExperience` does in the
+original.
+
+## How a quest-content port plugs in
+
+For Cook's Assistant, The Restless Ghost, Rune Mysteries, Sheep Shearer and the
+others:
+
+1. The quest class. Implement `quests::Quest` in `world/content/<region>/` (the
+   content kit's layout), overriding what the source overrides, and call
+   `quests::quest::*` where the source calls `super`. `finish` takes
+   `self: Arc<Self>` so the base `finish` can keep the object for its close event
+   (see `cooks_assistant.rs`). Add any service the class reaches to
+   `quests::Host` (the "content services" at its end), answered by
+   `live::quests::QuestHost` and by the test hosts. Add the class to
+   `live::quests::PORTED`; from then on its `NotPorted` row no longer answers.
+   Give it JVM evidence: compile the unchanged class in the quests oracle (add it
+   to `UNCHANGED` in oracle/quests/generate.py and cases to cases.py, as
+   CooksAssistant is) or in its own content oracle.
+2. Its dialogues. They call ContentAPI's quest functions; in the dialogue's live
+   host, answer them through the framework, for example
+   `inner.quest_call(&p, |h, me| quests::api::start_quest(h, me, live::quests::ordinal("COOKS_ASSISTANT")?))`.
+   `ordinal` takes the `Quests` constant or its display name. Never answer a
+   stage or a completion from anywhere else.
+3. Nothing else is needed for the quest tab: the journal, the reward screen and
+   the requirement checks follow from the registered class.
+
+## Rules for changes
+
+- For the quest framework (world/quests: Quest, QuestRepository's joins,
+  Requirement.kt, QuestTabUtils, the ContentAPI quest functions,
+  QuestCommandSet, ClassScanner's QUEST branch, the generated tables), the Cook's
+  Assistant class (world/content/lumbridge/cooks_assistant.rs) or the live
+  binding (world/live/quests.rs), run `cargo test -p rs09-server --test all
+  suite::quests::`, `cargo xtask quests-oracle --check` with Python/JDK 11 and
+  `python tools/port_quests.py --check`. Also run the player_tabs, player_save,
+  player_state, canonical_player, global_handlers and dialogue_dsl suites and the
+  live_world `quests` scenario. A change to the live binding also needs the full
+  live_world once: its login-tick comparison pins the quest tab's entries.
+  Preserve the 1,297 cases (89 designed, 1,208 injected failures).
+- Keep the original's order and quirks:
+  - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
+  - `hasStarted`'s null check on the argument (an unregistered quest fails);
+  - `getStage(Quests)` is 0 for an unregistered quest, but `getStage(Quest)`
+    fails on a missing index;
+  - the monotonic `setStage`, with its warning naming the repository's player;
+  - `finish`'s order: fifteen cleared lines, stage, points, tab, component,
+    points text, completion text, message, then the jingle;
+  - `line`'s second BLUE for split lines, and Java `split` dropping trailing
+    empty strings;
+  - `getConfig`'s exception message, and `syncronizeTab`'s varbit for three
+    values;
+  - `QPCumulative(5)` for an unregistered quest, with each nested requirement
+    evaluated before `&&`;
+  - the requirement page's HashMap and HashSet order and its 300 lines;
+  - `allquest` catching everything (a service failure included) and logging only
+    a message, and ClassScanner's catch of everything;
+  - `QuestCommandSet`'s rejects sending their messages before the exception.
+- Every outside call is a required `quests::Host` service with no default. A
+  quest class's overridden member without a port goes to `Host::not_ported`. The
+  live world answers it with a named skip only for `getConfig`/`updateVarps` and
+  a refusal otherwise, never with a fabricated answer.
+- A quest-content port implements `quests::Quest`, joins `live::quests::PORTED`
+  and gets JVM evidence (above). Its dialogues answer quest calls through
+  `inner.quest_call`, never from the save directly.
+- `quests::table` is generated: change tools/port_quests.py, never the file.
+- The quest probe (`boot::Options::quest_probe`, `::questprobe`) is test-only and
+  must stay off in `rs09-server`.

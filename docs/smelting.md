@@ -98,8 +98,9 @@ original's bytes, and experience totals against the original Skills.
 `world/live/items/smelting.rs`: `Smelt` is the `Host` (the canonical
 inventory and equipment, the native Skills, the persisted diaries,
 `RandomFunction.RANDOM`, the animator, the synth sound, the attributes,
-the numeric input prompt). `QuestRepository.isComplete` answers false by
-name (no quest is ported), so blurite is never offered or smelted;
+the numeric input prompt). `QuestRepository.isComplete(The Knight's Sword)`
+goes through the quest framework (docs/quests.md) over the save's stage, so
+blurite is offered and smelted only after the quest;
 `ResourceProducedEvent` is dispatched (docs/entity-events.md). The plugin and the interface are
 registered at boot when the class scan names them. The Edgeville furnace's
 refusal and the two diary rewards read the ported diaries, but nothing in
