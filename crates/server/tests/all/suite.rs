@@ -97,6 +97,9 @@ pub mod content_api;
 #[path = "../content_dialogues.rs"]
 pub mod content_dialogues;
 
+#[path = "../content_listeners.rs"]
+pub mod content_listeners;
+
 #[path = "../content_registry.rs"]
 pub mod content_registry;
 

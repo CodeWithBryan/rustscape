@@ -20,7 +20,9 @@ use crate::world::{
     dialogue_dsl,
 };
 
+pub mod asgarnia;
 pub mod java_plugin;
+pub mod listener;
 pub mod lumbridge;
 pub mod varrock;
 
@@ -133,6 +135,12 @@ include!(concat!(env!("OUT_DIR"), "/content_registry.rs"));
 /// [`PORTS`] marked `live`.
 pub fn live_dialogues() -> impl Iterator<Item = &'static str> {
     PORTS.iter().filter(|p| p.live).map(|p| p.class)
+}
+
+/// The InteractionListener classes the live world registers (the listener
+/// kit): the classes of the [`LISTENERS`] marked `live`.
+pub fn live_listeners() -> impl Iterator<Item = &'static str> {
+    LISTENERS.iter().filter(|p| p.live).map(|p| p.class)
 }
 
 /// The NPC option handler plugins the live world registers
