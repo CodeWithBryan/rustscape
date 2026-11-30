@@ -260,20 +260,24 @@ change rewrites only the provenance of the ports it can affect and does not coll
 topic's sources:
 
 - the actions its cases call (`ops/<op>.java`);
-- the stand-ins its oracle's JVM loaded: the generator runs the cases with `-Xlog:class+load` and maps each loaded
-  class of the build to its source file by package and `SourceFile` attribute (a stand-in's `package` must match its
-  folder, which the generator checks);
-- conservatively, the stand-ins another class may have copied at compile time without loading them: a Java stand-in
-  with a compile-time constant (a `static` and `final` primitive or String field in any modifier order, or an
-  interface) whose class name appears in a loaded source or in another stand-in so included (followed to a fixed
-  point), and every Kotlin stand-in with `const` or `inline` anywhere;
+- the stand-ins its oracle's JVM initialised: the generator runs the cases with `-Xlog:class+init` and maps each
+  initialised class of the build to its source file by package and `SourceFile` attribute, in exact case (a
+  stand-in's `package` must match its folder, which the generator checks). Initialised, not loaded: the JVM
+  initialises a class exactly when the program first uses it (an instance, a static member, a subclass), so the set
+  follows the corpus on every platform and JDK; the verifier and the compilers load classes they never run, and
+  differently from machine to machine (GroundItem was loaded on Windows and not on Linux for the same corpus);
+- conservatively, the stand-ins another class may have copied at compile time without initialising them: a Java
+  stand-in with a compile-time constant (a `static` and `final` primitive or String field in any modifier order, or an
+  interface) whose class name appears in an initialised class's source or in another stand-in so included (followed
+  to a fixed point), and every Kotlin stand-in with `const` or `inline` anywhere;
 - the pinned files whose text is inserted into those stand-ins (`ORIGINAL_METHOD`/`ORIGINAL_LINE`);
 - every helper: they are members of the Oracle class, which every run loads, so a helper change (an overload, a
   static initialiser, a shared field) is a change for every port. Helpers are small and change rarely.
 
 Why this keeps the guarantee: the oracle is deterministic, and code that is never run cannot change its output. A
-class the JVM did not load ran no code; an action no case calls is a `case` never taken (and cannot be fallen into).
-What compile time copies out of an unloaded class is covered by the conservative rule. A kit change that makes a port load,
+class the JVM did not initialise ran no code; an action no case calls is a `case` never taken (and cannot be fallen
+into). What compile time copies out of an uninitialised class is covered by the conservative rule. A kit change that
+makes a port use,
 call or copy something new changes that port's recomputed provenance, which `--check` refuses until it is
 regenerated; a change to a file a port's provenance lists does the same. `dialogue.py` itself, the dialogue-dsl
 build and `oracle/login/generate.py` stay in every port's provenance: a change there is a change of the build.
