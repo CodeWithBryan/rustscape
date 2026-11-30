@@ -106,6 +106,45 @@ class Classes(unittest.TestCase):
         self.assertEqual(s.classes('class A(val a: Int)\n    : B()\n'), [('A', 'B')])
 
 
+class Areas(unittest.TestCase):
+    def test_area_is_the_place(self):
+        for relative, area in [
+            ('content/region/misthalin/lumbridge/dialogue/GeeDialogue.java', 'lumbridge'),
+            (GILLIE, 'lumbridge'),
+            ('content/region/asgarnia/dialogue/CapelessMasterCrafterDialogue.kt', 'asgarnia'),
+            ('content/region/desert/quest/curseofzaros/CurseOfZaros.kt', 'desert'),
+            ('content/region/asgarnia/handlers/CraftingGuildListeners.kt', 'asgarnia'),
+            ('content/region/morytania/werewolfagility/AgilityBossDialogue.kt', 'werewolfagility'),
+            ('content/global/dialogue/GardenerDialoguePlugin.kt', 'global'),
+        ]:
+            with self.subTest(relative):
+                self.assertEqual(s.area_of(relative), area)
+
+    def test_undecidable_area_fails_loudly(self):
+        for relative in ['content/region/misthalin/Odd.kt', 'core/game/Thing.kt', 'content/Top.kt']:
+            with self.subTest(relative), self.assertRaises(SystemExit):
+                s.area_of(relative)
+
+    def test_no_pinned_source_lands_in_a_role_area(self):
+        for path in (s.SERVER / 'content').rglob('*'):
+            if path.suffix in ('.kt', '.java'):
+                self.assertNotIn(s.area_of(path.relative_to(s.SERVER).as_posix()), s.KINGDOM_ROLE_FOLDERS)
+
+    def test_existing_ports_keep_their_folder(self):
+        # Each port's module sits in world/content/<area>/ with the area the scaffold gives its first source.
+        content = ROOT / 'crates/server/src/world/content'
+        modules = {}
+        for module in content.glob('*/*.rs'):
+            found = re.search(r'pub const PORT: content::Port = content::Port \{[^}]*topic: "([^"]+)"', module.read_text(encoding='utf-8'))
+            if found:
+                modules[found.group(1)] = module.parent.name
+        self.assertTrue(modules)
+        for topic, sources in ported_sources().items():
+            if topic in modules:
+                with self.subTest(topic):
+                    self.assertEqual(s.area_of(sources[0]), modules[topic])
+
+
 class OutsideCalls(unittest.TestCase):
     def test_millie_needs_no_host(self):
         # Fully qualified FacialExpression and ServerConstants are the library and a shared service, not calls out.

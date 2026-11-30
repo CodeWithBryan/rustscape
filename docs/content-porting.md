@@ -146,7 +146,11 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
 
 ### Files every port edits
 
-One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. Two ports collide
+One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. The area is the
+source's place (the scaffold's `area_of`): `content/region/<kingdom>/<place>/...` is the place (lumbridge), a
+kingdom's own `dialogue`/`quest`/`handlers`/`diary` folder is the kingdom (asgarnia), and outside `region` it is the
+folder under `content/` (global); a path that fits none stops the scaffold until `--area` names one. So ports of
+different places never share a `mod.rs`. Two ports collide
 there only when their lines land next to each other; take both sides. A port with its own `Host` also edits
 `oracle/content-kit/hosts.rs` (its block, at the marker) and `world/live/ported/mod.rs` (`mod <module>;`). A port
 that has to change a stand-in, an action, a helper or a shared host changes the provenance of every port that uses
