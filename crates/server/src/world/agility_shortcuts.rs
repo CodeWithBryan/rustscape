@@ -1,15 +1,17 @@
 //! Agility shortcuts: the pinned
 //! `content/global/skill/agility/AgilityShortcut.java` and the shortcut
 //! classes `CrumblingWallShortcut`, `LogBalanceShortcut`,
-//! `FenceJumpShortcut`, `AlKharidPitShortcut`, `ZanarisSqueezeShortcut` and
-//! `StrangeFloorShortcut`. The other shortcuts of the package (bar squeeze,
-//! monkey bars, tunnels, pipes, stepping stones, rock climbs, basalt rocks,
-//! stiles, the rope swing and the grapples) are not ported.
+//! `FenceJumpShortcut`, `AlKharidPitShortcut`, `ZanarisSqueezeShortcut`,
+//! `StrangeFloorShortcut`, `PipeShortcut` and `MonkeyBarShortcut`. The other
+//! shortcuts of the package (bar squeeze, tunnels, stepping stones, rock
+//! climbs, basalt rocks, stiles, the rope swing and the grapples) are not
+//! ported.
 //!
 //! The bodies are functions over [`ShortcutHost`], which extends
 //! `agility::Host`; every call the original makes outside these classes is
-//! a required method with no default. None of these shortcuts can fail
-//! (`canFail` is false for each), so `checkFail` never draws.
+//! a required method with no default. None of these shortcuts sets
+//! `canFail`, so `checkFail` never draws; the Yanille monkey bars draw
+//! `hasFailed` in their own pulse.
 use crate::world::agility::{self as ag, AGILITY, Host, Result, Scenery, Walk};
 use crate::world::force_movement::{
     self as fm, AnimationHandle, Direction, Location, Priority, RunForm,
@@ -31,7 +33,38 @@ pub enum Shortcut {
     AlKharidPit,
     Zanaris,
     StrangeFloor,
+    /// The `PipeShortcut` of [`PIPES`] at this index.
+    Pipe(usize),
+    /// The `MonkeyBarShortcut` of [`MONKEY_BARS`] at this index.
+    MonkeyBar(usize),
 }
+
+/// `PipeShortcut.newInstance`'s pipes, in order: id, level and experience
+/// (the experience is never paid: each pipe's forceWalk pays 0).
+pub const PIPES: [(i32, i32, f64); 6] = [
+    (2290, 49, 0.0),
+    (5099, 22, 8.5),
+    (5100, 34, 10.0),
+    (9293, 70, 10.0),
+    (20210, 35, 10.0),
+    (29370, 51, 10.0),
+];
+
+/// `MonkeyBarShortcut.newInstance`'s bars, in order: the Yanille bars it
+/// configures, then itself (the default constructor's Edgeville bars).
+pub const MONKEY_BARS: [(i32, i32, f64); 2] = [(2321, 57, 20.0), (29375, 1, 14.0)];
+
+/// `MonkeyBarShortcut.MBAR_LOCATIONS`.
+const MBAR_LOCATIONS: [[Location; 2]; 8] = [
+    [[3120, 9969, 0], [3121, 9969, 0]],
+    [[3119, 9969, 0], [3120, 9969, 0]],
+    [[3120, 9964, 0], [3121, 9964, 0]],
+    [[3120, 9963, 0], [3120, 9964, 0]],
+    [[2598, 9489, 0], [2597, 9488, 0]],
+    [[2598, 9489, 0], [2600, 9488, 0]],
+    [[2598, 9494, 0], [2597, 9495, 0]],
+    [[2599, 9494, 0], [2600, 9495, 0]],
+];
 
 /// A `LogBalanceShortcut` made by its `newInstance`.
 #[derive(Clone, Copy, Debug)]
@@ -105,13 +138,15 @@ pub const LOG_BALANCES: [LogBalance; 7] = [
 ];
 
 /// The plugin classes in the order this port installs them.
-pub const CLASSES: [&str; 6] = [
+pub const CLASSES: [&str; 8] = [
     "content.global.skill.agility.shortcuts.CrumblingWallShortcut",
     "content.global.skill.agility.shortcuts.LogBalanceShortcut",
     "content.global.skill.agility.shortcuts.FenceJumpShortcut",
     "content.global.skill.agility.shortcuts.AlKharidPitShortcut",
     "content.global.skill.agility.shortcuts.ZanarisSqueezeShortcut",
     "content.global.skill.agility.shortcuts.StrangeFloorShortcut",
+    "content.global.skill.agility.shortcuts.PipeShortcut",
+    "content.global.skill.agility.shortcuts.MonkeyBarShortcut",
 ];
 
 impl Shortcut {
@@ -124,6 +159,8 @@ impl Shortcut {
             Self::AlKharidPit => CLASSES[3],
             Self::Zanaris => CLASSES[4],
             Self::StrangeFloor => CLASSES[5],
+            Self::Pipe(_) => CLASSES[6],
+            Self::MonkeyBar(_) => CLASSES[7],
         }
     }
     /// The constructor's `ids`, `level`, `experience` and `options`.
@@ -142,6 +179,14 @@ impl Shortcut {
             Self::AlKharidPit => (&[9331, 9332], 38, 0.0, &["climb"]),
             Self::Zanaris => (&[12127], 46, 0.0, &["squeeze-past"]),
             Self::StrangeFloor => (&[9294], 80, 0.0, &["jump-over"]),
+            Self::Pipe(i) => {
+                let (id, level, xp) = &PIPES[i];
+                (std::slice::from_ref(id), *level, *xp, &["squeeze-through"])
+            }
+            Self::MonkeyBar(i) => {
+                let (id, level, xp) = &MONKEY_BARS[i];
+                (std::slice::from_ref(id), *level, *xp, &["swing across"])
+            }
         }
     }
     pub fn level(self) -> i32 {
@@ -160,6 +205,8 @@ impl Shortcut {
             c if c == CLASSES[3] => vec![Self::AlKharidPit],
             c if c == CLASSES[4] => vec![Self::Zanaris],
             c if c == CLASSES[5] => vec![Self::StrangeFloor],
+            c if c == CLASSES[6] => (0..PIPES.len()).map(Self::Pipe).collect(),
+            c if c == CLASSES[7] => (0..MONKEY_BARS.len()).map(Self::MonkeyBar).collect(),
             _ => Vec::new(),
         }
     }
@@ -215,6 +262,18 @@ pub enum ShortcutPulse {
         second: bool,
         animation: AnimationHandle,
     },
+    /// PipeShortcut's `object : Pulse(1, player)` (`PipeShortcut$run$1`).
+    Pipe { object: Scenery },
+    /// MonkeyBarShortcut$1: `Pulse(2, player)` with its `count` and
+    /// `failed`, and the delays it sets.
+    MonkeyBar {
+        id: i32,
+        experience: f64,
+        dir: Direction,
+        delay: i32,
+        count: i32,
+        failed: bool,
+    },
 }
 impl ShortcutPulse {
     pub fn class(&self) -> String {
@@ -223,12 +282,16 @@ impl ShortcutPulse {
             Self::ForceAnimate { second, .. } => {
                 format!("{}${}", CLASSES[5], if *second { 2 } else { 1 })
             }
+            Self::Pipe { .. } => format!("{}$run$1", CLASSES[6]),
+            Self::MonkeyBar { .. } => format!("{}$1", CLASSES[7]),
         }
     }
     pub fn delay(&self) -> i32 {
         match self {
             Self::FenceJump { .. } => 2,
             Self::ForceAnimate { delay, .. } => *delay,
+            Self::Pipe { .. } => 1,
+            Self::MonkeyBar { delay, .. } => *delay,
         }
     }
 }
@@ -250,6 +313,11 @@ pub trait ShortcutHost: Host {
     fn register_shortcut(&mut self, shortcut: Shortcut, id: i32, option: &str) -> Result<()>;
     /// The shortcuts' statics.
     fn shortcut_statics(&self) -> Statics;
+    /// `player.animate(animation, delay)`: Entity's `Pulse(delay, this)`
+    /// that animates.
+    fn animate_after(&mut self, animation: &AnimationHandle, delay: i32) -> Result<()>;
+    /// `RandomFunction.random(a, b)`.
+    fn random_range(&mut self, a: i32, b: i32) -> Result<i32>;
 }
 
 /// The class's `newInstance(null)`: `configure` of each shortcut it makes.
@@ -283,13 +351,69 @@ fn check_requirements<H: ShortcutHost + ?Sized>(h: &mut H, s: Shortcut) -> Resul
 }
 
 /// `AgilityShortcut.handle(player, node, option)`: always true.
-pub fn handle<H: ShortcutHost + ?Sized>(h: &mut H, s: Shortcut, object: Scenery) -> Result<bool> {
+/// `rotation` is the scenery's (`getDirection()` is `Direction.get(rotation)`).
+pub fn handle<H: ShortcutHost + ?Sized>(
+    h: &mut H,
+    s: Shortcut,
+    object: Scenery,
+    rotation: i32,
+) -> Result<bool> {
     if !check_requirements(h, s)? {
         return Ok(true);
     }
-    // checkFail: no ported shortcut can fail.
-    run(h, s, object)?;
+    // checkFail: no ported shortcut sets canFail.
+    run(h, s, object, rotation)?;
     Ok(true)
+}
+
+/// `Direction.get(value)`: the constant whose `value` is this.
+fn direction_of(value: i32) -> Result<Direction> {
+    Direction::ALL
+        .into_iter()
+        .find(|d| d.to_integer() == value)
+        .ok_or_else(|| ag::Error::Binding(format!("Invalid direction value - {value}")))
+}
+
+/// `Direction.getStepX()` and `getStepY()`.
+fn step(d: Direction) -> (i32, i32) {
+    match d {
+        Direction::NorthWest => (-1, 1),
+        Direction::North => (0, 1),
+        Direction::NorthEast => (1, 1),
+        Direction::West => (-1, 0),
+        Direction::East => (1, 0),
+        Direction::SouthWest => (-1, -1),
+        Direction::South => (0, -1),
+        Direction::SouthEast => (1, -1),
+    }
+}
+
+/// `Location.transform(direction)`: one step.
+fn toward(l: Location, d: Direction) -> Location {
+    let (x, y) = step(d);
+    transform(l, x, y, 0)
+}
+
+/// `AgilityShortcut.pipeDestination(player, object, steps)`, its
+/// `diffX = 1` for a large `diffY` kept.
+fn pipe_destination<H: Host + ?Sized>(h: &mut H, object: Scenery, steps: i32) -> Result<Location> {
+    h.face_location(object.location)?;
+    let mut diff_x = object.location[0]
+        .wrapping_sub(player_location(h)?[0])
+        .clamp(-1, 1);
+    let mut diff_y = object.location[1].wrapping_sub(player_location(h)?[1]);
+    if diff_y < -1 {
+        diff_y = -1;
+    }
+    if diff_y > 1 {
+        diff_x = 1;
+    }
+    Ok(transform(
+        player_location(h)?,
+        diff_x.wrapping_mul(steps),
+        diff_y.wrapping_mul(steps),
+        0,
+    ))
 }
 
 fn player_location<H: Host + ?Sized>(h: &mut H) -> Result<Location> {
@@ -316,7 +440,12 @@ fn force_run<H: Host + ?Sized>(
 }
 
 /// The shortcut's `run(player, object, option, failed)`.
-fn run<H: ShortcutHost + ?Sized>(h: &mut H, s: Shortcut, object: Scenery) -> Result<()> {
+fn run<H: ShortcutHost + ?Sized>(
+    h: &mut H,
+    s: Shortcut,
+    object: Scenery,
+    rotation: i32,
+) -> Result<()> {
     let statics = h.shortcut_statics();
     match s {
         Shortcut::CrumblingWall => {
@@ -447,6 +576,43 @@ fn run<H: ShortcutHost + ?Sized>(h: &mut H, s: Shortcut, object: Scenery) -> Res
                 RunForm::AnimationSpeed(Some(statics.floor_running.clone()), 13),
             )?;
         }
+        Shortcut::Pipe(_) => h.submit_shortcut_pulse(ShortcutPulse::Pipe { object })?,
+        Shortcut::MonkeyBar(_) => {
+            h.lock_for(5)?;
+            let mut direct = direction_of((direction_of(rotation)?.to_integer() + 2) % 4)?;
+            if object.id == 29375 {
+                if direct == Direction::South && player_location(h)?[1] < 9969 {
+                    direct = Direction::North;
+                } else if direct == Direction::North && player_location(h)?[1] >= 9969 {
+                    direct = Direction::South;
+                }
+            } else if object.id == 2321 {
+                direct = if player_location(h)?[1] >= 9494 {
+                    Direction::South
+                } else {
+                    Direction::North
+                };
+            }
+            h.set_render(Some(745))?;
+            let start = player_location(h)?;
+            let dir = direct;
+            let (x, y) = step(dir);
+            force_run(
+                h,
+                toward(start, dir),
+                transform(start, x << 1, y << 1, 0),
+                RunForm::Animations(Some(ag::animation(742)), Some(ag::animation(744))),
+            )?;
+            h.logout_put("monkey-bar", ag::Logout::Agility(start))?;
+            h.submit_shortcut_pulse(ShortcutPulse::MonkeyBar {
+                id: object.id,
+                experience: s.experience(),
+                dir,
+                delay: 2,
+                count: 0,
+                failed: false,
+            })?;
+        }
     }
     Ok(())
 }
@@ -477,6 +643,29 @@ pub fn destination_with(
         } else {
             [2877, 9813, 0]
         }),
+        // AgilityShortcut has none.
+        Shortcut::Pipe(_) => None,
+        Shortcut::MonkeyBar(_) => {
+            let at = object.location;
+            if at == [2598, 9489, 0] {
+                Some([2597, 9488, 0])
+            } else if at == [2598, 9494, 0] {
+                Some([2597, 9495, 0])
+            } else if at == [2599, 9489, 0] {
+                Some([2600, 9488, 0])
+            } else {
+                // `n.getLocation()`: the player's, once per row compared.
+                let mut found = None;
+                for locations in MBAR_LOCATIONS {
+                    if player_location()? == locations[0] {
+                        found = Some(locations[1]);
+                        break;
+                    }
+                }
+                // The last test repeats two of the first three: never true here.
+                found
+            }
+        }
     })
 }
 
@@ -489,9 +678,113 @@ pub fn destination<H: Host + ?Sized>(
     destination_with(|| h.player_location(), s, object)
 }
 
-/// A shortcut pulse's `pulse()`: true (each runs once).
-pub fn pulse<H: ShortcutHost + ?Sized>(h: &mut H, p: &ShortcutPulse) -> Result<bool> {
+/// PipeShortcut's pulse: false (and again next tick) for an id it does not
+/// list.
+fn pipe_pulse<H: ShortcutHost + ?Sized>(h: &mut H, object: Scenery) -> Result<bool> {
+    let (lock, steps, speed, animations): (i32, i32, i32, &[(i32, i32)]) = match object.id {
+        2290 | 9293 => (7, 6, 10, &[(844, 4), (10579, 5)]),
+        5099 | 5100 => (5, 7, 10, &[(844, 5), (10579, 6)]),
+        20210 => {
+            if player_location(h)?[0] != 2552 {
+                h.message("I can't get into this pipe at that angle.")?;
+                return Ok(true);
+            }
+            (3, 3, 15, &[])
+        }
+        29370 => {
+            if player_location(h)?[1] != 9906 {
+                h.message("I can't get into this pipe at that angle.")?;
+                return Ok(true);
+            }
+            (7, 6, 10, &[(844, 4), (10579, 5)])
+        }
+        _ => return Ok(false),
+    };
+    h.lock_for(lock)?;
+    let at = player_location(h)?;
+    let dest = pipe_destination(h, object, steps)?;
+    ag::force_walk(
+        h,
+        -1,
+        Some(at),
+        Some(dest),
+        Some(ag::animation(10580)),
+        speed,
+        0.0,
+        None,
+        None,
+    )?;
+    for &(id, delay) in animations {
+        h.animate_after(&ag::animation(id), delay)?;
+    }
+    Ok(true)
+}
+
+/// A shortcut pulse's `pulse()`: whether it is done.
+pub fn pulse<H: ShortcutHost + ?Sized>(h: &mut H, p: &mut ShortcutPulse) -> Result<bool> {
     match p {
+        ShortcutPulse::Pipe { object } => return pipe_pulse(h, *object),
+        ShortcutPulse::MonkeyBar {
+            id,
+            experience,
+            dir,
+            delay,
+            count,
+            failed,
+        } => {
+            *count += 1;
+            let (x, y) = step(*dir);
+            if *count == 1 {
+                if *id == 2321 && {
+                    *failed = ag::has_failed(h, 57, 0.01)?;
+                    *failed
+                } {
+                    *delay = 1;
+                    h.player_animate(743)?;
+                    return Ok(false);
+                }
+                *delay = 4;
+                let start = toward(player_location(h)?, *dir);
+                let end = transform(player_location(h)?, x * 4, y * 4, 0);
+                ag::walk(
+                    h,
+                    Walk {
+                        course_index: -1,
+                        start,
+                        end,
+                        animation: Some(662),
+                        experience: 0.0,
+                        message: None,
+                        infinite_run: false,
+                    },
+                )?;
+            } else if *count == 2 {
+                if *failed {
+                    h.set_render(None)?;
+                    h.appearance_sync()?;
+                    let hit = h.random_range(1, 3)?;
+                    ag::fail(h, [2599, 9564, 0], Some((768, Priority::Mid)), hit, None)?;
+                    h.logout_remove("monkey-bar")?;
+                    return Ok(true);
+                }
+                let at = player_location(h)?;
+                let end = toward(player_location(h)?, *dir);
+                ag::force_walk(
+                    h,
+                    -1,
+                    Some(at),
+                    Some(end),
+                    Some(ag::animation(743)),
+                    10,
+                    *experience,
+                    None,
+                    None,
+                )?;
+                h.logout_remove("monkey-bar")?;
+                return Ok(true);
+            }
+            return Ok(false);
+        }
         ShortcutPulse::FenceJump { jump } => {
             // player.animate(JUMP_ANIM).
             let player = h.player();

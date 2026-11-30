@@ -1,4 +1,4 @@
-"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses, AgilityShortcut and six shortcuts) over a recording world.
+"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses, AgilityShortcut and eight shortcuts) over a recording world.
 
 Java/Kotlin are the test oracle only. --check never rewrites the fixture.
 """
@@ -38,6 +38,8 @@ UNMODIFIED = [
     AGILITY + "shortcuts/AlKharidPitShortcut.java",
     AGILITY + "shortcuts/ZanarisSqueezeShortcut.java",
     AGILITY + "shortcuts/StrangeFloorShortcut.java",
+    AGILITY + "shortcuts/PipeShortcut.kt",
+    AGILITY + "shortcuts/MonkeyBarShortcut.java",
     "core/game/node/entity/impl/ForceMovement.java",
     "core/game/system/task/Pulse.java",
     "core/game/world/map/Direction.java",
@@ -80,12 +82,14 @@ OBSERVED = [
     "core/game/node/entity/player/link/diary/AchievementDiaryManager.java",
     "core/game/node/entity/player/link/diary/AchievementDiary.java",
     "core/game/node/entity/player/link/diary/DiaryType.java",
+    "core/tools/RandomFunction.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged AgilityHandler, AgilityCourse, GnomeStrongholdCourse, BarbarianOutpostCourse (its "
     "BarbarianGuardDialogue compiled, registered and never run), AgilityShortcut, CrumblingWallShortcut, "
-    "LogBalanceShortcut, FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut, StrangeFloorShortcut, ForceMovement, Pulse, Direction, Point, "
+    "LogBalanceShortcut, FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut, StrangeFloorShortcut, "
+    "PipeShortcut, MonkeyBarShortcut, ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled with Kotlin 1.8.20/JDK 11. "
     "ClimbActionHandler.CLIMB_UP, "
     "Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
@@ -98,7 +102,8 @@ SCOPE = (
     "(create, init, walkRadius, sendChat), the barcrawl (isFinished, isStarted, read), the dialogue interpreter's open, "
     "the impact handler's manualHit, graphics, the packet dispatch's sendSceneryAnimation (sendMessages is pinned "
     "text), the achievement diaries (finishTask, getDiary's isComplete and updateTask; DiaryType's constant order), "
-    "the dialogue interpreter's sendDialogue, ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
+    "the dialogue interpreter's sendDialogue, Entity.animate(animation, delay) (its Pulse recorded, not run), "
+    "RandomFunction.random(a, b) (the case's \"rf\"), the scenery's rotation, ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
     "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
@@ -155,6 +160,7 @@ def splices():
         "/* LOCATION_EQUALS */": c.method(location, "override fun equals(other: Any?): Boolean"),
         "/* LOCATION_HASHCODE */": line(location, "override fun hashCode(): Int = hash.hash"),
         "/* LOCATION_TRANSFORM */": line(location, "fun transform(diffX: Int, diffY: Int, z: Int): Location"),
+        "/* LOCATION_TRANSFORM_DIRECTION */": line(location, "@JvmOverloads fun transform(dir: Direction, steps: Int = 1): Location"),
         "/* LOCATION_HASH */": c.method(location[hash_start:], "@JvmInline\n    value class LocationHash(val hash: Int) {"),
         "/* PRIORITY */": c.method(animator, "public static enum Priority"),
         "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
