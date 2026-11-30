@@ -50,17 +50,7 @@ PORTED_ELSEWHERE = {
 }
 # Ports in flight (open PRs) when the census was last generated: left out of the waves. An entry that has landed
 # is ported (its PORT) and this note no longer shows; remove it then.
-IN_FLIGHT = {
-    'content.global.dialogue.ManDialoguePlugin': 'Lumbridge wave A',
-    'content.region.misthalin.lumbridge.dialogue.LumbridgeShopKeeperDialogue': 'Lumbridge wave A',
-    'content.region.misthalin.lumbridge.dialogue.SethGroatsDialogue': 'Lumbridge wave A',
-    'content.region.misthalin.lumbridge.dialogue.LumbridgeSwampArcher': 'Lumbridge wave B',
-    'content.region.misthalin.lumbridge.dialogue.LumbridgeSwampMonk': 'Lumbridge wave B',
-    'content.region.misthalin.lumbridge.dialogue.LumbridgeSwampWizard': 'Lumbridge wave B',
-    'content.region.misthalin.lumbridge.dialogue.BarfyBill': 'Lumbridge wave C',
-    'content.region.misthalin.lumbridge.quest.cooksassistant.MillieMillerDialogue': 'Lumbridge wave C',
-    'content.region.misthalin.lumbridge.quest.cooksassistant.GillieGroatsDialogue': 'Lumbridge wave C',
-}
+IN_FLIGHT = {}
 
 # ---------------------------------------------------------------------------------------------------------------
 # Outside calls. content_scaffold.outside_calls lists each call or property chain that may leave the dialogue
@@ -804,9 +794,9 @@ class Census:
             listener = any(o.startswith('talk-to listener') for o in c['openers'])
             from_class = any(o.startswith('from ') for o in c['openers'])
             if c['form'] == 'DialoguePlugin' and c['initializable'] and c['ids']:
-                c['kit'] = 'open-with-args' if c['uses_args'] else 'kit'
+                c['kit'] = 'kit (args)' if c['uses_args'] else 'kit'
             elif c['form'] == 'DialoguePlugin' and c['initializable']:
-                c['kit'] = 'open-with-args' if c['uses_args'] else 'kit (key)'
+                c['kit'] = 'kit (args)' if c['uses_args'] else 'kit (key)'
             elif from_class and not listener:
                 c['kit'] = 'kit (from a plugin)'
             elif listener:
@@ -928,8 +918,8 @@ BATCHES = [
                                          'plugin-registration'}),
 ]
 CASE_BY_CASE = 'Case by case'
-READY_KIT = ('kit', 'kit (key)', 'kit (from a plugin)')
-REACHES = ('kit', 'kit (key)', 'kit (from a plugin)', 'open-with-args', 'listener-layer', 'other-opener')
+READY_KIT = ('kit', 'kit (key)', 'kit (args)', 'kit (from a plugin)')
+REACHES = ('kit', 'kit (key)', 'kit (args)', 'kit (from a plugin)', 'listener-layer', 'other-opener')
 
 
 def batch_of(group):
@@ -1144,8 +1134,8 @@ REACH_MEANING = {
                  'the opener is the other content\'s port)',
     'kit (from a plugin)': 'a DialogueFile/Labeller/Builder file (or a nested class) created by a dialogue class the '
                            'kit reaches: ported with that class',
-    'open-with-args': 'a scanned DialoguePlugin that reads arguments beyond the NPC, or that other code opens with '
-                      'arguments: needs open-with-args (kit v2)',
+    'kit (args)': 'a scanned DialoguePlugin that reads arguments beyond the NPC, or that other code opens with '
+                  'arguments: the kit\'s `openArgs` (kit v2)',
     'listener-layer': 'opened from a Talk-to InteractionListener or option handler: needs the listener layer',
     'other-opener': 'created only by other code (an item, scenery, a quest class, a zone, a command) or not '
                     'registered at all: ported with whatever opens it',
@@ -1202,13 +1192,13 @@ def render_md(data):
     w('- Biggest gaps (classes they alone block / all they block): '
       + ', '.join(f'{g["group"]} {g["alone"]}/{g["total"]}' for g in gaps[:6]) + '.')
     w('')
-    w('| Status (not ported) | Classes | Reachable by the kit today | Need open-with-args | Need the listener layer '
+    w('| Status (not ported) | Classes | Reachable by the kit today | Of them with arguments | Need the listener layer '
       '| Opened by other code |')
     w('| --- | --- | --- | --- | --- | --- |')
     for s in ('plain', 'quest', 'other'):
         rs = [r for r in open_rows if r['status'].split(':')[0] == s]
         w(f'| {s} | {len(rs)} | {sum(r["kit"] in READY_KIT for r in rs)} | '
-          f'{sum(r["kit"] == "open-with-args" for r in rs)} | {sum(r["kit"] == "listener-layer" for r in rs)} | '
+          f'{sum(r["kit"] == "kit (args)" for r in rs)} | {sum(r["kit"] == "listener-layer" for r in rs)} | '
           f'{sum(r["kit"] == "other-opener" for r in rs)} |')
     w('')
 
@@ -1266,15 +1256,15 @@ def render_md(data):
         rs = [r for r in open_rows if r['form'] == f]
         w(f'| {f} | {len(rs)} | ' + ' | '.join(str(sum(r['kit'] == k for r in rs)) for k in REACHES) + ' |')
     w('')
-    w(f'The kit ports DialoguePlugins today (and the DialogueFile, DialogueLabeller and DialogueBuilderFile classes '
-      f'they create); {data["talk_listeners"]} Talk-to registrations (`on(ids, IntType.NPC, ..."talk-to"...)` and '
+    w(f'The kit ports DialoguePlugins today, opened with the NPC or with arguments (`openArgs`), and the DialogueFile, '
+      f'DialogueLabeller and DialogueBuilderFile classes they create; {data["talk_listeners"]} Talk-to registrations (`on(ids, IntType.NPC, ..."talk-to"...)` and '
       'talk-to option handlers) wait for the listener layer, which would also reach the files they open.')
     w('')
     w('Plain classes that wait only on the kit:')
     w('')
     w('| Reach | Classes |')
     w('| --- | --- |')
-    for k in ('open-with-args', 'listener-layer', 'other-opener'):
+    for k in ('listener-layer', 'other-opener'):
         rs = [r for r in open_rows if r['status'] == 'plain' and r['kit'] == k]
         names = ', '.join(r['cls'].rsplit('.', 1)[1] for r in rs[:80])
         w(f'| {k} ({len(rs)}) | {names}{" ..." if len(rs) > 80 else ""} |')
@@ -1393,7 +1383,7 @@ def render_md(data):
       'listener that opens a class and of a superclass (FarmerDialogue, ...). `plain` means no gap was found: read '
       'the source before porting, as the kit asks. The Lumbridge rows agree with the hand-made census except where '
       'it read past the text: ManDialoguePlugin\'s cider branch runs only with an Item argument that no caller '
-      'passes, so the hand-made census calls it plain; here it is `other:attributes` with reach open-with-args.')
+      'passes, so the hand-made census calls it plain; here it is `other:attributes` with reach `kit (args)`.')
     w('')
     return '\n'.join(out) + '\n'
 

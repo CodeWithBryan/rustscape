@@ -7,8 +7,10 @@
   "upstream.server": "9921b98d49308edd0489dd50ee98011d53914a57"
  },
  "ported": {
+  "content.global.dialogue.ManDialoguePlugin": "kit: content::global::man_dialogue_plugin",
   "content.global.handlers.npc.BankerDialogueLabellerFile": "dialogue_dsl::banker (live)",
   "content.region.kandarin.quest.barbariantraining.OttoGodblessedDialogueFile": "dialogue_dsl::otto (live)",
+  "content.region.misthalin.lumbridge.dialogue.BarfyBill": "kit: content::lumbridge::barfy_bill",
   "content.region.misthalin.lumbridge.dialogue.CandleSellerDialogue": "kit: content::lumbridge::candle_seller_dialogue",
   "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue": "kit: content::lumbridge::cooking_tutor_dialogue",
   "content.region.misthalin.lumbridge.dialogue.CraftingTutorDialogue": "kit: content::lumbridge::crafting_tutor_dialogue",
@@ -17,34 +19,41 @@
   "content.region.misthalin.lumbridge.dialogue.GeeDialogue": "kit: content::lumbridge::gee_dialogue",
   "content.region.misthalin.lumbridge.dialogue.HarlanDialogue": "kit: content::lumbridge::harlan_dialogue",
   "content.region.misthalin.lumbridge.dialogue.LumbridgeGuideDialogue": "kit: content::lumbridge::lumbridge_guide_dialogue",
+  "content.region.misthalin.lumbridge.dialogue.LumbridgeShopKeeperDialogue": "kit: content::lumbridge::lumbridge_shop_keeper_dialogue",
+  "content.region.misthalin.lumbridge.dialogue.LumbridgeSwampArcher": "kit: content::lumbridge::lumbridge_swamp_archer",
+  "content.region.misthalin.lumbridge.dialogue.LumbridgeSwampMonk": "kit: content::lumbridge::lumbridge_swamp_monk",
+  "content.region.misthalin.lumbridge.dialogue.LumbridgeSwampWizard": "kit: content::lumbridge::lumbridge_swamp_wizard",
   "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue": "kit: content::lumbridge::magic_tutor_dialogue",
   "content.region.misthalin.lumbridge.dialogue.MiningtutorDialogue": "kit: content::lumbridge::miningtutor_dialogue",
   "content.region.misthalin.lumbridge.dialogue.PrayerTutorDialogue": "kit: content::lumbridge::prayer_tutor_dialogue",
   "content.region.misthalin.lumbridge.dialogue.RangedTutorDialogue": "kit: content::lumbridge::ranged_tutor_dialogue",
+  "content.region.misthalin.lumbridge.dialogue.SethGroatsDialogue": "kit: content::lumbridge::seth_groats_dialogue",
   "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue": "kit: content::lumbridge::woodsman_tutor_dialogue",
+  "content.region.misthalin.lumbridge.quest.cooksassistant.GillieGroatsDialogue": "kit: content::lumbridge::gillie_groats_dialogue",
+  "content.region.misthalin.lumbridge.quest.cooksassistant.MillieMillerDialogue": "kit: content::lumbridge::millie_miller_dialogue",
   "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue": "kit: content::varrock::smithing_apparentice_dialogue"
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1233,
+  "not_ported": 1224,
   "status": {
-   "other": 373,
-   "plain": 350,
+   "other": 372,
+   "plain": 342,
    "quest": 510
   },
   "reach": {
-   "kit": 743,
+   "kit": 736,
+   "kit (args)": 69,
    "kit (from a plugin)": 156,
    "kit (key)": 52,
    "listener-layer": 70,
-   "open-with-args": 71,
    "other-opener": 141
   },
   "npcs": 3566,
   "spawned": 3225,
-  "waves": 63,
-  "ready_files": 273,
-  "ready_classes": 282
+  "waves": 64,
+  "ready_files": 275,
+  "ready_classes": 284
  },
  "gaps": [
   {
@@ -79,18 +88,9 @@
    "batch": "Case by case",
    "alone": 15,
    "with_quests": 6,
-   "partly": 91,
-   "total": 106,
+   "partly": 90,
+   "total": 105,
    "note": "members no rule recognizes yet (listed per class; add a rule)"
-  },
-  {
-   "group": "attributes",
-   "batch": "Everyday verbs",
-   "alone": 8,
-   "with_quests": 31,
-   "partly": 252,
-   "total": 260,
-   "note": "player attribute reads and writes beyond dialogue::Host::set_attribute"
   },
   {
    "group": "skillcapes",
@@ -100,6 +100,15 @@
    "partly": 10,
    "total": 18,
    "note": "Skillcape.purchase/isMaster and trimming (Harlan's purchase is a named refusal today)"
+  },
+  {
+   "group": "attributes",
+   "batch": "Everyday verbs",
+   "alone": 7,
+   "with_quests": 31,
+   "partly": 252,
+   "total": 259,
+   "note": "player attribute reads and writes beyond dialogue::Host::set_attribute"
   },
   {
    "group": "teleports-and-travel",
@@ -794,10 +803,10 @@
     "varps"
    ],
    "description": "ContentAPI and player members every kind of content calls (the common-verbs work): containers, attributes, messages, chat, animations, graphics, varps, interfaces, skills, random draws, locks, location reads, the ContentAPI dialogue helpers, the clock, definitions, settings",
-   "alone": 107,
-   "unlocked_in_order": 107,
-   "cumulative": 107,
-   "touches": 647
+   "alone": 106,
+   "unlocked_in_order": 106,
+   "cumulative": 106,
+   "touches": 646
   },
   {
    "batch": "Quests",
@@ -806,7 +815,7 @@
    ],
    "description": "quest stage reads and writes, start/finish, requirements (world/quests, #96, plus each quest class)",
    "alone": 94,
-   "unlocked_in_order": 304,
+   "unlocked_in_order": 305,
    "cumulative": 411,
    "touches": 510
   },
@@ -831,9 +840,9 @@
    "groups": [],
    "description": "content-specific members (content:<Class>) and unclassified ones: each class decides",
    "alone": 25,
-   "unlocked_in_order": 81,
-   "cumulative": 603,
-   "touches": 140
+   "unlocked_in_order": 80,
+   "cumulative": 602,
+   "touches": 139
   },
   {
    "batch": "Shops, banks and capes",
@@ -846,7 +855,7 @@
    "description": "shops opened other than through npc.openShop, bank/GE accounts, skillcapes, ironman modes",
    "alone": 51,
    "unlocked_in_order": 79,
-   "cumulative": 682,
+   "cumulative": 681,
    "touches": 89
   },
   {
@@ -857,7 +866,7 @@
    "description": "teleports, ships, carpets, gliders and other travel a dialogue starts",
    "alone": 7,
    "unlocked_in_order": 66,
-   "cumulative": 748,
+   "cumulative": 747,
    "touches": 76
   },
   {
@@ -872,7 +881,7 @@
    "description": "cutscenes, activities and minigames, random events, Tutorial Island, social, dialogues that register plugins",
    "alone": 2,
    "unlocked_in_order": 56,
-   "cumulative": 804,
+   "cumulative": 803,
    "touches": 61
   },
   {
@@ -884,7 +893,7 @@
    "description": "achievement diary tasks and rewards, emote unlocks",
    "alone": 6,
    "unlocked_in_order": 49,
-   "cumulative": 853,
+   "cumulative": 852,
    "touches": 52
   },
   {
@@ -900,7 +909,7 @@
    "description": "farming, slayer, familiars, construction, jobs, spellbooks",
    "alone": 4,
    "unlocked_in_order": 30,
-   "cumulative": 883,
+   "cumulative": 882,
    "touches": 30
   }
  ],
@@ -1018,11 +1027,11 @@
     "asgarnia/dialogue"
    ],
    "module_areas": [
-    "dialogue"
+    "asgarnia"
    ],
    "spread": [
     {
-     "file": "crates/server/src/world/content/dialogue/mod.rs",
+     "file": "crates/server/src/world/content/asgarnia/mod.rs",
      "new_area": true
     }
    ],
@@ -1066,7 +1075,24 @@
       3240
      ],
      "services": []
-    },
+    }
+   ]
+  },
+  {
+   "wave": 4,
+   "areas": [
+    "asgarnia/dialogue"
+   ],
+   "module_areas": [
+    "asgarnia"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/asgarnia/mod.rs",
+     "new_area": true
+    }
+   ],
+   "files": [
     {
      "file": "content/region/asgarnia/dialogue/LakkiDwarfDialogue.java",
      "classes": [
@@ -1086,28 +1112,7 @@
       3239
      ],
      "services": []
-    }
-   ]
-  },
-  {
-   "wave": 4,
-   "areas": [
-    "asgarnia/dialogue",
-    "desert/dialogue",
-    "karamja/dialogue",
-    "misthalin/dialogue",
-    "morytania/dialogue"
-   ],
-   "module_areas": [
-    "dialogue"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/dialogue/mod.rs",
-     "new_area": true
-    }
-   ],
-   "files": [
+    },
     {
      "file": "content/region/asgarnia/dialogue/YoungMasterCrafterDialogue.kt",
      "classes": [
@@ -1117,63 +1122,6 @@
       2733
      ],
      "services": []
-    },
-    {
-     "file": "content/region/desert/dialogue/CamelDialoguePlugin.java",
-     "classes": [
-      "CamelDialoguePlugin"
-     ],
-     "ids": [
-      2813
-     ],
-     "services": [
-      "tutors::dispatch_message (the dialogue host)"
-     ]
-    },
-    {
-     "file": "content/region/karamja/dialogue/KaramjaManDialogue.kt",
-     "classes": [
-      "KaramjaManDialogue"
-     ],
-     "ids": [
-      3915
-     ],
-     "services": []
-    },
-    {
-     "file": "content/region/karamja/dialogue/MonkeyDialogue.kt",
-     "classes": [
-      "MonkeyDialogue"
-     ],
-     "ids": [
-      2301
-     ],
-     "services": []
-    },
-    {
-     "file": "content/region/misthalin/dialogue/HoodedMonkDialogue.java",
-     "classes": [
-      "HoodedMonkDialogue"
-     ],
-     "ids": [
-      3074
-     ],
-     "services": []
-    },
-    {
-     "file": "content/region/morytania/dialogue/AfflictedDialogue.kt",
-     "classes": [
-      "AfflictedDialogue"
-     ],
-     "ids": [
-      1257,
-      1258,
-      1261,
-      1262
-     ],
-     "services": [
-      "content::random_between / content::random_below (RANDOM.nextInt)"
-     ]
     }
    ]
   },
@@ -1451,15 +1399,15 @@
      ]
     },
     {
-     "file": "content/region/asgarnia/falador/dialogue/SarahFarmingPlugin.java",
+     "file": "content/region/asgarnia/falador/dialogue/MiningGuildDwarf.java",
      "classes": [
-      "SarahFarmingPlugin"
+      "MiningGuildDwarf"
      ],
      "ids": [
-      2304
+      382
      ],
      "services": [
-      "content::Services::open_shop"
+      "tutors::Host::static_level"
      ]
     }
    ]
@@ -1479,6 +1427,18 @@
     }
    ],
    "files": [
+    {
+     "file": "content/region/asgarnia/falador/dialogue/SarahFarmingPlugin.java",
+     "classes": [
+      "SarahFarmingPlugin"
+     ],
+     "ids": [
+      2304
+     ],
+     "services": [
+      "content::Services::open_shop"
+     ]
+    },
     {
      "file": "content/region/asgarnia/falador/dialogue/SirVyvinDialogue.java",
      "classes": [
@@ -1865,6 +1825,73 @@
   {
    "wave": 14,
    "areas": [
+    "desert/dialogue",
+    "desert/quest",
+    "desert/sophanem"
+   ],
+   "module_areas": [
+    "desert",
+    "sophanem"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/desert/mod.rs",
+     "new_area": true
+    },
+    {
+     "file": "crates/server/src/world/content/sophanem/mod.rs",
+     "new_area": true
+    }
+   ],
+   "files": [
+    {
+     "file": "content/region/desert/dialogue/CamelDialoguePlugin.java",
+     "classes": [
+      "CamelDialoguePlugin"
+     ],
+     "ids": [
+      2813
+     ],
+     "services": [
+      "tutors::dispatch_message (the dialogue host)"
+     ]
+    },
+    {
+     "file": "content/region/desert/quest/deserttreasure/IceTrollDialogue.kt",
+     "classes": [
+      "IceTrollDialogue",
+      "IceTrollDialogueFile"
+     ],
+     "ids": [
+      1935
+     ],
+     "services": []
+    },
+    {
+     "file": "content/region/desert/sophanem/dialogue/EmbalmerDialogue.kt",
+     "classes": [
+      "EmbalmerDialogue"
+     ],
+     "ids": [
+      1980
+     ],
+     "services": []
+    },
+    {
+     "file": "content/region/desert/sophanem/dialogue/KlenterNPC.java",
+     "classes": [
+      "KlenterNPC"
+     ],
+     "ids": [
+      2014
+     ],
+     "services": []
+    }
+   ]
+  },
+  {
+   "wave": 15,
+   "areas": [
     "desert/nardah"
    ],
    "module_areas": [
@@ -1920,7 +1947,7 @@
    ]
   },
   {
-   "wave": 15,
+   "wave": 16,
    "areas": [
     "desert/pollniv"
    ],
@@ -1983,7 +2010,7 @@
    ]
   },
   {
-   "wave": 16,
+   "wave": 17,
    "areas": [
     "desert/pollniv"
    ],
@@ -2030,127 +2057,7 @@
    ]
   },
   {
-   "wave": 17,
-   "areas": [
-    "desert/quest",
-    "kandarin/quest"
-   ],
-   "module_areas": [
-    "quest"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/quest/mod.rs",
-     "new_area": true
-    }
-   ],
-   "files": [
-    {
-     "file": "content/region/desert/quest/deserttreasure/IceTrollDialogue.kt",
-     "classes": [
-      "IceTrollDialogue",
-      "IceTrollDialogueFile"
-     ],
-     "ids": [
-      1935
-     ],
-     "services": []
-    },
-    {
-     "file": "content/region/kandarin/quest/fishingcontest/BigDaveDialogue.java",
-     "classes": [
-      "BigDaveDialogue"
-     ],
-     "ids": [
-      228
-     ],
-     "services": []
-    },
-    {
-     "file": "content/region/kandarin/quest/fishingcontest/ForesterDialogue.java",
-     "classes": [
-      "ForesterDialogue"
-     ],
-     "ids": [
-      231
-     ],
-     "services": []
-    },
-    {
-     "file": "content/region/kandarin/quest/fishingcontest/JoshuaDialogue.java",
-     "classes": [
-      "JoshuaDialogue"
-     ],
-     "ids": [
-      229
-     ],
-     "services": []
-    },
-    {
-     "file": "content/region/kandarin/quest/fishingcontest/MorrisDialogue.java",
-     "classes": [
-      "MorrisDialogue"
-     ],
-     "ids": [
-      227
-     ],
-     "services": [
-      "dialogue::Host::set_attribute",
-      "tutors::Host::contains_item",
-      "tutors::Host::inventory_remove"
-     ]
-    },
-    {
-     "file": "content/region/kandarin/quest/fishingcontest/SinisterStrangerDialogue.java",
-     "classes": [
-      "SinisterStrangerDialogue"
-     ],
-     "ids": [
-      3677
-     ],
-     "services": []
-    }
-   ]
-  },
-  {
    "wave": 18,
-   "areas": [
-    "desert/sophanem"
-   ],
-   "module_areas": [
-    "sophanem"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/sophanem/mod.rs",
-     "new_area": true
-    }
-   ],
-   "files": [
-    {
-     "file": "content/region/desert/sophanem/dialogue/EmbalmerDialogue.kt",
-     "classes": [
-      "EmbalmerDialogue"
-     ],
-     "ids": [
-      1980
-     ],
-     "services": []
-    },
-    {
-     "file": "content/region/desert/sophanem/dialogue/KlenterNPC.java",
-     "classes": [
-      "KlenterNPC"
-     ],
-     "ids": [
-      2014
-     ],
-     "services": []
-    }
-   ]
-  },
-  {
-   "wave": 19,
    "areas": [
     "fremennik/jatizso"
    ],
@@ -2221,7 +2128,7 @@
    ]
   },
   {
-   "wave": 20,
+   "wave": 19,
    "areas": [
     "fremennik/lunarisle"
    ],
@@ -2284,7 +2191,7 @@
    ]
   },
   {
-   "wave": 21,
+   "wave": 20,
    "areas": [
     "fremennik/neitiznot"
    ],
@@ -2353,7 +2260,7 @@
    ]
   },
   {
-   "wave": 22,
+   "wave": 21,
    "areas": [
     "fremennik/neitiznot"
    ],
@@ -2420,7 +2327,7 @@
    ]
   },
   {
-   "wave": 23,
+   "wave": 22,
    "areas": [
     "fremennik/rellekka"
    ],
@@ -2459,7 +2366,7 @@
    ]
   },
   {
-   "wave": 24,
+   "wave": 23,
    "areas": [
     "global/skill/construction",
     "global/skill/summoning"
@@ -2470,7 +2377,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/global/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -2497,7 +2404,7 @@
    ]
   },
   {
-   "wave": 25,
+   "wave": 24,
    "areas": [
     "kandarin/ardougne"
    ],
@@ -2576,7 +2483,7 @@
    ]
   },
   {
-   "wave": 26,
+   "wave": 25,
    "areas": [
     "kandarin/ardougne"
    ],
@@ -2654,7 +2561,7 @@
    ]
   },
   {
-   "wave": 27,
+   "wave": 26,
    "areas": [
     "kandarin/catherby",
     "kandarin/gnomestronghold",
@@ -2727,7 +2634,7 @@
    ]
   },
   {
-   "wave": 28,
+   "wave": 27,
    "areas": [
     "kandarin/feldip"
    ],
@@ -2800,6 +2707,77 @@
      ],
      "ids": [
       2040
+     ],
+     "services": []
+    }
+   ]
+  },
+  {
+   "wave": 28,
+   "areas": [
+    "kandarin/quest"
+   ],
+   "module_areas": [
+    "kandarin"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/kandarin/mod.rs",
+     "new_area": true
+    }
+   ],
+   "files": [
+    {
+     "file": "content/region/kandarin/quest/fishingcontest/BigDaveDialogue.java",
+     "classes": [
+      "BigDaveDialogue"
+     ],
+     "ids": [
+      228
+     ],
+     "services": []
+    },
+    {
+     "file": "content/region/kandarin/quest/fishingcontest/ForesterDialogue.java",
+     "classes": [
+      "ForesterDialogue"
+     ],
+     "ids": [
+      231
+     ],
+     "services": []
+    },
+    {
+     "file": "content/region/kandarin/quest/fishingcontest/JoshuaDialogue.java",
+     "classes": [
+      "JoshuaDialogue"
+     ],
+     "ids": [
+      229
+     ],
+     "services": []
+    },
+    {
+     "file": "content/region/kandarin/quest/fishingcontest/MorrisDialogue.java",
+     "classes": [
+      "MorrisDialogue"
+     ],
+     "ids": [
+      227
+     ],
+     "services": [
+      "dialogue::Host::set_attribute",
+      "tutors::Host::contains_item",
+      "tutors::Host::inventory_remove"
+     ]
+    },
+    {
+     "file": "content/region/kandarin/quest/fishingcontest/SinisterStrangerDialogue.java",
+     "classes": [
+      "SinisterStrangerDialogue"
+     ],
+     "ids": [
+      3677
      ],
      "services": []
     }
@@ -3086,18 +3064,44 @@
   {
    "wave": 33,
    "areas": [
+    "karamja/dialogue",
     "karamja/shilo"
    ],
    "module_areas": [
+    "karamja",
     "shilo"
    ],
    "spread": [
+    {
+     "file": "crates/server/src/world/content/karamja/mod.rs",
+     "new_area": true
+    },
     {
      "file": "crates/server/src/world/content/shilo/mod.rs",
      "new_area": true
     }
    ],
    "files": [
+    {
+     "file": "content/region/karamja/dialogue/KaramjaManDialogue.kt",
+     "classes": [
+      "KaramjaManDialogue"
+     ],
+     "ids": [
+      3915
+     ],
+     "services": []
+    },
+    {
+     "file": "content/region/karamja/dialogue/MonkeyDialogue.kt",
+     "classes": [
+      "MonkeyDialogue"
+     ],
+     "ids": [
+      2301
+     ],
+     "services": []
+    },
     {
      "file": "content/region/karamja/shilo/dialogue/FernaheiDialogue.kt",
      "classes": [
@@ -4152,6 +4156,49 @@
   {
    "wave": 49,
    "areas": [
+    "misthalin/dialogue",
+    "misthalin/wiztower"
+   ],
+   "module_areas": [
+    "misthalin",
+    "wiztower"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/misthalin/mod.rs",
+     "new_area": true
+    },
+    {
+     "file": "crates/server/src/world/content/wiztower/mod.rs",
+     "new_area": true
+    }
+   ],
+   "files": [
+    {
+     "file": "content/region/misthalin/dialogue/HoodedMonkDialogue.java",
+     "classes": [
+      "HoodedMonkDialogue"
+     ],
+     "ids": [
+      3074
+     ],
+     "services": []
+    },
+    {
+     "file": "content/region/misthalin/wiztower/dialogue/DrOnglewipDialogue.java",
+     "classes": [
+      "DrOnglewipDialogue"
+     ],
+     "ids": [
+      4585
+     ],
+     "services": []
+    }
+   ]
+  },
+  {
+   "wave": 50,
+   "areas": [
     "misthalin/dorgeshuun"
    ],
    "module_areas": [
@@ -4197,7 +4244,7 @@
    ]
   },
   {
-   "wave": 50,
+   "wave": 51,
    "areas": [
     "misthalin/edgeville"
    ],
@@ -4251,7 +4298,7 @@
    ]
   },
   {
-   "wave": 51,
+   "wave": 52,
    "areas": [
     "misthalin/lumbridge"
    ],
@@ -4302,7 +4349,7 @@
    ]
   },
   {
-   "wave": 52,
+   "wave": 53,
    "areas": [
     "misthalin/varrock"
    ],
@@ -4369,19 +4416,19 @@
      ]
     },
     {
-     "file": "content/region/misthalin/varrock/dialogue/HooknosedJackDialogue.java",
+     "file": "content/region/misthalin/varrock/dialogue/GuidorsWifeDialogue.java",
      "classes": [
-      "HooknosedJackDialogue"
+      "GuidorsWifeDialogue"
      ],
      "ids": [
-      2948
+      342
      ],
      "services": []
     }
    ]
   },
   {
-   "wave": 53,
+   "wave": 54,
    "areas": [
     "misthalin/varrock"
    ],
@@ -4395,6 +4442,16 @@
     }
    ],
    "files": [
+    {
+     "file": "content/region/misthalin/varrock/dialogue/HooknosedJackDialogue.java",
+     "classes": [
+      "HooknosedJackDialogue"
+     ],
+     "ids": [
+      2948
+     ],
+     "services": []
+    },
     {
      "file": "content/region/misthalin/varrock/dialogue/HorvikDialogue.java",
      "classes": [
@@ -4451,22 +4508,11 @@
      "services": [
       "content::Services::open_shop"
      ]
-    },
-    {
-     "file": "content/region/misthalin/varrock/dialogue/MuseumHistorianDialogue.java",
-     "classes": [
-      "MuseumHistorianDialogue"
-     ],
-     "ids": [
-      5966,
-      5967
-     ],
-     "services": []
     }
    ]
   },
   {
-   "wave": 54,
+   "wave": 55,
    "areas": [
     "misthalin/varrock"
    ],
@@ -4480,6 +4526,17 @@
     }
    ],
    "files": [
+    {
+     "file": "content/region/misthalin/varrock/dialogue/MuseumHistorianDialogue.java",
+     "classes": [
+      "MuseumHistorianDialogue"
+     ],
+     "ids": [
+      5966,
+      5967
+     ],
+     "services": []
+    },
     {
      "file": "content/region/misthalin/varrock/dialogue/PhillipaDialogue.java",
      "classes": [
@@ -4536,21 +4593,11 @@
      "services": [
       "content::random_between / content::random_below (RANDOM.nextInt)"
      ]
-    },
-    {
-     "file": "content/region/misthalin/varrock/dialogue/TarquinDialogue.java",
-     "classes": [
-      "TarquinDialogue"
-     ],
-     "ids": [
-      3328
-     ],
-     "services": []
     }
    ]
   },
   {
-   "wave": 55,
+   "wave": 56,
    "areas": [
     "misthalin/varrock"
    ],
@@ -4564,6 +4611,16 @@
     }
    ],
    "files": [
+    {
+     "file": "content/region/misthalin/varrock/dialogue/TarquinDialogue.java",
+     "classes": [
+      "TarquinDialogue"
+     ],
+     "ids": [
+      3328
+     ],
+     "services": []
+    },
     {
      "file": "content/region/misthalin/varrock/dialogue/TeaSellerDialogue.java",
      "classes": [
@@ -4626,7 +4683,24 @@
       "tutors::Host::inventory_remove",
       "tutors::dispatch_message (the dialogue host)"
      ]
-    },
+    }
+   ]
+  },
+  {
+   "wave": 57,
+   "areas": [
+    "misthalin/varrock"
+   ],
+   "module_areas": [
+    "varrock"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/varrock/mod.rs",
+     "new_area": false
+    }
+   ],
+   "files": [
     {
      "file": "content/region/misthalin/varrock/dialogue/VarrockCookDialogue.java",
      "classes": [
@@ -4641,24 +4715,7 @@
       "tutors::Host::inventory_remove",
       "tutors::dispatch_message (the dialogue host)"
      ]
-    }
-   ]
-  },
-  {
-   "wave": 56,
-   "areas": [
-    "misthalin/varrock"
-   ],
-   "module_areas": [
-    "varrock"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/varrock/mod.rs",
-     "new_area": false
-    }
-   ],
-   "files": [
+    },
     {
      "file": "content/region/misthalin/varrock/dialogue/VarrockEastBartenderDialogue.java",
      "classes": [
@@ -4720,21 +4777,11 @@
       5840
      ],
      "services": []
-    },
-    {
-     "file": "content/region/misthalin/varrock/dialogue/surok/MishkalunDornDialogue.java",
-     "classes": [
-      "MishkalunDornDialogue"
-     ],
-     "ids": [
-      5839
-     ],
-     "services": []
     }
    ]
   },
   {
-   "wave": 57,
+   "wave": 58,
    "areas": [
     "misthalin/varrock"
    ],
@@ -4749,39 +4796,22 @@
    ],
    "files": [
     {
+     "file": "content/region/misthalin/varrock/dialogue/surok/MishkalunDornDialogue.java",
+     "classes": [
+      "MishkalunDornDialogue"
+     ],
+     "ids": [
+      5839
+     ],
+     "services": []
+    },
+    {
      "file": "content/region/misthalin/varrock/dialogue/surok/SilasDahcsnuDialogue.java",
      "classes": [
       "SilasDahcsnuDialogue"
      ],
      "ids": [
       5841
-     ],
-     "services": []
-    }
-   ]
-  },
-  {
-   "wave": 58,
-   "areas": [
-    "misthalin/wiztower"
-   ],
-   "module_areas": [
-    "wiztower"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/wiztower/mod.rs",
-     "new_area": true
-    }
-   ],
-   "files": [
-    {
-     "file": "content/region/misthalin/wiztower/dialogue/DrOnglewipDialogue.java",
-     "classes": [
-      "DrOnglewipDialogue"
-     ],
-     "ids": [
-      4585
      ],
      "services": []
     }
@@ -4896,19 +4926,33 @@
   {
    "wave": 61,
    "areas": [
-    "morytania/dialogue",
-    "tirranwn/dialogue"
+    "morytania/dialogue"
    ],
    "module_areas": [
-    "dialogue"
+    "morytania"
    ],
    "spread": [
     {
-     "file": "crates/server/src/world/content/dialogue/mod.rs",
+     "file": "crates/server/src/world/content/morytania/mod.rs",
      "new_area": true
     }
    ],
    "files": [
+    {
+     "file": "content/region/morytania/dialogue/AfflictedDialogue.kt",
+     "classes": [
+      "AfflictedDialogue"
+     ],
+     "ids": [
+      1257,
+      1258,
+      1261,
+      1262
+     ],
+     "services": [
+      "content::random_between / content::random_below (RANDOM.nextInt)"
+     ]
+    },
     {
      "file": "content/region/morytania/dialogue/UliziusDialogue.java",
      "classes": [
@@ -4928,7 +4972,24 @@
       2020
      ],
      "services": []
-    },
+    }
+   ]
+  },
+  {
+   "wave": 62,
+   "areas": [
+    "tirranwn/dialogue"
+   ],
+   "module_areas": [
+    "tirranwn"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/tirranwn/mod.rs",
+     "new_area": true
+    }
+   ],
+   "files": [
     {
      "file": "content/region/tirranwn/dialogue/ArvelDialogue.kt",
      "classes": [
@@ -4973,24 +5034,7 @@
      "services": [
       "content::Services::open_shop"
      ]
-    }
-   ]
-  },
-  {
-   "wave": 62,
-   "areas": [
-    "tirranwn/dialogue"
-   ],
-   "module_areas": [
-    "dialogue"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/dialogue/mod.rs",
-     "new_area": true
-    }
-   ],
-   "files": [
+    },
     {
      "file": "content/region/tirranwn/dialogue/GoreuDialogue.kt",
      "classes": [
@@ -5010,7 +5054,24 @@
       2369
      ],
      "services": []
-    },
+    }
+   ]
+  },
+  {
+   "wave": 63,
+   "areas": [
+    "tirranwn/dialogue"
+   ],
+   "module_areas": [
+    "tirranwn"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/tirranwn/mod.rs",
+     "new_area": true
+    }
+   ],
+   "files": [
     {
      "file": "content/region/tirranwn/dialogue/KelynDialogue.kt",
      "classes": [
@@ -5052,25 +5113,7 @@
       1203
      ],
      "services": []
-    }
-   ]
-  },
-  {
-   "wave": 63,
-   "areas": [
-    "tirranwn/dialogue",
-    "wilderness/dialogue"
-   ],
-   "module_areas": [
-    "dialogue"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/dialogue/mod.rs",
-     "new_area": true
-    }
-   ],
-   "files": [
+    },
     {
      "file": "content/region/tirranwn/dialogue/TyrasGuardTent.kt",
      "classes": [
@@ -5080,7 +5123,24 @@
       1206
      ],
      "services": []
-    },
+    }
+   ]
+  },
+  {
+   "wave": 64,
+   "areas": [
+    "wilderness/dialogue"
+   ],
+   "module_areas": [
+    "wilderness"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/wilderness/mod.rs",
+     "new_area": true
+    }
+   ],
+   "files": [
     {
      "file": "content/region/wilderness/dialogue/CapeMerchantDialogue.java",
      "classes": [
@@ -7059,9 +7119,9 @@
    ],
    "quests": [],
    "status": "other:attributes",
-   "ported": "",
-   "kit": "open-with-args",
-   "in_flight": "Lumbridge wave A"
+   "ported": "kit: content::global::man_dialogue_plugin",
+   "kit": "kit (args)",
+   "in_flight": ""
   },
   {
    "cls": "content.global.dialogue.TownCrierDialogue",
@@ -8355,12 +8415,12 @@
    "module_area": "global",
    "members": [
     {
-     "call": "core.game.global.Skillcape.isMaster()",
+     "call": "Skillcape.isMaster()",
      "group": "skillcapes",
      "service": "none"
     },
     {
-     "call": "core.game.global.Skillcape.purchase()",
+     "call": "Skillcape.purchase()",
      "group": "skillcapes",
      "service": "none"
     },
@@ -8621,7 +8681,7 @@
    "quests": [],
    "status": "other:construction",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -8670,7 +8730,7 @@
    "quests": [],
    "status": "other:construction+content:Room",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -8714,7 +8774,7 @@
    "quests": [],
    "status": "other:locks+pulses-and-scripts",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -8972,7 +9032,7 @@
    "quests": [],
    "status": "plain",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -9258,7 +9318,7 @@
    "quests": [],
    "status": "other:construction+containers+ironman+npc-control+player-identity+pulses-and-scripts+world-queries",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -9618,7 +9678,7 @@
    "quests": [],
    "status": "other:containers+definitions+interfaces+messages+pulses-and-scripts",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -9974,7 +10034,7 @@
    "quests": [],
    "status": "other:interfaces+teleports-and-travel",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -10150,7 +10210,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -10194,7 +10254,7 @@
    "quests": [],
    "status": "other:unclassified",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -12091,7 +12151,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -12169,7 +12229,7 @@
    "quests": [],
    "status": "other:teleports-and-travel",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -13603,7 +13663,7 @@
    "quests": [],
    "status": "other:saved-data",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -13655,7 +13715,7 @@
    "quests": [],
    "status": "other:content:MageTrainingArenaPlugin+saved-data",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -13791,7 +13851,7 @@
    "quests": [],
    "status": "other:audio+saved-data+teleports-and-travel",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -15273,11 +15333,6 @@
    "module_area": "burthorpe",
    "members": [
     {
-     "call": "content.region.asgarnia.burthorpe.quest.trollstronghold.DenulthDialogueFile()",
-     "group": "quests",
-     "service": "none"
-    },
-    {
      "call": "isQuestComplete()",
      "group": "quests",
      "service": "none"
@@ -15339,16 +15394,6 @@
     {
      "call": "addItemOrDrop()",
      "group": "containers",
-     "service": "none"
-    },
-    {
-     "call": "content.region.asgarnia.burthorpe.quest.deathplateau.DunstanDialogueFile()",
-     "group": "quests",
-     "service": "none"
-    },
-    {
-     "call": "content.region.asgarnia.burthorpe.quest.trollstronghold.DunstanDialogueFile()",
-     "group": "quests",
      "service": "none"
     },
     {
@@ -15653,7 +15698,7 @@
    "quests": [],
    "status": "other:containers",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -18984,7 +19029,7 @@
    "regions": [
     11571
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -19016,7 +19061,7 @@
    "regions": [
     11829
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -19048,7 +19093,7 @@
    "regions": [
     11318
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -19072,7 +19117,7 @@
    "area": "asgarnia/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [
     {
      "call": "player.getPacketDispatch().sendMessage()",
@@ -19119,7 +19164,7 @@
    "regions": [
     11829
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -19149,7 +19194,7 @@
    "area": "asgarnia/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -19181,7 +19226,7 @@
    "regions": [
     11571
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [
     {
      "call": "Skillcape.isMaster()",
@@ -19240,7 +19285,7 @@
    "regions": [
     11829
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [
     {
      "call": "player.getDetails().getUsername()",
@@ -19282,7 +19327,7 @@
    "regions": [
     12086
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [
     {
      "call": "player.getQuestRepository().getQuest()",
@@ -19326,7 +19371,7 @@
    "regions": [
     11829
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -19358,7 +19403,7 @@
    "regions": [
     11571
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [
     {
      "call": "TanningProduct.open()",
@@ -19406,7 +19451,7 @@
    "area": "asgarnia/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -19438,7 +19483,7 @@
    "regions": [
     11825
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [
     {
      "call": "player.getAttribute()",
@@ -19556,7 +19601,7 @@
    "regions": [
     11571
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -19588,7 +19633,7 @@
    "regions": [
     11572
    ],
-   "module_area": "dialogue",
+   "module_area": "asgarnia",
    "members": [
     {
      "call": "TeleportManager.TeleportType.INSTANT",
@@ -20533,7 +20578,7 @@
    "quests": [],
    "status": "other:containers+interfaces",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -20713,7 +20758,7 @@
    "quests": [],
    "status": "other:containers+interfaces",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -20752,7 +20797,7 @@
    "quests": [],
    "status": "plain",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -21463,7 +21508,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -21552,7 +21597,7 @@
    "quests": [],
    "status": "other:chat+containers+movement+npc-control+world-queries",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -23453,7 +23498,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -23690,7 +23735,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -24104,7 +24149,7 @@
    "quests": [],
    "status": "other:containers+saved-data",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -24695,7 +24740,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -24780,7 +24825,7 @@
    "quests": [],
    "status": "other:interfaces+world-queries",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -25937,7 +25982,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -26870,7 +26915,7 @@
    "regions": [
     13106
    ],
-   "module_area": "dialogue",
+   "module_area": "desert",
    "members": [
     {
      "call": "player.getPacketDispatch().sendMessage()",
@@ -26926,7 +26971,7 @@
     13613,
     13872
    ],
-   "module_area": "dialogue",
+   "module_area": "desert",
    "members": [
     {
      "call": "AgilityHandler.walk",
@@ -27160,7 +27205,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -27185,7 +27230,7 @@
    "regions": [
     13104
    ],
-   "module_area": "dialogue",
+   "module_area": "desert",
    "members": [
     {
      "call": "GameWorld.getPulser().submit",
@@ -27254,7 +27299,7 @@
    "quests": [],
    "status": "other:attributes+locks+pulses-and-scripts+teleports-and-travel",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -27281,7 +27326,7 @@
    "regions": [
     13104
    ],
-   "module_area": "dialogue",
+   "module_area": "desert",
    "members": [
     {
      "call": "AgilityHandler.walk",
@@ -27362,7 +27407,7 @@
    "quests": [],
    "status": "other:location+locks+movement+pulses-and-scripts+world-queries",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -27387,7 +27432,7 @@
    "regions": [
     13356
    ],
-   "module_area": "dialogue",
+   "module_area": "desert",
    "members": [
     {
      "call": "addItem()",
@@ -27447,7 +27492,7 @@
    "quests": [],
    "status": "other:containers+skills",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -28276,7 +28321,7 @@
     12086,
     12337
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -28316,7 +28361,7 @@
     12086,
     12337
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "CurseOfZaros.attributeDhalakSpoke",
@@ -28408,7 +28453,7 @@
     12092,
     12857
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -28448,7 +28493,7 @@
     12092,
     12857
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "CurseOfZaros.attributeKharrimSpoke",
@@ -28540,7 +28585,7 @@
     11316,
     12082
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -28580,7 +28625,7 @@
     11316,
     12082
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "CurseOfZaros.attributeLennissaSpoke",
@@ -28672,7 +28717,7 @@
     12093,
     12590
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -28712,7 +28757,7 @@
     12093,
     12590
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "CurseOfZaros.attributePathNumber",
@@ -28798,7 +28843,7 @@
    "regions": [
     10037
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -28834,7 +28879,7 @@
    "regions": [
     10037
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "CurseOfZaros.attributePathNumber",
@@ -28921,7 +28966,7 @@
     13117,
     13623
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -28961,7 +29006,7 @@
     13117,
     13623
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "CurseOfZaros.attributePathNumber",
@@ -29047,7 +29092,7 @@
    "regions": [
     12591
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -29085,7 +29130,7 @@
    "regions": [
     12591
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "BookInterface.openBook()",
@@ -29200,7 +29245,7 @@
    "regions": [
     12945
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -29239,7 +29284,7 @@
    "regions": [
     12945
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.questName",
@@ -29317,7 +29362,7 @@
    "regions": [
     12590
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -29355,7 +29400,7 @@
    "regions": [
     12590
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.attributeBoughtBeer",
@@ -29453,7 +29498,7 @@
    "regions": [
     12590
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -29490,7 +29535,7 @@
    "regions": [
     12590
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.attributeCountAshes",
@@ -29603,7 +29648,7 @@
    "regions": [
     12846
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -29641,7 +29686,7 @@
    "regions": [
     12846
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.completedAllSubstages()",
@@ -29728,7 +29773,7 @@
    "regions": [
     11323
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.getSubStage()",
@@ -29785,7 +29830,7 @@
    "regions": [
     11323
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.getSubStage()",
@@ -29873,7 +29918,7 @@
    "regions": [
     11323
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.getSubStage()",
@@ -29949,7 +29994,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.getSubStage()",
@@ -30027,7 +30072,7 @@
    "regions": [
     11322
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -30059,7 +30104,7 @@
    "regions": [
     11322
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -30091,7 +30136,7 @@
    "regions": [
     13878
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -30131,7 +30176,7 @@
    "regions": [
     13878
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.getSubStage()",
@@ -30233,7 +30278,7 @@
    "regions": [
     10037
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -30271,7 +30316,7 @@
    "regions": [
     10037
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.getSubStage()",
@@ -30364,7 +30409,7 @@
    "regions": [
     12439
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -30401,7 +30446,7 @@
    "regions": [
     12439
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -30467,7 +30512,7 @@
    "regions": [
     11322
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -30504,7 +30549,7 @@
    "regions": [
     11322
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "DesertTreasure.getSubStage()",
@@ -30567,7 +30612,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -30600,7 +30645,7 @@
    "regions": [
     13872
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "b.onQuestStages().npc().options()",
@@ -30690,7 +30735,7 @@
    "regions": [
     13872
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -30722,7 +30767,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "b.onQuestStages().npc().npcl().npcl().endWith()",
@@ -30769,7 +30814,7 @@
    "regions": [
     12853
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "b.onQuestStages().npcl().npcl().playerl().npcl().options()",
@@ -30815,7 +30860,7 @@
    "regions": [
     12591
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "player.getInventory().add()",
@@ -30884,7 +30929,7 @@
    "regions": [
     13203
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "ClassScanner.definePlugin",
@@ -30988,7 +31033,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -31019,7 +31064,7 @@
    "regions": [
     12591
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "RegionManager.getObject",
@@ -31073,7 +31118,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -31100,7 +31145,7 @@
    "regions": [
     13103
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "player.getPacketDispatch().sendMessage()",
@@ -31125,7 +31170,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -31168,7 +31213,7 @@
     13103,
     13203
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "ClassScanner.definePlugin",
@@ -31338,7 +31383,7 @@
    "regions": [
     13104
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "player.getAttribute()",
@@ -31392,7 +31437,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -31422,7 +31467,7 @@
    "regions": [
     13103
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "GameWorld.getPulser().submit",
@@ -31540,7 +31585,7 @@
    "regions": [
     13103
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "ClassScanner.definePlugin",
@@ -31630,7 +31675,7 @@
    "regions": [
     13103
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "player.getInventory().containsItem()",
@@ -31686,7 +31731,7 @@
    "regions": [
     13103
    ],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "player.getInventory().containsItem()",
@@ -31740,7 +31785,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "GameWorld.getPulser().submit",
@@ -31813,7 +31858,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "Animation.create()",
@@ -31901,7 +31946,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "GameWorld.getPulser().submit",
@@ -31995,7 +32040,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "ActivityManager.start",
@@ -32184,7 +32229,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "player.getInventory().add()",
@@ -32227,7 +32272,7 @@
    "area": "desert/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "desert",
    "members": [
     {
      "call": "player.getBank().remove()",
@@ -32259,7 +32304,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -32509,7 +32554,7 @@
     8508,
     8763
    ],
-   "module_area": "dialogue",
+   "module_area": "fremennik",
    "members": [
     {
      "call": "GameWorld.getPulser().submit",
@@ -32602,7 +32647,7 @@
     8763,
     10297
    ],
-   "module_area": "dialogue",
+   "module_area": "fremennik",
    "members": [
     {
      "call": "GameWorld.getPulser().submit",
@@ -34714,7 +34759,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -36637,7 +36682,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -37103,11 +37148,6 @@
    "module_area": "ardougne",
    "members": [
     {
-     "call": "content.region.kandarin.ardougne.dialogue.ShopKeeperDialogue()",
-     "group": "shops",
-     "service": "none"
-    },
-    {
      "call": "openNpcShop()",
      "group": "shops",
      "service": "none"
@@ -37435,7 +37475,7 @@
    "quests": [],
    "status": "other:unclassified",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -41380,7 +41420,7 @@
    "quests": [],
    "status": "other:content:BarcrawlManager+locks+pulses-and-scripts",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -41480,7 +41520,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -41666,7 +41706,7 @@
    "regions": [
     13131
    ],
-   "module_area": "dialogue",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "hasActivatedSecondaryBankAccount()",
@@ -41744,7 +41784,7 @@
    "regions": [
     10294
    ],
-   "module_area": "dialogue",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "player.getAchievementDiaryManager().finishTask()",
@@ -41791,7 +41831,7 @@
    "regions": [
     10545
    ],
-   "module_area": "dialogue",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "openNpcShop()",
@@ -41833,7 +41873,7 @@
    "regions": [
     10294
    ],
-   "module_area": "dialogue",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "AchievementDiary.canClaimLevelRewards()",
@@ -41917,7 +41957,7 @@
    "regions": [
     10805
    ],
-   "module_area": "dialogue",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getQuestStage()",
@@ -43322,6 +43362,16 @@
    "module_area": "feldip",
    "members": [
     {
+     "call": "ZavisticRarveDialogueFile.defaultTalk()",
+     "group": "quests",
+     "service": "none"
+    },
+    {
+     "call": "ZavisticRarveDialogueFile.dialogueInitialTalk()",
+     "group": "quests",
+     "service": "none"
+    },
+    {
      "call": "ZogreFleshEaters.questName",
      "group": "quests",
      "service": "none"
@@ -43334,16 +43384,6 @@
     {
      "call": "b.onQuestStages().let",
      "group": "quests",
-     "service": "none"
-    },
-    {
-     "call": "content.region.kandarin.yanille.dialogue.ZavisticRarveDialogueFile.defaultTalk()",
-     "group": "unclassified",
-     "service": "none"
-    },
-    {
-     "call": "content.region.kandarin.yanille.dialogue.ZavisticRarveDialogueFile.dialogueInitialTalk()",
-     "group": "unclassified",
      "service": "none"
     },
     {
@@ -43375,15 +43415,13 @@
    "own_gaps": [
     "containers",
     "dialogue-api",
-    "quests",
-    "unclassified"
+    "quests"
    ],
    "creates": [],
    "gaps": [
     "containers",
     "dialogue-api",
-    "quests",
-    "unclassified"
+    "quests"
    ],
    "quests": [
     "ZOGRE_FLESH_EATERS"
@@ -44604,7 +44642,7 @@
    "quests": [],
    "status": "other:containers",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -44629,7 +44667,7 @@
    "regions": [
     10038
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "BarbarianTraining.attributeBowFire",
@@ -44768,7 +44806,7 @@
    "regions": [
     10294
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "DwarfCannon.allRailsFixed()",
@@ -44878,7 +44916,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "npc.setInvisible()",
@@ -44936,7 +44974,7 @@
    "regions": [
     12085
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "npc.openShop()",
@@ -45031,7 +45069,7 @@
    "regions": [
     10549
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -45064,7 +45102,7 @@
    "regions": [
     10549
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "ActivityManager.start()",
@@ -45123,7 +45161,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -45149,7 +45187,7 @@
    "regions": [
     11318
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "GroundItemManager.create",
@@ -45237,7 +45275,7 @@
    "regions": [
     10550
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -45269,7 +45307,7 @@
    "regions": [
     10549
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -45301,7 +45339,7 @@
    "regions": [
     10549
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "player.getInventory().containsItem()",
@@ -45349,7 +45387,7 @@
    "regions": [
     10549
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -45381,7 +45419,7 @@
    "regions": [
     10549
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "grandpaJack()",
@@ -45439,7 +45477,7 @@
    "regions": [
     9526
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -45498,7 +45536,7 @@
     11562,
     11567
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "Gliders.sendConfig()",
@@ -45571,7 +45609,7 @@
    "regions": [
     9782
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "GameWorld.Pulser.submit",
@@ -45683,7 +45721,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "GameWorld.Pulser.submit",
@@ -45764,7 +45802,7 @@
    "regions": [
     9782
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "GameWorld.Pulser.submit",
@@ -45878,7 +45916,7 @@
    "regions": [
     10544
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -45946,7 +45984,7 @@
     9782,
     9882
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "GameWorld.Pulser.submit",
@@ -46113,7 +46151,7 @@
     9782,
     9882
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "GameWorld.Pulser.submit",
@@ -46275,7 +46313,7 @@
    "regions": [
     9782
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -46301,7 +46339,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "DoorActionHandler.autowalkFence",
@@ -46369,7 +46407,7 @@
    "regions": [
     11823
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -46403,7 +46441,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -46442,7 +46480,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -46507,7 +46545,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -46546,7 +46584,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -46611,7 +46649,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -46650,7 +46688,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -46715,7 +46753,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -46754,7 +46792,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -46817,7 +46855,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -46854,7 +46892,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -46907,7 +46945,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -46946,7 +46984,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -47003,7 +47041,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "addItem()",
@@ -47039,7 +47077,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -47073,7 +47111,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47112,7 +47150,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -47175,7 +47213,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47212,7 +47250,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "RandomFunction.random()",
@@ -47270,7 +47308,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47310,7 +47348,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "RandomFunction.random()",
@@ -47415,7 +47453,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47452,7 +47490,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -47503,7 +47541,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47540,7 +47578,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -47591,7 +47629,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47628,7 +47666,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -47679,7 +47717,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47716,7 +47754,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -47767,7 +47805,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47804,7 +47842,7 @@
    "regions": [
     10807
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -47849,7 +47887,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -47875,7 +47913,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -47901,7 +47939,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -47935,7 +47973,7 @@
    "regions": [
     9777
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -47974,7 +48012,7 @@
    "regions": [
     9777
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -48044,7 +48082,7 @@
    "regions": [
     9777
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -48087,7 +48125,7 @@
    "regions": [
     9777
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "ObservatoryQuest.attributeTelescopeStar",
@@ -48207,7 +48245,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -48239,7 +48277,7 @@
    "regions": [
     9778
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -48277,7 +48315,7 @@
    "regions": [
     9778
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -48353,7 +48391,7 @@
    "regions": [
     12341
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "setQuestStage()",
@@ -48395,7 +48433,7 @@
    "regions": [
     10806
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "setQuestStage()",
@@ -48437,7 +48475,7 @@
    "regions": [
     10805
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "ServerConstants.SERVER_NAME",
@@ -48535,7 +48573,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "npc.attack()",
@@ -48579,7 +48617,7 @@
    "regions": [
     10650
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -48619,7 +48657,7 @@
    "regions": [
     10650
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "TempleOfIkov.attributeChosenEnding",
@@ -48699,7 +48737,7 @@
    "regions": [
     10291
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -48736,7 +48774,7 @@
    "regions": [
     10291
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -48812,7 +48850,7 @@
    "regions": [
     12342
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -48850,7 +48888,7 @@
    "regions": [
     12342
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "b.onQuestStages().endWith",
@@ -48928,7 +48966,7 @@
    "regions": [
     10650
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -48967,7 +49005,7 @@
    "regions": [
     10650
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "TempleOfIkov.attributeTalkedToWinelda",
@@ -49056,7 +49094,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -49113,7 +49151,7 @@
    "regions": [
     10034
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getQuestStage()",
@@ -49175,7 +49213,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "Pulser.submit",
@@ -49258,7 +49296,7 @@
    "regions": [
     9779
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getQuestStage()",
@@ -49310,7 +49348,7 @@
    "regions": [
     10033
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "GameWorld.Pulser.submit",
@@ -49451,7 +49489,7 @@
    "regions": [
     10034
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -49484,7 +49522,7 @@
    "regions": [
     10033
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -49517,7 +49555,7 @@
    "regions": [
     10033
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getQuestStage()",
@@ -49569,7 +49607,7 @@
    "regions": [
     10035
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getQuestStage()",
@@ -49628,7 +49666,7 @@
    "regions": [
     10034
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getAttribute()",
@@ -49685,7 +49723,7 @@
    "regions": [
     10034
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getQuestStage()",
@@ -49737,7 +49775,7 @@
    "area": "kandarin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "AgilityHandler.forceWalk",
@@ -49839,7 +49877,7 @@
    "regions": [
     10038
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getQuestStage()",
@@ -49890,7 +49928,7 @@
    "regions": [
     10133
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "DialogueLabeller.open",
@@ -49998,7 +50036,7 @@
    "regions": [
     10037
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "inInventory()",
@@ -50041,7 +50079,7 @@
    "regions": [
     10038
    ],
-   "module_area": "quest",
+   "module_area": "kandarin",
    "members": [
     {
      "call": "getQuestStage()",
@@ -51244,7 +51282,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -53194,11 +53232,6 @@
      "service": "none"
     },
     {
-     "call": "content.region.kandarin.feldip.quest.zogreflesheaters.ZavisticRarveDialogueFileNoIntro()",
-     "group": "quests",
-     "service": "none"
-    },
-    {
      "call": "delayScript()",
      "group": "pulses-and-scripts",
      "service": "none"
@@ -54417,7 +54450,7 @@
    "quests": [],
    "status": "other:attributes",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -54441,7 +54474,7 @@
    "regions": [
     11054
    ],
-   "module_area": "dialogue",
+   "module_area": "karamja",
    "members": [
     {
      "call": "RandomFunction.random()",
@@ -54516,7 +54549,7 @@
     11058,
     11825
    ],
-   "module_area": "dialogue",
+   "module_area": "karamja",
    "members": [
     {
      "call": "playJingle()",
@@ -54584,7 +54617,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -54613,7 +54646,7 @@
     11309,
     11566
    ],
-   "module_area": "dialogue",
+   "module_area": "karamja",
    "members": [
     {
      "call": "AchievementDiary.canClaimLevelRewards()",
@@ -54670,7 +54703,7 @@
    "regions": [
     11825
    ],
-   "module_area": "dialogue",
+   "module_area": "karamja",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -54702,7 +54735,7 @@
    "regions": [
     11569
    ],
-   "module_area": "dialogue",
+   "module_area": "karamja",
    "members": [
     {
      "call": "GroundItemManager.create",
@@ -54799,7 +54832,7 @@
     12591,
     13104
    ],
-   "module_area": "dialogue",
+   "module_area": "karamja",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -54833,7 +54866,7 @@
    "regions": [
     11569
    ],
-   "module_area": "dialogue",
+   "module_area": "karamja",
    "members": [
     {
      "call": "openNpcShop()",
@@ -54875,7 +54908,7 @@
    "regions": [
     11569
    ],
-   "module_area": "dialogue",
+   "module_area": "karamja",
    "members": [
     {
      "call": "openNpcShop()",
@@ -54909,7 +54942,7 @@
    "area": "karamja/handlers",
    "spawn_area": "",
    "regions": [],
-   "module_area": "handlers",
+   "module_area": "karamja",
    "members": [
     {
      "call": "player.animate()",
@@ -54962,7 +54995,7 @@
    "regions": [
     11056
    ],
-   "module_area": "quest",
+   "module_area": "karamja",
    "members": [
     {
      "call": "finishQuest()",
@@ -55037,7 +55070,7 @@
    "regions": [
     10547
    ],
-   "module_area": "quest",
+   "module_area": "karamja",
    "members": [
     {
      "call": "EssenceTeleport.teleport()",
@@ -55173,7 +55206,7 @@
    "regions": [
     10547
    ],
-   "module_area": "quest",
+   "module_area": "karamja",
    "members": [
     {
      "call": "player.getQuestRepository().hasStarted()",
@@ -55217,7 +55250,7 @@
    "regions": [
     11057
    ],
-   "module_area": "quest",
+   "module_area": "karamja",
    "members": [
     {
      "call": "isQuestComplete()",
@@ -55293,7 +55326,7 @@
    "regions": [
     10547
    ],
-   "module_area": "quest",
+   "module_area": "karamja",
    "members": [
     {
      "call": "player.getQuestRepository().getQuest().setStage()",
@@ -61038,7 +61071,7 @@
    "quests": [],
    "status": "plain",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -61369,7 +61402,7 @@
    "regions": [
     13622
    ],
-   "module_area": "dialogue",
+   "module_area": "misthalin",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -63072,7 +63105,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -63329,7 +63362,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -64772,7 +64805,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -64887,7 +64920,7 @@
    "quests": [],
    "status": "other:animations+graphics+skills",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -64990,9 +65023,9 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::lumbridge::barfy_bill",
    "kit": "kit",
-   "in_flight": "Lumbridge wave C"
+   "in_flight": ""
   },
   {
    "cls": "content.region.misthalin.lumbridge.dialogue.BobDialogue",
@@ -65106,7 +65139,7 @@
    "quests": [],
    "status": "other:content:BarrowsEquipment+definitions+diaries",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -66060,9 +66093,9 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::lumbridge::lumbridge_shop_keeper_dialogue",
    "kit": "kit",
-   "in_flight": "Lumbridge wave A"
+   "in_flight": ""
   },
   {
    "cls": "content.region.misthalin.lumbridge.dialogue.LumbridgeSwampArcher",
@@ -66092,9 +66125,9 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::lumbridge::lumbridge_swamp_archer",
    "kit": "kit",
-   "in_flight": "Lumbridge wave B"
+   "in_flight": ""
   },
   {
    "cls": "content.region.misthalin.lumbridge.dialogue.LumbridgeSwampMonk",
@@ -66124,9 +66157,9 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::lumbridge::lumbridge_swamp_monk",
    "kit": "kit",
-   "in_flight": "Lumbridge wave B"
+   "in_flight": ""
   },
   {
    "cls": "content.region.misthalin.lumbridge.dialogue.LumbridgeSwampWizard",
@@ -66156,9 +66189,9 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::lumbridge::lumbridge_swamp_wizard",
    "kit": "kit",
-   "in_flight": "Lumbridge wave B"
+   "in_flight": ""
   },
   {
    "cls": "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue",
@@ -66245,7 +66278,7 @@
    "quests": [],
    "status": "other:clock+containers+location+saved-data",
    "ported": "kit: content::lumbridge::magic_tutor_dialogue",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -66395,7 +66428,7 @@
    "quests": [],
    "status": "other:clock+containers+saved-data",
    "ported": "kit: content::lumbridge::ranged_tutor_dialogue",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -66426,9 +66459,9 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::lumbridge::seth_groats_dialogue",
    "kit": "kit",
-   "in_flight": "Lumbridge wave A"
+   "in_flight": ""
   },
   {
    "cls": "content.region.misthalin.lumbridge.dialogue.SigmundDialogue",
@@ -66735,9 +66768,9 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
-   "kit": "open-with-args",
-   "in_flight": "Lumbridge wave C"
+   "ported": "kit: content::lumbridge::gillie_groats_dialogue",
+   "kit": "kit (args)",
+   "in_flight": ""
   },
   {
    "cls": "content.region.misthalin.lumbridge.quest.cooksassistant.LumbridgeCookDialogue",
@@ -66860,9 +66893,9 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::lumbridge::millie_miller_dialogue",
    "kit": "kit",
-   "in_flight": "Lumbridge wave C"
+   "in_flight": ""
   },
   {
    "cls": "content.region.misthalin.lumbridge.quest.lostcity.ShamusDialogue",
@@ -67527,7 +67560,7 @@
    "quests": [],
    "status": "other:animations+graphics+saved-data+skills",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -67605,7 +67638,7 @@
    "area": "misthalin/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "misthalin",
    "members": [
     {
      "call": "ContentAPIKt.handleDoor()",
@@ -67657,7 +67690,7 @@
    "regions": [
     13622
    ],
-   "module_area": "quest",
+   "module_area": "misthalin",
    "members": [
     {
      "call": "NPCDefinition.forId",
@@ -67716,7 +67749,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -67740,7 +67773,7 @@
    "regions": [
     13722
    ],
-   "module_area": "quest",
+   "module_area": "misthalin",
    "members": [
     {
      "call": "player.getGameAttributes().getAttribute()",
@@ -67829,7 +67862,7 @@
    "regions": [
     12854
    ],
-   "module_area": "quest",
+   "module_area": "misthalin",
    "members": [
     {
      "call": "player.getQuestRepository().getQuest().setStage()",
@@ -68974,7 +69007,7 @@
    "quests": [],
    "status": "other:bank-and-ge+shops",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -69044,7 +69077,7 @@
    "quests": [],
    "status": "plain",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -69091,7 +69124,7 @@
    "quests": [],
    "status": "other:skillcapes",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -69950,7 +69983,7 @@
    "quests": [],
    "status": "other:attributes+containers+definitions+diaries+plugin-registration+random+unclassified",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -70453,7 +70486,7 @@
    "quests": [],
    "status": "other:audio+containers+interfaces",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -71977,7 +72010,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -72192,7 +72225,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -72971,7 +73004,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -73064,7 +73097,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -73625,7 +73658,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -74286,7 +74319,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -74453,7 +74486,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -74510,7 +74543,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -74729,7 +74762,7 @@
    ],
    "status": "quest",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -76144,7 +76177,7 @@
    "regions": [
     13875
    ],
-   "module_area": "dialogue",
+   "module_area": "morytania",
    "members": [
     {
      "call": "RandomFunction.random()",
@@ -76182,7 +76215,7 @@
    "regions": [
     13622
    ],
-   "module_area": "dialogue",
+   "module_area": "morytania",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -76214,7 +76247,7 @@
    "regions": [
     13878
    ],
-   "module_area": "dialogue",
+   "module_area": "morytania",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -76240,7 +76273,7 @@
    "area": "morytania/handlers",
    "spawn_area": "",
    "regions": [],
-   "module_area": "handlers",
+   "module_area": "morytania",
    "members": [
     {
      "call": "player.getLocation()",
@@ -76374,7 +76407,7 @@
    "quests": [],
    "status": "other:containers+saved-data",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -76831,7 +76864,7 @@
    "area": "morytania/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "ChimneySweepingOnABudgetBook.display().also",
@@ -76893,7 +76926,7 @@
    "area": "morytania/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -76958,7 +76991,7 @@
    "regions": [
     14135
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -76999,7 +77032,7 @@
    "regions": [
     14135
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "CreatureOfFenkenstrain.attributeArms",
@@ -77159,7 +77192,7 @@
    "regions": [
     14135
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "sendChat()",
@@ -77205,7 +77238,7 @@
    "regions": [
     14135
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -77270,7 +77303,7 @@
    "regions": [
     14135
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [],
    "own_gaps": [],
    "creates": [
@@ -77308,7 +77341,7 @@
    "regions": [
     14135
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "b.onQuestStages().npcl().playerl().npcl().playerl().npcl().end()",
@@ -77371,7 +77404,7 @@
    "regions": [
     13878
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -77424,7 +77457,7 @@
    "regions": [
     13618
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "getAttribute()",
@@ -77496,7 +77529,7 @@
    "regions": [
     13722
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -77572,7 +77605,7 @@
    "area": "morytania/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "lock()",
@@ -77615,7 +77648,7 @@
    "area": "morytania/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -77645,7 +77678,7 @@
    "area": "morytania/quest",
    "spawn_area": "",
    "regions": [],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "NSUtils.hasPlacedCard()",
@@ -77788,7 +77821,7 @@
    "regions": [
     13720
    ],
-   "module_area": "quest",
+   "module_area": "morytania",
    "members": [
     {
      "call": "NSUtils.getGhastKC()",
@@ -78243,7 +78276,7 @@
    "area": "tirranwn/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -78275,7 +78308,7 @@
    "regions": [
     9265
    ],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [
     {
      "call": "npc.openShop()",
@@ -78314,7 +78347,7 @@
     8754,
     9009
    ],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [
     {
      "call": "player.getEquipment().contains()",
@@ -78359,7 +78392,7 @@
    "area": "tirranwn/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -78393,7 +78426,7 @@
    "regions": [
     9265
    ],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [
     {
      "call": "npc.openShop()",
@@ -78429,7 +78462,7 @@
    "area": "tirranwn/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -78459,7 +78492,7 @@
    "area": "tirranwn/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [
     {
      "call": "addItemOrDrop()",
@@ -78499,7 +78532,7 @@
    "area": "tirranwn/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -78529,7 +78562,7 @@
    "area": "tirranwn/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -78559,7 +78592,7 @@
    "area": "tirranwn/dialogue",
    "spawn_area": "",
    "regions": [],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -78591,7 +78624,7 @@
    "regions": [
     9265
    ],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [
     {
      "call": "npc.openShop()",
@@ -78629,7 +78662,7 @@
    "regions": [
     8753
    ],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [
     {
      "call": "hasRequirement()",
@@ -78678,7 +78711,7 @@
    "regions": [
     8753
    ],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -78710,7 +78743,7 @@
    "regions": [
     8753
    ],
-   "module_area": "dialogue",
+   "module_area": "tirranwn",
    "members": [],
    "own_gaps": [],
    "creates": [],
@@ -78744,7 +78777,7 @@
    "regions": [
     9009
    ],
-   "module_area": "quest",
+   "module_area": "tirranwn",
    "members": [
     {
      "call": "RovingElves.CONSECRATION_SEED.getId()",
@@ -78842,7 +78875,7 @@
    "regions": [
     9009
    ],
-   "module_area": "quest",
+   "module_area": "tirranwn",
    "members": [
     {
      "call": "GroundItemManager.create",
@@ -78973,7 +79006,7 @@
     13113,
     13372
    ],
-   "module_area": "dialogue",
+   "module_area": "wilderness",
    "members": [
     {
      "call": "npc.openShop()",
@@ -79006,7 +79039,7 @@
    "area": "wilderness/handlers",
    "spawn_area": "",
    "regions": [],
-   "module_area": "handlers",
+   "module_area": "wilderness",
    "members": [
     {
      "call": "player.getSavedData().getActivityData().hasKilledBork()",
@@ -79024,7 +79057,7 @@
    "quests": [],
    "status": "other:saved-data",
    "ported": "",
-   "kit": "open-with-args",
+   "kit": "kit (args)",
    "in_flight": ""
   },
   {
@@ -79042,7 +79075,7 @@
    "area": "wilderness/handlers",
    "spawn_area": "",
    "regions": [],
-   "module_area": "handlers",
+   "module_area": "wilderness",
    "members": [
     {
      "call": "callback()",
@@ -79129,7 +79162,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 2,
@@ -79160,7 +79193,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 3,
@@ -79192,7 +79225,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 4,
@@ -79222,7 +79255,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 5,
@@ -79252,7 +79285,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 6,
@@ -79281,7 +79314,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 7,
@@ -79530,7 +79563,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 18,
@@ -79677,7 +79710,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 25,
@@ -79704,7 +79737,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 27,
@@ -82924,7 +82957,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 171,
@@ -87730,7 +87763,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 454,
@@ -89015,7 +89048,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 521,
@@ -89041,7 +89074,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 522,
@@ -91920,7 +91953,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 650,
@@ -91970,7 +92003,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 652,
@@ -91995,7 +92028,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 654,
@@ -99609,7 +99642,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 1087,
@@ -120938,7 +120971,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 2676,
@@ -122045,7 +122078,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 2782,
@@ -125611,7 +125644,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 3225,
@@ -125632,7 +125665,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 3226,
@@ -125686,7 +125719,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 3228,
@@ -127477,7 +127510,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3340,
@@ -129199,7 +129232,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3807,
@@ -129225,7 +129258,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3808,
@@ -147207,7 +147240,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 5924,
@@ -147234,7 +147267,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:attributes"
+   "status": "ported"
   },
   {
    "id": 5925,
