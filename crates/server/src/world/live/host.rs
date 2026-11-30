@@ -1994,6 +1994,11 @@ impl driver::Host<P> for Live {
         if let Err(error) = &result {
             tap.push(|| format!("tick error: {error:?}"));
         }
+        // The attributes and varps after the tick, for the explorer's nodes.
+        if tap.is_on() {
+            let name = self.inner.slot(p).name.clone();
+            tap.set_state(&name, || super::log_tap::digest(&self.inner, p));
+        }
         tap.leave(previous);
         result
     }

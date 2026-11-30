@@ -33,6 +33,8 @@ struct State {
     /// The player whose packet or tick runs now (lower-case name).
     context: Option<String>,
     lines: Vec<TapLine>,
+    /// Each player's server state digest after its last tick ([`digest`]).
+    states: std::collections::HashMap<String, String>,
 }
 
 #[derive(Default)]
@@ -109,6 +111,23 @@ impl LogTap {
     pub fn take_world(&self) -> Vec<String> {
         self.take(|l| l.player.is_none())
     }
+    /// Records `player`'s state digest ([`digest`]) when the tap is on.
+    pub fn set_state(&self, player: &str, digest: impl FnOnce() -> String) {
+        if !self.is_on() {
+            return;
+        }
+        let digest = digest();
+        self.state()
+            .states
+            .insert(player.to_ascii_lowercase(), digest);
+    }
+    /// `player`'s state digest after its last tick, if the tap recorded one.
+    pub fn state_of(&self, player: &str) -> Option<String> {
+        self.state()
+            .states
+            .get(&player.to_ascii_lowercase())
+            .cloned()
+    }
     fn take(&self, mine: impl Fn(&TapLine) -> bool) -> Vec<String> {
         let mut state = self.state();
         let (taken, rest): (Vec<_>, Vec<_>) =
@@ -116,6 +135,38 @@ impl LogTap {
         state.lines = rest;
         taken.into_iter().map(|l| l.line).collect()
     }
+}
+
+/// A digest of the server state a dialogue can branch on that the client
+/// does not see: every game attribute (key, type and value, saved or not)
+/// and every varp. Two equal digests mean the same attributes and varps;
+/// the explorer keys its nodes on it (docs/dialogue-explorer.md).
+pub fn digest(inner: &super::inner::Inner, p: &super::P) -> String {
+    use std::hash::{Hash, Hasher};
+    let attributes = inner.canonical(p).player.attributes().entries();
+    let mut varps: Vec<(i32, i32)> = inner
+        .canonical(p)
+        .player
+        .variables()
+        .values()
+        .map(|values| {
+            values
+                .snapshot()
+                .into_iter()
+                .filter_map(|(id, v)| v.map(|v| (id, v)))
+                .collect()
+        })
+        .unwrap_or_default();
+    varps.sort_unstable();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    attributes.hash(&mut hasher);
+    varps.hash(&mut hasher);
+    format!(
+        "{:016x} ({} attributes, {} varps)",
+        hasher.finish(),
+        attributes.len(),
+        varps.len()
+    )
 }
 
 #[cfg(test)]
@@ -148,6 +199,10 @@ mod tests {
         tap.leave(inner);
         tap.leave(previous);
         assert_eq!(tap.take_world(), vec!["a pulse with no player"]);
+        // A state digest is kept per player, by any case.
+        tap.set_state("One", || "abc".into());
+        assert_eq!(tap.state_of("ONE").as_deref(), Some("abc"));
+        assert_eq!(tap.state_of("two"), None);
     }
 
     #[test]

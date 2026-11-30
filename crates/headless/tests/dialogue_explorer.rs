@@ -644,7 +644,12 @@ impl LiveDriver {
         let mut observed = self.classify().await;
         observed.window = Some((started, self.millis()));
         if let Some(agent) = &self.agent {
-            observed.state = state_of(agent);
+            // The server's digest of every attribute and varp (the tap
+            // records it after each of the player's ticks) proves the state
+            // whole; without it a loop or join after a choice is incomplete.
+            let digest = self.tap.state_of(&self.name);
+            observed.state_proven = digest.is_some();
+            observed.state = format!("{} {}", state_of(agent), digest.unwrap_or_default());
         }
         observed
     }
@@ -761,6 +766,19 @@ impl LiveDriver {
     }
 
     async fn start(&mut self, run: usize) -> Result<Observed, String> {
+        let login_started = self.millis();
+        let observed = self.talk(run).await;
+        // The first step's window covers the login, so a world line written
+        // while the character logged in lists this target as a candidate.
+        observed.map(|mut o| {
+            if let Some((_, end)) = o.window {
+                o.window = Some((login_started, end));
+            }
+            o
+        })
+    }
+
+    async fn talk(&mut self, run: usize) -> Result<Observed, String> {
         self.name = format!("{}{run}", self.prefix);
         self.noted.clear();
         write_save(&self.players, &self.seed, &self.name, &self.target);
@@ -1179,18 +1197,27 @@ fn explore_dialogues() {
     for (_, target, exploration) in ordered {
         text.push_str(&explore::summary(&target.name(), exploration));
     }
-    if !world.is_empty() {
+    // The world bucket, grouped by line: how often, when, and the targets
+    // whose runs were in progress then (the candidates; with
+    // RS09_EXPLORE_JOBS=1 there is one).
+    let groups = world_groups(&world, &results);
+    if !groups.is_empty() {
         text.push_str(&format!(
-            "
-World lines outside any player's packet, tick or pulse ({}; each is noted on the steps running when it was read):
-",
+            "\nWorld lines outside any player's packet, tick or pulse: {} (FAILS the run; RS09_EXPLORE_JOBS=1 attributes each to one target):\n",
             world.len()
         ));
-        for (at, line) in &world {
+        for g in &groups {
             text.push_str(&format!(
-                "  {:>7.1} s  {line}
-",
-                *at as f64 / 1000.0
+                "  [problem] {}x, {:.1}-{:.1} s: {}\n      candidate targets: {}\n",
+                g.count,
+                g.first as f64 / 1000.0,
+                g.last as f64 / 1000.0,
+                g.line,
+                if g.candidates.is_empty() {
+                    "none running".to_owned()
+                } else {
+                    g.candidates.join(", ")
+                }
             ));
         }
     }
@@ -1209,9 +1236,15 @@ World lines outside any player's packet, tick or pulse ({}; each is noted on the
             "hangTicks": tuning.hang_ticks,
         },
         "unexplorablePorts": missing,
-        "worldLines": world
+        "worldLines": groups
             .iter()
-            .map(|(at, line)| json!({"millis": at, "line": line}))
+            .map(|g| json!({
+                "line": g.line,
+                "count": g.count,
+                "firstMillis": g.first,
+                "lastMillis": g.last,
+                "candidates": g.candidates,
+            }))
             .collect::<Vec<_>>(),
         "targets": results
             .iter()
@@ -1226,15 +1259,77 @@ World lines outside any player's packet, tick or pulse ({}; each is noted on the
     std::fs::write(out.join("summary.txt"), &text).unwrap();
     eprintln!("{text}");
     eprintln!("report: {}", out.join("report.json").display());
-    let problems: Vec<String> = results
+    let mut problems: Vec<String> = results
         .iter()
         .filter(|(_, _, e)| e.worst().fails())
         .map(|(_, t, e)| format!("{} ({})", t.name(), e.worst().name()))
         .collect();
+    problems.extend(
+        groups
+            .iter()
+            .map(|g| format!("world line x{}: {}", g.count, g.line)),
+    );
     if std::env::var_os("RS09_EXPLORE_REPORT_ONLY").is_none() {
         assert!(
             problems.is_empty(),
-            "targets with a problem path (a hang, an error, no dialogue, a refused dialogue left open) or an incomplete one (a limit hit, a replay that diverged, an expectation not met): {problems:?} (summary.txt)"
+            "a problem path (a hang, an error, no dialogue, a refused dialogue left open), an incomplete one (a limit hit, a replay that diverged, an unproven loop, an expectation not met) or a refusal or error outside any player: {problems:?} (summary.txt)"
         );
     }
+}
+
+/// World lines with the same text, with when they were read and the
+/// targets whose runs were in progress then.
+struct WorldGroup {
+    line: String,
+    count: usize,
+    first: u64,
+    last: u64,
+    candidates: Vec<String>,
+}
+
+/// The milliseconds a path's run spans: from its first step's window (the
+/// login included) to its end.
+fn run_span(path: &explore::Path) -> Option<(u64, u64)> {
+    let windows = path
+        .steps
+        .iter()
+        .filter_map(|s| s.window)
+        .chain(path.end_window);
+    let from = windows.clone().map(|w| w.0).min()?;
+    let to = windows.map(|w| w.1).max()?;
+    Some((from, to))
+}
+
+fn world_groups(world: &[WorldLine], results: &[Explored]) -> Vec<WorldGroup> {
+    let mut groups: Vec<WorldGroup> = Vec::new();
+    for (at, line) in world {
+        // The collector reads every 200 ms: a line read at `at` was written
+        // up to that much earlier.
+        let candidates = results.iter().filter(|(_, _, e)| {
+            e.paths
+                .iter()
+                .filter_map(run_span)
+                .any(|(from, to)| at.saturating_sub(250) <= to && *at >= from)
+        });
+        let names: Vec<String> = candidates.map(|(_, t, _)| t.name()).collect();
+        match groups.iter_mut().find(|g| g.line == *line) {
+            Some(g) => {
+                g.count += 1;
+                g.last = *at;
+                for n in names {
+                    if !g.candidates.contains(&n) {
+                        g.candidates.push(n);
+                    }
+                }
+            }
+            None => groups.push(WorldGroup {
+                line: line.clone(),
+                count: 1,
+                first: *at,
+                last: *at,
+                candidates: names,
+            }),
+        }
+    }
+    groups
 }

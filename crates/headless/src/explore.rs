@@ -21,8 +21,11 @@
 //! neither cuts the other's branches. A run that meets a node it showed
 //! earlier in the same run ends as a [`End::Loop`]; one that meets a node
 //! another run expanded ends as [`End::Joined`] (that run queued its
-//! options). Both are normal ends. State the driver cannot see (attributes,
-//! varps) is not part of a node: docs/dialogue-explorer.md, Limits.
+//! options). Both are normal ends only when the driver proves the state
+//! whole ([`Observed::state_proven`]: the live driver adds the server's
+//! digest of every attribute and varp); a loop or join reached after an
+//! option choice without that proof is graded incomplete, never silently
+//! ok, since a choice may have changed state the key does not hold.
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, future::Future};
 
@@ -122,6 +125,10 @@ pub struct Observed {
     /// When the step ran, in milliseconds since the driver's epoch (the
     /// live driver matches world log lines to steps with it).
     pub window: Option<(u64, u64)>,
+    /// `state` holds every state the dialogue can branch on (the live
+    /// driver: inventory, equipment and the server's attribute and varp
+    /// digest). Without it a loop or join after a choice is incomplete.
+    pub state_proven: bool,
 }
 impl Observed {
     pub fn new(outcome: Outcome) -> Self {
@@ -348,12 +355,16 @@ pub struct Path {
     /// A replayed choice met another menu than the run that queued it
     /// (randomness, or state the node key cannot see): what differed.
     pub divergence: Option<String>,
+    /// The path ended as a loop or join after an option choice, at a node
+    /// whose state the driver did not prove whole.
+    pub unproven: bool,
 }
 impl Path {
-    /// The path's grade: its end's, or incomplete when the replay diverged.
+    /// The path's grade: its end's, or incomplete when the replay diverged
+    /// or a loop or join's state is not proven.
     pub fn severity(&self) -> Severity {
         let end = self.end.severity();
-        if self.divergence.is_some() {
+        if self.divergence.is_some() || self.unproven {
             end.min(Severity::Incomplete)
         } else {
             end
@@ -408,6 +419,7 @@ impl Path {
             "notes": self.notes,
             "inventory": self.inventory,
             "divergence": self.divergence,
+            "unproven": self.unproven,
             "steps": self.steps.iter().map(|s| json!({
                 "screen": s.screen.json(),
                 "took": s.took.as_ref().map(Move::json),
@@ -532,11 +544,13 @@ pub async fn explore<D: Driver>(driver: &mut D, limits: Limits) -> Exploration {
         let mut choices: Vec<Choice> = Vec::new();
         let mut seen: Vec<(Node, usize)> = Vec::new();
         let mut divergence = None;
+        let mut unproven = false;
         let mut queued: Vec<Vec<Choice>> = Vec::new();
         let (end, mut notes, end_window) = loop {
             let notes = std::mem::take(&mut observed.notes);
             let window = observed.window;
             let state = std::mem::take(&mut observed.state);
+            let proven = observed.state_proven;
             let screen = match observed.outcome.take() {
                 Some(Outcome::Screen(screen)) => screen,
                 Some(other) => break (End::from(other), notes, window),
@@ -558,6 +572,7 @@ pub async fn explore<D: Driver>(driver: &mut D, limits: Limits) -> Exploration {
                         .map(|s| (s.screen.kind, s.screen.lines.clone()));
                     let node: Node = (screen.title.clone(), screen.lines.clone(), before, state);
                     if let Some(&(_, at)) = seen.iter().find(|(n, _)| *n == node) {
+                        unproven = !proven && !choices.is_empty();
                         break ended(&mut steps, window, End::Loop { to: at }, screen, notes);
                     }
                     seen.push((node.clone(), steps.len()));
@@ -584,6 +599,7 @@ pub async fn explore<D: Driver>(driver: &mut D, limits: Limits) -> Exploration {
                         }
                     } else {
                         if let Some(&by) = expanded.get(&node) {
+                            unproven = !proven && !choices.is_empty();
                             break ended(
                                 &mut steps,
                                 window,
@@ -642,6 +658,7 @@ pub async fn explore<D: Driver>(driver: &mut D, limits: Limits) -> Exploration {
             end_window,
             inventory: finished.inventory,
             divergence,
+            unproven,
         });
     }
     Exploration {
@@ -726,6 +743,11 @@ pub fn summary(label: &str, exploration: &Exploration) -> String {
         if let Some(d) = &p.divergence {
             out.push_str(&format!("      replay diverged: {d}\n"));
         }
+        if p.unproven {
+            out.push_str(
+                "      the state at that menu is not proven the same (attributes and varps unseen)\n",
+            );
+        }
         if let Some(line) = p.last_line() {
             out.push_str(&format!("      last line: {line:?}\n"));
         }
@@ -767,6 +789,8 @@ mod tests {
         /// From the run after this many, the menu at this index shows
         /// these options instead.
         shifts: Option<(usize, usize, Menu)>,
+        /// The fake's state is the whole state (proven).
+        proven: bool,
     }
     impl Fake {
         fn new(nodes: Vec<Node>) -> Self {
@@ -778,6 +802,7 @@ mod tests {
                 finished: 0,
                 log: vec![],
                 shifts: None,
+                proven: true,
             }
         }
         fn node(&self, i: usize) -> Node {
@@ -832,6 +857,7 @@ mod tests {
             Observed {
                 outcome: Some(outcome),
                 state: format!("held {}", self.held),
+                state_proven: self.proven,
                 ..Observed::default()
             }
         }
@@ -1003,6 +1029,39 @@ mod tests {
         let e = block(explore(&mut fake, Limits::default()));
         assert_eq!(kinds(&e), vec!["closed", "closed", "joined"]);
         assert_eq!(e.paths[2].end, End::Joined { run: 0 });
+    }
+
+    #[test]
+    fn a_loop_or_join_after_a_choice_without_proven_state_is_incomplete() {
+        // The same tree as the join test, with a driver that cannot see the
+        // whole state: the join after a choice fails as incomplete.
+        let top: Menu = &[("A", Next::To(2)), ("B", Next::To(2))];
+        let shared: Menu = &[("X", Next::Close), ("Y", Next::Close)];
+        let mut fake = Fake::new(vec![
+            Node::Say("Hi", Next::To(1)),
+            Node::Menu(top),
+            Node::Say("Then", Next::To(3)),
+            Node::Menu(shared),
+        ]);
+        fake.proven = false;
+        let e = block(explore(&mut fake, Limits::default()));
+        assert_eq!(kinds(&e), vec!["closed", "closed", "joined"]);
+        assert!(e.paths[2].unproven);
+        assert_eq!(e.paths[2].severity(), Severity::Incomplete);
+        assert_eq!(e.worst(), Severity::Incomplete);
+        assert!(summary("t", &e).contains("not proven the same"));
+        // A loop back to the first menu after choosing Again is unproven
+        // too; with the state proven, the same loop is ok.
+        let menu: Menu = &[("Again", Next::To(0)), ("Stop", Next::Close)];
+        let mut fake = Fake::new(vec![Node::Say("Hi", Next::To(1)), Node::Menu(menu)]);
+        fake.proven = false;
+        let e = block(explore(&mut fake, Limits::default()));
+        assert_eq!(kinds(&e), vec!["loop", "closed"]);
+        assert!(e.paths[0].unproven);
+        let mut fake = Fake::new(vec![Node::Say("Hi", Next::To(1)), Node::Menu(menu)]);
+        let e = block(explore(&mut fake, Limits::default()));
+        assert!(!e.paths[0].unproven);
+        assert_eq!(e.worst(), Severity::Ok);
     }
 
     #[test]

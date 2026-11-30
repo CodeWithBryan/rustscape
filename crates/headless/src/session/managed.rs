@@ -20,11 +20,7 @@ use tokio::{
 
 const CYCLE: Duration = Duration::from_millis(20);
 const BYTE_LIMIT: usize = 1024 * 1024;
-/// Frames held for the consumer (the byte budget above bounds their size).
-/// Since the quest framework (#96) and the wave ports reached main, a
-/// live-world login's burst outruns 256: live_agent's session closed with
-/// ObservationOverflow before the scene arrived (4096 passes).
-const FRAME_LIMIT: usize = 4096;
+const FRAME_LIMIT: usize = 256;
 const COMMAND_LIMIT: usize = 64;
 const WRITE_TIMEOUT: Duration = Duration::from_secs(15);
 

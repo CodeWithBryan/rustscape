@@ -10,7 +10,7 @@ scenario for each branch.
 
 Read this section before changing the explorer, its target files or the live world's log tap.
 
-- Run the explorer's own tests: `cargo test -p rs09-headless --lib explore` (the search over scripted trees, 8
+- Run the explorer's own tests: `cargo test -p rs09-headless --lib explore` (the search over scripted trees, 9
   tests) and `cargo test -p rs09-headless --test dialogue_explorer` (the target files parse with known keys only, the
   level table; without `RS09_EXPLORE` the exploration itself is SKIPPED). The tap's tests are in
   `world/live/log_tap.rs` (`cargo test -p rs09-server --lib log_tap`).
@@ -20,16 +20,22 @@ Read this section before changing the explorer, its target files or the live wor
   either the change's intent or a regression.
 - The explorer stays out of the normal runs. It is its own test binary in the headless crate, and it explores only
   when `RS09_EXPLORE` is set. It never joins `live_world`, whose run time it must not add to.
-- The log tap only copies text. It sends nothing, changes no state, and costs one atomic load when off. Nothing in
-  `rs09-server` enables it. Keep it that way: the tap is a test instrument, not a feature.
+- The log tap only copies text and, after each of a player's ticks, a digest of its attributes and varps. It sends
+  nothing, changes no state, and costs one atomic load when off. Nothing in `rs09-server` enables it. Keep it that
+  way: the tap is a test instrument, not a feature.
 - A target file names state only through the save (location, inventory, skills, attributes, quest stages, ironman
   mode) and the account's rights. It never uses a command or a server hook to set state: the run must start from what
   a real player's save and account can hold.
 - Never loosen the hang wait to make a slow branch pass. It counts world ticks (player updates), not wall time. A
   branch that needs more than 12 ticks between screens is a finding, unless its pause is the original's own (and
   then the target's doc says so).
-- A node is an options screen with the screen before it and the visible state (inventory, equipment), never menu
-  text alone: text alone cuts a generic Yes/No asked in two places, or a menu shown again after a purchase.
+- A node is an options screen with the screen before it and the whole state (inventory, equipment, and the server's
+  digest of every attribute and varp), never menu text alone: text alone cuts a generic Yes/No asked in two places,
+  or a menu shown again after a purchase. A loop or join after an option choice whose state the driver cannot prove
+  whole (no digest) is incomplete, never silently ok.
+- A refusal or error outside any player's packet, tick or pulse (the world bucket) fails the run. Never filter one
+  out to make a run pass; the PacketProcessor's second copy of a packet error is the one line left out (the tap
+  already credits that error to the packet's player).
 
 ## Running it
 
@@ -43,8 +49,9 @@ RS09_EXPLORE=npc:2237 cargo test -p rs09-headless --test dialogue_explorer -- --
   NPC, at its first spawn in `data/configs/npc_spawns.json`, with the seed character's state), comma-separated.
 - `RS09_EXPLORE_OUT`: where the report goes (default `target/dialogue-explorer`): `report.json` and `summary.txt`.
 - `RS09_EXPLORE_REPORT_ONLY=1`: write the report and pass. Without it the test fails when a target has a problem or
-  an incomplete grade (below): a limit hit, a replay that diverged and an expectation not met fail too.
+  an incomplete grade (below), or when the world bucket holds a refusal or error.
 - `RS09_EXPLORE_JOBS` (default 8): targets explored at once, each by its own character in the same world.
+  `RS09_EXPLORE_JOBS=1` attributes every world-bucket line exactly: only one target runs at a time.
 - `RS09_EXPLORE_DEPTH` (default 80 screens per path), `RS09_EXPLORE_RUNS` (default 150 paths per target),
   `RS09_EXPLORE_HANG_TICKS` (default 12 world ticks without a change before a step is a hang; a world that does not
   tick for 5 s a tick is an error).
@@ -92,11 +99,14 @@ is listed at the end of the summary as not explored.
 - **Search** (`rs09_headless::explore`). Depth first over option choices. A run replays its prefix of choices, takes
   the first option past the prefix, and queues every other option there as a new prefix. State is restored by a
   fresh character per run, since the world has no save-state reset. Each run is one new path, so runs = paths.
-- **Nodes.** An options screen is a node: its title and options, the screen just before it, and the state the
-  driver sees (inventory and equipment). A node shown again in the same run ends it as `loop`. A node another run
-  already expanded ends it as `joined`: that run queued the node's options. Menu text alone is never a node, so a
-  generic Yes/No after two different questions is two nodes, and a menu shown again after a purchase (the
-  inventory changed) is expanded again.
+- **Nodes.** An options screen is a node: its title and options, the screen just before it, and the state: the
+  inventory and equipment the client sees, and the tap's digest of every attribute and varp the server holds
+  (`log_tap::digest`, recorded after each of the player's ticks). A node shown again in the same run ends it as
+  `loop`. A node another run already expanded ends it as `joined`: that run queued the node's options. Equal keys
+  mean the same menu, reached from the same screen, with the same attributes and varps: that is what makes a loop or
+  a join safe to stop at. Menu text alone is never a node, so a generic Yes/No after two different questions is two
+  nodes, and a menu shown again after a purchase or an attribute change is expanded again. Without a digest (a tap
+  that recorded none), a loop or join reached after an option choice is graded incomplete.
 - **Replays.** A replayed choice checks that the menu it meets has the title and options it was queued on, and picks
   the option by its text. A different menu (randomness, or state the node cannot see) marks the path `diverged`,
   graded incomplete.
@@ -109,8 +119,10 @@ is listed at the end of the summary as not explored.
   packets are handled, its tick runs or a world pulse that checks it runs, with the error a packet, tick or pulse
   answered. Lines written outside any player's context (an NPC's tick, a pulse with no player) go to the world
   bucket. The explorer reads it every 200 ms while targets run, keeps its refusals and errors, lists them at the end
-  of the summary with their time, and notes each on every step running when it was read (`world (not
-  attributed)`). With several targets at once such a line cannot be pinned on one; `RS09_EXPLORE_JOBS=1` pins it. A line holding `content::REFUSED`
+  of the summary, grouped by text with their count, first and last time and the candidate targets (those whose runs,
+  login included, were in progress then), and notes each on every step running when it was read (`world (not
+  attributed)`). Any such line fails the run. With several targets at once a line cannot be pinned on one target;
+  `RS09_EXPLORE_JOBS=1` pins it exactly. A line holding `content::REFUSED`
   ("not ported in the live world: ") is a refusal. Whether the chatbox is closed afterwards decides the dead-end
   rule. Any other packet or tick error is an error. New not-ported answers and game messages are kept as notes on
   the step. The answers every tick gives before Talk-to and the development mode's debug blocks are left out.
@@ -129,13 +141,14 @@ Each path ends one way, from worst to best:
 | `depth-limit` | incomplete | the path ran past the depth limit; branches the run limit left are counted as unexplored |
 | (any, `diverged`) | incomplete | a replayed choice met another menu than the one it was queued on |
 | (target) | incomplete | a `reach` or `gains` expectation no path met |
+| (`loop`/`joined`, unproven) | incomplete | a loop or join after an option choice whose state has no digest |
 | `refused-closed` | refusal | a named refusal, closed cleanly by the dead-end rule: a known gap |
 | `closed` | ok | the dialogue closed normally |
 | `interface` | ok | an interface outside the chatbox opened (a shop, the bank) |
-| `loop` | ok | the same node (menu, the screen before it, the visible state) again in the same run |
+| `loop` | ok | the same node (menu, the screen before it, inventory, equipment, attributes, varps) again in the same run |
 | `joined` | ok | a node another run expanded |
 
-Problem and incomplete fail the test (unless `RS09_EXPLORE_REPORT_ONLY=1`).
+Problem and incomplete fail the test, and so does a world-bucket line (unless `RS09_EXPLORE_REPORT_ONLY=1`).
 
 `report.json` holds every path: its route, its choices, every screen (kind, title, lines), the move made on it, the
 notes of each step, the end, the inventory's change over the run and any divergence; per target its expectations
@@ -148,8 +161,9 @@ line, and the world lines at the end.
 - One character, one world: a branch that needs a second player, a moving NPC's position, the time of day or a
   random draw is walked only as the run happens to meet it. A replay that meets a different menu than the run that
   queued it is marked `diverged`.
-- A node's state is what the client sees (inventory, equipment). A choice that changes only an attribute or a varp
-  and then returns to the same menu through the same screen is taken as the same node (`loop` or `joined`).
+- A node's state is the inventory, equipment, attributes and varps. Anything else a dialogue could read (another
+  player, the NPC's own state, the clock, a random draw) is not in it; a branch on those shows as a replay that
+  diverged.
 - State comes only from the target file. A branch behind state no target sets (a quest stage, an item) is not
   reached. Add a target for it.
 - Input prompts (amounts, names) are not answered: a dialogue that opens one ends as a `hang` with the chatbox open
