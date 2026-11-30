@@ -785,6 +785,29 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   (recorded as GameWorld.settings, apart from the core's "settings"), the
   shoelace open's arguments evaluated every pass and the call-site null
   check of the plugin's npc field before openDialogue.
+- For the Lumbridge combat tutors (world/content/lumbridge: HarlanDialogue,
+  RangedTutorDialogue, MagicTutorDialogue, GameInstructorPlugin and their
+  shared tutors::Host; world/live/ported/tutors.rs and npc_options.rs), run
+  `cargo xtask harlan-dialogue-oracle --check`, `ranged-tutor-dialogue-oracle
+  --check` and `magic-tutor-dialogue-oracle --check` with Python/JDK 11, `cargo
+  test -p rs09-server --test all -- suite::content_harlan_dialogue::
+  suite::content_ranged_tutor_dialogue:: suite::content_magic_tutor_dialogue::
+  suite::content_registry::` and the live_world `harlan`, `nemarti` and
+  `mikasi` scenarios, plus what a content port runs (above). Preserve the
+  582, 715 and 835 cases. Keep Harlan's hasBoth count per container and
+  item, stage 16 repeating for a held shield, the stage written after a
+  refused add's end(); the claim time read before the clock, the refusal
+  order (bow, then arrows; inventory, bank, worn), BOW and ARROW built per
+  instance (the prototype's at its first getIds), the arrows retried at
+  stage 230; Mikasi's scan (x outer, two location reads per tile, droppedBy
+  storing the dropper, getDropper read twice, "mind" whenever a mind rune is
+  on the tile), worn runes unchecked and the claim without a dialogue. Static
+  Item constants are not recorded (the kit's Item stand-in, constant_item)
+  and no corpus compares them. The cases verify the dialogue and handler
+  logic over the kit's stand-in containers, skills and GlobalData, not
+  those services' original bodies; live container behaviour is covered
+  only by the three live_world scenarios.
+  Skillcape.purchase stays a refusal by name live. See docs/combat-tutors.md.
 - For core.api (world/content_api: every ContentAPI.kt function, its
   ContainerisedItem, GAMETAB, SecondaryBankAccountActivationResult and
   SkillDialogueBuilder, and the other core/api files: ApiExtensions,

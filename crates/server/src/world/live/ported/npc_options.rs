@@ -1,0 +1,63 @@
+//! Ported content NPC option handlers in the live world
+//! (`content::LIVE_NPC_OPTION_HANDLERS`): the handler object their
+//! `newInstance` puts into NPC definitions, `NPCDefinition.getHandlers()`
+//! (super::super::walk `npc_definition_handlers`, read by the NPC
+//! InteractPlugin's getOptionHandler in super::super::items), and the
+//! deferred `handle(player, npc, option)` the legacy arrival reaches.
+use super::super::{P, familiars::NpcHandlerCall, host::Live};
+use crate::{definitions::option_handler, world::content};
+
+/// A ported content handler object: the scanned class it belongs to.
+pub struct ContentNpcHandler {
+    pub class: &'static str,
+}
+impl option_handler::NativeOptionHandler for ContentNpcHandler {}
+
+impl Live {
+    /// The scanned class of a ported content NPC option handler object.
+    pub fn content_npc_handler_class(handle: &option_handler::Handle) -> Option<&'static str> {
+        handle.read().value::<ContentNpcHandler>().map(|h| h.class)
+    }
+    /// `NPCDefinition.forId(npc).getHandlers().put(key, handler)`: one
+    /// handler object per class (the original's plugin instance), stored
+    /// under the key in that NPC id's definition.
+    pub fn put_content_npc_handler(&mut self, npc: i32, key: &str, class: &'static str) {
+        let existing = self
+            .walk
+            .npc_definition_handlers
+            .values()
+            .find(|h| Self::content_npc_handler_class(h) == Some(class))
+            .cloned();
+        let handler = existing
+            .unwrap_or_else(|| option_handler::Handler::new(class, ContentNpcHandler { class }));
+        self.walk
+            .npc_definition_handlers
+            .insert((npc, key.to_owned()), handler);
+    }
+    /// Runs a deferred content NPC option handler; `false` sends the legacy
+    /// arrival's "Nothing interesting happens."
+    pub fn run_content_npc_handler(&mut self, call: NpcHandlerCall, class: &'static str) {
+        let p = P(call.player.clone());
+        if !self.inner.players.contains_key(&p.node()) {
+            return;
+        }
+        let Some(handler) = content::npc_option_handler::<Live>(class) else {
+            self.inner
+                .log_line(format!("{class}: no native port of the NPC option handler"));
+            return;
+        };
+        let npc = P(call.npc.clone());
+        match (handler.handle)(self, &call.player, &npc, &call.option) {
+            Ok(true) => {}
+            Ok(false) => {
+                let _ = self
+                    .inner
+                    .message(&p, crate::world::legacy_interaction::NOTHING);
+            }
+            Err(e) => self
+                .inner
+                .log_line(format!("{} failed: {e:?}", handler.simple_name)),
+        }
+        self.inner.drain(&p);
+    }
+}

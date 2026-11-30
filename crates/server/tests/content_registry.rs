@@ -43,15 +43,34 @@ fn live_dialogues_are_scanned_ported_and_free_of_stubs() {
             "{class} has no content::dialogue_plugin arm"
         );
         let simple = class.rsplit('.').next().unwrap();
-        let declaration = format!("pub struct {simple};");
+        // A unit struct, or a generic one holding instance fields.
+        let declarations = [
+            format!("pub struct {simple};"),
+            format!("pub struct {simple}<"),
+        ];
         let (path, text) = texts
             .iter()
-            .find(|(_, t)| t.contains(&declaration))
+            .find(|(_, t)| declarations.iter().any(|d| t.contains(d)))
             .unwrap_or_else(|| panic!("no module under world/content declares {simple}"));
         assert!(
             !text.contains("is not ported yet"),
             "{class} is registered live but {} still has a scaffold stub (\"is not ported yet\")",
             path.display()
+        );
+    }
+}
+
+#[test]
+fn live_npc_option_handlers_are_scanned_and_ported() {
+    let scanned = rs09_server::startup::scan::section("scan.initializable");
+    for class in content::LIVE_NPC_OPTION_HANDLERS {
+        assert!(
+            scanned.contains(class),
+            "{class} is in LIVE_NPC_OPTION_HANDLERS but not in scan.initializable"
+        );
+        assert!(
+            content::npc_option_handler::<rs09_server::world::live::host::Live>(class).is_some(),
+            "{class} has no content::npc_option_handler arm"
         );
     }
 }

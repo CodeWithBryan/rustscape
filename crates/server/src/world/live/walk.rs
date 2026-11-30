@@ -79,6 +79,11 @@ pub struct Walk {
     /// `NPCDefinition.setOptionHandler`'s global handlers by option name
     /// (FamiliarNPCOptionPlugin's five, super::familiars).
     pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
+    /// The NPC definitions' own handlers (`NPCDefinition.getHandlers()`,
+    /// "option:<name>" by NPC id): what ported content plugins put there
+    /// (super::ported, GameInstructorPlugin's Claim).
+    pub npc_definition_handlers:
+        BTreeMap<(i32, String), crate::definitions::option_handler::Handle>,
     /// An NPC InteractPlugin is being handled or has arrived (the legacy
     /// runtime's handler ids are the ground option registry's).
     pub npc_dispatch: bool,
@@ -199,6 +204,9 @@ pub enum Deferred {
     /// FamiliarNPCOptionPlugin reached by the legacy arrival
     /// (super::familiars).
     NpcHandler(super::familiars::NpcHandlerCall),
+    /// A ported content NPC option handler (its scanned class) reached by
+    /// the legacy arrival (super::ported).
+    ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
@@ -879,6 +887,18 @@ impl player_walk::Services for WalkHost<'_> {
         if let (crate::world::movement::DestinationService::Option(_), Some(target)) =
             (&service, target)
             && self.players.contains_key(&target)
+        {
+            return Ok(None);
+        }
+        // An NPC option handler's getDestination: OptionHandler's null.
+        // FamiliarNPCOptionPlugin (super::familiars) and the ported content
+        // handlers (super::ported, GameInstructorPlugin) do not override it.
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && self.npcs.rows.contains_key(&target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && (super::host::Live::is_familiar_npc_plugin(&handler)
+                || super::host::Live::content_npc_handler_class(&handler).is_some())
         {
             return Ok(None);
         }

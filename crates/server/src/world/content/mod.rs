@@ -10,7 +10,10 @@
 //! success). [`dialogue_plugin`] is the table the replay tests read; the
 //! live world registers only the classes of [`LIVE_DIALOGUES`], in the class
 //! scan's order among themselves (world/live/ported).
-use crate::world::{dialogue::Plugin, dialogue_dsl};
+use crate::world::{
+    dialogue::{self, Plugin},
+    dialogue_dsl,
+};
 
 pub mod lumbridge;
 // content-scaffold: modules
@@ -33,6 +36,10 @@ macro_rules! hosts {
 }
 hosts! {
     lumbridge::donie_dialogue::Host,
+    lumbridge::tutors::Host,
+    lumbridge::harlan_dialogue::Host,
+    lumbridge::ranged_tutor_dialogue::Host,
+    lumbridge::magic_tutor_dialogue::Host,
     // content-scaffold: hosts
 }
 
@@ -42,7 +49,39 @@ hosts! {
 /// (docs/content-porting.md, step 6): until then Talk-to keeps the named
 /// not_ported answer. The scaffold never adds one, and the content_registry
 /// test fails while a module of a listed class keeps a "not ported yet" stub.
-pub const LIVE_DIALOGUES: &[&str] = &["content.region.misthalin.lumbridge.dialogue.DonieDialogue"];
+pub const LIVE_DIALOGUES: &[&str] = &[
+    "content.region.misthalin.lumbridge.dialogue.DonieDialogue",
+    "content.region.misthalin.lumbridge.dialogue.HarlanDialogue",
+    "content.region.misthalin.lumbridge.dialogue.RangedTutorDialogue",
+    "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue",
+];
+
+/// The NPC option handler plugins the live world registers
+/// (`Live::install_ported`, ClassScanner's OPTION_HANDLER branch:
+/// `newInstance(null)`), by scanned class name.
+pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[lumbridge::game_instructor::CLASS];
+
+/// A ported NPC option handler plugin (an OptionHandler whose
+/// `newInstance` writes itself into NPC definitions): its registration and
+/// its `handle(player, npc, option)`.
+pub struct NpcOptionHandler<H: Host> {
+    /// `getClass().getSimpleName()`.
+    pub simple_name: &'static str,
+    pub new_instance: fn(&mut H) -> dialogue::Result<()>,
+    pub handle: fn(&mut H, &dialogue::NodeHandle, &H::Npc, &str) -> dialogue::Result<bool>,
+}
+
+/// The native port of a scanned NPC option handler class.
+pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
+    match class {
+        lumbridge::game_instructor::CLASS => Some(NpcOptionHandler {
+            simple_name: lumbridge::game_instructor::SIMPLE_NAME,
+            new_instance: lumbridge::game_instructor::new_instance::<H>,
+            handle: lumbridge::game_instructor::handle::<H>,
+        }),
+        _ => None,
+    }
+}
 
 /// The native prototype of a ported `DialoguePlugin`, by the scanned class
 /// name (`scan.initializable`), for ClassScanner's DIALOGUE branch
@@ -51,6 +90,15 @@ pub fn dialogue_plugin<H: Host>(class: &str) -> Option<Plugin<H>> {
     let plugin = match class {
         "content.region.misthalin.lumbridge.dialogue.DonieDialogue" => {
             lumbridge::donie_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.HarlanDialogue" => {
+            lumbridge::harlan_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.RangedTutorDialogue" => {
+            lumbridge::ranged_tutor_dialogue::prototype()
+        }
+        "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue" => {
+            lumbridge::magic_tutor_dialogue::prototype()
         }
         // content-scaffold: dialogue plugins
         _ => return None,
