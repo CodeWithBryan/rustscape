@@ -181,6 +181,10 @@ pub struct Inner {
     pub entity_hooks: super::events::EntityHooks,
     /// The players a test probes ([`super::boot::Options::event_probe`]).
     pub event_probe: Vec<String>,
+    /// `QuestRepository.QUESTS` (super::quests).
+    pub quests: std::sync::Arc<crate::world::quests::Registry>,
+    /// The test probe of [`super::boot::Options::quest_probe`].
+    pub quest_probe: bool,
     /// Combat, deaths, NPC masks and prayer ([`super::combat`]).
     pub combat: super::combat::CombatWorld,
     /// The live InterfaceListeners registry (the world's `listeners`, shared),
@@ -602,7 +606,7 @@ impl interfaces::Context for Inner {
     fn close_event(
         &mut self,
         event: interfaces::CloseEvent,
-        _: &interfaces::Handle,
+        c: &interfaces::Handle,
     ) -> interfaces::Result<bool> {
         // The bank's captured BankClose (super::bank) and
         // Component.setUnclosable's event (!close_c_).
@@ -611,6 +615,10 @@ impl interfaces::Context for Inner {
         }
         // BankDepositBoxListener's close event (super::banks).
         if let Some(result) = self.deposit_box_close_event(&event) {
+            return result;
+        }
+        // Quest.finish's reward component (super::quests).
+        if let Some(result) = self.quest_reward_close_event(&event, c) {
             return result;
         }
         if event

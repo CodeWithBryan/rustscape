@@ -500,14 +500,40 @@ impl gi::Host for Everyday<'_> {
     fn remove_tabs(&mut self, _: &Self::Node, _: &[i32]) -> Result<()> {
         refuse("remove_tabs")
     }
-    fn has_requirement(&mut self, _: &Self::Node, _: &str, _: bool) -> Result<bool> {
-        refuse("has_requirement")
+    fn has_requirement(&mut self, player: &Self::Node, quest: &str, message: bool) -> Result<bool> {
+        // ContentAPI hasRequirement (world::live::quests).
+        let p = self.player(player)?;
+        self.0
+            .0
+            .inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::api::has_requirement(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest)?,
+                    message,
+                )
+            })
+            .map_err(bind)
     }
     fn quests(&mut self) -> Result<Vec<i32>> {
-        refuse("quests")
+        // QuestRepository.getQuests().values' quest points.
+        Ok(self
+            .0
+            .0
+            .inner
+            .quests
+            .values()
+            .map(|q| q.definition().points)
+            .collect())
     }
-    fn quest_points(&mut self, _: &Self::Node) -> Result<i32> {
-        refuse("quest_points")
+    fn quest_points(&mut self, player: &Self::Node) -> Result<i32> {
+        let p = self.player(player)?;
+        self.0
+            .0
+            .inner
+            .quest_call(&p, |h, me| crate::world::quests::repository::points(h, me))
+            .map_err(bind)
     }
     fn lock(&mut self, _: &Self::Node, _: i32) -> Result<()> {
         refuse("lock")
