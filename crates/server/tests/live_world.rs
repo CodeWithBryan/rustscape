@@ -1623,10 +1623,11 @@ async fn drive(
     .await;
     // Where traceone is when it leaves (it walked, then walked to the NPC).
     let target = one.position();
+    let players = saves.join("players");
+    let before = save_stamp(&players, "traceone");
     one.writer.close(1000, "logout").await.unwrap();
 
     // Both saves are written by the saver thread.
-    let players = saves.join("players");
     let end = Instant::now() + Duration::from_secs(15);
     while !(players.join("traceone.json").exists() && players.join("tracetwo.json").exists()) {
         assert!(Instant::now() < end, "saves were not written");
@@ -1640,14 +1641,17 @@ async fn drive(
             .unwrap_or_else(|e| panic!("{name}.json: {e:?}"));
         assert!(json.get("core_data").is_some(), "{name}.json has core_data");
     }
-    let saved = std::fs::read_to_string(players.join("traceone.json")).unwrap();
-    let saved: Value = serde_json::from_str(&saved).unwrap();
-    let location = saved["core_data"]["location"].as_str().unwrap().to_owned();
-    assert_eq!(
-        location,
-        format!("{},{},{}", target[0], target[1], target[2]),
-        "traceone's saved location"
-    );
+    // An autosave can hold traceone before its walk to the NPC.
+    let location = format!("{},{},{}", target[0], target[1], target[2]);
+    logout_save(
+        &players,
+        "traceone",
+        before,
+        &format!("the location {location}"),
+        None,
+        |s| s["core_data"]["location"] == location.as_str(),
+    )
+    .await;
 
     // RS09_LIVE_SCENARIOS=a,b runs only the named scenarios after the first
     // character's save (a shortcut while working on one of them).
@@ -3858,13 +3862,19 @@ async fn multiway_part(
     };
     one.until(Duration::from_secs(15), "Zeke", |c| zeke(c).is_some())
         .await;
-    let (index, _) = zeke(&one).unwrap();
-    one.send(npc_option1(index)).await;
-    one.until(Duration::from_secs(30), "the walk to Zeke", |c| {
-        let Some((_, z)) = zeke(c) else { return false };
-        let p = c.position();
-        (p[0] - z[0]).abs().max((p[1] - z[1]).abs()) <= 1
-    })
+    // Zeke wanders: a walk that ends a tile beyond him clicks him again
+    // where he now stands (npc_action_until).
+    npc_action_until(
+        &mut one,
+        "the walk to Zeke",
+        |c| zeke(c).map(|(i, _)| i),
+        npc_option1,
+        |c| {
+            let Some((_, z)) = zeke(c) else { return false };
+            let p = c.position();
+            (p[0] - z[0]).abs().max((p[1] - z[1]).abs()) <= 1
+        },
+    )
     .await;
     one.pump(Duration::from_secs(2)).await;
     let closes: Vec<i32> = one.frames[frames_from..]
@@ -4444,6 +4454,12 @@ async fn use_with_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     })
     .await;
     let index = keeper(&one).unwrap();
+    // Where the shop keeper stood when the dagger was used on it.
+    let clicked = {
+        let base = one.base.unwrap();
+        let tile = one.npcs.actors.get(&(index as usize)).unwrap().tile;
+        [base[0] + tile[0], base[1] + tile[1]]
+    };
     let from = one.messages.len();
     one.send(use_with_npc(1205, 0, index)).await;
     one.until(Duration::from_secs(20), "nothing interesting (NPC)", |c| {
@@ -4465,11 +4481,15 @@ async fn use_with_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         .find(|(_, m)| m.starts_with("With: "))
         .map(|(_, m)| m.clone());
     eprintln!("useone's debug line: {with:?}");
-    // The debug line carries the shop keeper's tile when the walk arrived:
-    // useone is never on it (DestinationFlag.ENTITY). The shop keeper
-    // wanders, and MovementPulse leads a walking target
+    // The debug line carries the shop keeper's tile when the walk arrived.
+    // A shop keeper standing still is reached from a tile next to it
+    // (DestinationFlag.ENTITY; a mover inside it steps out first). The shop
+    // keeper wanders, and MovementPulse leads a walking target
     // (checkForEntityPathInterrupt) and reaches it from a tile around the
-    // led point, so the arrival is one to three tiles from it.
+    // led point, so the arrival is one to three tiles from it, or none when
+    // the shop keeper's own step in that tick took it onto useone's tile:
+    // the led-point test (`radius` 1 while the target has a path) does not
+    // look at the target's tile.
     let with = with.expect("useone's debug line for the shop keeper");
     let tile: Vec<i32> = with
         .strip_prefix("With: NPC 520, [")
@@ -4480,8 +4500,8 @@ async fn use_with_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         .collect();
     let arrival = (at[0] - tile[0]).abs().max((at[1] - tile[1]).abs());
     assert!(
-        (1..=3).contains(&arrival),
-        "useone near the shop keeper at arrival, not {arrival} tiles from {tile:?}"
+        (1..=3).contains(&arrival) || (arrival == 0 && tile[..2] != clicked),
+        "useone near the shop keeper at arrival, not {arrival} tiles from {tile:?} (it stood at {clicked:?} when used on)"
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -5008,14 +5028,18 @@ async fn use_object_scenario(address: std::net::SocketAddr, saves: &std::path::P
         "usepoison poisoned the fountain 153 at [3087, 3334, 0] once: walked {start:?} -> {:?}",
         poison.position()
     );
+    let before = save_stamp(&players, "usepoison");
     poison.writer.close(1000, "logout").await.unwrap();
-    tokio::time::sleep(Duration::from_secs(2)).await;
     // `/save:piranhas-killed` went into the save.
-    let saved = std::fs::read_to_string(players.join("usepoison.json")).expect("usepoison's save");
-    assert!(
-        saved.contains("piranhas-killed"),
-        "the saved attribute is in usepoison's save"
-    );
+    logout_save(
+        &players,
+        "usepoison",
+        before,
+        "piranhas-killed",
+        None,
+        |s| s.to_string().contains("piranhas-killed"),
+    )
+    .await;
 
     let start = [2946, 3379, 0];
     write_save(&players, "traceone", "usecheese", start, &[(0, 1985, 1)]);
@@ -5120,14 +5144,18 @@ async fn use_object_scenario(address: std::net::SocketAddr, saves: &std::path::P
         "usecoal filled and emptied the coal truck 2114 at [2696, 3504, 0]: walked {start:?} -> {:?}",
         coal.position()
     );
+    let before = save_stamp(&players, "usecoal");
     coal.writer.close(1000, "logout").await.unwrap();
-    tokio::time::sleep(Duration::from_secs(2)).await;
     // `/save:coal-truck-inventory` went into the save.
-    let saved = std::fs::read_to_string(players.join("usecoal.json")).expect("usecoal's save");
-    assert!(
-        saved.contains("coal-truck-inventory"),
-        "the saved attribute is in usecoal's save"
-    );
+    logout_save(
+        &players,
+        "usecoal",
+        before,
+        "coal-truck-inventory",
+        None,
+        |s| s.to_string().contains("coal-truck-inventory"),
+    )
+    .await;
 
     // KaramjaBananaCrateListener: Luthas' crate 2072 at [2943, 3151, 0]
     // with the task given in the save's GlobalData.
@@ -5192,20 +5220,18 @@ async fn use_object_scenario(address: std::net::SocketAddr, saves: &std::path::P
         "usecrate packed three bananas and the rum into the crate 2072 at [2943, 3151, 0]: walked {start:?} -> {:?}",
         banana.position()
     );
+    // The 50-tick autosave can already hold the bananas without the rum.
+    let before = save_stamp(&players, "usecrate");
     banana.writer.close(1000, "logout").await.unwrap();
-    tokio::time::sleep(Duration::from_secs(2)).await;
-    let saved: Value = serde_json::from_str(
-        &std::fs::read_to_string(players.join("usecrate.json")).expect("usecrate's save"),
+    logout_save(
+        &players,
+        "usecrate",
+        before,
+        "the bananas in GlobalData and stashed-rum",
+        None,
+        |s| s["globalData"]["karamjaBananas"] == "3" && s.to_string().contains("stashed-rum"),
     )
-    .unwrap();
-    assert_eq!(
-        saved["globalData"]["karamjaBananas"], "3",
-        "the bananas are in usecrate's GlobalData"
-    );
-    assert!(
-        saved.to_string().contains("stashed-rum"),
-        "the saved attribute is in usecrate's save"
-    );
+    .await;
 
     // SwampHoleRopeListener: the dark hole 5947 at [3169, 3172, 0].
     let start = [3167, 3172, 0];
@@ -5240,16 +5266,17 @@ async fn use_object_scenario(address: std::net::SocketAddr, saves: &std::path::P
         "userope tied a rope to the dark hole 5947 at [3169, 3172, 0]: walked {start:?} -> {:?}",
         rope.position()
     );
+    let before = save_stamp(&players, "userope");
     rope.writer.close(1000, "logout").await.unwrap();
-    tokio::time::sleep(Duration::from_secs(2)).await;
-    let saved: Value = serde_json::from_str(
-        &std::fs::read_to_string(players.join("userope.json")).expect("userope's save"),
+    logout_save(
+        &players,
+        "userope",
+        before,
+        "the rope in GlobalData",
+        None,
+        |s| s["globalData"]["lumbridgeRope"] == true,
     )
-    .unwrap();
-    assert_eq!(
-        saved["globalData"]["lumbridgeRope"], true,
-        "the rope is in userope's GlobalData"
-    );
+    .await;
 }
 
 /// AxeOnTree and WoodcuttingSkillPulse (`world::gathering::woodcutting`
@@ -9173,14 +9200,20 @@ async fn use_content_scenario(address: std::net::SocketAddr, saves: &std::path::
         stray(c).is_some()
     })
     .await;
-    let index = stray(&dog).unwrap();
+    // The stray dog wanders: a walk that ends without reaching it uses the
+    // bones on it again (npc_action_until).
     let from = dog.messages.len();
-    dog.send(use_with_npc(526, 0, index)).await;
-    dog.until(Duration::from_secs(30), "the dog fed", |c| {
-        c.messages[from..]
-            .iter()
-            .any(|(_, m)| m == "You feed the stray dog your bones.")
-    })
+    let index = npc_action_until(
+        &mut dog,
+        "the dog fed",
+        stray,
+        |index| use_with_npc(526, 0, index),
+        |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "You feed the stray dog your bones.")
+        },
+    )
     .await;
     dog.until(Duration::from_secs(5), "the bones gone", |c| {
         held(c, 526) == 0
@@ -9244,14 +9277,18 @@ async fn use_content_scenario(address: std::net::SocketAddr, saves: &std::path::
     };
     let messages = cider.messages.len();
     for slot in 0..5 {
-        let index = patron(&cider).unwrap();
+        // The patron can still wander out of the door while the player
+        // walks to it; the lambda then answers nothing outside the pub, so
+        // a stalled walk picks the patron nearest the middle again.
         let from = cider.texts.len();
-        cider.send(use_with_npc(5763, slot, index)).await;
-        cider
-            .until_pinging(Duration::from_secs(30), "the patron's first line", |c| {
-                read(c, from, "Ah, a glass of cider, Don't mind if I do!")
-            })
-            .await;
+        npc_action_until(
+            &mut cider,
+            "the patron's first line",
+            patron,
+            |index| use_with_npc(5763, slot, index),
+            |c| read(c, from, "Ah, a glass of cider, Don't mind if I do!"),
+        )
+        .await;
         assert_eq!(
             held(&cider, 5763),
             5 - slot as usize,
@@ -9786,6 +9823,51 @@ const ALTAR: [i32; 2] = [3243, 3206];
 const ALTAR_STAND: [i32; 2] = [3243, 3208];
 /// Otto's bed (scenery 25268) in his grotto.
 const OTTO_BED: [i32; 2] = [2500, 3490];
+/// Sends `packet` for the NPC `find` picks (its index) and waits for
+/// `done`, for an NPC that wanders. The walk to a walking NPC leads it and
+/// can end a tile or two from where it then stands (or, when it walks out
+/// of reach, never end), which depends only on where it happens to step.
+/// So when the player has stood still for three seconds, or 20 seconds
+/// passed, without `done`, the NPC is picked again where it now is and the
+/// packet sent again, as a player clicks again; at most four times. Returns
+/// the index of the last send.
+async fn npc_action_until(
+    one: &mut Client,
+    what: &str,
+    find: impl Fn(&Client) -> Option<i32>,
+    packet: impl Fn(i32) -> Frame,
+    done: impl Fn(&Client) -> bool,
+) -> i32 {
+    let mut ping = Instant::now();
+    for attempt in 1..=4 {
+        let index = find(one).unwrap_or_else(|| panic!("{}: no NPC for {what}", one.name));
+        one.send(packet(index)).await;
+        let sent = Instant::now();
+        let (mut last, mut still) = (one.position(), Instant::now());
+        while !done(one) {
+            assert!(!one.closed, "{}: closed waiting for {what}", one.name);
+            if sent.elapsed() > Duration::from_secs(20) || still.elapsed() > Duration::from_secs(3)
+            {
+                eprintln!(
+                    "{}: {what} not yet after attempt {attempt} (at {:?}); the NPC is picked again",
+                    one.name,
+                    one.position()
+                );
+                break;
+            }
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            if one.position() != last {
+                (last, still) = (one.position(), Instant::now());
+            }
+        }
+        if done(one) {
+            return index;
+        }
+    }
+    panic!("{}: {what} after four attempts", one.name);
+}
+
 /// NPC_ACTION_1 (78): an NPC's first option.
 fn npc_option1(index: i32) -> Frame {
     frame(78, &[&le16(index)])
@@ -10366,7 +10448,6 @@ async fn donie_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         donie(c).is_some()
     })
     .await;
-    let index = donie(&one).unwrap();
     let said = |c: &Client, from: usize, what: &str| {
         c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
     };
@@ -10378,10 +10459,10 @@ async fn donie_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
             .unwrap()
     };
 
-    // Talk-to: the greeting, a one-line NPC dialogue.
+    // Talk-to: the greeting, a one-line NPC dialogue. Donie wanders: a walk
+    // that ends without reaching him clicks him again (npc_action_until).
     let from = one.texts.len();
-    one.send(npc_option1(index)).await;
-    one.until(Duration::from_secs(20), "Donie's greeting", |c| {
+    npc_action_until(&mut one, "Donie's greeting", donie, npc_option1, |c| {
         said(c, from, "Hello there, can I help you?")
     })
     .await;
@@ -10485,6 +10566,61 @@ async fn donie_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// When `name`'s save was last written, if there is one: taken just before
+/// a logout for [`logout_save`]. The saver writes each save to a `.tmp`
+/// file and renames it, so every write has a new time even when its text
+/// is the same as the last one's.
+fn save_stamp(players: &std::path::Path, name: &str) -> Option<std::time::SystemTime> {
+    std::fs::metadata(players.join(format!("{name}.json")))
+        .and_then(|m| m.modified())
+        .ok()
+}
+
+/// `name`'s save once the logout's save is on disk: a save written after
+/// `before` (taken with [`save_stamp`] before the logout) that `ok`
+/// accepts, waited for at most 30 s. The logout's save is built on the
+/// worker and written by the saver thread, and a 50-tick autosave of the
+/// same character can already be on disk, so a fixed sleep can read that
+/// autosave instead. `watcher`, a client still logged in, is pumped
+/// (pinging) while it waits.
+async fn logout_save(
+    players: &std::path::Path,
+    name: &str,
+    before: Option<std::time::SystemTime>,
+    what: &str,
+    mut watcher: Option<&mut Client>,
+    ok: impl Fn(&Value) -> bool,
+) -> Value {
+    let end = Instant::now() + Duration::from_secs(30);
+    let mut ping = Instant::now();
+    loop {
+        let written = save_stamp(players, name);
+        let text = std::fs::read_to_string(players.join(format!("{name}.json"))).ok();
+        if written.is_some()
+            && written != before
+            && let Some(text) = &text
+            && let Ok(save) = serde_json::from_str::<Value>(text)
+            && ok(&save)
+        {
+            return save;
+        }
+        assert!(
+            Instant::now() < end,
+            "{name}'s logout save with {what} not written in 30 s; the save on disk: {}",
+            text.as_deref()
+                .map_or("none".into(), |t| t.chars().take(2000).collect::<String>())
+        );
+        match watcher.as_deref_mut() {
+            Some(client) => {
+                client
+                    .pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await
+            }
+            None => tokio::time::sleep(Duration::from_millis(200)).await,
+        }
+    }
+}
+
 /// What one step of a scripted conversation sends (the tutor scenarios).
 #[derive(Clone, Copy)]
 enum Press {
@@ -10537,7 +10673,27 @@ async fn near_npc(
 /// lines, 64-67 the player's, 224 + 2 * n n options).
 async fn converse(one: &mut Client, npc: i32, press: Press, expect: &str, chatbox: i32) {
     let frame = match press {
-        Press::Talk => npc_option1(npc),
+        // Most tutors (4899, 4900, 4903, the woodsman 4906, the guide 2244)
+        // walk: Talk-to is sent again to the same NPC where it now stands
+        // when the walk to it ends short (`npc_action_until`).
+        Press::Talk => {
+            let from = one.texts.len();
+            npc_action_until(
+                one,
+                &format!("Talk-to's {expect:?}"),
+                |_| Some(npc),
+                npc_option1,
+                |c| c.texts[from..].iter().any(|(_, _, t)| t.contains(expect)),
+            )
+            .await;
+            let at = one.texts[from..]
+                .iter()
+                .find(|(_, _, t)| t.contains(expect))
+                .map(|(_, p, _)| *p)
+                .unwrap();
+            assert_eq!(at >> 16, chatbox, "{}: {expect:?}'s chatbox", one.name);
+            return;
+        }
         Press::Next => {
             let last = one.texts.last().map_or(0, |(_, p, _)| *p);
             continue_option(last >> 16, 5)
@@ -11433,7 +11589,6 @@ async fn shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
         keeper(c).is_some()
     })
     .await;
-    let index = keeper(&one).unwrap();
     let coins = |c: &Client| {
         c.containers
             .get(&93)
@@ -11446,9 +11601,10 @@ async fn shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
             .map(|i| i.values().filter(|(id, _)| *id == 1931).count())
             .unwrap_or(0)
     };
+    // The shop keeper wanders: a walk that ends without reaching it trades
+    // with it again (npc_action_until).
     let opened = one.opened.len();
-    one.send(npc_option3(index)).await;
-    one.until(Duration::from_secs(20), "the shop interface", |c| {
+    npc_action_until(&mut one, "the shop interface", keeper, npc_option3, |c| {
         c.opened[opened..].iter().any(|(_, id)| *id == 620)
             && c.opened[opened..].iter().any(|(_, id)| *id == 621)
     })
@@ -12454,6 +12610,7 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     for round in 1..=2 {
         // Log out: the save holds the familiar.
         let before = one.position();
+        let earlier = save_stamp(&players, "famone");
         one.writer.close(1000, "logout").await.unwrap();
         two.until_pinging(
             Duration::from_secs(15),
@@ -12461,9 +12618,19 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             |c| count(c, 6829) == 0,
         )
         .await;
-        tokio::time::sleep(Duration::from_secs(2)).await;
-        let text = std::fs::read_to_string(players.join("famone.json")).unwrap();
-        let save: Value = serde_json::from_str(&text).unwrap();
+        let location = format!("{},{},{}", before[0], before[1], before[2]);
+        let save = logout_save(
+            &players,
+            "famone",
+            earlier,
+            "the spirit wolf",
+            Some(&mut two),
+            |s| {
+                s["core_data"]["location"] == location.as_str()
+                    && s["familiarManager"]["familiar"]["originalId"] == "6829"
+            },
+        )
+        .await;
         let familiar = &save["familiarManager"]["familiar"];
         assert_eq!(
             familiar["originalId"], "6829",
@@ -12545,10 +12712,17 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     })
     .await;
     one.pump(Duration::from_secs(4)).await;
+    let earlier = save_stamp(&players, "famone");
     one.writer.close(1000, "logout").await.unwrap();
-    tokio::time::sleep(Duration::from_secs(3)).await;
-    let text = std::fs::read_to_string(players.join("famone.json")).unwrap();
-    let save: Value = serde_json::from_str(&text).unwrap();
+    let save = logout_save(
+        &players,
+        "famone",
+        earlier,
+        "the kitten",
+        Some(&mut two),
+        |s| s["familiarManager"]["currentPet"] == "1555",
+    )
+    .await;
     let manager = &save["familiarManager"];
     assert_eq!(manager["currentPet"], "1555", "the saved pet: {manager}");
     let details = manager["petDetails"]["1555"][0].clone();
@@ -12586,10 +12760,11 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         nearest_npcs(&three, &[6873, 6874]).is_empty(),
         "no pack yak is spawned"
     );
+    let earlier = save_stamp(&players, "famthree");
     three.writer.close(1000, "logout").await.unwrap();
-    tokio::time::sleep(Duration::from_secs(3)).await;
-    let text = std::fs::read_to_string(players.join("famthree.json")).unwrap();
-    let save: Value = serde_json::from_str(&text).unwrap();
+    // The save written by the test already names the yak: wait for the
+    // logout's own.
+    let save = logout_save(&players, "famthree", earlier, "a save", None, |_| true).await;
     assert_eq!(
         save["familiarManager"]["familiar"], held,
         "the held familiar written back"
