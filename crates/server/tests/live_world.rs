@@ -14123,18 +14123,18 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         "{name}: the character name {character:?} is longer than 12"
     );
     let at: Vec<i32> = spec["at"].as_array().unwrap().iter().map(int).collect();
-    let inventory: Vec<(i32, i32, i32)> = spec
-        .get("inventory")
-        .and_then(|v| v.as_array())
-        .map_or(Vec::new(), |items| {
-            items
-                .iter()
-                .map(|i| {
-                    let i: Vec<i32> = i.as_array().unwrap().iter().map(int).collect();
-                    (i[0], i[1], i[2])
-                })
-                .collect()
-        });
+    let inventory: Vec<(i32, i32, i32)> =
+        spec.get("inventory")
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |items| {
+                items
+                    .iter()
+                    .map(|i| {
+                        let i: Vec<i32> = i.as_array().unwrap().iter().map(int).collect();
+                        (i[0], i[1], i[2])
+                    })
+                    .collect()
+            });
     let (mut one, npc) = near_npc(
         address,
         saves,

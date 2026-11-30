@@ -45,7 +45,11 @@ fn ports_are_scanned_ported_and_checked() {
             "two ports share the topic {}",
             port.topic
         );
-        assert!(classes.insert(port.class), "two ports declare {}", port.class);
+        assert!(
+            classes.insert(port.class),
+            "two ports declare {}",
+            port.class
+        );
         assert!(
             scanned.contains(&port.class),
             "{} is a content::PORT but not in scan.initializable",
