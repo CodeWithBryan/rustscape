@@ -91,6 +91,8 @@ struct Target {
     skills: Vec<(usize, i32)>,
     attributes: Vec<(String, toml::Value)>,
     quests: Vec<(i32, i32)>,
+    /// The save's `ironManMode` (0 none, 1 standard, 2 hardcore, 3 ultimate).
+    ironman: Option<i32>,
 }
 impl Target {
     fn name(&self) -> String {
@@ -114,6 +116,7 @@ impl Target {
                 .map(|(k, v)| (k.clone(), format!("{v:?}")))
                 .collect::<BTreeMap<_, _>>(),
             "quests": self.quests,
+            "ironman": self.ironman,
         })
     }
 }
@@ -205,6 +208,7 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                     "skills",
                     "attributes",
                     "quests",
+                    "ironman",
                 ],
                 &format!("target {i}"),
             );
@@ -296,6 +300,15 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                 skills,
                 attributes,
                 quests,
+                ironman: row.get("ironman").map(|v| {
+                    let mode = int(v);
+                    assert!(
+                        (0..=3).contains(&mode),
+                        "{}: target {i}: ironman is 0-3",
+                        path.display()
+                    );
+                    mode
+                }),
             }
         })
         .collect()
@@ -324,6 +337,7 @@ fn selected(request: &str, spawns: &BTreeMap<i32, [i32; 3]>) -> Vec<Target> {
                 skills: vec![],
                 attributes: vec![],
                 quests: vec![],
+                ironman: None,
             });
         } else {
             assert!(
@@ -414,6 +428,9 @@ fn write_save(players: &Path, seed: &str, name: &str, t: &Target) {
             };
             rows.push(json!({"type": kind, "key": key, "value": value}));
         }
+    }
+    if let Some(mode) = t.ironman {
+        save["ironManMode"] = Value::String(mode.to_string());
     }
     if !t.quests.is_empty() {
         let stages = save["quests"]["questStages"].as_array_mut().unwrap();

@@ -7,3 +7,10 @@ npc = 705
 npc = 705
 label = "holds the sword and shield"
 inventory = [[0, 9703, 1], [1, 9704, 1]]
+
+# The skillcape purchase menu opens at level 99 Defence (skill 1).
+[[target]]
+npc = 705
+label = "99 defence"
+skills = [[1, 99]]
+inventory = [[0, 995, 99000]]

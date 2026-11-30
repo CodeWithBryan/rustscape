@@ -22,7 +22,8 @@ Read this section before changing the explorer, its target files or the live wor
   when `RS09_EXPLORE` is set. It never joins `live_world`, whose run time it must not add to.
 - The log tap only copies text. It sends nothing, changes no state, and costs one atomic load when off. Nothing in
   `rs09-server` enables it. Keep it that way: the tap is a test instrument, not a feature.
-- A target file names state only through the save (location, inventory, skills, attributes, quest stages). It never
+- A target file names state only through the save (location, inventory, skills, attributes, quest stages, ironman
+  mode). It never
   uses a command or a server hook to set state: the run must start from what a real player's save can hold.
 - Never loosen the hang wait to make a slow branch pass. A branch that needs longer than 12 ticks between screens is
   a finding, unless its pause is the original's own (and then the target's doc says so).
@@ -63,6 +64,7 @@ inventory = [[0, 995, 1000]] # optional: [slot, id, amount]
 skills = [[8, 99]]           # optional: [skill, level] (experience set to the level's first point)
 attributes = { "tutorial:stage" = 72 }  # optional: saved attributes (integer, string or boolean)
 quests = [[5, 10]]           # optional: [quest index, stage]
+ironman = 2                  # optional: the save's ironManMode (0 none, 1 standard, 2 hardcore, 3 ultimate)
 ```
 
 Add one target per state a branch depends on: with and without the coins a purchase needs, with the item a tutor
