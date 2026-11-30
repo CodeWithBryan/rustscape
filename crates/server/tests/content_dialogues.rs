@@ -31,3 +31,142 @@ fn replay(port: &content::Port) {
 }
 
 include!(concat!(env!("OUT_DIR"), "/content_tests.rs"));
+
+/// GillieGroatsDialogue's milk branch (docs/gillie-groats-dialogue.md):
+/// CowMilkingPlugin's `open(3807, true, true)` takes her lesson on exactly two
+/// arguments. The kit has no open-with-args action yet, so this branch is not
+/// in her JVM corpus; this native check runs it over the same recording host,
+/// with the open as a local action (`openArgs`: `bools` as the arguments).
+#[test]
+fn gillie_groats_milk_branch() {
+    use rs09_server::world::dialogue::Arg;
+    use serde_json::{Value as J, json};
+    const GILLIE: &str =
+        "content.region.misthalin.lumbridge.quest.cooksassistant.GillieGroatsDialogue";
+    let run = |args: &[bool], continues: usize| -> Vec<J> {
+        let mut actions = vec![
+            json!({"op": "register", "class": GILLIE}),
+            json!({"op": "openArgs", "key": 3807, "bools": args}),
+        ];
+        actions.extend((0..continues).map(|_| json!({"op": "handle", "b": 1})));
+        let row = json!({"name": "milk", "npcs": [3807], "actions": actions});
+        let out = native::evaluate_with(&row, &mut |model, action| match action["op"].as_str()? {
+            "register" => {
+                let plugin = prototype(GILLIE).unwrap();
+                let registry = model.interp.registry();
+                Some(plugin.init(model, &registry).map(|_| J::Null))
+            }
+            "openArgs" => {
+                let args: Vec<Arg<Model>> = action["bools"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|b| Arg::Bool(b.as_bool().unwrap()))
+                    .collect();
+                let interp = model.interp.clone();
+                Some(interp.open(model, 3807, &args).map(|o| json!(o)))
+            }
+            _ => None,
+        });
+        out.as_array().unwrap().clone()
+    };
+    // (expression, interface, lines, stage after) of each action from the open.
+    let lesson: [(i64, i64, &[&str], i64); 6] = [
+        (
+            9840,
+            241,
+            &["Tee hee! You've never milked a cow before, have you?"],
+            100,
+        ),
+        (9827, 64, &["Erm... No. How could you tell?"], 101),
+        (
+            9840,
+            242,
+            &[
+                "Because you're spilling milk all over the floor. What a",
+                "waste ! You need something to hold the milk.",
+            ],
+            102,
+        ),
+        (
+            9808,
+            65,
+            &[
+                "Ah yes, I really should have guessed that one, shouldn't",
+                "I?",
+            ],
+            103,
+        ),
+        (
+            9840,
+            242,
+            &[
+                "You're from the city, aren't you... Try it again with an",
+                "empty bucket.",
+            ],
+            104,
+        ),
+        (9808, 64, &["Right, I'll do that."], 1000),
+    ];
+    // Register, open, five Continues through the lesson and one more: the end.
+    let out = run(&[true, true], lesson.len());
+    for (i, (anim, interface, lines, stage)) in lesson.iter().enumerate() {
+        let step = &out[i + 1];
+        assert_eq!(step["error"], J::Null, "step {i}: {step}");
+        let events = step["events"].as_array().unwrap();
+        assert!(
+            events.contains(&json!(["anim", 0, anim, interface, 2])),
+            "step {i}: the expression {anim} on {interface}: {events:?}"
+        );
+        // The speaker's name on child 3, then the lines.
+        let texts: Vec<&J> = events.iter().filter(|e| e[0] == "text").collect();
+        assert_eq!(texts.len(), lines.len() + 1, "step {i}: {texts:?}");
+        let speaker = if *interface < 240 {
+            "Player0"
+        } else {
+            "Npc 3807"
+        };
+        assert_eq!(
+            *texts[0],
+            json!(["text", 0, speaker, interface, 3]),
+            "step {i}"
+        );
+        for (j, line) in lines.iter().enumerate() {
+            assert_eq!(
+                *texts[j + 1],
+                json!(["text", 0, line, interface, 4 + j as i64]),
+                "step {i} line {j}"
+            );
+        }
+        assert_eq!(
+            step["plugins"][0],
+            json!(["GillieGroatsDialogue#1", stage, false, null]),
+            "step {i}"
+        );
+    }
+    // The Continue after "Right, I'll do that." ends the dialogue.
+    let end = &out[lesson.len() + 1];
+    assert!(
+        end["events"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(["closeChatbox", 0])),
+        "the end closes the chatbox: {end}"
+    );
+    assert_eq!(end["plugins"][0][2], json!(true), "the plugin is finished");
+    // Two arguments of any value take the lesson; any other count greets.
+    let out = run(&[false, false], 0);
+    assert_eq!(out[1]["plugins"][0][1], json!(100), "two false arguments");
+    let greeting = "Hello, I'm Gillie the Milkmaid. What can I do for you?";
+    for args in [&[true][..], &[false, false, false], &[]] {
+        let out = run(args, 0);
+        let texts: Vec<&J> = out[1]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e[0] == "text")
+            .collect();
+        assert_eq!(*texts[1], json!(["text", 0, greeting, 241, 4]), "{args:?}");
+        assert_eq!(out[1]["plugins"][0][1], json!(0), "{args:?}");
+    }
+}
