@@ -1,0 +1,26 @@
+# The Lumbridge shopkeeper (520, LumbridgeShopKeeperDialogue in
+# world/content/lumbridge, docs/lumbridge-shop-keeper-dialogue.md): Talk-to,
+# the options, and "Yes, please. What are you selling?", which ends the
+# dialogue and opens the general store (NPC.openShop: the shop's title on
+# interface 620). The scenario logs out with the shop open.
+npc = 520
+at = [3218, 3242, 0]
+character = "lumbshopper"
+items = 0
+end = "stay"
+
+[[step]]
+press = "talk"
+expect = "Can I help you at all?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, please. What are you selling?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Yes, please. What are you selling?"
+expect = "Lumbridge General Store"
+chatbox = 620

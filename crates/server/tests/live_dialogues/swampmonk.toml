@@ -1,0 +1,18 @@
+# The monk (651, LumbridgeSwampMonk in world/content/lumbridge,
+# docs/lumbridge-swamp-monk.md), one of the swamp group by the Lost City
+# entrance: Talk-to through NPCTalkListener to the ported plugin, the
+# player's question, the monk's answer and the Continue that ends it.
+# Nothing is given.
+npc = 651
+at = [3150, 3208, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Why are all of you standing around here?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "None of your business. Get lost."
+chatbox = 241
