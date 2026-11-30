@@ -46,7 +46,20 @@ FORMS = ['DialoguePlugin', 'DialogueFile', 'DialogueLabeller', 'DialogueBuilderF
 # Classes ported outside the kit (no `PORT` const): class -> where.
 PORTED_ELSEWHERE = {
     'content.global.handlers.npc.BankerDialogueLabellerFile': 'dialogue_dsl::banker (live)',
-    'content.region.kandarin.ardougne.dialogue.OttoGodblessedDialogueFile': 'dialogue_dsl::otto (live)',
+    'content.region.kandarin.quest.barbariantraining.OttoGodblessedDialogueFile': 'dialogue_dsl::otto (live)',
+}
+# Ports in flight (open PRs) when the census was last generated: left out of the waves. An entry that has landed
+# is ported (its PORT) and this note no longer shows; remove it then.
+IN_FLIGHT = {
+    'content.global.dialogue.ManDialoguePlugin': 'Lumbridge wave A',
+    'content.region.misthalin.lumbridge.dialogue.LumbridgeShopKeeperDialogue': 'Lumbridge wave A',
+    'content.region.misthalin.lumbridge.dialogue.SethGroatsDialogue': 'Lumbridge wave A',
+    'content.region.misthalin.lumbridge.dialogue.LumbridgeSwampArcher': 'Lumbridge wave B',
+    'content.region.misthalin.lumbridge.dialogue.LumbridgeSwampMonk': 'Lumbridge wave B',
+    'content.region.misthalin.lumbridge.dialogue.LumbridgeSwampWizard': 'Lumbridge wave B',
+    'content.region.misthalin.lumbridge.dialogue.BarfyBill': 'Lumbridge wave C',
+    'content.region.misthalin.lumbridge.quest.cooksassistant.MillieMillerDialogue': 'Lumbridge wave C',
+    'content.region.misthalin.lumbridge.quest.cooksassistant.GillieGroatsDialogue': 'Lumbridge wave C',
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -197,6 +210,38 @@ GROUP_NOTES = {
     'interfaces': 'opening/closing interfaces, overlays, component text',
     'plugin-registration': 'a dialogue registering listeners or plugins itself',
     'unclassified': 'members no rule recognizes yet (listed per class; add a rule)',
+    'skillcapes': 'Skillcape.purchase/isMaster and trimming (Harlan\'s purchase is a named refusal today)',
+    'teleports-and-travel': 'teleports, ships, carpets, gliders and other travel helpers',
+    'bank-and-ge': 'secondary bank accounts, PIN settings, the GE collection box and guide prices',
+    'familiars': 'the familiar manager and pets',
+    'animations': 'player animations (Animation, animate) beyond the dialogue\'s chat heads',
+    'graphics': 'graphics and projectiles (sendGraphics, visualize)',
+    'varps': 'varp and varbit reads and writes',
+    'chat': 'overhead chat (npc.sendChat, player.sendChat)',
+    'locks': 'player locks (lock, unlock, lockInteractions)',
+    'skills': 'skill levels and experience beyond the tutors\' getLevel/getStaticLevel/getMasteredSkills',
+    'movement': 'walking, facing and forced movement of the player',
+    'saved-data': 'saved activity/global data (getSavedData, getGlobalData)',
+    'player-identity': 'username, rights, gender and appearance',
+    'ground-items': 'ground items (GroundItemManager)',
+    'cutscenes-and-activities': 'cutscenes, the camera, ActivityManager and minigame lobbies',
+    'construction': 'player-owned houses: rooms, servants, building',
+    'emotes': 'emote unlocks',
+    'audio': 'music, jingles and sounds',
+    'definitions': 'item/NPC/scenery definitions and product tables read for their values',
+    'combat': 'attacks, hits and lifepoints',
+    'tutorial-island': 'Tutorial Island stages',
+    'random-events': 'random events (AntiMacro)',
+    'clock': 'the system clock and tick counts',
+    'random': 'random draws other than RandomFunction.random (the shared one)',
+    'ironman': 'ironman modes and restrictions',
+    'hint-icons': 'hint icons',
+    'server-settings': 'server settings other than the name',
+    'spellbooks': 'switching spellbooks',
+    'farming': 'farming patches, gardeners and tool stores',
+    'jobs': 'the jobs (Work-for) system',
+    'slayer': 'slayer tasks and masters',
+    'social': 'clans, mail and friends',
 }
 
 def blank(text, kotlin=False):
@@ -286,7 +331,8 @@ class Source:
     def __init__(self):
         self.raw, self.code, self.package = {}, {}, {}
         self.decls = collections.defaultdict(list)  # simple name -> [(rel, superclass, start)]
-        for path in sorted(list(SRC.rglob('*.kt')) + list(SRC.rglob('*.java'))):
+        paths = list(SRC.rglob('*.kt')) + list(SRC.rglob('*.java'))
+        for path in sorted(paths, key=lambda p: p.relative_to(SRC).as_posix()):  # the same order on every OS
             rel = path.relative_to(SRC).as_posix()
             raw = read(path)
             code = blank(raw, kotlin=rel.endswith(".kt"))
@@ -571,6 +617,14 @@ class Census:
         src = self.src
         names = sorted({c['name'] for c in self.classes.values()}, key=len, reverse=True)
         self.name_re = re.compile(r'(?<![\w.])(?:new\s+)?(' + '|'.join(names) + r')\s*(?:<[^>()]*>)?\s*\(')
+        # plugins another plugin registers: ClassScanner.definePlugin(s)(new X(), ...), as the scan would
+        for rel, code in src.code.items():
+            for m in re.finditer(r'\bdefinePlugins?\s*\(', code):
+                for n in self.name_re.finditer(scaffold.balanced(code, m.end() - 1)):
+                    for c in self.resolve(n.group(1), rel):
+                        if c['form'] == 'DialoguePlugin' and not c['initializable']:
+                            c['initializable'] = True
+                            c['openers'].add(f'registered by definePlugin in {rel}')
         for c in self.classes.values():
             if c['form'] != 'DialoguePlugin':
                 continue
@@ -579,7 +633,8 @@ class Census:
                 c['ids'].update(i for i in resolve_ids(src, c['file'], expr) if 0 <= i < MAX_NPC)
                 if c['initializable'] and c['ids']:
                     c['talk_ids'].update(c['ids'])
-                    c['openers'].add('class scan (getIds)')
+                    c['openers'].add('class scan (getIds)' if not any(o.startswith('registered by') for o in
+                                                                      c['openers']) else 'getIds')
             if re.search(r'args\s*\[\s*[1-9]\s*\]|args\.(size|length)\s*(>|>=|==|<|<=|!=)\s*[1-9]|'
                          r'args\.getOrNull\(\s*[1-9]|args\.size\s*>\s*1', c['text']):
                 c['uses_args'] = True
@@ -645,7 +700,7 @@ class Census:
                 by_file[d['file']].append(d)
         for _ in range(4):
             for c in self.classes.values():
-                for rel, pos in created.get(c['name'], ()):
+                for rel, pos in sorted(created.get(c['name'], ())):
                     if c not in self.resolve(c['name'], rel):
                         continue
                     if rel == c['file'] and c['span'] and c['span'][0] <= pos < c['span'][1]:
@@ -728,7 +783,7 @@ class Census:
         for c in self.classes.values():
             c['own_gaps'], c['own_quests'] = list(c['gaps']), list(c['quests'])
         for c in self.classes.values():
-            seen, todo = set(), list(c['creates'])
+            seen, todo = set(), sorted(c['creates'])
             while todo:
                 d = self.classes[todo.pop()]
                 if d['cls'] in seen or d is c:
@@ -916,8 +971,15 @@ def build(census, snapshot, ported):
                     spawn_area=area_of_ids(c['ids']), regions=regions, module_area=scaffold.area_of(c['file']),
                     members=c['members'], own_gaps=c['own_gaps'], creates=c['creates_all'], gaps=c['gaps'],
                     quests=c['quests'], status=c['status'],
-                    ported=ported.get(c['cls'], ''), kit=c['kit'])
+                    ported=ported.get(c['cls'], ''), kit=c['kit'],
+                    in_flight='' if c['cls'] in ported else IN_FLIGHT.get(c['cls'], ''))
     rows = sorted((class_row(c) for c in classes.values()), key=lambda r: (r['file'], r['cls']))
+    # a class created by a ported class is ported with it (Donie's DialogueLabeller files)
+    for r in rows:
+        if r['ported']:
+            for created in r['creates']:
+                row = next(x for x in rows if x['cls'] == created)
+                row['ported'] = row['ported'] or 'with ' + r['cls'].rsplit('.', 1)[1]
     by_cls = {r['cls']: r for r in rows}
 
     ids = set(spawns) | {i for r in rows for i in r['ids']}
@@ -1007,7 +1069,9 @@ def wave_plan(rows, ported):
     ready = []
     for rel, rs in sorted(files.items()):
         open_rs = [r for r in rs if not r['ported']]
-        if not open_rs or not all(r['status'] == 'plain' and r['kit'] in READY_KIT for r in open_rs):
+        if not open_rs or any(r['cls'] in IN_FLIGHT for r in open_rs):
+            continue
+        if not all(r['status'] == 'plain' and r['kit'] in READY_KIT for r in open_rs):
             continue
         if not any(r['talk_ids'] or r['kit'] == 'kit (key)' for r in open_rs):
             continue
@@ -1223,15 +1287,28 @@ def render_md(data):
       '(`world/content/<area>/mod.rs`, the scaffold\'s `area_of`) into waves of three to six files; areas with '
       'fewer files are merged within their kingdom. **Spread**: the shared files a wave edits beyond its own new '
       'files and its rows in docs/content-index.md. Waves in different areas share no `mod.rs`; two waves of one area '
-      'add sorted lines to the same `mod.rs` (take both sides). A new area also adds `pub mod <area>;` to '
-      '`world/content/mod.rs`: give each new area to one session, or land one port per new area first. '
-      '**Services**: the shared services its classes call.')
+      'add sorted lines to the same `mod.rs` (take both sides). **Services**: the shared services its classes call.')
+    w('')
+    flying = [r for r in rows if r['in_flight']]
+    if flying:
+        w(f'Left out as in flight (open PRs, `IN_FLIGHT` in the tool): '
+          + ', '.join(f'{r["cls"].rsplit(".", 1)[1]} ({r["in_flight"]})' for r in flying) + '.')
+        w('')
+    new_areas = sorted({s['file'].split('/')[-2] for wave in waves for s in wave['spread'] if s['new_area']})
+    old_areas = sorted({s['file'].split('/')[-2] for wave in waves for s in wave['spread'] if not s['new_area']})
+    w(f'**New areas.** {len(new_areas)} of the {len(new_areas) + len(old_areas)} areas have no '
+      '`world/content/<area>/` module yet (marked *new* below); the first port in each would also add '
+      '`pub mod <area>;` to `world/content/mod.rs`, so parallel waves would all edit that one file. Land one small '
+      'prep PR first that adds every new area\'s empty `mod.rs` and its line, and no wave then touches '
+      '`world/content/mod.rs`: ' + ', '.join(f'`{a}`' for a in new_areas) + '. Note that the scaffold\'s '
+      '`area_of` maps a kingdom-level folder (`region/<kingdom>/dialogue/`, `region/<kingdom>/quest/`) to the '
+      'area `dialogue` or `quest`, so those files from every kingdom share one module.')
     w('')
     for wave in waves:
         w(f'### Wave {wave["wave"]}: {", ".join(wave["areas"])}')
         w('')
         w('Spread: ' + '; '.join(f'`{s["file"].replace("crates/server/src/", "")}`'
-                                 + (' (new area: also `world/content/mod.rs`)' if s['new_area'] else '')
+                                 + (' (*new*)' if s['new_area'] else '')
                                  for s in wave['spread']) + '.')
         w('')
         w('| File (`content/...`) | Classes | Ids | Spawns in | Services |')
@@ -1256,9 +1333,10 @@ def render_md(data):
         w('| Class | Form | Ids | Reach | Status | Gaps | Quests | Ported |')
         w('| --- | --- | --- | --- | --- | --- | --- | --- |')
         for r in rs:
+            state = cell(r['ported']) or (f'in flight ({r["in_flight"]})' if r['in_flight'] else 'no')
             w(f'| `{short(r["file"])}` {r["cls"].rsplit(".", 1)[1]} | {r["form"].replace("Dialogue", "") or "Plugin"} '
               f'| {fmt_ids(r["ids"], 4)} | {r["kit"]} | {r["status"].split(":")[0]} | {", ".join(r["gaps"]) or "-"} '
-              f'| {", ".join(q.lower() for q in r["quests"]) or "-"} | {cell(r["ported"]) or "no"} |')
+              f'| {", ".join(q.lower() for q in r["quests"]) or "-"} | {state} |')
         w('')
 
     w('## Every NPC with a Talk-to or a dialogue')
