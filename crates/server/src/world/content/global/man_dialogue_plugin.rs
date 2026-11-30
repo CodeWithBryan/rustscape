@@ -12,7 +12,9 @@
 //! argument, which no caller of the pinned source passes (Talk-to passes the
 //! NPC alone) and which no native caller can pass (a dialogue argument has no
 //! Item variant). An argument named as an Item is refused by name instead of
-//! guessing at `Item.equals(CIDER)` and the branch's Seers' Village diary.
+//! guessing at `Item.equals(CIDER)` and the branch's Seers' Village diary:
+//! deliberately broader than the original, which falls through to the
+//! greeting for an Item that is not CIDER or that `remove` does not take.
 use crate::world::{
     content::{self, java_plugin as j},
     dialogue::{self as d, Arg, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},

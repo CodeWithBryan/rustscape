@@ -25,7 +25,10 @@ diary's `isComplete(0, 6)`/`updateTask`, the `diary:seers:pub-cider` attribute, 
 `open` gets an Item argument. No caller of the pinned source passes one (Talk-to, NPCTalkListener's
 `open(id, npc)`, passes the NPC alone), and a native dialogue argument has no Item variant. The port does not
 guess at it: an argument named as an Item (`Arg::Other("Item")` or `Arg::Object("Item", _)`) is the named refusal
-"ManDialoguePlugin.open's cider branch (...)" (docs/live-world.md), before anything of the branch runs. Its
+"ManDialoguePlugin.open's cider branch (...)" (docs/live-world.md), before anything of the branch runs. The
+refusal is deliberately broader than the branch: the original enters it only when the Item equals `CIDER` and
+`remove(CIDER)` succeeds, and otherwise falls through to the greeting, but a native Item argument carries nothing to
+compare (`Arg::Other` has no item at all), so every Item argument is refused rather than guessed at. Its
 attribute read (`Player.getAttribute(String, int)`) is on no shared host; the diary calls would have been
 `content::Services::diary_*`, themselves refused live. Using a cider on these NPCs is CiderOnForester, a separate
 DialogueFile ported live (docs/live-world.md, `usecider`).
