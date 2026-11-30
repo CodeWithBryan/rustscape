@@ -28,11 +28,12 @@
 //! Needs the pinned cache (`assets/cache`) and the world data
 //! (`runs/startup-loaders-oracle/template`, or `RS09_STARTUP_WORLD`).
 use rs09_headless::{
-    agent::{Action, Agent, DialogueKind, Event},
-    explore::{self, Driver, Limits, Move, Observed, Outcome, Screen, ScreenKind, Severity},
+    agent::{Action, Agent, DialogueKind, EQUIPMENT, Event, INVENTORY},
+    explore::{self, Driver, Finished, Limits, Move, Observed, Outcome, Screen, ScreenKind},
     session::Session,
 };
 use rs09_server::{
+    auth::storage::AccountStorage,
     runtime::{Config, Service},
     world::live::{boot::Options, log_tap::LogTap, not_ported, server},
 };
@@ -69,7 +70,6 @@ fn inputs() -> Option<(PathBuf, PathBuf)> {
 
 const PASSWORD: &str = "explorer";
 const LIMIT: Duration = Duration::from_secs(20);
-const TICK: Duration = Duration::from_millis(600);
 /// The chat interface the interpreter reopens in the chatbox when a
 /// dialogue ends (`open_chatbox(manager, 137)`): not an interface the
 /// dialogue opened.
@@ -93,6 +93,14 @@ struct Target {
     quests: Vec<(i32, i32)>,
     /// The save's `ironManMode` (0 none, 1 standard, 2 hardcore, 3 ultimate).
     ironman: Option<i32>,
+    /// The account's rights (0 a regular player, 1 a moderator, 2 an
+    /// administrator), stored before the login; default: what the world
+    /// gives a new account.
+    rights: Option<i32>,
+    /// Texts some path must show (substrings of a line, title or option).
+    reach: Vec<String>,
+    /// `(item, amount)`: an inventory change some path must make.
+    gains: Vec<(i32, i64)>,
 }
 impl Target {
     fn name(&self) -> String {
@@ -117,6 +125,9 @@ impl Target {
                 .collect::<BTreeMap<_, _>>(),
             "quests": self.quests,
             "ironman": self.ironman,
+            "rights": self.rights,
+            "reach": self.reach,
+            "gains": self.gains,
         })
     }
 }
@@ -209,6 +220,9 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                     "attributes",
                     "quests",
                     "ironman",
+                    "rights",
+                    "reach",
+                    "gains",
                 ],
                 &format!("target {i}"),
             );
@@ -300,6 +314,42 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                 skills,
                 attributes,
                 quests,
+                rights: row.get("rights").map(|v| {
+                    let rights = int(v);
+                    assert!(
+                        (0..=2).contains(&rights),
+                        "{}: target {i}: rights is 0-2",
+                        path.display()
+                    );
+                    rights
+                }),
+                reach: row
+                    .get("reach")
+                    .and_then(|v| v.as_array())
+                    .map_or(Vec::new(), |texts| {
+                        texts
+                            .iter()
+                            .map(|t| {
+                                t.as_str()
+                                    .unwrap_or_else(|| {
+                                        panic!("{}: reach holds texts", path.display())
+                                    })
+                                    .to_owned()
+                            })
+                            .collect()
+                    }),
+                gains: rows_of("gains")
+                    .into_iter()
+                    .map(|r| {
+                        assert_eq!(
+                            r.len(),
+                            2,
+                            "{}: gains rows are [item, amount]",
+                            path.display()
+                        );
+                        (r[0], i64::from(r[1]))
+                    })
+                    .collect(),
                 ironman: row.get("ironman").map(|v| {
                     let mode = int(v);
                     assert!(
@@ -338,6 +388,9 @@ fn selected(request: &str, spawns: &BTreeMap<i32, [i32; 3]>) -> Vec<Target> {
                 attributes: vec![],
                 quests: vec![],
                 ironman: None,
+                rights: None,
+                reach: vec![],
+                gains: vec![],
             });
         } else {
             assert!(
@@ -474,6 +527,10 @@ impl Tuning {
 
 struct LiveDriver {
     address: SocketAddr,
+    /// The world's account storage (a target's `rights`).
+    accounts: Arc<dyn AccountStorage>,
+    /// Step windows are milliseconds since this instant.
+    epoch: std::time::Instant,
     players: PathBuf,
     seed: String,
     tap: LogTap,
@@ -522,18 +579,53 @@ fn is_debug_header(message: &str) -> bool {
 }
 
 fn is_error(line: &str) -> bool {
-    line.starts_with("packet error:") || line.starts_with("tick error:")
+    line.starts_with("packet error:")
+        || line.starts_with("tick error:")
+        || line.starts_with("pulse error:")
 }
+
+/// What the driver can see of the character's state: the inventory and
+/// the equipment (part of a node's key, explore.rs).
+fn state_of(agent: &Agent) -> String {
+    let items = |id| {
+        agent
+            .view
+            .container(id)
+            .iter()
+            .map(|i| i.map(|i| (i.id, i.amount)))
+            .collect::<Vec<_>>()
+    };
+    format!("{:?} {:?}", items(INVENTORY), items(EQUIPMENT))
+}
+
+/// A wall-clock cap per world tick: a world that stopped ticking is an
+/// error, not a hang the tick count would never reach.
+const TICK_CAP: Duration = Duration::from_secs(5);
 
 impl LiveDriver {
     fn agent(&mut self) -> &mut Agent {
         self.agent.as_mut().expect("a run in progress")
     }
 
-    /// Frames for `duration`, or until the session ends.
-    async fn pump(&mut self, duration: Duration) -> Result<(), String> {
-        let deadline = Instant::now() + duration;
+    /// Frames until the world has ticked `ticks` more times (its player
+    /// updates, one a tick), then the rest of that tick's frames.
+    async fn pump_ticks(&mut self, ticks: u32) -> Result<(), String> {
+        let target = self.agent().view.player_updates() + ticks as i32;
+        let deadline = Instant::now() + TICK_CAP * ticks;
+        while self.agent().view.player_updates() < target {
+            match timeout_at(deadline, self.agent().next_frame()).await {
+                Err(_) => return Err(format!("the world did not tick {ticks} times")),
+                Ok(Err(e)) => return Err(format!("the session ended: {e}")),
+                Ok(Ok(_)) => {}
+            }
+        }
+        self.drain().await
+    }
+
+    /// The frames already on their way (the rest of a tick's flush).
+    async fn drain(&mut self) -> Result<(), String> {
         loop {
+            let deadline = Instant::now() + Duration::from_millis(60);
             match timeout_at(deadline, self.agent().next_frame()).await {
                 Err(_) => return Ok(()),
                 Ok(Err(e)) => return Err(format!("the session ended: {e}")),
@@ -542,15 +634,38 @@ impl LiveDriver {
         }
     }
 
+    fn millis(&self) -> u64 {
+        self.epoch.elapsed().as_millis() as u64
+    }
+
     /// Waits for what the last packet sent caused and classifies it.
     async fn observe(&mut self) -> Observed {
+        let started = self.millis();
+        let mut observed = self.classify().await;
+        observed.window = Some((started, self.millis()));
+        if let Some(agent) = &self.agent {
+            observed.state = state_of(agent);
+        }
+        observed
+    }
+
+    async fn classify(&mut self) -> Observed {
         let before = screen_of(self.agent());
-        let deadline = Instant::now() + TICK * self.tuning.hang_ticks;
+        let ticks = self.tuning.hang_ticks;
+        // The wait counts world ticks (player updates), not wall time: a
+        // loaded machine slows the ticks, not the count.
+        let last_tick = self.agent().view.player_updates() + ticks as i32;
+        let deadline = Instant::now() + TICK_CAP * ticks;
         let mut lines: Vec<String> = Vec::new();
         let mut changed = false;
-        while !changed {
+        while !changed && self.agent().view.player_updates() < last_tick {
             match timeout_at(deadline, self.agent().next_frame()).await {
-                Err(_) => break,
+                Err(_) => {
+                    return Observed::new(Outcome::Error(format!(
+                        "the world did not tick {ticks} times in {} s",
+                        (TICK_CAP * ticks).as_secs()
+                    )));
+                }
                 Ok(Err(e)) => {
                     return Observed::new(Outcome::Error(format!("the session ended: {e}")));
                 }
@@ -567,13 +682,13 @@ impl LiveDriver {
             changed |= lines.iter().any(|l| is_error(l));
         }
         if changed {
-            // The rest of the tick's frames, then, with the chatbox closed,
-            // two more ticks for a dialogue that opens after the close.
-            if let Err(e) = self.pump(TICK + TICK / 2).await {
+            // The rest of the tick, then, with the chatbox closed, three more
+            // ticks for a dialogue that opens after the close.
+            if let Err(e) = self.pump_ticks(1).await {
                 return Observed::new(Outcome::Error(e));
             }
             if screen_of(self.agent()).is_none()
-                && let Err(e) = self.pump(TICK * 2).await
+                && let Err(e) = self.pump_ticks(3).await
             {
                 return Observed::new(Outcome::Error(e));
             }
@@ -585,8 +700,12 @@ impl LiveDriver {
         let mut errors = Vec::new();
         for line in &lines {
             if let Some(at) = line.find(rs09_server::world::content::REFUSED) {
+                // The message ends where the error's Debug quoting starts
+                // (trimming `)` would cut the message's own parenthesis).
                 let what = line[at..]
-                    .trim_end_matches(['"', ')', ' ', '\\'])
+                    .split(['"', '\\'])
+                    .next()
+                    .unwrap_or_default()
                     .to_owned();
                 if !refusals.contains(&what) {
                     refusals.push(what);
@@ -618,7 +737,6 @@ impl LiveDriver {
             }
         }
         let screen = screen_of(self.agent());
-        let ticks = self.tuning.hang_ticks;
         let outcome = if !errors.is_empty() {
             Outcome::Error(errors.join(" | "))
         } else if !refusals.is_empty() {
@@ -646,6 +764,14 @@ impl LiveDriver {
         self.name = format!("{}{run}", self.prefix);
         self.noted.clear();
         write_save(&self.players, &self.seed, &self.name, &self.target);
+        if let Some(rights) = self.target.rights {
+            let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
+            account.username = self.name.clone();
+            account.rights = rights;
+            self.accounts
+                .store(account.shared())
+                .map_err(|e| format!("{}'s account: {e:?}", self.name))?;
+        }
         let session = Session::connect(self.address, false, &self.name, PASSWORD)
             .await
             .map_err(|e| format!("{}'s login: {e}", self.name))?;
@@ -662,12 +788,13 @@ impl LiveDriver {
             .await
             .map_err(|_| format!("npc {npc} is not in view at {at:?}"))?;
         // Two ticks alone: what every tick answers is not the dialogue's.
-        self.pump(TICK * 2).await?;
+        self.pump_ticks(2).await?;
         self.baseline = self.tap.take_for(&self.name).into_iter().collect();
         self.agent().view.drain_events();
         self.start_inventory = inventory_of(self.agent());
         // The NPC may wander off while the player walks to it: Talk-to is
         // sent again to where it stands now, three times at most.
+        let mut last = None;
         for _ in 0..3 {
             let index = self
                 .agent()
@@ -683,12 +810,14 @@ impl LiveDriver {
                 .act(&action)
                 .await
                 .map_err(|e| format!("Talk-to: {e}"))?;
-            let observed = self.observe().await;
+            let mut observed = self.observe().await;
             if !matches!(observed.outcome, Some(Outcome::Hang { open: false, .. })) {
                 return Ok(observed);
             }
+            observed.outcome = Some(Outcome::NoDialogue);
+            last = Some(observed);
         }
-        Ok(Observed::new(Outcome::NoDialogue))
+        Ok(last.unwrap_or_else(|| Observed::new(Outcome::NoDialogue)))
     }
 }
 
@@ -710,19 +839,29 @@ impl Driver for LiveDriver {
                     )));
                 }
             },
-            Move::Choose { index, .. } => screen.interface << 16 | (*index as i32 + 2),
+            Move::Choose { index, .. } => {
+                match self.agent().view.dialogue().and_then(|d| d.choose(*index)) {
+                    Some(Action::Resume { component }) => component,
+                    _ => {
+                        return Observed::new(Outcome::Error(format!(
+                            "no option {index} on {:?}",
+                            screen.lines
+                        )));
+                    }
+                }
+            }
         };
         if let Err(e) = self.agent().act(&Action::Resume { component }).await {
             return Observed::new(Outcome::Error(format!("sending {step:?}: {e}")));
         }
         self.observe().await
     }
-    async fn finish(&mut self) -> Vec<String> {
+    async fn finish(&mut self) -> Finished {
         let Some(agent) = self.agent.take() else {
-            return vec![];
+            return Finished::default();
         };
         let after = inventory_of(&agent);
-        let mut notes = Vec::new();
+        let mut inventory = Vec::new();
         let ids: BTreeSet<i32> = after
             .keys()
             .chain(self.start_inventory.keys())
@@ -732,14 +871,17 @@ impl Driver for LiveDriver {
             let delta = after.get(&id).copied().unwrap_or(0)
                 - self.start_inventory.get(&id).copied().unwrap_or(0);
             if delta != 0 {
-                notes.push(format!("inventory: item {id} {delta:+}"));
+                inventory.push((id, delta));
             }
         }
         let _ = agent.close().await;
         // What the logout logs is not the next run's.
         tokio::time::sleep(Duration::from_millis(300)).await;
         let _ = self.tap.take_for(&self.name);
-        notes
+        Finished {
+            notes: Vec::new(),
+            inventory,
+        }
     }
 }
 
@@ -768,15 +910,40 @@ type Explored = (usize, Target, explore::Exploration);
 
 /// Explores every target against the world at `address`, `jobs` targets at
 /// a time, each in a thread of its own with a current-thread runtime.
+/// A world log line written outside any player's packet, tick or pulse:
+/// milliseconds since the epoch and the line.
+type WorldLine = (u64, String);
+
+/// Whether a world line is worth reporting: a refusal or an error.
+///
+/// The PacketProcessor's own "Error Processing" line is left out: it is
+/// logged after the packet's handler returned, outside the player's
+/// context, and the tap has already copied that error for the packet's
+/// player ("packet error: ...").
+fn notable(line: &str) -> bool {
+    if line.starts_with("PacketProcessor ") && line.contains("Error Processing") {
+        return false;
+    }
+    line.contains(rs09_server::world::content::REFUSED)
+        || is_error(line)
+        || line.contains("printStackTrace")
+        || line.contains(" failed")
+}
+
+#[allow(clippy::too_many_arguments)]
 fn explore_all(
     address: SocketAddr,
+    accounts: &Arc<dyn AccountStorage>,
     players: &Path,
     seed: &str,
     tap: &LogTap,
     targets: &[Target],
     tuning: Tuning,
     jobs: usize,
-) -> Vec<Explored> {
+) -> (Vec<Explored>, Vec<WorldLine>) {
+    let epoch = std::time::Instant::now();
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let world = std::sync::Mutex::new(Vec::<WorldLine>::new());
     let queue = std::sync::Mutex::new(
         targets
             .iter()
@@ -787,8 +954,27 @@ fn explore_all(
     );
     let results = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|scope| {
+        // The world's lines no player owns (an NPC's tick, a world pulse),
+        // collected while the targets run, with their time.
+        scope.spawn(|| {
+            loop {
+                let finished = done.load(std::sync::atomic::Ordering::SeqCst);
+                let now = epoch.elapsed().as_millis() as u64;
+                world.lock().unwrap().extend(
+                    tap.take_world()
+                        .into_iter()
+                        .filter(|l| notable(l))
+                        .map(|l| (now, l)),
+                );
+                if finished {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        });
+        let mut workers = Vec::new();
         for _ in 0..jobs.min(targets.len()) {
-            scope.spawn(|| {
+            workers.push(scope.spawn(|| {
                 let runtime = tokio::runtime::Builder::new_current_thread()
                     .enable_all()
                     .build()
@@ -801,6 +987,8 @@ fn explore_all(
                     eprintln!("exploring {name}");
                     let mut driver = LiveDriver {
                         address,
+                        accounts: accounts.clone(),
+                        epoch,
                         players: players.to_owned(),
                         seed: seed.to_owned(),
                         tap: tap.clone(),
@@ -813,8 +1001,9 @@ fn explore_all(
                         start_inventory: BTreeMap::new(),
                         noted: BTreeSet::new(),
                     };
-                    let exploration =
+                    let mut exploration =
                         runtime.block_on(explore::explore(&mut driver, tuning.limits));
+                    exploration.expect(&target.reach, &target.gains);
                     eprintln!(
                         "explored {name}: {} paths in {} s (worst: {})",
                         exploration.paths.len(),
@@ -823,12 +1012,33 @@ fn explore_all(
                     );
                     results.lock().unwrap().push((i, target, exploration));
                 }
-            });
+            }));
         }
+        for worker in workers {
+            worker.join().expect("an explorer thread panicked");
+        }
+        done.store(true, std::sync::atomic::Ordering::SeqCst);
     });
     let mut results = results.into_inner().unwrap();
     results.sort_by_key(|(i, _, _)| *i);
-    results
+    let world = world.into_inner().unwrap();
+    // A world line is noted on every step whose window holds it (the
+    // collector reads every 200 ms, so a window is widened by that much).
+    for (_, _, exploration) in &mut results {
+        for path in &mut exploration.paths {
+            for step in &mut path.steps {
+                let Some((from, to)) = step.window else {
+                    continue;
+                };
+                for (at, line) in &world {
+                    if *at >= from && *at <= to + 250 {
+                        step.notes.push(format!("world (not attributed): {line}"));
+                    }
+                }
+            }
+        }
+    }
+    (results, world)
 }
 
 #[test]
@@ -937,8 +1147,10 @@ fn explore_dialogues() {
         (server, address)
     });
     let _ = tap.take_for(seed);
-    let results = explore_all(
+    let _ = tap.take_world();
+    let (results, world) = explore_all(
         address,
+        &running.accounts,
         &saves.join("players"),
         seed,
         &tap,
@@ -966,6 +1178,21 @@ fn explore_dialogues() {
     for (_, target, exploration) in ordered {
         text.push_str(&explore::summary(&target.name(), exploration));
     }
+    if !world.is_empty() {
+        text.push_str(&format!(
+            "
+World lines outside any player's packet, tick or pulse ({}; each is noted on the steps running when it was read):
+",
+            world.len()
+        ));
+        for (at, line) in &world {
+            text.push_str(&format!(
+                "  {:>7.1} s  {line}
+",
+                *at as f64 / 1000.0
+            ));
+        }
+    }
     if !missing.is_empty() {
         text.push_str(&format!(
             "\nLive ports with no crates/headless/explore/<topic>.toml (not explored): {}\n",
@@ -981,6 +1208,10 @@ fn explore_dialogues() {
             "hangTicks": tuning.hang_ticks,
         },
         "unexplorablePorts": missing,
+        "worldLines": world
+            .iter()
+            .map(|(at, line)| json!({"millis": at, "line": line}))
+            .collect::<Vec<_>>(),
         "targets": results
             .iter()
             .map(|(_, t, e)| explore::target_json(&t.json(), e))
@@ -996,13 +1227,13 @@ fn explore_dialogues() {
     eprintln!("report: {}", out.join("report.json").display());
     let problems: Vec<String> = results
         .iter()
-        .filter(|(_, _, e)| e.worst() == Severity::Problem)
-        .map(|(_, t, _)| t.name())
+        .filter(|(_, _, e)| e.worst().fails())
+        .map(|(_, t, e)| format!("{} ({})", t.name(), e.worst().name()))
         .collect();
     if std::env::var_os("RS09_EXPLORE_REPORT_ONLY").is_none() {
         assert!(
             problems.is_empty(),
-            "paths that hang, error, never open or leave a refused dialogue open: {problems:?} (summary.txt)"
+            "targets with a problem path (a hang, an error, no dialogue, a refused dialogue left open) or an incomplete one (a limit hit, a replay that diverged, an expectation not met): {problems:?} (summary.txt)"
         );
     }
 }

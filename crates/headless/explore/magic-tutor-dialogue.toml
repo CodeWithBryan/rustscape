@@ -1,9 +1,16 @@
-# Mikasi, the magic tutor (docs/magic-tutor-dialogue.md): he hands out
-# mind and air runes the player lacks.
+# Mikasi, the magic tutor (docs/magic-tutor-dialogue.md). Talk-to
+# teaches; Claim (option slot 2, GameInstructorPlugin) hands out mind and
+# air runes the player lacks.
 [[target]]
 npc = 4707
 
 [[target]]
 npc = 4707
-label = "holds the runes"
+label = "Claim"
+option = 2
+
+[[target]]
+npc = 4707
+label = "Claim, holds the runes"
+option = 2
 inventory = [[0, 558, 30], [1, 556, 30]]

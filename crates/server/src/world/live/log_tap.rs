@@ -81,14 +81,16 @@ impl LogTap {
         }
         state.lines.push(TapLine { player, line });
     }
-    /// Names the player whose packet or tick runs now; answers the previous
-    /// context for [`LogTap::leave`]. Nothing is done while the tap is off.
+    /// Names the player whose packet, tick or pulse runs now (an empty name:
+    /// none, the world's); answers the previous context for
+    /// [`LogTap::leave`]. Nothing is done while the tap is off.
     pub fn enter(&self, player: impl FnOnce() -> String) -> Option<String> {
         if !self.is_on() {
             return None;
         }
         let name = player().to_ascii_lowercase();
-        self.state().context.replace(name)
+        let context = (!name.is_empty()).then_some(name);
+        std::mem::replace(&mut self.state().context, context)
     }
     /// Restores the context [`LogTap::enter`] answered.
     pub fn leave(&self, previous: Option<String>) {
@@ -139,6 +141,13 @@ mod tests {
         assert_eq!(tap.take_for("one"), Vec::<String>::new());
         assert_eq!(tap.take_world(), vec!["world"]);
         assert_eq!(tap.take_for("two"), vec!["for two"]);
+        // An empty name is the world's context, inside a player's too.
+        let previous = tap.enter(|| "one".into());
+        let inner = tap.enter(String::new);
+        tap.push(|| "a pulse with no player".into());
+        tap.leave(inner);
+        tap.leave(previous);
+        assert_eq!(tap.take_world(), vec!["a pulse with no player"]);
     }
 
     #[test]

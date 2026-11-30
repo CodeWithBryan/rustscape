@@ -138,10 +138,12 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
    the cache and the template; a SKIPPED run establishes nothing.
 8. **Explore it.** Before handing the port over, walk every branch of it in the live world with the dialogue
    explorer ([dialogue-explorer.md](dialogue-explorer.md)): add `crates/headless/explore/<topic>.toml` (the NPC, and
-   one `[[target]]` per state a branch depends on: coins held, a skill level, an attribute, a quest stage), then
+   one `[[target]]` per state a branch depends on: coins held, a skill level, an attribute, a quest stage, a regular
+   player's rights, each with a `reach` or `gains` that proves its branch was reached), then
    `RS09_EXPLORE=<topic> cargo test -p rs09-headless --test dialogue_explorer -- --nocapture`. It logs a fresh
    character in for every path, takes every option and Continue, and fails on a path that hangs, errors, never
-   opens or leaves a refused dialogue open (the dead-end rule below). Read `target/dialogue-explorer/summary.txt`:
+   opens or leaves a refused dialogue open (the dead-end rule below), and on a limit hit, a replay that diverged or
+   an expectation not met. Read `target/dialogue-explorer/summary.txt`:
    every refusal it lists must be one the port's doc and docs/live-world.md name. Put the summary's line for the
    port in the PR. The scenario of step 7 stays: it checks texts and items, the explorer checks that every branch
    ends.

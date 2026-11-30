@@ -11,11 +11,18 @@
 //! The search is a depth-first walk over option choices. A run replays the
 //! choices of its prefix at the options screens it meets, takes the first
 //! option at every options screen past the prefix, and queues each other
-//! option there as a new prefix. Continue screens have one way on. A run
-//! ends where the dialogue ends ([`End`]); an options screen shown twice in
-//! one run ends it as a loop back to that menu, whose other options the
-//! run that first reached the menu has queued. Every run therefore walks a
-//! new path, and the number of runs is the number of paths.
+//! option there as a new prefix. Continue screens have one way on.
+//!
+//! An options screen is a **node**: its title and options, the screen shown
+//! just before it (what led to it) and the state the driver can see (the
+//! inventory and equipment). Menu text alone is not a node: a generic
+//! Yes/No asked after two different questions is two nodes, and a menu
+//! shown again after a purchase changed the inventory is a new node, so
+//! neither cuts the other's branches. A run that meets a node it showed
+//! earlier in the same run ends as a [`End::Loop`]; one that meets a node
+//! another run expanded ends as [`End::Joined`] (that run queued its
+//! options). Both are normal ends. State the driver cannot see (attributes,
+//! varps) is not part of a node: docs/dialogue-explorer.md, Limits.
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, future::Future};
 
@@ -34,7 +41,7 @@ pub struct Screen {
     pub can_continue: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ScreenKind {
     Npc,
     Player,
@@ -93,36 +100,51 @@ pub enum Outcome {
     /// The step reached a named refusal (`content::REFUSED`): the lines,
     /// and whether the chatbox closed (the dead-end rule) or stayed open.
     Refused { refusals: Vec<String>, closed: bool },
-    /// Nothing changed within the wait: the ticks waited and whether the
-    /// chatbox is still open.
+    /// Nothing changed within the wait: the world ticks waited and whether
+    /// the chatbox is still open.
     Hang { ticks: u32, open: bool },
     /// Talk-to opened no dialogue at all.
     NoDialogue,
-    /// A packet or tick error that is not a named refusal, a closed
+    /// A packet, tick or pulse error that is not a named refusal, a closed
     /// session, or a run that could not start.
     Error(String),
 }
 
-/// An outcome with the step's notes: not-ported answers the step reached,
-/// game messages, anything else the driver saw.
+/// An outcome with the step's notes (not-ported answers the step reached,
+/// game messages), the state the driver sees after it, and when it ran.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Observed {
     pub outcome: Option<Outcome>,
     pub notes: Vec<String>,
+    /// What the driver can see of the character's state after the step
+    /// (the live driver: inventory and equipment): part of a node's key.
+    pub state: String,
+    /// When the step ran, in milliseconds since the driver's epoch (the
+    /// live driver matches world log lines to steps with it).
+    pub window: Option<(u64, u64)>,
 }
 impl Observed {
     pub fn new(outcome: Outcome) -> Self {
         Self {
             outcome: Some(outcome),
-            notes: Vec::new(),
+            ..Self::default()
         }
     }
     pub fn with_notes(outcome: Outcome, notes: Vec<String>) -> Self {
         Self {
             outcome: Some(outcome),
             notes,
+            ..Self::default()
         }
     }
+}
+
+/// What a run left when it ended.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Finished {
+    pub notes: Vec<String>,
+    /// The inventory's change over the run: (item id, amount gained or lost).
+    pub inventory: Vec<(i32, i64)>,
 }
 
 /// One run in a world.
@@ -131,9 +153,8 @@ pub trait Driver {
     fn begin(&mut self, run: usize) -> impl Future<Output = Observed>;
     /// Sends `step` on `screen` and answers what followed.
     fn act(&mut self, step: &Move, screen: &Screen) -> impl Future<Output = Observed>;
-    /// Ends the run (logs the character out) and answers its notes for the
-    /// whole run (the inventory's change, for example).
-    fn finish(&mut self) -> impl Future<Output = Vec<String>>;
+    /// Ends the run (logs the character out).
+    fn finish(&mut self) -> impl Future<Output = Finished>;
 }
 
 /// How a path ended.
@@ -156,10 +177,14 @@ pub enum End {
     /// Talk-to opened nothing.
     NoDialogue,
     Error(String),
-    /// The options screen at this step was shown before in the run (the
-    /// dialogue went back to a menu already explored).
+    /// The node at this step was shown before in the same run: the same
+    /// menu, led to by the same screen, with the same state.
     Loop {
         to: usize,
+    },
+    /// The node was expanded by an earlier run, which queued its options.
+    Joined {
+        run: usize,
     },
     /// A screen with neither Continue nor options.
     Stuck,
@@ -173,10 +198,12 @@ pub enum Severity {
     /// A hang, a refusal that left the dialogue open, an error, or a dialogue
     /// that never opened: a dead end or a crash to fix.
     Problem,
+    /// The rest of a branch is unexplored or uncertain: the depth limit, the
+    /// run limit, a replay that met another menu than the one queued, a
+    /// target's expectation not met. It fails the run too.
+    Incomplete,
     /// A named refusal closed by the dead-end rule: the gap is known.
     Refusal,
-    /// The limits stopped the run: the rest of the branch is unexplored.
-    Incomplete,
     /// A normal end.
     Ok,
 }
@@ -184,10 +211,14 @@ impl Severity {
     pub fn name(self) -> &'static str {
         match self {
             Self::Problem => "problem",
-            Self::Refusal => "refusal",
             Self::Incomplete => "incomplete",
+            Self::Refusal => "refusal",
             Self::Ok => "ok",
         }
+    }
+    /// Whether this grade fails an exploration.
+    pub fn fails(self) -> bool {
+        self <= Self::Incomplete
     }
 }
 
@@ -200,7 +231,9 @@ impl End {
             Self::Refused { closed: false, .. } => Severity::Problem,
             Self::Refused { closed: true, .. } => Severity::Refusal,
             Self::DepthLimit => Severity::Incomplete,
-            Self::Closed | Self::Interface(_) | Self::Loop { .. } => Severity::Ok,
+            Self::Closed | Self::Interface(_) | Self::Loop { .. } | Self::Joined { .. } => {
+                Severity::Ok
+            }
         }
     }
     /// A short name for summaries.
@@ -214,6 +247,7 @@ impl End {
             Self::NoDialogue => "no-dialogue",
             Self::Error(_) => "error",
             Self::Loop { .. } => "loop",
+            Self::Joined { .. } => "joined",
             Self::Stuck => "stuck",
             Self::DepthLimit => "depth-limit",
         }
@@ -232,12 +266,13 @@ impl End {
                 }
             ),
             Self::Hang { ticks, open } => format!(
-                "HANG: nothing for {ticks} ticks, the chatbox {}",
+                "HANG: nothing for {ticks} world ticks, the chatbox {}",
                 if *open { "open" } else { "closed" }
             ),
             Self::NoDialogue => "Talk-to opened no dialogue".into(),
             Self::Error(e) => format!("ERROR: {e}"),
             Self::Loop { to } => format!("back to the menu of step {to}"),
+            Self::Joined { run } => format!("joins the menu run {run} explored"),
             Self::Stuck => "a screen with neither Continue nor options".into(),
             Self::DepthLimit => "stopped at the depth limit".into(),
         }
@@ -256,6 +291,7 @@ impl End {
             }
             Self::Error(e) => v["error"] = json!(e),
             Self::Loop { to } => v["to"] = json!(to),
+            Self::Joined { run } => v["run"] = json!(run),
             _ => {}
         }
         v
@@ -277,13 +313,22 @@ impl From<Outcome> for End {
 }
 
 /// One step of a path: the screen shown, the move made on it (none on the
-/// last screen of a path that ended there) and the notes of the step that
-/// showed it.
+/// last screen of a path that ended there), the notes of the step that
+/// showed it and when that step ran.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
     pub screen: Screen,
     pub took: Option<Move>,
     pub notes: Vec<String>,
+    pub window: Option<(u64, u64)>,
+}
+
+/// One option choice of a prefix, with the menu it was made on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    pub index: usize,
+    pub title: Option<String>,
+    pub options: Vec<String>,
 }
 
 /// One explored path.
@@ -296,11 +341,24 @@ pub struct Path {
     pub end: End,
     /// The notes of the step that ended the path and of the whole run.
     pub notes: Vec<String>,
-    /// A replayed choice was out of range (the dialogue showed another
-    /// menu than the run that queued the prefix: randomness or state).
-    pub diverged: bool,
+    /// The end step's window.
+    pub end_window: Option<(u64, u64)>,
+    /// The inventory's change over the run.
+    pub inventory: Vec<(i32, i64)>,
+    /// A replayed choice met another menu than the run that queued it
+    /// (randomness, or state the node key cannot see): what differed.
+    pub divergence: Option<String>,
 }
 impl Path {
+    /// The path's grade: its end's, or incomplete when the replay diverged.
+    pub fn severity(&self) -> Severity {
+        let end = self.end.severity();
+        if self.divergence.is_some() {
+            end.min(Severity::Incomplete)
+        } else {
+            end
+        }
+    }
     /// "Talk-to > "Option" > ..." (Continue steps folded in counts).
     pub fn route(&self) -> String {
         let mut parts = vec!["Talk-to".to_owned()];
@@ -330,14 +388,26 @@ impl Path {
             .and_then(|s| s.screen.lines.iter().rev().find(|l| !l.is_empty()))
             .map(String::as_str)
     }
+    /// Every text shown on the path (titles, lines and options).
+    pub fn texts(&self) -> impl Iterator<Item = &str> {
+        self.steps.iter().flat_map(|s| {
+            s.screen
+                .title
+                .iter()
+                .chain(s.screen.lines.iter())
+                .map(String::as_str)
+        })
+    }
     pub fn json(&self) -> Value {
         json!({
             "run": self.run,
             "route": self.route(),
             "choices": self.choices,
             "end": self.end.json(),
+            "severity": self.severity().name(),
             "notes": self.notes,
-            "diverged": self.diverged,
+            "inventory": self.inventory,
+            "divergence": self.divergence,
             "steps": self.steps.iter().map(|s| json!({
                 "screen": s.screen.json(),
                 "took": s.took.as_ref().map(Move::json),
@@ -370,6 +440,9 @@ pub struct Exploration {
     pub paths: Vec<Path>,
     /// Prefixes still queued when the run limit stopped the search.
     pub unexplored: usize,
+    /// Expectations of the target that no path met
+    /// ([`Exploration::expect`]).
+    pub unmet: Vec<String>,
 }
 impl Exploration {
     /// End kinds with their counts.
@@ -381,16 +454,73 @@ impl Exploration {
         counts
     }
     pub fn worst(&self) -> Severity {
-        let paths = self.paths.iter().map(|p| p.end.severity());
-        let limited = (self.unexplored > 0).then_some(Severity::Incomplete);
+        let paths = self.paths.iter().map(Path::severity);
+        let limited =
+            (self.unexplored > 0 || !self.unmet.is_empty()).then_some(Severity::Incomplete);
         paths.chain(limited).min().unwrap_or(Severity::Ok)
     }
+    /// Checks a target's expectations: every text in `reach` is shown on
+    /// some path (a substring of a title, line or option), and every
+    /// `(item, amount)` in `gains` is some path's inventory change for that
+    /// item. Each one no path meets is kept in [`Exploration::unmet`].
+    pub fn expect(&mut self, reach: &[String], gains: &[(i32, i64)]) {
+        for text in reach {
+            if !self
+                .paths
+                .iter()
+                .any(|p| p.texts().any(|t| t.contains(text.as_str())))
+            {
+                self.unmet.push(format!("no path shows {text:?}"));
+            }
+        }
+        for gain in gains {
+            if !self.paths.iter().any(|p| p.inventory.contains(gain)) {
+                self.unmet
+                    .push(format!("no path changes item {} by {:+}", gain.0, gain.1));
+            }
+        }
+    }
+    /// The distinct inventory changes with how many paths made each.
+    pub fn inventory_changes(&self) -> BTreeMap<Vec<(i32, i64)>, usize> {
+        let mut changes = BTreeMap::new();
+        for p in self.paths.iter().filter(|p| !p.inventory.is_empty()) {
+            *changes.entry(p.inventory.clone()).or_default() += 1;
+        }
+        changes
+    }
+}
+
+/// A node: an options screen, the screen before it and the visible state.
+type Node = (
+    Option<String>,
+    Vec<String>,
+    Option<(ScreenKind, Vec<String>)>,
+    String,
+);
+
+/// A path that ends on a screen keeps it as its last step.
+fn ended(
+    steps: &mut Vec<Step>,
+    window: Option<(u64, u64)>,
+    end: End,
+    screen: Screen,
+    notes: Vec<String>,
+) -> (End, Vec<String>, Option<(u64, u64)>) {
+    steps.push(Step {
+        screen,
+        took: None,
+        notes,
+        window,
+    });
+    (end, Vec::new(), None)
 }
 
 /// Explores every path with `driver`, depth first, lower options first.
 pub async fn explore<D: Driver>(driver: &mut D, limits: Limits) -> Exploration {
-    let mut queue: Vec<Vec<usize>> = vec![Vec::new()];
+    let mut queue: Vec<Vec<Choice>> = vec![Vec::new()];
     let mut paths = Vec::new();
+    // Every node a run expanded (queued the other options of), by run.
+    let mut expanded: BTreeMap<Node, usize> = BTreeMap::new();
     while let Some(prefix) = queue.pop() {
         if paths.len() >= limits.runs {
             queue.push(prefix);
@@ -399,97 +529,134 @@ pub async fn explore<D: Driver>(driver: &mut D, limits: Limits) -> Exploration {
         let run = paths.len();
         let mut observed = driver.begin(run).await;
         let mut steps: Vec<Step> = Vec::new();
-        let mut choices: Vec<usize> = Vec::new();
-        let mut menus: Vec<(Option<String>, Vec<String>, usize)> = Vec::new();
-        let mut diverged = false;
-        let mut queued = Vec::new();
-        let (end, mut notes) = loop {
+        let mut choices: Vec<Choice> = Vec::new();
+        let mut seen: Vec<(Node, usize)> = Vec::new();
+        let mut divergence = None;
+        let mut queued: Vec<Vec<Choice>> = Vec::new();
+        let (end, mut notes, end_window) = loop {
             let notes = std::mem::take(&mut observed.notes);
+            let window = observed.window;
+            let state = std::mem::take(&mut observed.state);
             let screen = match observed.outcome.take() {
                 Some(Outcome::Screen(screen)) => screen,
-                Some(other) => break (End::from(other), notes),
-                None => break (End::Error("the driver answered nothing".into()), notes),
+                Some(other) => break (End::from(other), notes, window),
+                None => {
+                    break (
+                        End::Error("the driver answered nothing".into()),
+                        notes,
+                        window,
+                    );
+                }
             };
             if steps.len() >= limits.depth {
-                steps.push(Step {
-                    screen,
-                    took: None,
-                    notes,
-                });
-                break (End::DepthLimit, Vec::new());
+                break ended(&mut steps, window, End::DepthLimit, screen, notes);
             }
             let step = match screen.kind {
                 ScreenKind::Options => {
-                    if let Some(&(_, _, at)) = menus
-                        .iter()
-                        .find(|(t, o, _)| *t == screen.title && *o == screen.lines)
-                    {
-                        steps.push(Step {
-                            screen,
-                            took: None,
-                            notes,
-                        });
-                        break (End::Loop { to: at }, Vec::new());
+                    let before = steps
+                        .last()
+                        .map(|s| (s.screen.kind, s.screen.lines.clone()));
+                    let node: Node = (screen.title.clone(), screen.lines.clone(), before, state);
+                    if let Some(&(_, at)) = seen.iter().find(|(n, _)| *n == node) {
+                        break ended(&mut steps, window, End::Loop { to: at }, screen, notes);
                     }
-                    menus.push((screen.title.clone(), screen.lines.clone(), steps.len()));
+                    seen.push((node.clone(), steps.len()));
                     let depth = choices.len();
-                    let index = if let Some(&replayed) = prefix.get(depth) {
-                        if replayed >= screen.lines.len() {
-                            diverged = true;
-                            0
-                        } else {
-                            replayed
+                    let index = if let Some(replayed) = prefix.get(depth) {
+                        if replayed.title != screen.title || replayed.options != screen.lines {
+                            divergence.get_or_insert(format!(
+                                "choice {depth}: queued on {:?} {:?}, met {:?} {:?}",
+                                replayed.title, replayed.options, screen.title, screen.lines
+                            ));
+                        }
+                        // The same option by its text where it is offered.
+                        let wanted = replayed.options.get(replayed.index);
+                        match wanted.and_then(|w| screen.lines.iter().position(|l| l == w)) {
+                            Some(i) => i,
+                            None if replayed.index < screen.lines.len() => replayed.index,
+                            None => {
+                                divergence.get_or_insert(format!(
+                                    "choice {depth}: option {} is not offered",
+                                    replayed.index
+                                ));
+                                0
+                            }
                         }
                     } else {
+                        if let Some(&by) = expanded.get(&node) {
+                            break ended(
+                                &mut steps,
+                                window,
+                                End::Joined { run: by },
+                                screen,
+                                notes,
+                            );
+                        }
+                        expanded.insert(node, run);
                         for other in 1..screen.lines.len() {
                             let mut next = choices.clone();
-                            next.push(other);
+                            next.push(Choice {
+                                index: other,
+                                title: screen.title.clone(),
+                                options: screen.lines.clone(),
+                            });
                             queued.push(next);
                         }
                         0
                     };
-                    choices.push(index);
+                    choices.push(Choice {
+                        index,
+                        title: screen.title.clone(),
+                        options: screen.lines.clone(),
+                    });
                     Move::Choose {
                         index,
                         text: screen.lines.get(index).cloned().unwrap_or_default(),
                     }
                 }
                 _ if screen.can_continue => Move::Continue,
-                _ => {
-                    steps.push(Step {
-                        screen,
-                        took: None,
-                        notes,
-                    });
-                    break (End::Stuck, Vec::new());
-                }
+                _ => break ended(&mut steps, window, End::Stuck, screen, notes),
             };
             observed = driver.act(&step, &screen).await;
             steps.push(Step {
                 screen,
                 took: Some(step),
                 notes,
+                window,
             });
         };
-        notes.extend(driver.finish().await);
+        let finished = driver.finish().await;
+        notes.extend(finished.notes);
         // Depth first, lower options first: the stack takes the last pushed,
         // so it is kept in descending order of choices (every prefix still
         // queued is greater than the ones this run adds).
-        queued.sort_by(|a, b| b.cmp(a));
+        let key = |c: &Vec<Choice>| c.iter().map(|c| c.index).collect::<Vec<_>>();
+        queued.sort_by_key(|c| std::cmp::Reverse(key(c)));
         queue.extend(queued);
         paths.push(Path {
             run,
-            choices,
+            choices: choices.iter().map(|c| c.index).collect(),
             steps,
             end,
             notes,
-            diverged,
+            end_window,
+            inventory: finished.inventory,
+            divergence,
         });
     }
     Exploration {
         paths,
         unexplored: queue.len(),
+        unmet: Vec::new(),
     }
+}
+
+fn change_text(change: &[(i32, i64)]) -> String {
+    change
+        .iter()
+        .map(|(id, n)| format!("item {id} {n:+}"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The report of one explored target, as JSON.
@@ -500,12 +667,19 @@ pub fn target_json(target: &Value, exploration: &Exploration) -> Value {
         "counts": exploration.counts(),
         "paths": exploration.paths.len(),
         "unexplored": exploration.unexplored,
+        "unmet": exploration.unmet,
+        "inventoryChanges": exploration
+            .inventory_changes()
+            .iter()
+            .map(|(c, n)| json!({"change": c, "paths": n}))
+            .collect::<Vec<_>>(),
         "pathList": exploration.paths.iter().map(Path::json).collect::<Vec<_>>(),
     })
 }
 
-/// A readable summary of one explored target: the counts, then every path
-/// that is not a normal end, worst first.
+/// A readable summary of one explored target: the counts, the inventory
+/// changes, the expectations not met, then every path that is not a normal
+/// end, worst first.
 pub fn summary(label: &str, exploration: &Exploration) -> String {
     let counts = exploration
         .counts()
@@ -526,20 +700,32 @@ pub fn summary(label: &str, exploration: &Exploration) -> String {
         },
         exploration.worst().name()
     );
+    for (change, n) in exploration.inventory_changes() {
+        out.push_str(&format!(
+            "  inventory: {} ({n} path{})\n",
+            change_text(&change),
+            if n == 1 { "" } else { "s" }
+        ));
+    }
+    for unmet in &exploration.unmet {
+        out.push_str(&format!("  [incomplete] expectation not met: {unmet}\n"));
+    }
     let mut flagged: Vec<&Path> = exploration
         .paths
         .iter()
-        .filter(|p| p.end.severity() != Severity::Ok || p.diverged)
+        .filter(|p| p.severity() != Severity::Ok)
         .collect();
-    flagged.sort_by_key(|p| (p.end.severity(), p.run));
+    flagged.sort_by_key(|p| (p.severity(), p.run));
     for p in flagged {
         out.push_str(&format!(
-            "  [{}] {}: {}{}\n",
-            p.end.severity().name(),
+            "  [{}] {}: {}\n",
+            p.severity().name(),
             p.route(),
             p.end.describe(),
-            if p.diverged { " (replay diverged)" } else { "" }
         ));
+        if let Some(d) = &p.divergence {
+            out.push_str(&format!("      replay diverged: {d}\n"));
+        }
         if let Some(line) = p.last_line() {
             out.push_str(&format!("      last line: {line:?}\n"));
         }
@@ -562,39 +748,57 @@ mod tests {
     #[derive(Clone, Copy)]
     enum Next {
         To(usize),
+        /// Gains an item (the visible state changes), then goes on.
+        Gain(usize),
         Close,
         Shop,
         Refuse(bool),
         Hang,
         Error,
     }
+    type Menu = &'static [(&'static str, Next)];
     struct Fake {
         nodes: Vec<Node>,
         at: usize,
+        held: i64,
         begun: usize,
         finished: usize,
         log: Vec<String>,
+        /// From the run after this many, the menu at this index shows
+        /// these options instead.
+        shifts: Option<(usize, usize, Menu)>,
     }
     impl Fake {
         fn new(nodes: Vec<Node>) -> Self {
             Self {
                 nodes,
                 at: 0,
+                held: 0,
                 begun: 0,
                 finished: 0,
                 log: vec![],
+                shifts: None,
+            }
+        }
+        fn node(&self, i: usize) -> Node {
+            match self.shifts {
+                Some((at, after, menu)) if at == i && self.begun > after => Node::Menu(menu),
+                _ => self.nodes[i].clone(),
             }
         }
         fn show(&mut self, next: Next) -> Observed {
-            Observed::new(match next {
-                Next::To(i) => {
+            let outcome = match next {
+                Next::To(i) | Next::Gain(i) => {
+                    if matches!(next, Next::Gain(_)) {
+                        self.held += 1;
+                    }
                     self.at = i;
-                    Outcome::Screen(match &self.nodes[i] {
+                    Outcome::Screen(match self.node(i) {
                         Node::Say(line, _) => Screen {
                             interface: 241,
                             kind: ScreenKind::Npc,
                             title: Some("Gee".into()),
-                            lines: vec![(*line).into()],
+                            lines: vec![line.into()],
                             can_continue: true,
                         },
                         Node::Menu(options) => Screen {
@@ -608,7 +812,7 @@ mod tests {
                             interface: 245,
                             kind: ScreenKind::Npc,
                             title: None,
-                            lines: vec![(*line).into()],
+                            lines: vec![line.into()],
                             can_continue: false,
                         },
                     })
@@ -620,24 +824,30 @@ mod tests {
                     closed,
                 },
                 Next::Hang => Outcome::Hang {
-                    ticks: 10,
+                    ticks: 12,
                     open: true,
                 },
                 Next::Error => Outcome::Error("boom".into()),
-            })
+            };
+            Observed {
+                outcome: Some(outcome),
+                state: format!("held {}", self.held),
+                ..Observed::default()
+            }
         }
     }
     impl Driver for Fake {
         async fn begin(&mut self, _: usize) -> Observed {
             self.begun += 1;
+            self.held = 0;
             self.show(Next::To(0))
         }
         async fn act(&mut self, step: &Move, screen: &Screen) -> Observed {
             self.log.push(format!("{step:?}"));
-            let next = match (&self.nodes[self.at], step) {
+            let next = match (self.node(self.at), step) {
                 (Node::Say(line, next), Move::Continue) => {
-                    assert_eq!(screen.lines[0], *line);
-                    *next
+                    assert_eq!(screen.lines[0], line);
+                    next
                 }
                 (Node::Menu(options), Move::Choose { index, text }) => {
                     assert_eq!(options[*index].0, text);
@@ -647,9 +857,16 @@ mod tests {
             };
             self.show(next)
         }
-        async fn finish(&mut self) -> Vec<String> {
+        async fn finish(&mut self) -> Finished {
             self.finished += 1;
-            vec![format!("run {} ended", self.finished)]
+            Finished {
+                notes: vec![format!("run {} ended", self.finished)],
+                inventory: if self.held > 0 {
+                    vec![(33, self.held)]
+                } else {
+                    vec![]
+                },
+            }
         }
     }
 
@@ -660,21 +877,29 @@ mod tests {
             .block_on(f)
     }
 
+    fn ends(e: &Exploration) -> Vec<(String, &'static str)> {
+        e.paths.iter().map(|p| (p.route(), p.end.kind())).collect()
+    }
+    fn kinds(e: &Exploration) -> Vec<&'static str> {
+        e.paths.iter().map(|p| p.end.kind()).collect()
+    }
+
     #[test]
     fn every_option_is_walked_once_and_each_end_is_named() {
         // Greeting > menu: chat (a line, then a second menu), shop, a
         // refusal closed, a refusal left open; the second menu: a hang, an
-        // error, back to the first menu.
-        let menu: &'static [(&str, Next)] = &[
+        // error, back through the greeting to the first menu (the same
+        // node: a loop).
+        let menu: Menu = &[
             ("Chat", Next::To(2)),
             ("Shop", Next::Shop),
             ("Quest", Next::Refuse(true)),
             ("Broken", Next::Refuse(false)),
         ];
-        let sub: &'static [(&str, Next)] = &[
+        let sub: Menu = &[
             ("Wait", Next::Hang),
             ("Crash", Next::Error),
-            ("Back", Next::To(1)),
+            ("Back", Next::To(0)),
         ];
         let mut fake = Fake::new(vec![
             Node::Say("Hello", Next::To(1)),
@@ -683,26 +908,25 @@ mod tests {
             Node::Menu(sub),
         ]);
         let e = block(explore(&mut fake, Limits::default()));
-        let ends: Vec<(String, &str)> = e.paths.iter().map(|p| (p.route(), p.end.kind())).collect();
-        let route = |s: &str| s.to_owned();
+        let r = |s: &str| s.to_owned();
         assert_eq!(
-            ends,
+            ends(&e),
             vec![
                 (
-                    route("Talk-to > 1x Continue > \"Chat\" > 1x Continue > \"Wait\""),
+                    r("Talk-to > 1x Continue > \"Chat\" > 1x Continue > \"Wait\""),
                     "hang"
                 ),
                 (
-                    route("Talk-to > 1x Continue > \"Chat\" > 1x Continue > \"Crash\""),
+                    r("Talk-to > 1x Continue > \"Chat\" > 1x Continue > \"Crash\""),
                     "error"
                 ),
                 (
-                    route("Talk-to > 1x Continue > \"Chat\" > 1x Continue > \"Back\""),
+                    r("Talk-to > 1x Continue > \"Chat\" > 1x Continue > \"Back\" > 1x Continue"),
                     "loop"
                 ),
-                (route("Talk-to > 1x Continue > \"Shop\""), "interface"),
-                (route("Talk-to > 1x Continue > \"Quest\""), "refused-closed"),
-                (route("Talk-to > 1x Continue > \"Broken\""), "refused-open"),
+                (r("Talk-to > 1x Continue > \"Shop\""), "interface"),
+                (r("Talk-to > 1x Continue > \"Quest\""), "refused-closed"),
+                (r("Talk-to > 1x Continue > \"Broken\""), "refused-open"),
             ]
         );
         assert_eq!(fake.begun, 6, "one fresh character per path");
@@ -721,6 +945,82 @@ mod tests {
     }
 
     #[test]
+    fn the_same_menu_after_another_screen_is_a_node_of_its_own() {
+        // Two questions each end in a Yes/No menu with the same title and
+        // options: the second is not cut as a loop or a join of the first,
+        // and both of its options run.
+        let first: Menu = &[("Yes", Next::To(2)), ("No", Next::Close)];
+        let second: Menu = &[("Yes", Next::Close), ("No", Next::Shop)];
+        let mut fake = Fake::new(vec![
+            Node::Say("Do you want a candle?", Next::To(1)),
+            Node::Menu(first),
+            Node::Say("Do you want a lantern?", Next::To(3)),
+            Node::Menu(second),
+        ]);
+        let e = block(explore(&mut fake, Limits::default()));
+        assert_eq!(kinds(&e), vec!["closed", "interface", "closed"]);
+        assert_eq!(e.worst(), Severity::Ok);
+    }
+
+    #[test]
+    fn a_menu_shown_again_after_the_state_changed_is_expanded_again() {
+        // Buying (an item gained) leads back to the same menu through the
+        // same screen: the state differs, so the menu's options run again
+        // (each purchase is a new state, until the depth limit).
+        let menu: Menu = &[("Buy", Next::Gain(0)), ("Leave", Next::Close)];
+        let mut fake = Fake::new(vec![Node::Say("Welcome", Next::To(1)), Node::Menu(menu)]);
+        let e = block(explore(&mut fake, Limits { depth: 7, runs: 20 }));
+        assert!(
+            e.paths
+                .iter()
+                .any(|p| p.inventory == vec![(33, 1)] && p.end == End::Closed),
+            "buying once then leaving: {:?}",
+            ends(&e)
+        );
+        assert!(
+            e.paths
+                .iter()
+                .any(|p| p.inventory == vec![(33, 2)] && p.end == End::Closed),
+            "buying twice then leaving: {:?}",
+            ends(&e)
+        );
+        // Depth first: the first run buys until the depth limit.
+        assert_eq!(e.paths[0].end, End::DepthLimit);
+    }
+
+    #[test]
+    fn a_menu_another_run_expanded_is_joined() {
+        // Both options lead to the same screen and menu: the second run
+        // joins the node the first run expanded instead of walking it again.
+        let top: Menu = &[("A", Next::To(2)), ("B", Next::To(2))];
+        let shared: Menu = &[("X", Next::Close), ("Y", Next::Close)];
+        let mut fake = Fake::new(vec![
+            Node::Say("Hi", Next::To(1)),
+            Node::Menu(top),
+            Node::Say("Then", Next::To(3)),
+            Node::Menu(shared),
+        ]);
+        let e = block(explore(&mut fake, Limits::default()));
+        assert_eq!(kinds(&e), vec!["closed", "closed", "joined"]);
+        assert_eq!(e.paths[2].end, End::Joined { run: 0 });
+    }
+
+    #[test]
+    fn a_replay_that_meets_another_menu_diverges_and_fails() {
+        let top: Menu = &[("A", Next::Close), ("B", Next::Close)];
+        let other: Menu = &[("C", Next::Close), ("D", Next::Close)];
+        let mut fake = Fake::new(vec![Node::Say("Hi", Next::To(1)), Node::Menu(top)]);
+        fake.shifts = Some((1, 1, other));
+        let e = block(explore(&mut fake, Limits::default()));
+        assert_eq!(e.paths.len(), 2);
+        assert!(e.paths[1].divergence.is_some());
+        assert_eq!(e.paths[1].severity(), Severity::Incomplete);
+        assert_eq!(e.worst(), Severity::Incomplete);
+        assert!(e.worst().fails());
+        assert!(summary("t", &e).contains("replay diverged"));
+    }
+
+    #[test]
     fn a_plain_dialogue_is_one_path_and_ok() {
         let mut fake = Fake::new(vec![
             Node::Say("One", Next::To(1)),
@@ -731,24 +1031,41 @@ mod tests {
         assert_eq!(e.paths[0].end, End::Closed);
         assert_eq!(e.paths[0].steps.len(), 2);
         assert_eq!(e.worst(), Severity::Ok);
+        assert!(!e.worst().fails());
         assert_eq!(fake.log, vec!["Continue", "Continue"]);
     }
 
     #[test]
-    fn limits_stop_runs_and_depth() {
-        let menu: &'static [(&str, Next)] =
-            &[("A", Next::Close), ("B", Next::Close), ("C", Next::Close)];
+    fn limits_and_unmet_expectations_fail() {
+        let menu: Menu = &[("A", Next::Close), ("B", Next::Close), ("C", Next::Close)];
         let mut fake = Fake::new(vec![Node::Menu(menu)]);
         let e = block(explore(&mut fake, Limits { depth: 80, runs: 2 }));
         assert_eq!(e.paths.len(), 2);
         assert_eq!(e.unexplored, 1);
         assert_eq!(e.worst(), Severity::Incomplete);
+        assert!(e.worst().fails());
         // A Continue chain that never ends stops at the depth limit.
         let mut fake = Fake::new(vec![Node::Say("Again", Next::To(0))]);
         let e = block(explore(&mut fake, Limits { depth: 5, runs: 10 }));
         assert_eq!(e.paths.len(), 1);
         assert_eq!(e.paths[0].end, End::DepthLimit);
         assert_eq!(e.paths[0].steps.len(), 6);
+        assert!(e.worst().fails());
+        // Expectations: a text shown and an inventory change.
+        let menu: Menu = &[("Buy", Next::Gain(2)), ("No", Next::Close)];
+        let mut fake = Fake::new(vec![
+            Node::Say("Hello", Next::To(1)),
+            Node::Menu(menu),
+            Node::Say("Thanks!", Next::Close),
+        ]);
+        let mut e = block(explore(&mut fake, Limits::default()));
+        e.expect(&["Thanks!".into()], &[(33, 1)]);
+        assert!(e.unmet.is_empty(), "{:?}", e.unmet);
+        assert_eq!(e.worst(), Severity::Ok);
+        assert!(summary("t", &e).contains("inventory: item 33 +1 (1 path)"));
+        e.expect(&["Never said".into()], &[(995, -5)]);
+        assert_eq!(e.unmet.len(), 2);
+        assert_eq!(e.worst(), Severity::Incomplete);
     }
 
     #[test]

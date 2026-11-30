@@ -5,8 +5,10 @@ npc = 1834
 at = [3169, 3176, 0]
 label = "1000 coins"
 inventory = [[0, 995, 1000]]
+gains = [[33, 1], [995, -1000]]
 
 [[target]]
 npc = 1834
 at = [3169, 3176, 0]
 label = "no coins"
+reach = ["Sorry, I don't seem to have enough coins."]

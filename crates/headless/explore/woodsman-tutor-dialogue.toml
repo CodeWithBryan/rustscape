@@ -8,3 +8,4 @@ npc = 4906
 label = "99 woodcutting, 99000 coins"
 skills = [[8, 99]]
 inventory = [[0, 995, 99000]]
+gains = [[995, -99000], [9807, 1], [9809, 1]]

@@ -1,21 +1,31 @@
-# The Lumbridge Guide (docs/lumbridge-tutors.md). The seed character is
-# staff, so "More Options..." (the P-Mod room) is always offered; the
-# de-iron branch needs an ironman, and its refusal path a hardcore one.
+# The Lumbridge Guide (docs/lumbridge-tutors.md). A new account is staff in
+# the development world, so "More Options..." (the P-Mod room) is offered;
+# a regular player (rights 0) sees it only as an ironman. The de-iron
+# branch needs an ironman, and its refusal path a hardcore one.
 [[target]]
 npc = 2244
+reach = ["I would like to access the P-Mod room."]
+
+[[target]]
+npc = 2244
+label = "regular player"
+rights = 0
 
 [[target]]
 npc = 2244
 label = "standard ironman"
 ironman = 1
+reach = ["I would like to de-iron."]
 
 [[target]]
 npc = 2244
 label = "hardcore ironman"
 ironman = 2
+reach = ["it's just as I feared."]
 
 # What to fight depends on the combat level (30 and over).
 [[target]]
 npc = 2244
 label = "combat 40"
 skills = [[0, 40], [1, 40], [2, 40], [3, 40]]
+reach = ["You're strong enough to work out what monsters to"]

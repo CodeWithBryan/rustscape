@@ -1650,190 +1650,211 @@ impl driver::Host<P> for Live {
         Ok(())
     }
     fn pulse_body(&mut self, pulse: &pulses::Handle) -> driver::Result<bool> {
-        // After the termination has stopped the worker, no pulse body runs:
-        // the pulse ends (a cleared player must not change after its save
-        // was built, and no login pulse may admit a player).
-        if self.system_terminated() {
-            self.inner
-                .not_ported
-                .skip("a world pulse after the termination (ended without its body)");
-            return Ok(true);
+        // What a pulse that checks a player logs is copied for that player
+        // when the log tap is on (super::log_tap).
+        let tap = self.inner.not_ported.tap.clone();
+        let previous = tap.enter(|| {
+            let checked: Vec<pulses::Node> = {
+                let pulse = pulse.read();
+                (0..).map_while(|i| pulse.node(i).ok()).flatten().collect()
+            };
+            checked
+                .iter()
+                .find_map(|node| self.inner.players.get(node))
+                .map_or_else(String::new, |slot| slot.name.clone())
+        });
+        #[allow(clippy::redundant_closure_call)]
+        let result = (|| -> driver::Result<bool> {
+            // After the termination has stopped the worker, no pulse body runs:
+            // the pulse ends (a cleared player must not change after its save
+            // was built, and no login pulse may admit a player).
+            if self.system_terminated() {
+                self.inner
+                    .not_ported
+                    .skip("a world pulse after the termination (ended without its body)");
+                return Ok(true);
+            }
+            // SystemUpdate's pulse (super::system).
+            if let Some(result) = self.system_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // Combat pulses, impact pulses and death tasks (super::combat).
+            if let Some(result) = self.combat_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The global handlers' submitted bodies (super::global).
+            if let Some(result) = self.global_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // Teleport pulses (super::magic).
+            if let Some(result) = self.magic_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The pulses of the install round after the dragons (super::round).
+            if let Some(result) = self.round_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The content use-with listeners' pulses (super::items::everyday).
+            if let Some(result) = self.everyday_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The small item-on-object listeners' pulses
+            // (super::items::withobject).
+            if let Some(result) = self.with_object_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The cooking pulses (super::items::cooking).
+            if let Some(result) = self.cooking_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // DoorActionHandler's pulses (super::items::doors).
+            if let Some(result) = self.door_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // SceneryBuilder's pulses (the scene submitted them to this runner).
+            if self.walk.scene.owns_pulse(pulse) {
+                let walk = &mut self.walk;
+                let done = crate::world::scenery::Context::pulse_direct(
+                    &mut walk.scene.context(&mut walk.maps),
+                    pulse,
+                );
+                walk.scene.collect_pulses();
+                return done.map_err(fail);
+            }
+            // CowMilkingPlugin's milking pulses (super::items::milking).
+            if let Some(result) = self.milking_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // SmeltingPulse (super::items::smelting).
+            if let Some(result) = self.smelting_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // ThievableChestPlugin's pulses (super::items::chests).
+            if let Some(result) = self.chest_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // StallThiefPulse (super::items::stalls).
+            if let Some(result) = self.stall_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // SmithingPulse (super::items::smithing).
+            if let Some(result) = self.smithing_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // WoodcuttingSkillPulse (super::items::woodcutting).
+            if let Some(result) = self.woodcutting_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BarbFishingPulse and FishCuttingPulse (super::items::barbarian).
+            if let Some(result) = self.barbarian_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            if let Some(result) = self.fish_cutting_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // FireMakingPulse and BarbFirePulse (super::items::firemaking).
+            if let Some(result) = self.firemaking_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // HerblorePulse (super::items::herblore).
+            if let Some(result) = self.herblore_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // GemCutPulse and ChiselLimestonePulse
+            // (super::items::crafting_tools).
+            if let Some(result) = self.crafting_tool_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // JewelleryPulse (super::items::crafting_jewellery).
+            if let Some(result) = self.crafting_jewellery_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // SoftCraftPulse, HardCraftPulse and DragonCraftPulse
+            // (super::items::crafting_leather).
+            if let Some(result) = self.crafting_leather_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // AgilityHandler's pulses and movements (super::items::agility).
+            if let Some(result) = self.agility_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // WeavePulse (super::items::crafting_weaving).
+            if let Some(result) = self.crafting_weaving_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).
+            if let Some(result) = self.crafting_armour_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // SnelmCraftPulse (super::items::crafting_lights).
+            if let Some(result) = self.crafting_lights_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // PotteryPulse and FirePotteryPulse
+            // (super::items::crafting_pottery).
+            if let Some(result) = self.crafting_pottery_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // SpinningPulse and SilverCraftingPulse
+            // (super::items::crafting_stations).
+            if let Some(result) = self.crafting_station_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BattlestaffListener's task, GlassCraftingPulse and GlassMakePulse
+            // (super::items::crafting_wares).
+            if let Some(result) = self.crafting_ware_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // GrindItemPlugin's pulse and HerbTarPulse
+            // (super::items::herblore_tools).
+            if let Some(result) = self.herblore_tool_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // ProspectListener's message pulse (super::items::mining).
+            if let Some(result) = self.prospect_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // PulseManager.runUnhandledAction's pulse of a use-with.
+            if let Some(result) = self.use_pulse(pulse) {
+                return result.map_err(fail);
+            }
+            // InteractPlugin.handleItemOption's pulse (InteractPlugin$1).
+            if let Some(result) = self.item_pulse(pulse) {
+                return result.map_err(fail);
+            }
+            // GroundSpawn.respawn's pulse (GroundSpawnLoader$GroundSpawn$respawn$1).
+            if let Some(result) = self.ground_respawn_pulse(pulse) {
+                return result.map_err(fail);
+            }
+            let Some(at) = self.logins.iter().position(|(h, _)| h.same(pulse)) else {
+                return Err(driver::Error::Native(
+                    "a world pulse this world did not submit".into(),
+                ));
+            };
+            let login = self.logins.remove(at).1;
+            let repository = self.repository.clone();
+            let listeners = self.login_listeners.clone();
+            let done = login::pulse::run(self, &repository, &listeners, &login).map_err(fail)?;
+            if self.inner.players.contains_key(&login.player.node())
+                && self.inner.slot(&login.player).active
+            {
+                let name = self.inner.slot(&login.player).name.clone();
+                self.online
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(name.clone());
+                self.inner.log_line(format!("{name} entered the world"));
+            }
+            if !done {
+                self.logins.insert(at, (pulse.clone(), login));
+            }
+            Ok(done)
+        })();
+        if let Err(error) = &result {
+            tap.push(|| format!("pulse error: {error:?}"));
         }
-        // SystemUpdate's pulse (super::system).
-        if let Some(result) = self.system_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // Combat pulses, impact pulses and death tasks (super::combat).
-        if let Some(result) = self.combat_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // The global handlers' submitted bodies (super::global).
-        if let Some(result) = self.global_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // Teleport pulses (super::magic).
-        if let Some(result) = self.magic_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // The pulses of the install round after the dragons (super::round).
-        if let Some(result) = self.round_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // The content use-with listeners' pulses (super::items::everyday).
-        if let Some(result) = self.everyday_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // The small item-on-object listeners' pulses
-        // (super::items::withobject).
-        if let Some(result) = self.with_object_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // The cooking pulses (super::items::cooking).
-        if let Some(result) = self.cooking_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // DoorActionHandler's pulses (super::items::doors).
-        if let Some(result) = self.door_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // SceneryBuilder's pulses (the scene submitted them to this runner).
-        if self.walk.scene.owns_pulse(pulse) {
-            let walk = &mut self.walk;
-            let done = crate::world::scenery::Context::pulse_direct(
-                &mut walk.scene.context(&mut walk.maps),
-                pulse,
-            );
-            walk.scene.collect_pulses();
-            return done.map_err(fail);
-        }
-        // CowMilkingPlugin's milking pulses (super::items::milking).
-        if let Some(result) = self.milking_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // SmeltingPulse (super::items::smelting).
-        if let Some(result) = self.smelting_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // ThievableChestPlugin's pulses (super::items::chests).
-        if let Some(result) = self.chest_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // StallThiefPulse (super::items::stalls).
-        if let Some(result) = self.stall_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // SmithingPulse (super::items::smithing).
-        if let Some(result) = self.smithing_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // WoodcuttingSkillPulse (super::items::woodcutting).
-        if let Some(result) = self.woodcutting_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // BarbFishingPulse and FishCuttingPulse (super::items::barbarian).
-        if let Some(result) = self.barbarian_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        if let Some(result) = self.fish_cutting_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // FireMakingPulse and BarbFirePulse (super::items::firemaking).
-        if let Some(result) = self.firemaking_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // HerblorePulse (super::items::herblore).
-        if let Some(result) = self.herblore_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // GemCutPulse and ChiselLimestonePulse
-        // (super::items::crafting_tools).
-        if let Some(result) = self.crafting_tool_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // JewelleryPulse (super::items::crafting_jewellery).
-        if let Some(result) = self.crafting_jewellery_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // SoftCraftPulse, HardCraftPulse and DragonCraftPulse
-        // (super::items::crafting_leather).
-        if let Some(result) = self.crafting_leather_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // AgilityHandler's pulses and movements (super::items::agility).
-        if let Some(result) = self.agility_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // WeavePulse (super::items::crafting_weaving).
-        if let Some(result) = self.crafting_weaving_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).
-        if let Some(result) = self.crafting_armour_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // SnelmCraftPulse (super::items::crafting_lights).
-        if let Some(result) = self.crafting_lights_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // PotteryPulse and FirePotteryPulse
-        // (super::items::crafting_pottery).
-        if let Some(result) = self.crafting_pottery_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // SpinningPulse and SilverCraftingPulse
-        // (super::items::crafting_stations).
-        if let Some(result) = self.crafting_station_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // BattlestaffListener's task, GlassCraftingPulse and GlassMakePulse
-        // (super::items::crafting_wares).
-        if let Some(result) = self.crafting_ware_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // GrindItemPlugin's pulse and HerbTarPulse
-        // (super::items::herblore_tools).
-        if let Some(result) = self.herblore_tool_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // ProspectListener's message pulse (super::items::mining).
-        if let Some(result) = self.prospect_pulse_body(pulse) {
-            return result.map_err(fail);
-        }
-        // PulseManager.runUnhandledAction's pulse of a use-with.
-        if let Some(result) = self.use_pulse(pulse) {
-            return result.map_err(fail);
-        }
-        // InteractPlugin.handleItemOption's pulse (InteractPlugin$1).
-        if let Some(result) = self.item_pulse(pulse) {
-            return result.map_err(fail);
-        }
-        // GroundSpawn.respawn's pulse (GroundSpawnLoader$GroundSpawn$respawn$1).
-        if let Some(result) = self.ground_respawn_pulse(pulse) {
-            return result.map_err(fail);
-        }
-        let Some(at) = self.logins.iter().position(|(h, _)| h.same(pulse)) else {
-            return Err(driver::Error::Native(
-                "a world pulse this world did not submit".into(),
-            ));
-        };
-        let login = self.logins.remove(at).1;
-        let repository = self.repository.clone();
-        let listeners = self.login_listeners.clone();
-        let done = login::pulse::run(self, &repository, &listeners, &login).map_err(fail)?;
-        if self.inner.players.contains_key(&login.player.node())
-            && self.inner.slot(&login.player).active
-        {
-            let name = self.inner.slot(&login.player).name.clone();
-            self.online
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(name.clone());
-            self.inner.log_line(format!("{name} entered the world"));
-        }
-        if !done {
-            self.logins.insert(at, (pulse.clone(), login));
-        }
-        Ok(done)
+        tap.leave(previous);
+        result
     }
     fn pulse_node_active(&mut self, node: pulses::Node) -> driver::Result<bool> {
         // Node.isActive() of a pulse's checked node (the tab pulses' player).
