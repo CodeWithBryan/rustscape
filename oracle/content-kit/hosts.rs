@@ -163,10 +163,7 @@ impl content::lumbridge::tutors::Host for Model {
     }
     fn dropper_is(&mut self, item: &usize, _: &NodeHandle) -> Result<Option<bool>> {
         self.emit("dropper", vec![json!(item)])?;
-        Ok(match ground(self)[*item][5].as_str() {
-            None => None,
-            Some(who) => Some(who == "self"),
-        })
+        Ok(ground(self)[*item][5].as_str().map(|who| who == "self"))
     }
 }
 
