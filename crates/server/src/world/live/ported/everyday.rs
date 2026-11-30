@@ -29,6 +29,14 @@ fn bind(e: impl std::fmt::Debug) -> d::Error {
     d::Error::Binding(format!("{e:?}"))
 }
 
+/// A hook's failure in a dispatch, as the dialogue library's error.
+fn event_error(e: super::super::events::EventError) -> d::Error {
+    match e {
+        super::super::events::EventError::Dialogue(e) => e,
+        super::super::events::EventError::Message(m) => d::Error::Binding(m),
+    }
+}
+
 fn animation(anim: Anim) -> Animation {
     let priority = match anim.priority {
         Priority::Low => AnimPriority::Low,
@@ -223,10 +231,9 @@ impl Live {
         key: &str,
         value: Option<Attr>,
     ) -> d::Result<()> {
-        let p = self.content_player(player)?;
-        let attributes = self.inner.canonical(&p).player.attributes();
         match value {
-            Some(value) => attributes.set_value(
+            Some(value) => self.content_set_attribute_value(
+                player,
                 key,
                 Some(match value {
                     Attr::Int(v) => AttributeValue::Int(v),
@@ -235,9 +242,39 @@ impl Live {
                     Attr::Text(v) => AttributeValue::Text(v),
                 }),
             ),
-            None => attributes.remove(key),
+            None => self.content_remove_attribute(player, key),
         }
-        Ok(())
+    }
+
+    /// `Entity.setAttribute(key, value)`: the canonical GameAttributes, then
+    /// `dispatch(AttributeSetEvent(this, key, value))` (the key as given).
+    pub(super) fn content_set_attribute_value(
+        &mut self,
+        player: &NodeHandle,
+        key: &str,
+        value: Option<AttributeValue>,
+    ) -> d::Result<()> {
+        let p = self.content_player(player)?;
+        self.inner
+            .canonical(&p)
+            .player
+            .attributes()
+            .set_value(key, value);
+        let event = super::super::events::LiveEvent::AttributeSet { key: key.into() };
+        self.entity_event(player, event).map_err(event_error)
+    }
+
+    /// `Entity.removeAttribute(key)`: the canonical GameAttributes, then
+    /// `dispatch(AttributeRemoveEvent(this, key))`.
+    pub(super) fn content_remove_attribute(
+        &mut self,
+        player: &NodeHandle,
+        key: &str,
+    ) -> d::Result<()> {
+        let p = self.content_player(player)?;
+        self.inner.canonical(&p).player.attributes().remove(key);
+        let event = super::super::events::LiveEvent::AttributeRemove { key: key.into() };
+        self.entity_event(player, event).map_err(event_error)
     }
 
     /// `interfaceManager.open(Component(id))`, with the world's interface

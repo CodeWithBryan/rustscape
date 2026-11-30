@@ -13,7 +13,7 @@ use crate::world::{
 };
 use content_api::Node as ApiNode;
 
-mod content_api;
+pub mod content_api;
 mod everyday;
 mod harlan_dialogue;
 mod lumbridge_guide_dialogue;

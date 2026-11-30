@@ -440,6 +440,10 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         entity_hooks: Default::default(),
         event_probe: options.event_probe.clone(),
         content_probe: options.content_probe,
+        max_pathfind_distance: configuration.constants()["MAX_PATHFIND_DISTANCE"]
+            .as_i64()
+            .ok_or("configuration has no MAX_PATHFIND_DISTANCE")?
+            as i32,
         quests,
         quest_probe: options.quest_probe,
         combat: Default::default(),

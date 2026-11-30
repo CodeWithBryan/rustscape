@@ -293,6 +293,8 @@ fn the_probe_records_its_passes_in_order() {
     row["equipSlots"] = json!({ "1205": 3 });
     row["worn"] = json!({});
     row["npcShops"] = json!([520]);
+    row["varps"] = json!({});
+    row["varbits"] = json!({});
     row["actions"] = json!([
         { "op": "openProbe" },
         { "op": "handle", "c": 241, "b": 3 },
@@ -320,8 +322,11 @@ fn the_probe_records_its_passes_in_order() {
         "ContentAPI.getAttribute",
         "ContentAPI.setVarp",
         "ContentAPI.getVarp",
+        "ContentAPI.setVarbit",
+        "ContentAPI.getVarbit",
         "ContentAPI.sendChat",
         "ContentAPI.animate",
+        "ContentAPI.visualize",
         "ContentAPI.animate",
         "ContentAPI.rewardXP",
         "ContentAPI.freeSlots",
@@ -336,7 +341,7 @@ fn the_probe_records_its_passes_in_order() {
         "the first pass's calls"
     );
     // Coins, the pot and a bucket: 25 of 28 slots free.
-    let message = content::probe::summary(true, 3, 77, 25);
+    let message = content::probe::summary(true, 3, 77, 1, 25);
     assert!(
         out[1]["events"].as_array().unwrap().contains(&json!([
             "ContentAPI.sendMessage",
@@ -348,7 +353,7 @@ fn the_probe_records_its_passes_in_order() {
     );
     // The second pass fills the 25 slots and drops one; the bank holds 5
     // coins, then 4; nothing is worn.
-    let second = content::probe::second_summary(0, 4, true, false);
+    let second = content::probe::second_summary(0, 0, 4, true, false);
     assert!(
         out[2]["events"].as_array().unwrap().contains(&json!([
             "ContentAPI.sendMessage",
@@ -358,5 +363,15 @@ fn the_probe_records_its_passes_in_order() {
         "{}",
         out[2]["events"]
     );
-    assert!(names(&out[3]).contains(&"ContentAPI.openNpcShop".to_owned()));
+    assert_eq!(
+        names(&out[3])
+            .iter()
+            .filter(|n| n.starts_with("ContentAPI."))
+            .collect::<Vec<_>>(),
+        [
+            "ContentAPI.openInterface",
+            "ContentAPI.closeInterface",
+            "ContentAPI.openNpcShop"
+        ]
+    );
 }

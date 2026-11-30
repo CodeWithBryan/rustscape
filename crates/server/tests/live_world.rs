@@ -607,7 +607,12 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         cache: cache.clone(),
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
-        event_probe: vec!["probeone".into(), "probebank".into(), "probedark".into()],
+        event_probe: vec![
+            "probeone".into(),
+            "probebank".into(),
+            "probedark".into(),
+            "everyday".into(),
+        ],
         content_probe: Some(2342),
         quest_probe: true,
     })
@@ -14583,15 +14588,32 @@ async fn everyday_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             .any(|m| m.animation.is_some_and(|a| a[0] == probe::NPC_ANIMATION)),
         "everyday: the NPC's animation in {npc_masks:?}"
     );
+    assert!(
+        npc_masks
+            .iter()
+            .any(|m| m.spot.is_some_and(|g| g[0] == probe::GRAPHICS)),
+        "everyday: the NPC's graphics in {npc_masks:?}"
+    );
     let after = one.skills.get(&probe::SKILL).map_or(0, |s| s.1);
     assert!(
         after > before,
         "everyday: Cooking experience {before} -> {after}"
     );
-    let summary = probe::summary(true, 3, probe::VARP.1, 25);
+    let summary = probe::summary(true, 3, probe::VARP.1, probe::VARBIT.1, 25);
     assert!(
         one.messages[messages..].iter().any(|(_, m)| *m == summary),
         "everyday: the message {summary:?} among {:?}",
+        &one.messages[messages..]
+    );
+    // Entity.setAttribute dispatched AttributeSetEvent (the event probe's
+    // message names the class and the key as given).
+    assert!(
+        one.messages[messages..]
+            .iter()
+            .any(|(_, m)| m.starts_with("[event] Attribute")
+                && m.contains("Set")
+                && m.ends_with(probe::ATTRIBUTE)),
+        "everyday: the AttributeSetEvent among {:?}",
         &one.messages[messages..]
     );
     // The second pass: buckets until one more than fits (the last drops
@@ -14619,15 +14641,25 @@ async fn everyday_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
                 &one.messages[messages..]
             )
         });
-    let banked = second
-        .strip_prefix("Probe: free slots 0, banked ")
-        .and_then(|rest| rest.split(' ').next())
-        .and_then(|n| n.parse::<i32>().ok())
-        .unwrap_or_else(|| panic!("everyday: the second message {second:?}"));
-    assert!(banked >= probe::BANKED - 1, "everyday: banked {banked}");
+    // "Probe: free slots 0, bank {before} then {banked} ({in_bank}), ...":
+    // five coins in, one out.
+    let numbers: Vec<i32> = second
+        .strip_prefix("Probe: free slots 0, bank ")
+        .unwrap_or_else(|| panic!("everyday: the second message {second:?}"))
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|n| !n.is_empty())
+        .take(2)
+        .map(|n| n.parse().unwrap())
+        .collect();
+    assert_eq!(
+        numbers[1],
+        numbers[0] + probe::BANKED - 1,
+        "everyday: the bank in {second:?}"
+    );
     assert!(second.contains("(true)"), "everyday: inBank in {second:?}");
-    // The last Continue ends the dialogue, then openNpcShop opens the
-    // Lumbridge general store (interface 620).
+    // The last Continue ends the dialogue; openInterface opens the quest
+    // scroll, closeInterface closes it, then openNpcShop opens the Lumbridge
+    // general store (interface 620).
     let opened = one.opened.len();
     let last = one.texts.last().map_or(0, |(_, p, _)| *p);
     one.send(continue_option(last >> 16, 5)).await;
@@ -14635,6 +14667,13 @@ async fn everyday_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         c.opened[opened..].iter().any(|(_, id)| *id == 620)
     })
     .await;
+    let order: Vec<i32> = one.opened[opened..].iter().map(|(_, id)| *id).collect();
+    let scroll = order.iter().position(|id| *id == probe::INTERFACE);
+    let shop = order.iter().position(|id| *id == 620);
+    assert!(
+        scroll.is_some() && scroll < shop,
+        "everyday: openInterface before the shop in {order:?}"
+    );
     one.writer.close(1000, "logout").await.unwrap();
     // The "/save:" attribute is saved with the character.
     let path = saves.join("players").join("everyday.json");

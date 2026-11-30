@@ -280,6 +280,9 @@ pub mod landscape;
 #[path = "../legacy_interaction.rs"]
 pub mod legacy_interaction;
 
+#[path = "../live_content_api.rs"]
+pub mod live_content_api;
+
 #[path = "../live_faults.rs"]
 pub mod live_faults;
 

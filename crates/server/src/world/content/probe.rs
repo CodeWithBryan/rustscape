@@ -7,12 +7,14 @@
 //! the kit's recording host (the content_services suite).
 //!
 //! Talk-to: the NPC's line. Continue: the first pass (give, take, a check, an
-//! attribute and a varp round trip, NPC chat, an NPC and a player animation,
+//! attribute, a varp and a varbit round trip, NPC chat, an NPC animation and
+//! graphics and a player animation,
 //! experience, a game message with what was read back, an item message).
 //! Continue: the second pass (an addItemOrDrop that overflows the inventory
 //! and drops, the bank, the equipment, a second message) and the closing
-//! line. Continue: `openNpcShop` of the Lumbridge shopkeeper, then the end.
-use super::{Actor, Anim, ApiContainer, Attr, Host, ItemArg, everyday as e, java_plugin as j};
+//! line. Continue: the end, an interface opened and closed, then `openNpcShop`
+//! of the Lumbridge shopkeeper.
+use super::{Actor, Anim, ApiContainer, Attr, Gfx, Host, ItemArg, everyday as e, java_plugin as j};
 use crate::world::dialogue::{
     self as d, Arg, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result,
 };
@@ -46,6 +48,12 @@ pub const ITEM_MESSAGE: &str = "The probe gave you a pot and a bucket.";
 pub const WORN: i32 = 1205;
 /// The shop `openNpcShop` opens: the Lumbridge general store's keeper.
 pub const SHOPKEEPER: i32 = 520;
+/// The varbit set and read back (the Lumbridge gypsy's morph), and its value.
+pub const VARBIT: (i32, i32) = (1850, 1);
+/// The NPC's graphics (`visualize`).
+pub const GRAPHICS: i32 = 86;
+/// The interface opened and closed before the shop (the quest scroll).
+pub const INTERFACE: i32 = 275;
 
 /// The prototype, registered for `npc` (`init()` adds the id).
 pub fn prototype<H: Host>(npc: i32) -> Plugin<H> {
@@ -53,15 +61,15 @@ pub fn prototype<H: Host>(npc: i32) -> Plugin<H> {
 }
 
 /// The game message the first pass ends with: what it read back.
-pub fn summary(coins_left: bool, attribute: i32, varp: i32, free: i32) -> String {
+pub fn summary(coins_left: bool, attribute: i32, varp: i32, varbit: i32, free: i32) -> String {
     format!(
-        "Probe: coins left {coins_left}, attribute {attribute}, varp {varp}, free slots {free}."
+        "Probe: coins left {coins_left}, attribute {attribute}, varp {varp}, varbit {varbit}, free slots {free}."
     )
 }
 
 /// The game message of the second pass.
-pub fn second_summary(free: i32, banked: i32, in_bank: bool, worn: bool) -> String {
-    format!("Probe: free slots {free}, banked {banked} ({in_bank}), worn {worn}.")
+pub fn second_summary(free: i32, before: i32, banked: i32, in_bank: bool, worn: bool) -> String {
+    format!("Probe: free slots {free}, bank {before} then {banked} ({in_bank}), worn {worn}.")
 }
 
 fn player_of<H: d::Host>(this: &Plugin<H>) -> Result<NodeHandle> {
@@ -81,12 +89,19 @@ fn first<H: Host>(host: &mut H, this: &Plugin<H>) -> Result<()> {
     let attribute = e::get_attribute_int(host, &player, ATTRIBUTE, 0)?;
     host.set_varp(&player, VARP.0, VARP.1, false)?;
     let varp = host.get_varp(&player, VARP.0)?;
+    host.set_varbit(&player, VARBIT.0, VARBIT.1, false)?;
+    let varbit = host.get_varbit(&player, VARBIT.0)?;
     host.api_send_chat(Actor::Npc(&npc), CHAT, -1)?;
     host.api_animate(Actor::Npc(&npc), Anim::new(NPC_ANIMATION), false)?;
+    host.api_visualize(
+        Actor::Npc(&npc),
+        Anim::new(NPC_ANIMATION),
+        Gfx::new(GRAPHICS),
+    )?;
     host.api_animate(Actor::Player(&player), Anim::new(PLAYER_ANIMATION), false)?;
     host.api_reward_xp(&player, SKILL, EXPERIENCE)?;
     let free = host.api_free_slots(&player)?;
-    let message = summary(coins_left, attribute, varp, free);
+    let message = summary(coins_left, attribute, varp, varbit, free);
     host.api_send_message(&player, &message)?;
     j::item(host, this, POT, ITEM_MESSAGE)
 }
@@ -98,12 +113,13 @@ fn second<H: Host>(host: &mut H, this: &Plugin<H>) -> Result<()> {
     let free = host.api_free_slots(&player)?;
     host.api_add_item_or_drop(&player, BUCKET, free.wrapping_add(1))?;
     let after = host.api_free_slots(&player)?;
+    let before = host.api_amount_in_bank(&player, COINS, true)?;
     host.api_add_item(&player, COINS, BANKED, ApiContainer::Bank)?;
     host.api_remove_item(&player, ItemArg::Id(COINS), ApiContainer::Bank)?;
     let banked = host.api_amount_in_bank(&player, COINS, true)?;
-    let in_bank = host.api_in_bank(&player, COINS, BANKED - 1)?;
+    let in_bank = host.api_in_bank(&player, COINS, before + BANKED - 1)?;
     let worn = host.api_in_equipment(&player, WORN, 1)?;
-    let message = second_summary(after, banked, in_bank, worn);
+    let message = second_summary(after, before, banked, in_bank, worn);
     host.api_send_message(&player, &message)?;
     j::npc(host, this, Some(F::Happy), &j::lines(&["Probe complete."]))
 }
@@ -145,6 +161,8 @@ impl<H: Host> PluginBody<H> for Probe {
             _ => {
                 this.end(host)?;
                 let player = player_of(this)?;
+                host.api_open_interface(&player, INTERFACE)?;
+                host.api_close_interface(&player)?;
                 host.api_open_npc_shop(&player, SHOPKEEPER)?;
             }
         }

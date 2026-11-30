@@ -261,7 +261,7 @@ list of what else to run.
 | Dialogue line wrap (owner's difference) | `world/dialogue/wrap.rs` | [docs/dialogue-line-wrap.md](docs/dialogue-line-wrap.md) | `suite::dialogue_line_wrap::` |
 | Dialogue DSLs | `world/dialogue_dsl` | [docs/dialogue-dsl.md](docs/dialogue-dsl.md) | `suite::dialogue_dsl::`, `dialogue-dsl-oracle` |
 | Plain dialogue and Continue | `world/plain_dialogue.rs` | [docs/plain-dialogue.md](docs/plain-dialogue.md) | `suite::plain_dialogue::`, `plain-dialogue-oracle` |
-| ContentAPI and its live binding | `world/content_api`, `world/live/ported/content_api.rs` | [docs/content-api.md](docs/content-api.md) | `suite::content_api::`, `suite::content_services::`, `content-api-oracle` |
+| ContentAPI and its live binding | `world/content_api`, `world/live/ported/content_api.rs` | [docs/content-api.md](docs/content-api.md) | `suite::content_api::`, `suite::content_services::`, `suite::live_content_api::`, `content-api-oracle` |
 | Content timers | `timers/content` | [docs/content-timers.md](docs/content-timers.md) | `suite::content_timers::`, `content-timers-oracle` |
 | Commands, quick chat, abuse reports | `world/commands`, `world/quick_chat.rs`, `world/abuse_report.rs` | [docs/commands.md](docs/commands.md) | `suite::commands::`, `commands-oracle` |
 | Command sets and system manager | `world/commands`, `world/system_manager.rs`, `world/command_packets.rs` | [docs/command-sets.md](docs/command-sets.md) | `suite::command_sets::`, `command-sets-oracle` |

@@ -999,7 +999,14 @@ and `diary_update_task`, `ported/mod.rs`: diaries are not joined to content;
 only ManDialoguePlugin's cider branch calls them, which no caller of the pinned
 source reaches); a player's `sendChat` from content (`content::Services::send_chat`,
 `ported/everyday.rs`: the prepared player masks carry no ForceChat text; an
-NPC's is answered); ManDialoguePlugin's cider branch itself
+NPC's is answered); in the live ContentAPI binding (`ported/content_api.rs`,
+docs/content-api.md), every ContentAPI member it does not bind ("ContentAPI
+member <name> (not bound live)"), the POH costume room container
+(construction is not ported), `Animation.setObject` (animating a scenery
+object), `setAttribute` of a value other than an Int, Long, Boolean or String,
+ContentAPI's pulses (`submitIndividualPulse`, `runTask`, ...), its queued
+scripts (`queueScript`, `sendChat` with a delay), entity clocks, Grand
+Exchange records and `sendSkillDialogue`; ManDialoguePlugin's cider branch itself
 (`world/content/global/man_dialogue_plugin.rs`: an Item second argument to
 `open` is refused as "ManDialoguePlugin.open's cider branch (...)" before
 the diary, which no caller passes and no native dialogue argument can carry;

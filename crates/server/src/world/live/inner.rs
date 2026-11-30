@@ -184,6 +184,10 @@ pub struct Inner {
     /// The NPC id of the everyday-services probe a test asks for
     /// ([`super::boot::Options::content_probe`]).
     pub content_probe: Option<i32>,
+    /// `ServerConstants.MAX_PATHFIND_DISTANCE` (the configuration's
+    /// `server.max_pathfind_dist`), read by ContentAPI through the live
+    /// binding (super::ported::content_api).
+    pub max_pathfind_distance: i32,
     /// `QuestRepository.QUESTS` (super::quests).
     pub quests: std::sync::Arc<crate::world::quests::Registry>,
     /// The test probe of [`super::boot::Options::quest_probe`].

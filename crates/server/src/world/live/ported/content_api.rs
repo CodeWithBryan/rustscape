@@ -363,15 +363,17 @@ impl LiveApi<'_> {
                 let p = self.player(node(a, 0)?)?;
                 let key = text(a, 1)?;
                 let value = stored_value(a.get(2))?;
-                let attributes = self.live.inner.canonical(&p).player.attributes();
-                attributes.set_value(&key, value);
+                self.live
+                    .content_set_attribute_value(&p.0, &key, value)
+                    .map_err(dialogue_error)?;
                 Reply::Unit
             }
             M::EntityRemoveAttribute => {
                 let p = self.player(node(a, 0)?)?;
                 let key = text(a, 1)?;
-                let attributes = self.live.inner.canonical(&p).player.attributes();
-                attributes.remove(&key);
+                self.live
+                    .content_remove_attribute(&p.0, &key)
+                    .map_err(dialogue_error)?;
                 Reply::Unit
             }
             M::InterfaceOpen => {
@@ -582,8 +584,11 @@ impl api::Host for LiveApi<'_> {
         }
     }
     fn username(&self, player: &Node) -> String {
+        // Player.getUsername(): StringUtils.formatDisplayName(getName()).
         match player {
-            Node::Player(p) => self.live.inner.slot(p).name.clone(),
+            Node::Player(p) => crate::world::grand_exchange::guide_price::format_display_name(
+                &self.live.inner.slot(p).name,
+            ),
             _ => String::new(),
         }
     }
@@ -605,13 +610,14 @@ impl api::Host for LiveApi<'_> {
     fn ticks(&self) -> i32 {
         self.live.inner.ticks
     }
-    // No bound member reads these three (dev mode, the pathfinding limit,
-    // Kotlin's random): the functions that do are refused by their calls.
+    // No bound member reads dev mode: no settings answer it here (the
+    // functions that read it are refused by their calls).
     fn dev_mode(&self) -> Option<bool> {
         None
     }
     fn max_pathfind_distance(&self) -> i32 {
-        0
+        // ServerConstants.MAX_PATHFIND_DISTANCE, from the configuration.
+        self.live.inner.max_pathfind_distance
     }
     // The binding builds no scripts, timers, offers or zones: these field
     // reads are never reached (no such node exists).
@@ -658,10 +664,18 @@ impl api::Host for LiveApi<'_> {
     fn identity_hash(&self, _: &Node) -> i32 {
         0
     }
-    fn diary_level_names(&self, _: &str) -> Vec<String> {
-        Vec::new()
+    fn diary_level_names(&self, diary: &str) -> Vec<String> {
+        // DiaryType.levelNames: the ported diary table.
+        crate::world::player_managers::diary_data::TYPES
+            .iter()
+            .find(|t| t.constant == diary)
+            .map_or_else(Vec::new, |t| {
+                t.level_names.iter().map(|n| (*n).to_owned()).collect()
+            })
     }
     fn kotlin_random_int(&mut self, _: i32) -> i32 {
+        // Never reached: no bound member's body draws Kotlin's random (the
+        // functions that do call members the binding refuses first).
         0
     }
     fn zone_maps(&mut self) -> &mut Vec<(String, Node)> {
