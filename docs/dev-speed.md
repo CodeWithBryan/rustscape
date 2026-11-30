@@ -11,8 +11,8 @@ For local builds (Windows):
 
 | Setting | Value | Why |
 |---|---|---|
-| `CARGO_INCREMENTAL` | unset (Cargo's default: on for dev/test) | a one-file server rebuild drops from 80 s to 29 s |
-| `CARGO_BUILD_JOBS` | unset (one job per logical CPU, 16 here) | a clean build drops from 336 s to 125 s |
+| `CARGO_INCREMENTAL` | unset (Cargo's default: on for dev/test) if the worktrees' volume has room for about 8 GB per worktree, else `0` | a one-file server rebuild drops from 80 s to 29 s |
+| `CARGO_BUILD_JOBS` | unset (one job per logical CPU, 16 here) under the same condition, else `2` | a clean build drops from 336 s to 125 s |
 | `CARGO_PROFILE_DEV_DEBUG`, `CARGO_PROFILE_TEST_DEBUG` | `0` | no measurement needed them; they kept the target small |
 | `CARGO_PROFILE_DEV_OPT_LEVEL` | `1` (what CI already uses) | tests run 2.3 times faster and the live world's ticks stay on time |
 | `CARGO_TARGET_DIR` | unset (one `target/` per worktree) | a shared target dir makes parallel sessions wait on its lock |
@@ -33,10 +33,14 @@ opt-level 1) and was not changed.
 AGENTS.md used to require `CARGO_INCREMENTAL=0` and `CARGO_BUILD_JOBS=2`
 with debug info off, after full debug symbols filled the system volume.
 Debug info stays off. Incremental builds cost disk instead: a worktree's
-target grew from 1.8 GB to 6.8–7.6 GB in these measurements, about 250 GB
-for 33 worktrees, which fits on G: (about 820 GB free). Run `cargo clean` in
-a worktree whose work is merged, or remove the worktree. If memory runs
-short with many sessions building at once, set `CARGO_BUILD_JOBS=8`.
+target grew from 1.8 GB to 6.8–7.6 GB in these measurements. On the
+measuring machine that came to about 250 GB for its 33 worktrees, which fit
+in the roughly 820 GB free on its worktree volume. Check your own volume:
+where the worktrees sit on a system volume or one without room for about
+8 GB per worktree, keep `CARGO_INCREMENTAL=0` and `CARGO_BUILD_JOBS=2`,
+the guard against filling it. Run `cargo clean` in a worktree whose work
+is merged, or remove the worktree. If memory runs short with many sessions
+building at once, set `CARGO_BUILD_JOBS=8`.
 
 ## sccache (optional)
 
@@ -58,7 +62,7 @@ winget install Mozilla.sccache
 ```
 
 ```powershell
-setx SCCACHE_DIR G:\gamedev\rustscape-build\sccache
+setx SCCACHE_DIR "<build dir>\sccache"
 ```
 
 ```powershell
@@ -67,12 +71,16 @@ setx SCCACHE_CACHE_SIZE 20G
 
 Then turn the wrapper on for every rustscape worktree, and only for those,
 with a machine-local Cargo config in a folder above them. Cargo reads
-`.cargo/config.toml` from every parent of the current directory, and
-`G:\gamedev\rustscape\.claude` holds all worktrees and is not tracked:
+`.cargo/config.toml` from every parent of the current directory, so put it
+in `<worktrees parent>`, an untracked folder that holds all the worktrees
+(for worktrees made by Claude Code, the checkout's `.claude` folder):
 
 ```powershell
-New-Item -ItemType Directory -Force G:\gamedev\rustscape\.claude\.cargo; Set-Content G:\gamedev\rustscape\.claude\.cargo\config.toml "[build]`nrustc-wrapper = `"sccache`""
+New-Item -ItemType Directory -Force "<worktrees parent>\.cargo"; Set-Content "<worktrees parent>\.cargo\config.toml" "[build]`nrustc-wrapper = `"sccache`""
 ```
+
+`<build dir>` is any folder outside the worktrees on a volume with room
+for the cache.
 
 Restart the Claude app (or run `sccache --stop-server`) so the server sees
 the new variables. `sccache --show-stats` shows hits. Create the file only
@@ -136,7 +144,7 @@ Notes:
    AGENTS.md names for every touched area, the oracles whose inputs changed,
    and the full `cargo test -p rs09-server --test live_world` once if
    live-world code (or a library it installs) changed. For the oracles,
-   `python tools/run_oracles.py --markers G:\gamedev\rustscape-build\oracle-markers`
+   `python tools/run_oracles.py --markers <build dir>\oracle-markers`
    runs every oracle once and then skips those whose declared inputs and
    environment are unchanged. Its markers are content hashes, so one
    folder can serve every worktree. Use `--no-skip` to force a full run.

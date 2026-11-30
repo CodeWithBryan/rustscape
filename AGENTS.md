@@ -1227,14 +1227,15 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   regenerate them to work around choosing the wrong oracle toolchain.
 - For local Windows builds set CARGO_PROFILE_DEV_DEBUG=0,
   CARGO_PROFILE_TEST_DEBUG=0 and CARGO_PROFILE_DEV_OPT_LEVEL=1 (as CI does),
-  and leave CARGO_INCREMENTAL, CARGO_BUILD_JOBS and CARGO_TARGET_DIR unset
-  (incremental on, one job per CPU, one target per worktree). Measured in
+  and leave CARGO_TARGET_DIR unset (one target per worktree). Leave
+  CARGO_INCREMENTAL and CARGO_BUILD_JOBS unset (incremental on, one job per
+  CPU) only when the volume holding the worktrees has room for about 8 GB
+  per worktree; otherwise keep CARGO_INCREMENTAL=0 and CARGO_BUILD_JOBS=2,
+  which guard against filling a system volume. Measured in
   docs/dev-speed.md: clean server test build 336 s -> 201-222 s, one-file
   rebuild 104 s -> 44 s, workspace tests 222 s -> 70 s, and live_world ticks
-  stay on time. Overflow checks and debug assertions stay on. The old
-  CARGO_INCREMENTAL=0/CARGO_BUILD_JOBS=2 guard dates from full debug symbols
-  exhausting the system volume; symbols stay off and an incremental target
-  takes about 8 GB on G:. sccache is optional (same doc). Explicit symbol
+  stay on time. Overflow checks and debug assertions stay on. sccache is
+  optional (same doc). Explicit symbol
   debugging may override these defaults when there is sufficient space.
   Preserve interrupted verification logs and existing recovery artifacts; do
   not delete them for space.
