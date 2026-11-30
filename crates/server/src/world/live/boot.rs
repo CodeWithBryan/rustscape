@@ -167,6 +167,16 @@ pub fn assemble_world(options: &Options) -> Result<PathBuf, String> {
     Ok(world)
 }
 
+/// `world.wrap_long_dialogue_lines`: a native-only setting the original's
+/// ServerConfigParser never reads (docs/dialogue-line-wrap.md), so it is not
+/// among the parsed world settings: it is read from the loaded TOML as
+/// ContentAPI.getServerConfig().getBoolean reads a content key. Absent means
+/// on, the owner's default; a value that is not a boolean refuses the boot.
+fn wrap_long_dialogue_lines(config: &Configuration) -> Result<bool, String> {
+    config
+        .boolean("world.wrap_long_dialogue_lines", true)
+        .map_err(|e| format!("world.wrap_long_dialogue_lines: {e}"))
+}
 fn constant_location(config: &Configuration, key: &str) -> Result<Location, String> {
     let v: Vec<i32> = serde_json::from_value(config.constants()[key].clone())
         .map_err(|e| format!("{key}: {e}"))?;
@@ -421,6 +431,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),
+        line_wrap: wrap_long_dialogue_lines(&configuration)?
+            .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
         shops: super::shopping::ShopState {
             personalized: values.get("personalized_shops").and_then(|v| v.as_bool()),
             config_path: Some(config_path.clone()),

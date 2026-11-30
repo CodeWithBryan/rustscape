@@ -65,6 +65,18 @@ URL-loading overloads, the full toml4j grammar/extension surface, default-locale
 Unicode casing outside the tested locale, and GameSettings' separate JSON parser
 are not covered by this port. Source-file replacement status remains pending.
 
+## Native-only settings
+
+Keys the pinned ServerConfigParser never reads are not among the parsed
+constants or world settings, so the config oracle neither sees nor compares
+them, and a configuration without them behaves as their default. They are
+read from the retained TOML with `Configuration::boolean`, the
+ContentAPI.getServerConfig accessor:
+
+- `world.wrap_long_dialogue_lines` (default `true`): an intentional
+  difference, the wrap of dialogue lines too wide for the chatbox; `false`
+  restores the original (docs/dialogue-line-wrap.md).
+
 ## Reproduce checks
 
 ```powershell

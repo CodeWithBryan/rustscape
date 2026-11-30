@@ -67,6 +67,16 @@ that every index row's doc, paths and suites exist.
   machine. Never loosen their waits. `cargo test --workspace` stays the
   gate and is checked to pass with the merged binaries; `cargo nextest run
   --workspace` (CI) runs the same tests in parallel processes and is faster.
+- Verify in tiers (docs/dev-speed.md). While developing: the touched
+  crate's relevant suites and, for live-world work, only the scenarios being
+  worked on (`RS09_LIVE_SCENARIOS=a,b`). Before handing a PR over: `cargo fmt
+  --check`, clippy (below), the suites and oracles the Rules sections of
+  the docs the index links name for every touched area, the oracles whose
+  inputs changed (`python tools/run_oracles.py --markers <shared folder>` skips unchanged
+  ones) and the full `cargo test -p rs09-server --test live_world` once if
+  live-world code or a library it installs changed. Client-only, docs-only
+  and test-only changes skip the server oracles and the full live_world
+  unless they touch them. Those Rules sections still apply in full.
 - Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, and `cargo xtask oracle --check` before reporting a
   verified milestone. Record unavailable checks and remaining parity work.
@@ -74,11 +84,20 @@ that every index row's doc, paths and suites exist.
   server Kotlin/JVM corpora select JDK11 explicitly. JDK11's generated GZIP test
   inputs differ in ten OS-header bytes. Preserve the committed fixtures; never
   regenerate them to work around choosing the wrong oracle toolchain.
-- For local Windows verification set CARGO_INCREMENTAL=0, CARGO_BUILD_JOBS=2,
-  CARGO_PROFILE_DEV_DEBUG=0 and CARGO_PROFILE_TEST_DEBUG=0. Full default debug
-  symbols previously exhausted the system volume. Explicit symbol debugging may
-  override these defaults when there is sufficient space. Preserve interrupted
-  verification logs and existing recovery artifacts; do not delete them for space.
+- For local Windows builds set CARGO_PROFILE_DEV_DEBUG=0,
+  CARGO_PROFILE_TEST_DEBUG=0 and CARGO_PROFILE_DEV_OPT_LEVEL=1 (as CI does),
+  and leave CARGO_TARGET_DIR unset (one target per worktree). Leave
+  CARGO_INCREMENTAL and CARGO_BUILD_JOBS unset (incremental on, one job per
+  CPU) only when the volume holding the worktrees has room for about 8 GB
+  per worktree; otherwise keep CARGO_INCREMENTAL=0 and CARGO_BUILD_JOBS=2,
+  which guard against filling a system volume. Measured in
+  docs/dev-speed.md: clean server test build 336 s -> 201-222 s, one-file
+  rebuild 104 s -> 44 s, workspace tests 222 s -> 70 s, and live_world ticks
+  stay on time. Overflow checks and debug assertions stay on. sccache is
+  optional (same doc). Explicit symbol
+  debugging may override these defaults when there is sufficient space.
+  Preserve interrupted verification logs and existing recovery artifacts; do
+  not delete them for space.
 
 ## The owner's intentional differences
 
@@ -87,6 +106,14 @@ that every index row's doc, paths and suites exist.
 - Full-window modal backdrop is an opt-in difference, default off (the
   owner's decision of 2026-11-29): `--full-window-backdrop`,
   ui/modal_backdrop.rs, docs/visual-client.md.
+- Compass click faces the camera north: an intentional difference, on by
+  default (the owner's decision of 2026-11-30): `--no-compass-north`,
+  ui/compass_north.rs, docs/visual-client.md.
+- Wrapping of dialogue lines too wide for the chatbox is an intentional
+  difference, on by default (the owner's decision of 2026-11-30):
+  `world.wrap_long_dialogue_lines`, world/dialogue/wrap.rs,
+  docs/dialogue-line-wrap.md. Interpreter::new installs no wrap, so every
+  oracle replay runs the original senders; only the live world passes it.
 
 ## Content ports
 
@@ -228,6 +255,7 @@ list of what else to run.
 | Component objects | `world/component_objects.rs` | [docs/component-objects.md](docs/component-objects.md) | `suite::interfaces::`, `suite::bank_pin::` |
 | Deferred input | `world/input_prompt.rs` | [docs/input-prompt.md](docs/input-prompt.md) | `suite::input_prompt::`, `input-prompt-oracle` |
 | Dialogue interpreter | `world/dialogue` | [docs/dialogue.md](docs/dialogue.md) | `suite::dialogue::`, `dialogue-oracle` |
+| Dialogue line wrap (owner's difference) | `world/dialogue/wrap.rs` | [docs/dialogue-line-wrap.md](docs/dialogue-line-wrap.md) | `suite::dialogue_line_wrap::` |
 | Dialogue DSLs | `world/dialogue_dsl` | [docs/dialogue-dsl.md](docs/dialogue-dsl.md) | `suite::dialogue_dsl::`, `dialogue-dsl-oracle` |
 | Plain dialogue and Continue | `world/plain_dialogue.rs` | [docs/plain-dialogue.md](docs/plain-dialogue.md) | `suite::plain_dialogue::`, `plain-dialogue-oracle` |
 | ContentAPI | `world/content_api` | [docs/content-api.md](docs/content-api.md) | `suite::content_api::`, `content-api-oracle` |

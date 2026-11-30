@@ -192,6 +192,10 @@ pub struct Inner {
     /// `InterfaceContainer.index` (one Exchange's counter per world) and the
     /// deposit box's waiting onOpen (super::interface_container).
     pub interface_container: super::interface_container::InterfaceContainer,
+    /// `world.wrap_long_dialogue_lines` (native-only, default on): the line
+    /// wrap every dialogue interpreter of this world gets, or `None` for the
+    /// original's unwrapped lines (world/dialogue/wrap.rs).
+    pub line_wrap: Option<std::sync::Arc<crate::world::dialogue::wrap::LineWrap>>,
 }
 
 pub fn native<E: std::fmt::Debug>(e: E) -> crate::world::login::Error {

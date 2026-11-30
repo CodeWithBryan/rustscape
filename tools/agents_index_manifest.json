@@ -1146,6 +1146,33 @@
   ]
  },
  {
+  "head": "- For the Smelting tutor (world/content/varrock: SmithingApparenticeDial",
+  "docs": [
+   "docs/lumbridge-tutors.md"
+  ],
+  "tokens": [
+   "suite::content_smithing_apparentice_dialogue::",
+   "suite::content_registry::",
+   "smithing-apparentice-dialogue-oracle",
+   "cargo xtask smithing-apparentice-dialogue-oracle",
+   "4904",
+   "7959",
+   "09",
+   "219",
+   "16",
+   "203",
+   "world/content/varrock",
+   "Python/JDK",
+   "docs/lumbridge-tutors.md",
+   "`cargo xtask smithing-apparentice-dialogue-oracle --check`",
+   "`cargo test -p rs09-server --test all -- suite::content_smithing_apparentice_dialogue:: suite::content_registry::`",
+   "`smeltingtutor`",
+   "content_smithing_apparentice_dialogue",
+   "content_registry",
+   "live_world"
+  ]
+ },
+ {
   "head": "- For core.api (world/content_api: every ContentAPI.kt function, its Con",
   "docs": [
    "docs/content-api.md"
@@ -1740,6 +1767,23 @@
   ]
  },
  {
+  "head": "- Verify in tiers (docs/dev-speed.md). While developing: the touched cra",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "09",
+   "docs/dev-speed.md",
+   "tools/run_oracles.py",
+   "`RS09_LIVE_SCENARIOS=a,b`",
+   "`cargo fmt --check`",
+   "`python tools/run_oracles.py --markers <shared folder>`",
+   "`cargo test -p rs09-server --test live_world`",
+   "run_oracles",
+   "live_world"
+  ]
+ },
+ {
   "head": "- Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D",
   "docs": [
    "AGENTS.md"
@@ -1756,11 +1800,20 @@
   ]
  },
  {
-  "head": "- For local Windows verification set CARGO_INCREMENTAL=0, CARGO_BUILD_JO",
+  "head": "- For local Windows builds set CARGO_PROFILE_DEV_DEBUG=0, CARGO_PROFILE_",
   "docs": [
    "AGENTS.md"
   ],
-  "tokens": []
+  "tokens": [
+   "336",
+   "201",
+   "222",
+   "104",
+   "44",
+   "70",
+   "docs/dev-speed.md",
+   "live_world"
+  ]
  },
  {
   "head": "- For cache changes, also run cargo xtask cache-oracle --check; when ass",
@@ -4454,6 +4507,7 @@
    "11",
    "26",
    "29",
+   "30",
    "oracle/<topic>",
    "tests/input.rs",
    "Keyboard/Mouse",
@@ -4484,6 +4538,9 @@
    "docs/client-protocol-and-cache.md",
    "ui/modal_backdrop.rs",
    "docs/visual-client.md",
+   "ui/compass_north.rs",
+   "world/dialogue/wrap.rs",
+   "docs/dialogue-line-wrap.md",
    "`cargo run -p xtask -- NAME --check`",
    "`oracle/<topic>/`",
    "`input-oracle`",
@@ -4531,6 +4588,8 @@
    "`assets/cache`",
    "`Cheat.shiftClick`",
    "`--full-window-backdrop`",
+   "`--no-compass-north`",
+   "`world.wrap_long_dialogue_lines`",
    "preferences_file",
    "minimap_features",
    "camera_reference",
@@ -4543,7 +4602,9 @@
    "terrain_oracle",
    "login_flow",
    "world_map",
-   "modal_backdrop"
+   "modal_backdrop",
+   "compass_north",
+   "wrap_long_dialogue_lines"
   ]
  }
 ]

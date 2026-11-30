@@ -130,6 +130,10 @@ default. Content supplies `PluginBody` and `FileBody` objects.
 
 ## Differences from the original
 
+- `Interpreter::with_line_wrap` installs the native-only dialogue line wrap
+  (an intentional difference, on by default in the live world:
+  [dialogue line wrap](dialogue-line-wrap.md)). `Interpreter::new`, which
+  every oracle replay uses, installs none and sends as the original.
 - The static PLUGINS map is an explicit `Registry` handle the owning world
   creates and passes to each interpreter, not process-global state.
 - The reflective base `newInstance` is not ported. Content implements
