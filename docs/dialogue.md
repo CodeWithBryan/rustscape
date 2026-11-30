@@ -27,7 +27,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   per player and the Continue packet (world/live/talk.rs); the registry holds
   SkillDialoguePlugin (items/fletching), LeatherCraftDialogue
   (items/crafting_leather) and the ported content plugins of
-  content::LIVE_DIALOGUES there (Donie), and the capture graph join and all
+  the live content::PORTS there, and the capture graph join and all
   other content but the banker conversation remain required.
 
 ## Overview
