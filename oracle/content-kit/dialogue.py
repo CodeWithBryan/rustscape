@@ -303,6 +303,24 @@ def pinned_jars(run):
         (run / name).write_bytes(data)
 
 
+def differences(corpus, data, committed, provenance):
+    """What a failed --check differs in: the first corpus row, then each provenance key (and each source)."""
+    out = []
+    old, new = corpus.decode('utf-8').splitlines(), data.decode('utf-8').splitlines()
+    first = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), None if len(old) == len(new) else min(len(old), len(new)))
+    if first is not None:
+        out.append(f'corpus: {len(old)} committed rows, {len(new)} now; first difference at row {first}')
+    for key in sorted(set(committed) | set(provenance)):
+        if key == 'sources':
+            was, now = committed.get(key, {}), provenance.get(key, {})
+            for path in sorted(set(was) | set(now)):
+                if was.get(path) != now.get(path):
+                    out.append(f'sources[{path}]: committed {was.get(path)}, now {now.get(path)}')
+        elif committed.get(key) != provenance.get(key):
+            out.append(f'{key}: committed {json.dumps(committed.get(key))[:300]}, now {json.dumps(provenance.get(key))[:300]}')
+    return out
+
+
 def main(topic, unchanged, cases, scope, doc=None, overlay=None):
     """Build, run and compare (or write) the topic's corpus.
 
@@ -404,8 +422,11 @@ def main(topic, unchanged, cases, scope, doc=None, overlay=None):
             raise RuntimeError(f'{topic}: the scope still says TODO: write what the cases cover and what they do not')
         if not (fixtures / 'oracle.jsonl').exists():
             raise RuntimeError(f'fixtures/{topic} has no corpus yet: run the generator without --check first')
-        if (fixtures / 'oracle.jsonl').read_bytes() != data or json.loads((fixtures / 'provenance.json').read_text(encoding='utf-8')) != provenance:
-            raise RuntimeError(f'{topic} fixtures/provenance differ; inspect before regeneration')
+        committed = json.loads((fixtures / 'provenance.json').read_text(encoding='utf-8'))
+        corpus = (fixtures / 'oracle.jsonl').read_bytes()
+        if corpus != data or committed != provenance:
+            raise RuntimeError(f'{topic} fixtures/provenance differ; inspect before regeneration:\n'
+                               + '\n'.join(differences(corpus, data, committed, provenance)))
         print(f'{summary} reproduced.')
     else:
         fixtures.mkdir(parents=True, exist_ok=True)
