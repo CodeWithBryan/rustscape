@@ -55,8 +55,15 @@ ports' builds, and so their provenance, do not change:
   text (`ORIGINAL_METHOD`), as the quests oracle does;
 - `Quest.finish`'s `new Random()` is redirected in the class file to a
   recorded seed (oracle/quests/Rewrite.java);
-- the hook: `dialogue.main` takes an optional overlay folder. A dialogue port
-  passes none, so its build is byte-identical.
+- no hook of its own: kit-v2 (#104) provides the extension point. A quest
+  port calls `kit.main(topic, unchanged, cases, scope, doc, overlay=...)`.
+  `Quest.java` and `QuestRepository.java` are listed in `unchanged`, which
+  makes them replace the stand-ins of the same path. The overlay folder
+  `oracle/quest-kit/stand-ins/<path>` (the overlay `Player` and the recorded
+  outside calls, with `ORIGINAL_METHOD/LINE` markers) is shared by every quest
+  port and hashed into each quest port's provenance only. The registration
+  action (ClassScanner's QUEST branch) and the finish's close event are kit-v2
+  ops (`oracle/content-kit/ops/<op>.java`) of this kit's own.
 
 Natively, the recording host answers `quests::Host` over the dialogue-dsl
 recording host with the same recorded names. Live, every quest call of a
@@ -113,8 +120,8 @@ kept).
 
 ## Coordination
 
-This kit keeps to quest-specific files plus additive hooks:
-`dialogue.main`'s overlay argument and the scaffold's `quest` kind. kit-v2
+This kit keeps to quest-specific files on top of kit-v2's extension point:
+its overlay folder, its ops and the scaffold's `quest` kind. kit-v2
 (provenance hashing, ops, scaffold parsing), common-verbs (shared
 item/chat/varp services) and listener-kit (the listener form) own the shared
 kit files. Where the quest overlay needs a shared service (item removal,
