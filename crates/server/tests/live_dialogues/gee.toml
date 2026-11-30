@@ -27,7 +27,9 @@ chatbox = 64
 press = "next"
 expect = "staff!"
 chatbox = 242
-lines = ["It's not a stick! I'll have you know it's a very powerful", "staff!"]
+# The original's first line is wider than the chatbox: the line wrap (on by
+# default, docs/dialogue-line-wrap.md) reflows the two lines.
+lines = ["It's not a stick! I'll have you know it's a very", "powerful staff!"]
 
 [[step]]
 press = "next"

@@ -14106,7 +14106,8 @@ fn dialogue_scenarios() -> Vec<String> {
 /// on its `chatbox` (and, with `lines`, those texts in order among the
 /// step's), then the end: `close` (the last Continue closes the chatbox and
 /// nothing more is said) or `stay` (logs out with the dialogue open). With
-/// `items`, the inventory then holds that many stacks.
+/// `items`, the inventory then holds that many stacks; with `holds`, exactly
+/// those `[id, amount]` stacks.
 async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
     let path = dialogue_scenario_path(name);
     let text = std::fs::read_to_string(&path).unwrap();
@@ -14178,6 +14179,22 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             int(items) as usize,
             "{name}: the inventory's stacks"
         );
+    }
+    if let Some(holds) = spec.get("holds").and_then(|v| v.as_array()) {
+        let mut expected: Vec<(i32, i32)> = holds
+            .iter()
+            .map(|h| {
+                let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                (h[0], h[1])
+            })
+            .collect();
+        let mut held: Vec<(i32, i32)> = one
+            .containers
+            .get(&93)
+            .map_or(Vec::new(), |c| c.values().copied().collect());
+        expected.sort_unstable();
+        held.sort_unstable();
+        assert_eq!(held, expected, "{name}: the inventory's [id, amount] stacks");
     }
     match spec.get("end").and_then(|v| v.as_str()).unwrap_or("close") {
         "close" => conversation_ends(one).await,

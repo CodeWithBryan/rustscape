@@ -8,6 +8,7 @@ at = [3169, 3176, 0]
 character = "candlebuyer"
 inventory = [[0, 995, 1000]]
 items = 1
+holds = [[33, 1]]
 
 [[step]]
 press = "talk"

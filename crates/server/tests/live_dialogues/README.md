@@ -12,6 +12,7 @@ at = [3228, 3252, 0]       # where the character logs in
 character = "smelttutor"   # optional, at most 12 characters; default: the file name
 inventory = [[0, 995, 100]]  # optional: [slot, id, amount] stacks in the save
 items = 0                  # optional: the inventory's stack count after the steps
+holds = [[33, 1]]          # optional: exactly these [id, amount] stacks after the steps
 end = "close"              # optional: "close" (default: the last Continue closes
                            # the chatbox, nothing more is said) or "stay"
 
