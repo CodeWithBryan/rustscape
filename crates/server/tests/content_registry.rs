@@ -96,11 +96,14 @@ fn ports_are_scanned_ported_and_checked() {
 /// oracle passing while its replay, prototype and live registration are gone.
 #[test]
 fn every_corpus_and_fragment_belongs_to_a_port() {
-    let topics: std::collections::BTreeSet<&str> = content::PORTS
+    let mut topics: std::collections::BTreeSet<&str> = content::PORTS
         .iter()
         .map(|p| p.topic)
         .chain(content::LISTENERS.iter().map(|l| l.topic))
         .collect();
+    // The kit's own corpus (oracle/content-kit-selftest), replayed by
+    // suite::content_dialogues::kit_selftest: no port of its own.
+    topics.insert("content-kit-selftest");
     let names = |dir: &str| -> Vec<(String, PathBuf)> {
         std::fs::read_dir(root().join(dir))
             .unwrap()

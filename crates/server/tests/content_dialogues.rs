@@ -31,3 +31,80 @@ fn replay(port: &content::Port) {
 }
 
 include!(concat!(env!("OUT_DIR"), "/content_tests.rs"));
+
+/// The kit's own corpus (oracle/content-kit-selftest): `openArgs` over every
+/// argument kind on the ported magic tutor, an overlay stand-in and a pinned
+/// source replacing a kit stand-in. The provenance shows the replacements:
+/// the overlay's System and the pinned Quests.kt, not the kit's.
+#[test]
+fn kit_selftest() {
+    let topic = "content-kit-selftest";
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(topic);
+    let read = |name: &str| std::fs::read_to_string(fixture.join(name)).unwrap();
+    let corpus: &'static str = Box::leak(read("oracle.jsonl").into_boxed_str());
+    let provenance = read("provenance.json");
+    kit::replay(topic, corpus, &provenance, prototype);
+    let p: serde_json::Value = serde_json::from_str(&provenance).unwrap();
+    let sources = p["sources"].as_object().unwrap();
+    let dialogue = "content/region/misthalin/lumbridge/dialogue/System.java";
+    for (path, listed) in [
+        (
+            format!("oracle/content-kit-selftest/stand-ins/{dialogue}"),
+            true,
+        ),
+        (format!("oracle/content-kit/stand-ins/{dialogue}"), false),
+        (
+            "reference/server/Server/src/main/content/data/Quests.kt".into(),
+            true,
+        ),
+        (
+            "oracle/content-kit/stand-ins/content/data/Quests.kt".into(),
+            false,
+        ),
+        ("oracle/content-kit/ops/openArgs.java".into(), true),
+        ("oracle/content-kit/ops/openId.java".into(), false),
+    ] {
+        assert_eq!(
+            sources.contains_key(&path),
+            listed,
+            "{topic} provenance: {path}"
+        );
+    }
+    assert!(
+        p["coverage"]["errors"]["Cast"].as_u64() > Some(0)
+            && p["coverage"]["errors"]["Index"].as_u64() > Some(0),
+        "{topic}: the cast and index failures of the arguments"
+    );
+}
+
+/// `java_plugin`'s argument casts, as Java's: an Item round-trips through
+/// `item_value`, a null Item is null, and each cast fails as
+/// ArrayIndexOutOfBounds (Index), NullPointer (Null) or ClassCast (Cast).
+#[test]
+fn java_plugin_argument_casts() {
+    use content::java_plugin::{bool_arg, int_arg, item_arg, item_value};
+    use rs09_server::world::dialogue::{Arg, Error};
+    let args: Vec<Arg<Model>> = vec![
+        item_value(7),
+        Arg::Null,
+        Arg::Bool(true),
+        Arg::Int(3),
+        Arg::Npc(0),
+    ];
+    assert_eq!(item_arg(&args, 0), Ok(Some(7)));
+    assert_eq!(item_arg(&args, 1), Ok(None));
+    assert_eq!(item_arg(&args, 2), Err(Error::Cast));
+    assert_eq!(item_arg(&args, 5), Err(Error::Index));
+    assert_eq!(bool_arg(&args, 2), Ok(true));
+    assert_eq!(bool_arg(&args, 1), Err(Error::Null));
+    assert_eq!(bool_arg(&args, 3), Err(Error::Cast));
+    assert_eq!(bool_arg(&args, 9), Err(Error::Index));
+    assert_eq!(int_arg(&args, 3), Ok(3));
+    assert_eq!(int_arg(&args, 1), Err(Error::Null));
+    assert_eq!(int_arg(&args, 4), Err(Error::Cast));
+    // An Object of another class is not an Item.
+    let other: Vec<Arg<Model>> = vec![Arg::Object("Item", std::sync::Arc::new("not a usize"))];
+    assert_eq!(item_arg(&other, 0), Err(Error::Cast));
+}
