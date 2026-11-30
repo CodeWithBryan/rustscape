@@ -14,7 +14,7 @@ DSLs the dialogue-dsl oracle already compiles unchanged over recording stand-ins
   `option`; and helpers added to the Oracle class (`helpers/<name>.java`) that the stand-ins and actions call.
 
 A port's provenance hashes only the kit files its corpus depends on (`used_kit`): the actions its cases call, the
-stand-ins its JVM run loaded (plus, conservatively, those whose compile-time constants or inline functions a loaded
+stand-ins its JVM run initialised (plus, conservatively, those whose compile-time constants or inline functions a used
 class may have copied), the original text inserted into those, and every helper (the Oracle class is loaded in every
 run). A change to any other kit
 file cannot change the corpus, so it leaves the port's provenance alone; a change that makes the port load or call
@@ -129,7 +129,7 @@ class Kit:
             text, digest = quiet(path)
             package = PACKAGE.search(text)
             if (package.group(1).replace('.', '/') if package else '') != name.rpartition('/')[0]:
-                raise RuntimeError(f'stand-in {name}: its package must match its folder (the provenance maps a loaded class to its file by both)')
+                raise RuntimeError(f'stand-in {name}: its package must match its folder (the provenance maps an initialised class to its file by both)')
             self.files[rel(path)] = digest
             deps[name] = {}
             texts[name] = self.insert_original(text, deps[name])
@@ -216,13 +216,18 @@ def source_file(data):
 
 
 def execute(classpath, cases, log):
-    """dsl.execute, with the JVM logging every class it loads to `log` (JAVA_TOOL_OPTIONS reaches the java dsl.execute
-    starts, and only it; the log adds nothing to the corpus)."""
+    """dsl.execute, with the JVM logging every class it initialises to `log` (JAVA_TOOL_OPTIONS reaches the java
+    dsl.execute starts, and only it; the log adds nothing to the corpus).
+
+    Initialisation, not loading: the JVM initialises a class exactly when the program first uses it (an instance, a
+    static member, a subclass), so the set follows the corpus and is the same on every platform and JDK build. Loading
+    is not: the verifier and the compilers load classes they never run, differently from machine to machine (a
+    stand-in loaded on Windows and not on Linux for the same corpus). A class whose code ran was initialised."""
     log.unlink(missing_ok=True)
     # Only this flag: an inherited JAVA_TOOL_OPTIONS could change the run. The log goes to its file, never stdout, so
     # it cannot mix with the rows.
     before = os.environ.get('JAVA_TOOL_OPTIONS')
-    os.environ['JAVA_TOOL_OPTIONS'] = f'-Xlog:class+load=info:file={rel(log)}:none:filecount=0'
+    os.environ['JAVA_TOOL_OPTIONS'] = f'-Xlog:class+init=info:file={rel(log)}:none:filecount=0'
     try:
         return dsl.execute(classpath, cases)
     finally:
@@ -232,34 +237,48 @@ def execute(classpath, cases, log):
             os.environ['JAVA_TOOL_OPTIONS'] = before
 
 
+INITIALISING = re.compile(r"\bInitializing '([^']+)'")
+
+
+def exact_file(root, name):
+    """Whether `root/name` is a file with exactly that spelling (Windows matches paths in any case; Linux does not)."""
+    folder = pathlib.Path(root)
+    for part in name.split('/'):
+        if not folder.is_dir() or part not in os.listdir(folder):
+            return False
+        folder = folder / part
+    return folder.is_file()
+
+
 def loaded_sources(logs):
-    """The source files (relative to their source root) of every class of runs/<topic>-oracle/classes the JVM loaded,
-    with their text."""
+    """The source files (relative to their source root) of every class of runs/<topic>-oracle/classes the JVM
+    initialised, with their text. Each class is matched by its exact binary name and mapped to its file by package and
+    SourceFile attribute, in exact case."""
     classes, out = dsl.RUN / 'classes', {}
     for log in logs:
         for line in log.read_text(encoding='utf-8').splitlines():
-            name = line.split(' ', 1)[0]
-            path = classes / (name.replace('.', '/') + '.class')
-            if not name or not path.is_file():
-                continue
-            source = source_file(path.read_bytes())
+            found = INITIALISING.search(line)
+            if not found or not exact_file(classes, found.group(1) + '.class'):
+                continue  # a JDK or library class
+            name = found.group(1)
+            source = source_file((classes / (name + '.class')).read_bytes())
             if source is None:
                 raise RuntimeError(f'{name} has no SourceFile attribute: its source cannot be named')
-            package = name.rpartition('.')[0].replace('.', '/')
+            package = name.rpartition('/')[0]
             out.setdefault(f'{package}/{source}' if package else source, None)
     for name in out:
         for root in (dsl.RUN / 'adapters', SERVER):
-            if (root / name).is_file():
+            if exact_file(root, name):
                 out[name] = (root / name).read_text(encoding='utf-8')
                 break
         else:
-            raise RuntimeError(f'a loaded class was compiled from {name}, found in neither the adapters nor the pinned source')
+            raise RuntimeError(f'an initialised class was compiled from {name}, found in neither the adapters nor the pinned source')
     return out
 
 
 def used_kit(kit, rows, loaded):
     """Record the kit files the corpus depends on in the provenance (docs/content-porting.md, "Per-port provenance"):
-    the actions its cases call; the stand-ins the JVM loaded; the stand-ins a compiler may have copied from without
+    the actions its cases call; the stand-ins the JVM initialised; the stand-ins a compiler may have copied from without
     loading them (a Java stand-in with compile-time constants whose class name appears in a loaded source or in another
     stand-in so included, followed to a fixed point, and every Kotlin stand-in with a const or anything inline); the
     pinned files inserted into those stand-ins; and every helper (members of the Oracle class, which every run loads)."""
@@ -350,7 +369,7 @@ def main(topic, unchanged, cases, scope, doc=None, overlay=None):
     pinned_jars(dsl.RUN)
     lock, classpath, checked = dsl.build()
     planned = list(cases.cases())
-    logs = [dsl.RUN / 'loaded-designed.log', dsl.RUN / 'loaded-failure.log']
+    logs = [dsl.RUN / 'initialised-designed.log', dsl.RUN / 'initialised-failure.log']
     for log in logs:
         log.unlink(missing_ok=True)
     rows = execute(classpath, [case for case, _ in planned], logs[0]) if planned else []
