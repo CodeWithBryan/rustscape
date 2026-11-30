@@ -25,6 +25,8 @@ public final class W {
     public static final List<NPC> npcs = new ArrayList<>();
     public static final List<Pulse> pulses = new ArrayList<>();
     public static Object extension;
+    /** The option handlers put on scenery definitions this case, by "id:option:name". */
+    public static final java.util.Map<String, Object> handlers = new java.util.HashMap<>();
     public static JSONObject state;
     public static JSONArray trace;
 

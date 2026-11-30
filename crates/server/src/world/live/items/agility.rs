@@ -25,6 +25,14 @@
 //! The barcrawl card's "read" and the scorpions' "pick-up" options and the
 //! BarbarianGuardDialogue plugin are not registered: item and NPC
 //! definition option handlers have no live dispatch.
+//!
+//! The first AgilityShortcut classes (`world::agility_shortcuts`: the
+//! crumbling wall, the log balances, the fence jump, the Al Kharid pit,
+//! the Zanaris squeeze and the strange floor) are option handlers of their
+//! objects too: their ForceMovement runs on the world pulser (`ForceMovement`
+//! as its own pulse, stopped by its own `stop`), their anonymous pulses too,
+//! `sendDialogue` opens the interpreter's one-line dialogue and the diary
+//! calls read and change the player's diaries.
 use super::{
     super::host::Live,
     P,
@@ -39,6 +47,7 @@ use crate::{
             self as ag, AgilityMovement, AgilityPulse, CourseHandle, Error, Host, Logout, Result,
             Scenery,
         },
+        agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse},
         animation::{Animation, Priority as AnimPriority},
         chunk_sync::{self, Buffer, Flag},
         combat_pulse::{self as cp, impact},
@@ -46,6 +55,7 @@ use crate::{
         doors::{self, Location},
         force_movement::{self as fm, AnimationHandle, ForceMoveCtx, Node, Priority, Statics},
         ground_manager as gm,
+        player_managers::diary,
     },
 };
 use std::collections::{BTreeMap, HashMap};
@@ -61,6 +71,8 @@ pub enum CoursePlugin {
     Gnome,
     /// BarbarianOutpostCourse.
     Barbarian,
+    /// One AgilityShortcut object.
+    Shortcut(Shortcut),
 }
 impl option_handler::NativeOptionHandler for CoursePlugin {}
 impl CoursePlugin {
@@ -68,6 +80,7 @@ impl CoursePlugin {
         match self {
             Self::Gnome => ag::GNOME_CLASS,
             Self::Barbarian => ag::BARB_CLASS,
+            Self::Shortcut(s) => s.class(),
         }
     }
 }
@@ -81,6 +94,10 @@ const ANIMATION_BASE: usize = 1 << 41;
 enum Kept {
     Pulse(AgilityPulse),
     Movement(AgilityMovement),
+    /// A shortcut's `ForceMovement.run`: the movement is its own pulse.
+    Plain(fm::Handle),
+    /// A shortcut's anonymous Pulse.
+    Shortcut(ShortcutPulse),
 }
 
 /// The state of agility in this world.
@@ -103,6 +120,10 @@ pub struct AgilityWorld {
     used_pipes: [i32; 2],
     /// ForceMovement's `WALK_ANIMATION`.
     statics: Option<Statics>,
+    /// The shortcuts' static animations.
+    shortcut_statics: Option<sc::Statics>,
+    /// The shortcut objects made by the classes' `newInstance`.
+    shortcuts: Vec<(Shortcut, option_handler::Handle)>,
     /// `player.getExtension(AgilityCourse.class)`, by player.
     courses: BTreeMap<usize, CourseHandle>,
     /// `player.logoutListeners` of this content, by player and key.
@@ -272,11 +293,19 @@ impl fm::Host for Agile<'_> {
         self.live.inner.state.locks(&p.0).map_err(pfail)?.unlock();
         Ok(())
     }
-    fn submit(&mut self, _: &fm::Handle) -> pulses::Result<()> {
-        // ForceMovement.run(): the handler submits its own movements.
-        Err(pulses::Error::Binding(
-            "ForceMovement.run (not called by AgilityHandler)".into(),
-        ))
+    fn submit(&mut self, movement: &fm::Handle) -> pulses::Result<()> {
+        // ForceMovement.run() of a shortcut: `GameWorld.getPulser().submit(fm)`.
+        let p = self.p().map_err(pfail)?;
+        let handle = movement.read().pulse.clone();
+        handle.write().class_name = "core.game.node.entity.impl.ForceMovement".into();
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(pfail)?;
+        let kept = &mut self.live.round.agility.pulses;
+        kept.push((handle, p.node(), Kept::Plain(movement.clone())));
+        Ok(())
     }
     fn node_active(&mut self, node: Node) -> pulses::Result<bool> {
         Ok(self
@@ -706,29 +735,126 @@ impl Host for Agile<'_> {
     }
 }
 
+impl ShortcutHost for Agile<'_> {
+    fn send_dialogue(&mut self, text: &str) -> Result<()> {
+        // `getDialogueInterpreter().sendDialogue(text)`: one line.
+        let p = self.p()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let text: Vec<u16> = text.encode_utf16().collect();
+        let line = crate::world::dialogue::line(&text);
+        let sent = interpreter.send_dialogue(self.live, Some(&line));
+        self.live.inner.drain(&p);
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn diary_finish(&mut self, kind: usize, level: i32, index: i32) -> Result<()> {
+        let p = self.p()?;
+        super::super::subclasses::with_diaries(self.live, &p, |h, owner| {
+            diary::finish_task(h, owner, owner, Some(kind), level, index)
+        })
+        .map_err(fail)
+    }
+    fn diary_complete(&mut self, kind: usize, level: i32, index: i32) -> Result<bool> {
+        // `getDiary(type).isComplete(level, index)`.
+        let p = self.p()?;
+        super::super::subclasses::with_diaries(self.live, &p, |h, owner| {
+            let manager = diary::Host::diaries(h, owner)?;
+            let d = manager
+                .diaries
+                .iter()
+                .find(|d| d.kind == kind)
+                .ok_or(crate::world::player_managers::Error::Null)?;
+            diary::task_complete(d, level, index)
+        })
+        .map_err(fail)
+    }
+    fn diary_update(&mut self, kind: usize, level: i32, index: i32, complete: bool) -> Result<()> {
+        let p = self.p()?;
+        super::super::subclasses::with_diaries(self.live, &p, |h, owner| {
+            diary::update_task(h, owner, owner, kind, level, index, complete)
+        })
+        .map_err(fail)
+    }
+    fn submit_shortcut_pulse(&mut self, pulse: ShortcutPulse) -> Result<()> {
+        // `new Pulse(delay, player)` on `GameWorld.getPulser()`.
+        let p = self.p()?;
+        let handle = Shared::new(pulses::Pulse::new(
+            pulse.delay(),
+            Some(Shared::new(vec![Some(p.node())])),
+            pulses::Class::Other,
+            pulse.class(),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        let kept = &mut self.live.round.agility.pulses;
+        kept.push((handle, p.node(), Kept::Shortcut(pulse)));
+        Ok(())
+    }
+    fn register_shortcut(&mut self, shortcut: Shortcut, id: i32, option: &str) -> Result<()> {
+        let world = &mut self.live.round.agility;
+        let plugin = match world.shortcuts.iter().find(|(s, _)| *s == shortcut) {
+            Some((_, plugin)) => plugin.clone(),
+            None => {
+                let plugin = option_handler::Handler::new(
+                    shortcut.class(),
+                    CoursePlugin::Shortcut(shortcut),
+                );
+                world.shortcuts.push((shortcut, plugin.clone()));
+                plugin
+            }
+        };
+        let definition = self.live.walk.scene.definitions.for_id(id);
+        let handlers = definition.read().handlers.clone();
+        handlers.write().insert(
+            format!("option:{option}"),
+            crate::definitions::property::Property::OptionHandler(plugin),
+        );
+        Ok(())
+    }
+    fn shortcut_statics(&self) -> sc::Statics {
+        self.live
+            .round
+            .agility
+            .shortcut_statics
+            .clone()
+            .expect("the statics are made when the shortcuts are installed")
+    }
+}
+
 impl Live {
     /// The courses' `newInstance(null)`: `configure()`, for each course the
     /// class scan names, in its order.
     pub fn install_agility(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
         self.round.agility.statics = Some(Statics::default());
+        self.round.agility.shortcut_statics = Some(sc::Statics::default());
         for class in scanned {
             let course = match class {
                 ag::GNOME_CLASS => CoursePlugin::Gnome,
                 ag::BARB_CLASS => CoursePlugin::Barbarian,
+                c if sc::CLASSES.contains(&c) => {
+                    // The shortcut class's `newInstance(null)`.
+                    let mut host = Agile::new(self, None);
+                    sc::configure(&mut host, c).map_err(|e| format!("{c}.newInstance: {e:?}"))?;
+                    continue;
+                }
                 _ => continue,
             };
             let plugin = option_handler::Handler::new(class, course);
             let world = &mut self.round.agility;
-            match course {
-                CoursePlugin::Gnome => world.plugin = Some(plugin.clone()),
-                CoursePlugin::Barbarian => world.barbarian = Some(plugin.clone()),
+            if course == CoursePlugin::Gnome {
+                world.plugin = Some(plugin.clone());
+            } else {
+                world.barbarian = Some(plugin.clone());
             }
             let mut host = Agile::new(self, None);
             host.plugin = Some(plugin);
-            match course {
-                CoursePlugin::Gnome => ag::gnome_configure(&mut host),
-                CoursePlugin::Barbarian => ag::barbarian_configure(&mut host),
+            if course == CoursePlugin::Gnome {
+                ag::gnome_configure(&mut host)
+            } else {
+                ag::barbarian_configure(&mut host)
             }
             .map_err(|e| format!("{class}.configure: {e:?}"))?;
         }
@@ -756,6 +882,7 @@ impl Live {
             CoursePlugin::Barbarian => {
                 ag::barbarian_handle(&mut host, ag::Target::Scenery(scenery))
             }
+            CoursePlugin::Shortcut(s) => sc::handle(&mut host, s, scenery),
         };
         self.inner.drain(player);
         result.map_err(bind)
@@ -800,6 +927,16 @@ impl Live {
             }
             // ForceMovement.pulse(); the runner calls `stop` when it is done.
             Kept::Movement(m) => fm::pulse(&mut host, &m.fm).map_err(Error::from),
+            Kept::Plain(m) => fm::pulse(&mut host, &m).map_err(Error::from),
+            Kept::Shortcut(task) => {
+                let done = sc::pulse(&mut host, &task);
+                let pulses = &mut self.round.agility.pulses;
+                if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                    // Each runs once; the base stop follows.
+                    pulses.remove(at);
+                }
+                done
+            }
         };
         self.inner.drain(&p);
         Some(result.map_err(bind))
@@ -821,19 +958,26 @@ impl Live {
     pub fn agility_pulse_stop(&mut self, pulse: &pulses::Handle) -> Option<Bound<()>> {
         let pulses = &mut self.round.agility.pulses;
         let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
-        let Kept::Movement(m) = pulses[at].2.clone() else {
+        let kept = pulses[at].2.clone();
+        if matches!(kept, Kept::Pulse(_) | Kept::Shortcut(_)) {
             // An agility Pulse keeps the base stop.
             pulses.remove(at);
             pulses::stop_base(pulse);
             return Some(Ok(()));
-        };
+        }
         let owner = pulses.remove(at).1;
         let Some(p) = self.agility_owner(owner) else {
             pulses::stop_base(pulse);
             return Some(Ok(()));
         };
         let mut host = Agile::new(self, Some(p.clone()));
-        let stopped = ag::movement_stop(&mut host, &m);
+        let stopped = match &kept {
+            Kept::Movement(m) => ag::movement_stop(&mut host, m),
+            // ForceMovement.stop() itself.
+            Kept::Plain(m) => fm::stop(&mut host, m).map_err(Error::from),
+            // Handled above.
+            Kept::Pulse(_) | Kept::Shortcut(_) => Ok(()),
+        };
         self.inner.drain(&p);
         Some(stopped.map_err(bind))
     }

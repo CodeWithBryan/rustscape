@@ -41,6 +41,8 @@ public class Player extends core.game.node.entity.Entity {
     public Items getInventory() { return items; }
     public Items getBank() { return items; }
     public core.game.dialogue.DialogueInterpreter getDialogueInterpreter() { return interpreter; }
+    private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries = new core.game.node.entity.player.link.diary.AchievementDiaryManager();
+    public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     private final Skills skills = new Skills();
     private final Dispatch dispatch = new Dispatch();
     private final Manager manager = new Manager();
