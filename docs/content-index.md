@@ -21,6 +21,9 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Harlan (melee tutor) | `world/content/lumbridge/harlan_dialogue.rs` | [combat-tutors.md](combat-tutors.md), [harlan-dialogue.md](harlan-dialogue.md) | `harlan-dialogue` | 582 | `suite::content_dialogues::lumbridge::harlan_dialogue` |
 | Nemarti (ranged tutor) and GameInstructorPlugin | `world/content/lumbridge/ranged_tutor_dialogue.rs`, `game_instructor.rs` | [combat-tutors.md](combat-tutors.md), [ranged-tutor-dialogue.md](ranged-tutor-dialogue.md) | `ranged-tutor-dialogue` | 715 | `suite::content_dialogues::lumbridge::ranged_tutor_dialogue` |
 | Mikasi (magic tutor) | `world/content/lumbridge/magic_tutor_dialogue.rs` | [combat-tutors.md](combat-tutors.md), [magic-tutor-dialogue.md](magic-tutor-dialogue.md) | `magic-tutor-dialogue` | 835 | `suite::content_dialogues::lumbridge::magic_tutor_dialogue` |
+| Burthorpe's busy soldiers (`BurthorpeBusySoldierListener`, a listener) | `world/content/asgarnia/burthorpe_busy_soldier_listener.rs` | [burthorpe-busy-soldier-listener.md](burthorpe-busy-soldier-listener.md) | `burthorpe-busy-soldier-listener` | 41 | `suite::content_listeners::asgarnia::burthorpe_busy_soldier_listener` |
+| Varrock sawmill operator (`SawmillListener`, a listener) | `world/content/varrock/sawmill_listener.rs` | [sawmill-listener.md](sawmill-listener.md) | `sawmill-listener` | 36 | `suite::content_listeners::varrock::sawmill_listener` |
+| Fred's chest (`FredChestListener`, a scenery listener) | `world/content/lumbridge/fred_chest_listener.rs` | [fred-chest-listener.md](fred-chest-listener.md) | `fred-chest-listener` | 22 | `suite::content_listeners::lumbridge::fred_chest_listener` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
-content-porting.md's Rules list.
+content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).
