@@ -423,7 +423,7 @@ impl cr::Host for Live {
         match opened {
             Ok(true) => Ok(()),
             Ok(false) => refuse(&format!(
-                "dialogue plugin {id} opened by CowMilkingPlugin (70099: steal-cowbell)"
+                "dialogue plugin {id} opened by CowMilkingPlugin (no ported plugin)"
             )),
             Err(e) => {
                 self.end_refused_dialogue(player, &format!("{e:?}"));

@@ -1403,9 +1403,13 @@ the client-side player and NPC update decoders):
   "You milk the cow." and a bucket of milk (1927). It then uses the other
   bucket on the cow (opcode 134): the BucketHandler's pulse takes the first
   one's place (the debug line names "Handler=BucketHandler"), and eight
-  ticks later the second bucket is milk. The refusal without a bucket, a
-  pail and "steal-cowbell" are not exercised through a socket (their
-  dialogue plugins are not ported).
+  ticks later the second bucket is milk. `nomilk`, run after it (a save
+  with an empty inventory beside the same cow, Gillie Groats 3807 in
+  view), uses the cow's first option without a bucket or a pail:
+  `open(3807, true, true)` opens the ported GillieGroatsDialogue's milking
+  lesson, which is walked line by line to the Continue that closes it, and
+  nothing is milked. "steal-cowbell" (dialogue 70099, not ported: refused
+  by name) is not exercised through a socket.
 - `climbone` (a save south of the ladder 36768 at 3229,3213 east of
   Lumbridge castle) uses Climb-up (opcode 254): `processSceneryAction`, the
   legacy walk and arrival, the global handlers' LadderManagingPlugin and

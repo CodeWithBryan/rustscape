@@ -46,7 +46,7 @@ of her own outside the dialogue library, so all 470 failures fail calls of the d
 
 ## Rules for changes
 
-- Preserve the 491 cases. Keep the lesson on exactly two arguments (any values; one or none greets), every NPC line
+- Preserve the 491 cases and `gillie_groats_milk_branch`. Keep the lesson on exactly two arguments (any values; one or none greets), every NPC line
   speaking as `getIds()[0]`, buttons 1 to 3 only at stage 1 (another button sends nothing and keeps the stage), and
   stages 12, 25, 104 and "I'm fine, thanks." going to 1000.
 - The milking binding opens 3807 through the interpreter with CowMilkingPlugin's arguments; never answer the lesson
@@ -55,6 +55,8 @@ of her own outside the dialogue library, so all 470 failures fail calls of the d
 ## Not covered
 
 The milk branch is not in the JVM corpus: the kit has no open-with-args action yet (`openId` passes at most the
-NPC), so the lesson (`open` with two arguments, stages 100 to 104) is checked only by the live `nomilk` scenario. A
-later kit PR adds the action and the lesson's cases. Packet
+NPC), so the lesson (`open` with two arguments, stages 100 to 104) is checked by a native test,
+`suite::content_dialogues::gillie_groats_milk_branch` (over the same recording host, offline and in CI: each step's
+expression, interface, lines and stage, the close, and two arguments of any value against one, none or three), plus
+the live `nomilk` scenario. A later kit PR adds the action and the lesson's JVM cases. Packet
 bytes, real interfaces or definitions (the corpus); Work-for; live, the "Who are you?" branch.
