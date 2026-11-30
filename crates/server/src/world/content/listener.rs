@@ -72,14 +72,14 @@ pub fn no_overrides<H: ListenerHost>(_: &mut H) -> d::Result<()> {
 }
 
 /// The node a handler receives (`node: Node`), by kind.
-pub enum Node<H: ListenerHost + ?Sized> {
+pub enum Node<H: ListenerHost> {
     Npc(H::Npc),
     Scenery(H::Scenery),
     Item(H::Item),
     Player(NodeHandle),
 }
 
-impl<H: ListenerHost + ?Sized> Clone for Node<H> {
+impl<H: ListenerHost> Clone for Node<H> {
     fn clone(&self) -> Self {
         match self {
             Self::Npc(n) => Self::Npc(n.clone()),
@@ -90,7 +90,7 @@ impl<H: ListenerHost + ?Sized> Clone for Node<H> {
     }
 }
 
-impl<H: ListenerHost + ?Sized> Node<H> {
+impl<H: ListenerHost> Node<H> {
     /// `node.asNpc()`: a ClassCastException for another kind.
     pub fn as_npc(&self) -> d::Result<&H::Npc> {
         match self {
@@ -158,7 +158,7 @@ impl<F> Handler<F> {
 /// One registration, as the class makes it: the member of
 /// InteractionListeners its `InteractionListener` call reaches, with the
 /// arguments as given (the registry lowercases the options itself).
-pub enum Registration<H: ListenerHost + ?Sized> {
+pub enum Registration<H: ListenerHost> {
     /// `on(id, type, *options)`: `add(id, type, options, handler)`.
     Add {
         id: i32,
