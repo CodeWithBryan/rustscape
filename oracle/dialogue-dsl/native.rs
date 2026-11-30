@@ -558,6 +558,12 @@ impl Model {
             None => &self.items[r],
         }
     }
+    /// How many NPCs the case has (its `npcs` and those built since):
+    /// Harness.java's `npcs.size()`, for the content kit's `openArgs`.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn npc_count(&self) -> usize {
+        self.npcs.len()
+    }
     /// A content constant item (the content kit's `constant_item`): not
     /// listed and not recorded, as the kit's Item stand-in treats an Item a
     /// class initialiser builds.

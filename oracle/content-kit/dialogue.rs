@@ -93,16 +93,24 @@ fn open_args(model: &mut Model, a: &J) -> Result<J> {
 }
 
 /// One `openArgs` argument: a JSON boolean, integer, string or null as
-/// itself, `{"npc": i}` the case's NPC i, `{"item": [id, amount]}` a new
-/// Item (recorded "newItem"), passed as
-/// `rs09_server::world::content::java_plugin::item_value`.
+/// itself, `{"npc": i}` the case's NPC i (out of range: Index, as
+/// `npcs.get` throws before the open), `{"item": [id, amount]}` a new Item
+/// (recorded "newItem"), passed as
+/// `rs09_server::world::content::java_plugin::item_value`. The generator
+/// refuses a fraction, so a corpus never holds one.
 fn open_arg(model: &mut Model, v: &J) -> Result<Arg<Model>> {
     Ok(match v {
         J::Null => Arg::Null,
         J::Bool(b) => Arg::Bool(*b),
-        J::Number(n) => Arg::Int(n.as_i64().unwrap() as i32),
+        J::Number(n) => Arg::Int(n.as_i64().expect("openArgs: integers only") as i32),
         J::String(s) => Arg::Text(s.encode_utf16().collect()),
-        J::Object(o) if o.contains_key("npc") => Arg::Npc(o["npc"].as_u64().unwrap() as usize),
+        J::Object(o) if o.contains_key("npc") => {
+            let index = o["npc"].as_i64().expect("openArgs: an integer npc index");
+            if index < 0 || index as usize >= model.npc_count() {
+                return Err(rs09_server::world::dialogue::Error::Index);
+            }
+            Arg::Npc(index as usize)
+        }
         J::Object(o) if o.contains_key("item") => {
             let (id, amount) = (
                 o["item"][0].as_i64().unwrap(),

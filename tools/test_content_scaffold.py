@@ -32,7 +32,7 @@ def ported_sources():
         text = generator.read_text(encoding='utf-8')
         if 'content-kit/dialogue.py' in text:
             found = re.search(r'(?s)^SOURCES = \[(.*?)\]', text, re.M)
-            out[generator.parent.name] = re.findall(r"'([^']+)'", found.group(1))
+            out[generator.parent.name] = re.findall(r"'([^']+)'", re.sub(r'#[^\n]*', '', found.group(1)))
     return out
 
 
@@ -83,14 +83,27 @@ class Classes(unittest.TestCase):
                 self.assertTrue(all(s.classes(read(relative)) for relative in sources), sources)
                 self.assertTrue(any(superclass in dialogue for _, superclass in found), found)
 
-    def test_every_pinned_content_source_reads_or_names_the_line(self):
-        # No silent guess anywhere in the pinned content tree: each file reads, or names the line it cannot read.
+    def test_every_pinned_content_source_reads_but_one(self):
+        # The pinned content tree: every file reads except the one whose header nests parentheses deeper than the
+        # pattern reads (a function-typed constructor parameter), which stops the scaffold at its line.
+        refused, count = {}, 0
         for path in sorted((s.SERVER / 'content').rglob('*')):
             if path.suffix in ('.kt', '.java'):
+                count += 1
                 try:
                     s.classes(path.read_text(encoding='utf-8', errors='replace'))
                 except SystemExit as e:
-                    self.assertIn('cannot read the class declaration at line', str(e))
+                    refused[path.relative_to(s.SERVER).as_posix()] = str(e).split(':')[0]
+        self.assertEqual(count, 2766)
+        self.assertEqual(refused, {'content/global/skill/skillcapeperks/SkillcapePerks.kt': 'cannot read the class declaration at line 29'})
+
+    def test_headers_it_cannot_read_fail_loudly(self):
+        for header in ['class A<T : Comparable<T>> : B()', 'class A(x: Int = f(g(1))) : B()', 'class A(f: ((Int) -> Unit)? = null) {}']:
+            with self.subTest(header), self.assertRaises(SystemExit):
+                s.classes(header)
+        # A header that ends at its line is a class without a superclass, not an unread one.
+        self.assertEqual(s.classes('data class Pit(val a: Int)\nval x = 1\n'), [('Pit', None)])
+        self.assertEqual(s.classes('class A(val a: Int)\n    : B()\n'), [('A', 'B')])
 
 
 class OutsideCalls(unittest.TestCase):

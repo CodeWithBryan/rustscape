@@ -11,12 +11,12 @@ DSLs the dialogue-dsl oracle already compiles unchanged over recording stand-ins
 - harness actions spliced into the dialogue-dsl Oracle.act (`ops/<op>.java`, one file per action): `register`
   (ClassScanner's DIALOGUE branch: the no-argument constructor, then init()), `openId` (DialogueInterpreter.open(id,
   npc), the call NPCTalkListener makes), `openArgs` (DialogueInterpreter.open(id, args...)), `registerOption` and
-  `option`; and helpers added to the Oracle class (`helpers/<name>.java`, one static method each) that the stand-ins
-  and actions call.
+  `option`; and helpers added to the Oracle class (`helpers/<name>.java`) that the stand-ins and actions call.
 
 A port's provenance hashes only the kit files its corpus depends on (`used_kit`): the actions its cases call, the
 stand-ins its JVM run loaded (plus, conservatively, those whose compile-time constants or inline functions a loaded
-class may have copied), the original text inserted into those, and the helpers they reach. A change to any other kit
+class may have copied), the original text inserted into those, and every helper (the Oracle class is loaded in every
+run). A change to any other kit
 file cannot change the corpus, so it leaves the port's provenance alone; a change that makes the port load or call
 something new changes the recomputed provenance, which --check refuses.
 
@@ -64,12 +64,23 @@ def rel(path):
 
 ORIGINAL_MARKER = re.compile(r'/\* ORIGINAL_(METHOD|LINE) (\S+) :: (.+?) \*/')
 PACKAGE = re.compile(r'^package\s+([\w.]+)\s*;?\s*$', re.M)
-# Members another class may copy at compile time: a Java constant (a static final primitive or String, or an interface
-# field) is inlined by javac into the classes that name its class; a Kotlin const val or inline fun is copied by kotlinc
-# into its callers, which need not name the file.
-JAVA_CONSTANT = re.compile(r'\b(?:static\s+final|final\s+static)\s+(?:int|long|short|byte|char|boolean|float|double|String|java\.lang\.String)\b|\binterface\b')
-KOTLIN_COPIED = re.compile(r'\bconst\s+val\b|\binline\s+fun\b')
-HELPER_FIELD_INIT = re.compile(r'^\s*(?:public\s+|private\s+)?static\s+(?!final\b)[\w.<>\[\], ]+\s\w+\s*=', re.M)
+# Members another class may copy at compile time. javac inlines a Java constant (a static final primitive or String
+# field, in any modifier order, or any interface field) into the classes that name its class; kotlinc copies a const
+# val and anything inline (inline fun, inline operator/infix fun, inline properties, inline classes) into callers
+# that need not name the file.
+JAVA_FIELD = re.compile(r'((?:\b(?:public|protected|private|static|final|transient|volatile)\s+)+)'
+                        r'(?:int|long|short|byte|char|boolean|float|double|String|java\.lang\.String)\s+\w+')
+KOTLIN_COPIED = re.compile(r'\bconst\b|\binline\b')
+
+
+def java_constants(text):
+    """Whether a Java stand-in declares something javac may inline into another class."""
+    return bool(re.search(r'\binterface\b', text)) or any(
+        {'static', 'final'} <= set(m.group(1).split()) for m in JAVA_FIELD.finditer(text))
+
+
+def copied_at_compile_time(name, text):
+    return KOTLIN_COPIED.search(text) is not None if name.endswith('.kt') else java_constants(text)
 
 
 class Kit:
@@ -88,11 +99,26 @@ class Kit:
         # Stems (paths without the extension) a port's own file replaces: the bundles and kit stand-ins of those paths
         # are not compiled.
         self.replaced = {name.rsplit('.', 1)[0] for name in self.overlay} | {name.rsplit('.', 1)[0] for name in unchanged}
-        self.ops = self.snippets('ops', lambda stem: re.compile(r'(?m)^\s*case"' + stem + r'":'))
-        self.helpers = self.snippets('helpers', lambda stem: re.compile(r'\bstatic\s+[\w.<>\[\], ]+\s' + stem + r'\s*\('))
-        for name, text in self.helpers.items():
-            if HELPER_FIELD_INIT.search(text):
-                raise RuntimeError(f'helpers/{name}.java initialises a static field: the Oracle class would run it in every port; set it in a method')
+        self.ops = {}
+        for path in sorted((KIT / 'ops').glob('*.java')):
+            text, digest = quiet(path)
+            label = f'case"{path.stem}":'
+            body = text.strip()
+            # One action per file, a block body: spliced as `case"op":if(true){...}throw ...;`, so an action that
+            # completes normally fails instead of falling through into the next file's action (which this port's
+            # provenance need not list).
+            if not body.startswith(label) or len(re.findall(r'\bcase\s*"', text)) != 1 or re.search(r'\bdefault\s*:', text) \
+                    or not body[len(label):].lstrip().startswith('{') or not body.endswith('}'):
+                raise RuntimeError(f'ops/{path.name} must be the one action `{label}{{...}}` (no other case label, no default)')
+            self.files[rel(path)] = digest
+            self.ops[path.stem] = (f'   {label}if(true){body[len(label):].strip()}'
+                                   f'throw new AssertionError("kit action {path.stem} completed without returning");\n')
+        # Helpers are members of the Oracle class every port loads: all of them are in every port's provenance.
+        self.helpers = {}
+        for path in sorted((KIT / 'helpers').glob('*.java')):
+            text, digest = quiet(path)
+            self.files[rel(path)] = digest
+            self.helpers[path.stem] = text
 
     def read_stand_ins(self, folder):
         texts, deps = {}, {}
@@ -112,16 +138,6 @@ class Kit:
     def compiled_stand_ins(self):
         """The kit stand-ins this port compiles: those no file of the port's own replaces."""
         return {name: text for name, text in self.stand_ins.items() if name.rsplit('.', 1)[0] not in self.replaced}
-
-    def snippets(self, folder, declares):
-        out = {}
-        for path in sorted((KIT / folder).glob('*.java')):
-            text, digest = quiet(path)
-            if len(declares(path.stem).findall(text)) != 1:
-                raise RuntimeError(f'{folder}/{path.name} must declare `{path.stem}` once (the file is named after what it declares)')
-            self.files[rel(path)] = digest
-            out[path.stem] = text
-        return out
 
     def insert_original(self, text, deps):
         """Replace each `/* ORIGINAL_METHOD <path> :: <signature> */` with that member of the pinned source (from the
@@ -150,7 +166,13 @@ class Kit:
 
         def bundles(inserted):
             out = []
-            for name, text in original_bundles(inserted):
+            originals = list(original_bundles(inserted))
+            # An overlay file replaces a stand-in; one that replaces nothing is a misplaced path, not a new class.
+            known = {name.rsplit('.', 1)[0] for name, _ in originals} | {name.rsplit('.', 1)[0] for name in self.stand_ins}
+            for name in self.overlay:
+                if name.rsplit('.', 1)[0] not in known:
+                    raise RuntimeError(f'overlay {name} replaces no kit or dialogue-dsl stand-in (a new stand-in belongs in the kit)')
+            for name, text in originals:
                 if name.rsplit('.', 1)[0] in stems:
                     continue
                 if name == 'oracle/Oracle.java':
@@ -197,9 +219,10 @@ def execute(classpath, cases, log):
     """dsl.execute, with the JVM logging every class it loads to `log` (JAVA_TOOL_OPTIONS reaches the java dsl.execute
     starts, and only it; the log adds nothing to the corpus)."""
     log.unlink(missing_ok=True)
-    flag = f'-Xlog:class+load=info:file={rel(log)}:none:filecount=0'
+    # Only this flag: an inherited JAVA_TOOL_OPTIONS could change the run. The log goes to its file, never stdout, so
+    # it cannot mix with the rows.
     before = os.environ.get('JAVA_TOOL_OPTIONS')
-    os.environ['JAVA_TOOL_OPTIONS'] = f'{before} {flag}' if before else flag
+    os.environ['JAVA_TOOL_OPTIONS'] = f'-Xlog:class+load=info:file={rel(log)}:none:filecount=0'
     try:
         return dsl.execute(classpath, cases)
     finally:
@@ -236,31 +259,26 @@ def loaded_sources(logs):
 
 def used_kit(kit, rows, loaded):
     """Record the kit files the corpus depends on in the provenance (docs/content-porting.md, "Per-port provenance"):
-    the actions its cases call; the stand-ins the JVM loaded, a Java stand-in with compile-time constants whose class
-    a loaded source names, and every Kotlin stand-in with a const val or inline fun (the classes that copy those need
-    not load the stand-in); the pinned files inserted into those stand-ins; and the helpers they reach by name."""
+    the actions its cases call; the stand-ins the JVM loaded; the stand-ins a compiler may have copied from without
+    loading them (a Java stand-in with compile-time constants whose class name appears in a loaded source or in another
+    stand-in so included, followed to a fixed point, and every Kotlin stand-in with a const or anything inline); the
+    pinned files inserted into those stand-ins; and every helper (members of the Oracle class, which every run loads)."""
     ops = sorted({action['op'] for row in rows for action in row['actions']} & set(kit.ops))
-    loaded_text = '\n'.join(loaded.values())
-    stand_ins = []
-    for name, text in kit.compiled_stand_ins().items():
-        stem = name.rsplit('/', 1)[-1].rsplit('.', 1)[0]
-        if name in loaded:
-            stand_ins.append(name)
-        elif name.endswith('.kt') and KOTLIN_COPIED.search(text):
-            stand_ins.append(name)
-        elif name.endswith('.java') and JAVA_CONSTANT.search(text) and re.search(r'\b' + re.escape(stem) + r'\b', loaded_text):
-            stand_ins.append(name)
-    reached = [kit.ops[op] for op in ops] + [kit.stand_ins[name] for name in stand_ins]
-    helpers, grew = set(), True
+    compiled = kit.compiled_stand_ins()
+    stand_ins = {name for name in compiled if name in loaded}
+    stand_ins |= {name for name, text in compiled.items() if name.endswith('.kt') and copied_at_compile_time(name, text)}
+    named = '\n'.join(loaded.values())
+    grew = True
     while grew:
         grew = False
-        for name, text in kit.helpers.items():
-            if name not in helpers and any(re.search(r'\b' + name + r'\s*\(', t) for t in reached):
-                helpers.add(name)
-                reached.append(text)
+        for name, text in compiled.items():
+            stem = name.rsplit('/', 1)[-1].rsplit('.', 1)[0]
+            if name not in stand_ins and copied_at_compile_time(name, text) and re.search(r'\b' + re.escape(stem) + r'\b', named):
+                stand_ins.add(name)
+                named += '\n' + text
                 grew = True
-    paths = [f'oracle/content-kit/ops/{op}.java' for op in ops] + [f'oracle/content-kit/stand-ins/{n}' for n in stand_ins]
-    paths += [f'oracle/content-kit/helpers/{h}.java' for h in sorted(helpers)]
+    paths = [f'oracle/content-kit/ops/{op}.java' for op in ops] + [f'oracle/content-kit/stand-ins/{n}' for n in sorted(stand_ins)]
+    paths += [f'oracle/content-kit/helpers/{h}.java' for h in kit.helpers]
     for path in paths:
         c.SOURCES[path] = kit.files[path]
     for name in stand_ins:

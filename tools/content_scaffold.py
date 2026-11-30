@@ -126,7 +126,13 @@ def classes(text):
         start = code.rfind('\n', 0, m.start()) + 1
         line = code[start:]
         found = CLASS.match(code, start + len(line) - len(line.lstrip(' \t')))
-        if not found or found.start(1) < m.start():
+        # Without a superclass read, the header must end there (its body, the line's end, or the interfaces a Java
+        # class implements): anything else (`<T : Comparable<T>>`, constructor parentheses nested deeper than the
+        # pattern reads) is a header this did not read, not a class without a superclass.
+        rest = code[found.end():].lstrip(' \t') if found else ''
+        ended = found and re.search(r'\n[ \t]*$', found.group(0))  # the pattern's whitespace ran past the line's end
+        unread = found and not found.group(3) and not ended and not re.match(r'(?:\{|\n|;|$|implements\b|where\b)', rest)
+        if not found or found.start(1) < m.start() or unread:
             end = code.find('\n', m.start())
             raise SystemExit(f'cannot read the class declaration at line {code.count(chr(10), 0, m.start()) + 1}: '
                              f'{text[start:end if end >= 0 else len(text)].strip()!r}')
