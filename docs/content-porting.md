@@ -22,7 +22,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   shared services, world/content/everyday.rs or live/ported/everyday.rs, also
   runs `suite::content_services::` and live_world's `everyday` scenario); a kit or stand-in
   change also reruns every content oracle (rows byte-identical, provenance
-  regenerated) and dialogue-dsl-oracle (its 3,600 cases byte-identical).
+  regenerated where it lists a changed kit file: "Per-port provenance"
+  below) and dialogue-dsl-oracle (its 3,600 cases byte-identical).
   --check and the replay refuse a corpus with no designed cases or a TODO
   scope. A class enters the live world only when its `PORT` says `live: true`
   (content_registry fails while its module keeps a "not ported yet" stub);
@@ -148,11 +149,16 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
 
 ### Files every port edits
 
-One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. Two ports collide
+One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. The area is the
+source's place (the scaffold's `area_of`): `content/region/<kingdom>/<place>/...` is the place (lumbridge), a
+kingdom's own `dialogue`/`quest`/`handlers`/`diary` folder is the kingdom (asgarnia), and outside `region` it is the
+folder under `content/` (global); a path that fits none stops the scaffold until `--area` names one. So ports of
+different places never share a `mod.rs`. Two ports collide
 there only when their lines land next to each other; take both sides. A port with its own `Host` also edits
 `oracle/content-kit/hosts.rs` (its block, at the marker) and `world/live/ported/mod.rs` (`mod <module>;`). A port
-that has to change a stand-in or a shared host changes every port's provenance (below): that belongs in its own PR,
-not in a wave of parallel ports.
+that has to change a stand-in, an action, a helper or a shared host changes the provenance of every port that uses
+it ("Per-port provenance" below): that belongs in its own PR, not in a wave of parallel ports. A new stand-in, action
+or helper file that no other port uses changes no other port's provenance.
 
 ## Shared services (what a port gets for free)
 
@@ -250,11 +256,21 @@ teleport, `ModeratorZone.teleport`; any quest read through the dialogue host). T
 `oracle/content-kit/dialogue.py` builds a dialogue port's oracle on top of the dialogue-dsl oracle instead of
 repeating it: the dialogue core and DSLs compiled unchanged, the original text the dialogue-dsl generator inserts, and
 its recording stand-ins (Player, NPC, PacketDispatch, InterfaceManager, ...). It adds the topic's sources, its own
-stand-ins (`oracle/content-kit/stand-ins/`, which replace a dialogue-dsl stand-in of the same path) and two harness
-actions (`DialogueOps.java`):
+stand-ins (`oracle/content-kit/stand-ins/`, which replace a dialogue-dsl stand-in of the same path), harness actions
+spliced into the dialogue-dsl `Oracle.act` (`oracle/content-kit/ops/<op>.java`: exactly one `case"<op>":{...}` per
+file, no other label and no `default`; spliced as `case"<op>":if(true){...}throw ...;`, so an action that completes
+without returning fails rather than falling through into the next) and helpers added to the Oracle class
+(`oracle/content-kit/helpers/<name>.java`, named after the method it declares):
 
 - `register` (`class`): ClassScanner's DIALOGUE branch, the no-argument constructor then `init()`;
-- `openId` (`key`, `npc`): `DialogueInterpreter.open(id, npc)`, what NPCTalkListener does on Talk-to.
+- `openId` (`key`, `npc`): `DialogueInterpreter.open(id, npc)`, what NPCTalkListener does on Talk-to;
+- `openArgs` (`key`, `args`): `DialogueInterpreter.open(id, args...)`, what other content does (CowMilkingPlugin's
+  `open(3807, true, true)`). Each argument is a JSON `true`/`false`, integer, string or `null` as itself,
+  `{"npc": i}` the case's NPC i, or `{"item": [id, amount]}` a new Item (recorded `newItem`). Natively the booleans,
+  ints, strings and NPCs are the dialogue library's `Arg`s; an Item is `content::java_plugin::item_value(item)` (an
+  `Arg::Object` named "Item"), which a port casts back with `item_arg`; `bool_arg` and `int_arg` unbox the others
+  as Java's casts do (out of range: Index, null: Null, another type: Cast). An NPC index out of range fails (Index)
+  while the arguments are built, before the open, after any Item before it; the generator refuses a fraction.
 
 Every dialogue-dsl action stays available (`handle` is the Continue packet: `c` the interface, `b` the button;
 options are buttons 2 and up; `close`, `input`, `closeEvent`, ...). The world is dialogue-dsl's (`npcs`, `attrs`,
@@ -278,8 +294,63 @@ touched: the kit builds in `runs/<topic>-oracle`.
 Adding to the kit: a stand-in a content source needs goes in `oracle/content-kit/stand-ins/<path>` (a Kotlin object
 for a Kotlin `object` such as GameWorld, so `GameWorld.settings` compiles as against the original); a recorded call
 it makes must be answered identically by the native recording host (a shared service: `oracle/content-kit/dialogue.rs`;
-a port's own: its block in `oracle/content-kit/hosts.rs`). A changed stand-in changes every dialogue port's provenance: regenerate each and check
+a port's own: its block in `oracle/content-kit/hosts.rs`). A new action is `ops/<op>.java` plus its arm in
+`dialogue.rs`; a new helper is `helpers/<name>.java`. A changed kit file changes the provenance of the ports that use
+it (below): rerun every content oracle, regenerate those whose `--check` reports a provenance difference, and check
 their corpora are byte-identical, or explain why not.
+
+### A port's own stand-ins (overlay)
+
+A port (or a family of ports, such as quests) that needs a stand-in no other port should see passes
+`overlay=<folder>` to `kit.main`: a folder laid out as `oracle/content-kit/stand-ins/<path>` whose files replace the
+kit or dialogue-dsl stand-in of the same path (`ORIGINAL_*` markers work there too); an overlay file that replaces no
+stand-in is refused (a new stand-in belongs in the kit, where it costs no port that does not load it). Every overlay
+file, and the pinned files inserted into them, is hashed into that port's provenance only. A path names one class,
+so there is no choice to make between layers: the kit stand-in of a path already replaces the dialogue-dsl one, and a
+port's file replaces whichever is there. Likewise a pinned source the port lists
+in its `SOURCES` replaces the stand-in of its path: compiling the original `QuestRepository.java` in place of the
+dialogue-dsl stub is listing it. Prefer the shared kit when other content will need the same member.
+
+### The kit's self-test
+
+`oracle/content-kit-selftest` is the kit's own corpus, not a port: the ported magic tutor run through `openArgs`
+with every argument kind (with failure sweeps), an overlay replacing the kit's `System` stand-in and the pinned
+`content/data/Quests.kt` replacing the kit's Quests stand-in. `suite::content_dialogues::kit_selftest` replays it
+natively and checks its provenance lists the replacements, not the kit files they replace;
+`suite::content_dialogues::java_plugin_argument_casts` checks `item_arg`, `bool_arg` and `int_arg`. Its CI entry is
+`oracle/ci.d/content-kit-selftest.toml`; content_registry accepts it without a `PORT`.
+
+### Per-port provenance
+
+A port's `fixtures/<topic>/provenance.json` hashes the kit files its corpus depends on, not the whole kit, so a kit
+change rewrites only the provenance of the ports it can affect and does not collide with ports in flight.
+`oracle/content-kit/dialogue.py` (`used_kit`) records, besides the generator, the dialogue-dsl build and the
+topic's sources:
+
+- the actions its cases call (`ops/<op>.java`);
+- the stand-ins its oracle's JVM initialised: the generator runs the cases with `-Xlog:class+init` and maps each
+  initialised class of the build to its source file by package and `SourceFile` attribute, in exact case (a
+  stand-in's `package` must match its folder, which the generator checks). Initialised, not loaded: the JVM
+  initialises a class exactly when the program first uses it (an instance, a static member, a subclass), so the set
+  follows the corpus on every platform and JDK; the verifier and the compilers load classes they never run, and
+  differently from machine to machine (GroundItem was loaded on Windows and not on Linux for the same corpus);
+- conservatively, the stand-ins another class may have copied at compile time without initialising them: a Java
+  stand-in with a compile-time constant (a `static` and `final` primitive or String field in any modifier order, or an
+  interface) whose class name appears in an initialised class's source or in another stand-in so included (followed
+  to a fixed point), and every Kotlin stand-in with `const` or `inline` anywhere;
+- the pinned files whose text is inserted into those stand-ins (`ORIGINAL_METHOD`/`ORIGINAL_LINE`);
+- every helper: they are members of the Oracle class, which every run loads, so a helper change (an overload, a
+  static initialiser, a shared field) is a change for every port. Helpers are small and change rarely.
+
+Why this keeps the guarantee: the oracle is deterministic, and code that is never run cannot change its output. A
+class the JVM did not initialise ran no code; an action no case calls is a `case` never taken (and cannot be fallen
+into). What compile time copies out of an uninitialised class is covered by the conservative rule. A kit change that
+makes a port use,
+call or copy something new changes that port's recomputed provenance, which `--check` refuses until it is
+regenerated; a change to a file a port's provenance lists does the same. `dialogue.py` itself, the dialogue-dsl
+build and `oracle/login/generate.py` stay in every port's provenance: a change there is a change of the build.
+Every content port's CI entry declares `always`, so each runs on every pull request and no input-based skip can
+hide a newly used file.
 
 ## Two conventions in the tree
 

@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original content kit self-test (content-kit-selftest)"
+xtask = ["content-kit-selftest-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
