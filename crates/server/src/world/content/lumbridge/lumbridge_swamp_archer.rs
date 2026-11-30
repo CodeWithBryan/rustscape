@@ -1,33 +1,25 @@
 //! `LumbridgeSwampArcher` (content/region/misthalin/lumbridge/dialogue/LumbridgeSwampArcher.java).
-//! TODO: one sentence on what the content does.
+//! The archer of the swamp group by the Lost City entrance: the player asks
+//! why they are standing there, the archer objects to "guys", the player
+//! apologises and asks again, and the archer says it is none of their
+//! business. It gives nothing.
 //!
-//! Checked against fixtures/lumbridge-swamp-archer (oracle/lumbridge-swamp-archer); docs/lumbridge-swamp-archer.md has
-//! the scope and the services. Every call outside the dialogue library is
-//! a required [`Host`] or [`content::Services`] service with no default.
-//!
-//! Scaffold output: the bodies are stubs ("not ported yet") and the `Host`
-//! list is a text heuristic (it misses calls through locals, `it`, extension
-//! receivers and call results). The class enters the live world only
-//! through its `PORT` (`live: true`), set by hand once it is ported.
-#![allow(unused_imports)] // the scaffold imports what a port usually needs: trim it
+//! Checked against fixtures/lumbridge-swamp-archer (oracle/lumbridge-swamp-archer);
+//! docs/lumbridge-swamp-archer.md has the scope. The class calls nothing outside the
+//! dialogue library.
 use crate::world::{
-    content,
-    dialogue::{self as d, Arg, NodeHandle, Plugin, PluginBody, Result, Text},
-    dialogue_dsl::{
-        ChatAnim, Dialogue, api,
-        labeller::{self, Conversation, DialogueOption, Dsl},
-        texts,
-    },
+    content::{self, java_plugin as j},
+    dialogue::{Arg, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},
 };
 
-/// An NPC id of getIds.
-pub const NPC_649: i32 = 649;
+/// The one id of getIds.
+pub const ARCHER: i32 = 649;
 
 /// This module's entry in the content registry (crates/server/build.rs).
 pub const PORT: content::Port = content::Port {
     class: "content.region.misthalin.lumbridge.dialogue.LumbridgeSwampArcher",
     topic: "lumbridge-swamp-archer",
-    live: false,
+    live: true,
 };
 
 /// `LumbridgeSwampArcher`, the registered prototype (ClassScanner: `LumbridgeSwampArcher()`, then `init()`).
@@ -42,7 +34,8 @@ impl<H: content::Host> PluginBody<H> for LumbridgeSwampArcher {
         "LumbridgeSwampArcher"
     }
     fn ids(&self, _: &mut H, _: &Plugin<H>) -> Result<Vec<i32>> {
-        Ok(vec![NPC_649])
+        // `new int[] { 649 }`.
+        Ok(vec![ARCHER])
     }
     fn new_instance(
         &self,
@@ -52,17 +45,39 @@ impl<H: content::Host> PluginBody<H> for LumbridgeSwampArcher {
     ) -> Result<Option<Plugin<H>>> {
         Plugin::new(host, player, LumbridgeSwampArcher).map(Some)
     }
-    fn handle(
-        &self,
-        _host: &mut H,
-        _this: &Plugin<H>,
-        _interface_id: i32,
-        _button_id: i32,
-    ) -> Result<bool> {
-        // TODO: LumbridgeSwampArcher.handle.
-        Err(d::Error::Binding(
-            "LumbridgeSwampArcher.handle is not ported yet".into(),
-        ))
+    fn open(&self, host: &mut H, this: &Plugin<H>, args: &[Arg<H>]) -> Result<bool> {
+        j::npc_arg(this, args)?;
+        let l = j::lines(&["Why are you guys hanging around here?"]);
+        j::player(host, this, Some(F::HalfGuilty), &l)?;
+        this.set_stage(0);
+        Ok(true)
+    }
+    fn handle(&self, host: &mut H, this: &Plugin<H>, _: i32, _: i32) -> Result<bool> {
+        // The button is never read.
+        match this.stage() {
+            0 => {
+                let l = j::lines(&["(ahem)...'Guys'?"]);
+                j::npc(host, this, Some(F::HalfGuilty), &l)?;
+                this.set_stage(1);
+            }
+            1 => {
+                let l = j::lines(&[
+                    "Uh... yeah, sorry about that. Why are you all standing",
+                    "around out here?",
+                ]);
+                j::player(host, this, Some(F::HalfGuilty), &l)?;
+                this.set_stage(2);
+            }
+            2 => {
+                let l = j::lines(&["Well, that's really none of your business."]);
+                j::npc(host, this, Some(F::HalfGuilty), &l)?;
+                this.set_stage(3);
+            }
+            // `end(); break;`: the stage stays 3.
+            3 => this.end(host)?,
+            _ => {}
+        }
+        Ok(true)
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self
