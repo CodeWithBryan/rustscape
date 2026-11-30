@@ -509,7 +509,13 @@ pub const ORIGINAL: [Original; 66] = [
         button: 71,
         points: 1,
         configs: &[0, 1527, 0, 1, 160],
-        overrides: &["drawJournal", "finish", "reset", "updateVarps", "hasRequirements"],
+        overrides: &[
+            "drawJournal",
+            "finish",
+            "reset",
+            "updateVarps",
+            "hasRequirements",
+        ],
     },
     Original {
         class: "content.region.karamja.quest.junglepotion.JunglePotion",
@@ -707,7 +713,13 @@ pub const ORIGINAL: [Original; 66] = [
         button: 135,
         points: 1,
         configs: &[],
-        overrides: &["start", "drawJournal", "finish", "getConfig", "hasRequirements"],
+        overrides: &[
+            "start",
+            "drawJournal",
+            "finish",
+            "getConfig",
+            "hasRequirements",
+        ],
     },
     Original {
         class: "content.region.misthalin.wiztower.quest.ImpCatcher",
@@ -725,7 +737,14 @@ pub const ORIGINAL: [Original; 66] = [
         button: 40,
         points: 2,
         configs: &[399, 0, 1, 9],
-        overrides: &["drawJournal", "finish", "reset", "updateVarps", "hasRequirements", "setStage"],
+        overrides: &[
+            "drawJournal",
+            "finish",
+            "reset",
+            "updateVarps",
+            "hasRequirements",
+            "setStage",
+        ],
     },
     Original {
         class: "content.region.morytania.quest.hauntedmine.HauntedMine",
@@ -762,22 +781,18 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
     ("COOK_ASSIST", "COOKS_ASSISTANT", &[]),
     ("DEMON_SLAYER", "DEMON_SLAYER", &[]),
     ("DORIC_QUEST", "DORICS_QUEST", &[]),
-    (
-        "DRAGON_SLAYER",
-        "DRAGON_SLAYER",
-        &[
-            Req::Qp(32),
-        ],
-    ),
+    ("DRAGON_SLAYER", "DRAGON_SLAYER", &[Req::Qp(32)]),
     ("ERNEST", "ERNEST_THE_CHICKEN", &[]),
     ("GOBLIN_DIP", "GOBLIN_DIPLOMACY", &[]),
     ("IMP_CATCHER", "IMP_CATCHER", &[]),
     (
         "KNIGHT_SWORD",
         "THE_KNIGHTS_SWORD",
-        &[
-            Req::Skill { skill: 14, level: 10, soft: true },
-        ],
+        &[Req::Skill {
+            skill: 14,
+            level: 10,
+            soft: true,
+        }],
     ),
     ("PIRATE_T", "PIRATES_TREASURE", &[]),
     ("ALI_RESCUE", "PRINCE_ALI_RESCUE", &[]),
@@ -789,21 +804,23 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
     ("VAMPIRE", "VAMPIRE_SLAYER", &[]),
     ("DORIC", "DORICS_QUEST", &[]),
     ("RUNE_MYSTERIES", "RUNE_MYSTERIES", &[]),
-    (
-        "BLACK_KNIGHT",
-        "BLACK_KNIGHTS_FORTRESS",
-        &[
-            Req::Qp(12),
-        ],
-    ),
+    ("BLACK_KNIGHT", "BLACK_KNIGHTS_FORTRESS", &[Req::Qp(12)]),
     ("WITCH_POTION", "WITCHS_POTION", &[]),
     ("DRUIDIC_RITUAL", "DRUIDIC_RITUAL", &[]),
     (
         "LOST_CITY",
         "LOST_CITY",
         &[
-            Req::Skill { skill: 12, level: 31, soft: true },
-            Req::Skill { skill: 8, level: 36, soft: true },
+            Req::Skill {
+                skill: 12,
+                level: 31,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 36,
+                soft: true,
+            },
         ],
     ),
     ("WITCH_HOUSE", "WITCHS_HOUSE", &[]),
@@ -813,54 +830,112 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "HEROES_QUEST",
         &[
             Req::Qp(55),
-            Req::Skill { skill: 7, level: 53, soft: true },
-            Req::Skill { skill: 10, level: 53, soft: true },
-            Req::Skill { skill: 15, level: 25, soft: true },
-            Req::Skill { skill: 14, level: 50, soft: true },
-            Req::Quest { requirement: "ARRAV", stage: 100 },
-            Req::Quest { requirement: "LOST_CITY", stage: 100 },
-            Req::Quest { requirement: "MERLIN", stage: 100 },
-            Req::Quest { requirement: "DRAGON_SLAYER", stage: 100 },
+            Req::Skill {
+                skill: 7,
+                level: 53,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 10,
+                level: 53,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 25,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 50,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "ARRAV",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "LOST_CITY",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "MERLIN",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "DRAGON_SLAYER",
+                stage: 100,
+            },
         ],
     ),
     (
         "SCORP_CATCHER",
         "SCORPION_CATCHER",
-        &[
-            Req::Skill { skill: 5, level: 31, soft: false },
-        ],
+        &[Req::Skill {
+            skill: 5,
+            level: 31,
+            soft: false,
+        }],
     ),
     (
         "FAMILY_CREST",
         "FAMILY_CREST",
         &[
-            Req::Skill { skill: 14, level: 40, soft: true },
-            Req::Skill { skill: 13, level: 40, soft: true },
-            Req::Skill { skill: 6, level: 59, soft: true },
-            Req::Skill { skill: 12, level: 40, soft: true },
+            Req::Skill {
+                skill: 14,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 59,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 40,
+                soft: true,
+            },
         ],
     ),
     (
         "FISHING_CONTEST",
         "FISHING_CONTEST",
-        &[
-            Req::Skill { skill: 10, level: 10, soft: false },
-        ],
+        &[Req::Skill {
+            skill: 10,
+            level: 10,
+            soft: false,
+        }],
     ),
     (
         "TOTEM",
         "TRIBAL_TOTEM",
-        &[
-            Req::Skill { skill: 17, level: 21, soft: false },
-        ],
+        &[Req::Skill {
+            skill: 17,
+            level: 21,
+            soft: false,
+        }],
     ),
     ("MONK", "MONKS_FRIEND", &[]),
     (
         "IKOV",
         "TEMPLE_OF_IKOV",
         &[
-            Req::Skill { skill: 17, level: 42, soft: true },
-            Req::Skill { skill: 4, level: 40, soft: false },
+            Req::Skill {
+                skill: 17,
+                level: 42,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 4,
+                level: 40,
+                soft: false,
+            },
         ],
     ),
     ("CLOCK_TOWER", "CLOCK_TOWER", &[]),
@@ -868,8 +943,15 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "GRAIL",
         "HOLY_GRAIL",
         &[
-            Req::Quest { requirement: "MERLIN", stage: 100 },
-            Req::Skill { skill: 0, level: 20, soft: false },
+            Req::Quest {
+                requirement: "MERLIN",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 0,
+                level: 20,
+                soft: false,
+            },
         ],
     ),
     ("GNOME_VILLAGE", "TREE_GNOME_VILLAGE", &[]),
@@ -880,40 +962,62 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
     (
         "SEA_SLUG",
         "SEA_SLUG",
-        &[
-            Req::Skill { skill: 11, level: 30, soft: true },
-        ],
+        &[Req::Skill {
+            skill: 11,
+            level: 30,
+            soft: true,
+        }],
     ),
     ("WATERFALL", "WATERFALL_QUEST", &[]),
     (
         "POTION",
         "JUNGLE_POTION",
         &[
-            Req::Skill { skill: 15, level: 3, soft: true },
-            Req::Quest { requirement: "DRUIDIC_RITUAL", stage: 100 },
+            Req::Skill {
+                skill: 15,
+                level: 3,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "DRUIDIC_RITUAL",
+                stage: 100,
+            },
         ],
     ),
     (
         "GRAND_TREE",
         "THE_GRAND_TREE",
-        &[
-            Req::Skill { skill: 16, level: 25, soft: true },
-        ],
+        &[Req::Skill {
+            skill: 16,
+            level: 25,
+            soft: true,
+        }],
     ),
     (
         "BIOHAZARD",
         "BIOHAZARD",
-        &[
-            Req::Quest { requirement: "PLAGUE_CITY", stage: 100 },
-        ],
+        &[Req::Quest {
+            requirement: "PLAGUE_CITY",
+            stage: 100,
+        }],
     ),
     (
         "UNDERGROUND_PASS",
         "UNDERGROUND_PASS",
         &[
-            Req::Skill { skill: 4, level: 25, soft: false },
-            Req::Quest { requirement: "BIOHAZARD", stage: 100 },
-            Req::Quest { requirement: "PLAGUE_CITY", stage: 100 },
+            Req::Skill {
+                skill: 4,
+                level: 25,
+                soft: false,
+            },
+            Req::Quest {
+                requirement: "BIOHAZARD",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "PLAGUE_CITY",
+                stage: 100,
+            },
         ],
     ),
     ("OBSERVATORY", "OBSERVATORY_QUEST", &[]),
@@ -921,19 +1025,47 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "TOURIST",
         "THE_TOURIST_TRAP",
         &[
-            Req::Skill { skill: 9, level: 10, soft: true },
-            Req::Skill { skill: 13, level: 20, soft: true },
+            Req::Skill {
+                skill: 9,
+                level: 10,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 20,
+                soft: true,
+            },
         ],
     ),
     (
         "WATCHTOWER",
         "WATCHTOWER",
         &[
-            Req::Skill { skill: 6, level: 14, soft: true },
-            Req::Skill { skill: 17, level: 15, soft: true },
-            Req::Skill { skill: 16, level: 25, soft: true },
-            Req::Skill { skill: 15, level: 14, soft: true },
-            Req::Skill { skill: 14, level: 40, soft: true },
+            Req::Skill {
+                skill: 6,
+                level: 14,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 15,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 25,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 14,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 40,
+                soft: true,
+            },
         ],
     ),
     ("DWARF_CANNON", "DWARF_CANNON", &[]),
@@ -942,9 +1074,21 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "DIG_SITE",
         "THE_DIG_SITE",
         &[
-            Req::Skill { skill: 16, level: 10, soft: true },
-            Req::Skill { skill: 15, level: 10, soft: true },
-            Req::Skill { skill: 17, level: 25, soft: true },
+            Req::Skill {
+                skill: 16,
+                level: 10,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 10,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 25,
+                soft: true,
+            },
         ],
     ),
     ("GERTRUDE", "GERTRUDES_CAT", &[]),
@@ -952,9 +1096,20 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "SHILO",
         "SHILO_VILLAGE",
         &[
-            Req::Quest { requirement: "POTION", stage: 100 },
-            Req::Skill { skill: 12, level: 20, soft: true },
-            Req::Skill { skill: 16, level: 32, soft: true },
+            Req::Quest {
+                requirement: "POTION",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 20,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 32,
+                soft: true,
+            },
         ],
     ),
     (
@@ -962,21 +1117,76 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "LEGENDS_QUEST",
         &[
             Req::Qp(107),
-            Req::Skill { skill: 16, level: 50, soft: true },
-            Req::Skill { skill: 12, level: 50, soft: true },
-            Req::Skill { skill: 15, level: 45, soft: true },
-            Req::Skill { skill: 6, level: 56, soft: true },
-            Req::Skill { skill: 14, level: 52, soft: true },
-            Req::Skill { skill: 5, level: 42, soft: true },
-            Req::Skill { skill: 13, level: 50, soft: true },
-            Req::Skill { skill: 2, level: 50, soft: true },
-            Req::Skill { skill: 17, level: 50, soft: true },
-            Req::Skill { skill: 8, level: 50, soft: true },
-            Req::Quest { requirement: "FAMILY_CREST", stage: 100 },
-            Req::Quest { requirement: "HERO", stage: 100 },
-            Req::Quest { requirement: "SHILO", stage: 100 },
-            Req::Quest { requirement: "UNDERGROUND_PASS", stage: 100 },
-            Req::Quest { requirement: "WATERFALL", stage: 100 },
+            Req::Skill {
+                skill: 16,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 45,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 56,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 52,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 5,
+                level: 42,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 2,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 50,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "FAMILY_CREST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "HERO",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SHILO",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "UNDERGROUND_PASS",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "WATERFALL",
+                stage: 100,
+            },
         ],
     ),
     ("DEATH_PLATEAU", "DEATH_PLATEAU", &[]),
@@ -984,35 +1194,76 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "TROLL_STRONGHOLD",
         "TROLL_STRONGHOLD",
         &[
-            Req::Quest { requirement: "DEATH_PLATEAU", stage: 100 },
-            Req::Skill { skill: 16, level: 15, soft: true },
+            Req::Quest {
+                requirement: "DEATH_PLATEAU",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 15,
+                soft: true,
+            },
         ],
     ),
     (
         "EADGAR",
         "EADGARS_RUSE",
         &[
-            Req::Quest { requirement: "DRUIDIC_RITUAL", stage: 100 },
-            Req::Quest { requirement: "TROLL_STRONGHOLD", stage: 100 },
-            Req::Skill { skill: 15, level: 31, soft: true },
+            Req::Quest {
+                requirement: "DRUIDIC_RITUAL",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "TROLL_STRONGHOLD",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 31,
+                soft: true,
+            },
         ],
     ),
     (
         "CHOMPY",
         "BIG_CHOMPY_BIRD_HUNTING",
         &[
-            Req::Skill { skill: 9, level: 5, soft: true },
-            Req::Skill { skill: 7, level: 30, soft: true },
-            Req::Skill { skill: 4, level: 30, soft: false },
+            Req::Skill {
+                skill: 9,
+                level: 5,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 7,
+                level: 30,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 4,
+                level: 30,
+                soft: false,
+            },
         ],
     ),
     (
         "ELEMENTAL_W1",
         "ELEMENTAL_WORKSHOP_I",
         &[
-            Req::Skill { skill: 14, level: 20, soft: true },
-            Req::Skill { skill: 13, level: 20, soft: true },
-            Req::Skill { skill: 12, level: 20, soft: true },
+            Req::Skill {
+                skill: 14,
+                level: 20,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 20,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 20,
+                soft: true,
+            },
         ],
     ),
     ("PRIEST", "PRIEST_IN_PERIL", &[]),
@@ -1020,392 +1271,871 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "NATURE_SPIRIT",
         "NATURE_SPIRIT",
         &[
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Quest { requirement: "RESTLESS_GHOST", stage: 100 },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RESTLESS_GHOST",
+                stage: 100,
+            },
         ],
     ),
     (
         "REGICIDE",
         "REGICIDE",
         &[
-            Req::Quest { requirement: "UNDERGROUND_PASS", stage: 100 },
-            Req::Skill { skill: 12, level: 10, soft: false },
-            Req::Skill { skill: 16, level: 56, soft: true },
+            Req::Quest {
+                requirement: "UNDERGROUND_PASS",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 10,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 56,
+                soft: true,
+            },
         ],
     ),
     (
         "TAI_BWO",
         "TAI_BWO_WANNAI_TRIO",
         &[
-            Req::Skill { skill: 16, level: 15, soft: true },
-            Req::Skill { skill: 7, level: 30, soft: false },
-            Req::Skill { skill: 10, level: 65, soft: true },
-            Req::Quest { requirement: "POTION", stage: 100 },
+            Req::Skill {
+                skill: 16,
+                level: 15,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 7,
+                level: 30,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 10,
+                level: 65,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "POTION",
+                stage: 100,
+            },
         ],
     ),
     (
         "SHADES",
         "SHADES_OF_MORTTON",
         &[
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Skill { skill: 12, level: 20, soft: true },
-            Req::Skill { skill: 15, level: 15, soft: true },
-            Req::Skill { skill: 11, level: 5, soft: true },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 20,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 15,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 5,
+                soft: true,
+            },
         ],
     ),
     (
         "FREM_TRIALS",
         "THE_FREMENNIK_TRIALS",
         &[
-            Req::Skill { skill: 9, level: 25, soft: true },
-            Req::Skill { skill: 8, level: 40, soft: true },
-            Req::Skill { skill: 12, level: 40, soft: true },
+            Req::Skill {
+                skill: 9,
+                level: 25,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 40,
+                soft: true,
+            },
         ],
     ),
     (
         "HORROR_DEEP",
         "HORROR_FROM_THE_DEEP",
-        &[
-            Req::Skill { skill: 16, level: 35, soft: true },
-        ],
+        &[Req::Skill {
+            skill: 16,
+            level: 35,
+            soft: true,
+        }],
     ),
     (
         "THRONE",
         "THRONE_OF_MISCELLANIA",
         &[
-            Req::Quest { requirement: "HERO", stage: 100 },
-            Req::Quest { requirement: "FREM_TRIALS", stage: 100 },
+            Req::Quest {
+                requirement: "HERO",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FREM_TRIALS",
+                stage: 100,
+            },
         ],
     ),
     (
         "MONKEY",
         "MONKEY_MADNESS",
         &[
-            Req::Quest { requirement: "GRAND_TREE", stage: 100 },
-            Req::Quest { requirement: "GNOME_VILLAGE", stage: 100 },
+            Req::Quest {
+                requirement: "GRAND_TREE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GNOME_VILLAGE",
+                stage: 100,
+            },
         ],
     ),
     (
         "MINE",
         "HAUNTED_MINE",
         &[
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Skill { skill: 12, level: 35, soft: true },
-            Req::Skill { skill: 16, level: 15, soft: true },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 35,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 15,
+                soft: true,
+            },
         ],
     ),
     (
         "TROLL_ROMANCE",
         "TROLL_ROMANCE",
         &[
-            Req::Quest { requirement: "TROLL_STRONGHOLD", stage: 100 },
-            Req::Skill { skill: 16, level: 28, soft: true },
+            Req::Quest {
+                requirement: "TROLL_STRONGHOLD",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 28,
+                soft: true,
+            },
         ],
     ),
     (
         "SEARCH_MYREQUE",
         "IN_SEARCH_OF_THE_MYREQUE",
         &[
-            Req::Quest { requirement: "NATURE_SPIRIT", stage: 100 },
-            Req::Skill { skill: 16, level: 25, soft: true },
+            Req::Quest {
+                requirement: "NATURE_SPIRIT",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 25,
+                soft: true,
+            },
         ],
     ),
     (
         "FENKENSTRAIN",
         "CREATURE_OF_FENKENSTRAIN",
         &[
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Quest { requirement: "RESTLESS_GHOST", stage: 100 },
-            Req::Skill { skill: 17, level: 25, soft: true },
-            Req::Skill { skill: 12, level: 20, soft: true },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RESTLESS_GHOST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 25,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 20,
+                soft: true,
+            },
         ],
     ),
     (
         "ROVING_ELVES",
         "ROVING_ELVES",
         &[
-            Req::Quest { requirement: "REGICIDE", stage: 100 },
-            Req::Quest { requirement: "WATERFALL", stage: 100 },
-            Req::Skill { skill: 16, level: 56, soft: true },
+            Req::Quest {
+                requirement: "REGICIDE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "WATERFALL",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 56,
+                soft: true,
+            },
         ],
     ),
     (
         "GHOSTS_AHOY",
         "GHOSTS_AHOY",
         &[
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Quest { requirement: "RESTLESS_GHOST", stage: 100 },
-            Req::Skill { skill: 16, level: 25, soft: true },
-            Req::Skill { skill: 7, level: 20, soft: true },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RESTLESS_GHOST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 25,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 7,
+                level: 20,
+                soft: true,
+            },
         ],
     ),
     (
         "FAVOR",
         "ONE_SMALL_FAVOUR",
         &[
-            Req::Quest { requirement: "RUNE_MYSTERIES", stage: 100 },
-            Req::Quest { requirement: "SHILO", stage: 100 },
-            Req::Skill { skill: 16, level: 36, soft: true },
-            Req::Skill { skill: 12, level: 25, soft: true },
-            Req::Skill { skill: 15, level: 18, soft: true },
-            Req::Skill { skill: 13, level: 30, soft: true },
+            Req::Quest {
+                requirement: "RUNE_MYSTERIES",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SHILO",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 36,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 25,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 18,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 30,
+                soft: true,
+            },
         ],
     ),
     (
         "MOUNTAIN_DAUGHTER",
         "MOUNTAIN_DAUGHTER",
-        &[
-            Req::Skill { skill: 16, level: 20, soft: true },
-        ],
+        &[Req::Skill {
+            skill: 16,
+            level: 20,
+            soft: true,
+        }],
     ),
     (
         "BETWEEN_ROCK",
         "BETWEEN_A_ROCK",
         &[
-            Req::Quest { requirement: "DWARF_CANNON", stage: 100 },
-            Req::Quest { requirement: "FISHING_CONTEST", stage: 100 },
-            Req::Skill { skill: 1, level: 30, soft: true },
-            Req::Skill { skill: 14, level: 40, soft: true },
-            Req::Skill { skill: 13, level: 50, soft: true },
+            Req::Quest {
+                requirement: "DWARF_CANNON",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FISHING_CONTEST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 1,
+                level: 30,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 50,
+                soft: true,
+            },
         ],
     ),
     (
         "FEUD",
         "THE_FEUD",
-        &[
-            Req::Skill { skill: 17, level: 30, soft: false },
-        ],
+        &[Req::Skill {
+            skill: 17,
+            level: 30,
+            soft: false,
+        }],
     ),
     (
         "GOLEM",
         "THE_GOLEM",
         &[
-            Req::Skill { skill: 12, level: 20, soft: true },
-            Req::Skill { skill: 17, level: 25, soft: true },
+            Req::Skill {
+                skill: 12,
+                level: 20,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 25,
+                soft: true,
+            },
         ],
     ),
     (
         "DESERT",
         "DESERT_TREASURE",
         &[
-            Req::Quest { requirement: "DIG_SITE", stage: 100 },
-            Req::Quest { requirement: "IKOV", stage: 100 },
-            Req::Quest { requirement: "TOURIST", stage: 100 },
-            Req::Quest { requirement: "TROLL_STRONGHOLD", stage: 100 },
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Quest { requirement: "WATERFALL", stage: 100 },
-            Req::Skill { skill: 17, level: 53, soft: false },
-            Req::Skill { skill: 6, level: 50, soft: false },
-            Req::Skill { skill: 11, level: 50, soft: true },
-            Req::Skill { skill: 18, level: 10, soft: false },
+            Req::Quest {
+                requirement: "DIG_SITE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "IKOV",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "TOURIST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "TROLL_STRONGHOLD",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "WATERFALL",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 53,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 50,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 18,
+                level: 10,
+                soft: false,
+            },
         ],
     ),
     (
         "ICTHLARIN",
         "ICTHLARINS_LITTLE_HELPER",
-        &[
-            Req::Quest { requirement: "GERTRUDE", stage: 100 },
-        ],
+        &[Req::Quest {
+            requirement: "GERTRUDE",
+            stage: 100,
+        }],
     ),
     (
         "TEARS_OF_GUTHIX",
         "TEARS_OF_GUTHIX",
         &[
             Req::Qp(43),
-            Req::Skill { skill: 11, level: 49, soft: true },
-            Req::Skill { skill: 12, level: 20, soft: true },
-            Req::Skill { skill: 14, level: 20, soft: true },
+            Req::Skill {
+                skill: 11,
+                level: 49,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 20,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 20,
+                soft: true,
+            },
         ],
     ),
     (
         "LOST_TRIBE",
         "THE_LOST_TRIBE",
         &[
-            Req::Quest { requirement: "GOBLIN_DIP", stage: 100 },
-            Req::Quest { requirement: "RUNE_MYSTERIES", stage: 100 },
-            Req::Skill { skill: 16, level: 13, soft: true },
-            Req::Skill { skill: 17, level: 13, soft: true },
-            Req::Skill { skill: 14, level: 17, soft: true },
+            Req::Quest {
+                requirement: "GOBLIN_DIP",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RUNE_MYSTERIES",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 13,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 13,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 17,
+                soft: true,
+            },
         ],
     ),
     (
         "GIANT_DWARF",
         "THE_GIANT_DWARF",
         &[
-            Req::Skill { skill: 12, level: 12, soft: true },
-            Req::Skill { skill: 11, level: 16, soft: true },
-            Req::Skill { skill: 6, level: 33, soft: true },
-            Req::Skill { skill: 17, level: 14, soft: true },
+            Req::Skill {
+                skill: 12,
+                level: 12,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 16,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 33,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 14,
+                soft: true,
+            },
         ],
     ),
     (
         "RECRUITMENT_DRIVE",
         "RECRUITMENT_DRIVE",
         &[
-            Req::Quest { requirement: "BLACK_KNIGHT", stage: 100 },
-            Req::Quest { requirement: "DRUIDIC_RITUAL", stage: 100 },
+            Req::Quest {
+                requirement: "BLACK_KNIGHT",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "DRUIDIC_RITUAL",
+                stage: 100,
+            },
         ],
     ),
     (
         "MEP_1",
         "MOURNINGS_END_PART_I",
         &[
-            Req::Skill { skill: 4, level: 60, soft: false },
-            Req::Skill { skill: 17, level: 50, soft: false },
-            Req::Quest { requirement: "ROVING_ELVES", stage: 100 },
-            Req::Quest { requirement: "CHOMPY", stage: 100 },
-            Req::Quest { requirement: "SHEEP_HERDER", stage: 100 },
+            Req::Skill {
+                skill: 4,
+                level: 60,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 50,
+                soft: false,
+            },
+            Req::Quest {
+                requirement: "ROVING_ELVES",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "CHOMPY",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SHEEP_HERDER",
+                stage: 100,
+            },
         ],
     ),
     (
         "FORGETTABLE",
         "FORGETTABLE_TALE",
         &[
-            Req::Skill { skill: 7, level: 22, soft: true },
-            Req::Skill { skill: 19, level: 17, soft: true },
-            Req::Quest { requirement: "GIANT_DWARF", stage: 100 },
-            Req::Quest { requirement: "FISHING_CONTEST", stage: 100 },
+            Req::Skill {
+                skill: 7,
+                level: 22,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 19,
+                level: 17,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "GIANT_DWARF",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FISHING_CONTEST",
+                stage: 100,
+            },
         ],
     ),
     (
         "GARDEN",
         "GARDEN_OF_TRANQUILITY",
         &[
-            Req::Quest { requirement: "FENKENSTRAIN", stage: 100 },
-            Req::Skill { skill: 19, level: 25, soft: false },
+            Req::Quest {
+                requirement: "FENKENSTRAIN",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 19,
+                level: 25,
+                soft: false,
+            },
         ],
     ),
     (
         "TWO_CATS",
         "A_TAIL_OF_TWO_CATS",
-        &[
-            Req::Quest { requirement: "ICTHLARIN", stage: 100 },
-        ],
+        &[Req::Quest {
+            requirement: "ICTHLARIN",
+            stage: 100,
+        }],
     ),
     (
         "WANTED",
         "WANTED",
         &[
             Req::Qp(32),
-            Req::Quest { requirement: "RECRUITMENT_DRIVE", stage: 100 },
-            Req::Quest { requirement: "LOST_TRIBE", stage: 100 },
-            Req::Quest { requirement: "PRIEST", stage: 100 },
+            Req::Quest {
+                requirement: "RECRUITMENT_DRIVE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "LOST_TRIBE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
         ],
     ),
     (
         "MEP_2",
         "MOURNINGS_END_PART_II",
-        &[
-            Req::Quest { requirement: "MEP_1", stage: 100 },
-        ],
+        &[Req::Quest {
+            requirement: "MEP_1",
+            stage: 100,
+        }],
     ),
     (
         "ZOGRE",
         "ZOGRE_FLESH_EATERS",
         &[
-            Req::Quest { requirement: "CHOMPY", stage: 100 },
-            Req::Quest { requirement: "POTION", stage: 100 },
-            Req::Skill { skill: 13, level: 4, soft: true },
-            Req::Skill { skill: 15, level: 8, soft: true },
-            Req::Skill { skill: 4, level: 30, soft: false },
+            Req::Quest {
+                requirement: "CHOMPY",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "POTION",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 4,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 8,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 4,
+                level: 30,
+                soft: false,
+            },
         ],
     ),
     (
         "RUM_DEAL",
         "RUM_DEAL",
         &[
-            Req::Quest { requirement: "ZOGRE", stage: 100 },
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Skill { skill: 12, level: 42, soft: true },
-            Req::Skill { skill: 10, level: 50, soft: true },
-            Req::Skill { skill: 19, level: 40, soft: true },
-            Req::Skill { skill: 5, level: 47, soft: true },
-            Req::Skill { skill: 18, level: 42, soft: false },
+            Req::Quest {
+                requirement: "ZOGRE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 42,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 10,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 19,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 5,
+                level: 47,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 18,
+                level: 42,
+                soft: false,
+            },
         ],
     ),
     (
         "SHADOW",
         "SHADOW_OF_THE_STORM",
         &[
-            Req::Skill { skill: 12, level: 30, soft: true },
-            Req::Quest { requirement: "GOLEM", stage: 100 },
-            Req::Quest { requirement: "DEMON_SLAYER", stage: 100 },
+            Req::Skill {
+                skill: 12,
+                level: 30,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "GOLEM",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "DEMON_SLAYER",
+                stage: 100,
+            },
         ],
     ),
     (
         "HISTORY",
         "MAKING_HISTORY",
         &[
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Quest { requirement: "RESTLESS_GHOST", stage: 100 },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RESTLESS_GHOST",
+                stage: 100,
+            },
         ],
     ),
     (
         "RATCATCHERS",
         "RATCATCHERS",
         &[
-            Req::Quest { requirement: "ICTHLARIN", stage: 100 },
-            Req::Quest { requirement: "GIANT_DWARF", stage: 100 },
+            Req::Quest {
+                requirement: "ICTHLARIN",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GIANT_DWARF",
+                stage: 100,
+            },
         ],
     ),
     (
         "SPIRITS_ELID",
         "SPIRITS_OF_THE_ELID",
         &[
-            Req::Skill { skill: 6, level: 33, soft: true },
-            Req::Skill { skill: 4, level: 37, soft: true },
-            Req::Skill { skill: 14, level: 37, soft: true },
-            Req::Skill { skill: 17, level: 37, soft: true },
+            Req::Skill {
+                skill: 6,
+                level: 33,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 4,
+                level: 37,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 37,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 37,
+                soft: true,
+            },
         ],
     ),
     (
         "DEVIOUS",
         "DEVIOUS_MINDS",
         &[
-            Req::Skill { skill: 13, level: 65, soft: true },
-            Req::Skill { skill: 20, level: 50, soft: true },
-            Req::Skill { skill: 9, level: 50, soft: true },
-            Req::Quest { requirement: "WANTED", stage: 100 },
-            Req::Quest { requirement: "TROLL_STRONGHOLD", stage: 100 },
-            Req::Quest { requirement: "DORIC", stage: 100 },
+            Req::Skill {
+                skill: 13,
+                level: 65,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 20,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 9,
+                level: 50,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "WANTED",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "TROLL_STRONGHOLD",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "DORIC",
+                stage: 100,
+            },
         ],
     ),
     (
         "SAND",
         "THE_HAND_IN_THE_SAND",
         &[
-            Req::Skill { skill: 17, level: 17, soft: true },
-            Req::Skill { skill: 12, level: 49, soft: true },
+            Req::Skill {
+                skill: 17,
+                level: 17,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 49,
+                soft: true,
+            },
         ],
     ),
     (
         "ENAKHRA",
         "ENAKHRAS_LAMENT",
         &[
-            Req::Skill { skill: 12, level: 50, soft: true },
-            Req::Skill { skill: 11, level: 45, soft: true },
-            Req::Skill { skill: 5, level: 43, soft: true },
-            Req::Skill { skill: 6, level: 39, soft: true },
+            Req::Skill {
+                skill: 12,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 45,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 5,
+                level: 43,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 39,
+                soft: true,
+            },
         ],
     ),
     (
         "CABIN_FEVER",
         "CABIN_FEVER",
         &[
-            Req::Quest { requirement: "PIRATE_T", stage: 100 },
-            Req::Quest { requirement: "RUM_DEAL", stage: 100 },
-            Req::Skill { skill: 16, level: 42, soft: false },
-            Req::Skill { skill: 12, level: 45, soft: false },
-            Req::Skill { skill: 13, level: 50, soft: false },
-            Req::Skill { skill: 4, level: 40, soft: false },
+            Req::Quest {
+                requirement: "PIRATE_T",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RUM_DEAL",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 42,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 45,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 50,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 4,
+                level: 40,
+                soft: false,
+            },
         ],
     ),
     (
         "FAIRYTALE_1",
         "FAIRYTALE_I_GROWING_PAINS",
         &[
-            Req::Quest { requirement: "LOST_CITY", stage: 100 },
-            Req::Quest { requirement: "NATURE_SPIRIT", stage: 100 },
+            Req::Quest {
+                requirement: "LOST_CITY",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "NATURE_SPIRIT",
+                stage: 100,
+            },
         ],
     ),
     (
@@ -1413,43 +2143,153 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "RECIPE_FOR_DISASTER",
         &[
             Req::Qp(175),
-            Req::Quest { requirement: "COOK_ASSIST", stage: 100 },
-            Req::Skill { skill: 7, level: 70, soft: true },
-            Req::Skill { skill: 16, level: 48, soft: true },
-            Req::Skill { skill: 14, level: 50, soft: true },
-            Req::Skill { skill: 10, level: 53, soft: true },
-            Req::Skill { skill: 17, level: 53, soft: true },
-            Req::Skill { skill: 15, level: 25, soft: true },
-            Req::Skill { skill: 6, level: 59, soft: true },
-            Req::Skill { skill: 13, level: 40, soft: true },
-            Req::Skill { skill: 11, level: 50, soft: true },
-            Req::Skill { skill: 4, level: 40, soft: false },
-            Req::Skill { skill: 12, level: 40, soft: true },
-            Req::Skill { skill: 9, level: 10, soft: true },
-            Req::Skill { skill: 8, level: 36, soft: true },
-            Req::Quest { requirement: "FISHING_CONTEST", stage: 100 },
-            Req::Quest { requirement: "GOBLIN_DIP", stage: 100 },
-            Req::Quest { requirement: "CHOMPY", stage: 100 },
-            Req::Quest { requirement: "MURDER_MYS", stage: 100 },
-            Req::Quest { requirement: "NATURE_SPIRIT", stage: 100 },
-            Req::Quest { requirement: "WITCH_HOUSE", stage: 100 },
-            Req::Quest { requirement: "GERTRUDE", stage: 100 },
-            Req::Quest { requirement: "SHADOW", stage: 100 },
-            Req::Quest { requirement: "LEGEND", stage: 100 },
-            Req::Quest { requirement: "MONKEY", stage: 100 },
-            Req::Quest { requirement: "DESERT", stage: 100 },
-            Req::Quest { requirement: "HORROR_DEEP", stage: 100 },
+            Req::Quest {
+                requirement: "COOK_ASSIST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 7,
+                level: 70,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 48,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 10,
+                level: 53,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 53,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 25,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 59,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 50,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 4,
+                level: 40,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 9,
+                level: 10,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 36,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "FISHING_CONTEST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GOBLIN_DIP",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "CHOMPY",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "MURDER_MYS",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "NATURE_SPIRIT",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "WITCH_HOUSE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GERTRUDE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SHADOW",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "LEGEND",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "MONKEY",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "DESERT",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "HORROR_DEEP",
+                stage: 100,
+            },
         ],
     ),
     (
         "AID_MYREQUE",
         "IN_AID_OF_THE_MYREQUE",
         &[
-            Req::Quest { requirement: "SEARCH_MYREQUE", stage: 100 },
-            Req::Skill { skill: 16, level: 25, soft: true },
-            Req::Skill { skill: 12, level: 25, soft: false },
-            Req::Skill { skill: 14, level: 15, soft: false },
-            Req::Skill { skill: 6, level: 7, soft: true },
+            Req::Quest {
+                requirement: "SEARCH_MYREQUE",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 25,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 25,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 15,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 7,
+                soft: true,
+            },
         ],
     ),
     ("SOUL_BANE", "A_SOULS_BANE", &[]),
@@ -1459,114 +2299,313 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "SWAN_SONG",
         &[
             Req::Qp(100),
-            Req::Skill { skill: 6, level: 66, soft: true },
-            Req::Skill { skill: 7, level: 62, soft: true },
-            Req::Skill { skill: 10, level: 62, soft: true },
-            Req::Skill { skill: 13, level: 45, soft: true },
-            Req::Skill { skill: 11, level: 42, soft: true },
-            Req::Skill { skill: 12, level: 40, soft: true },
-            Req::Quest { requirement: "FAVOR", stage: 100 },
-            Req::Quest { requirement: "GARDEN", stage: 100 },
+            Req::Skill {
+                skill: 6,
+                level: 66,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 7,
+                level: 62,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 10,
+                level: 62,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 45,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 42,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 40,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "FAVOR",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GARDEN",
+                stage: 100,
+            },
         ],
     ),
     (
         "ROYAL_TROUBLE",
         "ROYAL_TROUBLE",
         &[
-            Req::Skill { skill: 16, level: 40, soft: true },
-            Req::Skill { skill: 18, level: 40, soft: true },
-            Req::Quest { requirement: "THRONE", stage: 100 },
+            Req::Skill {
+                skill: 16,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 18,
+                level: 40,
+                soft: true,
+            },
+            Req::Quest {
+                requirement: "THRONE",
+                stage: 100,
+            },
         ],
     ),
     (
         "DEATH_DORGESHUUN",
         "DEATH_TO_THE_DORGESHUUN",
         &[
-            Req::Quest { requirement: "LOST_TRIBE", stage: 100 },
-            Req::Skill { skill: 16, level: 23, soft: true },
-            Req::Skill { skill: 17, level: 23, soft: true },
+            Req::Quest {
+                requirement: "LOST_TRIBE",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 23,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 23,
+                soft: true,
+            },
         ],
     ),
     (
         "FAIRYTALE_2",
         "FAIRYTALE_II_CURE_A_QUEEN",
         &[
-            Req::Quest { requirement: "FAIRYTALE_1", stage: 100 },
-            Req::Skill { skill: 17, level: 40, soft: false },
-            Req::Skill { skill: 19, level: 49, soft: true },
-            Req::Skill { skill: 15, level: 57, soft: true },
+            Req::Quest {
+                requirement: "FAIRYTALE_1",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 40,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 19,
+                level: 49,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 57,
+                soft: true,
+            },
         ],
     ),
     (
         "LUNAR_DIPLOMACY",
         "LUNAR_DIPLOMACY",
         &[
-            Req::Quest { requirement: "FREM_TRIALS", stage: 100 },
-            Req::Quest { requirement: "LOST_CITY", stage: 100 },
-            Req::Quest { requirement: "RUNE_MYSTERIES", stage: 100 },
-            Req::Quest { requirement: "SHILO", stage: 100 },
-            Req::Skill { skill: 15, level: 5, soft: false },
-            Req::Skill { skill: 12, level: 61, soft: false },
-            Req::Skill { skill: 1, level: 40, soft: false },
-            Req::Skill { skill: 11, level: 49, soft: false },
-            Req::Skill { skill: 6, level: 65, soft: false },
-            Req::Skill { skill: 14, level: 60, soft: false },
-            Req::Skill { skill: 8, level: 55, soft: false },
+            Req::Quest {
+                requirement: "FREM_TRIALS",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "LOST_CITY",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RUNE_MYSTERIES",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SHILO",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 5,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 61,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 1,
+                level: 40,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 49,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 65,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 60,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 55,
+                soft: false,
+            },
         ],
     ),
     (
         "GLOUPHRIE",
         "THE_EYES_OF_GLOUPHRIE",
         &[
-            Req::Quest { requirement: "GRAND_TREE", stage: 100 },
-            Req::Skill { skill: 22, level: 5, soft: false },
-            Req::Skill { skill: 6, level: 46, soft: false },
+            Req::Quest {
+                requirement: "GRAND_TREE",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 22,
+                level: 5,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 46,
+                soft: false,
+            },
         ],
     ),
     (
         "HALLOWVALE",
         "DARKNESS_OF_HALLOWVALE",
         &[
-            Req::Quest { requirement: "AID_MYREQUE", stage: 100 },
-            Req::Skill { skill: 22, level: 5, soft: true },
-            Req::Skill { skill: 14, level: 20, soft: false },
-            Req::Skill { skill: 17, level: 22, soft: false },
-            Req::Skill { skill: 16, level: 26, soft: true },
-            Req::Skill { skill: 12, level: 32, soft: false },
-            Req::Skill { skill: 6, level: 33, soft: true },
-            Req::Skill { skill: 2, level: 40, soft: false },
+            Req::Quest {
+                requirement: "AID_MYREQUE",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 22,
+                level: 5,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 20,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 22,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 26,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 32,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 33,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 2,
+                level: 40,
+                soft: false,
+            },
         ],
     ),
     (
         "SLUG_MENACE",
         "THE_SLUG_MENACE",
         &[
-            Req::Quest { requirement: "WANTED", stage: 100 },
-            Req::Quest { requirement: "SEA_SLUG", stage: 100 },
-            Req::Skill { skill: 12, level: 30, soft: false },
-            Req::Skill { skill: 20, level: 30, soft: false },
-            Req::Skill { skill: 18, level: 30, soft: false },
-            Req::Skill { skill: 17, level: 30, soft: false },
+            Req::Quest {
+                requirement: "WANTED",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SEA_SLUG",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 30,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 20,
+                level: 30,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 18,
+                level: 30,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 30,
+                soft: false,
+            },
         ],
     ),
     (
         "ELEMENTAL_W2",
         "ELEMENTAL_WORKSHOP_II",
         &[
-            Req::Quest { requirement: "ELEMENTAL_W1", stage: 100 },
-            Req::Skill { skill: 6, level: 20, soft: true },
-            Req::Skill { skill: 13, level: 30, soft: true },
+            Req::Quest {
+                requirement: "ELEMENTAL_W1",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 20,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 30,
+                soft: true,
+            },
         ],
     ),
     (
         "ARM_ADVENTURE",
         "MY_ARMS_BIG_ADVENTURE",
         &[
-            Req::Skill { skill: 19, level: 29, soft: true },
-            Req::Skill { skill: 8, level: 10, soft: false },
-            Req::Quest { requirement: "EADGAR", stage: 100 },
-            Req::Quest { requirement: "FEUD", stage: 100 },
-            Req::Quest { requirement: "POTION", stage: 100 },
+            Req::Skill {
+                skill: 19,
+                level: 29,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 10,
+                soft: false,
+            },
+            Req::Quest {
+                requirement: "EADGAR",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FEUD",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "POTION",
+                stage: 100,
+            },
         ],
     ),
     (
@@ -1574,281 +2613,744 @@ pub const REQUIREMENTS: [(&str, &str, &[Req]); 140] = [
         "ENLIGHTENED_JOURNEY",
         &[
             Req::Qp(20),
-            Req::Skill { skill: 11, level: 20, soft: true },
-            Req::Skill { skill: 19, level: 30, soft: true },
-            Req::Skill { skill: 12, level: 36, soft: true },
+            Req::Skill {
+                skill: 11,
+                level: 20,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 19,
+                level: 30,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 36,
+                soft: true,
+            },
         ],
     ),
     (
         "EAGLE",
         "EAGLES_PEAK",
-        &[
-            Req::Skill { skill: 21, level: 27, soft: true },
-        ],
+        &[Req::Skill {
+            skill: 21,
+            level: 27,
+            soft: true,
+        }],
     ),
     (
         "ANMA",
         "ANIMAL_MAGNETISM",
         &[
-            Req::Quest { requirement: "RESTLESS_GHOST", stage: 100 },
-            Req::Quest { requirement: "ERNEST", stage: 100 },
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Skill { skill: 18, level: 18, soft: false },
-            Req::Skill { skill: 12, level: 19, soft: false },
-            Req::Skill { skill: 4, level: 30, soft: false },
-            Req::Skill { skill: 8, level: 35, soft: false },
+            Req::Quest {
+                requirement: "RESTLESS_GHOST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "ERNEST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 18,
+                level: 18,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 19,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 4,
+                level: 30,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 35,
+                soft: false,
+            },
         ],
     ),
     (
         "CONTACT",
         "CONTACT",
         &[
-            Req::Quest { requirement: "ALI_RESCUE", stage: 100 },
-            Req::Quest { requirement: "ICTHLARIN", stage: 100 },
+            Req::Quest {
+                requirement: "ALI_RESCUE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "ICTHLARIN",
+                stage: 100,
+            },
         ],
     ),
     (
         "COLD_WAR",
         "COLD_WAR",
         &[
-            Req::Skill { skill: 21, level: 10, soft: false },
-            Req::Skill { skill: 16, level: 30, soft: true },
-            Req::Skill { skill: 12, level: 30, soft: false },
-            Req::Skill { skill: 22, level: 34, soft: false },
-            Req::Skill { skill: 17, level: 15, soft: false },
+            Req::Skill {
+                skill: 21,
+                level: 10,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 30,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 30,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 22,
+                level: 34,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 15,
+                soft: false,
+            },
         ],
     ),
     (
         "FREM_ISLES",
         "THE_FREMENNIK_ISLES",
         &[
-            Req::Quest { requirement: "FREM_TRIALS", stage: 100 },
-            Req::Skill { skill: 22, level: 20, soft: true },
+            Req::Quest {
+                requirement: "FREM_TRIALS",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 22,
+                level: 20,
+                soft: true,
+            },
         ],
     ),
     (
         "BRAIN_ROBBERY",
         "THE_GREAT_BRAIN_ROBBERY",
         &[
-            Req::Skill { skill: 12, level: 16, soft: false },
-            Req::Skill { skill: 22, level: 30, soft: false },
-            Req::Skill { skill: 5, level: 50, soft: false },
-            Req::Quest { requirement: "FENKENSTRAIN", stage: 100 },
-            Req::Quest { requirement: "CABIN_FEVER", stage: 100 },
-            Req::Quest { requirement: "RFD", stage: 100 },
+            Req::Skill {
+                skill: 12,
+                level: 16,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 22,
+                level: 30,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 5,
+                level: 50,
+                soft: false,
+            },
+            Req::Quest {
+                requirement: "FENKENSTRAIN",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "CABIN_FEVER",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RFD",
+                stage: 100,
+            },
         ],
     ),
     (
         "WHAT_LIES_BELOW",
         "WHAT_LIES_BELOW",
         &[
-            Req::Quest { requirement: "RUNE_MYSTERIES", stage: 100 },
-            Req::Skill { skill: 20, level: 35, soft: false },
+            Req::Quest {
+                requirement: "RUNE_MYSTERIES",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 20,
+                level: 35,
+                soft: false,
+            },
         ],
     ),
     (
         "OLAF",
         "OLAFS_QUEST",
         &[
-            Req::Quest { requirement: "FREM_TRIALS", stage: 100 },
-            Req::Skill { skill: 11, level: 40, soft: true },
-            Req::Skill { skill: 8, level: 50, soft: true },
+            Req::Quest {
+                requirement: "FREM_TRIALS",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 50,
+                soft: true,
+            },
         ],
     ),
     (
         "ANOTHER_SLICE",
         "ANOTHER_SLICE_OF_HAM",
         &[
-            Req::Skill { skill: 0, level: 15, soft: false },
-            Req::Skill { skill: 5, level: 25, soft: false },
-            Req::Quest { requirement: "DEATH_DORGESHUUN", stage: 100 },
-            Req::Quest { requirement: "GIANT_DWARF", stage: 100 },
-            Req::Quest { requirement: "DIG_SITE", stage: 100 },
+            Req::Skill {
+                skill: 0,
+                level: 15,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 5,
+                level: 25,
+                soft: false,
+            },
+            Req::Quest {
+                requirement: "DEATH_DORGESHUUN",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GIANT_DWARF",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "DIG_SITE",
+                stage: 100,
+            },
         ],
     ),
     (
         "DREAM_MENTOR",
         "DREAM_MENTOR",
         &[
-            Req::Quest { requirement: "LUNAR_DIPLOMACY", stage: 100 },
-            Req::Quest { requirement: "EADGAR", stage: 100 },
+            Req::Quest {
+                requirement: "LUNAR_DIPLOMACY",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "EADGAR",
+                stage: 100,
+            },
         ],
     ),
     (
         "GRIM_TALES",
         "GRIM_TALES",
         &[
-            Req::Quest { requirement: "WITCH_HOUSE", stage: 100 },
-            Req::Skill { skill: 19, level: 45, soft: true },
-            Req::Skill { skill: 15, level: 52, soft: true },
-            Req::Skill { skill: 17, level: 58, soft: true },
-            Req::Skill { skill: 16, level: 59, soft: true },
-            Req::Skill { skill: 8, level: 71, soft: true },
+            Req::Quest {
+                requirement: "WITCH_HOUSE",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 19,
+                level: 45,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 52,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 58,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 59,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 71,
+                soft: true,
+            },
         ],
     ),
     (
         "KINGS_RANSOM",
         "KINGS_RANSOM",
         &[
-            Req::Skill { skill: 6, level: 45, soft: false },
-            Req::Skill { skill: 14, level: 45, soft: true },
-            Req::Skill { skill: 1, level: 65, soft: false },
-            Req::Quest { requirement: "BLACK_KNIGHT", stage: 100 },
-            Req::Quest { requirement: "GRAIL", stage: 100 },
-            Req::Quest { requirement: "MURDER_MYS", stage: 100 },
-            Req::Quest { requirement: "FAVOR", stage: 100 },
+            Req::Skill {
+                skill: 6,
+                level: 45,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 45,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 1,
+                level: 65,
+                soft: false,
+            },
+            Req::Quest {
+                requirement: "BLACK_KNIGHT",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GRAIL",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "MURDER_MYS",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FAVOR",
+                stage: 100,
+            },
         ],
     ),
     (
         "TOWER_OF_LIFE",
         "TOWER_OF_LIFE",
-        &[
-            Req::Skill { skill: 22, level: 10, soft: false },
-        ],
+        &[Req::Skill {
+            skill: 22,
+            level: 10,
+            soft: false,
+        }],
     ),
     (
         "BONE_MAN_2",
         "RAG_AND_BONE_MAN",
         &[
-            Req::Skill { skill: 18, level: 40, soft: true },
-            Req::Skill { skill: 1, level: 20, soft: false },
-            Req::Quest { requirement: "BONE_MAN_1", stage: 100 },
-            Req::Quest { requirement: "FREM_TRIALS", stage: 100 },
-            Req::Quest { requirement: "FENKENSTRAIN", stage: 100 },
-            Req::Quest { requirement: "ZOGRE", stage: 100 },
-            Req::Quest { requirement: "WATERFALL", stage: 100 },
+            Req::Skill {
+                skill: 18,
+                level: 40,
+                soft: true,
+            },
+            Req::Skill {
+                skill: 1,
+                level: 20,
+                soft: false,
+            },
+            Req::Quest {
+                requirement: "BONE_MAN_1",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FREM_TRIALS",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FENKENSTRAIN",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "ZOGRE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "WATERFALL",
+                stage: 100,
+            },
         ],
     ),
     (
         "LAND_GOBLINS",
         "LAND_OF_THE_GOBLINS",
         &[
-            Req::Quest { requirement: "ANOTHER_SLICE", stage: 100 },
-            Req::Quest { requirement: "FISHING_CONTEST", stage: 100 },
-            Req::Skill { skill: 16, level: 38, soft: false },
-            Req::Skill { skill: 10, level: 40, soft: false },
-            Req::Skill { skill: 17, level: 45, soft: false },
-            Req::Skill { skill: 15, level: 48, soft: false },
+            Req::Quest {
+                requirement: "ANOTHER_SLICE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FISHING_CONTEST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 38,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 10,
+                level: 40,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 45,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 48,
+                soft: false,
+            },
         ],
     ),
     (
         "PATH_GLOUPHRIE",
         "THE_PATH_OF_GLOUPHRIE",
         &[
-            Req::Quest { requirement: "GLOUPHRIE", stage: 100 },
-            Req::Quest { requirement: "GNOME_VILLAGE", stage: 100 },
-            Req::Quest { requirement: "WATERFALL", stage: 100 },
-            Req::Skill { skill: 16, level: 45, soft: false },
-            Req::Skill { skill: 4, level: 47, soft: false },
-            Req::Skill { skill: 18, level: 56, soft: false },
-            Req::Skill { skill: 2, level: 60, soft: false },
-            Req::Skill { skill: 17, level: 56, soft: false },
+            Req::Quest {
+                requirement: "GLOUPHRIE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GNOME_VILLAGE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "WATERFALL",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 45,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 4,
+                level: 47,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 18,
+                level: 56,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 2,
+                level: 60,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 56,
+                soft: false,
+            },
         ],
     ),
     (
         "DEFENDER_VARROCK",
         "DEFENDER_OF_VARROCK",
         &[
-            Req::Quest { requirement: "ARRAV", stage: 100 },
-            Req::Quest { requirement: "KNIGHT_SWORD", stage: 100 },
-            Req::Quest { requirement: "DEMON_SLAYER", stage: 100 },
-            Req::Quest { requirement: "IKOV", stage: 100 },
-            Req::Quest { requirement: "FAMILY_CREST", stage: 100 },
-            Req::Quest { requirement: "WHAT_LIES_BELOW", stage: 100 },
-            Req::Quest { requirement: "GARDEN", stage: 100 },
-            Req::Skill { skill: 16, level: 51, soft: false },
-            Req::Skill { skill: 21, level: 51, soft: false },
-            Req::Skill { skill: 14, level: 59, soft: false },
-            Req::Skill { skill: 13, level: 54, soft: false },
+            Req::Quest {
+                requirement: "ARRAV",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "KNIGHT_SWORD",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "DEMON_SLAYER",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "IKOV",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "FAMILY_CREST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "WHAT_LIES_BELOW",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "GARDEN",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 51,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 21,
+                level: 51,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 59,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 13,
+                level: 54,
+                soft: false,
+            },
         ],
     ),
     (
         "SPIRIT_OF_SUMMER",
         "SPIRIT_OF_SUMMER",
         &[
-            Req::Quest { requirement: "RESTLESS_GHOST", stage: 100 },
-            Req::Skill { skill: 22, level: 40, soft: false },
-            Req::Skill { skill: 19, level: 26, soft: false },
-            Req::Skill { skill: 5, level: 35, soft: false },
-            Req::Skill { skill: 23, level: 19, soft: false },
+            Req::Quest {
+                requirement: "RESTLESS_GHOST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 22,
+                level: 40,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 19,
+                level: 26,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 5,
+                level: 35,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 23,
+                level: 19,
+                soft: false,
+            },
         ],
     ),
     (
         "SUMMERS_END",
         "SUMMERS_END",
         &[
-            Req::Quest { requirement: "SPIRIT_OF_SUMMER", stage: 100 },
-            Req::Skill { skill: 11, level: 47, soft: false },
-            Req::Skill { skill: 21, level: 35, soft: false },
-            Req::Skill { skill: 14, level: 45, soft: false },
-            Req::Skill { skill: 5, level: 55, soft: false },
-            Req::Skill { skill: 23, level: 23, soft: false },
-            Req::Skill { skill: 8, level: 37, soft: false },
+            Req::Quest {
+                requirement: "SPIRIT_OF_SUMMER",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 47,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 21,
+                level: 35,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 45,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 5,
+                level: 55,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 23,
+                level: 23,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 8,
+                level: 37,
+                soft: false,
+            },
         ],
     ),
     (
         "SEERGAZE",
         "LEGACY_OF_SEERGAZE",
         &[
-            Req::Quest { requirement: "HALLOWVALE", stage: 100 },
-            Req::Skill { skill: 16, level: 29, soft: false },
-            Req::Skill { skill: 22, level: 20, soft: false },
-            Req::Skill { skill: 12, level: 47, soft: false },
-            Req::Skill { skill: 11, level: 40, soft: false },
-            Req::Skill { skill: 6, level: 49, soft: false },
-            Req::Skill { skill: 14, level: 35, soft: false },
-            Req::Skill { skill: 18, level: 31, soft: false },
+            Req::Quest {
+                requirement: "HALLOWVALE",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 16,
+                level: 29,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 22,
+                level: 20,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 47,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 40,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 49,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 35,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 18,
+                level: 31,
+                soft: false,
+            },
         ],
     ),
     (
         "SMOKING_KILLS",
         "SMOKING_KILLS",
         &[
-            Req::Quest { requirement: "RESTLESS_GHOST", stage: 100 },
-            Req::Quest { requirement: "ICTHLARIN", stage: 100 },
-            Req::Skill { skill: 12, level: 25, soft: false },
-            Req::Skill { skill: 18, level: 35, soft: false },
+            Req::Quest {
+                requirement: "RESTLESS_GHOST",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "ICTHLARIN",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 12,
+                level: 25,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 18,
+                level: 35,
+                soft: false,
+            },
         ],
     ),
     (
         "WHILE_GUTHIX_SLEEPS",
         "WHILE_GUTHIX_SLEEPS",
         &[
-            Req::Skill { skill: 23, level: 23, soft: false },
-            Req::Skill { skill: 21, level: 55, soft: false },
-            Req::Skill { skill: 17, level: 60, soft: false },
-            Req::Skill { skill: 1, level: 65, soft: false },
-            Req::Skill { skill: 19, level: 65, soft: false },
-            Req::Skill { skill: 15, level: 65, soft: false },
-            Req::Skill { skill: 6, level: 75, soft: false },
-            Req::Quest { requirement: "DEFENDER_VARROCK", stage: 100 },
-            Req::Quest { requirement: "DREAM_MENTOR", stage: 100 },
-            Req::Quest { requirement: "SAND", stage: 100 },
-            Req::Quest { requirement: "KINGS_RANSOM", stage: 100 },
-            Req::Quest { requirement: "LEGEND", stage: 100 },
-            Req::Quest { requirement: "MEP_2", stage: 100 },
-            Req::Quest { requirement: "PATH_GLOUPHRIE", stage: 100 },
-            Req::Quest { requirement: "RFD", stage: 100 },
-            Req::Quest { requirement: "SUMMERS_END", stage: 100 },
-            Req::Quest { requirement: "SWAN", stage: 100 },
-            Req::Quest { requirement: "TEARS_OF_GUTHIX", stage: 100 },
-            Req::Quest { requirement: "ZOGRE", stage: 100 },
+            Req::Skill {
+                skill: 23,
+                level: 23,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 21,
+                level: 55,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 17,
+                level: 60,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 1,
+                level: 65,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 19,
+                level: 65,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 15,
+                level: 65,
+                soft: false,
+            },
+            Req::Skill {
+                skill: 6,
+                level: 75,
+                soft: false,
+            },
+            Req::Quest {
+                requirement: "DEFENDER_VARROCK",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "DREAM_MENTOR",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SAND",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "KINGS_RANSOM",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "LEGEND",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "MEP_2",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "PATH_GLOUPHRIE",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "RFD",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SUMMERS_END",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "SWAN",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "TEARS_OF_GUTHIX",
+                stage: 100,
+            },
+            Req::Quest {
+                requirement: "ZOGRE",
+                stage: 100,
+            },
         ],
     ),
     (
         "ALL_FIRED_UP",
         "ALL_FIRED_UP",
         &[
-            Req::Quest { requirement: "PRIEST", stage: 100 },
-            Req::Skill { skill: 11, level: 43, soft: false },
+            Req::Quest {
+                requirement: "PRIEST",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 11,
+                level: 43,
+                soft: false,
+            },
         ],
     ),
     (
         "KENNITHS_CONCERNS",
         "KENNITHS_CONCERNS",
         &[
-            Req::Quest { requirement: "SLUG_MENACE", stage: 100 },
-            Req::Skill { skill: 14, level: 46, soft: false },
+            Req::Quest {
+                requirement: "SLUG_MENACE",
+                stage: 100,
+            },
+            Req::Skill {
+                skill: 14,
+                level: 46,
+                soft: false,
+            },
         ],
     ),
 ];

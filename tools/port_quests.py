@@ -211,7 +211,19 @@ def render():
             f'pub const BUTTON_NAMES: [(i32, Name); {len(labels)}] = [']
     out += [f'    ({b}, {v}),' for b, v in labels]
     out += ['];', '']
-    return '\n'.join(out)
+    return formatted('\n'.join(out))
+
+
+def formatted(text):
+    """The text as `cargo fmt` leaves it: rustfmt (edition 2024) over a scratch copy."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        scratch = pathlib.Path(folder) / 'table.rs'
+        scratch.write_text(text, encoding='utf-8', newline='\n')
+        result = subprocess.run(['rustfmt', '--edition', '2024', str(scratch)], capture_output=True, cwd=ROOT)
+        if result.returncode:
+            raise RuntimeError('rustfmt failed: ' + result.stderr.decode(errors='replace'))
+        return read(scratch)
 
 
 def main():
