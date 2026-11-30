@@ -213,6 +213,11 @@ it makes must be answered identically by the native recording host (a shared ser
 a port's own: its block in `oracle/content-kit/hosts.rs`). A changed stand-in changes every dialogue port's provenance: regenerate each and check
 their corpora are byte-identical, or explain why not.
 
+## The listener kit
+
+In progress (CodeWithBryan/rustscape, content/listener-kit): the shared oracle, replay and live registration for
+content written as InteractionListeners and option handlers.
+
 ## Two conventions in the tree
 
 - **The kit** (this page): new content ports, dialogues first, go through `world/content` (the native module, checked
