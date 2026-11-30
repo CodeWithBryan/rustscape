@@ -1,5 +1,25 @@
 # Force movement
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For ForceMovement (world/force_movement), run `cargo test -p rs09-server
+  --test all suite::force_movement::` and `cargo xtask force-movement-oracle --check`
+  with Python/JDK 11, plus the pulses, update_masks and prepared_masks
+  suites. Preserve the 846 cases. Keep run's VERY_HIGH priority written on
+  the animation objects (the shared WALK_ANIMATION included), the location
+  read before the start is checked, start's ceil(distance / (speed * 0.1))
+  ticks with Java's infinite/NaN casts, the instance run's own commence
+  ticks and path-speed swap, run(e, start, dest)'s direction from the
+  entity, the strictly-larger axis of the packed delta, ForceMoveCtx's null
+  direction after the impact handler call, and Pulse.update's catch and
+  stop. The pulse base is the native pulses::Pulse; every outside call is a
+  required Host service with no default.
+
+## Overview
+
 `world::force_movement` ports core/game/node/entity/impl/ForceMovement: the
 pulse that moves an entity from a start tile to a destination with the
 ForceMove update mask, used by agility obstacles, doors and shortcuts. It is

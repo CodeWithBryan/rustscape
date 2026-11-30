@@ -1,5 +1,40 @@
 # World-trace oracle
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the world-trace oracle (oracle/world-trace, fixtures/world-trace), run
+  `cargo test -p rs09-server --test all suite::world_trace::` and `cargo xtask
+  world-trace-oracle --check` with Python/JDK 11 and the pinned cache. It
+  compiles all 3,487 original server sources unchanged, boots them headless
+  through the original ServerConfigParser.parse and GameWorld.prompt(false)
+  and drives ticks by hand: four scenarios (start-up, a new character, two
+  characters, a returning character), 111 records. No native world replays
+  it. The fixture describes the original only and clears no acceptance gate.
+  Keep every host input explicit: the clock and unseeded Random constructions
+  are redirected call sites (census in provenance), the three shared
+  generators and the world thread's ThreadLocalRandom are replaced or seeded,
+  and Dispatchers.Default and the management-event queue run on the world
+  thread when the harness pumps. The generator must find two fresh JVM passes
+  identical before it writes or accepts a fixture; never mask a differing
+  field to get there. The original's world depends on identity hash codes
+  (measured: one extra hash handed out before start-up changed NPC state from
+  tick 3), so the JVM runs with -XX:hashCode=2 and identity-keyed collections
+  iterate by insertion history; keep that flag, and do not present the trace
+  as the only valid execution. Class-scan order and directory order are
+  observed to repeat on this JDK build and operating system, not pinned.
+  Not covered: the socket, the 600 ms worker loop with its timeout and restart
+  checks, Server.main's networking, shutdown, bots (enable_bots=false is the
+  one configuration change), any client input after login, a clean logout,
+  reconnect, the lobby and the 50-tick autosave. Bump the schema number when
+  records change. The run directory is guarded: a write outside it, a socket
+  or a process fails the run. It must never open a database other than the
+  SQLite files the original creates inside that directory.
+
+## Overview
+
 Every other oracle in this repository runs a few original classes in
 isolation. This one boots the whole original server, headless, and records what
 it does tick by tick, so that later work can compare a native world with it.

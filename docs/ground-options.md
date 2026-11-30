@@ -1,5 +1,25 @@
 # Owning-world ground option tables
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For owning-world ground option bindings, run ground_options, interaction_options,
+  item_option_registry, ground_action/ground_target, shared ownership, player_walk,
+  interaction_runtime/world_pulses, pickup and all ground/chunk/scene tests plus
+  both live examples; reproduce ground-options-oracle and the affected existing
+  corpora. Ground tables use cached Item definition arrays but current-ID handler
+  lookup. Preserve location-based array selection, local type failures, partial
+  initialization and old exposed arrays. Bind actual native handler objects;
+  reject foreign actor domains even when they share a runner or numeric IDs.
+  Exposed table views retain the exact subtype; old arrays retain native handlers
+  without rooting dead ground/actor graphs. Arena lifetime is conservative, not
+  proof of complete plugin GC. No guards span the default-locale operation.
+  Constructor defaults are not packet/navigation/arrival or live Take proof.
+
+## Overview
+
 `world::ground_options` joins actual GroundItem state, canonical actor-domain
 identities, cached Item definitions, InteractPlugin option initialization and
 ItemDefinition's native local/global registry. Ground constructors in both live

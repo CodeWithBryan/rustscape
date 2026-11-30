@@ -1,5 +1,25 @@
 # Plain dialogue and Continue
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For plain dialogue or Continue changes, reproduce plain-dialogue-oracle and the
+  affected input/interface/bank corpora; run plain_dialogue, input_prompt, interfaces,
+  bank_interface and all three controlled examples. Preserve the initial424 cases
+  and all430 current observations. Compare unchanged DialUtils plus exact selected
+  sender/Continue bodies; retain mutable message arrays, getter order, late
+  interpreter/queue/manager/listener/plugin reads and completed failure prefixes.
+  Never expose Java adapter fields that bypass original Kotlin getter calls.
+  Positive finite limits preserve UTF16/ASCII tags, float sizing, signed accumulator
+  wrap, duplicate-tag removal and the original four-line truncation. Nonpositive
+  limits and nonprogressing tagged resource-failure cases are explicit rejected
+  boundaries, not full failure parity. No guard spans a callback. Controlled empty
+  action queues do not establish full content dialogue.
+
+## Overview
+
 `world/plain_dialogue.rs` ports the complete finite positive-limit DialUtils
 splitting algorithm and selected plain DialogueInterpreter sender. The430-case
 JVM corpus compiles unchanged DialUtils.kt and exact selected Java/Kotlin sender

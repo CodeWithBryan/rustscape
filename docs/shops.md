@@ -1,5 +1,36 @@
 # Shops
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For shops (world/shops: Shop, ShopItem, ShopListener, Shops' start-up,
+  tick, NPC, destination and 620/621 interface listeners), run
+  `cargo test -p rs09-server --test all suite::shops::` and `cargo xtask shops-oracle
+  --check` with Python/JDK 11, plus the inventory, container_ownership,
+  container_listeners, interfaces, input_prompt, ironman, owned_player,
+  bank_interface, item_definitions, item_config, startup and trade suites.
+  Preserve all 634 cases and their frame bytes; the 245 pinned rows are
+  compared in 12 of them. Keep the joins (native containers and listener
+  objects, InterfaceManager, typed callbacks in the InterfaceListeners
+  registry, input prompt with AmountScript, Ironman, definitions) and every
+  other call a required Host service in the original order with no default.
+  Keep the quirks: the per-use personalized read, needsUpdate never cleared,
+  duplicate listeners from repeated tabs, the buy price computed on every 620
+  button, last-match getStockSlot and the note slot beyond the stock array,
+  4067 sellable but refused by the value message, the shared general stock's
+  "too full" check for every shop, wrapping and clamping amounts, tick 0
+  clearing the player stock and an interval of 0 failing every tick. Item
+  definitions in the corpus are authored inputs. `rs09-server --world`
+  installs the library (world/live/shopping.rs: start-up at boot, the tick
+  listener, the NPC listeners with the destination override, 620/621, the
+  amount prompts); the Grand Exchange recirculation, tanning, item views
+  and the quest-gated listeners stay refused there. ShoppingPlugin.java is
+  commented out in the pinned source.
+
+## Overview
+
 `world/shops` ports the shop engine: building every shop from `shops.json`,
 each shop's stock and the player's view of it, the two shop interfaces (620
 stock, 621 inventory side), buying and selling with the original price

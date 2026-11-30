@@ -1,5 +1,50 @@
 # Native scenery replacement and server collision
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For scenery replacement/restoration, run `cargo test -p rs09-server --test all suite::scenery::`
+  and `cargo xtask scenery-oracle --check` with Python/JDK 11. Preserve wrapper
+  identity, constructed/replaced handles, stop/submit order, partial failures,
+  destruction callbacks, captured versus live pulse references and late object
+  field reads when serializing updates. Landscape storage/chunk selection and
+  ground spawning are explicit adapters; this is not live world integration.
+
+- For server collision flags, run `cargo test -p rs09-server --test all suite::clipping::`
+  and `cargo xtask clipping-oracle --check` with Python/JDK 11. Preserve default
+  movement/projectile values, signed wrapping, flat array indexing, border calls,
+  movement-before-projectile order and partial callback failures. Server flags
+  differ from RT4 CollisionMap. Region loading/routing and mapscape application
+  remain separate; malformed object rectangles are bounded at 65,536 writes.
+
+- For chunk scenery storage, also run `cargo test -p rs09-server --test all suite::chunk::`
+  and `cargo xtask chunk-oracle --check` with Python/JDK 11. Preserve four-slot
+  capacity, static/dynamic object identity, duplicate rules, retained locations,
+  copy/rebase order and the static write before constructor failure. Item/entity
+  lists, dynamic-region rotation and chunk synchronization remain separate work.
+
+- For landscape placement/removal/decoding, run `cargo test -p rs09-server
+  --test all suite::landscape::` and `cargo xtask landscape-oracle --check` with Python/JDK 11.
+  Preserve constructor-retained definitions, storage-before-clipping order,
+  argument-vs-current definition use on removal, floor markers, projectile phases,
+  bridge-plane adjustment, object-count mutation and smart-stream read positions.
+  Region load/storage/routing, child-definition actions and full cache definition
+  decoding are explicit oracle bindings; live world sessions remain separate.
+
+- For terrain/mapscape parsing and floor clipping, run `cargo test -p
+  rs09-server --test all suite::mapscape::` and `cargo xtask mapscape-oracle --check` with
+  Python/JDK 11. Preserve z/x/y parsing, z/chunk-x/chunk-y/x/y clipping, unknown
+  flag normalization without clearing existing wall/object bits, bridge-plane
+  changes, separate source/destination chunk tables, null chunk consumption,
+  captured landscape references and partial errors. Canonical hashes include
+  every map byte, both chunk tables/landscape arrays and allocated movement
+  flags; getter/flag call counts are also compared. Region loading/routing and
+  dynamic-region ownership are explicit adapters, not a live world proof.
+
+## Overview
+
 `server::world::scenery` ports SceneryBuilder's replacement, addition, removal,
 update and four captured pulse bodies. `server::world::clipping` ports the
 server ChunkFlags masks and mutation order. `world::chunk` supplies RegionChunk

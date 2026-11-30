@@ -1,5 +1,24 @@
 # Item-on-NPC basics (`world::item_on_npc`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the item-on-NPC basics (world/item_on_npc: FeedOnStrayDog and
+  FeedFaladorSheepdog with the Bones and Meat tables, CiderOnForester with
+  its dialogue file), run `cargo test -p rs09-server --test all
+  suite::item_on_npc::`. There is no JVM corpus: the test is a
+  recording host written from the pinned sources, so do not call the module
+  differentially verified. The live world registers both classes and the
+  four global_items2 use-with classes at boot; after touching
+  world/live/items/everyday.rs run the live_world `usewith` scenario
+  (docs/live-world.md). Every other global_items2::Host service stays a
+  refusal by name there; join a service before installing a class that
+  reaches it.
+
+## Overview
+
 Scope: three listener classes of the pinned
 `content/global/handlers/item/withnpc` package, with the two tables the
 dog listeners read and the cider listener's dialogue file. Nothing else of

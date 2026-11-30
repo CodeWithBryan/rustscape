@@ -1,5 +1,27 @@
 # Native world-session transport and player updates
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For player render/rebuild changes, run player_render and rebuild tests and
+  `cargo xtask player-render-oracle --check` with Python/JDK 11. Preserve ordered
+  local membership, LinkedList iterator checks, the nine-addition limit, maximum
+  255 locals, cached appearance stamps, mask ordering, partial callbacks and the
+  original normal-rebuild key order/location publication. Mask contents/spatial
+  enumeration in that corpus are explicit services, not a full Player claim.
+
+- For world-session stream changes, run world_session and existing login/transport
+  tests plus the network/login oracle/interop gates above. Success requires an
+  explicit ready native world; default startup still reports unavailable. Preserve
+  coalesced post-login bytes, independent bounded directions, early online checks,
+  original nonce detail, disconnect cancellation and queue-budget release. The
+  stationary player_session example is a transport fixture, not full profile,
+  Player.init, movement, NPC/content, bank/shop or capacity evidence.
+
+## Overview
+
 The server transport can now hand authenticated native player metadata to an
 owning world through `world::session::World`. A ready `Joined` supplies rights,
 network player index, and bounded inbound/outbound frame channels. The transport

@@ -1,5 +1,28 @@
 # Social systems: friends, ignores, private messages, clans, chat
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For friends/ignores, private messages, clans, ManagementEvents, GlobalChat,
+  public ChatMessage state or the social packets (world/social), run
+  `cargo test -p rs09-server --test all suite::social::` and `cargo xtask social-oracle
+  --check` with Python/JDK 11, plus the player, player_save, repository,
+  settings and update_masks suites. Preserve all 166 cases. Packets are
+  queued when sent and built at the flush (late contact/clan/pm_index reads);
+  the management queue drains only when the host pumps it, in queue order;
+  Kotlin assignments of clan join/kick requirements run the cleaning/updating
+  Java setters; private messages ignore privacy and ignores; the pinned world
+  has no management server (chat settings always send the "unavailable"
+  message and ignore the private setting). Contacts are a JavaHashMap: keep
+  put/remove/clear order. Clock reads and unseeded Random seeds are recorded
+  host inputs; every other system is a required service with no default.
+  A library: nothing installs it; MessageLog, quick chat and inter-world
+  networking are not ported.
+
+## Overview
+
 `crates/server/src/world/social/` ports, as a library, the pinned social
 code a login and a playable world need:
 

@@ -1,5 +1,30 @@
 # NPCs made and changed at runtime
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For runtime NPC members (world/npc_runtime: the NPC constructors,
+  transform, transformWithHpCarryover, reTransform, NPC.clear, Entity.init,
+  Entity.clear), run `cargo test -p rs09-server --test all suite::npc_runtime::` and
+  `cargo xtask npc-runtime-oracle --check` with Python/JDK 11, plus the
+  npc_init, repository, entity_regions, npc_masks and npc_classes suites.
+  Preserve the 912 cases (362 designed, 550 injected failures). Keep the
+  constructor's two definition lookups (the name before the entity exists,
+  the field after id and originalId), transform's id written before the
+  lookup and a null definition stored before its name is read, the new
+  InteractPlugin before initConfig/configure and its setDefault after, the
+  ordinal asked and the synced slot unregistered only back at the original
+  id, the mask always registered, clear's active=false before anything else
+  and the pulse manager cleared with or without a location, and the
+  behaviour told last. NPC.init stays world/npc_init (npc-init-oracle);
+  field writes are Host accessors, every outside call a required service.
+  `rs09-server --world` still uses its own port (world/live/runtime_npcs.rs);
+  docs/npc-runtime.md lists the replacements.
+
+## Overview
+
 `crates/server/src/world/npc_runtime.rs` holds the `NPC` and `Entity` members
 that run after the start-up: the three `NPC` constructors (`construct`,
 `new_npc_at`, `new_npc`), `NPC.transform(id)`, `transformWithHpCarryover(id)`,

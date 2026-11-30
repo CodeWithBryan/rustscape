@@ -1,5 +1,23 @@
 # Ground items in the owning world
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For owning-world ground assembly or ClearRegionChunk changes, also run the
+  clear_chunk differential target and both movement_session/npc_session examples;
+  reproduce clear-chunk-oracle with Python/JDK11. Keep Scene/actors on the same
+  canonical Runner and reject foreign handles. Use actual account UID/name and
+  retained player viewport/rebuild state. Clear flags only after all viewers and
+  run the manager after reset. Test rebuild/plane clear-before-sync, UID rebinding
+  and disconnected-owner release; metadata must not retain actor leases itself.
+  The opt-in probe's missing Take/Drop/default interaction, item plugins, region
+  inactivity and full profiles remain explicit. Live item visibility does not
+  prove those handlers, complete startup, render fidelity or capacity.
+
+## Overview
+
 `world::ground_world` joins the ported ground item, manager, spawn and loader
 implementations to the existing canonical `player_walk::State` and `Scene`.
 `Parts::new` rejects actors and scenes backed by different global pulse runners.

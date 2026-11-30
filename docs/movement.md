@@ -1,5 +1,22 @@
 # Movement pulses and destinations
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For MovementPulse/DestinationFlag/truncateLoc changes, run movement tests and
+  `cargo xtask movement-oracle --check` with Python/JDK 11. Preserve live pulse
+  handles/Location aliases, constructor replacement, base checks versus current
+  destination, early region gating, weak/normal script order, callback reentrancy,
+  moving/combat targets, exact truncation equality, near/interaction exception
+  paths and partial path consumption. Node IDs must remain bound to the same
+  nodes for the lifetime of a pulse and its captured checks. Entity, queue,
+  pathfinder, content and packet services are explicit oracle boundaries; this
+  does not establish live movement or complete world integration.
+
+## Overview
+
 `crates/server/src/world/movement/` ports the original MovementPulse orchestration,
 DestinationFlag geometry, Node center calculations used by that flow, and
 ContentAPI.truncateLoc. The owning world still supplies entities, queue/pathfinder

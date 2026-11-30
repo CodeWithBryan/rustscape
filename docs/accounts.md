@@ -1,5 +1,17 @@
 # Native account library
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For account/password changes, also run the server auth tests,
+  `cargo xtask auth-oracle --check` and `cargo xtask auth-interop`. Use the same
+  Python/JDK 11 selection as the login oracle. Account clock/entropy adapters
+  must remain explicit; do not infer SQL or world-entry parity from these tests.
+
+## Overview
+
 `rs09-server::auth` implements the pinned account records, in-memory and SQL
 storage, development/production authentication rules and BCrypt password format in Rust.
 Configured network endpoints use it after packet validation, through separate

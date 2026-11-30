@@ -1,5 +1,19 @@
 # Native player attribute persistence
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For attribute persistence changes, run `cargo test -p rs09-server --test all suite::attributes::`
+  and `cargo xtask attributes-oracle --check` with Python/JDK 11. Preserve prefix
+  quirks, nullable values, duplicate saved keys, expiration sampling and failed-load
+  mutation order. XML fixtures use original DOM-produced observations and file
+  bytes in isolated temporary directories, never user save files. This does not
+  establish complete profile loading, Entity event dispatch or general XML parity.
+
+## Overview
+
 `server::player::attributes` implements the GameAttributes store and the
 PlayerSaveParser.parseAttributes / PlayerSaver.saveAttributes profile sections.
 It supports typed integers, longs, shorts, bytes, booleans, strings, shared

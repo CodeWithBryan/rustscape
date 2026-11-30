@@ -1,5 +1,25 @@
 # Ground request and canonical arrival
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- Ground packet Lookup now exposes only the actual player-location and native
+  GroundItemManager.get operations it uses. Keep the original manager bound by
+  owning-world adapters. ground_runtime joins this packet algorithm to captured
+  ground tables and the canonical legacy scheduler. Invalid clicks preserve the
+  world Option.NULL object without a second interaction read. Valid dispatch
+  re-reads the table after plugins/listeners but retains the selected option.
+  Reject foreign/nonplayer request handles and foreign target/table captures
+  before entering legacy scheduling. Run ground_runtime and the existing ground-
+  action/options/target, interaction/runtime/player-walk/pickup and ground suites,
+  fresh affected original corpora and workspace checks. Its composition tests
+  record typed handler arrival, not full Pickup/profile/container or live Take
+  integration.
+
+## Overview
+
 `world/ground_runtime.rs` connects the existing original ground packet algorithm
 to actual `ground_options::Captured` tables and the canonical legacy scheduler.
 Its required `Bindings` extend `legacy_runtime::Bindings`. The owning world must

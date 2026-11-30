@@ -1,5 +1,34 @@
 # Player tab systems (`world/player_tabs`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the player tab systems (world/player_tabs: WeaponInterface, LevelUp and
+  getSkillJingle, EmoteManager/Emotes, MusicPlayer/MusicZone.enter,
+  QuestRepository.syncronizeTab/forButtonId/forIndex and the base
+  Quest.getConfig), run `cargo test -p rs09-server --test all --
+  suite::player_tabs:: suite::world_login::` and `cargo xtask player-tabs-oracle --check` with Python/JDK
+  11, plus the combat_swing, combat_pulse, spells, prayer and player_state
+  suites. Preserve the 5,041 cases. Keep definition 92's type for the weapon
+  tab's pane and child, the attack style read first in ensureStyleIndex, the
+  special bar set before the animations, every repeated style index, spell
+  book and getNew(3) read, the non-combat spell cast failure, the global
+  definition mutation of openAutocastSelect, the 24 flashing-icon reads, the
+  per-milestone combat level read, the nested skillcape unlock inside
+  EmoteManager.refresh, lock's refresh without a removal, music key 62 as a
+  list index, play's early null read when looping, tick's swallowed send and
+  the varbit-or-varp choice by config length. Emote, song and quest state is
+  the persisted state in player/persisted, joined, not copied. Every outside
+  call is a required service; quest getConfig overrides and updateVarps,
+  Skillcape.trim and the SALUTE, GOBLIN_BOW and GIVE_THANKS plays are
+  content services. world_login joins these libraries to the canonical
+  player (only the quest tab stays replayed); world/live/tabs.rs installs
+  them in `rs09-server --world` (see docs/live-world.md).
+
+## Overview
+
 `crates/server/src/world/player_tabs/` ports the player's core tab systems:
 the weapon tab, the level-up reward and flashing skill icons, the emote tab,
 the music player and the quest tab's synchronisation. Each is a library over

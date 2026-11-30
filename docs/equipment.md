@@ -1,5 +1,27 @@
 # Equipment container and listener
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For EquipmentContainer/EquipmentListener or generic two-argument add dispatch,
+  run equipment, inventory/container_ownership/container_listeners, owned_player,
+  player_inventory/inventory_listener, settings/core_data/shared_ownership and
+  affected world/mask/headless/examples. Reproduce equipment-oracle and the prior
+  inventory/ownership/listener/player/Settings/core-profile/item/config/writer
+  corpora. Preserve the base one/three-argument versus virtual two-argument
+  overloads, removal/hook/rollback mutations, forced stack refresh, original
+  input index/name, live cached definitions, slots captured before packets,
+  missing-extension break and bonus narrowing. Equipment's own player field
+  remains a traced edge after clearing listeners; count it once per object.
+  Native plugin payloads retain object identity and never dispatch by labels.
+  No guards span callbacks. Full player weapon/combat/appearance/requirements/
+  perk services, plugin GC and live Equip remain explicit until independently
+  bound; development admission still uses base equipment data.
+
+## Overview
+
 `inventory/equipment.rs` ports the complete control flow of the pinned
 EquipmentContainer, its private EquipmentListener, updateBonuses and stats
 interface update. `equipment::create` constructs the actual 14-slot subtype and

@@ -1,5 +1,42 @@
 # Weapon special attacks
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For weapon special attacks (world/special_attacks: the 34 special handler
+  classes with their registration, Player.getSwingHandler's lookup, fireEvent
+  and the instant special, Chainhit's and Snapshot's pulses, Hamstring's and
+  Phantom strike's timers, ContentAPI stun, MultihitTargets.kt) or the
+  combat_pulse Overrides hooks, run `cargo test -p rs09-server --test all
+  suite::special_attacks::` and `cargo xtask special-attacks-oracle --check` with
+  Python/JDK 11, plus the combat_swing, combat_pulse, spells, prayer,
+  content_timers, npc_classes, player_tabs, equipment and settings suites
+  and combat-swing-oracle/combat-pulse-oracle. Preserve the 3,705 cases.
+  Keep the lookup the original's (register's specialHandlers map per base
+  handler, getSpecial on the pulse style's handler while the bar is on),
+  the overriding bodies reached where the original's virtual calls are (the
+  base adjustBattleState recursion included) and super bodies as `*_super`,
+  drainSpecial switching the bar off before the energy test, Liquefy's
+  flipping setter, the `&&` registration chains, Weaken's hit as the delay,
+  the -1 of Excalibur, Rampage and Clobber's OSRS body, Clobber's safe casts,
+  QuickSmash's reach-before-energy order and its own impact, Chainhit's
+  stored list popped per bounce with 10 energy each, Sweep's state as its own
+  target outside multi, Slice and dice's unset main style, Warstrike's drain
+  chain, Descent's shared weapon object, Shove's four location reads and the
+  finders' filter-before-take. Special energy is the native Settings; every
+  other call is a required Host service with no default. The
+  dragonfire handler, FireType, SwitchAttack, MultiSwingHandler,
+  MixedSwingHandlers and the dragon classes are world/dragonfire, and the
+  equipment registers and the chinchompa and salamander handlers are
+  world/equipment_registers (docs/dragonfire.md, docs/equipment-registers.md); `rs09-server --world` installs the library: the 34 handlers are
+  registered at boot, the live world answers overrides, swing_handler,
+  special_attacks::Host and the combat tab's special services
+  (world/live/combat/specials.rs, docs/live-world.md).
+
+## Overview
+
 `world::special_attacks` ports the weapon special attack handlers of the
 pinned server: the 34 `@Initializable` classes of
 content/global/handlers/item/equipment/special (`AncientMace`, `Backstab`,

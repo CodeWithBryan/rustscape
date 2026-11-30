@@ -1,5 +1,40 @@
 # Instanced (dynamic) regions
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For DynamicRegion or RegionChunk instancing (world/dynamic_region.rs:
+  construction, reserved areas and findZoneBorders, create/copy/replaceChunk,
+  rebuildClippingFlags, RegionChunk.rotate, link, multiway, music, clear, the
+  flagInactive override, removeRegion; region_activity's `Kind` and `_in`
+  functions) or the instanced scene packets (world/dynamic_scene.rs:
+  BuildDynamicScene, Player.updateSceneGraph's choice, MinimapState,
+  ClearMinimapFlag), run `cargo test -p rs09-server --test all suite::dynamic_regions::`
+  and `cargo xtask dynamic-regions-oracle --check` with Python/JDK 11 (it
+  exports the pinned cache regions, definitions and keys itself), plus the
+  zones, entity_regions, chunk_sync, map_chunk_render, scene, clipping,
+  scenery, region_load, world_update and wilderness suites and zones-oracle.
+  Preserve the 36 cases over 52 real cache regions. Keep an instance's first
+  load onto its own chunks before the replacement is stored, registration
+  after each copy (lookups while building reach a placeholder region), the
+  invalidated/cleared flag keys, the one shared borders object, fifteen
+  probes per row, rotate's first free static slot and diagonal fallback,
+  flagInactive's order (permanent, active parent, linked, Region's own, NPCs,
+  the cleared item list, release, multiway off, every linked region with
+  `&=`), unload without onRegionInactivity and the dropped item list of an
+  instance chunk, the build area lookups that create regions, keys in
+  first-use order and the last scene after the write. The unsuffixed
+  region_activity functions keep refusing an instance. NPC creation and
+  clearing, familiars, ground items, scene updates, logs and the multiway
+  zone are required services with no defaults. One difference is pinned
+  (toggleMulticombat without borders). Nothing installs the library in
+  `--world`; region specifications are not ported (the activity/cutscene
+  framework is world/activities, docs/activities.md).
+
+## Overview
+
 `world/dynamic_region.rs` ports `core.game.world.map.build.DynamicRegion`
 and the instancing parts of RegionChunk and Region it uses; `world/dynamic_scene.rs`
 ports the instanced scene packets. Both are joined to the native scene

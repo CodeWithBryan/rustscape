@@ -1,5 +1,18 @@
 # Character activity, quest and global records
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For saved-data or Java numeric compatibility changes, run
+  `cargo test -p rs09-server --test all suite::saved_data::` and
+  `cargo xtask saved-data-oracle --check` with Python/JDK 11. Preserve record
+  defaults, parse mutation order, signed widths, nullable items and legacy double
+  output. Record adapters do not establish complete profile or item gameplay parity.
+
+## Overview
+
 `server::player::saved_data` provides native records for the pinned ActivityData,
 QuestData and GlobalData classes. The port includes their defaults, ordered JSON
 parsers, scalar/array fields and nontrivial counter/quest/query behavior. Rust

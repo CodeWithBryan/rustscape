@@ -1,5 +1,23 @@
 # Headless agent actions and world view
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- Headless agent actions (`headless/agent.rs`) build packets only through the
+  shared writers in protocol/game/menu.rs (the visual client re-exports them;
+  keep one implementation). The View reads authoritative frames only; never
+  infer outcomes from a sent action. Changes require the protocol menu tests
+  (decoded by the server's ClientAction::decode), the headless agent tests,
+  client lib tests and `live_agent` against the in-process live world. The
+  server's unhandled use-with walk to NPCs/scenery/players exists
+  (world/live/items/use_with.rs, checked by live_world's `usewith` scenario
+  with raw packets); `live_agent` does not drive it yet, so do not claim the
+  agent's use on those is checked live.
+
+## Overview
+
 `rs09_headless::agent` lets an agent fight, talk and use items in the live
 world (`rs09-server --world`) without a renderer. It has three parts:
 

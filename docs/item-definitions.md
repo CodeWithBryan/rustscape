@@ -1,5 +1,25 @@
 # Native server item-cache definitions
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For item-definition changes, run `cargo test -p rs09-server --test all suite::item_definitions::`
+  and `cargo xtask item-oracle --check` with Python/JDK 11. Preserve decoder stop
+  positions, signed-byte strings, missing defaults, ascending template order,
+  self-reference effects, shared arrays/maps and cloned action arrays. With pinned
+  assets also run `cargo run --release -p xtask -- item-audit`; this compares every
+  field and alias from the strict native archive loader with original methods.
+  The pre-content cache definitions do not establish complete items, configuration,
+  inventory/equipment or gameplay. `item-samples` intentionally changes inputs;
+  regenerate/review fixtures only after checking the pinned cache provenance.
+  JDK case-comparison data is authored with `tools/port_jdk_case.py`; use its
+  `--check` mode to validate it. Java casing compares UTF-16 code units, not Rust's
+  current Unicode scalar mappings.
+
+## Overview
+
 `server::definitions::item` loads the original archive-19 item records and applies
 the pinned server's note, lending and recolour transfers. It implements stored
 definition fields, constructor defaults, raw decoding, registry lookup/loading,

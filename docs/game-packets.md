@@ -1,5 +1,21 @@
 # Revision-530 gameplay packet contract
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For gameplay packet changes, run `cargo test -p xtask --test all suite::game_packets::` and
+  `cargo xtask game-packets-oracle --check` with Python/JDK 11. Preserve signed
+  plain shorts versus unsigned transformed fields, final walk offsets, ignored
+  fields/tails, original packet lengths, counter overflow, window reset-byte
+  differences, inventory sentinel/amount formats and chunk-relative locations.
+  The bounded framer may reject malformed/oversized messages. Numeric action
+  decoding and field reads do not establish authoritative action handling,
+  collision changes, UI reducers, login/world startup or playable sessions.
+
+## Overview
+
 `rs09_protocol::game` is the shared wire boundary for the Rust visual client,
 headless client and server. It contains both pinned 256-entry packet-size tables,
 `Frame { opcode, payload }`, a bounded incremental `Decoder`, numeric client

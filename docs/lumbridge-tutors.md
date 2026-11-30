@@ -1,5 +1,42 @@
 # The Lumbridge skill tutors and the Lumbridge Guide
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- The Lumbridge skill tutors and the Lumbridge Guide
+  (docs/lumbridge-tutors.md: Woodsman, Fishing, Mining, Cooking, Crafting
+  and Prayer tutors, LumbridgeGuideDialogue; the *-tutor-dialogue,
+  miningtutor-dialogue and lumbridge-guide-dialogue oracles and
+  content_<module> suites, plus the live_world `skilltutors`, `woodsman`
+  and `lumbridgeguide` scenarios): preserve the 1,165/460/287/601/227/368/
+  1,398 cases. Keep the Woodsman's `freeSlots() == 1` refusal followed by the
+  coin check (whose stage replaces 99), the trimmed cape only above one
+  mastered skill, the unreachable stages, the mining tutor's "Are there are",
+  the Guide's four reads on every pass and second isStaff after end(). None
+  of these seven classes gives a starting tool in the original (the combat
+  tutors Harlan, Nemarti and Mikasi do give items: #86): never add one here. The Guide's
+  quest stages are its own service (the live dialogue host refuses
+  getStage); ModeratorZone.teleport and Graphics.send stay named refusals
+  live. Java DialoguePlugin field calls are world/content/java_plugin.rs.
+- For the Smelting tutor (world/content/varrock:
+  SmithingApparenticeDialogue, the Lumbridge Smelting tutor 4904 and the
+  Varrock Smithing apprentice 7959; it lives under varrock because the kit
+  lays content out by the source's region folder), run `cargo xtask
+  smithing-apparentice-dialogue-oracle --check` with Python/JDK 11, `cargo
+  test -p rs09-server --test all -- suite::content_smithing_apparentice_dialogue::
+  suite::content_registry::` and the live_world `smeltingtutor` scenario,
+  plus what a content port runs (docs/content-porting.md). Preserve the 219 cases (16
+  designed, 203 injected failures). Keep getIds' order {7959, 4904}, the
+  stage written only after its send returns, end() at stage 1 leaving the
+  stage at 1, other stages doing nothing and the button never read. The
+  class calls nothing outside the dialogue library: its Host has no
+  members and nothing is refused live. LumbridgeInstructorNPC (the
+  tutors' AbstractNPC, walk radius 4) is not ported.
+
+## Overview
+
 Seven DialoguePlugins of `content/region/misthalin/lumbridge/dialogue/`, ported to `world::content::lumbridge`, and
 the Smelting tutor's `SmithingApparenticeDialogue` of `content/region/misthalin/varrock/dialogue/`, ported to
 `world::content::varrock`, with the content porting kit (docs/content-porting.md), each checked against its own JVM

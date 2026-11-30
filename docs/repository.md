@@ -1,5 +1,26 @@
 # Player and NPC repository and the disconnection queue
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For NodeList, Repository, DisconnectionQueue or Player.clear/finishClear/
+  allowRemoval (world/repository, world/disconnection), run
+  `cargo test -p rs09-server --test all suite::repository::` and `cargo xtask
+  repository-oracle --check` with Python/JDK 11, plus the tick, world_update,
+  world_session, pulses, owned_player and player_walk suites. Preserve all 625
+  cases. Keep the uid scan over slots 1..size-1 only, remove(null) lowering the
+  size, iterator copies, the last put winning in both maps, the Kotlin
+  null-name failure after the uid map is written, HashMap iteration order
+  (tree bins included) for the queue and names, wait counters kept after a
+  finished entry and after clear(), the forced clear's finally order, and
+  Throwable versus Exception catches. Every outside call is a required
+  service; never answer one from native state. A library: nothing installs
+  it, and the example's index search is not this port.
+
+## Overview
+
 `world/repository` and `world/disconnection` port the original's lists of
 players and NPCs, the name and uid maps, and the queue a leaving player waits
 in until the server may remove it. They are libraries. Nothing installs them:

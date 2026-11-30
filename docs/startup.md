@@ -1,5 +1,38 @@
 # Native start-up (`GameWorld.prompt`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the native start-up (crates/server/src/startup/: loaders, generators,
+  regions, sequence), run `cargo test -p rs09-server --test all suite::startup::` and
+  `cargo xtask startup-loaders-oracle --check` with Python/JDK 11 and the
+  pinned cache; also the suites of the loaders the sequence joins (item/npc/
+  scenery definitions and configs, interfaces, drop_tables, doors, variables).
+  The oracle calls GameWorld.prompt's statements one at a time on the
+  world-trace build and is accepted only if its boot record is byte-identical
+  to the world-trace fixture's; never edit the world-trace harness for it.
+  Preserve the 52 phases (per-phase draws and log lines), 6 tables and 47
+  authored cases. Keep each loader's evaluation order, exception points,
+  Kotlin split/trim/toBoolean rules, the ordinal rotation of overrides, the
+  signed-byte DataMap strings and HashMap song order. Generators are one
+  WorldGenerators per world with explicit Seeds, no defaults. A refused step
+  is logged and makes the start-up incomplete, never skipped or reported as
+  done; the whole-start-up test asserts its mismatches equal KNOWN_GAPS. The
+  World it builds is not playable and nothing installs it. See docs/startup.md.
+  The class scan is a native manifest (startup/scan_order.txt, checked against
+  the boot record): register a class only with a native port, in the original
+  order, and name every other one as content not ported; never draw to fake a
+  generator position. For NPCSpawner, GroundSpawnLoader, the store, the scan
+  steps or the timers there, also run chunk_sync, ground_spawn_loader,
+  npc_spawns, npc_init, repository and timer_registry, and reproduce
+  `cargo xtask startup-draws-oracle --check`: it attributes every start-up
+  draw to its class and is accepted only if its phase lines equal the
+  startup-loaders fixture's. Start-up writes go through Inputs::writes.
+
+## Overview
+
 `crates/server/src/startup/` holds the original server's start-up as a native
 library: the loaders that had no port, one world-owned set of the original's
 random generators, the class scan as a native registration manifest, and the

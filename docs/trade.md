@@ -1,5 +1,33 @@
 # Player requests and trading
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For requests or trading (world/trade: RequestManager, RequestType,
+  TradeModule, TradeContainer, TradeCloseEvent, TradeInterfacePlugin), run
+  `cargo test -p rs09-server --test all suite::trade::` and `cargo xtask trade-oracle
+  --check` with Python/JDK 11, plus the inventory, container_ownership,
+  container_listeners, interfaces, input_prompt, ironman, owned_player and
+  bank_interface suites. Preserve all 373 cases and their frame bytes. The
+  trade runs on native containers, the native InterfaceManager with the typed
+  TradeClose event (its reentrant partner close included), native Ironman and
+  the native input prompt with AmountScript; keep those joins, and keep every
+  other call a required Host service in the original order with no default.
+  Keep the quirks: no request timeout, the stale lastRequest accepted, the
+  requester's own interface closed, Int-wrapping distance, the placeholder's
+  stage 0, update's re-read stage, the in-place clamp at the exchange with
+  amount-0 ground items, stack overflow lost, the unconditional bot lookups,
+  Offer-X without m. The alert pulse body is ported; its scheduling, the
+  real InventoryListener and every content service are not in the corpus.
+  `rs09-server --world` installs the library (world/live/trading.rs:
+  requests from the Trade with option, the plugin on 334/335/336, the close
+  event, the alert pulse by identity); AssistSession and the bots stay
+  refused there.
+
+## Overview
+
 `world/trade` ports the request system and the trade: who may ask whom, how a
 request is accepted by asking back, both trade screens, offering and removing
 items, the acceptance reset and the "modified" warning, the space checks, the

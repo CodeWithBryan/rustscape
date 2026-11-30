@@ -1,5 +1,20 @@
 # Original map viewport traversal
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For map viewport traversal, run map_chunk_render, player_render, rebuild, scene,
+  entity_regions and world_update tests and reproduce map-chunk-render-oracle
+  with Python/JDK11. Preserve retained outer/row arrays, exact chunk identity,
+  original x/y traversal and insertion-ordered region sets, last-scene x/y with
+  current player plane, callbacks before slot publication and partial failures.
+  RegionChunk synchronization/flag serialization/reset and region activity are
+  separate services until bound; a recording viewport oracle is not live fanout.
+
+## Overview
+
 map_chunk_render ports the complete pinned MapChunkRenderer.render traversal.
 Its 13 by 13 area uses last-scene x/y and the current player's plane. The
 renderer captures the previous viewport array, retains chunks by identity,

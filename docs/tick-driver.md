@@ -1,5 +1,31 @@
 # The tick driver (`world/driver`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the tick driver (world/driver: handleTickActions' phases with the
+  verified libraries installed, GameReadEvent.read, Decoders530's table,
+  PacketProcessor's routes, PacketWriteQueue, GameWorld.pulse, Player.update
+  and Player.reset, the logout path), run `cargo test -p rs09-server --test all
+  -- suite::world_login:: suite::tick_driver::` plus the tick, world_update, repository,
+  pulses, social, world_trace and canonical_player suites, and reproduce
+  world-login-oracle. The world-trace comparison is world_login's
+  tick_driver module on that binding: every entry of the three scenarios
+  (bytes and dropped flag), the characters, lobby and counter after every
+  step, the events and the saves. Keep the phase order and tick::handle's
+  catch/finally, the read event's size -1 path and its byte[255] limit that
+  wraps and returns, refusals that are logged and recorded (never a
+  success), the five immediate write classes, the flush's one writer, the
+  wrapping counter and the 50-tick hand-off. Every replayed segment, every
+  differing entry (eleven player updates) and every stand-in kind is pinned;
+  a closed gap or a new difference must fail it. The test clock is per
+  thread. `rs09-server --world` installs the driver (docs/live-world.md); the
+  scenarios reach no client input, NPCs or lobby.
+
+## Overview
+
 `crates/server/src/world/driver/` is one native world tick:
 `MajorUpdateWorker.handleTickActions` with the verified libraries installed in
 its phases, the read event that queues incoming packets, `PacketProcessor`'s

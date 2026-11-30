@@ -1,5 +1,24 @@
 # Native update-mask lifecycle
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For UpdateMasks lifecycle changes, run update_masks, player_render, appearance,
+  world_update and both live example tests, and reproduce update-masks-oracle,
+  player-render-oracle, appearance-oracle and world-update-oracle. Keep actual
+  context/provider identities and separate current/synced arrays and presence
+  fields. Reset must preserve synced slots and stamp; unregisterSynced must not
+  clear current slots. Preserve signed extension-header checks, late slot reads,
+  captured writeSynced flags before the appearance lookup, prepare's captured
+  handler and two separate peek/poll calls, late updating=true and failed byte
+  prefixes. Registry/log/clock/impact/encoder services are explicit and required;
+  no guards span callbacks. Core lifecycle tests do not establish concrete flag
+  encoders, full registry startup, actual Actor integration or live Take.
+
+## Overview
+
 `world::update_masks` ports the complete `UpdateMasks` registration, prepare,
 write, writeSynced, unregisterSynced and reset control flow. The owning entity
 and payload are retained native handles selected by the host. Registry, logger,

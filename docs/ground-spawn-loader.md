@@ -1,5 +1,21 @@
 # Ground spawn configuration
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For ground-spawn configuration changes, run ground_spawn_loader, ground_spawn,
+  ground_manager, chunk_sync and pulses tests and reproduce all five JVM corpora.
+  Preserve full pinned177rows/717spawns, per-row catch and completed prefixes,
+  rate-before-Item-before-coordinates evaluation, no whitespace trimming, minus
+  splitting, literal/null config prefixes, reader publication after open and
+  reentrant reader aliasing. Preserve cached Node names in diagnostic strings.
+  Log categories omit JVM stack frames; bounded UTF8 readers, alternate charset
+  and large malformed-input read-ahead remain explicit limits, not full I/O parity.
+
+## Overview
+
 `world/ground_spawn_loader.rs` implements the complete loader's parsing and
 publication flow using the actual native GroundSpawn and GroundItemManager.
 The pinned 22,826-byte configuration contains 177 rows and initializes 717

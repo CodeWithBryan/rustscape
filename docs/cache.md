@@ -1,5 +1,17 @@
 # Native cache loading
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For cache changes, also run cargo xtask cache-oracle --check; when assets are
+  available, run cargo run --release -p xtask -- cache-audit --jvm. Client fallback
+  behavior and strict server errors are distinct contracts. Expose fallback
+  diagnostics rather than claiming undecipherable data decoded successfully.
+
+## Overview
+
 The Rust library reads the pinned sector cache and extracts original file bytes:
 protocol 5/6 reference tables, sparse IDs/names, XTEA, and multi-file stripes.
 Definition interpretation, script execution, and gameplay remain separate work.

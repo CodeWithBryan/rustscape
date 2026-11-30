@@ -1,5 +1,20 @@
 # Native cache/lobby transport
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For transport changes, run cargo xtask network-oracle --check and the native
+  transport tests. With pinned cache assets, also run network-interop and
+  network-smoke (build rs09-headless in the same profile first). Cache connection
+  counts do not establish gameplay player capacity.
+  Respect the user's stopped500-client run: local transport smoke must pass
+  `network-smoke --clients 4 --output NEW_EMPTY_DIRECTORY`. The configurable
+  cache-only workload is separate from gameplay; never restart500 game clients.
+
+## Overview
+
 `rs09-server` serves the pinned revision-530 cache and lobby protocol using Rust
 on Windows. It is a migration component, not yet a playable game server.
 Login handshakes and the original packet/RSA parser work. Invalid packets receive

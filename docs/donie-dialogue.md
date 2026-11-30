@@ -1,5 +1,18 @@
 # `DonieDialogue`, `DonieDialogueFile`, `DonieDialogueShoelaceFile`
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- Donie (docs/donie-dialogue.md): preserve the 322 cases (15 designed, 307
+  distinct injected failures); keep the settings read on every pass
+  (recorded as GameWorld.settings, apart from the core's "settings"), the
+  shoelace open's arguments evaluated every pass and the call-site null
+  check of the plugin's npc field before openDialogue.
+
+## Overview
+
 The original Donie dialogue (`content/region/misthalin/lumbridge/dialogue/DonieDialogue.kt`), ported to
 `world::content::lumbridge::donie_dialogue` and checked against its own JVM corpus (`oracle/donie-dialogue`,
 `fixtures/donie-dialogue`). Laid out by `tools/content_scaffold.py dialogue`; the recipe is docs/content-porting.md.

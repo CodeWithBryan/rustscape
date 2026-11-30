@@ -1,5 +1,23 @@
 # Inventory listener
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For InventoryListener changes, run inventory_listener/inventory/settings tests
+  and inventory-listener-oracle, inventory-oracle and game-packets-oracle checks.
+  Also check tools/port_summoning_pouch_ids.py. Preserve send-before-weight order,
+  retained packet arrays versus captured ascending event slots, world NULL_ITEM
+  reference identity, live container scans after callbacks, the two distinct
+  familiar-manager lookups and appearance sync only on a captured-state change.
+  Callback errors retain completed prefixes; no guards span service callbacks.
+  Pouch key membership is compared with the unchanged full enum over all65536
+  representable Item IDs. Player/weight/familiar/appearance/session services and
+  complete pouch gameplay remain required world bindings, not live Take proof.
+
+## Overview
+
 server::inventory::listener ports all three original InventoryListener methods
 over the native Container, ContainerEvent and Item handles. It constructs actual
 full (105) or partial (22) inventory frames for interface 149, child 0, container 93.
