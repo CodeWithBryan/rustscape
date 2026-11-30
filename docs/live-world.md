@@ -239,7 +239,7 @@ than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
 other than the Gnome Stronghold and Barbarian Outpost courses' and the first
-six agility shortcuts' (docs/agility.md),
+eight agility shortcuts' (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.
@@ -548,7 +548,12 @@ persists, and `::shutdown`/`::update` were refused.
   instead of counting as an invalid packet.
 - `GameWorld.Pulser` is two runners: the driver's (login and tab pulses) and
   the canonical actor state's (movement pulses), run one after the other in
-  the pulse phase position.
+  the pulse phase position. The movement runner's count is taken when the
+  driver's runner starts (`Host::pulses_starting`), as the one queue's
+  `pulses.size` is: a movement pulse a world pulse submits that tick first
+  runs on the next one (AgilityHandler.walk's MovementPulse from the
+  monkey bars' pulse, docs/agility.md). Within one tick the movement pulses
+  still run after every world pulse, not interleaved in submission order.
 - `RegionManager.move` from the walking queue runs right after the walking
   call that asked for it returns (it needs the whole world: zones, the
   repository), still inside the same entity's tick; at login it runs in
@@ -1867,9 +1872,9 @@ reach with `dev = false`.
   pulse and ForceMovements on the world pulser, the ForceMove mask, the
   rope's scenery animation chunk flag, the course extension and the
   logout listeners. BarcrawlManager (the outpost's gates and the barcrawl
-  card) and the guard's dialogue are refused by name. The first six
+  card) and the guard's dialogue are refused by name. The first eight
   AgilityShortcut classes (crumbling wall, log balances, fence jump, Al
-  Kharid pit, Zanaris squeeze, strange floor) are their objects' option
+  Kharid pit, Zanaris squeeze, strange floor, pipes, monkey bars) are their objects' option
   handlers, with their ForceMovements and pulses on the world pulser, the
   level dialogue and the diary tasks; the card's and the
   scorpions' item and NPC options are not registered. The other courses

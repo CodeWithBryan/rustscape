@@ -1857,14 +1857,25 @@ impl driver::Host<P> for Live {
             },
         }
     }
+    fn pulses_starting(&mut self) {
+        let queued = self.with_walk(|world| world.pulses_queued());
+        self.walk.pulses_queued = Some(queued);
+    }
     fn tick_listeners(&mut self) -> driver::Result<()> {
         // After an in-tick termination (super::system) the world stops.
         if self.system_terminated() {
             return Ok(());
         }
         // The canonical state's runner (movement pulses) is the rest of
-        // GameWorld.Pulser.updateAll: run here, right after the world runner.
-        self.with_walk(|world| world.pulses()).map_err(fail)?;
+        // GameWorld.Pulser.updateAll: run here, right after the world runner,
+        // over the pulses queued when that took its size (a movement a world
+        // pulse submitted this tick runs from the next one).
+        let queued = self.walk.pulses_queued.take();
+        self.with_walk(|world| match queued {
+            Some(count) => world.pulses_first(count),
+            None => world.pulses(),
+        })
+        .map_err(fail)?;
         // GameWorld.tickListeners: the installed ones (super::content).
         self.content_tick_listeners().map_err(fail)?;
         // Shops.tick() (after GraveController in the scan's order).

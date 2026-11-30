@@ -244,6 +244,9 @@ pub trait Host<P>: repository::Host<P> {
     fn pulse_node_active(&mut self, node: pulses::Node) -> Result<bool>;
 
     // Tick listeners and managers.
+    /// `GameWorld.Pulser.updateAll` takes its size: a host whose pulses
+    /// live in more than one runner keeps each runner's count here.
+    fn pulses_starting(&mut self) {}
     /// `GameWorld.tickListeners.forEach { it.tick() }`.
     fn tick_listeners(&mut self) -> Result<()>;
     /// `CorePluginTypes.Managers.tick()`.
@@ -707,6 +710,7 @@ impl<P: Clone + PartialEq, O: Clone, H: Host<P, Outgoing = O>> tick::Context
     }
     fn pulses(&mut self) -> Result<()> {
         let metrics = self.host.metrics_enabled();
+        self.host.pulses_starting();
         let mut ctx = PulseContext {
             host: &mut *self.host,
             failure: None,

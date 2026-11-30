@@ -501,6 +501,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             npc_option_handlers: BTreeMap::new(),
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
+            pulses_queued: None,
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),
