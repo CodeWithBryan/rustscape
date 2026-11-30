@@ -10671,7 +10671,27 @@ async fn near_npc(
 /// lines, 64-67 the player's, 224 + 2 * n n options).
 async fn converse(one: &mut Client, npc: i32, press: Press, expect: &str, chatbox: i32) {
     let frame = match press {
-        Press::Talk => npc_option1(npc),
+        // Most tutors (4899, 4900, 4903, the woodsman 4906, the guide 2244)
+        // walk: Talk-to is sent again to the same NPC where it now stands
+        // when the walk to it ends short (`npc_action_until`).
+        Press::Talk => {
+            let from = one.texts.len();
+            npc_action_until(
+                one,
+                &format!("Talk-to's {expect:?}"),
+                |_| Some(npc),
+                npc_option1,
+                |c| c.texts[from..].iter().any(|(_, _, t)| t.contains(expect)),
+            )
+            .await;
+            let at = one.texts[from..]
+                .iter()
+                .find(|(_, _, t)| t.contains(expect))
+                .map(|(_, p, _)| *p)
+                .unwrap();
+            assert_eq!(at >> 16, chatbox, "{}: {expect:?}'s chatbox", one.name);
+            return;
+        }
         Press::Next => {
             let last = one.texts.last().map_or(0, |(_, p, _)| *p);
             continue_option(last >> 16, 5)
