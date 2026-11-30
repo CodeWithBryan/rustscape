@@ -3,7 +3,7 @@
 `cases()` yields (case, sweep). A case is the dialogue-dsl world (npcs, attrs, items, male, ...: see
 oracle/dialogue-dsl/Harness.java `world`) plus the kit's (`settings`: null for no settings, `serverName`)
 and its `actions`. Actions: `register` (class: the scanned name), `openId` (key, npc: an index into npcs),
-`handle` (c: interface, b: button, the Continue packet), `close`, `input` (v), `closeEvent` and the other
+`openArgs` (key, args: DialogueInterpreter.open(id, args...), CowMilkingPlugin's open(3807, true, true)), `handle` (c: interface, b: button, the Continue packet), `close`, `input` (v), `closeEvent` and the other
 dialogue-dsl actions. `sweep` is the index of an action whose recorded calls each fail once in turn, or None.
 """
 
@@ -16,6 +16,12 @@ NEEDED_EVENTS = ['closeChatbox']
 REGISTER = {'op': 'register', 'class': CLASS}
 TALK = {'op': 'openId', 'key': NPC, 'npc': 0}
 CLOSE = {'op': 'close'}
+
+
+def MILK(*args):
+    """DialogueInterpreter.open(3807, args...): CowMilkingPlugin passes (true, true) for a dairy cow milked without a
+    bucket or a pail."""
+    return {'op': 'openArgs', 'key': NPC, 'args': list(args)}
 
 
 def H(b, c=None):
@@ -65,3 +71,22 @@ def cases():
     yield case('opened without npc', [REGISTER, {'op': 'openId', 'key': NPC}, H(1)], 1)
     yield case('closed then continue', start + [CLOSE, H(1)], None)
     yield case('registered only', [REGISTER], 0)
+    # The milking lesson (after the Talk-to cases, which keep their rows): CowMilkingPlugin's open(3807, true, true)
+    # takes it on exactly two arguments (stage 100), five exchanges (101 to 104) to the end at 1000, and a Continue
+    # after it.
+    lesson = [REGISTER, MILK(True, True)]
+    yield case('milk lesson', lesson, 1)
+    yield case('milk lesson no milk', lesson + [H(1)], 2)
+    yield case('milk lesson spilling', lesson + [H(1)] * 2, 3)
+    yield case('milk lesson should have guessed', lesson + [H(1)] * 3, 4)
+    yield case('milk lesson from the city', lesson + [H(1)] * 4, 5)
+    yield case("milk lesson i'll do that", lesson + [H(1)] * 5, 6)
+    yield case('milk lesson end', lesson + [H(1)] * 6, 7)
+    yield case('milk lesson after the end', lesson + [H(1)] * 7, 8)
+    # Two arguments of any value take the lesson; any other count greets.
+    yield case('milk two false', [REGISTER, MILK(False, False), H(1)], 1)
+    yield case('milk one argument', [REGISTER, MILK(True), H(1)], 1)
+    yield case('milk three arguments', [REGISTER, MILK(True, True, True), H(1)], 1)
+    yield case('milk no arguments', [REGISTER, MILK(), H(1)], 1)
+    # The milking open, unregistered: false.
+    yield case('milk not registered', [MILK(True, True)], 0)

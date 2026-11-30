@@ -25,6 +25,48 @@ pub fn npc_arg<H: Host>(this: &Plugin<H>, args: &[Arg<H>]) -> Result<()> {
     Ok(())
 }
 
+/// An `Item` passed in `open(id, args...)` (CowMilkingPlugin-style callers,
+/// the kit's `openArgs`): the dialogue library has no Item argument, so it
+/// travels as an [`Arg::Object`] named "Item" that [`item_arg`] casts back.
+pub fn item_value<H: Host>(item: H::Item) -> Arg<H> {
+    Arg::Object("Item", std::sync::Arc::new(item))
+}
+
+/// `(Item) args[i]`: out of range is an ArrayIndexOutOfBoundsException, a
+/// null argument is null, anything but an [`item_value`] is a
+/// ClassCastException.
+pub fn item_arg<H: Host>(args: &[Arg<H>], i: usize) -> Result<Option<H::Item>> {
+    match args.get(i).ok_or(Error::Index)? {
+        Arg::Null => Ok(None),
+        Arg::Object("Item", value) => value
+            .downcast_ref::<H::Item>()
+            .cloned()
+            .map(Some)
+            .ok_or(Error::Cast),
+        _ => Err(Error::Cast),
+    }
+}
+
+/// `(Boolean) args[i]` unboxed (Java `(boolean)`, Kotlin `as Boolean`): out
+/// of range is an ArrayIndexOutOfBoundsException, null a
+/// NullPointerException, anything but a boolean a ClassCastException.
+pub fn bool_arg<H: Host>(args: &[Arg<H>], i: usize) -> Result<bool> {
+    match args.get(i).ok_or(Error::Index)? {
+        Arg::Bool(v) => Ok(*v),
+        Arg::Null => Err(Error::Null),
+        _ => Err(Error::Cast),
+    }
+}
+
+/// `(Integer) args[i]` unboxed: as [`bool_arg`], for an int.
+pub fn int_arg<H: Host>(args: &[Arg<H>], i: usize) -> Result<i32> {
+    match args.get(i).ok_or(Error::Index)? {
+        Arg::Int(v) => Ok(*v),
+        Arg::Null => Err(Error::Null),
+        _ => Err(Error::Cast),
+    }
+}
+
 /// A `String...` array of literal lines.
 pub fn lines(values: &[&str]) -> Lines {
     Lines::new(values.iter().map(|v| Some(text(v))).collect())

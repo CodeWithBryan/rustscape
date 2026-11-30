@@ -38,15 +38,19 @@ close and checks nothing is milked. Several of her lines are wider than the chat
 
 `cargo xtask gillie-groats-dialogue-oracle --check` (Python, JDK 11, the pinned reference and ConstLib) compiles the
 source unchanged over the dialogue content kit and reproduces `fixtures/gillie-groats-dialogue`; `cargo test -p
-rs09-server --test all suite::content_dialogues::lumbridge::gillie_groats_dialogue` replays it natively. 491 cases:
-21 designed and 470 injected failures; 2,631 actions, 64,519 recorded calls. The designed cases: Talk-to's greeting
+rs09-server --test all suite::content_dialogues::lumbridge::gillie_groats_dialogue` replays it natively. 882 cases:
+34 designed and 848 injected failures; 4,088 actions, 96,129 recorded calls. The designed cases: Talk-to's greeting
 and the options; each branch line by line to its end and past it; a button outside the options' range and one that
-is no option; an unregistered key; an open without arguments; a close mid-way; registration alone. She makes no call
-of her own outside the dialogue library, so all 470 failures fail calls of the dialogue core on her path.
+is no option; an unregistered key; an open without arguments; a close mid-way; registration alone. Then the milking
+lesson, opened with the kit's `openArgs` as CowMilkingPlugin opens it (`DialogueInterpreter.open(3807, true, true)`):
+the open and each of its five exchanges to the end at 1000 and a Continue past it; two false arguments (the lesson
+too); one, three and no arguments (the greeting); and the milking open unregistered. The milk cases follow the
+Talk-to ones, whose 491 rows (21 designed, 470 failures) are unchanged. She makes no call of her own outside the
+dialogue library, so all 848 failures fail calls of the dialogue core on her path.
 
 ## Rules for changes
 
-- Preserve the 491 cases and `gillie_groats_milk_branch`. Keep the lesson on exactly two arguments (any values; one or none greets), every NPC line
+- Preserve the 882 cases. Keep the lesson on exactly two arguments (any values; one or none greets), every NPC line
   speaking as `getIds()[0]`, buttons 1 to 3 only at stage 1 (another button sends nothing and keeps the stage), and
   stages 12, 25, 104 and "I'm fine, thanks." going to 1000.
 - The milking binding opens 3807 through the interpreter with CowMilkingPlugin's arguments; never answer the lesson
@@ -54,9 +58,6 @@ of her own outside the dialogue library, so all 470 failures fail calls of the d
 
 ## Not covered
 
-The milk branch is not in the JVM corpus: the kit has no open-with-args action yet (`openId` passes at most the
-NPC), so the lesson (`open` with two arguments, stages 100 to 104) is checked by a native test,
-`suite::content_dialogues::gillie_groats_milk_branch` (over the same recording host, offline and in CI: each step's
-expression, interface, lines and stage, the close, and two arguments of any value against one, none or three), plus
-the live `nomilk` scenario. A later kit PR adds the action and the lesson's JVM cases. Packet
-bytes, real interfaces or definitions (the corpus); Work-for; live, the "Who are you?" branch.
+Packet bytes, real interfaces or definitions (the corpus); Work-for; live, the "Who are you?" branch. The milk branch
+is in the JVM corpus (the kit's `openArgs`, docs/content-porting.md), which replaced the native-only
+`gillie_groats_milk_branch` test of the first port; live, the `nomilk` scenario walks it.

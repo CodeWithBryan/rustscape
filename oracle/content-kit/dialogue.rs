@@ -1,7 +1,9 @@
 //! Replay of a dialogue content corpus (oracle/content-kit/dialogue.py) over
 //! the dialogue-dsl recording host (oracle/dialogue-dsl/native.rs): the kit's
-//! actions `register` (the ported plugin's prototype, then `init`) and
-//! `openId` (`DialogueInterpreter.open(id, npc)`) on top of the corpus's own.
+//! actions `register` (the ported plugin's prototype, then `init`), `openId`
+//! (`DialogueInterpreter.open(id, npc)`), `openArgs`
+//! (`DialogueInterpreter.open(id, args...)`), `registerOption` and `option`
+//! (oracle/content-kit/ops) on top of the corpus's own.
 //! A content test includes both files as sibling modules:
 //!
 //! ```ignore
@@ -22,6 +24,7 @@ pub fn evaluate(row: &J, prototype: Prototype) -> J {
     native::evaluate_with(row, &mut |model, action| match action["op"].as_str()? {
         "register" => Some(register(model, action, prototype)),
         "openId" => Some(open_id(model, action)),
+        "openArgs" => Some(open_args(model, action)),
         "registerOption" => Some(register_option(model, action)),
         "option" => Some(option(model, action)),
         _ => None,
@@ -74,6 +77,54 @@ fn open_id(model: &mut Model, a: &J) -> Result<J> {
         .collect();
     let interp = model.interp.clone();
     Ok(json!(interp.open(model, key, &args)?))
+}
+
+/// `player.getDialogueInterpreter().open(id, args...)` (ops/openArgs.java):
+/// each argument as helpers/openArg.java builds it, in order, before the
+/// open.
+fn open_args(model: &mut Model, a: &J) -> Result<J> {
+    let key = a["key"].as_i64().unwrap() as i32;
+    let mut args = Vec::new();
+    for v in a["args"].as_array().unwrap() {
+        args.push(open_arg(model, v)?);
+    }
+    let interp = model.interp.clone();
+    Ok(json!(interp.open(model, key, &args)?))
+}
+
+/// One `openArgs` argument: a JSON boolean, integer, string or null as
+/// itself, `{"npc": i}` the case's NPC i (out of range: Index, as
+/// `npcs.get` throws before the open), `{"item": [id, amount]}` a new Item
+/// (recorded "newItem"), passed as
+/// `rs09_server::world::content::java_plugin::item_value`. The generator
+/// refuses a fraction, so a corpus never holds one.
+fn open_arg(model: &mut Model, v: &J) -> Result<Arg<Model>> {
+    Ok(match v {
+        J::Null => Arg::Null,
+        J::Bool(b) => Arg::Bool(*b),
+        J::Number(n) => Arg::Int(n.as_i64().expect("openArgs: integers only") as i32),
+        J::String(s) => Arg::Text(s.encode_utf16().collect()),
+        J::Object(o) if o.contains_key("npc") => {
+            let index = o["npc"].as_i64().expect("openArgs: an integer npc index");
+            if index < 0 || index as usize >= model.npc_count() {
+                return Err(rs09_server::world::dialogue::Error::Index);
+            }
+            Arg::Npc(index as usize)
+        }
+        J::Object(o) if o.contains_key("item") => {
+            let (id, amount) = (
+                o["item"][0].as_i64().unwrap(),
+                o["item"][1].as_i64().unwrap(),
+            );
+            let item = rs09_server::world::dialogue_dsl::Host::new_item_amount(
+                model,
+                id as i32,
+                amount as i32,
+            )?;
+            rs09_server::world::content::java_plugin::item_value(item)
+        }
+        other => panic!("openArgs argument {other}"),
+    })
 }
 
 /// The world's `GameWorld.settings?.name` (DialogueOps.java's `settings()`),

@@ -27,7 +27,10 @@ SCOPE = (
     'content/region/misthalin/lumbridge/quest/cooksassistant/GillieGroatsDialogue.kt compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins. Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). The cases cover Talk-to (one argument, the NPC): the greeting, the three options and each branch to its end and past it, a button outside the options range, an unregistered key, an open without arguments, a close mid-way and registration alone, with failure sweeps. '
+    'talking is DialogueInterpreter.open(id, npc). The cases cover Talk-to (one argument, the NPC): the greeting, the three options and each branch to its end and past it, a button outside the options range, an unregistered key, an open without arguments, a close mid-way and registration alone, with failure sweeps; and the milking lesson '
+    'through DialogueInterpreter.open(3807, true, true) as CowMilkingPlugin opens it (stage 100 to its end at 1000 and past '
+    'it), two false arguments, one, three and no arguments (the greeting) and the milking open unregistered, with failure '
+    'sweeps. '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 
