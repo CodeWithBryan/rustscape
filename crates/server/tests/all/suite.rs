@@ -175,6 +175,9 @@ pub mod dialogue;
 #[path = "../dialogue_dsl.rs"]
 pub mod dialogue_dsl;
 
+#[path = "../dialogue_line_wrap.rs"]
+pub mod dialogue_line_wrap;
+
 #[path = "../door_claims.rs"]
 pub mod door_claims;
 
