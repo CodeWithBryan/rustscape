@@ -521,6 +521,29 @@ impl Game {
                         "npc_hit_bar_until_before": driver.hit_bar_until,
                         "npc_hit_bar_until_after": hit_bar_until,
                         "npc_hit": npc_hit,
+                        // The clocks of the hitsplats: the one the last
+                        // frame's overheads were drawn against, client.loop
+                        // then and now, and the world's animation clock.
+                        "overhead_cycle": self.overhead_cycle,
+                        "overhead_loop": self.overhead_loop,
+                        "loop": self.ui_time as i32,
+                        "world_clock": self.animation_origin.wrapping_add(self.movement_tick as i32),
+                        "hits": self
+                            .workbench
+                            .overheads
+                            .iter()
+                            .flat_map(|(&(npc, index), state)| {
+                                state.hits.iter().map(move |h| {
+                                    serde_json::json!({
+                                        "npc": npc,
+                                        "index": index,
+                                        "kind": h.kind,
+                                        "damage": h.damage,
+                                        "until": h.until,
+                                    })
+                                })
+                            })
+                            .collect::<Vec<_>>(),
                     });
                     driver.done = true;
                     driver.stage_done(frame, Stage::Done, detail);

@@ -99,6 +99,10 @@ pub(super) struct Game {
     pub(super) destination_flag: walking::DestinationFlag,
     pub(super) click_cross: Option<ClickCross>,
     pub(super) movement_tick: u64,
+    /// The cycle the last frame's overheads were drawn against (client.loop).
+    pub(super) overhead_cycle: i32,
+    /// client.loop (`ui_time`) at that frame; a smoke check compares them.
+    pub(super) overhead_loop: i32,
     pub(super) route_run: bool,
     pub(super) route_status: String,
     pub(super) atmosphere: rs09_client::atmosphere::Atmosphere,

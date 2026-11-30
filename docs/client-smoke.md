@@ -111,6 +111,7 @@ never appears is the second kind of skip.
 | c | the probe hit a goblin whose row says it `enters_pick` (a model and pick triangles at the frame's pick), and the menu built with the mouse on it has `Attack` naming it |
 | d | the right-click menu opened there lists `Attack` naming it |
 | e | choosing it queued an NPC option packet (opcodes 78, 3, 148, 30 or 218) and a hit on the NPC the Attack entry names (its health bar) then reached the client |
+| f | the last frame's overheads were drawn against client.loop (`ui_time`, the counter `PathingEntity.addHit` stamps a hit with), and no hit the client holds ends more than 70 cycles after the current loop. Before CodeWithBryan/rustscape#85 they were drawn against the world's animation clock, which falls behind client.loop by every cycle that runs no world step (loading screens, map rebuilds), so a splat stayed up that much longer |
 
 ## Through the welcome screen
 

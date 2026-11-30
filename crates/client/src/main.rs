@@ -4668,6 +4668,8 @@ async fn main() {
         destination_flag,
         click_cross,
         movement_tick,
+        overhead_cycle: 0,
+        overhead_loop: 0,
         route_run,
         route_status,
         atmosphere,
