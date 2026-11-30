@@ -100,6 +100,9 @@ pub mod content_dialogues;
 #[path = "../content_registry.rs"]
 pub mod content_registry;
 
+#[path = "../content_services.rs"]
+pub mod content_services;
+
 #[path = "../content_timers.rs"]
 pub mod content_timers;
 

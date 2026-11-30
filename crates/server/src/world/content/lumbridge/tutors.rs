@@ -12,24 +12,9 @@ use crate::world::{
     dialogue::{self as d, Arg, Entity, FacialExpression, NodeHandle, Plugin, Result},
 };
 
-/// Which of a player's containers: `getInventory()`, `getBank()` (the active
-/// bank, as the original's getter picks it) or `getEquipment()`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Container {
-    Inventory,
-    Bank,
-    Equipment,
-}
-impl Container {
-    /// The recorded name of the container (the kit stand-in's `kind`).
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Inventory => "inventory",
-            Self::Bank => "bank",
-            Self::Equipment => "equipment",
-        }
-    }
-}
+/// Which of a player's containers: the shared [`content::Container`]
+/// (world/content/everyday.rs).
+pub use crate::world::content::Container;
 
 /// `Skills.DEFENCE`.
 pub const DEFENCE: i32 = 1;

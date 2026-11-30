@@ -20,9 +20,13 @@ use crate::world::{
     dialogue_dsl,
 };
 
+pub mod everyday;
 pub mod java_plugin;
 pub mod lumbridge;
+pub mod probe;
 pub mod varrock;
+
+pub use everyday::{Actor, Anim, Attr, Container, Gfx};
 
 /// Services content in general reads, beyond the dialogue DSLs' host and
 /// the shared `lumbridge::tutors::Host`. The kit's stand-ins
@@ -64,6 +68,168 @@ pub trait Services: dialogue_dsl::Host {
         level: i32,
         index: i32,
         complete: bool,
+    ) -> dialogue::Result<()>;
+
+    // The everyday calls (world/content/everyday.rs has the ContentAPI
+    // functions written over them; docs/content-porting.md lists both).
+
+    /// `container.add(item)`: `add(item, true, -1)`.
+    fn container_add(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        container: Container,
+        item: &Self::Item,
+    ) -> dialogue::Result<bool>;
+    /// `container.remove(item)`: the item's first slot, the update sent.
+    fn container_remove(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        container: Container,
+        item: &Self::Item,
+    ) -> dialogue::Result<bool>;
+    /// `container.contains(id, amount)`.
+    fn container_contains(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        container: Container,
+        id: i32,
+        amount: i32,
+    ) -> dialogue::Result<bool>;
+    /// `container.containsItem(item)`.
+    fn container_contains_item(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        container: Container,
+        item: &Self::Item,
+    ) -> dialogue::Result<bool>;
+    /// `container.freeSlots()`.
+    fn container_free_slots(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        container: Container,
+    ) -> dialogue::Result<i32>;
+    /// `container.hasSpaceFor(item)`.
+    fn container_has_space_for(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        container: Container,
+        item: &Self::Item,
+    ) -> dialogue::Result<bool>;
+    /// `container.getAmount(id)`.
+    fn container_amount(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        container: Container,
+        id: i32,
+    ) -> dialogue::Result<i32>;
+    /// `container.get(slot)` (`container[slot]`): `None` for an empty slot
+    /// or a slot outside the container.
+    fn container_get(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        container: Container,
+        slot: i32,
+    ) -> dialogue::Result<Option<Self::Item>>;
+    /// ContentAPI's private `getAmountInBank(player, id, secondary)`: the
+    /// amount of the first slot of `bank.toArray()` holding the id, 0 when
+    /// none does.
+    fn bank_first_amount(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        bank: Container,
+        id: i32,
+    ) -> dialogue::Result<i32>;
+    /// `item.getDefinition().isStackable()`.
+    fn item_stackable(&mut self, item: &Self::Item) -> dialogue::Result<bool>;
+    /// `itemDefinition(id).getConfiguration(ItemConfigParser.EQUIP_SLOT, -1)`.
+    fn item_equip_slot(&mut self, id: i32) -> dialogue::Result<i32>;
+    /// `GroundItemManager.create(item, player)`: dropped under the player,
+    /// private to them at first.
+    fn drop_item(
+        &mut self,
+        item: &Self::Item,
+        player: &dialogue::NodeHandle,
+    ) -> dialogue::Result<()>;
+    /// `entity.sendChat(text)`: the ForceChat mask.
+    fn send_chat(&mut self, entity: Actor<'_, Self::Npc>, text: &[u16]) -> dialogue::Result<bool>;
+    /// `entity.animate(animation)`: `animator.animate(animation)`.
+    fn animate(&mut self, entity: Actor<'_, Self::Npc>, animation: Anim) -> dialogue::Result<bool>;
+    /// `entity.getAnimator().forceAnimation(animation)`.
+    fn force_animation(
+        &mut self,
+        entity: Actor<'_, Self::Npc>,
+        animation: Anim,
+    ) -> dialogue::Result<()>;
+    /// `entity.graphics(graphics)`: `animator.graphics(graphics)`.
+    fn graphics(&mut self, entity: Actor<'_, Self::Npc>, graphics: Gfx) -> dialogue::Result<bool>;
+    /// `entity.visualize(animation, graphics)`: `animator.animate(animation,
+    /// graphics)` (either may be null).
+    fn visualize(
+        &mut self,
+        entity: Actor<'_, Self::Npc>,
+        animation: Option<Anim>,
+        graphics: Option<Gfx>,
+    ) -> dialogue::Result<bool>;
+    /// ContentAPI `getVarp(player, index)`: `varpMap[index] ?: 0`.
+    fn get_varp(&mut self, player: &dialogue::NodeHandle, index: i32) -> dialogue::Result<i32>;
+    /// ContentAPI `setVarp(player, index, value, save)`.
+    fn set_varp(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        index: i32,
+        value: i32,
+        save: bool,
+    ) -> dialogue::Result<()>;
+    /// ContentAPI `getVarbit(player, id)`.
+    fn get_varbit(&mut self, player: &dialogue::NodeHandle, id: i32) -> dialogue::Result<i32>;
+    /// ContentAPI `setVarbit(player, id, value, save)` (an unknown varbit is
+    /// logged and ignored, as in the original).
+    fn set_varbit(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+        value: i32,
+        save: bool,
+    ) -> dialogue::Result<()>;
+    /// `player.getAttribute(key)`: `None` when nothing is stored (a
+    /// `"/save:"` prefix is ignored when reading). A value content does not
+    /// store this way (a location, an object) is `Cast`.
+    fn attribute(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+    ) -> dialogue::Result<Option<Attr>>;
+    /// `player.setAttribute(key, value)`: a `"/save:"` key is saved.
+    fn put_attribute(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+        value: Attr,
+    ) -> dialogue::Result<()>;
+    /// `player.removeAttribute(key)`.
+    fn remove_attribute_key(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+    ) -> dialogue::Result<()>;
+    /// ContentAPI `openInterface(player, id)`:
+    /// `interfaceManager.open(Component(id))`.
+    fn open_interface(&mut self, player: &dialogue::NodeHandle, id: i32) -> dialogue::Result<()>;
+    /// ContentAPI `closeInterface(player)`: `interfaceManager.close()`.
+    fn close_interface(&mut self, player: &dialogue::NodeHandle) -> dialogue::Result<bool>;
+    /// `player.sendMessages(lines...)`: `PacketDispatch.sendMessage` of each.
+    fn send_messages(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        lines: &[dialogue::Text],
+    ) -> dialogue::Result<()>;
+    /// `player.getSkills().addExperience(skill, experience)` (not a player
+    /// modifier).
+    fn add_experience(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        skill: i32,
+        experience: f64,
     ) -> dialogue::Result<()>;
 }
 

@@ -16,7 +16,7 @@ use super::{kit, native::Model};
 use rs09_server::{
     player::ironman::Mode,
     world::{
-        content::{self, lumbridge::tutors::Container},
+        content::{self, Actor, Anim, Attr, Container, Gfx, everyday::Priority},
         dialogue::{self as d, NodeHandle, Result, Text},
         dialogue_dsl::Host as _,
         player_managers::diary_data::TYPES,
@@ -82,6 +82,272 @@ impl content::Services for Model {
                 json!(complete),
             ],
         )
+    }
+
+    // The everyday services. Container.add, containsItem, freeSlots,
+    // contains and remove are the kit's Container stand-in as it stands
+    // (contains: "invContains" with the player's oid, answered from the
+    // case's "inventory"; remove: "invRemove", true). The other members are
+    // recorded under the names the kit's stand-ins for them use, from the
+    // case's values: "space" (hasSpaceFor, default true), "stackable" (ids),
+    // "equipSlots" (id -> slot), "worn" (slot -> [id, amount]),
+    // "varps"/"varbits" (index -> value), "interfaceClose" (default true).
+    fn container_add(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit("add", vec![json!(c.name()), json!(id), json!(amount)])?;
+        let room = match self.kit.get("room") {
+            Some(room) => room.as_i64().unwrap(),
+            None => self.source["room"].as_i64().unwrap_or(i64::MAX),
+        };
+        if room <= 0 {
+            return Ok(false);
+        }
+        self.kit.insert("room".into(), json!(room - 1));
+        let mut items = container(self, c.name());
+        let held = items.get(&id.to_string()).and_then(J::as_i64).unwrap_or(0);
+        items.insert(id.to_string(), json!(held + i64::from(amount)));
+        self.kit
+            .insert(format!("container:{}", c.name()), J::Object(items));
+        Ok(true)
+    }
+    fn container_remove(&mut self, _: &NodeHandle, _: Container, item: &usize) -> Result<bool> {
+        self.emit("invRemove", vec![json!(0), item_ref(*item)])?;
+        Ok(true)
+    }
+    fn container_contains(
+        &mut self,
+        _: &NodeHandle,
+        _: Container,
+        id: i32,
+        amount: i32,
+    ) -> Result<bool> {
+        self.emit("invContains", vec![json!(0), json!(id), json!(amount)])?;
+        let held = self.source["inventory"][id.to_string()]
+            .as_i64()
+            .unwrap_or(0);
+        Ok(held >= i64::from(amount))
+    }
+    fn container_contains_item(
+        &mut self,
+        _: &NodeHandle,
+        c: Container,
+        item: &usize,
+    ) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit(
+            "containsItem",
+            vec![json!(c.name()), json!(id), json!(amount)],
+        )?;
+        Ok(held(self, c, id) >= i64::from(amount))
+    }
+    fn container_free_slots(&mut self, _: &NodeHandle, c: Container) -> Result<i32> {
+        self.emit("freeSlots", vec![json!(c.name())])?;
+        Ok(self.source["freeSlots"].as_i64().unwrap_or(28) as i32)
+    }
+    fn container_has_space_for(
+        &mut self,
+        _: &NodeHandle,
+        c: Container,
+        item: &usize,
+    ) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit(
+            "hasSpaceFor",
+            vec![json!(c.name()), json!(id), json!(amount)],
+        )?;
+        Ok(self.source["space"] != json!(false))
+    }
+    fn container_amount(&mut self, _: &NodeHandle, c: Container, id: i32) -> Result<i32> {
+        self.emit("getAmount", vec![json!(c.name()), json!(id)])?;
+        Ok(held(self, c, id) as i32)
+    }
+    fn container_get(&mut self, _: &NodeHandle, c: Container, slot: i32) -> Result<Option<usize>> {
+        self.emit("get", vec![json!(c.name()), json!(slot)])?;
+        let worn = self.source["worn"][slot.to_string()].clone();
+        match worn.as_array() {
+            Some(pair) => {
+                let (id, amount) = (pair[0].as_i64().unwrap(), pair[1].as_i64().unwrap());
+                self.new_item_amount(id as i32, amount as i32).map(Some)
+            }
+            None => Ok(None),
+        }
+    }
+    fn bank_first_amount(&mut self, _: &NodeHandle, bank: Container, id: i32) -> Result<i32> {
+        self.emit("bankAmount", vec![json!(bank.name()), json!(id)])?;
+        Ok(held(self, bank, id) as i32)
+    }
+    fn item_stackable(&mut self, item: &usize) -> Result<bool> {
+        let id = d::Host::item_id(self, item)?;
+        self.emit("stackable", vec![item_ref(*item)])?;
+        Ok(self.source["stackable"]
+            .as_array()
+            .is_some_and(|ids| ids.contains(&json!(id))))
+    }
+    fn item_equip_slot(&mut self, id: i32) -> Result<i32> {
+        self.emit("equipSlot", vec![json!(id)])?;
+        Ok(self.source["equipSlots"][id.to_string()]
+            .as_i64()
+            .map_or(-1, |v| v as i32))
+    }
+    fn drop_item(&mut self, item: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit("groundCreate", vec![item_ref(*item), json!(0)])
+    }
+    fn send_chat(&mut self, entity: Actor<'_, usize>, text: &[u16]) -> Result<bool> {
+        self.emit("sendChat", vec![actor(entity), units(text)])?;
+        Ok(true)
+    }
+    fn animate(&mut self, entity: Actor<'_, usize>, animation: Anim) -> Result<bool> {
+        self.emit("animate", vec![actor(entity), anim(animation)])?;
+        Ok(true)
+    }
+    fn force_animation(&mut self, entity: Actor<'_, usize>, animation: Anim) -> Result<()> {
+        self.emit("forceAnimation", vec![actor(entity), anim(animation)])
+    }
+    fn graphics(&mut self, entity: Actor<'_, usize>, graphics: Gfx) -> Result<bool> {
+        self.emit("graphics", vec![actor(entity), gfx(graphics)])?;
+        Ok(true)
+    }
+    fn visualize(
+        &mut self,
+        entity: Actor<'_, usize>,
+        animation: Option<Anim>,
+        graphics: Option<Gfx>,
+    ) -> Result<bool> {
+        let (a, g) = (
+            animation.map_or(J::Null, anim),
+            graphics.map_or(J::Null, gfx),
+        );
+        self.emit("visualize", vec![actor(entity), a, g])?;
+        Ok(true)
+    }
+    fn get_varp(&mut self, _: &NodeHandle, index: i32) -> Result<i32> {
+        self.emit("getVarp", vec![json!(0), json!(index)])?;
+        Ok(var(self, "varps", index))
+    }
+    fn set_varp(&mut self, _: &NodeHandle, index: i32, value: i32, save: bool) -> Result<()> {
+        self.emit(
+            "setVarp",
+            vec![json!(0), json!(index), json!(value), json!(save)],
+        )?;
+        self.kit.insert(format!("varps:{index}"), json!(value));
+        Ok(())
+    }
+    fn get_varbit(&mut self, _: &NodeHandle, id: i32) -> Result<i32> {
+        self.emit("getVarbit", vec![json!(0), json!(id)])?;
+        Ok(var(self, "varbits", id))
+    }
+    fn set_varbit(&mut self, _: &NodeHandle, id: i32, value: i32, save: bool) -> Result<()> {
+        self.emit(
+            "setVarbit",
+            vec![json!(0), json!(id), json!(value), json!(save)],
+        )?;
+        self.kit.insert(format!("varbits:{id}"), json!(value));
+        Ok(())
+    }
+    fn attribute(&mut self, _: &NodeHandle, key: &str) -> Result<Option<Attr>> {
+        // The Player stand-in's getAttribute(key, fail), with no fail value.
+        self.emit("getAttribute", vec![json!(0), json!(key)])?;
+        match self.stored_attribute(key) {
+            None => Ok(None),
+            Some(None) => Err(d::Error::Cast),
+            Some(Some(J::Bool(v))) => Ok(Some(Attr::Bool(v))),
+            Some(Some(J::Number(n))) => Ok(Some(match n.as_i64().unwrap() {
+                v if i32::try_from(v).is_ok() => Attr::Int(v as i32),
+                v => Attr::Long(v),
+            })),
+            Some(Some(J::String(t))) => Ok(Some(Attr::Text(t.encode_utf16().collect()))),
+            Some(Some(_)) => Err(d::Error::Cast),
+        }
+    }
+    fn put_attribute(&mut self, _: &NodeHandle, key: &str, value: Attr) -> Result<()> {
+        let value = match value {
+            Attr::Int(v) => json!(v),
+            Attr::Long(v) => json!(v),
+            Attr::Bool(v) => json!(v),
+            Attr::Text(t) => json!(String::from_utf16_lossy(&t)),
+        };
+        self.emit("setAttribute", vec![json!(0), json!(key), value.clone()])?;
+        self.store_attribute(key, Some(value));
+        Ok(())
+    }
+    fn remove_attribute_key(&mut self, _: &NodeHandle, key: &str) -> Result<()> {
+        self.emit("removeAttribute", vec![json!(0), json!(key)])?;
+        self.store_attribute(key, None);
+        Ok(())
+    }
+    fn open_interface(&mut self, _: &NodeHandle, id: i32) -> Result<()> {
+        self.emit("openInterface", vec![json!(0), json!(id)])
+    }
+    fn close_interface(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("closeInterface", vec![json!(0)])?;
+        Ok(self.source["interfaceClose"] != json!(false))
+    }
+    fn send_messages(&mut self, _: &NodeHandle, lines: &[Text]) -> Result<()> {
+        // Player.sendMessages: the Player stand-in's sendMessage of each.
+        for line in lines {
+            self.emit("message", vec![json!(0), units(line)])?;
+        }
+        Ok(())
+    }
+    fn add_experience(&mut self, _: &NodeHandle, skill: i32, experience: f64) -> Result<()> {
+        self.emit(
+            "addExperience",
+            vec![json!(0), json!(skill), json!(experience)],
+        )
+    }
+}
+
+/// A recorded text: a string, or its UTF-16 units when it holds a lone
+/// surrogate (the kit's `Rec.units`).
+fn units(t: &[u16]) -> J {
+    if t.iter().any(|c| (0xD800..=0xDFFF).contains(c)) {
+        json!(t)
+    } else {
+        json!(String::from_utf16(t).unwrap())
+    }
+}
+/// A recorded entity: the player's oid 0, or `["npc", index]`.
+fn actor(entity: Actor<'_, usize>) -> J {
+    match entity {
+        Actor::Player(_) => json!(0),
+        Actor::Npc(n) => json!(["npc", n]),
+    }
+}
+fn anim(a: Anim) -> J {
+    let priority = match a.priority {
+        Priority::Low => "LOW",
+        Priority::Mid => "MID",
+        Priority::High => "HIGH",
+        Priority::VeryHigh => "VERY_HIGH",
+    };
+    json!([a.id, a.delay, priority])
+}
+fn gfx(g: Gfx) -> J {
+    json!([g.id, g.height, g.delay])
+}
+/// A container's amount of the id in the kit's per-case state.
+fn held(model: &mut Model, c: Container, id: i32) -> i64 {
+    container(model, c.name())
+        .get(&id.to_string())
+        .and_then(J::as_i64)
+        .unwrap_or(0)
+}
+/// A varp or varbit: what this case set, else the case's value, else 0.
+fn var(model: &Model, kind: &str, id: i32) -> i32 {
+    match model.kit.get(&format!("{kind}:{id}")) {
+        Some(v) => v.as_i64().unwrap() as i32,
+        None => model.source[kind][id.to_string()]
+            .as_i64()
+            .map_or(0, |v| v as i32),
     }
 }
 
@@ -200,45 +466,14 @@ impl content::lumbridge::tutors::Host for Model {
     fn constant_item(&mut self, id: i32, amount: i32) -> Result<usize> {
         Ok(Model::constant_item(self, id, amount))
     }
-    fn contains_item(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
-        let (id, amount) = (
-            d::Host::item_id(self, item)?,
-            d::Host::item_amount(self, item)?,
-        );
-        self.emit(
-            "containsItem",
-            vec![json!(c.name()), json!(id), json!(amount)],
-        )?;
-        let held = container(self, c.name())
-            .get(&id.to_string())
-            .and_then(J::as_i64)
-            .unwrap_or(0);
-        Ok(held >= i64::from(amount))
+    fn contains_item(&mut self, p: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        content::Services::container_contains_item(self, p, c, item)
     }
-    fn add_item(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
-        let (id, amount) = (
-            d::Host::item_id(self, item)?,
-            d::Host::item_amount(self, item)?,
-        );
-        self.emit("add", vec![json!(c.name()), json!(id), json!(amount)])?;
-        let room = match self.kit.get("room") {
-            Some(room) => room.as_i64().unwrap(),
-            None => self.source["room"].as_i64().unwrap_or(i64::MAX),
-        };
-        if room <= 0 {
-            return Ok(false);
-        }
-        self.kit.insert("room".into(), json!(room - 1));
-        let mut items = container(self, c.name());
-        let held = items.get(&id.to_string()).and_then(J::as_i64).unwrap_or(0);
-        items.insert(id.to_string(), json!(held + i64::from(amount)));
-        self.kit
-            .insert(format!("container:{}", c.name()), J::Object(items));
-        Ok(true)
+    fn add_item(&mut self, p: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        content::Services::container_add(self, p, c, item)
     }
-    fn free_slots(&mut self, _: &NodeHandle, c: Container) -> Result<i32> {
-        self.emit("freeSlots", vec![json!(c.name())])?;
-        Ok(self.source["freeSlots"].as_i64().unwrap_or(28) as i32)
+    fn free_slots(&mut self, p: &NodeHandle, c: Container) -> Result<i32> {
+        content::Services::container_free_slots(self, p, c)
     }
     // The Woodsman tutor's, from the kit's Skills and Container stand-ins
     // (the player's oid is 0, and so is its inventory's).
@@ -251,16 +486,11 @@ impl content::lumbridge::tutors::Host for Model {
         self.emit("masteredSkills", vec![json!(0)])?;
         Ok(self.source["mastered"].as_i64().map_or(0, |v| v as i32))
     }
-    fn inventory_contains(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
-        self.emit("invContains", vec![json!(0), json!(id), json!(amount)])?;
-        let held = self.source["inventory"][id.to_string()]
-            .as_i64()
-            .unwrap_or(0);
-        Ok(held >= i64::from(amount))
+    fn inventory_contains(&mut self, p: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        content::Services::container_contains(self, p, Container::Inventory, id, amount)
     }
-    fn inventory_remove(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
-        self.emit("invRemove", vec![json!(0), item_ref(*item)])?;
-        Ok(true)
+    fn inventory_remove(&mut self, p: &NodeHandle, item: &usize) -> Result<bool> {
+        content::Services::container_remove(self, p, Container::Inventory, item)
     }
     fn static_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
         self.emit("staticLevel", vec![json!(skill)])?;

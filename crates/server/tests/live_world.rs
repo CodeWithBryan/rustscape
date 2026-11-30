@@ -594,6 +594,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: vec!["probeone".into(), "probebank".into(), "probedark".into()],
+        content_probe: Some(5423),
     })
     .expect("the live world boots");
     eprintln!(
@@ -719,6 +720,7 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        content_probe: None,
     })
     .expect("the live world boots");
     let limits = rs09_cache::Limits::default();
@@ -858,6 +860,7 @@ wrap_long_dialogue_lines = false
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        content_probe: None,
     })
     .expect("the live world boots with the line wrap off");
     let limits = rs09_cache::Limits::default();
@@ -1001,6 +1004,7 @@ fn live_world_termination_saves_every_player() {
             saves: saves.clone(),
             verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
             event_probe: Vec::new(),
+            content_probe: None,
         })
         .expect("the live world boots");
         let limits = rs09_cache::Limits::default();
@@ -1328,6 +1332,7 @@ fn live_world_termination_survives_a_panic_in_the_hook() {
             saves: saves.clone(),
             verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
             event_probe: Vec::new(),
+            content_probe: None,
         },
         rs09_server::world::live::test_hooks::Faults::panic_before_termination_save(1),
     )
@@ -13333,6 +13338,7 @@ fn live_world_bank_booth_refuses_a_pin_holder_outside_development_mode() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        content_probe: None,
     })
     .expect("the live world boots with dev = false");
     let limits = rs09_cache::Limits::default();

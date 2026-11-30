@@ -181,6 +181,9 @@ pub struct Inner {
     pub entity_hooks: super::events::EntityHooks,
     /// The players a test probes ([`super::boot::Options::event_probe`]).
     pub event_probe: Vec<String>,
+    /// The NPC id of the everyday-services probe a test asks for
+    /// ([`super::boot::Options::content_probe`]).
+    pub content_probe: Option<i32>,
     /// Combat, deaths, NPC masks and prayer ([`super::combat`]).
     pub combat: super::combat::CombatWorld,
     /// The live InterfaceListeners registry (the world's `listeners`, shared),

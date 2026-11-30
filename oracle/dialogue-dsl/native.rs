@@ -580,6 +580,28 @@ impl Model {
         }
         Ok(())
     }
+    /// The player's attribute `key` as the Player stand-in stores it, for
+    /// the content kit's shared services (oracle/content-kit/hosts.rs):
+    /// `Some(None)` for a stored script, which content cannot read as a value.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn stored_attribute(&self, key: &str) -> Option<Option<J>> {
+        self.attrs.get(key).map(|a| match a {
+            Attr::Json(j) => Some(j.clone()),
+            Attr::Script(_) => None,
+        })
+    }
+    /// Stores (or, for `None`, removes) the player's attribute `key`.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn store_attribute(&mut self, key: &str, value: Option<J>) {
+        match value {
+            Some(v) => {
+                self.attrs.insert(key.into(), Attr::Json(v));
+            }
+            None => {
+                self.attrs.remove(key);
+            }
+        }
+    }
     fn flag(&self, key: &str) -> bool {
         self.bank.get(key) == Some(&json!(true))
     }
