@@ -19,6 +19,11 @@ pub use crate::world::content::Container;
 /// `Skills.DEFENCE`.
 pub const DEFENCE: i32 = 1;
 
+/// Its container members (`contains_item`, `add_item`, `free_slots`,
+/// `inventory_contains`, `inventory_remove`) are the same calls as
+/// `content::Services`'s `container_*` members (live, the same code); they
+/// stay for the ports that use them, and new ports use the `container_*`
+/// members (docs/content-porting.md, "Shared services").
 pub trait Host: content::Services {
     /// A static `Item` constant of a content class (`new Item(id, amount)` in
     /// a static initialiser): built once by the JVM, before any player, so it

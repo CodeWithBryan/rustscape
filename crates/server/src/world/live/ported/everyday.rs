@@ -1,26 +1,25 @@
-//! The live world's answers to the everyday `content::Services` members
-//! (world/content/everyday.rs): each goes through the ported library that
-//! owns it, never a reimplementation and never a fabricated success.
+//! The live world's answers to the everyday `content::Services` members.
+//! Each goes through the library that owns it, never a reimplementation and
+//! never a fabricated success:
 //!
-//! - containers: the canonical player's inventory, banks and equipment
-//!   (`inventory::container`), through their InventoryListeners, as an add
-//!   or remove in the original sends its container update;
-//! - items: the item definitions, and the ground item manager for a drop;
-//! - chat, animations, graphics: the NPC's update masks (ForceChat) and the
-//!   player's or NPC's `Animator`; a player's ForceChat is refused (the
-//!   prepared player masks carry no force-chat payload yet);
-//! - varps and varbits: `player::variables`; attributes: the canonical
-//!   player's GameAttributes (with `"/save:"`);
-//! - interfaces: the interface manager with the world's interface context;
-//!   messages: PacketDispatch.sendMessage; experience: `Skills.addExperience`.
-use super::super::{P, combat::masks::Animations, host::Live};
+//! - the calls on another class (`container_*`, `send_chat`, `animate`,
+//!   `force_animation`, `graphics`, `visualize`, the attributes,
+//!   `add_experience`): the canonical player's containers through their
+//!   listeners, the NPC's ForceChat mask, the player's or NPC's `Animator`,
+//!   the canonical GameAttributes (with `"/save:"`), the canonical skills. A
+//!   player's ForceChat is refused (the prepared player masks carry no
+//!   force-chat text yet);
+//! - the ContentAPI functions (`api_*`, the varps): the ported ContentAPI
+//!   bodies of world/content_api over the live binding (super::content_api),
+//!   and `player::variables` for the varps.
+use super::super::{P, host::Live};
+use super::content_api::{LiveApi, Node as ApiNode};
 use crate::{
-    definitions::property::Property,
-    inventory::{container::Container as Held, item::Handle as ItemHandle},
     player::attributes::AttributeValue,
     world::{
         animation::{Animation, Graphics, Priority as AnimPriority},
         content::{self, Actor, Anim, Attr, Container, Gfx, everyday::Priority},
+        content_api::{self as api, Value},
         dialogue::{self as d, NodeHandle},
         interfaces,
     },
@@ -37,11 +36,36 @@ fn animation(anim: Anim) -> Animation {
         Priority::High => AnimPriority::High,
         Priority::VeryHigh => AnimPriority::VeryHigh,
     };
-    Animation::with(anim.id, anim.delay, Some(priority))
+    Animation::with(anim.id, 0, Some(priority))
 }
 
 fn graphics(gfx: Gfx) -> Graphics {
     Graphics::new(gfx.id, gfx.height, gfx.delay)
+}
+
+/// An attribute value as ContentAPI's `Value`.
+pub(super) fn api_value(attr: Attr) -> Value<ApiNode> {
+    match attr {
+        Attr::Int(v) => Value::Int(v),
+        Attr::Long(v) => Value::Long(v),
+        Attr::Bool(v) => Value::Bool(v),
+        Attr::Text(v) => Value::Text(v),
+    }
+}
+/// ContentAPI's `Value` as an attribute value (`Cast` for another class).
+pub(super) fn attr_value(value: Value<ApiNode>) -> d::Result<Option<Attr>> {
+    Ok(match value {
+        Value::Null => None,
+        Value::Int(v) => Some(Attr::Int(v)),
+        Value::Long(v) => Some(Attr::Long(v)),
+        Value::Bool(v) => Some(Attr::Bool(v)),
+        Value::Text(v) => Some(Attr::Text(v)),
+        _ => return Err(d::Error::Cast),
+    })
+}
+/// An animation as ContentAPI's `Value`.
+pub(super) fn api_anim(anim: Anim) -> Value<ApiNode> {
+    Value::Anim(api::Anim::with(anim.id, anim.priority))
 }
 
 /// A player's or an NPC's node, checked against the world.
@@ -77,7 +101,7 @@ impl Live {
         player: &NodeHandle,
         container: Container,
         f: impl FnOnce(
-            &mut Held,
+            &mut crate::inventory::container::Container,
             &crate::definitions::item::Registry,
             &mut crate::inventory::player_binding::Context<
                 '_,
@@ -106,47 +130,16 @@ impl Live {
         result.map_err(bind)
     }
 
-    pub(super) fn content_bank_first_amount(
+    /// `GroundItemManager.create(item, player)`: at the player's location.
+    pub(super) fn content_drop(
         &mut self,
+        item: &crate::inventory::item::Handle,
         player: &NodeHandle,
-        bank: Container,
-        id: i32,
-    ) -> d::Result<i32> {
-        self.content_container(player, bank, |c, _, _| {
-            // getAmountInBank: `toArray().forEach { if (it?.id == id) return it.amount }`.
-            let items = c.items();
-            let found = items
-                .read()
-                .iter()
-                .flatten()
-                .find(|item| item.read().id() == id)
-                .map(|item| item.read().amount());
-            Ok(found.unwrap_or(0))
-        })
-    }
-
-    pub(super) fn content_item_stackable(&mut self, item: &ItemHandle) -> d::Result<bool> {
-        let id = item.read().id();
-        Ok(self.inner.items.for_id(id).read().is_stackable())
-    }
-
-    pub(super) fn content_equip_slot(&mut self, id: i32) -> d::Result<i32> {
-        // getConfiguration(EQUIP_SLOT, -1): the definition's handler map.
-        let definition = self.inner.items.for_id(id);
-        let definition = definition.read();
-        match definition.handlers.get("equipment_slot") {
-            Some(Property::Int(slot)) => Ok(*slot),
-            None => Ok(-1),
-            Some(_) => Err(d::Error::Cast),
-        }
-    }
-
-    pub(super) fn content_drop(&mut self, item: &ItemHandle, player: &NodeHandle) -> d::Result<()> {
-        // GroundItemManager.create(item, player): at the player's location.
+    ) -> d::Result<()> {
         let p = self.content_player(player)?;
         let at = self.inner.state.node_location(p.node()).map_err(bind)?;
         let manager = self.walk.ground.manager.clone();
-        crate::world::ground_manager::create_at(
+        let dropped = crate::world::ground_manager::create_at(
             self,
             &manager,
             Some(item.clone()),
@@ -154,18 +147,18 @@ impl Live {
             Some(player.clone()),
         )
         .map(|_| ())
-        .map_err(bind)
+        .map_err(bind);
+        self.inner.drain(&p);
+        dropped
     }
 
     pub(super) fn content_send_chat(
         &mut self,
         entity: Actor<'_, P>,
-        text: &[u16],
+        text: &str,
     ) -> d::Result<bool> {
         match self.content_actor(entity)? {
-            Who::Npc(npc) => self
-                .npc_chat(npc.node(), String::from_utf16_lossy(text))
-                .map_err(bind),
+            Who::Npc(npc) => self.npc_chat(npc.node(), text.to_owned()).map_err(bind),
             Who::Player(_) => Err(content::refused(
                 "Player.sendChat (the prepared player masks carry no ForceChat text)",
             )),
@@ -197,17 +190,7 @@ impl Live {
     ) -> d::Result<()> {
         let anim = Some(animation(anim));
         match self.content_actor(entity)? {
-            Who::Npc(npc) => {
-                let animator = self.npc_animator(npc.node());
-                animator
-                    .force_animation(
-                        &mut Animations {
-                            world: &mut self.walk.animations,
-                        },
-                        anim,
-                    )
-                    .map_err(bind)
-            }
+            Who::Npc(npc) => self.npc_force_animation(npc.node(), anim).map_err(bind),
             Who::Player(p) => {
                 let animator = self.inner.canonical(&p).animator.clone();
                 animator
@@ -229,7 +212,7 @@ impl Live {
             Some(AttributeValue::Int(v)) => Some(Attr::Int(v)),
             Some(AttributeValue::Long(v)) => Some(Attr::Long(v)),
             Some(AttributeValue::Bool(v)) => Some(Attr::Bool(v)),
-            Some(AttributeValue::Text(v)) => Some(Attr::Text(v.encode_utf16().collect())),
+            Some(AttributeValue::Text(v)) => Some(Attr::Text(v)),
             Some(_) => return Err(d::Error::Cast),
         })
     }
@@ -249,7 +232,7 @@ impl Live {
                     Attr::Int(v) => AttributeValue::Int(v),
                     Attr::Long(v) => AttributeValue::Long(v),
                     Attr::Bool(v) => AttributeValue::Bool(v),
-                    Attr::Text(v) => AttributeValue::Text(String::from_utf16_lossy(&v)),
+                    Attr::Text(v) => AttributeValue::Text(v),
                 }),
             ),
             None => attributes.remove(key),
@@ -257,9 +240,9 @@ impl Live {
         Ok(())
     }
 
+    /// `interfaceManager.open(Component(id))`, with the world's interface
+    /// context (super::super::global_ui).
     pub(super) fn content_open_interface(&mut self, player: &NodeHandle, id: i32) -> d::Result<()> {
-        // interfaceManager.open(Component(id)), with the world's interface
-        // context (super::super::global_ui), as ContentAPI.openInterface.
         let p = self.content_player(player)?;
         let opened = self
             .with_world_ui(&p, |ui, m| {
@@ -271,6 +254,7 @@ impl Live {
         opened
     }
 
+    /// `interfaceManager.close()`.
     pub(super) fn content_close_interface(&mut self, player: &NodeHandle) -> d::Result<bool> {
         let p = self.content_player(player)?;
         let closed = self
@@ -280,56 +264,41 @@ impl Live {
         closed
     }
 
-    pub(super) fn content_send_messages(
-        &mut self,
-        player: &NodeHandle,
-        lines: &[d::Text],
-    ) -> d::Result<()> {
-        let p = self.content_player(player)?;
-        for line in lines {
-            self.inner
-                .message(&p, &String::from_utf16_lossy(line))
-                .map_err(bind)?;
-        }
-        self.inner.drain(&p);
-        Ok(())
-    }
-
-    pub(super) fn content_open_npc_shop(
-        &mut self,
-        player: &NodeHandle,
-        npc: i32,
-    ) -> d::Result<bool> {
-        // openNpcShop: `Shops.shopsByNpc[npc]?.openFor(player)` over the live
-        // shops (world::shops), as NPC.openShop's own path does.
-        let p = self.content_player(player)?;
-        let opened = self
-            .shop_call(None, |host| {
-                match crate::world::shops::Host::world(host)?.shop_by_npc(npc) {
-                    None => Ok(false),
-                    Some(shop) => {
-                        crate::world::shops::shop::open_for(host, &shop, &p.0, None)?;
-                        Ok(true)
-                    }
-                }
-            })
-            .map_err(bind);
-        self.inner.drain(&p);
-        opened
-    }
-
+    /// `Skills.addExperience(slot, experience)`: (slot, experience, false).
     pub(super) fn content_add_experience(
         &mut self,
         player: &NodeHandle,
         skill: i32,
         experience: f64,
     ) -> d::Result<()> {
-        // Skills.addExperience(slot, experience): (slot, experience, false).
         let p = self.content_player(player)?;
         let added =
             crate::world::combat_pulse::Host::add_experience(self, &p, skill, experience, false)
                 .map_err(bind);
         self.inner.drain(&p);
         added
+    }
+
+    /// Runs a ContentAPI body over the live binding for one player.
+    pub(super) fn content_api_call<T>(
+        &mut self,
+        player: &NodeHandle,
+        f: impl FnOnce(&mut LiveApi<'_>, &ApiNode) -> api::Result<T>,
+    ) -> d::Result<T> {
+        let node = self.content_api_player(player)?;
+        let answered = self.with_content_api(|h| f(h, &node));
+        let p = self.content_player(player)?;
+        self.inner.drain(&p);
+        answered
+    }
+
+    /// Runs a ContentAPI body over the live binding for one entity.
+    pub(super) fn content_api_entity<T>(
+        &mut self,
+        entity: Actor<'_, P>,
+        f: impl FnOnce(&mut LiveApi<'_>, &ApiNode) -> api::Result<T>,
+    ) -> d::Result<T> {
+        let node = self.content_api_actor(entity)?;
+        self.with_content_api(|h| f(h, &node))
     }
 }

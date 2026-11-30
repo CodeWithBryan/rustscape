@@ -7,10 +7,13 @@
 //! docs/content-porting.md.
 use super::{P, host::Live};
 use crate::world::{
-    content::{self, Actor, Anim, Attr, Container, Gfx},
+    content::{self, Actor, Anim, ApiContainer, Attr, Container, Gfx, ItemArg},
+    content_api::{self as api, Value},
     dialogue::{Error, NodeHandle, Result, Text},
 };
+use content_api::Node as ApiNode;
 
+mod content_api;
 mod everyday;
 mod harlan_dialogue;
 mod lumbridge_guide_dialogue;
@@ -124,19 +127,7 @@ impl content::Services for Live {
     ) -> Result<Option<ItemHandle>> {
         self.content_container(p, c, |c, _, _| Ok(c.get(slot)))
     }
-    fn bank_first_amount(&mut self, p: &NodeHandle, bank: Container, id: i32) -> Result<i32> {
-        self.content_bank_first_amount(p, bank, id)
-    }
-    fn item_stackable(&mut self, item: &ItemHandle) -> Result<bool> {
-        self.content_item_stackable(item)
-    }
-    fn item_equip_slot(&mut self, id: i32) -> Result<i32> {
-        self.content_equip_slot(id)
-    }
-    fn drop_item(&mut self, item: &ItemHandle, player: &NodeHandle) -> Result<()> {
-        self.content_drop(item, player)
-    }
-    fn send_chat(&mut self, entity: Actor<'_, P>, text: &[u16]) -> Result<bool> {
+    fn send_chat(&mut self, entity: Actor<'_, P>, text: &str) -> Result<bool> {
         self.content_send_chat(entity, text)
     }
     fn animate(&mut self, entity: Actor<'_, P>, animation: Anim) -> Result<bool> {
@@ -156,44 +147,6 @@ impl content::Services for Live {
     ) -> Result<bool> {
         self.content_visualize(entity, animation, graphics)
     }
-    fn get_varp(&mut self, player: &NodeHandle, index: i32) -> Result<i32> {
-        let p = self.content_player(player)?;
-        self.inner
-            .variables(&p, |ctx, owner| {
-                crate::player::variables::get_varp(ctx, Some(owner), index)
-            })
-            .map_err(bind)
-    }
-    fn set_varp(&mut self, player: &NodeHandle, index: i32, value: i32, save: bool) -> Result<()> {
-        let p = self.content_player(player)?;
-        let set = self
-            .inner
-            .variables(&p, |ctx, owner| {
-                crate::player::variables::set_varp(ctx, Some(owner), index, value, save)
-            })
-            .map_err(bind);
-        self.inner.drain(&p);
-        set
-    }
-    fn get_varbit(&mut self, player: &NodeHandle, id: i32) -> Result<i32> {
-        let p = self.content_player(player)?;
-        self.inner
-            .variables(&p, |ctx, owner| {
-                crate::player::variables::get_varbit(ctx, Some(owner), id)
-            })
-            .map_err(bind)
-    }
-    fn set_varbit(&mut self, player: &NodeHandle, id: i32, value: i32, save: bool) -> Result<()> {
-        let p = self.content_player(player)?;
-        let set = self
-            .inner
-            .variables(&p, |ctx, owner| {
-                crate::player::variables::set_varbit(ctx, Some(owner), id, value, save)
-            })
-            .map_err(bind);
-        self.inner.drain(&p);
-        set
-    }
     fn attribute(&mut self, player: &NodeHandle, key: &str) -> Result<Option<Attr>> {
         self.content_attribute(player, key)
     }
@@ -203,20 +156,161 @@ impl content::Services for Live {
     fn remove_attribute_key(&mut self, player: &NodeHandle, key: &str) -> Result<()> {
         self.content_put_attribute(player, key, None)
     }
-    fn open_interface(&mut self, player: &NodeHandle, id: i32) -> Result<()> {
-        self.content_open_interface(player, id)
-    }
-    fn close_interface(&mut self, player: &NodeHandle) -> Result<bool> {
-        self.content_close_interface(player)
-    }
-    fn send_messages(&mut self, player: &NodeHandle, lines: &[Text]) -> Result<()> {
-        self.content_send_messages(player, lines)
-    }
     fn add_experience(&mut self, player: &NodeHandle, skill: i32, experience: f64) -> Result<()> {
         self.content_add_experience(player, skill, experience)
     }
-    fn open_npc_shop(&mut self, player: &NodeHandle, npc: i32) -> Result<bool> {
-        self.content_open_npc_shop(player, npc)
+
+    // ContentAPI: the ported bodies (world/content_api) over the live binding.
+    fn api_add_item(
+        &mut self,
+        p: &NodeHandle,
+        id: i32,
+        amount: i32,
+        c: ApiContainer,
+    ) -> Result<bool> {
+        self.content_api_call(p, |h, p| {
+            api::items::add_item(h, p, id, amount, api_container(c))
+        })
+    }
+    fn api_remove_item(
+        &mut self,
+        p: &NodeHandle,
+        item: ItemArg<'_, ItemHandle>,
+        c: ApiContainer,
+    ) -> Result<bool> {
+        let item = match item {
+            ItemArg::Item(item) => Value::Node(ApiNode::Item(item.clone())),
+            ItemArg::Id(id) => Value::Int(id),
+        };
+        self.content_api_call(p, |h, p| {
+            api::items::remove_item(h, p, &item, api_container(c))
+        })
+    }
+    fn api_add_item_or_drop(&mut self, p: &NodeHandle, id: i32, amount: i32) -> Result<()> {
+        self.content_api_call(p, |h, p| api::items::add_item_or_drop(h, p, id, amount))
+    }
+    fn api_in_inventory(&mut self, p: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        self.content_api_call(p, |h, p| api::items::in_inventory(h, p, id, amount))
+    }
+    fn api_amount_in_inventory(&mut self, p: &NodeHandle, id: i32) -> Result<i32> {
+        self.content_api_call(p, |h, p| api::items::amount_in_inventory(h, p, id))
+    }
+    fn api_in_bank(&mut self, p: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        self.content_api_call(p, |h, p| api::items::in_bank(h, p, id, amount))
+    }
+    fn api_amount_in_bank(&mut self, p: &NodeHandle, id: i32, secondary: bool) -> Result<i32> {
+        self.content_api_call(p, |h, p| api::items::amount_in_bank(h, p, id, secondary))
+    }
+    fn api_in_equipment(&mut self, p: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        self.content_api_call(p, |h, p| api::items::in_equipment(h, p, id, amount))
+    }
+    fn api_amount_in_equipment(&mut self, p: &NodeHandle, id: i32) -> Result<i32> {
+        self.content_api_call(p, |h, p| api::items::amount_in_equipment(h, p, id))
+    }
+    fn api_free_slots(&mut self, p: &NodeHandle) -> Result<i32> {
+        self.content_api_call(p, |h, p| api::items::free_slots(h, p))
+    }
+    fn api_has_space_for(&mut self, p: &NodeHandle, item: &ItemHandle) -> Result<bool> {
+        let item = ApiNode::Item(item.clone());
+        self.content_api_call(p, |h, p| api::items::has_space_for(h, p, &item))
+    }
+    fn api_send_chat(&mut self, entity: Actor<'_, P>, message: &str, delay: i32) -> Result<()> {
+        self.content_api_entity(entity, |h, e| api::ui::send_chat(h, e, message, delay))
+    }
+    fn api_animate(&mut self, entity: Actor<'_, P>, animation: Anim, forced: bool) -> Result<()> {
+        let anim = everyday::api_anim(animation);
+        self.content_api_entity(entity, |h, e| api::visuals::animate(h, e, &anim, forced))
+    }
+    fn api_visualize(
+        &mut self,
+        entity: Actor<'_, P>,
+        animation: Anim,
+        graphics: Gfx,
+    ) -> Result<()> {
+        let (anim, gfx) = (everyday::api_anim(animation), Value::Gfx(graphics));
+        self.content_api_entity(entity, |h, e| api::visuals::visualize(h, e, &anim, &gfx))
+    }
+    fn api_get_attribute(
+        &mut self,
+        p: &NodeHandle,
+        key: &str,
+        default: Option<Attr>,
+    ) -> Result<Option<Attr>> {
+        let default = default.map_or(Value::Null, everyday::api_value);
+        let value =
+            self.content_api_call(p, |h, p| api::state::get_attribute(h, p, key, default))?;
+        everyday::attr_value(value)
+    }
+    fn api_set_attribute(&mut self, p: &NodeHandle, key: &str, value: Attr) -> Result<()> {
+        let value = everyday::api_value(value);
+        self.content_api_call(p, |h, p| api::state::set_attribute(h, p, key, &value))
+    }
+    fn api_remove_attribute(&mut self, p: &NodeHandle, key: &str) -> Result<()> {
+        self.content_api_call(p, |h, p| api::state::remove_attribute(h, p, key))
+    }
+    fn get_varp(&mut self, player: &NodeHandle, index: i32) -> Result<i32> {
+        let p = self.content_player(player)?;
+        self.inner
+            .variables(&p, |ctx, owner| api::vars::get_varp(ctx, owner, index))
+            .map_err(bind)
+    }
+    fn set_varp(&mut self, player: &NodeHandle, index: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.content_player(player)?;
+        let set = self
+            .inner
+            .variables(&p, |ctx, owner| {
+                api::vars::set_varp(ctx, owner, index, value, save)
+            })
+            .map_err(bind);
+        self.inner.drain(&p);
+        set
+    }
+    fn get_varbit(&mut self, player: &NodeHandle, id: i32) -> Result<i32> {
+        let p = self.content_player(player)?;
+        self.inner
+            .variables(&p, |ctx, owner| api::vars::get_varbit(ctx, owner, id))
+            .map_err(bind)
+    }
+    fn set_varbit(&mut self, player: &NodeHandle, id: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.content_player(player)?;
+        let set = self
+            .inner
+            .variables(&p, |ctx, owner| {
+                api::vars::set_varbit(ctx, owner, id, value, save)
+            })
+            .map_err(bind);
+        self.inner.drain(&p);
+        set
+    }
+    fn api_open_interface(&mut self, p: &NodeHandle, id: i32) -> Result<()> {
+        self.content_api_call(p, |h, p| api::ui::open_interface(h, p, id))
+    }
+    fn api_close_interface(&mut self, p: &NodeHandle) -> Result<()> {
+        self.content_api_call(p, |h, p| api::ui::close_interface(h, p))
+    }
+    fn api_send_message(&mut self, p: &NodeHandle, message: &str) -> Result<()> {
+        self.content_api_call(p, |h, p| api::ui::send_message(h, p, message))
+    }
+    fn api_reward_xp(&mut self, p: &NodeHandle, skill: i32, amount: f64) -> Result<()> {
+        self.content_api_call(p, |h, p| api::services::reward_xp(h, p, skill, amount))
+    }
+    fn api_get_stat_level(&mut self, p: &NodeHandle, skill: i32) -> Result<i32> {
+        self.content_api_call(p, |h, p| api::services::get_stat_level(h, p, skill))
+    }
+    fn api_get_dyn_level(&mut self, p: &NodeHandle, skill: i32) -> Result<i32> {
+        self.content_api_call(p, |h, p| api::services::get_dyn_level(h, p, skill))
+    }
+    fn api_open_npc_shop(&mut self, p: &NodeHandle, npc: i32) -> Result<bool> {
+        self.content_api_call(p, |h, p| api::services::open_npc_shop(h, p, npc))
+    }
+}
+
+/// ContentAPI's `Container` constant.
+fn api_container(c: ApiContainer) -> api::api_files::Container {
+    match c {
+        ApiContainer::Inventory => api::api_files::Container::Inventory,
+        ApiContainer::Bank => api::api_files::Container::Bank,
+        ApiContainer::Equipment => api::api_files::Container::Equipment,
     }
 }
 

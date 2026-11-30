@@ -14585,8 +14585,48 @@ async fn everyday_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         "everyday: the message {summary:?} among {:?}",
         &one.messages[messages..]
     );
+    // The second pass: buckets until one more than fits (the last drops
+    // under the player), coins into the bank and one back out, the
+    // equipment read, a second message.
+    let messages = one.messages.len();
+    let at = one.position();
     converse(&mut one, npc, Press::Next, "Probe complete.", 241).await;
-    conversation_ends(one).await;
+    one.until_pinging(Duration::from_secs(10), "the dropped bucket", |c| {
+        c.ground_ids(at).contains(&probe::BUCKET)
+    })
+    .await;
+    assert_eq!(
+        one.containers[&93].len(),
+        28,
+        "everyday: the inventory is full after addItemOrDrop"
+    );
+    let second = one.messages[messages..]
+        .iter()
+        .map(|(_, m)| m.clone())
+        .find(|m| m.starts_with("Probe: free slots"))
+        .unwrap_or_else(|| {
+            panic!(
+                "everyday: no second message in {:?}",
+                &one.messages[messages..]
+            )
+        });
+    let banked = second
+        .strip_prefix("Probe: free slots 0, banked ")
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|n| n.parse::<i32>().ok())
+        .unwrap_or_else(|| panic!("everyday: the second message {second:?}"));
+    assert!(banked >= probe::BANKED - 1, "everyday: banked {banked}");
+    assert!(second.contains("(true)"), "everyday: inBank in {second:?}");
+    // The last Continue ends the dialogue, then openNpcShop opens the
+    // Lumbridge general store (interface 620).
+    let opened = one.opened.len();
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the shop", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 620)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
     // The "/save:" attribute is saved with the character.
     let path = saves.join("players").join("everyday.json");
     let end = Instant::now() + Duration::from_secs(15);

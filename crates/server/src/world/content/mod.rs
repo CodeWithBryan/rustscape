@@ -27,7 +27,7 @@ pub mod lumbridge;
 pub mod probe;
 pub mod varrock;
 
-pub use everyday::{Actor, Anim, Attr, Container, Gfx};
+pub use everyday::{Actor, Anim, ApiContainer, Attr, Container, Gfx, ItemArg};
 
 /// Services content in general reads, beyond the dialogue DSLs' host and
 /// the shared `lumbridge::tutors::Host`. The kit's stand-ins
@@ -71,8 +71,14 @@ pub trait Services: dialogue_dsl::Host {
         complete: bool,
     ) -> dialogue::Result<()>;
 
-    // The everyday calls (world/content/everyday.rs has the ContentAPI
-    // functions written over them; docs/content-porting.md lists both).
+    // The everyday calls (docs/content-porting.md, "Shared services"). Two
+    // kinds: a call on another class (`player.getInventory().add(item)`,
+    // `npc.sendChat`, `npc.animate`, `player.setAttribute`: Java content) and
+    // a ContentAPI function (`addItem(player, ...)`: Kotlin content), the
+    // `api_*` members and the varp members. Live, a ContentAPI member runs
+    // the ported ContentAPI body (world/content_api, checked by
+    // content-api-oracle) over the live world; the recording host records it
+    // as one ContentAPI call.
 
     /// `container.add(item)`: `add(item, true, -1)`.
     fn container_add(
@@ -123,36 +129,16 @@ pub trait Services: dialogue_dsl::Host {
         container: Container,
         id: i32,
     ) -> dialogue::Result<i32>;
-    /// `container.get(slot)` (`container[slot]`): `None` for an empty slot
-    /// or a slot outside the container.
+    /// `container.get(slot)`: `None` for an empty slot or one outside the
+    /// container.
     fn container_get(
         &mut self,
         player: &dialogue::NodeHandle,
         container: Container,
         slot: i32,
     ) -> dialogue::Result<Option<Self::Item>>;
-    /// ContentAPI's private `getAmountInBank(player, id, secondary)`: the
-    /// amount of the first slot of `bank.toArray()` holding the id, 0 when
-    /// none does.
-    fn bank_first_amount(
-        &mut self,
-        player: &dialogue::NodeHandle,
-        bank: Container,
-        id: i32,
-    ) -> dialogue::Result<i32>;
-    /// `item.getDefinition().isStackable()`.
-    fn item_stackable(&mut self, item: &Self::Item) -> dialogue::Result<bool>;
-    /// `itemDefinition(id).getConfiguration(ItemConfigParser.EQUIP_SLOT, -1)`.
-    fn item_equip_slot(&mut self, id: i32) -> dialogue::Result<i32>;
-    /// `GroundItemManager.create(item, player)`: dropped under the player,
-    /// private to them at first.
-    fn drop_item(
-        &mut self,
-        item: &Self::Item,
-        player: &dialogue::NodeHandle,
-    ) -> dialogue::Result<()>;
     /// `entity.sendChat(text)`: the ForceChat mask.
-    fn send_chat(&mut self, entity: Actor<'_, Self::Npc>, text: &[u16]) -> dialogue::Result<bool>;
+    fn send_chat(&mut self, entity: Actor<'_, Self::Npc>, text: &str) -> dialogue::Result<bool>;
     /// `entity.animate(animation)`: `animator.animate(animation)`.
     fn animate(&mut self, entity: Actor<'_, Self::Npc>, animation: Anim) -> dialogue::Result<bool>;
     /// `entity.getAnimator().forceAnimation(animation)`.
@@ -163,15 +149,158 @@ pub trait Services: dialogue_dsl::Host {
     ) -> dialogue::Result<()>;
     /// `entity.graphics(graphics)`: `animator.graphics(graphics)`.
     fn graphics(&mut self, entity: Actor<'_, Self::Npc>, graphics: Gfx) -> dialogue::Result<bool>;
-    /// `entity.visualize(animation, graphics)`: `animator.animate(animation,
-    /// graphics)` (either may be null).
+    /// `entity.visualize(animation, graphics)` (either may be null).
     fn visualize(
         &mut self,
         entity: Actor<'_, Self::Npc>,
         animation: Option<Anim>,
         graphics: Option<Gfx>,
     ) -> dialogue::Result<bool>;
-    /// ContentAPI `getVarp(player, index)`: `varpMap[index] ?: 0`.
+    /// `player.getAttribute(key)`: `None` when nothing is stored (a
+    /// `"/save:"` prefix is ignored when reading). A value of another class
+    /// (a location, an object) is `Cast`.
+    fn attribute(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+    ) -> dialogue::Result<Option<Attr>>;
+    /// `player.setAttribute(key, value)`: a `"/save:"` key is saved.
+    fn put_attribute(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+        value: Attr,
+    ) -> dialogue::Result<()>;
+    /// `player.removeAttribute(key)`.
+    fn remove_attribute_key(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+    ) -> dialogue::Result<()>;
+    /// `player.getSkills().addExperience(skill, experience)` (not a player
+    /// modifier).
+    fn add_experience(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        skill: i32,
+        experience: f64,
+    ) -> dialogue::Result<()>;
+
+    /// ContentAPI `addItem(player, id, amount, container)`.
+    fn api_add_item(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+        amount: i32,
+        container: ApiContainer,
+    ) -> dialogue::Result<bool>;
+    /// ContentAPI `removeItem(player, item, container)` (an `Item` or an id;
+    /// the bank falls through to the secondary bank).
+    fn api_remove_item(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        item: ItemArg<'_, Self::Item>,
+        container: ApiContainer,
+    ) -> dialogue::Result<bool>;
+    /// ContentAPI `addItemOrDrop(player, id, amount)`.
+    fn api_add_item_or_drop(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+        amount: i32,
+    ) -> dialogue::Result<()>;
+    /// ContentAPI `inInventory(player, id, amount)`.
+    fn api_in_inventory(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+        amount: i32,
+    ) -> dialogue::Result<bool>;
+    /// ContentAPI `amountInInventory(player, id)`.
+    fn api_amount_in_inventory(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+    ) -> dialogue::Result<i32>;
+    /// ContentAPI `inBank(player, id, amount)`.
+    fn api_in_bank(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+        amount: i32,
+    ) -> dialogue::Result<bool>;
+    /// ContentAPI `amountInBank(player, id, includeSecondary)`.
+    fn api_amount_in_bank(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+        include_secondary: bool,
+    ) -> dialogue::Result<i32>;
+    /// ContentAPI `inEquipment(player, id, amount)`.
+    fn api_in_equipment(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+        amount: i32,
+    ) -> dialogue::Result<bool>;
+    /// ContentAPI `amountInEquipment(player, id)`.
+    fn api_amount_in_equipment(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        id: i32,
+    ) -> dialogue::Result<i32>;
+    /// ContentAPI `freeSlots(player)`.
+    fn api_free_slots(&mut self, player: &dialogue::NodeHandle) -> dialogue::Result<i32>;
+    /// ContentAPI `hasSpaceFor(player, item)`.
+    fn api_has_space_for(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        item: &Self::Item,
+    ) -> dialogue::Result<bool>;
+    /// ContentAPI `sendChat(entity, message, delay)` (a delay above -1
+    /// queues a script).
+    fn api_send_chat(
+        &mut self,
+        entity: Actor<'_, Self::Npc>,
+        message: &str,
+        delay: i32,
+    ) -> dialogue::Result<()>;
+    /// ContentAPI `animate(entity, anim, forced)`.
+    fn api_animate(
+        &mut self,
+        entity: Actor<'_, Self::Npc>,
+        animation: Anim,
+        forced: bool,
+    ) -> dialogue::Result<()>;
+    /// ContentAPI `visualize(entity, anim, gfx)`.
+    fn api_visualize(
+        &mut self,
+        entity: Actor<'_, Self::Npc>,
+        animation: Anim,
+        graphics: Gfx,
+    ) -> dialogue::Result<()>;
+    /// ContentAPI `getAttribute(entity, attribute, default)`: the stored
+    /// value, else the default (`None`: null).
+    fn api_get_attribute(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+        default: Option<Attr>,
+    ) -> dialogue::Result<Option<Attr>>;
+    /// ContentAPI `setAttribute(entity, attribute, value)`.
+    fn api_set_attribute(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+        value: Attr,
+    ) -> dialogue::Result<()>;
+    /// ContentAPI `removeAttribute(entity, attribute)` (without `"/save:"`).
+    fn api_remove_attribute(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        key: &str,
+    ) -> dialogue::Result<()>;
+    /// ContentAPI `getVarp(player, index)`.
     fn get_varp(&mut self, player: &dialogue::NodeHandle, index: i32) -> dialogue::Result<i32>;
     /// ContentAPI `setVarp(player, index, value, save)`.
     fn set_varp(
@@ -192,50 +321,45 @@ pub trait Services: dialogue_dsl::Host {
         value: i32,
         save: bool,
     ) -> dialogue::Result<()>;
-    /// `player.getAttribute(key)`: `None` when nothing is stored (a
-    /// `"/save:"` prefix is ignored when reading). A value content does not
-    /// store this way (a location, an object) is `Cast`.
-    fn attribute(
+    /// ContentAPI `openInterface(player, id)`.
+    fn api_open_interface(
         &mut self,
         player: &dialogue::NodeHandle,
-        key: &str,
-    ) -> dialogue::Result<Option<Attr>>;
-    /// `player.setAttribute(key, value)`: a `"/save:"` key is saved.
-    fn put_attribute(
-        &mut self,
-        player: &dialogue::NodeHandle,
-        key: &str,
-        value: Attr,
+        id: i32,
     ) -> dialogue::Result<()>;
-    /// `player.removeAttribute(key)`.
-    fn remove_attribute_key(
+    /// ContentAPI `closeInterface(player)`.
+    fn api_close_interface(&mut self, player: &dialogue::NodeHandle) -> dialogue::Result<()>;
+    /// ContentAPI `sendMessage(player, message)` (split at 86).
+    fn api_send_message(
         &mut self,
         player: &dialogue::NodeHandle,
-        key: &str,
+        message: &str,
     ) -> dialogue::Result<()>;
-    /// ContentAPI `openInterface(player, id)`:
-    /// `interfaceManager.open(Component(id))`.
-    fn open_interface(&mut self, player: &dialogue::NodeHandle, id: i32) -> dialogue::Result<()>;
-    /// ContentAPI `closeInterface(player)`: `interfaceManager.close()`.
-    fn close_interface(&mut self, player: &dialogue::NodeHandle) -> dialogue::Result<bool>;
-    /// `player.sendMessages(lines...)`: `PacketDispatch.sendMessage` of each.
-    fn send_messages(
-        &mut self,
-        player: &dialogue::NodeHandle,
-        lines: &[dialogue::Text],
-    ) -> dialogue::Result<()>;
-    /// ContentAPI `openNpcShop(player, npc)`: the shop `Shops.shopsByNpc`
-    /// holds for the NPC id opened for the player (`shop.openFor(player)`),
-    /// false when it holds none.
-    fn open_npc_shop(&mut self, player: &dialogue::NodeHandle, npc: i32) -> dialogue::Result<bool>;
-    /// `player.getSkills().addExperience(skill, experience)` (not a player
-    /// modifier).
-    fn add_experience(
+    /// ContentAPI `rewardXP(player, skill, amount)`.
+    fn api_reward_xp(
         &mut self,
         player: &dialogue::NodeHandle,
         skill: i32,
-        experience: f64,
+        amount: f64,
     ) -> dialogue::Result<()>;
+    /// ContentAPI `getStatLevel(entity, skill)` of a player.
+    fn api_get_stat_level(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        skill: i32,
+    ) -> dialogue::Result<i32>;
+    /// ContentAPI `getDynLevel(entity, skill)` of a player.
+    fn api_get_dyn_level(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        skill: i32,
+    ) -> dialogue::Result<i32>;
+    /// ContentAPI `openNpcShop(player, npc)`.
+    fn api_open_npc_shop(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        npc: i32,
+    ) -> dialogue::Result<bool>;
 }
 
 /// `RandomFunction.random(maxValue)`: 0 for a bound of 0 or less, otherwise

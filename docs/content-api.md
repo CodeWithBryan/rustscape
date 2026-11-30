@@ -34,8 +34,11 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   restartScript/stopExecuting, the reified timer casts, `Math.pow(x, 2.0)`
   as `x * x` in Vector. Varps stay thin wrappers over player/variables;
   the earlier slices' ContentAPI ports are re-exported in
-  `content_api::ported` (docs/content-api.md lists the pairs). Nothing
-  binds Host to the live world yet; WeightedTable, PlayerCamera,
+  `content_api::ported` (docs/content-api.md lists the pairs). The live
+  binding (world/live/ported/content_api.rs, `LiveApi`) answers only the
+  members the content services' ContentAPI functions call and refuses
+  every other member by name; a change to it runs `suite::content_services::`
+  and live_world's `everyday` scenario. WeightedTable, PlayerCamera,
   PlayerStatsCounter and Permadeath are not ported.
 
 ## Overview
@@ -85,10 +88,21 @@ with Kotlin 1.8.20 and replays every case against the Rust bodies
   (`master_npc`), `DiaryType.levelNames`. The `QuestRequirements` lookup
   (constant to `Quests`) is native (`quests::QUEST_REQUIREMENTS`), checked
   against the original table the generator extracts into the provenance.
-- **Nothing installs the library in `rs09-server --world`**: no binding of
-  `content_api::Host` to the live world's native libraries (containers,
-  skills, timers, scripts, interfaces) exists yet. That binding, and the
-  content ported on top of this surface, are the next steps.
+- **The live binding is partial.** world/live/ported/content_api.rs binds
+  `content_api::Host` to the live world for the functions the shared content
+  services call (`content::Services`'s `api_*` members, docs/content-porting.md
+  "Shared services"): `Item`, the canonical player's containers
+  (add/remove/contains/getAmount/toArray/get/freeSlots/hasSpaceFor),
+  `GroundItemManager.create`, `Player.sendMessages`, an NPC's
+  `Entity.sendChat`, `Animator.animate`/`forceAnimation` and
+  `Entity.visualize`, a player's attributes, `InterfaceManager.open/close`,
+  `Skills.addExperience`/`getStaticLevel`/`getLevel`, `Shop.openFor` and the
+  field reads of those nodes. Every other member is a named refusal
+  ("ContentAPI member <name> (not bound live)"), as are pulses, queued
+  scripts, the skill dialogue, clocks and Grand Exchange records; the
+  binding builds no scripts, timers, familiars or zones, so their field
+  reads are never reached. A player's `sendChat` is refused (the prepared
+  player masks carry no ForceChat text).
 
 ## Corpus
 

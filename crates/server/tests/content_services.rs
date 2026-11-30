@@ -1,10 +1,11 @@
-//! The everyday shared content services (world/content/everyday.rs) over the
-//! kit's recording host (oracle/content-kit/hosts.rs on the dialogue-dsl
-//! Model): the ContentAPI bodies' call order, their branches, and the probe
-//! dialogue's whole pass (world/content/probe.rs, which live_world's
-//! `everyday` scenario runs live). These record what the native side calls;
-//! the kit's stand-ins for the new members (a later step, after the kit's
-//! provenance change) let a corpus check them against the original.
+//! The everyday shared content services (`content::Services`) over the kit's
+//! recording host (oracle/content-kit/hosts.rs on the dialogue-dsl Model):
+//! each member's recorded call and its answer from the case's state (adds
+//! need room, removes need the amount, the bank falls through to the
+//! secondary bank, a missing case value fails), and the probe dialogue's
+//! passes (world/content/probe.rs, which live_world's `everyday` scenario
+//! runs live). The ContentAPI bodies themselves are content-api-oracle's;
+//! the live binding that runs them is checked by the `everyday` scenario.
 #[path = "../../../oracle/content-kit/hosts.rs"]
 mod hosts;
 #[path = "../../../oracle/content-kit/dialogue.rs"]
@@ -14,11 +15,9 @@ mod kit;
 mod native;
 use native::Model;
 use rs09_server::world::{
-    content::{
-        self, Actor, Anim, Attr,
-        everyday::{self as e, ApiContainer, ItemArg},
-    },
+    content::{self, Actor, Anim, ApiContainer, Attr, Container, Gfx, ItemArg, Services as _},
     dialogue::{Arg, Result},
+    dialogue_dsl::Host as _,
 };
 use serde_json::{Value as J, json};
 
@@ -42,159 +41,236 @@ fn names(snapshot: &J) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn add_item_builds_the_item_then_adds_it() {
-    let s = call(json!({}), |m| {
-        let player = m.node.clone();
-        Ok(json!(e::add_item(m, &player, 995, 5, ApiContainer::Bank)?))
-    });
-    assert_eq!(s["result"], json!(true));
-    assert_eq!(s["events"][1], json!(["add", "bank", 995, 5]));
-    assert_eq!(names(&s), ["newItem", "add"]);
+fn world() -> J {
+    json!({
+        "slots": { "inventory": 3, "bankPrimary": 10, "bankSecondary": 10, "equipment": 14 },
+        "stackable": [995],
+        "inventory": { "995": 100 },
+    })
 }
 
 #[test]
-fn remove_item_by_id_is_one_of_the_id() {
-    let s = call(json!({}), |m| {
-        let player = m.node.clone();
-        let removed = e::remove_item(m, &player, ItemArg::Id(1931), ApiContainer::Inventory)?;
-        Ok(json!(removed))
+fn adds_need_room_and_free_slots_fall() {
+    let s = call(world(), |m| {
+        let p = m.node.clone();
+        let before = m.api_free_slots(&p)?;
+        let pot = m.api_add_item(&p, 1931, 1, ApiContainer::Inventory)?;
+        let coins = m.api_add_item(&p, 995, 5, ApiContainer::Inventory)?;
+        let after = m.api_free_slots(&p)?;
+        let too_many = m.api_add_item(&p, 1925, 2, ApiContainer::Inventory)?;
+        Ok(json!([before, pot, coins, after, too_many]))
     });
-    assert_eq!(names(&s), ["newItem", "invRemove"]);
+    // 3 slots: coins take one; the pot another; a stack adds no slot; two
+    // buckets need two of the one left.
+    assert_eq!(s["result"], json!([2, true, true, 1, false]));
     assert_eq!(
-        s["events"][0].as_array().unwrap()[2..],
-        [json!(1931), json!(1)]
+        s["events"][1],
+        json!(["ContentAPI.addItem", 0, 1931, 1, "INVENTORY"])
     );
 }
 
 #[test]
-fn add_item_or_drop_adds_one_at_a_time_and_drops_what_does_not_fit() {
-    // Three of an unstackable item with room for one add: one fits, two drop.
-    let s = call(json!({ "room": 1 }), |m| {
-        let player = m.node.clone();
-        e::add_item_or_drop(m, &player, 1925, 3)?;
-        Ok(J::Null)
+fn a_missing_case_value_fails() {
+    let s = call(json!({}), |m| {
+        let p = m.node.clone();
+        Ok(json!(m.api_free_slots(&p)?))
+    });
+    assert_eq!(s["result"], J::Null);
+    assert!(s["error"].is_string(), "{s}");
+}
+
+#[test]
+fn remove_item_falls_through_to_the_secondary_bank() {
+    let mut w = world();
+    w["bankPrimary"] = json!({ "995": 1 });
+    w["bankSecondary"] = json!({ "1931": 1 });
+    let s = call(w, |m| {
+        let p = m.node.clone();
+        Ok(json!([
+            m.api_remove_item(&p, ItemArg::Id(1931), ApiContainer::Bank)?,
+            m.api_remove_item(&p, ItemArg::Id(1931), ApiContainer::Bank)?,
+            m.api_remove_item(&p, ItemArg::Id(995), ApiContainer::Bank)?,
+            m.api_amount_in_bank(&p, 995, true)?,
+        ]))
+    });
+    assert_eq!(s["result"], json!([true, false, true, 0]));
+    assert_eq!(
+        s["events"][0],
+        json!(["ContentAPI.removeItem", 0, 1931, "BANK"])
+    );
+}
+
+#[test]
+fn add_item_or_drop_drops_what_does_not_fit() {
+    let s = call(world(), |m| {
+        let p = m.node.clone();
+        m.api_add_item_or_drop(&p, 1925, 4)?;
+        Ok(json!([
+            m.api_free_slots(&p)?,
+            m.api_amount_in_inventory(&p, 1925)?,
+        ]))
+    });
+    // Two of the four fit; two drop.
+    assert_eq!(s["result"], json!([0, 2]));
+}
+
+#[test]
+fn bank_and_equipment_reads() {
+    let mut w = world();
+    w["bankPrimary"] = json!({ "995": 5 });
+    w["bankSecondary"] = json!({ "995": 7 });
+    w["equipSlots"] = json!({ "1205": 3, "1277": 3 });
+    w["worn"] = json!({ "3": [1205, 1] });
+    let s = call(w, |m| {
+        let p = m.node.clone();
+        Ok(json!([
+            m.api_in_bank(&p, 995, 12)?,
+            m.api_in_bank(&p, 995, 13)?,
+            m.api_amount_in_bank(&p, 995, false)?,
+            m.api_in_equipment(&p, 1205, 1)?,
+            m.api_in_equipment(&p, 1277, 1)?,
+            m.api_amount_in_equipment(&p, 995)?,
+        ]))
+    });
+    assert_eq!(s["result"], json!([true, false, 5, true, false, 0]));
+}
+
+#[test]
+fn container_members_take_the_container() {
+    let mut w = world();
+    w["equipment"] = json!({ "1205": 1 });
+    w["worn"] = json!({ "3": [1205, 1] });
+    let s = call(w, |m| {
+        let p = m.node.clone();
+        let dagger = m.new_item_amount(1205, 1)?;
+        let three = m.new_item_amount(1925, 3)?;
+        Ok(json!([
+            m.container_contains(&p, Container::Equipment, 1205, 1)?,
+            m.container_contains(&p, Container::Inventory, 1205, 1)?,
+            m.container_contains_item(&p, Container::Equipment, &dagger)?,
+            m.container_has_space_for(&p, Container::Inventory, &three)?,
+            m.api_has_space_for(&p, &three)?,
+            m.container_remove(&p, Container::Equipment, &dagger)?,
+            m.container_remove(&p, Container::Equipment, &dagger)?,
+            m.container_amount(&p, Container::Inventory, 995)?,
+            m.container_get(&p, Container::Equipment, 3)?.is_some(),
+        ]))
     });
     assert_eq!(
-        names(&s),
-        [
-            "newItem",
-            "stackable",
-            "newItem",
-            "add",
-            "add",
-            "groundCreate",
-            "add",
-            "groundCreate"
-        ]
+        s["result"],
+        json!([true, false, true, false, false, true, false, 100, true])
     );
-    // A stackable amount is one add; a single item reads no definition.
-    let s = call(json!({ "stackable": [995] }), |m| {
-        let player = m.node.clone();
-        e::add_item_or_drop(m, &player, 995, 30)?;
-        e::add_item_or_drop(m, &player, 1925, 1)?;
-        Ok(J::Null)
-    });
-    assert_eq!(names(&s), ["newItem", "stackable", "add", "newItem", "add"]);
-}
-
-#[test]
-fn bank_amounts_add_the_secondary_bank() {
-    let world = json!({ "bankPrimary": { "995": 5 }, "bankSecondary": { "995": 7 } });
-    let s = call(world, |m| {
-        let player = m.node.clone();
-        Ok(json!([
-            e::in_bank(m, &player, 995, 12)?,
-            e::in_bank(m, &player, 995, 13)?,
-            e::amount_in_bank(m, &player, 995, false)?,
-        ]))
-    });
-    assert_eq!(s["result"], json!([true, false, 5]));
-    assert_eq!(s["events"][0], json!(["bankAmount", "bankPrimary", 995]));
-    assert_eq!(s["events"][1], json!(["bankAmount", "bankSecondary", 995]));
-    assert_eq!(names(&s).len(), 5);
-}
-
-#[test]
-fn equipment_counts_only_the_id_in_its_slot() {
-    let world = json!({
-        "equipSlots": { "1205": 3, "1277": 3 },
-        "worn": { "3": [1205, 1] },
-    });
-    let s = call(world, |m| {
-        let player = m.node.clone();
-        Ok(json!([
-            e::in_equipment(m, &player, 1205, 1)?,
-            e::in_equipment(m, &player, 1277, 1)?,
-            e::in_equipment(m, &player, 995, 1)?,
-        ]))
-    });
-    assert_eq!(s["result"], json!([true, false, false]));
-    // No slot (-1): the get is still made, and holds nothing.
-    let events = s["events"].as_array().unwrap();
-    assert!(events.contains(&json!(["get", "equipment", -1])));
+    assert!(
+        s["events"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(["remove", "equipment", 1205, 1]))
+    );
 }
 
 #[test]
 fn attributes_default_round_trip_and_cast() {
-    let s = call(json!({}), |m| {
-        let player = m.node.clone();
-        let before = e::get_attribute_int(m, &player, "/save:probe", 9)?;
-        e::set_attribute(m, &player, "/save:probe", Attr::Int(3))?;
-        let after = e::get_attribute_int(m, &player, "/save:probe", 9)?;
-        e::set_attribute(m, &player, "flag", Attr::Bool(true))?;
-        let cast = e::get_attribute_int(m, &player, "flag", 0).is_err();
-        e::remove_attribute(m, &player, "/save:flag")?;
-        Ok(json!([before, after, cast]))
+    let s = call(world(), |m| {
+        let p = m.node.clone();
+        let int = content::everyday::get_attribute_int;
+        let before = int(m, &p, "/save:probe", 9)?;
+        m.api_set_attribute(&p, "/save:probe", Attr::Int(3))?;
+        let after = int(m, &p, "/save:probe", 9)?;
+        m.api_set_attribute(&p, "flag", Attr::Bool(true))?;
+        let cast = int(m, &p, "flag", 0).is_err();
+        m.api_remove_attribute(&p, "/save:flag")?;
+        let gone = m.api_get_attribute(&p, "flag", None)?;
+        m.put_attribute(&p, "name", Attr::Text("Bob".into()))?;
+        let name = m.attribute(&p, "name")?;
+        Ok(json!([
+            before,
+            after,
+            cast,
+            gone.is_none(),
+            name == Some(Attr::Text("Bob".into()))
+        ]))
     });
-    assert_eq!(s["result"], json!([9, 3, true]));
+    assert_eq!(s["result"], json!([9, 3, true, true, true]));
+}
+
+#[test]
+fn varps_and_varbits_read_back_what_was_set() {
+    let mut w = world();
+    w["varps"] = json!({ "5": 2 });
+    w["varbits"] = json!({ "100": 1 });
+    let s = call(w, |m| {
+        let p = m.node.clone();
+        let varp = m.get_varp(&p, 5)?;
+        m.set_varp(&p, 5, 9, true)?;
+        let varbit = m.get_varbit(&p, 100)?;
+        m.set_varbit(&p, 100, 3, false)?;
+        Ok(json!([
+            varp,
+            m.get_varp(&p, 5)?,
+            varbit,
+            m.get_varbit(&p, 100)?
+        ]))
+    });
+    assert_eq!(s["result"], json!([2, 9, 1, 3]));
+    assert_eq!(s["events"][1], json!(["ContentAPI.setVarp", 0, 5, 9, true]));
+}
+
+#[test]
+fn interfaces_messages_experience_levels_shops() {
+    let mut w = world();
+    w["levels"] = json!({ "7": 10 });
+    w["skills"] = json!({ "7": 12 });
+    w["npcShops"] = json!([520]);
+    let s = call(w, |m| {
+        let p = m.node.clone();
+        m.api_open_interface(&p, 300)?;
+        m.api_close_interface(&p)?;
+        m.api_send_message(&p, "Hello.")?;
+        m.api_reward_xp(&p, 7, 25.0)?;
+        m.add_experience(&p, 7, 1.5)?;
+        Ok(json!([
+            m.api_get_stat_level(&p, 7)?,
+            m.api_get_dyn_level(&p, 7)?,
+            m.api_open_npc_shop(&p, 520)?,
+            m.api_open_npc_shop(&p, 1)?,
+        ]))
+    });
+    assert_eq!(s["result"], json!([10, 12, true, false]));
     assert_eq!(
-        s["events"].as_array().unwrap().last().unwrap(),
-        &json!(["removeAttribute", 0, "flag"])
+        names(&s)[..5],
+        [
+            "ContentAPI.openInterface",
+            "ContentAPI.closeInterface",
+            "ContentAPI.sendMessage",
+            "ContentAPI.rewardXP",
+            "addExperience"
+        ]
     );
 }
 
 #[test]
-fn varps_read_back_what_was_set() {
-    let s = call(json!({ "varps": { "5": 2 } }), |m| {
-        let player = m.node.clone();
-        let before = content::Services::get_varp(m, &player, 5)?;
-        content::Services::set_varp(m, &player, 5, 9, true)?;
-        let after = content::Services::get_varp(m, &player, 5)?;
-        Ok(json!([before, after]))
-    });
-    assert_eq!(s["result"], json!([2, 9]));
-    assert_eq!(s["events"][1], json!(["setVarp", 0, 5, 9, true]));
-}
-
-#[test]
-fn send_message_splits_long_lines() {
-    let long = "word ".repeat(30);
-    let s = call(json!({}), |m| {
-        let player = m.node.clone();
-        e::send_message(m, &player, long.trim_end())?;
-        Ok(J::Null)
-    });
-    let names = names(&s);
-    assert!(names.len() > 1, "{names:?}");
-    assert!(names.iter().all(|n| n == "message"));
-}
-
-#[test]
-fn animate_chooses_force_and_the_entity() {
-    let s = call(json!({}), |m| {
-        let player = m.node.clone();
-        e::animate(m, Actor::Player(&player), Anim::new(855), false)?;
-        e::animate(m, Actor::Npc(&0), Anim::new(863), true)?;
-        e::send_chat(m, Actor::Npc(&0), "Hi.")?;
+fn chat_animations_and_graphics_name_the_entity() {
+    let s = call(world(), |m| {
+        let p = m.node.clone();
+        m.api_animate(Actor::Player(&p), Anim::new(855), false)?;
+        m.force_animation(Actor::Npc(&0), Anim::new(863))?;
+        m.graphics(Actor::Npc(&0), Gfx::new(86))?;
+        m.visualize(Actor::Player(&p), Some(Anim::new(1)), None)?;
+        m.api_visualize(Actor::Npc(&0), Anim::new(2), Gfx::new(3))?;
+        m.send_chat(Actor::Npc(&0), "Hi.")?;
+        m.api_send_chat(Actor::Npc(&0), "Bye.", -1)?;
         Ok(J::Null)
     });
     assert_eq!(
         s["events"],
         json!([
-            ["animate", 0, [855, 0, "MID"]],
-            ["forceAnimation", ["npc", 0], [863, 0, "MID"]],
+            ["ContentAPI.animate", 0, [855, "MID"], false],
+            ["forceAnimation", ["npc", 0], [863, "MID"]],
+            ["graphics", ["npc", 0], [86, 0, 0]],
+            ["visualize", 0, [1, "MID"], null],
+            ["ContentAPI.visualize", ["npc", 0], [2, "MID"], [3, 0, 0]],
             ["sendChat", ["npc", 0], "Hi."],
+            ["ContentAPI.sendChat", ["npc", 0], "Bye.", -1],
         ])
     );
 }
@@ -202,73 +278,85 @@ fn animate_chooses_force_and_the_entity() {
 #[test]
 fn roll_is_free_for_one_and_wins_on_a_draw_of_one() {
     let s = call(json!({ "draws": [1, 0] }), |m| {
-        Ok(json!([e::roll(m, 1)?, e::roll(m, 4)?, e::roll(m, 4)?]))
+        use content::everyday::roll;
+        Ok(json!([roll(m, 1)?, roll(m, 4)?, roll(m, 4)?]))
     });
     assert_eq!(s["result"], json!([true, true, false]));
     assert_eq!(names(&s), ["RANDOM.nextInt", "RANDOM.nextInt"]);
 }
 
 #[test]
-fn open_npc_shop_answers_from_the_shops() {
-    let s = call(json!({ "npcShops": [520] }), |m| {
-        let player = m.node.clone();
-        Ok(json!([
-            content::Services::open_npc_shop(m, &player, 520)?,
-            content::Services::open_npc_shop(m, &player, 1)?,
-        ]))
-    });
-    assert_eq!(s["result"], json!([true, false]));
-    assert_eq!(s["events"][0], json!(["openNpcShop", 0, 520]));
-}
-
-#[test]
-fn the_probe_records_its_pass_in_order() {
-    let row = json!({
-        "npcs": [5423],
-        "inventory": { "995": 100 },
-        "actions": [{ "op": "openProbe" }, { "op": "handle", "c": 241, "b": 3 }],
-    });
+fn the_probe_records_its_passes_in_order() {
+    let mut row = world();
+    row["slots"]["inventory"] = json!(28);
+    row["npcs"] = json!([2342]);
+    row["equipSlots"] = json!({ "1205": 3 });
+    row["worn"] = json!({});
+    row["npcShops"] = json!([520]);
+    row["actions"] = json!([
+        { "op": "openProbe" },
+        { "op": "handle", "c": 241, "b": 3 },
+        { "op": "handle", "c": 241, "b": 3 },
+        { "op": "handle", "c": 241, "b": 3 },
+    ]);
     let out = native::evaluate_with(&row, &mut |model, action| {
         (action["op"] == "openProbe").then(|| {
             let registry = model.interp.registry();
-            content::probe::prototype::<Model>(5423).init(model, &registry)?;
+            content::probe::prototype::<Model>(2342).init(model, &registry)?;
             let interp = model.interp.clone();
-            Ok(json!(interp.open(model, 5423, &[Arg::Npc(0)])?))
+            Ok(json!(interp.open(model, 2342, &[Arg::Npc(0)])?))
         })
     });
-    assert_eq!(out[0]["error"], J::Null, "{}", out[0]);
-    assert_eq!(out[1]["error"], J::Null, "{}", out[1]);
-    let names = names(&out[1]);
-    let expected = [
-        "add",
-        "invRemove",
-        "add",
-        "invContains",
-        "setAttribute",
-        "getAttribute",
-        "setVarp",
-        "getVarp",
-        "sendChat",
-        "animate",
-        "animate",
-        "addExperience",
-        "freeSlots",
-        "message",
-    ];
-    let mut at = 0;
-    for name in &names {
-        if at < expected.len() && name == expected[at] {
-            at += 1;
-        }
+    for (i, step) in out.as_array().unwrap().iter().enumerate() {
+        assert_eq!(step["error"], J::Null, "step {i}: {step}");
     }
-    assert_eq!(at, expected.len(), "the probe's calls in order: {names:?}");
-    let message = content::probe::summary(true, 3, 77, 28);
+    let first = names(&out[1]);
+    let expected = [
+        "ContentAPI.addItem",
+        "ContentAPI.removeItem",
+        "ContentAPI.addItemOrDrop",
+        "ContentAPI.inInventory",
+        "ContentAPI.setAttribute",
+        "ContentAPI.getAttribute",
+        "ContentAPI.setVarp",
+        "ContentAPI.getVarp",
+        "ContentAPI.sendChat",
+        "ContentAPI.animate",
+        "ContentAPI.animate",
+        "ContentAPI.rewardXP",
+        "ContentAPI.freeSlots",
+        "ContentAPI.sendMessage",
+    ];
+    assert_eq!(
+        first
+            .iter()
+            .filter(|n| n.starts_with("ContentAPI."))
+            .collect::<Vec<_>>(),
+        expected,
+        "the first pass's calls"
+    );
+    // Coins, the pot and a bucket: 25 of 28 slots free.
+    let message = content::probe::summary(true, 3, 77, 25);
     assert!(
-        out[1]["events"]
-            .as_array()
-            .unwrap()
-            .contains(&json!(["message", 0, message])),
+        out[1]["events"].as_array().unwrap().contains(&json!([
+            "ContentAPI.sendMessage",
+            0,
+            message
+        ])),
         "{}",
         out[1]["events"]
     );
+    // The second pass fills the 25 slots and drops one; the bank holds 5
+    // coins, then 4; nothing is worn.
+    let second = content::probe::second_summary(0, 4, true, false);
+    assert!(
+        out[2]["events"].as_array().unwrap().contains(&json!([
+            "ContentAPI.sendMessage",
+            0,
+            second
+        ])),
+        "{}",
+        out[2]["events"]
+    );
+    assert!(names(&out[3]).contains(&"ContentAPI.openNpcShop".to_owned()));
 }
