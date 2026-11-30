@@ -144,15 +144,23 @@ pub enum End {
     /// An interface outside the chatbox opened.
     Interface(i32),
     /// A named refusal; `closed` is the dead-end rule's clean close.
-    Refused { refusals: Vec<String>, closed: bool },
+    Refused {
+        refusals: Vec<String>,
+        closed: bool,
+    },
     /// No packet changed the chatbox within the wait.
-    Hang { ticks: u32, open: bool },
+    Hang {
+        ticks: u32,
+        open: bool,
+    },
     /// Talk-to opened nothing.
     NoDialogue,
     Error(String),
     /// The options screen at this step was shown before in the run (the
     /// dialogue went back to a menu already explored).
-    Loop { to: usize },
+    Loop {
+        to: usize,
+    },
     /// A screen with neither Continue nor options.
     Stuck,
     /// The run reached the depth limit.
@@ -675,8 +683,7 @@ mod tests {
             Node::Menu(sub),
         ]);
         let e = block(explore(&mut fake, Limits::default()));
-        let ends: Vec<(String, &str)> =
-            e.paths.iter().map(|p| (p.route(), p.end.kind())).collect();
+        let ends: Vec<(String, &str)> = e.paths.iter().map(|p| (p.route(), p.end.kind())).collect();
         let route = |s: &str| s.to_owned();
         assert_eq!(
             ends,

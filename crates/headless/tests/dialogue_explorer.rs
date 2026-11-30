@@ -179,8 +179,7 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
         .unwrap_or_else(|| panic!("{}: no [[target]] tables", path.display()));
     let int = |v: &toml::Value| {
         v.as_integer()
-            .unwrap_or_else(|| panic!("{}: {v:?} is not an integer", path.display()))
-            as i32
+            .unwrap_or_else(|| panic!("{}: {v:?} is not an integer", path.display())) as i32
     };
     let ints = |v: &toml::Value| -> Vec<i32> {
         v.as_array()
@@ -272,27 +271,24 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                     (r[0], r[1])
                 })
                 .collect();
-            let attributes = row
-                .get("attributes")
-                .and_then(|v| v.as_table())
-                .map_or(Vec::new(), |t| {
-                    t.iter()
-                        .map(|(k, v)| {
-                            assert!(
-                                v.is_integer() || v.is_str() || v.is_bool(),
-                                "{}: attribute {k:?}: an integer, a string or a boolean",
-                                path.display()
-                            );
-                            (k.clone(), v.clone())
-                        })
-                        .collect()
-                });
+            let attributes =
+                row.get("attributes")
+                    .and_then(|v| v.as_table())
+                    .map_or(Vec::new(), |t| {
+                        t.iter()
+                            .map(|(k, v)| {
+                                assert!(
+                                    v.is_integer() || v.is_str() || v.is_bool(),
+                                    "{}: attribute {k:?}: an integer, a string or a boolean",
+                                    path.display()
+                                );
+                                (k.clone(), v.clone())
+                            })
+                            .collect()
+                    });
             Target {
                 topic: topic.to_owned(),
-                label: row
-                    .get("label")
-                    .and_then(|v| v.as_str())
-                    .map(str::to_owned),
+                label: row.get("label").and_then(|v| v.as_str()).map(str::to_owned),
                 npc,
                 at,
                 option: row.get("option").map_or(0, |o| int(o) as u8),
@@ -387,8 +383,7 @@ fn write_save(players: &Path, seed: &str, name: &str, t: &Target) {
         &std::fs::read_to_string(players.join(format!("{seed}.json"))).unwrap(),
     )
     .unwrap();
-    save["core_data"]["location"] =
-        Value::String(format!("{},{},{}", t.at[0], t.at[1], t.at[2]));
+    save["core_data"]["location"] = Value::String(format!("{},{},{}", t.at[0], t.at[1], t.at[2]));
     save["core_data"]["inventory"] = t
         .inventory
         .iter()
@@ -765,7 +760,14 @@ fn explore_all(
     tuning: Tuning,
     jobs: usize,
 ) -> Vec<Explored> {
-    let queue = std::sync::Mutex::new(targets.iter().cloned().enumerate().rev().collect::<Vec<_>>());
+    let queue = std::sync::Mutex::new(
+        targets
+            .iter()
+            .cloned()
+            .enumerate()
+            .rev()
+            .collect::<Vec<_>>(),
+    );
     let results = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..jobs.min(targets.len()) {
@@ -832,7 +834,10 @@ fn explore_dialogues() {
     let data = full_path(root().join(data));
     let spawns = spawns(&data);
     let targets = selected(&request, &spawns);
-    assert!(!targets.is_empty(), "RS09_EXPLORE={request} names no target");
+    assert!(
+        !targets.is_empty(),
+        "RS09_EXPLORE={request} names no target"
+    );
     let tuning = Tuning::from_env();
     let jobs: usize = std::env::var("RS09_EXPLORE_JOBS")
         .ok()
