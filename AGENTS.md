@@ -2850,3 +2850,6 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   its known differences and the "Still missing" list.
   Shift-click (`Cheat.shiftClick`, a 2009scape addition) is ported and starts
   on, as in the pinned client (the owner's decision of 2026-11-26).
+  Full-window modal backdrop is an opt-in difference, default off (the
+  owner's decision of 2026-11-29): `--full-window-backdrop`,
+  ui/modal_backdrop.rs, docs/visual-client.md.

@@ -4017,7 +4017,10 @@ async fn main() {
             }
         }
     }
-    let ui_renderer = ui_render::Renderer::default();
+    let mut ui_renderer = ui_render::Renderer::default();
+    // An opt-in difference from RT4, off by default (the owner's decision of
+    // 2026-11-29): rs09_client::ui::modal_backdrop.
+    ui_renderer.full_window_backdrop = std::env::args().any(|arg| arg == "--full-window-backdrop");
     let mut ui_models =
         ui_model_render::Renderer::new(&workbench.textures).expect("UI model shader");
     let ground_renderer = ground_render::Renderer::default();

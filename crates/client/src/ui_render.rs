@@ -402,6 +402,9 @@ pub struct Renderer {
     pub scene_delta: i32,
     pub excluded: Option<rs09_client::ui::state::Key>,
     pub alpha_override: Option<i32>,
+    /// `--full-window-backdrop`: an opt-in difference from RT4, off by
+    /// default (`rs09_client::ui::modal_backdrop`).
+    pub full_window_backdrop: bool,
     world_map: crate::world_map_render::Renderer,
     /// `Cheat.displayFps`: the frame rate to show in the debug component
     /// (client code 1405), or None while the display is off.
@@ -1175,7 +1178,34 @@ impl Renderer {
                     // glColor4ub takes the alpha as a byte out of 255.
                     color.a = f32::from(rs09_client::ui::outline::component_alpha(alpha)) / 255.0;
                     if c.filled {
-                        draw_rectangle(r.x, r.y, r.w, r.h, color);
+                        // Off (the default) this is the node's own rectangle
+                        // and clip, as in the original.
+                        let (fill, fill_clip) = rs09_client::ui::modal_backdrop::fill_rect(
+                            state,
+                            nodes,
+                            node,
+                            self.full_window_backdrop,
+                        );
+                        if (fill.x, fill.y, fill.w, fill.h)
+                            != (node.rect.x, node.rect.y, node.rect.w, node.rect.h)
+                        {
+                            crate::display_host::scissor(Some((
+                                fill_clip.x,
+                                fill_clip.y,
+                                fill_clip.w,
+                                fill_clip.h,
+                            )));
+                            draw_rectangle(
+                                fill.x as f32,
+                                fill.y as f32,
+                                fill.w as f32,
+                                fill.h as f32,
+                                color,
+                            );
+                            crate::display_host::scissor(Some((clip.x, clip.y, clip.w, clip.h)));
+                        } else {
+                            draw_rectangle(r.x, r.y, r.w, r.h, color);
+                        }
                     } else {
                         legacy_border([node.rect.x, node.rect.y, node.rect.w, node.rect.h], color);
                     }
