@@ -1,0 +1,1 @@
+   case"option":{NPC n=npc(a);String name=(String)a.get("option");Object h=NPCDefinition.raw(n.rawId).handlerMap.get("option:"+name);if(h==null)return "none";return ((core.game.interaction.OptionHandler)h).handle(player,n,name);}

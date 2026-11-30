@@ -151,17 +151,36 @@ impl Smith<'_> {
 impl smithing::Host for Smith<'_> {
     type Node = Node;
 
-    fn quest_complete(&mut self, _: &Node, _: &str) -> Result<bool> {
-        self.0.0.inner.not_ported.default_answer(
-            "QuestRepository.isComplete for smithing (quests not ported: false, no Doric's anvil or dart tips)",
-        );
-        Ok(false)
+    fn quest_complete(&mut self, player: &Node, quest: &str) -> Result<bool> {
+        // QuestRepository.isComplete (world::live::quests).
+        let p = self.player(player)?;
+        self.0
+            .0
+            .inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::repository::is_complete(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest)?,
+                )
+            })
+            .map_err(bind)
     }
-    fn has_requirement(&mut self, _: &Node, _: &str) -> Result<bool> {
-        self.0.0.inner.not_ported.default_answer(
-            "hasRequirement for smithing (quest requirements not ported: false, no claws)",
-        );
-        Ok(false)
+    fn has_requirement(&mut self, player: &Node, quest: &str) -> Result<bool> {
+        // ContentAPI hasRequirement(player, quest, false) (world::live::quests).
+        let p = self.player(player)?;
+        self.0
+            .0
+            .inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::api::has_requirement(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest)?,
+                    false,
+                )
+            })
+            .map_err(bind)
     }
     fn barefisted(&mut self, _: &Node) -> Result<bool> {
         self.0.0.inner.not_ported.default_answer(

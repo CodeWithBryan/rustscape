@@ -86,10 +86,11 @@ has no JVM corpus.
   Eaters and Heroes' Quest by their repository index). Nothing in this
   world advances a quest, so a character without a saved Druidic Ritual
   cannot use Herblore here.
-- `hasRequirement` answers false by name (QuestRequirements is not
-  ported, no quest is registered): Serum 207, the super fishing explosive,
+- `hasRequirement` goes through the quest framework (docs/quests.md) over
+  the save's stages: Serum 207, the super fishing explosive,
   Shrink-me-quick, magic essence and the eight Guthix balance steps are
-  always refused with the original's message.
+  refused with the original's message unless the save meets the quest's
+  requirements.
 - Nothing in this world sets the skillcape perk's attribute.
 - `replaceSlot`'s second attempt (the herb gone from its slot: the dupe
   alert and the removal from the equipment) is refused by name.

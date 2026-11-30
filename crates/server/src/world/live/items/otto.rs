@@ -133,7 +133,7 @@ impl OttoHost for Live {
         self.remove_from_inventory(&p, item).map_err(bind)
     }
     fn has_requirement(&mut self, player: &NodeHandle, quest: &str) -> d::Result<bool> {
-        // No quest is registered in this world: false, counted by name.
+        // ContentAPI hasRequirement(player, quest) (world::live::quests).
         let p = self.otto_player(player)?;
         crate::world::login::Host::has_requirement(self, &p, quest, true).map_err(bind)
     }

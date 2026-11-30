@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original ManDialoguePlugin content (man-dialogue-plugin)"
+xtask = ["man-dialogue-plugin-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

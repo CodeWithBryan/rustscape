@@ -1223,9 +1223,20 @@ impl<S: Services> World<'_, S> {
         Ok(recognized)
     }
     pub fn pulses(&mut self) -> Result<()> {
+        let count = self.state.runner.len();
+        self.pulses_first(count)
+    }
+    /// The movement pulses queued now (their share of `pulses.size`).
+    pub fn pulses_queued(&self) -> usize {
+        self.state.runner.len()
+    }
+    /// `updateAll` over the first `count` movement pulses: the ones queued
+    /// when `GameWorld.Pulser.updateAll` took its size.
+    pub fn pulses_first(&mut self, count: usize) -> Result<()> {
         let runner = self.state.runner.clone();
         runner
-            .update_all(
+            .update_first(
+                count,
                 self.state,
                 &mut PulseBridge {
                     services: self.services,
