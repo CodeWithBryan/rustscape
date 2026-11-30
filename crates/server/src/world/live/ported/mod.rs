@@ -19,6 +19,7 @@ mod miningtutor_dialogue;
 mod npc_options;
 mod prayer_tutor_dialogue;
 mod ranged_tutor_dialogue;
+mod smithing_apparentice_dialogue;
 mod tutors;
 mod woodsman_tutor_dialogue;
 // content-scaffold: live modules

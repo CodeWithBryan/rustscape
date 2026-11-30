@@ -1713,6 +1713,7 @@ async fn drive(
                 "harlan" => harlan_scenario(address, saves).await,
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
+                "smeltingtutor" => smelting_tutor_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1801,6 +1802,7 @@ async fn drive(
     harlan_scenario(address, saves).await;
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
+    smelting_tutor_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
     hook.await.expect("the prayer hook scenario");
     restorer.await.expect("the door restoration scenario");
@@ -10997,6 +10999,51 @@ async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path:
 /// the hood 9809 added, then the farewell. 99 Woodcutting with 98,999 coins:
 /// the refusal "Sorry, I don't seem to have enough coins." with the coins
 /// kept.
+/// The Lumbridge Smelting tutor (4904, SmithingApparenticeDialogue in
+/// world/content/varrock, docs/lumbridge-tutors.md): a new character beside
+/// its spawn north of the castle, Talk-to through NPCTalkListener to the
+/// ported plugin, the player's question, the tutor's three lines and the
+/// Continue that ends it. Nothing is given: the inventory stays empty.
+async fn smelting_tutor_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    use Press::{Next, Talk};
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "smelttutor",
+        [3228, 3252, 0],
+        &[],
+        |_| {},
+        4904,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "Can you teach me the basics of smelting please?",
+        64,
+    )
+    .await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "how to do this.", 243).await;
+    let answer = [
+        "You'll need to have mined some ore to smelt first. Go",
+        "see the mining tutor to the south if you're not sure",
+        "how to do this.",
+    ];
+    let said = said_since(&one, from);
+    assert!(
+        said.windows(3).any(|w| w == answer),
+        "the tutor's answer, in order: {said:?}"
+    );
+    assert_eq!(
+        one.containers.get(&93).map_or(0, |c| c.len()),
+        0,
+        "no item from the smelting tutor"
+    );
+    conversation_ends(one).await;
+}
+
 async fn woodsman_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     use Press::{Next, Pick, Talk};
     let at = [3231, 3244, 0];

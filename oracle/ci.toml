@@ -1320,3 +1320,8 @@ always = "runs through xtask's <topic>-oracle fallback arm, whose generator the 
 name = "Reproduce original MagicTutorDialogue content (magic-tutor-dialogue)"
 xtask = ["magic-tutor-dialogue-oracle", "--check"]
 always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original SmithingApparenticeDialogue content (smithing-apparentice-dialogue)"
+xtask = ["smithing-apparentice-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

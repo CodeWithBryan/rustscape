@@ -17,6 +17,7 @@ use crate::world::{
 
 pub mod java_plugin;
 pub mod lumbridge;
+pub mod varrock;
 // content-scaffold: modules
 
 /// Services content in general reads, beyond the dialogue DSLs' host.
@@ -48,6 +49,7 @@ hosts! {
     lumbridge::harlan_dialogue::Host,
     lumbridge::ranged_tutor_dialogue::Host,
     lumbridge::magic_tutor_dialogue::Host,
+    varrock::smithing_apparentice_dialogue::Host,
     // content-scaffold: hosts
 }
 
@@ -69,6 +71,7 @@ pub const LIVE_DIALOGUES: &[&str] = &[
     "content.region.misthalin.lumbridge.dialogue.HarlanDialogue",
     "content.region.misthalin.lumbridge.dialogue.RangedTutorDialogue",
     "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue",
+    "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue",
 ];
 
 /// The NPC option handler plugins the live world registers
@@ -135,6 +138,9 @@ pub fn dialogue_plugin<H: Host>(class: &str) -> Option<Plugin<H>> {
         }
         "content.region.misthalin.lumbridge.dialogue.MagicTutorDialogue" => {
             lumbridge::magic_tutor_dialogue::prototype()
+        }
+        "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue" => {
+            varrock::smithing_apparentice_dialogue::prototype()
         }
         // content-scaffold: dialogue plugins
         _ => return None,
