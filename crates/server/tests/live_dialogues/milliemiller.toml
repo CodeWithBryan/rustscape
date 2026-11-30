@@ -1,0 +1,88 @@
+# Millie Miller (3806, MillieMillerDialogue in world/content/lumbridge,
+# docs/millie-miller-dialogue.md) in Mill Lane Mill: Talk-to through
+# NPCTalkListener to the ported plugin, the greeting, the four options and
+# "What is this place?" with ServerConstants.SERVER_NAME (the live world's
+# configured name), into the flour lesson to the Continue that ends it.
+# Nothing is given; no quest is read.
+npc = 3806
+at = [3167, 3304, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Welcome to Mill Lane Mill."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What is this place?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "What is this place?"
+expect = "What is this place?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Millers of the finest flour in"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "We take grain from the field nearby"
+chatbox = 242
+# The line is wider than the chatbox: the line wrap (on by default,
+# docs/dialogue-line-wrap.md) reflows it into two.
+lines = ["We take grain from the field nearby and mill into", "flour."]
+
+[[step]]
+press = "next"
+expect = "How do I mill flour?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Making flour is pretty easy."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "wheat there."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then I bring my wheat here?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, or one of the other mills in"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "start the grinding process"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "So where does the flour go then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The flour appears in this room here"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "cook to ind out how to bake things."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Great! Thanks for your help."
+chatbox = 64

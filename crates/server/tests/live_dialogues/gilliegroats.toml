@@ -1,0 +1,55 @@
+# Gillie Groats (3807, GillieGroatsDialogue in world/content/lumbridge,
+# docs/gillie-groats-dialogue.md), the milkmaid by the dairy cows: Talk-to
+# through NPCTalkListener to the ported plugin (one argument: her greeting),
+# the options and "Can you tell me how to milk a cow?" to the Continue that
+# ends it. Nothing is given; no quest is read. Her milking lesson (opened by
+# the cow without a bucket) is live_world's coded `nomilk` scenario.
+npc = 3807
+at = [3253, 3274, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Hello, I'm Gillie the Milkmaid."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can you tell me how to milk a cow?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can you tell me how to milk a cow?"
+expect = "So how do you get milk from a cow then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's very easy."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then find a dairy cow to milk"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How do I find a dairy cow?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "They are easy to spot"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "There are a couple very near, in this field."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "tasty, nutritious milk."
+chatbox = 242

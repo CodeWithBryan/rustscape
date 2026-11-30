@@ -4,7 +4,8 @@
     cargo xtask content-scaffold dialogue <source>          (the same, through xtask)
 
 `dialogue` is for a DialoguePlugin / DialogueLabeller / DialogueBuilderFile source. It writes, for topic T (the
-first class's name in kebab case) and module M (snake case) in area A (the source's region folder), only files of
+first class's name in kebab case) and module M (snake case) in area A (the source's place: its city, its kingdom
+for a kingdom's dialogue/quest/handlers/diary folder, or content/<folder> outside region; `area_of`), only files of
 the port's own:
 
     oracle/T/generate.py            the oracle: the source compiled unchanged over the dialogue content kit
@@ -84,13 +85,23 @@ def snake(name):
     return kebab(name).replace('-', '_')
 
 
+# Folders directly under a kingdom (content/region/<kingdom>/<folder>) that group by role, not place: their content
+# belongs to the kingdom, not to an area named "dialogue" or "quest" that every kingdom's wave would share.
+KINGDOM_ROLE_FOLDERS = {'dialogue', 'diary', 'handlers', 'quest'}
+
+
 def area_of(relative):
+    """The world/content folder of a source: its place. content/region/<kingdom>/<place>/... is the place
+    (region/misthalin/lumbridge/dialogue/X: lumbridge); content/region/<kingdom>/<role folder>/... the kingdom
+    (region/asgarnia/dialogue/X: asgarnia); content/<top>/... outside region the top folder (global/dialogue/X:
+    global). Anything else stops the scaffold: pass --area."""
     parts = pathlib.PurePosixPath(relative).parts
-    if len(parts) > 3 and parts[:2] == ('content', 'region'):
-        return parts[3]
-    if len(parts) > 2 and parts[0] == 'content':
+    if parts[:2] == ('content', 'region') and len(parts) > 4:
+        return parts[2] if parts[3] in KINGDOM_ROLE_FOLDERS else parts[3]
+    if parts[:1] == ('content',) and len(parts) > 2 and parts[1] != 'region':
         return parts[1]
-    return 'misc'
+    raise SystemExit(f'cannot tell the area of {relative} (expected content/region/<kingdom>/<place or role>/... or '
+                     'content/<folder>/...): pass --area')
 
 
 def blank(text):
@@ -535,7 +546,7 @@ def main():
     parser.add_argument('kind', choices=['dialogue', 'generic'])
     parser.add_argument('source', help='the original source, relative to reference/server/Server/src/main (or a full path)')
     parser.add_argument('--topic', help='oracle/fixtures folder name (default: the first class in kebab case)')
-    parser.add_argument('--area', help="world/content folder (default: the source's region folder)")
+    parser.add_argument('--area', help="world/content folder (default: the source's place, see area_of)")
     parser.add_argument('--force', action='store_true', help='overwrite files the scaffold writes')
     parser.add_argument('--no-generate', action='store_true', help='do not run the generator for the empty corpus')
     parser.add_argument('--java-home', help='JDK for the generator (default: RS09_ORACLE_JAVA_HOME, then java on PATH)')

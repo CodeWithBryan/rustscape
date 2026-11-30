@@ -13,8 +13,10 @@
 //! the other classes of `world::creatures` and of the equipment registers
 //! (salamanders, chinchompas, the hasta listener, sheep, the stray dog's
 //! behaviour, decanting) are refused by name: none of them is installed.
-//! The two dialogues the plugin opens (3807 without a bucket, 70099 for
-//! "steal-cowbell") are dialogue plugins without a port: refused by name.
+//! Of the two dialogues the plugin opens, 3807 (a cow milked without a
+//! bucket or a pail) is the ported GillieGroatsDialogue, opened through the
+//! player's interpreter as the original does; 70099 ("steal-cowbell", Cold
+//! War) has no port: refused by name.
 use super::{super::host::Live, Ctx, Node, P};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -412,10 +414,33 @@ impl cr::Host for Live {
         }
         Ok(())
     }
-    fn open_dialogue(&mut self, _: &P, id: i32, _: &[cr::DialogueArg]) -> Result<()> {
-        refuse(&format!(
-            "dialogue plugin {id} opened by CowMilkingPlugin (3807: no bucket; 70099: steal-cowbell)"
-        ))
+    fn open_dialogue(&mut self, player: &P, id: i32, args: &[cr::DialogueArg]) -> Result<()> {
+        // player.getDialogueInterpreter().open(id, args...): 3807 is the
+        // ported GillieGroatsDialogue (world/content/lumbridge), which
+        // takes her milking lesson on two arguments. A key with no ported
+        // plugin (70099, the Cold War "steal-cowbell" dialogue) opens
+        // nothing here, where the original would open it: refused by name.
+        use crate::world::dialogue::Arg as D;
+        let args: Vec<D<Live>> = args
+            .iter()
+            .map(|a| match a {
+                cr::DialogueArg::Bool(b) => D::Bool(*b),
+                cr::DialogueArg::Str(s) => D::Text(s.encode_utf16().collect()),
+            })
+            .collect();
+        let interpreter = self.interpreter_of(player);
+        let opened = interpreter.open(self, id, &args);
+        self.inner.drain(player);
+        match opened {
+            Ok(true) => Ok(()),
+            Ok(false) => refuse(&format!(
+                "dialogue plugin {id} opened by CowMilkingPlugin (no ported plugin)"
+            )),
+            Err(e) => {
+                self.end_refused_dialogue(player, &format!("{e:?}"));
+                Err(bind(e))
+            }
+        }
     }
     fn open_decanting_dialogue(&mut self, _: &P, _: &P) -> Result<()> {
         refuse("DecantingDialogue")
