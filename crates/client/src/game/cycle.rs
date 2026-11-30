@@ -1604,24 +1604,79 @@ impl Game {
         let actor_states = &mut self.actor_states;
         let live_diagnostics = &mut self.live_diagnostics;
         if let Some(ui) = &ui {
-            let ids: std::collections::BTreeSet<_> = actor_states
-                .values()
-                .chain(live_npcs.actors.values().map(|n| &n.animation))
-                .flat_map(|s| {
-                    std::iter::once(s.action.id).chain(s.slots.iter().flatten().map(|t| t.id))
-                })
-                .filter(|&id| id != -1)
-                .collect();
+            let ids = wanted_sequences(
+                actor_states
+                    .values()
+                    .chain(live_npcs.actors.values().map(|n| &n.animation)),
+                workbench.animated_locations.iter().map(|loc| loc.sequence),
+            );
             for id in ids {
                 if workbench.prepared_actor_sequences.insert(id)
                     && let Err(error) = workbench.player_sequence(&ui.pack, id)
                 {
-                    let message = format!("Actor sequence{id} assets: {error}");
+                    let message = format!("Sequence{id} assets: {error}");
                     if live_diagnostics.len() < 32 && !live_diagnostics.contains(&message) {
                         live_diagnostics.push(message);
                     }
                 }
             }
         }
+    }
+}
+
+/// The sequences whose frames `prepare_sequences` loads: the actors' action
+/// and slot sequences, and the sequence of every animated location.
+///
+/// The start-up catalog gives every sequence without its frames, so a
+/// location a packet adds (a lit fire) finds its sequence but no frames and
+/// would draw its unanimated model for good; fire flames get their
+/// transparency from the sequence's alpha transforms. Until the frames are
+/// loaded the pose falls back to the model, as the original's
+/// `SeqTypeList.getAnimFrameset` answers null for a frameset not yet loaded.
+fn wanted_sequences<'a>(
+    actors: impl IntoIterator<Item = &'a rs09_client::actor_animation::State>,
+    locations: impl IntoIterator<Item = u32>,
+) -> std::collections::BTreeSet<i32> {
+    actors
+        .into_iter()
+        .flat_map(|s| std::iter::once(s.action.id).chain(s.slots.iter().flatten().map(|t| t.id)))
+        .chain(
+            locations
+                .into_iter()
+                .filter_map(|id| i32::try_from(id).ok()),
+        )
+        .filter(|&id| id != -1)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wanted_sequences;
+    use rs09_client::actor_animation::{State, Track};
+
+    #[test]
+    fn animated_locations_have_their_sequence_frames_loaded() {
+        // A lit fire (location 2732, sequence 475) with no actor animating.
+        assert_eq!(
+            wanted_sequences([], [475]).into_iter().collect::<Vec<_>>(),
+            [475]
+        );
+        let mut walker = State {
+            action: Track {
+                id: 808,
+                ..Track::default()
+            },
+            ..State::default()
+        };
+        walker.slots[0] = Some(Track {
+            id: 819,
+            ..Track::default()
+        });
+        assert_eq!(
+            wanted_sequences([&walker, &State::default()], [475, 475])
+                .into_iter()
+                .collect::<Vec<_>>(),
+            [475, 808, 819]
+        );
     }
 }

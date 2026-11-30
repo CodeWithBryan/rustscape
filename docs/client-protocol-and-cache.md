@@ -915,7 +915,16 @@ the session goes on. Where it is applied:
 - Locations added by the server (LOC_ADD_CHANGE): a type without a file has
   the defaults; one or a model still arriving is asked for again until the
   change can be applied. Before, a type missing from the cache ended the
-  session.
+  session. An animated one has its sequence's frames loaded as an actor's
+  are (`game::cycle::wanted_sequences`); until they are, it draws its
+  unanimated model, as the original does while `SeqTypeList.getAnimFrameset`
+  has no frameset (`SeqTypeList.java` 77-87). Before, the start-up catalog
+  gave the sequence without frames and such a location kept its bind model
+  for good: a lit fire (2732, model 2260, sequence 475) drew solid, unlit
+  flames, because their opaque texture 110 and model alpha 0 leave the
+  transparency to the sequence's alpha transforms
+  (`tests/fire_animation.rs`, a regression test over the cache, not a JVM
+  differential).
 - Sequences: `cancel_on_move` with a sequence not to be had acts as the
   default type (`movetype` -1, `SeqType.java` 39) instead of failing the NPC
   or player update.
