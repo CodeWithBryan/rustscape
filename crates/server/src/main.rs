@@ -86,6 +86,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             verbose,
             event_probe: Vec::new(),
             content_probe: None,
+            quest_probe: false,
         };
         return rs09_server::world::live::server::run(options, tcp, websocket, &cache);
     }

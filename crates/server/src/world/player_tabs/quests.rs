@@ -19,7 +19,10 @@ pub trait Host {
     /// `ContentAPI.setVarbit(player, id, value, save)`.
     fn varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()>;
     /// `quest.getConfig(player, stage)`, dispatched to the quest's class.
-    fn quest_config(&mut self, quest: &Quest, stage: i32) -> Result<Vec<i32>>;
+    /// `None`: the host skips a content override it does not answer (a
+    /// named not-ported skip); no varp or varbit is set for that quest, and
+    /// its `updateVarps` still runs.
+    fn quest_config(&mut self, quest: &Quest, stage: i32) -> Result<Option<Vec<i32>>>;
     /// `quest.updateVarps(player)`: content.
     fn update_varps(&mut self, quest: &Quest) -> Result<()>;
 }
@@ -58,7 +61,10 @@ pub fn syncronize_tab<H: Host>(
     h.varp(101, repository.points, false)?;
     for quest in registry.values() {
         let stage = repository.stage(quest)?;
-        let config = h.quest_config(quest, stage)?;
+        let Some(config) = h.quest_config(quest, stage)? else {
+            h.update_varps(quest)?;
+            continue;
+        };
         if config.len() == 3 {
             h.varbit(config[1], config[2], false)?;
         } else {

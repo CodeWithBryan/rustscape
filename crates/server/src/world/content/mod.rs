@@ -21,6 +21,7 @@ use crate::world::{
 };
 
 pub mod everyday;
+pub mod global;
 pub mod java_plugin;
 pub mod lumbridge;
 pub mod probe;

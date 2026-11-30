@@ -117,6 +117,7 @@ pub mod prayer_altar;
 pub mod prepared_animation;
 pub mod prepared_masks;
 pub mod projectiles;
+pub mod quests;
 pub mod quick_chat;
 pub mod rebuild;
 pub mod region;

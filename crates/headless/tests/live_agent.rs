@@ -342,6 +342,7 @@ fn headless_agent_fights_talks_and_uses_items_in_the_live_world() {
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
         content_probe: None,
+        quest_probe: false,
     })
     .expect("the live world boots");
     let limits = rs09_cache::Limits::default();

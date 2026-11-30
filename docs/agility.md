@@ -2,15 +2,15 @@
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt` and
-`BarbarianOutpostCourse.kt`, `AgilityShortcut.java` and six of its
+`BarbarianOutpostCourse.kt`, `AgilityShortcut.java` and eight of its
 subclasses in `shortcuts/` (CrumblingWallShortcut, LogBalanceShortcut,
-FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut and
-StrangeFloorShortcut), over the ported ForceMovement
+FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut,
+StrangeFloorShortcut, PipeShortcut and MonkeyBarShortcut), over the ported ForceMovement
 (`world::force_movement`, docs/force-movement.md). The other courses
 (Wilderness, Ape Atoll, the brimhaven arena, Werewolf and the rest of the
 package), BarbarianGuardDialogue and the other shortcuts (the bar squeeze,
-monkey bars, tunnels, pipes, stepping stones, rock climbs, the stile, the
-rope swing and the grapples) are not ported.
+tunnels, stepping stones, rock climbs, basalt rocks, the stile, the rope
+swing and the grapples) are not ported.
 
 | original | here |
 |---|---|
@@ -23,7 +23,7 @@ rope swing and the grapples) are not ported.
 | `BarbarianOutpostCourse.handle` (and its `handleRopeSwing`, `handleLogBalance`, `handleLedgeBalance`), `getDestination`, `configure`, `getSwimPulse`, the companion `ropeDelay` | `barbarian_handle`, `barbarian_destination`, `barbarian_configure`, `AgilityPulse::Swim`, `Host::rope_delay` (`BARB_SCENERY_OPTIONS`, `BARCRAWL_CARD`, `SCORPIONS`) |
 | the "forcewalk" and "agility" logout listeners | `Logout`, `logout` |
 | `AgilityShortcut.handle`, `checkRequirements`, each subclass's `run`, `getDestination` and `newInstance`/`configure` | `agility_shortcuts::handle`, `configure`, `destination` (`Shortcut`, `LOG_BALANCES`, `CLASSES`) |
-| FenceJumpShortcut's and StrangeFloorShortcut's anonymous Pulses | `ShortcutPulse`, `agility_shortcuts::pulse` |
+| FenceJumpShortcut's, StrangeFloorShortcut's, PipeShortcut's and MonkeyBarShortcut's anonymous Pulses | `ShortcutPulse`, `agility_shortcuts::pulse` (`PIPES`, `MONKEY_BARS`) |
 
 The bodies are functions over `agility::Host`, which extends
 `force_movement::Host`; every call the original makes outside these
@@ -31,7 +31,7 @@ classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (2174 cases) is recorded from the
+- `fixtures/agility/oracle.jsonl` (3037 cases) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -102,6 +102,20 @@ classes is a required method with no default.
   the player's x or y; the Al Kharid pit and the Zanaris squeeze move
   from wherever the player is. StrangeFloorShortcut registers only
   "jump-over" on its first id.
+- A pipe's pulse runs a tick after the click: a lock, a forceWalk of three
+  to seven tiles toward the pipe (`pipeDestination`, whose large `diffY`
+  sets `diffX` to 1, kept) paying nothing (the pipes' constructor
+  experience is never paid), then the crawl and exit animations two
+  delayed `animate` calls later. The Barbarian Outpost pipe needs x 2552
+  and the Edgeville pipe y 9906 ("I can't get into this pipe at that
+  angle.").
+- The monkey bars swing in the direction opposite the bars' rotation (the
+  Edgeville bars by the player's side of y 9969, the Yanille bars by
+  y 9494): render animation 745, a ForceMovement of two tiles, a
+  "monkey-bar" logout listener back to the start, then a walk of four tiles
+  and a forceWalk of one paying 14 (Edgeville) or 20 (Yanille). The
+  Yanille bars draw `hasFailed(57, 0.01)`: a failure animates 743 and falls
+  to (2599, 9564) for `RandomFunction.random(1, 3)`.
 
 ## Live world
 
@@ -161,4 +175,18 @@ option handler of its ids.
   jumps Varrock's fence 9300 at (3240, 3335) north after the walk to
   (3240, 3331), and is refused the fence at Agility 1 with the level
   dialogue. The log balances, the Al Kharid pit, the Zanaris squeeze and
-  the strange floor are not run live.
+  the strange floor are not run live. It also squeezes through Edgeville
+  dungeon's pipe 29370 at (3150, 9906) from (3149, 9906) to (3155, 9906),
+  and swings south onto Edgeville dungeon's monkey bars 29375 from
+  (3120, 9970) to (3120, 9964) with 14 experience. The pulse's second
+  tick reads (3120, 9969), before the ForceMovement's teleport to
+  (3120, 9968) is applied, so the walk's MovementPulse is to (3120, 9968);
+  that movement pulse first runs a tick later, after the teleport, so the
+  walk goes on to (3120, 9965) and the forceWalk to (3120, 9964). The
+  original server booted in the cloud (the world-trace harness, a saved
+  player at (3120, 9970) with Agility 99) ends on the same tile, one tile
+  a tick from (3120, 9969) to (3120, 9965), a tick there, then
+  (3120, 9964). Only that end tile and the per-tick tiles were compared;
+  the update masks were not. The other pipes and the Yanille bars
+  (and their fall) are not run live. `Entity.animate(animation, delay)`
+  is a pulse of its own on the world pulser.

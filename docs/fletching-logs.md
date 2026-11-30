@@ -68,5 +68,6 @@ the grapple are `world::fletching_ammo` (docs/fletching-ammo.md).
 `SKILL_DIALOGUE` when it is in `scan.initializable`. It is the first plugin
 in the live dialogue registry; stringing and arrows open it too.
 The quest stages are the ones the save holds for the quests' repository
-indexes (Big Chompy Bird Hunting 35, Zogre Flesh Eaters 40); no quest is
-registered in this world, so nothing advances them.
+indexes (Big Chompy Bird Hunting 35, Zogre Flesh Eaters 40), the quests the
+live world registers (docs/quests.md); their content is not ported, so
+nothing advances them.

@@ -39,7 +39,16 @@ SHORTCUTS = [
     (SC + "ZanarisSqueezeShortcut", [(12127, "squeeze-past", [2408, 4395, 0]), (12127, "squeeze-past", [2415, 4402, 0]),
                                      (12127, "squeeze-past", [2400, 4400, 0])], [[2408, 4394, 0], [2408, 4396, 0], [2415, 4403, 0]]),
     (SC + "StrangeFloorShortcut", [(9294, "jump-over", [2879, 9813, 0]), (9294, "x", [2879, 9813, 0])], [[2880, 9813, 0], [2878, 9813, 0]]),
+    (SC + "PipeShortcut", [(2290, "squeeze-through", [2577, 9506, 0]), (5099, "squeeze-through", [2698, 9498, 0]),
+                           (5100, "squeeze-through", [2655, 9567, 0]), (9293, "squeeze-through", [2887, 9799, 0]),
+                           (20210, "squeeze-through", [2552, 3560, 0]), (29370, "squeeze-through", [3150, 9906, 0])],
+     [[2578, 9506, 0], [2576, 9506, 0], [2577, 9508, 0], [2698, 9500, 0], [2552, 3558, 0], [2553, 3558, 0], [3148, 9906, 0],
+      [3152, 9905, 0], [2887, 9797, 0], [2655, 9565, 0]]),
 ]
+# The monkey bars: id, where each is, its rotation, and where a player stands.
+MONKEY = [(29375, [3120, 9964, 0], r, at) for r in range(4) for at in ([3120, 9963, 0], [3120, 9969, 0], [3121, 9969, 0])] + \
+         [(2321, [2598, 9489, 0], r, at) for r in (0, 1) for at in ([2597, 9488, 0], [2598, 9495, 0], [2600, 9495, 0])] + \
+         [(2321, [2599, 9494, 0], 2, [2600, 9495, 0])]
 
 
 def op(name, **fields):
@@ -205,6 +214,28 @@ def requests():
                         add(st, ops)
                 add(state(at=at), [op("shortcut_configure", **{"class": cls}), op("shortcut_destination", id=id, loc=loc, option=option)])
         add(state(), [op("shortcut_handle", id=objects[0][0], loc=objects[0][2], option=objects[0][1])])
+    # The monkey bars: configured, each at each rotation and side and level, failing and not, with every pulse run out.
+    add(state(), [op("shortcut_configure", **{"class": SC + "MonkeyBarShortcut"})])
+    for id, loc, rot, at in MONKEY:
+        for level in [1, 57, 99]:
+            for seed in [1, 2, 3, 5]:
+                st = state(at=at, level=level, seed=seed)
+                st["rf"] = 1 + seed % 3
+                ops = [op("shortcut_configure", **{"class": SC + "MonkeyBarShortcut"}),
+                       op("shortcut_handle", id=id, loc=loc, rot=rot, option="swing across")]
+                ops += pulses(0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0) + [op("stop", k=k) for k in range(6)]
+                ops += [op("logout", key="monkey-bar"), op("logout", key="agility"), op("logout", key="forcewalk")]
+                add(st, ops)
+        add(state(at=at), [op("shortcut_configure", **{"class": SC + "MonkeyBarShortcut"}),
+                           op("shortcut_destination", id=id, loc=loc, option="swing across")])
+    for loc in [[2598, 9489, 0], [2598, 9494, 0], [2599, 9489, 0], [2599, 9494, 0]]:
+        for at in [[3119, 9969, 0], [2598, 9494, 0], [1, 1, 0]]:
+            add(state(at=at), [op("shortcut_configure", **{"class": SC + "MonkeyBarShortcut"}),
+                               op("shortcut_destination", id=2321, loc=loc, option="swing across")])
+    # A pipe pulse run again after it finished.
+    add(state(at=[2578, 9506, 0], level=99), [op("shortcut_configure", **{"class": SC + "PipeShortcut"}),
+                                              op("shortcut_handle", id=2290, loc=[2577, 9506, 0], option="squeeze-through")]
+        + pulses(0, 0, 1, 2))
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

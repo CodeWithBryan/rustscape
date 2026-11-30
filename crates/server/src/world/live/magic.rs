@@ -1200,14 +1200,14 @@ fn listener(book: &str, button: i32, kind: i32, id: i32) -> Option<Listener> {
                 (32, kind::NONE) => Refused(
                     "ModernListeners Ardougne teleport (Plague City's teleport attribute and sendDialogue)",
                 ),
-                (37, kind::NONE) => Refused(
-                    "ModernListeners Watchtower teleport (quest requirements not installed)",
-                ),
+                (37, kind::NONE) => {
+                    Refused("ModernListeners Watchtower teleport (its listener body is not ported)")
+                }
                 (44, kind::NONE) => {
-                    Refused("ModernListeners Trollheim teleport (quest requirements not installed)")
+                    Refused("ModernListeners Trollheim teleport (its listener body is not ported)")
                 }
                 (47, kind::NONE) => {
-                    Refused("ModernListeners Ape Atoll teleport (quest requirements not installed)")
+                    Refused("ModernListeners Ape Atoll teleport (its listener body is not ported)")
                 }
                 (23, kind::NONE) => Refused("ModernListeners house teleport (player-owned houses)"),
                 (13, kind::ITEM) | (34, kind::ITEM) => Refused("ModernListeners alchemy"),
