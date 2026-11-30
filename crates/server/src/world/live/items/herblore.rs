@@ -93,7 +93,7 @@ impl Host for Herbalist<'_> {
         Ok(stage.unwrap_or(0))
     }
     fn has_requirement(&mut self, quest: &str) -> Result<bool> {
-        // No quest is registered in this world: false, counted by name.
+        // ContentAPI hasRequirement(player, quest, false) (world::live::quests).
         crate::world::login::Host::has_requirement(self.live, &self.p, quest, false).map_err(fail)
     }
     fn level(&mut self) -> Result<i32> {

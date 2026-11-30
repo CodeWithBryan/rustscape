@@ -46,7 +46,7 @@ struct Praying<'a> {
 }
 impl Host for Praying<'_> {
     fn has_requirement(&mut self, quest: &str) -> Result<bool> {
-        // No quest is registered in this world: false, counted by name.
+        // ContentAPI hasRequirement(player, quest) (world::live::quests).
         crate::world::login::Host::has_requirement(self.live, &self.p, quest, true).map_err(fail)
     }
     fn static_level(&mut self, skill: i32) -> Result<i32> {

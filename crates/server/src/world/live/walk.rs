@@ -87,6 +87,10 @@ pub struct Walk {
     /// An NPC InteractPlugin is being handled or has arrived (the legacy
     /// runtime's handler ids are the ground option registry's).
     pub npc_dispatch: bool,
+    /// The movement pulses queued when `GameWorld.Pulser.updateAll` took
+    /// its size this tick: the canonical state's runner is the rest of that
+    /// one queue, so a movement a world pulse submits waits a tick.
+    pub pulses_queued: Option<usize>,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,

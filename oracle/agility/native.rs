@@ -680,7 +680,11 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 }
                 Kept::Movement(m) => json!(fm::pulse(&mut Fm(w), &m.fm).map_err(Error::from)?),
                 Kept::Plain(m) => json!(fm::pulse(&mut Fm(w), &m).map_err(Error::from)?),
-                Kept::Shortcut(p) => json!(sc::pulse(w, &p)?),
+                Kept::Shortcut(mut p) => {
+                    let done = sc::pulse(w, &mut p);
+                    w.kept[k] = Kept::Shortcut(p);
+                    json!(done?)
+                }
             }
         }
         "stop" => {
@@ -706,7 +710,8 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 return Ok(json!("no handler"));
             };
             if op["op"] == "shortcut_handle" {
-                json!(sc::handle(w, s, scenery(op))?)
+                let rotation = op["rot"].as_i64().unwrap_or(0) as i32;
+                json!(sc::handle(w, s, scenery(op), rotation)?)
             } else {
                 loc(sc::destination(w, s, scenery(op))?)
             }
@@ -757,6 +762,22 @@ impl ShortcutHost for World {
     }
     fn shortcut_statics(&self) -> sc::Statics {
         self.shortcut_statics.clone()
+    }
+    fn animate_after(&mut self, animation: &AnimationHandle, delay: i32) -> Result<()> {
+        let (id, priority) = {
+            let a = animation.read();
+            (a.id, a.priority)
+        };
+        self.emit(json!(["animate_after", "p", [id, priority.name()], delay]));
+        Ok(())
+    }
+    fn random_range(&mut self, a: i32, b: i32) -> Result<i32> {
+        self.emit(json!(["random_function", a, b]));
+        Ok(self
+            .state
+            .get("rf")
+            .and_then(Value::as_i64)
+            .map_or(a, |v| v as i32))
     }
 }
 

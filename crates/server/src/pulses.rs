@@ -496,13 +496,31 @@ impl Runner {
                 .unwrap_or_else(|e| e.into_inner());
         }
     }
-    pub fn update_all<S>(&self, state: &mut S, ctx: &mut impl Context<S>) -> Result<()> {
-        let count = self
-            .queue
+    /// The pulses queued now (`pulses.size`).
+    pub fn len(&self) -> usize {
+        self.queue
             .values
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .len();
+            .len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    pub fn update_all<S>(&self, state: &mut S, ctx: &mut impl Context<S>) -> Result<()> {
+        let count = self.len();
+        self.update_first(count, state, ctx)
+    }
+    /// `updateAll` over the first `count` queued pulses: the ones queued
+    /// when a larger runner this one is part of took its size. Pulses
+    /// queued after that wait for the next tick, as in the one queue.
+    pub fn update_first<S>(
+        &self,
+        count: usize,
+        state: &mut S,
+        ctx: &mut impl Context<S>,
+    ) -> Result<()> {
+        let count = count.min(self.len());
         let (mut bots, mut others) = (0i32, 0i32);
         for _ in 0..count {
             let pulse = self.take();

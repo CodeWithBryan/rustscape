@@ -1,5 +1,2 @@
-//! Ported content of `content/global/`.
-//!
-//! Empty until its first port adds a sorted `pub mod <module>;` line here
-//! (docs/content-porting.md); created ahead so ports never edit
-//! world/content/mod.rs.
+//! Ported content of `content/global/dialogue`.
+pub mod man_dialogue_plugin;

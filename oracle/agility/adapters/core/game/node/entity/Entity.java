@@ -23,6 +23,11 @@ public abstract class Entity extends Node {
         oracle.W.emit("animate", oracle.W.label(this), oracle.W.anim(animation));
         return true;
     }
+    // Entity.animate(animation, delay) submits its own Pulse; recorded.
+    public boolean animate(Animation animation, int delay) {
+        oracle.W.emit("animate_after", oracle.W.label(this), oracle.W.anim(animation), delay);
+        return true;
+    }
     public boolean graphics(core.game.world.update.flag.context.Graphics graphics) {
         oracle.W.emit("graphics", oracle.W.label(this), graphics.getId());
         return true;

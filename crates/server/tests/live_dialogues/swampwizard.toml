@@ -1,0 +1,28 @@
+# The wizard (652, LumbridgeSwampWizard in world/content/lumbridge,
+# docs/lumbridge-swamp-wizard.md), one of the swamp group by the Lost City
+# entrance: Talk-to through NPCTalkListener to the ported plugin, the
+# player's question, the wizard's three lines, the player's reply and the
+# Continue that ends it. Nothing is given.
+npc = 652
+at = [3150, 3208, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Why are all of you standing around here?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "amateur!"
+chatbox = 243
+lines = [
+    "Hahaha you dare talk to a mighty wizard such as",
+    "myself? I bet you can't even cast windstrike yet",
+    "amateur!",
+]
+
+[[step]]
+press = "next"
+expect = "...You're an idiot."
+chatbox = 64

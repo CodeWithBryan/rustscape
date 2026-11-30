@@ -1,0 +1,11 @@
+# Seth Groats (452, SethGroatsDialogue in world/content/lumbridge,
+# docs/seth-groats-dialogue.md) at the farm north of Lumbridge: his one line,
+# and the Continue that ends it.
+npc = 452
+at = [3224, 3292, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "M'arnin'... going to milk me cowsies!"
+chatbox = 241
