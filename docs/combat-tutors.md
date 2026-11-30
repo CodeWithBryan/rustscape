@@ -15,6 +15,15 @@ What a new character gets, exactly as the original gives it:
 
 These classes have no ironman check: the original gives the same items to every account type. Harlan has no cooldown.
 
+## What the corpora establish
+
+The 582, 715 and 835 cases verify the dialogue and handler logic of the four classes over the content kit's stand-in
+containers, skills, GlobalData, clock and ground items: those services answer from the case, so the corpora do not
+compare the original bodies of Container, Skills, GlobalData, GroundItemManager or Skillcape. Live container, skill and
+claim-time behaviour is covered only by the three live_world scenarios (`harlan`, `nemarti`, `mikasi`). The static Item
+constants (`constant_item`: Harlan's sword and shield, Mikasi's rune constants) are not recorded and so are not compared
+by any corpus; only the ids and amounts they carry reach recorded calls.
+
 ## Shared services (`world::content::lumbridge::tutors`)
 
 The calls the four classes make outside the dialogue library, one `Host` trait the three ports share, every one

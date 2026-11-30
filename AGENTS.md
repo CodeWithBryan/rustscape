@@ -802,7 +802,11 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   stage 230; Mikasi's scan (x outer, two location reads per tile, droppedBy
   storing the dropper, getDropper read twice, "mind" whenever a mind rune is
   on the tile), worn runes unchecked and the claim without a dialogue. Static
-  Item constants are not recorded (the kit's Item stand-in, constant_item).
+  Item constants are not recorded (the kit's Item stand-in, constant_item)
+  and no corpus compares them. The cases verify the dialogue and handler
+  logic over the kit's stand-in containers, skills and GlobalData, not
+  those services' original bodies; live container behaviour is covered
+  only by the three live_world scenarios.
   Skillcape.purchase stays a refusal by name live. See docs/combat-tutors.md.
 - For core.api (world/content_api: every ContentAPI.kt function, its
   ContainerisedItem, GAMETAB, SecondaryBankAccountActivationResult and
