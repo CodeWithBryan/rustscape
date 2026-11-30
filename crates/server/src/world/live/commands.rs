@@ -105,6 +105,8 @@ const WITHHELD: &[(NativeBody, &str)] = &[
 
 /// The class whose `setlevel` lambda is ported here.
 const DEVELOPMENT: &str = "core.game.system.command.sets.DevelopmentCommandSet";
+/// `QuestCommandSet` (`world::quests::commands`).
+const QUEST_COMMANDS: &str = crate::world::quests::commands::CLASS;
 /// `setlevel`'s position in `DevelopmentCommandSet.defineCommands`.
 const SETLEVEL: u16 = 38;
 
@@ -277,6 +279,12 @@ impl Live {
     /// The `Command` branch of `PacketProcessor.process`: the payload as
     /// the `COMMAND` decoder reads it, then `CommandSystem.parse`.
     pub fn command_packet(&mut self, player: &P, payload: &[u8]) -> Result<()> {
+        // The test probe of boot::Options::quest_probe (super::quests).
+        if let cmd::Decoded::Command(line) = cmd::decode(payload)
+            && let Some(result) = self.inner.quest_probe_command(player, &line)
+        {
+            return result.map_err(quest_error);
+        }
         let registry = self.commands.registry.clone();
         let mut host = CommandHost {
             live: self,
@@ -595,6 +603,9 @@ impl cmd::Host for CommandHost<'_> {
         }
         if body.class == DEVELOPMENT && body.lambda == SETLEVEL {
             return self.setlevel(player, args);
+        }
+        if body.class == QUEST_COMMANDS {
+            return self.quest_command(body.lambda, player, args);
         }
         self.live
             .inner
@@ -1094,8 +1105,14 @@ impl sets::Host for CommandHost<'_> {
     fn finish_task(&mut self, _: &P, _: i32, _: i32, _: i32) -> Result<()> {
         refuse("AchievementDiary.finishTask from a command set")
     }
-    fn quest_points(&mut self, _: &P) -> Result<i32> {
-        refuse("QuestRepository.getPoints from a command set")
+    fn quest_points(&mut self, player: &P) -> Result<i32> {
+        // QuestRepository.getPoints (super::quests).
+        self.gate()?;
+        self.player_only(player)?;
+        super::quests::QuestHost::run(&mut self.live.inner, player, None, |h, me| {
+            crate::world::quests::repository::points(h, me)
+        })
+        .map_err(quest_error)
     }
     fn ironman_mode(&mut self, _: &P) -> Result<IronmanMode> {
         refuse("IronmanManager.getMode from a command set")
@@ -1382,6 +1399,41 @@ impl sets::Host for CommandHost<'_> {
     }
     fn clock(&mut self) -> i64 {
         (self.live.inner.clock)()
+    }
+}
+
+impl CommandHost<'_> {
+    /// A `QuestCommandSet` body (`world::quests::commands`) over the quest
+    /// framework's live host. `::quest -p <name>` looks the name up in the
+    /// repository first (a read of its name map), the answer the body's
+    /// `Repository.getPlayerByName` gets.
+    fn quest_command(&mut self, lambda: u16, player: &P, args: &[String]) -> Result<()> {
+        let lookup = match args {
+            [_, flag, name, ..]
+                if lambda == 2 && rs09_game_core::java_string::equals_ignore_case(flag, "-p") =>
+            {
+                let repository = self.live.repository.clone();
+                let found = repository.get_player_by_name(self.live, Some(name));
+                Some((name.clone(), found))
+            }
+            _ => None,
+        };
+        super::quests::QuestHost::run(&mut self.live.inner, player, lookup, |h, me| {
+            crate::world::quests::commands::run(h, i32::from(lambda), me, args)
+        })
+        .map_err(quest_error)
+    }
+}
+
+/// A quest framework failure as the command system's error.
+fn quest_error(error: crate::world::quests::Error) -> Error {
+    use crate::world::quests::Error as Q;
+    match error {
+        Q::Null => Error::Null,
+        Q::Cast => Error::Cast,
+        Q::Index(m) => Error::Index(m),
+        Q::IllegalState(m) => Error::IllegalState(m),
+        Q::Binding(m) => Error::Binding(Some(m)),
     }
 }
 

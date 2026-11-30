@@ -309,20 +309,40 @@ impl shops::Host for ShopHost<'_> {
     fn tanning(&mut self, _: &NodeHandle, _: i32) -> Result<()> {
         refuse("TanningProduct.open (content)")
     }
-    fn quest_points(&mut self, _: &NodeHandle) -> Result<i32> {
-        refuse("getQuestPoints for Siegfried Erkle's shop (quests are content)")
+    fn quest_points(&mut self, owner: &NodeHandle) -> Result<i32> {
+        // ContentAPI getQuestPoints (world::live::quests).
+        let p = self.p(owner)?;
+        self.inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::api::get_quest_points(h, me)
+            })
+            .map_err(service)
     }
-    fn quest_stage(&mut self, _: &NodeHandle, quest: Quest) -> Result<i32> {
-        refuse(&format!(
-            "getQuestStage({}) for a shop (quests are content)",
-            quest.name()
-        ))
+    fn quest_stage(&mut self, owner: &NodeHandle, quest: Quest) -> Result<i32> {
+        // ContentAPI getQuestStage.
+        let p = self.p(owner)?;
+        self.inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::api::get_quest_stage(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest.name())?,
+                )
+            })
+            .map_err(service)
     }
-    fn quest_complete(&mut self, _: &NodeHandle, quest: Quest) -> Result<bool> {
-        refuse(&format!(
-            "isQuestComplete({}) for a shop (quests are content)",
-            quest.name()
-        ))
+    fn quest_complete(&mut self, owner: &NodeHandle, quest: Quest) -> Result<bool> {
+        // ContentAPI isQuestComplete.
+        let p = self.p(owner)?;
+        self.inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::api::is_quest_complete(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest.name())?,
+                )
+            })
+            .map_err(service)
     }
     fn npc_dialogue(
         &mut self,

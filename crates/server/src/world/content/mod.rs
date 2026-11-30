@@ -20,6 +20,7 @@ use crate::world::{
     dialogue_dsl,
 };
 
+pub mod global;
 pub mod java_plugin;
 pub mod lumbridge;
 pub mod varrock;

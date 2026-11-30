@@ -98,6 +98,8 @@ enum Kept {
     Plain(fm::Handle),
     /// A shortcut's anonymous Pulse.
     Shortcut(ShortcutPulse),
+    /// `Entity.animate(animation, delay)`'s Pulse.
+    Animate(AnimationHandle),
 }
 
 /// The state of agility in this world.
@@ -813,6 +815,31 @@ impl ShortcutHost for Agile<'_> {
         );
         Ok(())
     }
+    fn animate_after(&mut self, animation: &AnimationHandle, delay: i32) -> Result<()> {
+        // `GameWorld.getPulser().submit(new Pulse(delay, this) { animate })`.
+        let p = self.p()?;
+        let handle = Shared::new(pulses::Pulse::new(
+            delay,
+            Some(Shared::new(vec![Some(p.node())])),
+            pulses::Class::Other,
+            "core.game.node.entity.Entity$animate".into(),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        let kept = &mut self.live.round.agility.pulses;
+        kept.push((handle, p.node(), Kept::Animate(animation.clone())));
+        Ok(())
+    }
+    fn random_range(&mut self, a: i32, b: i32) -> Result<i32> {
+        Ok(crate::world::drop_tables::random::random_range(
+            &mut self.live.inner.generators,
+            a,
+            b,
+        ))
+    }
     fn shortcut_statics(&self) -> sc::Statics {
         self.live
             .round
@@ -882,7 +909,10 @@ impl Live {
             CoursePlugin::Barbarian => {
                 ag::barbarian_handle(&mut host, ag::Target::Scenery(scenery))
             }
-            CoursePlugin::Shortcut(s) => sc::handle(&mut host, s, scenery),
+            CoursePlugin::Shortcut(s) => {
+                let rotation = object.read().rotation;
+                sc::handle(&mut host, s, scenery, rotation)
+            }
         };
         self.inner.drain(player);
         result.map_err(bind)
@@ -928,14 +958,29 @@ impl Live {
             // ForceMovement.pulse(); the runner calls `stop` when it is done.
             Kept::Movement(m) => fm::pulse(&mut host, &m.fm).map_err(Error::from),
             Kept::Plain(m) => fm::pulse(&mut host, &m).map_err(Error::from),
-            Kept::Shortcut(task) => {
-                let done = sc::pulse(&mut host, &task);
+            Kept::Shortcut(mut task) => {
+                let done = sc::pulse(&mut host, &mut task);
+                // The monkey bars set their own delay.
+                handle.write().delay = task.delay();
                 let pulses = &mut self.round.agility.pulses;
                 if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
-                    // Each runs once; the base stop follows.
-                    pulses.remove(at);
+                    if matches!(done, Ok(false)) {
+                        pulses[at].2 = Kept::Shortcut(task);
+                    } else {
+                        // The base stop follows.
+                        pulses.remove(at);
+                    }
                 }
                 done
+            }
+            Kept::Animate(animation) => {
+                let node = p.node();
+                let animated = fm::Host::animate(&mut host, node, Some(&animation));
+                let pulses = &mut self.round.agility.pulses;
+                if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                    pulses.remove(at);
+                }
+                animated.map(|_| true).map_err(Error::from)
             }
         };
         self.inner.drain(&p);
@@ -959,7 +1004,7 @@ impl Live {
         let pulses = &mut self.round.agility.pulses;
         let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
         let kept = pulses[at].2.clone();
-        if matches!(kept, Kept::Pulse(_) | Kept::Shortcut(_)) {
+        if matches!(kept, Kept::Pulse(_) | Kept::Shortcut(_) | Kept::Animate(_)) {
             // An agility Pulse keeps the base stop.
             pulses.remove(at);
             pulses::stop_base(pulse);
@@ -976,7 +1021,7 @@ impl Live {
             // ForceMovement.stop() itself.
             Kept::Plain(m) => fm::stop(&mut host, m).map_err(Error::from),
             // Handled above.
-            Kept::Pulse(_) | Kept::Shortcut(_) => Ok(()),
+            Kept::Pulse(_) | Kept::Shortcut(_) | Kept::Animate(_) => Ok(()),
         };
         self.inner.drain(&p);
         Some(stopped.map_err(bind))

@@ -148,7 +148,7 @@ public final class Oracle {
                 Object handler = W.handlers.get(n(op, "id") + ":option:" + text(op, "option"));
                 if (handler == null) return "no handler";
                 core.game.interaction.OptionHandler h = (core.game.interaction.OptionHandler) handler;
-                Scenery object = new Scenery(n(op, "id"), at(op, "loc"));
+                Scenery object = new Scenery(n(op, "id"), at(op, "loc"), op.containsKey("rot") ? n(op, "rot") : 0);
                 return kind.equals("shortcut_handle") ? h.handle(p, object, text(op, "option")) : W.loc(h.getDestination(p, object));
             }
             case "extension":

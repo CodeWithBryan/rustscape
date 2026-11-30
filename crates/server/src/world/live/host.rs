@@ -1370,11 +1370,12 @@ impl login::Host<P> for Live {
         result
     }
     fn quest_synchronize_tab(&mut self, p: &P) -> login::Result<()> {
-        // QuestRepository.syncronizeTab, native over the profile's stages
-        // and the world's registry (empty: quest classes are content).
-        Tabs::new(&mut self.inner, p.clone())
-            .quest_tab()
-            .map_err(native)
+        // QuestRepository.syncronizeTab over the profile's stages and the
+        // world's registry of the original's quest classes (super::quests).
+        super::quests::QuestHost::run(&mut self.inner, p, None, |h, me| {
+            crate::world::quests::repository::syncronize_tab(h, me)
+        })
+        .map_err(native)
     }
     fn emote_refresh(&mut self, p: &P) -> login::Result<()> {
         // EmoteManager.refresh, native over the profile's persisted emotes.
@@ -1480,13 +1481,19 @@ impl login::Host<P> for Live {
     fn player_message(&mut self, p: &P, text: &str) -> login::Result<()> {
         self.inner.message(p, text)
     }
-    fn has_requirement(&mut self, _: &P, _: &str, _: bool) -> login::Result<bool> {
-        // QuestRequirements is content: no quest is registered in this
-        // world, so no requirement is met.
+    fn has_requirement(&mut self, p: &P, quest: &str, message: bool) -> login::Result<bool> {
+        // ContentAPI hasRequirement(player, quest, message) over the world's
+        // registry of the original's quest classes (super::quests).
         self.inner
-            .not_ported
-            .default_answer("QuestRequirements.hasRequirement (no quests registered: false)");
-        Ok(false)
+            .quest_call(p, |h, me| {
+                crate::world::quests::api::has_requirement(
+                    h,
+                    me,
+                    super::quests::ordinal(quest)?,
+                    message,
+                )
+            })
+            .map_err(native)
     }
     fn set_spell_book(&mut self, p: &P, book: i32) -> login::Result<()> {
         self.inner
@@ -1850,14 +1857,25 @@ impl driver::Host<P> for Live {
             },
         }
     }
+    fn pulses_starting(&mut self) {
+        let queued = self.with_walk(|world| world.pulses_queued());
+        self.walk.pulses_queued = Some(queued);
+    }
     fn tick_listeners(&mut self) -> driver::Result<()> {
         // After an in-tick termination (super::system) the world stops.
         if self.system_terminated() {
             return Ok(());
         }
         // The canonical state's runner (movement pulses) is the rest of
-        // GameWorld.Pulser.updateAll: run here, right after the world runner.
-        self.with_walk(|world| world.pulses()).map_err(fail)?;
+        // GameWorld.Pulser.updateAll: run here, right after the world runner,
+        // over the pulses queued when that took its size (a movement a world
+        // pulse submitted this tick runs from the next one).
+        let queued = self.walk.pulses_queued.take();
+        self.with_walk(|world| match queued {
+            Some(count) => world.pulses_first(count),
+            None => world.pulses(),
+        })
+        .map_err(fail)?;
         // GameWorld.tickListeners: the installed ones (super::content).
         self.content_tick_listeners().map_err(fail)?;
         // Shops.tick() (after GraveController in the scan's order).
