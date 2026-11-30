@@ -1,0 +1,16 @@
+# A Lumbridge man (3, ManDialoguePlugin in world/content/global,
+# docs/man-dialogue-plugin.md) north of the castle: Talk-to opens the plugin
+# and the player says "Hello, how's it going?". The answer that follows is
+# one RandomFunction.random(0, 5) draw of the live world's generator, so the
+# scenario stops there and logs out with the dialogue open; the corpus
+# checks every answer.
+npc = 3
+at = [3232, 3240, 0]
+character = "lumbridgeman"
+items = 0
+end = "stay"
+
+[[step]]
+press = "talk"
+expect = "Hello, how's it going?"
+chatbox = 64

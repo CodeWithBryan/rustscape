@@ -1,0 +1,25 @@
+# The Lumbridge shop assistant (521, LumbridgeShopKeeperDialogue,
+# docs/lumbridge-shop-keeper-dialogue.md): "Yes, please. What are you
+# selling?" opens the shop of the keeper (520) that NPC.openShop finds within
+# 16 tiles of the assistant: the general store's title on interface 620.
+npc = 521
+at = [3218, 3240, 0]
+character = "lumbassist"
+items = 0
+end = "stay"
+
+[[step]]
+press = "talk"
+expect = "Can I help you at all?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, please. What are you selling?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Yes, please. What are you selling?"
+expect = "Lumbridge General Store"
+chatbox = 620
