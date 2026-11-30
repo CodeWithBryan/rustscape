@@ -994,7 +994,11 @@ no skillcape content, the dialogue closes before the cape); content's
 `AchievementDiary.isComplete` and `updateTask` (`content::Services::diary_is_complete`
 and `diary_update_task`, `ported/mod.rs`: diaries are not joined to content;
 only ManDialoguePlugin's cider branch calls them, which no caller of the pinned
-source reaches);
+source reaches); ManDialoguePlugin's cider branch itself
+(`world/content/global/man_dialogue_plugin.rs`: an Item second argument to
+`open` is refused as "ManDialoguePlugin.open's cider branch (...)" before
+the diary, which no caller passes and no native dialogue argument can carry;
+docs/man-dialogue-plugin.md);
 the routed packets
 the driver refuses (quick chat, report abuse, GE); in the command system
 (`commands.rs`, each refusal named "not ported in the live world: ..."
