@@ -1,0 +1,438 @@
+//! The quest framework (`world::quests`) installed in the live world.
+//!
+//! The world registers the original's 66 quest classes at boot
+//! ([`registry`]): every class is a `quests::NotPorted` object over its
+//! constructor values except those in [`PORTED`] (Cook's Assistant). So a
+//! stage read, the points, `hasCompletedAll`, the requirement checks and the
+//! quest tab's varps answer for every quest the original has, from the
+//! player's persisted stages; a member a class overrides without a native
+//! port is a refusal by name, except `getConfig` and `updateVarps` while the
+//! tab is synchronised, which are named skips (`syncronizeTab` runs at every
+//! login, and refusing it would refuse every login).
+//!
+//! [`QuestHost`] is `quests::Host` over [`Inner`] for one acting player:
+//! the player's QuestRepository is its persisted repository (a working copy
+//! written back before any interface call and at the end, so a close event
+//! that reaches the framework again reads the current state), packets and
+//! varps through the session queue and the canonical variable store, the
+//! interfaces through `Inner`'s interface context (nothing registers a
+//! listener on 275 or 277), skills, attributes and the inventory of the
+//! canonical player. `new Random()` is an unseeded `java.util.Random`
+//! seeded from the OS, apart from the world's generators.
+use super::{
+    P,
+    inner::{Inner, SkillsContext, placeholder_skills},
+};
+use crate::player::persisted::quests::Repository;
+use crate::world::content::lumbridge::cooks_assistant::{self, CooksAssistant};
+use crate::world::interfaces;
+use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
+use rs09_game_core::random::JavaRandom;
+use rs09_protocol::game::updates;
+use std::sync::Arc;
+
+/// The quest classes with a native port, by class name.
+pub const PORTED: [(&str, fn() -> Arc<dyn Quest>); 1] = [(cooks_assistant::CLASS, || {
+    Arc::new(CooksAssistant::default())
+})];
+
+/// `QuestRepository.QUESTS` as the class scan leaves it: the original's
+/// registered classes ([`quests::table::ORIGINAL`]).
+pub fn registry() -> Registry {
+    quests::original_registry(&|class| {
+        PORTED
+            .iter()
+            .find(|(name, _)| *name == class)
+            .map(|(_, make)| make())
+    })
+}
+
+/// `Quest.finish`'s close event on the reward component, kept by the
+/// component (`component_objects::Close`).
+pub struct QuestRewardClose(pub RewardClose);
+impl crate::world::component_objects::NativeObject for QuestRewardClose {}
+
+fn binding<E: std::fmt::Debug>(e: E) -> Error {
+    Error::Binding(format!("{e:?}"))
+}
+
+/// `quests::Host` over the live world's inner state, acting for one player.
+pub struct QuestHost<'a> {
+    pub inner: &'a mut Inner,
+    /// Player ids: the acting player is 0; others join through
+    /// `player_by_name`.
+    players: Vec<P>,
+    /// Working copies of the players' repositories.
+    copies: Vec<Option<Repository>>,
+    /// `Repository.getPlayerByName` answered before the body runs (a pure
+    /// read of the name map): the name and what it found.
+    lookup: Option<(String, Option<P>)>,
+}
+
+impl<'a> QuestHost<'a> {
+    /// Runs `f` for `p` (player 0), then writes the repositories back.
+    pub fn run<T>(
+        inner: &'a mut Inner,
+        p: &P,
+        lookup: Option<(String, Option<P>)>,
+        f: impl FnOnce(&mut QuestHost<'_>, Player) -> Result<T>,
+    ) -> Result<T> {
+        let mut host = QuestHost {
+            inner,
+            players: vec![p.clone()],
+            copies: vec![None],
+            lookup,
+        };
+        let result = f(&mut host, Player(0));
+        let flushed = host.flush();
+        host.inner.drain(p);
+        let value = result?;
+        flushed?;
+        Ok(value)
+    }
+    fn p(&self, player: Player) -> Result<P> {
+        self.players
+            .get(player.0 as usize)
+            .cloned()
+            .ok_or_else(|| Error::Binding(format!("no player {}", player.0)))
+    }
+    /// Writes every working copy back to its profile.
+    fn flush(&mut self) -> Result<()> {
+        for i in 0..self.copies.len() {
+            if let Some(repository) = self.copies[i].take() {
+                let p = self.players[i].clone();
+                self.inner
+                    .with_profile(&p, |profile| profile.persisted.quests = repository)
+                    .map_err(binding)?;
+            }
+        }
+        Ok(())
+    }
+    fn manager(&mut self, p: &P) -> interfaces::Manager {
+        self.inner.current = Some(p.clone());
+        self.inner.canonical(p).player.manager()
+    }
+    fn message(&mut self, player: Player, text: &str) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner.message(&p, text).map_err(binding)
+    }
+}
+
+impl quests::Host for QuestHost<'_> {
+    fn registry(&self) -> Arc<Registry> {
+        self.inner.quests.clone()
+    }
+    fn repository(&mut self, player: Player) -> Result<&mut Repository> {
+        let i = player.0 as usize;
+        if self.copies[i].is_none() {
+            let p = self.p(player)?;
+            let copy = self
+                .inner
+                .with_profile(&p, |profile| profile.persisted.quests.clone())
+                .map_err(binding)?;
+            self.copies[i] = Some(copy);
+        }
+        Ok(self.copies[i].as_mut().expect("loaded above"))
+    }
+    fn name(&mut self, player: Player) -> Result<String> {
+        let p = self.p(player)?;
+        Ok(self.inner.slot(&p).name.clone())
+    }
+    fn username(&mut self, player: Player) -> Result<String> {
+        self.name(player)
+    }
+    fn log(&mut self, origin: &str, level: Level, message: &str) -> Result<()> {
+        self.inner
+            .log_line(format!("[{origin}] {level:?}: {message}"));
+        Ok(())
+    }
+    fn print_stack_trace(&mut self, error: &Error) -> Result<()> {
+        self.inner
+            .log_line(format!("ClassScanner (QUEST): {error:?}"));
+        Ok(())
+    }
+    fn not_ported(&mut self, class: &str, member: &str) -> Result<()> {
+        match member {
+            "getConfig" => {
+                self.inner.not_ported.skip(
+                    "Quest.getConfig of a registered quest class without a port (its varp is not sent)",
+                );
+                Ok(())
+            }
+            "updateVarps" => {
+                self.inner
+                    .not_ported
+                    .skip("Quest.updateVarps of a registered quest class without a port");
+                Ok(())
+            }
+            _ => {
+                // Logged as well: `::allquest` catches it as the original
+                // catches whatever a quest's finish throws.
+                let why = format!("not ported in the live world: {class}.{member} (quest content)");
+                self.inner.log_line(format!("Refused: {why}"));
+                Err(Error::Binding(why))
+            }
+        }
+    }
+    fn varp(&mut self, player: Player, id: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner
+            .variables(&p, |ctx, owner| {
+                crate::player::variables::set_varp(ctx, Some(owner), id, value, save)
+            })
+            .map_err(binding)
+    }
+    fn varbit(&mut self, player: Player, id: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner
+            .variables(&p, |ctx, owner| {
+                crate::player::variables::set_varbit(ctx, Some(owner), id, value, save)
+            })
+            .map_err(binding)
+    }
+    fn send_string(
+        &mut self,
+        player: Player,
+        text: &str,
+        interface: i32,
+        child: i32,
+    ) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner.text(&p, text, interface, child).map_err(binding)
+    }
+    fn packet_message(&mut self, player: Player, text: &str) -> Result<()> {
+        self.message(player, text)
+    }
+    fn player_message(&mut self, player: Player, text: &str) -> Result<()> {
+        self.message(player, text)
+    }
+    fn api_message(&mut self, player: Player, text: &str) -> Result<()> {
+        // ContentAPI.sendMessage: splitLines(message, 86), then each line.
+        let lines = crate::world::content_api::ui::split_lines(text, 86).map_err(binding)?;
+        for line in lines {
+            self.message(player, &line)?;
+        }
+        Ok(())
+    }
+    fn run_script(&mut self, player: Player, id: i32, types: &str, args: &[i32]) -> Result<()> {
+        let p = self.p(player)?;
+        let objects: Vec<updates::ScriptArg> =
+            args.iter().map(|a| updates::ScriptArg::Int(*a)).collect();
+        let counter = self.inner.canonical(&p).player.manager().packet_count(1);
+        let frame =
+            updates::run_client_script(id, types.as_bytes(), &objects, counter).map_err(binding)?;
+        self.inner.queue_native(&p, frame);
+        Ok(())
+    }
+    fn open_component(
+        &mut self,
+        player: Player,
+        id: i32,
+        close: Option<RewardClose>,
+    ) -> Result<()> {
+        self.flush()?;
+        let p = self.p(player)?;
+        let manager = self.manager(&p);
+        let inner = &mut *self.inner;
+        let component = interfaces::Context::component(inner, id).map_err(binding)?;
+        if let Some(close) = close {
+            component.write().close_event = Some(crate::world::component_objects::Close::new(
+                QuestRewardClose(close),
+            ));
+        }
+        let opened = interfaces::open(inner, &manager, Some(component)).map_err(binding);
+        inner.drain(&p);
+        opened.map(|_| ())
+    }
+    fn open_interface(&mut self, player: Player, id: i32) -> Result<()> {
+        self.open_component(player, id, None)
+    }
+    fn close_interface(&mut self, player: Player) -> Result<()> {
+        self.flush()?;
+        let p = self.p(player)?;
+        let manager = self.manager(&p);
+        let closed = interfaces::close(&mut *self.inner, &manager).map_err(binding);
+        self.inner.drain(&p);
+        closed.map(|_| ())
+    }
+    fn interface_text(
+        &mut self,
+        player: Player,
+        text: &str,
+        interface: i32,
+        child: i32,
+    ) -> Result<()> {
+        self.send_string(player, text, interface, child)
+    }
+    fn jingle(&mut self, player: Player, id: i32) -> Result<()> {
+        // ContentAPI.playJingle: the secondary MusicPacket.
+        let p = self.p(player)?;
+        self.inner
+            .queue_native(&p, super::tabs::music_frame(id, true));
+        Ok(())
+    }
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        let mut seed = [0u8; 8];
+        getrandom::fill(&mut seed).map_err(binding)?;
+        JavaRandom::new(i64::from_le_bytes(seed))
+            .next_bound(bound)
+            .ok_or_else(|| Error::Binding(format!("Random.nextInt({bound})")))
+    }
+    fn stat_level(&mut self, player: Player, skill: i32) -> Result<i32> {
+        let p = self.p(player)?;
+        let level = self
+            .inner
+            .with_profile(&p, |profile| {
+                profile.skills.static_levels.get(skill as usize).copied()
+            })
+            .map_err(binding)?;
+        level.ok_or_else(|| Error::Index(format!("Index {skill} out of bounds for length 24")))
+    }
+    fn player_by_name(&mut self, name: &str) -> Result<Option<Player>> {
+        let found = match &self.lookup {
+            Some((looked, found)) if looked == name => found.clone(),
+            _ => {
+                return Err(Error::Binding(format!(
+                    "not ported in the live world: Repository.getPlayerByName({name}) from a quest call"
+                )));
+            }
+        };
+        Ok(found.map(|p| {
+            self.players.push(p);
+            self.copies.push(None);
+            Player(self.players.len() as u32 - 1)
+        }))
+    }
+    fn attribute_bool(&mut self, player: Player, key: &str, default: bool) -> Result<bool> {
+        let p = self.p(player)?;
+        self.inner
+            .canonical(&p)
+            .player
+            .attributes()
+            .boolean(key, default)
+            .map_err(|_| Error::Cast)
+    }
+    fn remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner.canonical(&p).player.attributes().remove(key);
+        Ok(())
+    }
+    fn inventory_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        let p = self.p(player)?;
+        Ok(self
+            .inner
+            .canonical(&p)
+            .player
+            .inventory()
+            .contains(id, amount))
+    }
+    fn item_zoom(
+        &mut self,
+        player: Player,
+        item: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()> {
+        // packetDispatch.sendItemZoomOnInterface: an interface item with the
+        // manager's packet counter.
+        let p = self.p(player)?;
+        let counter = self.inner.canonical(&p).player.manager().packet_count(1);
+        let frame =
+            updates::interface_object(interface.wrapping_shl(16) | child, item, zoom, counter);
+        self.inner.queue_native(&p, frame);
+        Ok(())
+    }
+    fn add_experience(&mut self, player: Player, skill: i32, experience: f64) -> Result<()> {
+        // Skills.addExperience(slot, experience): playerMod false, the
+        // level-up through the skills' context.
+        let p = self.p(player)?;
+        let mut skills = self
+            .inner
+            .with_profile(&p, |profile| {
+                std::mem::replace(&mut profile.skills, placeholder_skills())
+            })
+            .map_err(binding)?;
+        let result = skills.add_experience(
+            skill,
+            experience,
+            false,
+            &mut SkillsContext {
+                inner: &mut *self.inner,
+                p: p.clone(),
+            },
+        );
+        self.inner
+            .with_profile(&p, |profile| profile.skills = skills)
+            .map_err(binding)?;
+        self.inner.drain(&p);
+        result.map_err(binding)
+    }
+}
+
+impl Inner {
+    /// `CloseEvent.close` of `Quest.finish`'s reward component; `None` for
+    /// another kind. The player is the closing player.
+    pub fn quest_reward_close_event(
+        &mut self,
+        event: &interfaces::CloseEvent,
+        component: &interfaces::Handle,
+    ) -> Option<interfaces::Result<bool>> {
+        let close = event.value::<QuestRewardClose>()?;
+        let id = component.read().id;
+        Some((|| {
+            let p = self.current.clone().ok_or(interfaces::Error::Null)?;
+            QuestHost::run(self, &p, None, |h, me| {
+                quests::close_reward(h, &close.0, me, id)
+            })
+            .map_err(|e| interfaces::Error::Binding(format!("{e:?}")))
+        })())
+    }
+
+    /// The test probe of `boot::Options::quest_probe` (never set by
+    /// `rs09-server`): `::questprobe start|finish <QUESTS_CONSTANT>` runs
+    /// ContentAPI `startQuest`/`finishQuest` for the sender, the calls the
+    /// quests' content makes, so a test reaches them before any quest
+    /// dialogue is ported. The outcome is told to the player.
+    pub fn quest_probe_command(&mut self, p: &P, line: &str) -> Option<Result<()>> {
+        if !self.quest_probe {
+            return None;
+        }
+        let mut words = line.strip_prefix("questprobe ")?.split(' ');
+        let (what, constant) = (words.next()?, words.next()?.to_uppercase());
+        let Some(quest) = quests::quest_ordinal(&constant) else {
+            return Some(Err(Error::Binding(format!("no Quests.{constant}"))));
+        };
+        let outcome = QuestHost::run(self, p, None, |h, me| match what {
+            "start" => quests::api::start_quest(h, me, quest).map(|s| s.to_string()),
+            "finish" => quests::api::finish_quest(h, me, quest).map(|_| "done".to_string()),
+            other => Err(Error::Binding(format!("questprobe {other}"))),
+        });
+        let text = format!("[questprobe] {what} {constant}: {outcome:?}");
+        Some(self.message(p, &text).map_err(binding))
+    }
+}
+
+/// A `Quests` constant by its name or its display name (the libraries name
+/// quests either way).
+pub fn ordinal(name: &str) -> Result<i32> {
+    quests::quest_ordinal(name)
+        .or_else(|| {
+            quests::table::QUESTS
+                .iter()
+                .position(|(_, display)| *display == name)
+                .map(|i| i as i32)
+        })
+        .ok_or_else(|| Error::Binding(format!("no Quests constant {name}")))
+}
+
+impl Inner {
+    /// A call into the quest framework for `p` (player 0).
+    pub fn quest_call<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut QuestHost<'_>, Player) -> Result<T>,
+    ) -> Result<T> {
+        QuestHost::run(self, p, None, f)
+    }
+}

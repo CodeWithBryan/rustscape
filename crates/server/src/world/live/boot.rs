@@ -53,6 +53,10 @@ pub struct Options {
     /// the tick is told to them as a game message (world/live/events.rs).
     /// `rs09-server` leaves it empty.
     pub event_probe: Vec<String>,
+    /// Test only: `::questprobe start|finish <QUESTS_CONSTANT>` runs
+    /// ContentAPI startQuest/finishQuest for the sender
+    /// (world/live/quests.rs). `rs09-server` leaves it false.
+    pub quest_probe: bool,
 }
 
 /// The start-up's report, for the caller.
@@ -317,6 +321,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
 
     // MusicEntry.SONGS from the start-up's music loader.
     let mut persisted = PersistedWorld::default();
+    // QuestRepository.QUESTS as the class scan leaves it (super::quests).
+    let quests = std::sync::Arc::new(super::quests::registry());
+    persisted.quests = quests.persisted().clone();
     for (id, entry) in world.songs.iter() {
         persisted.songs.songs.insert(
             *id,
@@ -428,6 +435,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         timers: Default::default(),
         entity_hooks: Default::default(),
         event_probe: options.event_probe.clone(),
+        quests,
+        quest_probe: options.quest_probe,
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),

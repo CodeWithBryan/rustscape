@@ -392,19 +392,17 @@ impl Quest for NotPorted {
     }
 }
 
-/// The original's registered quests, every one a [`NotPorted`] object except
-/// those `ported` answers (by class name), registered through
-/// [`scan_register`] in the class scan's order.
-pub fn original_registry(
-    h: &mut dyn Host,
-    ported: &dyn Fn(&str) -> Option<Arc<dyn Quest>>,
-) -> Result<Registry> {
+/// The original's registered quests in the class scan's order, every one a
+/// [`NotPorted`] object except those `ported` answers (by class name).
+/// ClassScanner's branch registers each after its `newInstance(null)`; the
+/// native objects' `newInstance` answers `this`, so its catch never runs
+/// here and each is registered.
+pub fn original_registry(ported: &dyn Fn(&str) -> Option<Arc<dyn Quest>>) -> Registry {
     let mut registry = Registry::default();
     for row in table::ORIGINAL.iter() {
-        let quest = ported(row.class).unwrap_or_else(|| not_ported(row));
-        scan_register(h, &mut registry, quest)?;
+        registry.register(ported(row.class).unwrap_or_else(|| not_ported(row)));
     }
-    Ok(registry)
+    registry
 }
 
 /// A row of [`table::ORIGINAL`].

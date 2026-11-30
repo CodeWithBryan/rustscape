@@ -1370,11 +1370,12 @@ impl login::Host<P> for Live {
         result
     }
     fn quest_synchronize_tab(&mut self, p: &P) -> login::Result<()> {
-        // QuestRepository.syncronizeTab, native over the profile's stages
-        // and the world's registry (empty: quest classes are content).
-        Tabs::new(&mut self.inner, p.clone())
-            .quest_tab()
-            .map_err(native)
+        // QuestRepository.syncronizeTab over the profile's stages and the
+        // world's registry of the original's quest classes (super::quests).
+        super::quests::QuestHost::run(&mut self.inner, p, None, |h, me| {
+            crate::world::quests::repository::syncronize_tab(h, me)
+        })
+        .map_err(native)
     }
     fn emote_refresh(&mut self, p: &P) -> login::Result<()> {
         // EmoteManager.refresh, native over the profile's persisted emotes.
@@ -1480,13 +1481,19 @@ impl login::Host<P> for Live {
     fn player_message(&mut self, p: &P, text: &str) -> login::Result<()> {
         self.inner.message(p, text)
     }
-    fn has_requirement(&mut self, _: &P, _: &str, _: bool) -> login::Result<bool> {
-        // QuestRequirements is content: no quest is registered in this
-        // world, so no requirement is met.
+    fn has_requirement(&mut self, p: &P, quest: &str, message: bool) -> login::Result<bool> {
+        // ContentAPI hasRequirement(player, quest, message) over the world's
+        // registry of the original's quest classes (super::quests).
         self.inner
-            .not_ported
-            .default_answer("QuestRequirements.hasRequirement (no quests registered: false)");
-        Ok(false)
+            .quest_call(p, |h, me| {
+                crate::world::quests::api::has_requirement(
+                    h,
+                    me,
+                    super::quests::ordinal(quest)?,
+                    message,
+                )
+            })
+            .map_err(native)
     }
     fn set_spell_book(&mut self, p: &P, book: i32) -> login::Result<()> {
         self.inner

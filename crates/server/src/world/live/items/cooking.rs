@@ -177,13 +177,20 @@ impl cooking::Host for Cook<'_> {
         self.ctx.0.inner.drain(&p);
         sent
     }
-    fn quest_complete(&mut self, _: &Node, _: &str) -> Result<bool> {
+    fn quest_complete(&mut self, player: &Node, quest: &str) -> Result<bool> {
+        // QuestRepository.isComplete (world::live::quests).
+        let p = self.player(player)?;
         self.ctx
             .0
             .inner
-            .not_ported
-            .default_answer("QuestRepository.isComplete for cooking (quests not ported: false)");
-        Ok(false)
+            .quest_call(&p, |h, me| {
+                crate::world::quests::repository::is_complete(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest)?,
+                )
+            })
+            .map_err(bind)
     }
     fn level(&mut self, player: &Node, skill: i32) -> Result<i32> {
         let p = self.player(player)?;

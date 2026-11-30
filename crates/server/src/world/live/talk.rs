@@ -607,10 +607,13 @@ impl dsl::Host for Live {
         Ok(())
     }
     fn quest_stage(&mut self, player: &NodeHandle, quest: &str) -> d::Result<i32> {
-        // The quest registry holds no quest (quests are content): the
-        // persisted stage of a quest the DSL names.
-        let _ = (player, quest);
-        refuse("QuestRepository.getStage from a dialogue (quests are content)")
+        // player.questRepository.getStage(Quests.X) (world::live::quests).
+        let p = self.talk_player(player)?;
+        self.inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::repository::stage_of(h, me, super::quests::ordinal(quest)?)
+            })
+            .map_err(bind)
     }
     fn stdout(&mut self, message: Text) -> d::Result<()> {
         self.inner

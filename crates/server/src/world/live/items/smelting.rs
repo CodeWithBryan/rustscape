@@ -148,11 +148,20 @@ impl smelting::Host for Smelt<'_> {
             .text(&p, text, interface, child)
             .map_err(bind)
     }
-    fn quest_complete(&mut self, _: &Node, _: &str) -> Result<bool> {
-        self.0.0.inner.not_ported.default_answer(
-            "QuestRepository.isComplete for smelting (quests not ported: false, no blurite)",
-        );
-        Ok(false)
+    fn quest_complete(&mut self, player: &Node, quest: &str) -> Result<bool> {
+        // QuestRepository.isComplete (world::live::quests).
+        let p = self.player(player)?;
+        self.0
+            .0
+            .inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::repository::is_complete(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest)?,
+                )
+            })
+            .map_err(bind)
     }
     fn level(&mut self, player: &Node, skill: i32) -> Result<i32> {
         let p = self.player(player)?;

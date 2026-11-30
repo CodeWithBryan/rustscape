@@ -1,6 +1,7 @@
 //! The player tab systems of `world::player_tabs` installed for live
 //! players: `WeaponInterface`, `LevelUp.sendFlashingIcons`, `EmoteManager`
-//! and `Emotes`, `MusicPlayer` and `QuestRepository.syncronizeTab`.
+//! and `Emotes`, and `MusicPlayer` (`QuestRepository.syncronizeTab` is
+//! super::quests).
 //!
 //! [`Tabs`] is the libraries' host for one canonical player, the shape of
 //! the world-login test's binding (`tests/world_login.rs`): packets through
@@ -24,8 +25,7 @@ use crate::{
         animation::{Animation, Graphics},
         interfaces,
         player_tabs::{
-            self, Value, emotes as tab_emotes, level_up, music as tab_music, quests,
-            weapon as tab_weapon,
+            self, Value, emotes as tab_emotes, level_up, music as tab_music, weapon as tab_weapon,
         },
     },
 };
@@ -136,14 +136,6 @@ impl<'a> Tabs<'a> {
         self.profile(|profile| profile.persisted.music = unlocked)?;
         self.inner.slot_mut(&self.p).canonical.music = playback;
         result
-    }
-
-    /// `QuestRepository.syncronizeTab(player)` over the profile's quest
-    /// stages and the world's quest registry.
-    pub fn quest_tab(&mut self) -> player_tabs::Result<()> {
-        let repository = self.profile(|profile| profile.persisted.quests.clone())?;
-        let registry = self.inner.world.quests.clone();
-        quests::syncronize_tab(self, &repository, &registry)
     }
 
     fn varp(&mut self, id: i32, value: i32, save: bool) -> player_tabs::Result<()> {
@@ -870,30 +862,3 @@ impl tab_music::Host for Tabs<'_> {
 }
 
 // ---------------------------------------------------- QuestRepository
-
-impl quests::Host for Tabs<'_> {
-    fn varp(&mut self, id: i32, value: i32, save: bool) -> player_tabs::Result<()> {
-        Tabs::varp(self, id, value, save)
-    }
-    fn varbit(&mut self, id: i32, value: i32, save: bool) -> player_tabs::Result<()> {
-        self.inner
-            .variables(&self.p, |ctx, owner| {
-                crate::player::variables::set_varbit(ctx, Some(owner), id, value, save)
-            })
-            .map_err(binding)
-    }
-    fn quest_config(
-        &mut self,
-        _: &crate::player::persisted::quests::Quest,
-        _: i32,
-    ) -> player_tabs::Result<Option<Vec<i32>>> {
-        // The registry is empty in this world (quest classes are content).
-        refused("Quest.getConfig of a registered quest (quests are content)")
-    }
-    fn update_varps(
-        &mut self,
-        _: &crate::player::persisted::quests::Quest,
-    ) -> player_tabs::Result<()> {
-        refused("Quest.updateVarps (quests are content)")
-    }
-}
