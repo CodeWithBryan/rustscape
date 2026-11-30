@@ -1,0 +1,29 @@
+# The archer (649, LumbridgeSwampArcher in world/content/lumbridge,
+# docs/lumbridge-swamp-archer.md), one of the swamp group by the Lost City
+# entrance: Talk-to through NPCTalkListener to the ported plugin, the
+# player's question, "(ahem)...'Guys'?", the two-line apology, the answer
+# and the Continue that ends it. Nothing is given.
+npc = 649
+at = [3150, 3208, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Why are you guys hanging around here?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "(ahem)...'Guys'?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "around out here?"
+chatbox = 65
+lines = ["Uh... yeah, sorry about that. Why are you all standing", "around out here?"]
+
+[[step]]
+press = "next"
+expect = "Well, that's really none of your business."
+chatbox = 241

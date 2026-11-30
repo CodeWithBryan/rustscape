@@ -21,6 +21,9 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Harlan (melee tutor) | `world/content/lumbridge/harlan_dialogue.rs` | [combat-tutors.md](combat-tutors.md), [harlan-dialogue.md](harlan-dialogue.md) | `harlan-dialogue` | 582 | `suite::content_dialogues::lumbridge::harlan_dialogue` |
 | Nemarti (ranged tutor) and GameInstructorPlugin | `world/content/lumbridge/ranged_tutor_dialogue.rs`, `game_instructor.rs` | [combat-tutors.md](combat-tutors.md), [ranged-tutor-dialogue.md](ranged-tutor-dialogue.md) | `ranged-tutor-dialogue` | 715 | `suite::content_dialogues::lumbridge::ranged_tutor_dialogue` |
 | Mikasi (magic tutor) | `world/content/lumbridge/magic_tutor_dialogue.rs` | [combat-tutors.md](combat-tutors.md), [magic-tutor-dialogue.md](magic-tutor-dialogue.md) | `magic-tutor-dialogue` | 835 | `suite::content_dialogues::lumbridge::magic_tutor_dialogue` |
+| Lumbridge swamp archer (`LumbridgeSwampArcher`) | `world/content/lumbridge/lumbridge_swamp_archer.rs` | [lumbridge-swamp-archer.md](lumbridge-swamp-archer.md) | `lumbridge-swamp-archer` | 192 | `suite::content_dialogues::lumbridge::lumbridge_swamp_archer` |
+| Lumbridge swamp monk (`LumbridgeSwampMonk`) | `world/content/lumbridge/lumbridge_swamp_monk.rs` | [lumbridge-swamp-monk.md](lumbridge-swamp-monk.md) | `lumbridge-swamp-monk` | 113 | `suite::content_dialogues::lumbridge::lumbridge_swamp_monk` |
+| Lumbridge swamp wizard (`LumbridgeSwampWizard`) | `world/content/lumbridge/lumbridge_swamp_wizard.rs` | [lumbridge-swamp-wizard.md](lumbridge-swamp-wizard.md) | `lumbridge-swamp-wizard` | 156 | `suite::content_dialogues::lumbridge::lumbridge_swamp_wizard` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list.
