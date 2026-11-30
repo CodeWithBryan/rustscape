@@ -24,10 +24,65 @@ pub mod java_plugin;
 pub mod lumbridge;
 pub mod varrock;
 
-/// Services content in general reads, beyond the dialogue DSLs' host.
+/// Services content in general reads, beyond the dialogue DSLs' host and
+/// the shared `lumbridge::tutors::Host`. The kit's stand-ins
+/// (oracle/content-kit/stand-ins) record and answer each, the recording host
+/// (oracle/content-kit/hosts.rs) replays it, the live world answers it
+/// (world/live/ported/mod.rs). A member is added here, once, for every call
+/// more than one dialogue makes (docs/lumbridge-census.md lists them), so a
+/// port of a plain dialogue changes no shared trait.
 pub trait Services: dialogue_dsl::Host {
     /// `GameWorld.settings?.name`: `None` when there are no settings.
     fn settings_name(&mut self) -> dialogue_dsl::Result<Option<dialogue_dsl::Text>>;
+    /// `ServerConstants.SERVER_NAME`: a static field read (not recorded,
+    /// it cannot fail in the original).
+    fn server_name(&mut self) -> dialogue::Result<dialogue::Text>;
+    /// `RandomFunction.RANDOM.nextInt(bound)`: one draw of the world's shared
+    /// generator (RandomFunction.random(a, b) and random(max) are ported in
+    /// `random_between`/`random_below`).
+    fn random_next_int(&mut self, bound: i32) -> dialogue::Result<i32>;
+    /// `npc.openShop(player)`: NPC.openShop's whole body (an assistant's
+    /// keeper found nearby, the NPC's shop opened, the open dialogue ended).
+    fn open_shop(
+        &mut self,
+        npc: &Self::Npc,
+        player: &dialogue::NodeHandle,
+    ) -> dialogue::Result<bool>;
+    /// `player.getAchievementDiaryManager().getDiary(type).isComplete(level, index)`.
+    fn diary_is_complete(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        diary: &str,
+        level: i32,
+        index: i32,
+    ) -> dialogue::Result<bool>;
+    /// `player.getAchievementDiaryManager().getDiary(type).updateTask(player, level, index, complete)`.
+    fn diary_update_task(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        diary: &str,
+        level: i32,
+        index: i32,
+        complete: bool,
+    ) -> dialogue::Result<()>;
+}
+
+/// `RandomFunction.random(maxValue)`: 0 for a bound of 0 or less, otherwise
+/// one draw of `RANDOM.nextInt(maxValue)`.
+pub fn random_below<H: Services>(host: &mut H, max: i32) -> dialogue::Result<i32> {
+    if max <= 0 {
+        return Ok(0);
+    }
+    host.random_next_int(max)
+}
+
+/// `RandomFunction.random(a, b)`: `Math.min(a, b) + random(|b - a|)`, the
+/// difference wrapping as Java's int arithmetic does (`Math.abs` of
+/// `Integer.MIN_VALUE` stays negative, so `random` answers 0).
+pub fn random_between<H: Services>(host: &mut H, a: i32, b: i32) -> dialogue::Result<i32> {
+    let n = b.wrapping_sub(a).wrapping_abs();
+    let drawn = if n == 0 { 0 } else { random_below(host, n)? };
+    Ok(a.min(b).wrapping_add(drawn))
 }
 
 /// What every named refusal's message starts with: a call into a system

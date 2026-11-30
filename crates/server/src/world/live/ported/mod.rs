@@ -5,8 +5,11 @@
 //! (DIALOGUE: `init()`, which adds its ids to `DialogueInterpreter.PLUGINS`).
 //! Every other scanned class stays not ported, as before. See
 //! docs/content-porting.md.
-use super::host::Live;
-use crate::world::{content, dialogue::Text};
+use super::{P, host::Live};
+use crate::world::{
+    content,
+    dialogue::{Error, NodeHandle, Result, Text},
+};
 
 mod harlan_dialogue;
 mod lumbridge_guide_dialogue;
@@ -14,7 +17,6 @@ mod magic_tutor_dialogue;
 mod npc_options;
 mod ranged_tutor_dialogue;
 mod tutors;
-mod woodsman_tutor_dialogue;
 
 fn utf16(text: &str) -> Text {
     text.encode_utf16().collect()
@@ -26,6 +28,41 @@ impl content::Services for Live {
         // ServerConstants.SERVER_NAME).
         Ok(Some(utf16(&self.inner.constants.server_name)))
     }
+    fn server_name(&mut self) -> Result<Text> {
+        Ok(utf16(&self.inner.constants.server_name))
+    }
+    fn random_next_int(&mut self, bound: i32) -> Result<i32> {
+        // RandomFunction.RANDOM, the world's shared generator (Random.nextInt
+        // throws IllegalArgumentException for a bound below 1).
+        self.inner
+            .generators
+            .shared_next_int(bound)
+            .ok_or_else(|| Error::IllegalArgument("bound must be positive".into()))
+    }
+    fn open_shop(&mut self, npc: &P, player: &NodeHandle) -> Result<bool> {
+        let p = P(player.clone());
+        self.npc_open_shop(npc, &p)
+            .map_err(|e| Error::Binding(format!("NPC.openShop: {e:?}")))
+    }
+    fn diary_is_complete(&mut self, _: &NodeHandle, diary: &str, _: i32, _: i32) -> Result<bool> {
+        // Only ManDialoguePlugin's cider branch calls it, which no caller of
+        // the pinned source reaches (it needs an Item argument to open).
+        Err(content::refused(&format!(
+            "AchievementDiary.isComplete of {diary} from content (diaries from dialogues are not joined)"
+        )))
+    }
+    fn diary_update_task(
+        &mut self,
+        _: &NodeHandle,
+        diary: &str,
+        _: i32,
+        _: i32,
+        _: bool,
+    ) -> Result<()> {
+        Err(content::refused(&format!(
+            "AchievementDiary.updateTask of {diary} from content (diaries from dialogues are not joined)"
+        )))
+    }
 }
 
 impl Live {
@@ -36,7 +73,7 @@ impl Live {
     /// native world installs its libraries first, so ported content comes
     /// last). As in ClassScanner.definePlugin, a failing `init()` is printed
     /// and the scan goes on: it does not stop the boot.
-    pub fn install_ported(&mut self) -> Result<(), String> {
+    pub fn install_ported(&mut self) -> std::result::Result<(), String> {
         let registry = self.round.talk.registry.clone();
         for name in crate::startup::scan::section("scan.initializable") {
             if content::LIVE_NPC_OPTION_HANDLERS.contains(&name) {

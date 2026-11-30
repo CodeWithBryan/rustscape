@@ -1,0 +1,41 @@
+# The candle seller (1834, CandleSellerDialogue in world/content/lumbridge,
+# docs/candle-seller-dialogue.md) by the Lumbridge swamp caves: a character
+# with 1000 coins buys a lit candle through the first "Yes please.": the
+# coins leave the inventory and the candle (33) is its one stack; then the
+# warning, "Okay, thanks." and the Continue that ends it.
+npc = 1834
+at = [3169, 3176, 0]
+character = "candlebuyer"
+inventory = [[0, 995, 1000]]
+items = 1
+
+[[step]]
+press = "talk"
+expect = "Do you want a lit candle for 1000 gold?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes please."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Yes please."
+expect = "Yes please."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Here you go then."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "a lantern."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay, thanks."
+chatbox = 64

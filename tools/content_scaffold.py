@@ -49,10 +49,30 @@ sendNormalDialogue sendOptions sendChoices finish next increment getAndIncrement
 setStage getStage npcId buttonId optInput optButton face sendInputDialogue setUnclosable splitLines
 String Int Boolean println printf format toString equals hashCode
 '''.split())
-KOTLIN_WORDS = set('if when for while return fun class object val var else is in as null true false this super'.split())
+KOTLIN_WORDS = set('if when for while return fun class object val var else is in as null true false this super '
+                   'switch case catch synchronized do try throw new'.split())
 CONSTANT_OBJECTS = {'NPCs', 'Items', 'Sounds', 'Animations', 'Graphics', 'Scenery', 'Components', 'Quests'}
-# Calls content::Services already answers (crates/server/src/world/content/mod.rs): pattern -> method.
-SHARED_SERVICES = {r'GameWorld\.settings\?\.name': 'settings_name'}
+# Calls a shared service already answers (content::Services in world/content/mod.rs, the shared lumbridge::tutors::Host,
+# the dialogue host), each with a kit stand-in, a recording answer and a live answer: pattern (over the call with its
+# whitespace removed) -> the service. docs/lumbridge-census.md lists the members the plain dialogues need; a call
+# matched here needs no Host of the port's own.
+SHARED_SERVICES = {
+    r'GameWorld\.settings\?\.name': 'content::Services::settings_name',
+    r'(core\.)?ServerConstants\.SERVER_NAME': 'content::Services::server_name',
+    r'RandomFunction\.random\(.*\)': 'content::random_between / content::random_below (RANDOM.nextInt)',
+    r'npc\.openShop\(.*\)': 'content::Services::open_shop',
+    r'player\.getAchievementDiaryManager\(\)\.getDiary\(.*\)\.isComplete\(.*\)': 'content::Services::diary_is_complete',
+    r'player\.getAchievementDiaryManager\(\)\.getDiary\(.*\)\.updateTask\(.*\)': 'content::Services::diary_update_task',
+    r'player\.getInventory\(\)\.freeSlots\(\)': 'tutors::Host::free_slots',
+    r'player\.getInventory\(\)\.contains\(.*\)': 'tutors::Host::inventory_contains',
+    r'player\.getInventory\(\)\.containsItem\(.*\)': 'tutors::Host::contains_item',
+    r'player\.getInventory\(\)\.remove\(.*\)': 'tutors::Host::inventory_remove',
+    r'player\.getInventory\(\)\.add(\(.*\))?': 'tutors::Host::add_item',
+    r'player\.getPacketDispatch\(\)\.sendMessage\(.*\)': 'tutors::dispatch_message (the dialogue host)',
+    r'player\.getSkills\(\)\.getLevel\(.*\)': 'tutors::Host::skill_level',
+    r'player\.getSkills\(\)\.getStaticLevel\(.*\)': 'tutors::Host::static_level',
+    r'player\.getSkills\(\)\.getMasteredSkills\(\)': 'tutors::Host::mastered_skills',
+}
 LIBRARY_RECEIVERS = {'ChatAnim', 'FacialExpression', 'Topic', 'IfTopic', 'DialogueOption', 'super', 'this'}
 
 
@@ -278,7 +298,7 @@ def native_module(relative, topic, plugin_classes, file_classes, ids, calls, sha
             out += [f'    /// `{call}`.', f'    fn {name}(&mut self) -> Result<()>;']
         out += ['}', '']
     for call, service in shared:
-        out += [f'// `{call}` is already `content::Services::{service}`.']
+        out += [f'// `{call}` is already a shared service: `{service}`.']
     if shared:
         out += ['']
     const_ids = ', '.join(const_name(n, v) for n, v in ids)
@@ -503,7 +523,7 @@ def main():
               f'//! Ported content of `{pathlib.PurePosixPath(relative).parent.as_posix()}`.\n', False, written)
         add_mod('crates/server/src/world/content/mod.rs', area, written)
     add_mod(f'crates/server/src/world/content/{area}/mod.rs', module, written)
-    write(f'docs/{topic}.md', doc_md(topic, relative, found, calls + [f'{c} (content::Services::{s})' for c, s in shared], args.kind),
+    write(f'docs/{topic}.md', doc_md(topic, relative, found, calls + [f'{c} (shared: {s})' for c, s in shared], args.kind),
           args.force, written)
     if args.kind == 'generic':
         rustfmt(written)
@@ -528,7 +548,7 @@ def main():
     print('Wrote:\n' + '\n'.join('  ' + w for w in written))
     print('\nOutside calls found (now Host methods; fix their signatures):\n' + ('\n'.join('  ' + c for c in calls) or '  none'))
     if shared:
-        print('Already shared services:\n' + '\n'.join(f'  {c} -> content::Services::{s}' for c, s in shared))
+        print('Already shared services:\n' + '\n'.join(f'  {c} -> {s}' for c, s in shared))
     if skipped:
         print('Not services (the dialogue host answers these player/npc reads):\n' + '\n'.join('  ' + c for c in skipped))
     if not args.no_generate:

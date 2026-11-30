@@ -1,9 +1,11 @@
 //! Ported content of `content/region/misthalin/lumbridge/dialogue`.
+pub mod candle_seller_dialogue;
 pub mod cooking_tutor_dialogue;
 pub mod crafting_tutor_dialogue;
 pub mod donie_dialogue;
 pub mod fishing_tutor_dialogue;
 pub mod game_instructor;
+pub mod gee_dialogue;
 pub mod harlan_dialogue;
 pub mod lumbridge_guide_dialogue;
 pub mod magic_tutor_dialogue;
