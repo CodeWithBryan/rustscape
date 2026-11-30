@@ -603,7 +603,13 @@ impl nc::Host for Classes<'_, '_> {
         // NPC's key answers false after the NPC is stopped (super::talk).
         let args = dialogue_args(args)?;
         let interpreter = self.live.interpreter_of(player);
-        let opened = interpreter.open(self.live, id, &args).map_err(bind)?;
+        let opened = match interpreter.open(self.live, id, &args).map_err(bind) {
+            Ok(opened) => opened,
+            Err(e) => {
+                self.live.end_refused_dialogue(player, &format!("{e:?}"));
+                return Err(e);
+            }
+        };
         if !opened {
             self.live.inner.not_ported.default_answer(
                 "DialogueInterpreter.open of an NPC key with no ported dialogue plugin (false)",

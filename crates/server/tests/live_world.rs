@@ -11320,7 +11320,7 @@ async fn woodsman_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
 /// de-ironing; the three warnings, "Yes, I'm sure.", the check and "Sit
 /// still for a moment..."; the next Continue reaches the spell's
 /// Graphics.send at a location, refused by name, so the spell's line is
-/// never sent.
+/// never sent and the dialogue is closed (the dead-end rule).
 async fn lumbridge_guide_scenario(
     address: std::net::SocketAddr,
     saves: &std::path::Path,
@@ -11454,6 +11454,7 @@ async fn lumbridge_guide_scenario(
     converse(&mut one, npc, Next, "let me just check one thing...", 241).await;
     converse(&mut one, npc, Next, "Sit", 242).await;
     let from = one.texts.len();
+    let frames = one.frames.len();
     let last = one.texts.last().map_or(0, |(_, p, _)| *p);
     one.send(continue_option(last >> 16, 5)).await;
     one.pump(Duration::from_secs(3)).await;
@@ -11463,6 +11464,17 @@ async fn lumbridge_guide_scenario(
             .any(|t| t.contains("strange spell")),
         "the spell is refused at Graphics.send: {:?}",
         said_since(&one, from)
+    );
+    // The dead-end rule (docs/content-porting.md): the refusal ends the
+    // dialogue with DialogueInterpreter.close(), so the chatbox closes
+    // (CloseInterface, 149) instead of staying on "Sit still".
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "the refused de-iron closes the chatbox (149): frames {after:?}"
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;

@@ -82,9 +82,7 @@ fn bind(e: impl std::fmt::Debug) -> d::Error {
     d::Error::Binding(format!("{e:?}"))
 }
 fn refuse<T>(what: &str) -> d::Result<T> {
-    Err(d::Error::Binding(format!(
-        "not ported in the live world: {what}"
-    )))
+    Err(crate::world::content::refused(what))
 }
 fn string(text: &[u16]) -> String {
     String::from_utf16_lossy(text)
@@ -769,9 +767,28 @@ impl Live {
             &mut super::buttons::Buttons { live: self },
             &owner,
             action,
-        );
+        )
+        .map_err(|e| format!("{e:?}"));
         self.inner.drain(p);
-        result.map_err(|e| format!("{e:?}"))
+        if let Err(error) = &result {
+            self.end_refused_dialogue(p, error);
+        }
+        result
+    }
+    /// The dead-end rule (docs/content-porting.md, "Dead ends"): a dialogue
+    /// that reaches a named refusal (`content::REFUSED`) ends there with the
+    /// original's own close, `DialogueInterpreter.close()` (the chatbox
+    /// closed, the plugin finished), instead of leaving the chatbox open on
+    /// its last screen. Nothing the refused call would have done happens;
+    /// the caller still logs the refusal. Any other error is left alone.
+    pub fn end_refused_dialogue(&mut self, p: &P, error: &str) {
+        if !error.contains(crate::world::content::REFUSED) || !self.has_dialogue(p) {
+            return;
+        }
+        if let Err(e) = self.close_dialogue_of(p) {
+            self.inner
+                .log_line(format!("closing the refused dialogue failed: {e:?}"));
+        }
     }
     /// `player.getDialogueInterpreter().close()`.
     pub fn close_dialogue_of(&mut self, p: &P) -> d::Result<bool> {

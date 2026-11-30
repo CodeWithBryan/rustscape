@@ -30,6 +30,19 @@ pub trait Services: dialogue_dsl::Host {
     fn settings_name(&mut self) -> dialogue_dsl::Result<Option<dialogue_dsl::Text>>;
 }
 
+/// What every named refusal's message starts with: a call into a system
+/// with no port that the live world refuses (docs/content-porting.md,
+/// "Dead ends"). The live world closes a dialogue that reaches one
+/// (`Live::end_refused_dialogue`).
+pub const REFUSED: &str = "not ported in the live world: ";
+
+/// A named refusal: `what` is the original call and what it needs
+/// (`"Skillcape.purchase (skillcape content)"`). Never answer such a call
+/// with a fabricated success.
+pub fn refused(what: &str) -> dialogue::Error {
+    dialogue::Error::Binding(format!("{REFUSED}{what}"))
+}
+
 /// One ported scanned plugin class: what a module declares as
 /// `pub const PORT: Port` (the generated registry reads it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

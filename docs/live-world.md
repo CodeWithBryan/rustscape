@@ -823,11 +823,15 @@ zone's `GlobalStats.incrementGuardPickpockets` (statistics database not
 ported) on a pickpocket of a "guard"; the zone then answers false and the
 option runs. The list of zones and ids is docs/live-world-zones.md.
 
-Refused (an error the caller logs; never a success): the Lumbridge
-Guide's `ModeratorZone.teleport` (the P-Mod room is not ported: the
-dialogue has ended, no teleport) and its `Graphics.send` at a location (the
-de-iron spell: no native GraphicUpdateFlag, so a de-iron stops before the
-mode changes; `ported/lumbridge_guide_dialogue.rs`, docs/lumbridge-tutors.md);
+Refused (an error the caller logs; never a success). A content dialogue
+that reaches a refusal is closed there with `DialogueInterpreter.close()`
+(`Live::end_refused_dialogue`, the dead-end rule of docs/content-porting.md):
+the Lumbridge Guide's `ModeratorZone.teleport` (the P-Mod room is not ported:
+the dialogue has ended, no teleport) and its `Graphics.send` at a location
+(the de-iron spell: no native GraphicUpdateFlag, so a de-iron stops before
+the mode changes and the dialogue closes; `ported/lumbridge_guide_dialogue.rs`,
+docs/lumbridge-tutors.md); Harlan's `Skillcape.purchase` (`ported/tutors.rs`:
+no skillcape content, the dialogue closes before the cape);
 the routed packets
 the driver refuses (quick chat, report abuse, GE); in the command system
 (`commands.rs`, each refusal named "not ported in the live world: ..."

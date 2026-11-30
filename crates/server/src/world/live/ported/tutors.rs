@@ -98,8 +98,8 @@ impl tutors::Host for Live {
             .ok_or(d::Error::Index)
     }
     fn skillcape_purchase(&mut self, _: &NodeHandle, _: i32) -> d::Result<bool> {
-        Err(d::Error::Binding(
-            "not ported in the live world: Skillcape.purchase (skillcape content)".into(),
+        Err(crate::world::content::refused(
+            "Skillcape.purchase (skillcape content)",
         ))
     }
     fn tutor_claim(&mut self, player: &NodeHandle) -> d::Result<i64> {
