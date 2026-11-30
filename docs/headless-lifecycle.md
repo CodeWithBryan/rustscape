@@ -30,9 +30,13 @@ ManagedSession owner closes the entire connection, including cloned senders.
 Explicit `close()` also waits for bounded transport cleanup. There is no automatic
 reconnect, fabricated activity/AFK input, or swallowed server logout.
 
-Queued observations are bounded to256 frames and1MiB including a conservative
+Queued observations are bounded to 4096 frames and 1MiB including a conservative
 three-byte header charge per frame. Overflow closes with ObservationOverflow;
 previously accepted frames remain drainable in order before the terminal error.
+The frame bound was 256 until a live-world login's first ticks (the quest
+framework's login work and the Lumbridge ports) sent more than that before a
+consumer could read the scene: every headless login then closed with
+ObservationOverflow. The byte bound is unchanged.
 Commands are bounded to64 queued messages and1MiB of encoded bytes, with async
 admission backpressure. Caller-owned buffers/futures and returned frames are
 outside these queue budgets. Decoder and native transport bounds still apply.
