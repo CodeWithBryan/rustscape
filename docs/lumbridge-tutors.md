@@ -80,6 +80,14 @@ dialogue host's `username`). The Woodsman's `Host`: `skill_level`, `mastered_ski
 `is_staff`, `is_ironman`, `ironman_mode`, `set_ironman_mode`, `current_combat_level`, `finish_diary_task`,
 `moderator_teleport` and `send_graphics` (the location is the DSL host's `location`).
 
+These services are recorded, not run, in the corpora. The kit stand-ins for `Container.freeSlots`, `contains`,
+`remove` and `add`, `Skills.getLevel` and `getMasteredSkills`, `Properties.getCurrentCombatLevel` (and the
+other Guide services) record each call and answer from the case's world. The recording host
+(oracle/content-kit/hosts.rs) answers them the same way. They are not the original bodies. The corpora therefore
+verify the dialogue logic over those services (which calls, in which order, with which arguments, and what each
+answer leads to), not the services themselves. The live behaviour of the services is covered only by the
+live_world scenarios.
+
 ## The live world
 
 `world/live/ported/*.rs` answers them from the canonical player, with no corpus of their own:
