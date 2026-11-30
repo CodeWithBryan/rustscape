@@ -43,41 +43,11 @@ pub fn listener<H: ListenerHost>() -> Listener<H> {
 /// `defineListeners()`.
 fn define_listeners<H: ListenerHost>(host: &mut H) -> Result<()> {
     let groups: [(&[i32], On<H>); 5] = [
-        (
-            &SERGEANTS,
-            On {
-                name: "defineListeners$1",
-                run: sergeant::<H>,
-            },
-        ),
-        (
-            &TRAINING,
-            On {
-                name: "defineListeners$2",
-                run: training::<H>,
-            },
-        ),
-        (
-            &EATING,
-            On {
-                name: "defineListeners$3",
-                run: eating::<H>,
-            },
-        ),
-        (
-            &ARCHERS,
-            On {
-                name: "defineListeners$4",
-                run: archer::<H>,
-            },
-        ),
-        (
-            &GUARDS,
-            On {
-                name: "defineListeners$5",
-                run: guard::<H>,
-            },
-        ),
+        (&SERGEANTS, On::new("defineListeners$1", sergeant::<H>)),
+        (&TRAINING, On::new("defineListeners$2", training::<H>)),
+        (&EATING, On::new("defineListeners$3", eating::<H>)),
+        (&ARCHERS, On::new("defineListeners$4", archer::<H>)),
+        (&GUARDS, On::new("defineListeners$5", guard::<H>)),
     ];
     for (ids, handler) in groups {
         l::on_ids(host, CLASS, ids, l::NPC, &["talk-to"], handler)?;

@@ -1464,7 +1464,15 @@ impl Live {
         let override_method = match dest {
             None => None,
             Some(function) => {
-                let at = self.listener_destination(&function, &target)?;
+                // A ported listener's override (the listener kit) runs the
+                // port's handler; the others are this world's own.
+                let at = match function.value::<super::ported::listeners::PortedDest>() {
+                    Some(ported) => {
+                        let [x, y, z] = self.ported_dest(&ported, &player, &target)?;
+                        Some(Location::new(x, y, z))
+                    }
+                    None => self.listener_destination(&function, &target)?,
+                };
                 let approaches = &mut self.walk.approaches;
                 approaches.next_token = approaches.next_token.wrapping_add(1);
                 let token = approaches.next_token;

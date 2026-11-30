@@ -4,6 +4,7 @@ pub mod cooking_tutor_dialogue;
 pub mod crafting_tutor_dialogue;
 pub mod donie_dialogue;
 pub mod fishing_tutor_dialogue;
+pub mod fred_chest_listener;
 pub mod game_instructor;
 pub mod gee_dialogue;
 pub mod harlan_dialogue;

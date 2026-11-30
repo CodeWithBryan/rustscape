@@ -23,7 +23,7 @@ use super::{
 use rs09_server::world::{
     content::{
         self,
-        listener::{Dest, ListenerHost, Node, On, Registration, Use},
+        listener::{Dest, Handler, ListenerHost, Node, On, Registration, Use},
     },
     dialogue::{NodeHandle, Result},
 };
@@ -38,19 +38,27 @@ struct Registered {
     uses: HashMap<String, Use<Model>>,
     dest: HashMap<String, Dest<Model>>,
     labels: Vec<String>,
+    /// The listener instances made so far (`define`): a lambda that
+    /// captures `this` is a new function object for each.
+    instances: usize,
 }
 
 thread_local! {
     static REGISTERED: RefCell<Registered> = RefCell::new(Registered::default());
 }
 
-/// The label of the handler `name` of `class`: assigned at its first
-/// registration, as `Listen.label` does (before the registration is
-/// recorded, so a failing record still assigns it).
-fn label(class: &str, name: &str) -> String {
-    let identity = format!("{class}${name}");
+/// The label of a handler of `class`: assigned at the first registration of
+/// its function object, as `Listen.label` does (before the registration is
+/// recorded, so a failing record still assigns it). A lambda that captures
+/// `this` is a new object for each listener instance.
+fn label<F>(class: &str, handler: &Handler<F>) -> String {
     REGISTERED.with(|r| {
         let mut r = r.borrow_mut();
+        let identity = if handler.this {
+            format!("{class}${}#{}", handler.name, r.instances)
+        } else {
+            format!("{class}${}", handler.name)
+        };
         let n = match r.labels.iter().position(|l| *l == identity) {
             Some(n) => n,
             None => {
@@ -102,7 +110,7 @@ impl ListenerHost for Model {
                 options,
                 handler,
             } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit(
                     "listen.add",
                     vec![json!(id), json!(kind), json!(options), json!(l)],
@@ -119,7 +127,7 @@ impl ListenerHost for Model {
                 options,
                 handler,
             } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit(
                     "listen.addIds",
                     vec![json!(ids), json!(kind), json!(options), json!(l)],
@@ -139,7 +147,7 @@ impl ListenerHost for Model {
                 kind,
                 handler,
             } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit(
                     "listen.addOptions",
                     vec![json!(options), json!(kind), json!(l)],
@@ -156,7 +164,7 @@ impl ListenerHost for Model {
                 with,
                 handler,
             } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit(
                     "listen.addUse",
                     vec![json!(kind), json!(used), json!(with), json!(l)],
@@ -170,7 +178,7 @@ impl ListenerHost for Model {
                 with,
                 handler,
             } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit(
                     "listen.addUses",
                     vec![json!(kind), json!(used), json!(with), json!(l)],
@@ -186,23 +194,23 @@ impl ListenerHost for Model {
                 with,
                 handler,
             } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit("listen.addUseAny", vec![json!(kind), json!(with), json!(l)])?;
                 let keys = with.iter().map(|w| format!("{w}:{kind}")).collect();
                 store_use(keys, handler);
             }
             Registration::AddEquip { id, handler } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit("listen.addEquip", vec![json!(id), json!(l)])?;
                 store_on(vec![format!("equip:{id}")], handler);
             }
             Registration::AddUnequip { id, handler } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit("listen.addUnequip", vec![json!(id), json!(l)])?;
                 store_on(vec![format!("unequip:{id}")], handler);
             }
             Registration::Dest { kind, id, handler } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit("listen.dest", vec![json!(kind), json!(id), json!(l)])?;
                 store_dest(vec![format!("{kind}:{id}")], handler);
             }
@@ -211,7 +219,7 @@ impl ListenerHost for Model {
                 options,
                 handler,
             } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit(
                     "listen.destOptions",
                     vec![json!(kind), json!(options), json!(l)],
@@ -228,7 +236,7 @@ impl ListenerHost for Model {
                 options,
                 handler,
             } => {
-                let l = label(class, handler.name);
+                let l = label(class, &handler);
                 self.emit(
                     "listen.destIds",
                     vec![json!(kind), json!(ids), json!(options), json!(l)],
@@ -304,6 +312,8 @@ fn define(model: &mut Model, a: &J) -> Result<J> {
     let class = a["class"].as_str().unwrap();
     let listener = content::interaction_listener::<Model>(class)
         .unwrap_or_else(|| panic!("no native port of {class}"));
+    // The no-argument constructor: a new instance.
+    REGISTERED.with(|r| r.borrow_mut().instances += 1);
     (listener.define_listeners)(model)?;
     (listener.define_destination_overrides)(model)?;
     Ok(J::Null)

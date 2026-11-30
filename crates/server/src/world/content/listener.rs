@@ -114,32 +114,46 @@ impl<H: ListenerHost + ?Sized> Node<H> {
     }
 }
 
-/// An `on` handler, `(player, node) -> Boolean`, with its lambda's name.
-pub struct On<H: ListenerHost + ?Sized> {
+/// An `on` handler, `(player, node) -> Boolean`: see [`Handler`].
+pub type On<H> = Handler<fn(&mut H, &NodeHandle, &Node<H>) -> d::Result<bool>>;
+/// A use-with handler, `(player, used, with) -> Boolean`: see [`Handler`].
+pub type Use<H> = Handler<fn(&mut H, &NodeHandle, &Node<H>, &Node<H>) -> d::Result<bool>>;
+/// A destination override, `(entity, node) -> Location` (`[x, y, z]`): see
+/// [`Handler`].
+pub type Dest<H> = Handler<fn(&mut H, &NodeHandle, &Node<H>) -> d::Result<[i32; 3]>>;
+
+/// A listener lambda: its body (`run`), its name (the suffix of the Kotlin
+/// lambda's class, `defineListeners$1`) and whether it captures the listener
+/// instance (`this`: a lambda that reads one of the class's properties, such
+/// as FredChestListener's `OPEN`). The name is the function object's
+/// identity: Kotlin makes a lambda that captures nothing once (every
+/// instance of the class registers the same object), and one that captures
+/// `this` again for every instance; the recording host labels them so.
+#[derive(Clone, Copy)]
+pub struct Handler<F> {
     pub name: &'static str,
-    pub run: fn(&mut H, &NodeHandle, &Node<H>) -> d::Result<bool>,
+    pub this: bool,
+    pub run: F,
 }
-/// A use-with handler, `(player, used, with) -> Boolean`.
-pub struct Use<H: ListenerHost + ?Sized> {
-    pub name: &'static str,
-    pub run: fn(&mut H, &NodeHandle, &Node<H>, &Node<H>) -> d::Result<bool>,
-}
-/// A destination override, `(entity, node) -> Location`: `[x, y, z]`.
-pub struct Dest<H: ListenerHost + ?Sized> {
-    pub name: &'static str,
-    pub run: fn(&mut H, &NodeHandle, &Node<H>) -> d::Result<[i32; 3]>,
-}
-macro_rules! copy {
-    ($($t:ident),*) => {$(
-        impl<H: ListenerHost + ?Sized> Clone for $t<H> {
-            fn clone(&self) -> Self {
-                *self
-            }
+
+impl<F> Handler<F> {
+    /// A lambda that captures nothing (or only constants).
+    pub const fn new(name: &'static str, run: F) -> Self {
+        Self {
+            name,
+            this: false,
+            run,
         }
-        impl<H: ListenerHost + ?Sized> Copy for $t<H> {}
-    )*};
+    }
+    /// A lambda that captures the listener instance.
+    pub const fn capturing(name: &'static str, run: F) -> Self {
+        Self {
+            name,
+            this: true,
+            run,
+        }
+    }
 }
-copy!(On, Use, Dest);
 
 /// One registration, as the class makes it: the member of
 /// InteractionListeners its `InteractionListener` call reaches, with the
