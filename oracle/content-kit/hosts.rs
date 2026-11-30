@@ -285,4 +285,6 @@ impl content::lumbridge::ranged_tutor_dialogue::Host for Model {}
 
 impl content::lumbridge::magic_tutor_dialogue::Host for Model {}
 
+impl content::varrock::smithing_apparentice_dialogue::Host for Model {}
+
 // content-scaffold: recording hosts

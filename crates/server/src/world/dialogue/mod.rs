@@ -11,6 +11,7 @@ mod file;
 mod interpreter;
 mod plugin;
 mod substitution;
+pub mod wrap;
 
 pub use super::plain_dialogue::{Lines, Text};
 pub use super::player_walk::NodeHandle;

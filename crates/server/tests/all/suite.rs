@@ -127,6 +127,9 @@ pub mod content_ranged_tutor_dialogue;
 #[path = "../content_registry.rs"]
 pub mod content_registry;
 
+#[path = "../content_smithing_apparentice_dialogue.rs"]
+pub mod content_smithing_apparentice_dialogue;
+
 #[path = "../content_timers.rs"]
 pub mod content_timers;
 
@@ -174,6 +177,9 @@ pub mod dialogue;
 
 #[path = "../dialogue_dsl.rs"]
 pub mod dialogue_dsl;
+
+#[path = "../dialogue_line_wrap.rs"]
+pub mod dialogue_line_wrap;
 
 #[path = "../door_claims.rs"]
 pub mod door_claims;

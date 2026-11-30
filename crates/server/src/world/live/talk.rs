@@ -114,11 +114,12 @@ impl Live {
     /// `player.getDialogueInterpreter()`.
     pub fn interpreter_of(&mut self, p: &P) -> Interpreter<Live> {
         let registry = self.round.talk.registry.clone();
+        let wrap = self.inner.line_wrap.clone();
         self.round
             .talk
             .interpreters
             .entry(p.node())
-            .or_insert_with(|| Interpreter::new(Some(p.0.clone()), registry))
+            .or_insert_with(|| Interpreter::with_line_wrap(Some(p.0.clone()), registry, wrap))
             .clone()
     }
     /// ContentAPI `sendDialogue(player, msg)`:
