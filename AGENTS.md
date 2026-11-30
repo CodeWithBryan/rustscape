@@ -1208,6 +1208,16 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   machine. Never loosen their waits. `cargo test --workspace` stays the
   gate and is checked to pass with the merged binaries; `cargo nextest run
   --workspace` (CI) runs the same tests in parallel processes and is faster.
+- Verify in tiers (docs/dev-speed.md). While developing: the touched
+  crate's relevant suites and, for live-world work, only the scenarios being
+  worked on (`RS09_LIVE_SCENARIOS=a,b`). Before handing a PR over: `cargo fmt
+  --check`, clippy (below), the suites and oracles the per-area bullets of
+  this file name for every touched area, the oracles whose inputs changed
+  (`python tools/run_oracles.py --markers <shared folder>` skips unchanged
+  ones) and the full `cargo test -p rs09-server --test live_world` once if
+  live-world code or a library it installs changed. Client-only, docs-only
+  and test-only changes skip the server oracles and the full live_world
+  unless they touch them. The per-area bullets still apply in full.
 - Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, and `cargo xtask oracle --check` before reporting a
   verified milestone. Record unavailable checks and remaining parity work.
@@ -1215,11 +1225,19 @@ Java and Kotlin, while preserving observable gameplay and improving performance.
   server Kotlin/JVM corpora select JDK11 explicitly. JDK11's generated GZIP test
   inputs differ in ten OS-header bytes. Preserve the committed fixtures; never
   regenerate them to work around choosing the wrong oracle toolchain.
-- For local Windows verification set CARGO_INCREMENTAL=0, CARGO_BUILD_JOBS=2,
-  CARGO_PROFILE_DEV_DEBUG=0 and CARGO_PROFILE_TEST_DEBUG=0. Full default debug
-  symbols previously exhausted the system volume. Explicit symbol debugging may
-  override these defaults when there is sufficient space. Preserve interrupted
-  verification logs and existing recovery artifacts; do not delete them for space.
+- For local Windows builds set CARGO_PROFILE_DEV_DEBUG=0,
+  CARGO_PROFILE_TEST_DEBUG=0 and CARGO_PROFILE_DEV_OPT_LEVEL=1 (as CI does),
+  and leave CARGO_INCREMENTAL, CARGO_BUILD_JOBS and CARGO_TARGET_DIR unset
+  (incremental on, one job per CPU, one target per worktree). Measured in
+  docs/dev-speed.md: clean server test build 336 s -> 201-222 s, one-file
+  rebuild 104 s -> 44 s, workspace tests 222 s -> 70 s, and live_world ticks
+  stay on time. Overflow checks and debug assertions stay on. The old
+  CARGO_INCREMENTAL=0/CARGO_BUILD_JOBS=2 guard dates from full debug symbols
+  exhausting the system volume; symbols stay off and an incremental target
+  takes about 8 GB on G:. sccache is optional (same doc). Explicit symbol
+  debugging may override these defaults when there is sufficient space.
+  Preserve interrupted verification logs and existing recovery artifacts; do
+  not delete them for space.
 - For cache changes, also run cargo xtask cache-oracle --check; when assets are
   available, run cargo run --release -p xtask -- cache-audit --jvm. Client fallback
   behavior and strict server errors are distinct contracts. Expose fallback
