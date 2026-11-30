@@ -547,7 +547,12 @@ persists, and `::shutdown`/`::update` were refused.
   instead of counting as an invalid packet.
 - `GameWorld.Pulser` is two runners: the driver's (login and tab pulses) and
   the canonical actor state's (movement pulses), run one after the other in
-  the pulse phase position.
+  the pulse phase position. The movement runner's count is taken when the
+  driver's runner starts (`Host::pulses_starting`), as the one queue's
+  `pulses.size` is: a movement pulse a world pulse submits that tick first
+  runs on the next one (AgilityHandler.walk's MovementPulse from the
+  monkey bars' pulse, docs/agility.md). Within one tick the movement pulses
+  still run after every world pulse, not interleaved in submission order.
 - `RegionManager.move` from the walking queue runs right after the walking
   call that asked for it returns (it needs the whole world: zones, the
   repository), still inside the same entity's tick; at login it runs in

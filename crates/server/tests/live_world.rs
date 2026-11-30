@@ -8612,25 +8612,23 @@ async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path
     // MonkeyBarShortcut: Edgeville dungeon's bars 29375 from the north end
     // (3120, 9969). The ForceMovement swings to (3120, 9968); the pulse's
     // second tick reads the location before that teleport is applied
-    // (9969), so the walk's MovementPulse is to (3120, 9968), between the
-    // bars, which it cannot reach. The pulse's last step still forceWalks
-    // a tile south and pays the 14 experience.
+    // (9969), so the walk's MovementPulse goes to (3120, 9968). That pulse
+    // first runs a tick later, after the teleport, as in the original's one
+    // pulse queue: the walk crosses to (3120, 9965) and the last step
+    // forceWalks to (3120, 9964) with the 14 experience. The booted
+    // original ends on the same tile (docs/agility.md).
     let mut bars = login("barsrun", [3120, 9970, 0], "99").await;
     let from = bars.messages.len();
     bars.send(scenery_option1(29375, 3120, 9969)).await;
-    bars.until_pinging(
-        Duration::from_secs(40),
-        "the monkey bars' experience",
-        |c| {
-            at(c, [3120, 9967, 0])
-                && c.skills.get(&16).is_some_and(|s| s.1 == 14)
-                && c.messages[from..]
-                    .iter()
-                    .any(|(_, m)| m == "I can't reach that.")
-        },
-    )
+    bars.until_pinging(Duration::from_secs(40), "across the monkey bars", |c| {
+        at(c, [3120, 9964, 0])
+            && c.skills.get(&16).is_some_and(|s| s.1 == 14)
+            && !c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "I can't reach that.")
+    })
     .await;
-    eprintln!("barsrun swung onto the Edgeville monkey bars and stopped at (3120, 9967)");
+    eprintln!("barsrun swung across the Edgeville monkey bars to (3120, 9964)");
     bars.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

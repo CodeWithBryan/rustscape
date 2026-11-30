@@ -178,11 +178,15 @@ option handler of its ids.
   the strange floor are not run live. It also squeezes through Edgeville
   dungeon's pipe 29370 at (3150, 9906) from (3149, 9906) to (3155, 9906),
   and swings south onto Edgeville dungeon's monkey bars 29375 from
-  (3120, 9970): the ForceMovement ends at (3120, 9968), but the pulse's
-  second tick runs before that teleport is applied and reads (3120, 9969),
-  so the walk's MovementPulse is to (3120, 9968), between the bars, which
-  it cannot reach ("I can't reach that."); the last step still forceWalks
-  to (3120, 9967) and pays 14. That is the order this world runs the
-  pulses in; it has not been compared with the original server's. The other pipes and the Yanille bars
+  (3120, 9970) to (3120, 9964) with 14 experience. The pulse's second
+  tick reads (3120, 9969), before the ForceMovement's teleport to
+  (3120, 9968) is applied, so the walk's MovementPulse is to (3120, 9968);
+  that movement pulse first runs a tick later, after the teleport, so the
+  walk goes on to (3120, 9965) and the forceWalk to (3120, 9964). The
+  original server booted in the cloud (the world-trace harness, a saved
+  player at (3120, 9970) with Agility 99) ends on the same tile, one tile
+  a tick from (3120, 9969) to (3120, 9965), a tick there, then
+  (3120, 9964). Only that end tile and the per-tick tiles were compared;
+  the update masks were not. The other pipes and the Yanille bars
   (and their fall) are not run live. `Entity.animate(animation, delay)`
   is a pulse of its own on the world pulser.
