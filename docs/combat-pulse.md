@@ -1,5 +1,46 @@
 # Combat pulse, impact and the handler members around a swing
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For CombatPulse, ImpactHandler or the handler members around a swing
+  (world/combat_pulse: canSwing/isAttackable/canStepTowards/canMelee,
+  adjustBattleState, getFormattedHit, addExperience, useAmmo, visuals, impact,
+  onImpact, ArmourSet effects, special registration), reproduce
+  `cargo xtask combat-pulse-oracle --check` with Python/JDK 11 and run
+  `cargo test -p rs09-server --test all -- suite::combat_pulse::
+  suite::combat_swing:: suite::projectile::`; reproduce combat-swing-oracle and projectile-oracle too.
+  Preserve the 7,377 cases and 24,619 operations. Keep pulse()'s return order
+  (victim, both deaths, both regions, interactable, then nextAttack), the
+  time-out counter compared before it is incremented and before combatTimeOut
+  is read, the path request for any result but STILL_INTERACT, the re-npc
+  exception, and updateStyle after a refused swing. Speed: 5 for a casting
+  player, minus one for rapid or salamander-accurate, times 1.5 truncated for
+  miasmic and never for magic. The impact pulse is submitted with delay - 1:
+  zero delivers on its first update, anything else shows the impact visuals,
+  sets delay 1 and delivers a tick later; a second arrow lands one tick after
+  the first. Pulse.update catches a failing body, prints it and stops, and the
+  stop after a finished body is inside that try. EXPERIENCE_MOD is one world
+  value: adjustBattleState resets it and addExperience multiplies it in place.
+  handleImpact reads neither state nor secondary; the range class delivers a
+  hit of -1. Kill credit follows HashMap iteration: uid keys, entity identity
+  hashes (a host input), ties to the first key, a null source key, table size
+  kept across clear. State is reached through host accessors and no borrow
+  spans a service call; every service is required and has no default. The
+  stand-ins' world model, tick runner and retaliating onImpact are oracle
+  inputs, not ports. Not ported: removeFor, bolt-effect overrides (their two
+  services are never driven by the corpus), handler subclasses other than
+  the special attacks and world/dragonfire (docs/special-attacks.md and docs/dragonfire.md, joined through
+  Host::overrides), spell effects, DeathTask, graves, prayer
+  drain, poison, degradation, Entity.onImpact/isAttackable and
+  auto-retaliation. `rs09-server --world` installs it over the canonical
+  actors, their pulse managers, the world runner, skills and equipment
+  (world/live/combat, docs/live-world.md).
+
+## Overview
+
 `world::combat_pulse` ports what the pinned server does around and after a
 combat swing: whether a swing may happen, the per-tick `CombatPulse`, what a
 swing does to the battle state, experience, ammunition and visuals, the impact

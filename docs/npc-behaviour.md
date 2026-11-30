@@ -1,5 +1,36 @@
 # NPC behaviour: aggression, behaviour hooks and the combat members
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For aggression, NPCBehavior hooks or the NPC/Entity/Player combat members
+  (world/npc_behaviour: AggressiveHandler/AggressiveBehavior, setDefaultBehavior,
+  configureBossData, isInvisible/isHidden, isAttackable, continueAttack,
+  checkImpact, onImpact retaliation, sendImpact, inCombat, getSwingHandler,
+  onRegionInactivity, fullRestore, the tick join), run `cargo test -p
+  rs09-server --test all suite::npc_behaviour::` and `cargo xtask npc-behaviour-oracle
+  --check` with Python/JDK 11, plus the npc_tick, npc_init, npc_walk,
+  combat_pulse, combat_swing, npc_death, zones, pulses and entity_regions
+  suites. Preserve all 1,243 cases. Keep selectTarget's order (pause, lock,
+  switching/attacking, death, one RANDOM nextInt(10) against the ratio, local
+  players, canSelectTarget, priority flag plus one Math.random each with
+  `<=`), the can_tolerate read before the allowTolerance field, tolerance
+  strictly after ten minutes through the native entity_regions::is_tolerated,
+  the wrapping level shift, the safespot 10/40 tick rule, the player-only
+  path/moving-pulse retaliation condition, Kotlin's null refusal before a
+  hook body, and attribute writes before their record. The tick kernel's
+  four return/talk attributes stay world::npc fields. Every outside call
+  (the combat pulse included) is a required service with no default. No
+  corpus runs a whole fight through the real CombatPulse/ImpactHandler/
+  DeathTask with these members; AbstractNPC and IdleAbstractNPC are not
+  ported here (they are world/npc_classes); `rs09-server --world` installs
+  the library with the live world as its host (aggression, the combat members;
+  world/live/combat/behaviour.rs).
+
+## Overview
+
 `world::npc_behaviour` ports what makes an NPC act on its own once the
 `world::npc` tick kernel reaches it: aggression (`AggressiveHandler`,
 `AggressiveBehavior`), the `NPCBehavior` hooks content overrides, the

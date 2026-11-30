@@ -1,5 +1,49 @@
 # Scenery click dispatch and door options
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For scenery click dispatch, run scenery_action and xtask game_packets tests and
+  also scenery_options and both live examples when editing the new owning-world
+  bindings. Reproduce scenery-options-oracle, ground-options-oracle and affected
+  interaction/door/scene/ground/ownership corpora. Keep cached definition actions
+  separate from current-ID handler lookup, actual typed programs, foreign world
+  rejection, old array identity and failed initialization prefixes. Stored table
+  targets are internal edges; exposed node/scenery/table views retain the exact
+  morph family. Raw arrays retain handlers without rooting dead families. Never
+  hold guards across callbacks. See docs/live-doors.md for the live probe scope.
+  An accepted ordinary door does not complete action locks, morph player values,
+  autowalk/diaries/trapdoor Properties or full content/world startup. Continue to
+  reproduce scenery-action-oracle/game-packets-oracle with Python/JDK11. Preserve
+  lookup before lever construction, the second player-plane read, morph versus
+  original object identity, captured wrapper status/options/interaction receivers,
+  debug and varbit fallback reads, scripts/listener/plugin order and failure
+  prefixes. The selected Kotlin method is unchanged in the oracle; option
+  initialization, invalid/legacy approach, content registries, door rules and
+  live scene delivery remain explicit services until independently bound.
+  The same corpus compiles the unchanged DoorManagingPlugin. Changes to its
+  native door_option port also require doors/scenery/scenery_node tests and fresh
+  doors-oracle reproduction. Preserve case-sensitive cupboard distance guards,
+  default-locale lowering (an explicit world service), switch fall-through,
+  wrapping transform IDs, animation/audio order, captured teleport properties
+  and registration order. Its transform/replace/player/door dependencies remain
+  recording oracle adapters; neither these nor a decoded Open prove live doors.
+
+- Scenery approach ownership also requires player_walk's retained-capture,
+  duplicate-coordinate, repeated-replacement and foreign-world regressions.
+  Native targets retain exact Scenery references; immutable arrival captures
+  survive mutation of MovementPulse's live mover/destination/checks. Option
+  handlers used for routing are captured at construction, while arrival reads
+  the shared selected option. Handler registry IDs must remain bound for every
+  movement/task that references them. Do not substitute a current option or tile
+  lookup for a captured reference. The joined player-walk corpus records approach
+  arrivals and normalizes the harness's class identity for telemetry; the full
+  original InteractPlugin body and live scene delivery remain separate work.
+
+## Overview
+
 `world/scenery_action.rs` ports the complete selected
 `PacketProcessor.processSceneryAction` method. It accepts shared protocol
 `ClientAction::SceneryAction` values and retains native scenery handles across

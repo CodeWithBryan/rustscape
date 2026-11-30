@@ -1,5 +1,28 @@
 # Server animation behavior and prepared actors
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For server Animation/Graphics/Animator or animation-definition changes, run
+  animator/prepared_masks/update_masks/player_render/appearance and all three
+  live-example targets; reproduce animator/prepared-masks/update-masks/appearance/
+  player-render oracles. With pinned assets run release animator-audit with an
+  isolated --output directory. Preserve the server Java high-word precedence
+  expressions; these differ from the RT4/client sequence decoder. Duration ticks
+  truncate milliseconds/600, skip only durations above100 and ignore delay.
+  Preserve mutable reset/context identity, stale cached definitions after ID
+  changes, captured deadlines/ticks before callbacks, ignored mask return values,
+  reset's clock clear after rejection, signed overflow and failed prefixes.
+  Actual prepared owners retain their exact clocks/masks and one reset factory
+  per world, never rebind by wire index. No locks span world/cache/mask callbacks.
+  This does not complete full Entity/profile/combat/content integration, chunk
+  Graphics.send delivery or authoritative Take. Do not use raw mask registration
+  as a replacement for original Animator priority/timing in gameplay handlers.
+
+## Overview
+
 `crates/server/src/definitions/animation.rs` ports the complete pinned server
 `AnimationDefinition`. `world/animation.rs` ports `Animation`, `Graphics` and
 `Animator`; `world/prepared_animation.rs` supplies the actual prepared player's

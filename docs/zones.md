@@ -1,5 +1,32 @@
 # Zones and region activity
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For zones (world/zones.rs, zone_impls.rs) or region activity
+  (world/region_activity.rs), run `cargo test -p rs09-server --test all suite::zones::` and
+  `cargo xtask zones-oracle --check` with Python/JDK 11, plus the
+  entity_regions, region_load, region_queries, chunk, chunk_sync, scene,
+  map_chunk_render, player_walk, walking and pulses suites and both live
+  example targets. Preserve all 1,019 cases. Keep ZoneMonitor's live
+  ArrayList walks (leave in list order, enter in registration order,
+  locationUpdate after each, completed prefixes on refusal or failure),
+  getUid from the name hash versus hashCode from the stored uid, the
+  exception snapshot, the tele-block before zones, the duplicate pulse
+  submission while still queued, unload's refusals that flag the region
+  active again, and Region.add skipping only null players. Music, messages,
+  combat state, NPCs, repository and every other outside system are required
+  services with no defaults; a DynamicRegion fails explicitly. getRandomLoc's
+  unseeded draws are compared only by draw-independent facts. cleanItems is
+  not ported (WildernessZone, DarkZone and ZoneBuilder.startup: see
+  docs/wilderness.md), and nothing
+  binds these libraries to a session: the examples' check_inactive,
+  zone_update and ZoneMove answers are still fabricated.
+
+## Overview
+
 `world/zones.rs` ports `core.game.world.map.zone`: ZoneBorders, ZoneType,
 ZoneRestriction, RegionZone, MapZone's base behaviour and every overridable
 member with its default, ZoneBuilder.configure, MusicZone and ZoneMonitor.

@@ -67,6 +67,9 @@ pub(super) struct Game {
     pub(super) replay: VecDeque<rs09_protocol::game::Frame>,
     pub(super) ui: Option<State>,
     pub(super) ui_renderer: ui_render::Renderer,
+    /// `--no-compass-north` clears it: rs09_client::ui::compass_north, an
+    /// intentional difference from RT4, on by default.
+    pub(super) compass_north: bool,
     pub(super) ui_models: ui_model_render::Renderer,
     pub(super) ground_renderer: ground_render::Renderer,
     pub(super) world_picker: world_pick::Picker,

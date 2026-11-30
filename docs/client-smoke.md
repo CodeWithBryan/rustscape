@@ -1,5 +1,22 @@
 # Client smoke test
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- `cargo xtask client-smoke` (docs/client-smoke.md) drives the real visual
+  client against a test world with the capture-only scripted pointer
+  `--capture-npc-menu` (game/npc_menu_capture.rs): it feeds synthetic events
+  to the input translator and reads the frame's own pick and menus. It opens
+  a window (minimized, not activated, on Windows), so it refuses without
+  `RS09_ALLOW_VISUAL=1`: run it only when asked or when checking a
+  client-facing change, always muted, never on 43594. Its
+  checks rest on JSON capture files, not pixels; it establishes one path
+  (login, Lumbridge scene, NPC pick, menus, attack), not the client.
+
+## Overview
+
 `cargo xtask client-smoke` drives the real visual client (`rs09-client`)
 against a real `rs09-server --world`, with no person at the controls, and
 checks a few key screens and interactions from the client's structured

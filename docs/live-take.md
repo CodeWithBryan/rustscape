@@ -1,5 +1,25 @@
 # Native Take through the actual game stream
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- pickup_runtime joins the real ground-world context to captured canonical
+  inventory receivers/listeners, attributes, Ironman, shared cape/pouch objects
+  and actual Scene permission. Use the original virtual two-argument add path,
+  never a replacement vector mutation or success stub. Required content/bank/
+  dialogue/plugin/audit/animation/audio/event services stay explicit. Controlled
+  endpoint Take composes actual66 packet/option/movement/arrival and two-viewer
+  ground removal; test it with both example targets and finite real TCP/WS
+  actor/spectator runs. Respect private inventory/audio delivery and original
+  failure prefixes. Settings.updateWeight sends171 text at667:32, not a new159
+  packet there; preserve the double separately from its integer label. See
+  docs/live-take.md. Full content/startup/profile/Drop and missing original sound
+  constant provenance remain open even after an accepted ordinary Take.
+
+## Overview
+
 The controlled movement/NPC endpoint now joins the original ground packet body,
 real native manager lookup and option table, retained movement/arrival, typed
 Pickup Program, canonical player inventory/listeners/attributes/Ironman and Scene.

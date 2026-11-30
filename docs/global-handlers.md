@@ -1,5 +1,53 @@
 # Global handlers (`world/global_handlers`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the global handlers (world/global_handlers: AttackOptionPlugin,
+  FollowOptionPlugin and its pulse, RequestOption, LoginValidationPlugin, the
+  tab interfaces, MainGame/Login/Death/CharacterDesign/WorldMap/Experience/
+  FriendsList/Rules/Scroll/GenericItemSelect/AutocastSelect/Teleother/
+  RequestAssist/BankDepositBox/BankCharge interfaces, the bank booth, chest
+  and deposit-box listeners, LookAt/Search/Ladder option handlers,
+  ClimbActionHandler with ClimbDialogue and SpecialLadders, NPCDeposit and
+  DummyAttack, and their registrations), run `cargo test -p rs09-server --test
+  all suite::global_handlers::` and `cargo xtask global-handlers-oracle --check`
+  with Python/JDK 11, plus `oracle/global-handlers/port_special_ladders.py
+  --check` and the interaction_listeners, legacy_interaction,
+  interaction_options, interaction_runtime, bank_interface, trade, shops,
+  prayer, player_tabs, player_managers, packet_handlers, doors,
+  scenery_options and scenery_action suites. Preserve the 1,766 cases. Keep
+  each class's registration order and objects (one ComponentPlugin per
+  newInstance for all its ids, CombatTab's final 92, one MagicTab callback
+  per book, the booth's use-with only with BANK_BOOTH_NOTE_ENABLED) and the
+  start-up manifest order of register_scanned; Java/Kotlin casts where the
+  original assigns (getExtension, the item-select callback, skillMenu,
+  rules:pin, the bank action); the eager random before rules:pin; the double
+  unlocked read; the clan requirement read twice and the MS rename before the
+  null clan; Teleother answering close(); the first NPC ending the banker
+  search and the square on plane 0; the note free-slot rule; the climbing
+  plane `(z + dz) % 4`, findLadder x outer, the negative-rotation swap, Java
+  walk-flag shifts and at most three turns. Every outside call is a required
+  Host service with no default; the classes' names are metadata only.
+  QuestTabUtils.showRequirementsInterface is not ported (NPCTalkListener,
+  BankerNPC and ShopNPC are world/npc_classes, docs/npc-classes.md); `rs09-server
+  --world` installs the handlers (world/live/global.rs; since the eighth
+  round also the Attack and Follow player options, the RequestOption
+  listeners, face, the lock queries and openBankAccount; since the
+  banks round the booth, chest and deposit box bodies and the deposit box
+  interface (world/live/banks.rs); since PR #20 the interface services
+  (openInterface/openSingleTab/close and the open and close listeners, run
+  through world/live/global_ui.rs's world interface context; a registered
+  listener reached through the plain `Inner` context is refused unless
+  Inner binds it, never skipped), the dialogue senders and ClimbDialogue;
+  openDialogue and the other services listed in docs/live-world.md stay
+  refused) (the binding is described in
+  docs/global-handlers.md).
+
+## Overview
+
 `crates/server/src/world/global_handlers/` ports the global handlers a plain
 playable world needs from `content/global/handlers/{player,iface,scenery,npc}`.
 Each Kotlin lambda, function reference, ComponentPlugin and OptionHandler the

@@ -1,5 +1,23 @@
 # Ground spawn lifecycle
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For GroundSpawn subtype/rates/respawn changes, run ground_spawn, ground_manager,
+  chunk_sync and pulses tests; reproduce ground-spawn/ground-manager/chunk-sync/
+  pulses oracles with Python/JDK11. Preserve Kotlin's left-associative infix
+  `(min | max) << 16`, double population divisions and casts, runner receiver
+  capture before duration reads, and one canonical fixed-prefix queue. Register
+  the subtype before the base constructor exposes it: failed constructors retain
+  virtual dispatch with default fields. Exposed ground/Item/task handles retain
+  owners without cycles; weak metadata must release them. Keep all previous405
+  manager and259 chunk-sync observations byte-identical. Full owning-world
+  bindings and authoritative Take remain separate.
+
+## Overview
+
 `world/ground_spawn.rs` implements the original GroundSpawn rate initialization,
 population-dependent respawn delay and captured pulse body. Its registry lets
 the owning world's GroundItem callbacks identify this subtype: private is false,

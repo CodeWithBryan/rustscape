@@ -1,4 +1,4 @@
-"""Designed corpus for AgilityHandler, AgilityCourse and the Gnome Stronghold and Barbarian Outpost courses."""
+"""Designed corpus for AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses and the first shortcuts."""
 
 GNOME = [(2295, "walk-across"), (2285, "climb-over"), (35970, "climb"), (2312, "walk-on"), (4059, "walk-on"),
          (2314, "climb-down"), (2315, "climb-down"), (2286, "climb-over"), (4058, "squeeze-through"),
@@ -22,6 +22,24 @@ BARB = [(2115, "open", [2545, 3569, 0], [2545, 3570, 0]), (2116, "open", [2546, 
         (20211, "climb-over", [2538, 3546, 0], [2539, 3546, 0]), (2302, "walk-across", [2535, 3547, 1], [2536, 3547, 1]),
         (1948, "climb-over", [2536, 3553, 0], [2535, 3553, 0]), (1948, "climb-over", [2539, 3553, 0], [2538, 3553, 0]),
         (1948, "climb-over", [2542, 3553, 0], [2541, 3553, 0]), (999, "x", [0, 0, 0], [0, 0, 0])]
+
+
+SC = "content.global.skill.agility.shortcuts."
+# Each shortcut class, the objects its handlers sit on (id, option, where it is) and places a player stands.
+SHORTCUTS = [
+    (SC + "CrumblingWallShortcut", [(11844, "climb-over", [2935, 3355, 0])], [[2936, 3355, 0], [2934, 3355, 0], [2937, 3355, 0]]),
+    (SC + "LogBalanceShortcut", [(2296, "walk-across", [2601, 3477, 0]), (9322, "walk-across", [2722, 3593, 0]),
+                                 (9324, "walk-across", [2722, 3595, 0]), (35997, "walk-across", [2601, 3336, 0]),
+                                 (35999, "walk-across", [2599, 3336, 0]), (2332, "cross", [2908, 3049, 0]),
+                                 (3933, "cross", [2290, 3235, 0]), (3932, "cross", [2261, 3250, 0]), (3931, "cross", [2199, 3237, 0])],
+     [[2598, 3477, 0], [2603, 3477, 0], [2722, 3592, 0], [2722, 3596, 0], [2602, 3336, 0], [2598, 3336, 0], [2910, 3049, 0],
+      [2906, 3049, 0], [2290, 3232, 0], [2290, 3239, 0], [2258, 3250, 0], [2264, 3250, 0], [2202, 3237, 0], [2196, 3237, 0]]),
+    (SC + "FenceJumpShortcut", [(9300, "jump-over", [3240, 3335, 0])], [[3240, 3334, 0], [3240, 3335, 0], [3240, 3338, 0]]),
+    (SC + "AlKharidPitShortcut", [(9331, "climb", [3303, 3315, 0]), (9332, "climb", [3307, 3315, 0])], [[3302, 3315, 0], [3308, 3315, 0]]),
+    (SC + "ZanarisSqueezeShortcut", [(12127, "squeeze-past", [2408, 4395, 0]), (12127, "squeeze-past", [2415, 4402, 0]),
+                                     (12127, "squeeze-past", [2400, 4400, 0])], [[2408, 4394, 0], [2408, 4396, 0], [2415, 4403, 0]]),
+    (SC + "StrangeFloorShortcut", [(9294, "jump-over", [2879, 9813, 0]), (9294, "x", [2879, 9813, 0])], [[2880, 9813, 0], [2878, 9813, 0]]),
+]
 
 
 def op(name, **fields):
@@ -173,6 +191,20 @@ def requests():
     for id, option, loc, stand in BARB:
         add(state(at=stand), [op("destination", barb=True, id=id, loc=loc)])
     add(state(), [op("destination", barb=True, node="npc", id=2282)])
+    # The shortcuts: each class's handlers, then every object at each place and level, with its pulses run out.
+    for cls, objects, stands in SHORTCUTS:
+        add(state(), [op("shortcut_configure", **{"class": cls})])
+        for id, option, loc in objects:
+            for at in stands:
+                for level in [1, 5, 13, 38, 46, 48, 66, 80, 99]:
+                    for diary in [False, True] if id in (9322, 9324) else [False]:
+                        st = state(at=at, level=level)
+                        st["diary"] = diary
+                        ops = [op("shortcut_configure", **{"class": cls}), op("shortcut_handle", id=id, loc=loc, option=option)]
+                        ops += pulses(0, 1, 0, 1, 2, 0, 1, 2, 3) + [op("stop", k=k) for k in range(4)]
+                        add(st, ops)
+                add(state(at=at), [op("shortcut_configure", **{"class": cls}), op("shortcut_destination", id=id, loc=loc, option=option)])
+        add(state(), [op("shortcut_handle", id=objects[0][0], loc=objects[0][2], option=objects[0][1])])
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

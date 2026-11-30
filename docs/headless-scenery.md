@@ -1,5 +1,36 @@
 # Shared headless sessions and scenery observations
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- The shared GPU-independent pack/item decoder is in crates/client-data; visual
+  client world rebuild/ChangeLocRequest types and queue now also re-export its
+  scenery module. Keep the actual shared implementation and public aliases;
+  camera picking remains visual. The original location writer is shared from
+  protocol/game/actions.rs and client interaction re-exports it. Changes require
+  the48 original locaction vectors, original Scene/rebuild/interaction cases,
+  client/headless/protocol tests, fresh full UI oracle and native/WASM checks.
+  Headless Session is a reusable data-only transport; preserve pending login
+  bytes, fragment handling, frame validation before writes and caller deadlines.
+  Scenery observations are ordered wire deltas/private sound fields, not complete
+  static maps, collision, asset readiness or local success acknowledgements.
+  Run the headless Session/scenery tests, game-packets and affected login/network/
+  world-session checks; with the owned probe exercise adaptive and CLI real TCP/
+  WS actions, restoring the door before other visual probes. See
+  docs/headless-scenery.md. The previous item-sharing rules still apply:
+  client public paths re-export the same types. Changes require client/headless
+  tests, fresh full UI oracle (JDK25), port_client_items.py --check and native/WASM
+  checks. Headless --ground-pack preloads immutable metadata once per process.
+  Preserve RT4 missing-definition defaults with explicit fallback diagnostics;
+  this is distinct from strict server cache errors. Never report the headless
+  rendering-height placeholder as measured terrain or infer live drops/Take
+  behavior from an empty old-server smoke. Keep original self teleport queue
+  behavior during rebuilds, including the non-discard near-distance branch.
+
+## Overview
+
 `rs09-headless` is now a library as well as a finite observer CLI. `Session`
 connects through the existing native login transport, preserves coalesced world
 bytes, frames the TCP/WebSocket stream, validates outbound frames and exposes

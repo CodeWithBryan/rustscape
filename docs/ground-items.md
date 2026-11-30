@@ -1,5 +1,22 @@
 # Shared client ground items
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For shared client ground item packets/lists/selection, run protocol ground_items
+  and ground unit tests, xtask game_packets, fresh ground-items-oracle and
+  game-packets-oracle, plus native/WASM client checks. Preserve duplicate IDs,
+  first-match masked count/remove, actual network owner slot, signed value
+  wrapping and strict ties, head promotion, shared iterator cursor, retained
+  selected values/list/node ownership, callback order and failed prefixes.
+  Apply top-level envelopes once. Rebase logical lists separately from scene
+  teardown/rebuild. Never guess missing item metadata or terrain. A recording
+  reducer oracle does not establish live Take, model placement or server drops.
+
+## Overview
+
 `rs09_protocol::game::ground` is the shared RT4 packet reducer and pile selector
 for the visual and headless clients. It does not simulate ground-item ownership,
 decay, drops or taking items; the authoritative server owns those rules.

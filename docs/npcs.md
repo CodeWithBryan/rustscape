@@ -1,5 +1,37 @@
 # Native NPC migration
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For NPC tick/spawn/render/queue changes, run npc_tick, npc_spawns, npc_render,
+  npc_walk, dumb_path, navigation and player_walk tests, the movement_session
+  example tests, and fresh npc-tick-oracle, npc-spawns-oracle, npc-render-oracle,
+  dumb-path-oracle and navigation-oracle checks with Python/JDK11. Also check
+  tools/port_dumb.py --check. Preserve original RNG draws, strict tick boundaries,
+  initialization/failure order, DUMB singleton fields, sized traversal and
+  clipping order, LinkedList membership and callback identity. Return attributes
+  are internal owner-to-motion graph edges, not roots retaining detached cycles.
+  Numeric NPC reader changes also require protocol npcs and client npc_updates
+  tests plus python oracle/players/generate.py --check. The pinned server omits
+  the NPC running selector expected by RT4; keep that discrepancy explicit.
+  Joined native movement tests do not establish complete NPC definitions/config,
+  subclasses, combat/content, repository/region startup or live NPC sessions.
+
+- For NPC factory/init/configuration application, run npc_init and player_walk
+  tests, both movement_session/npc_session example tests, and fresh
+  npc-init-oracle --check with Python/JDK11. Preserve prototype/null fallback,
+  captured property/skill handles, configuration and partial mutation order,
+  virtual callback reentrancy, child-array aliases and late parent index/size.
+  Child arrays are traced internal graph edges; exposed arrays retain their
+  elements without making detached parent/child cycles permanent roots.
+  The npc_session endpoint is geographically bounded and uses empty subclass,
+  combat, content, timer and partial skill services plus preactivated regions.
+  Live packet/visual evidence does not complete NPC/Entity or world startup.
+
+## Overview
+
 The Rust NPC work covers the original tick/wandering orchestration, DUMB
 pathfinding, spawn-loader publication and NPC update encoding. It connects
 those kernels to the existing native entity queues and pulse runner. Complete

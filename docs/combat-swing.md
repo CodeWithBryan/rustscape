@@ -1,5 +1,29 @@
 # Combat swing calculation
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For combat swing calculation or BattleState changes, reproduce
+  `cargo xtask combat-swing-oracle --check` with Python/JDK 11 and run
+  `cargo test -p rs09-server --test all suite::combat_swing::`. Preserve the 4,461 cases and
+  20,762 operations. The hit decision draws Math.random; damage, Verac and
+  bolt rolls draw RandomFunction.RANDOM: keep them separate host services and
+  keep the draw count (none for a nonpositive bound, magic rolls `max` not
+  `max + 1`). Keep every repeated attackStyle/lifepoints/equipment read, the
+  float step order and int wrapping, the swallowed familiar failure, Weapon's
+  ignored type, the dark-bow fallback and copied second hit, and the
+  IGNORE_STAT_REDUCTION flag left behind by a failed diamond calculation.
+  Prayer, perk, slayer, familiar, equipment, spell, audio/graphics/message and
+  pulse members are required services with no defaults. What runs around and
+  after a swing is world/combat_pulse (next entry). Other bolt effects and
+  RangedConfigLoader are not ported here; `rs09-server --world` installs the
+  library (world/live/combat, docs/live-world.md); the alpha stand-in in
+  examples/common/combat.rs is not this port.
+
+## Overview
+
 `world::combat_swing` ports the calculations a combat swing makes before
 anything is sent or applied: accuracy, defence and maximum hit for the melee,
 range and magic handlers, the hit decision, and the `swing` bodies that fill a

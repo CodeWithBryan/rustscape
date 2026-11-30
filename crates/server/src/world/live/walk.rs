@@ -821,6 +821,35 @@ impl player_walk::Services for WalkHost<'_> {
                         .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
                         .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
+                // The shortcut's getDestination(node, n).
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Shortcut(shortcut),
+                ) => {
+                    let scenery = {
+                        let o = object.read();
+                        crate::world::agility::Scenery {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                        }
+                    };
+                    let player = || {
+                        let Some(mover) = mover else {
+                            return Err(crate::world::agility::Error::Binding(
+                                "a shortcut's getDestination without a player".into(),
+                            ));
+                        };
+                        state
+                            .node_location(mover)
+                            .map_err(|e| crate::world::agility::Error::Binding(format!("{e:?}")))?
+                            .map(|l| l.coordinates())
+                            .ok_or(crate::world::agility::Error::Null)
+                    };
+                    return crate::world::agility_shortcuts::destination_with(
+                        player, shortcut, scenery,
+                    )
+                    .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
+                    .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
+                }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's

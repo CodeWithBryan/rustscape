@@ -1,5 +1,44 @@
 # Command sets, the system manager and their packets
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the Misc, Spawn and Stats command sets, the system manager or their
+  packet writers (world/commands/sets: MiscCommandSet, SpawnCommandSet,
+  StatsCommandSet with its book display; world/system_manager:
+  SystemManager, SystemUpdate, SystemTermination, SystemShutdownHook,
+  SystemConfig; world/command_packets: SystemUpdatePacket, CameraViewPacket,
+  CSConfigPacket, UpdateAreaPosition, AnimateObjectPacket), run `cargo test -p
+  rs09-server --test all -- suite::command_sets:: suite::commands::` and `cargo xtask
+  command-sets-oracle --check` with Python/JDK 11, plus commands-oracle and
+  the tick_driver, teleport, skills, inventory, social and world_login
+  suites. Preserve the 691 cases (156 designed, 535 injected failures) and
+  the five writers' bytes. Keep: GameAttributes' key rules in the host
+  ("/save:" stripped on set and get, removal raw, a stored null answering
+  the default), ContentAPI's removeAttribute strip but not Entity's; every
+  repeated read (::loc's object lookups and varbit chain, the clue array per
+  line, the item-definition size per id); calcdefence's lower-cased check
+  against the raw key; BigDecimal UP rounding of Double.toString and its
+  NumberFormatException for an infinite chance; the page index read before
+  the reject checks; the scroll's 311 strings; the stable name sort over
+  Java HashMap order; the renumbered static objects; the shared loc-log
+  list; the clipboard's HeadlessException; flag setting the state before
+  handling it; ServerStore saving last; notifyPlayers' single catch; the
+  updater's own Pulse.update catch; the clock-bounded save loop. Every
+  outside call is a required Host service with no default; ::update and
+  ::cancelupdate join the native manager through commands::Host, and a
+  world answers ::shutdown's exit_process by running the shutdown hook.
+  getItemName is an unrecorded definition read. Quest, Slayer and the
+  development sets, MapDumpCommand, oldsys, rottenpotato and DisplayModel
+  are not ported; `rs09-server --world` answers sets::Host
+  (world/live/commands.rs) and installs the system manager
+  (world/live/system.rs: the boot flag, ::update, ::cancelupdate and
+  ::shutdown; see docs/live-world.md).
+
+## Overview
+
 Native bodies for three of the `core.game.system.command.sets` classes, the
 system manager the `::update`, `::cancelupdate` and `::shutdown` commands
 reach, and five outgoing packet writers. The libraries are

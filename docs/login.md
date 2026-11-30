@@ -1,5 +1,18 @@
 # Native revision-530 login codecs
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For login changes, run the login differential/transport tests and
+  `cargo xtask login-oracle --check` with Python 3.10+ and JDK 11. Also run
+  `cargo xtask login-interop`; it uses portable committed cache fixtures and
+  verifies original/native codec sessions in both directions. Compiler artifacts
+  are pinned under oracle/login/kotlin.lock.json and never enter runtime packaging.
+
+## Overview
+
 The shared Rust protocol now writes the pinned RT4 login request and parses it
 with the executed Kotlin server rules. The server endpoint performs that parsing
 in its bounded compute pool. Configured endpoints then run native account checks

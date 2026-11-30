@@ -1,5 +1,24 @@
 # Native landscape and clipping queries
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For RegionManager query or Scene predicate changes, run region_queries, clipping,
+  mapscape, region_load, scene, navigation/path_dispatch, movement/player_walk,
+  ground_target and both live examples, plus fresh region-queries/clipping/mapscape/
+  region-load/scene/navigation/path-dispatch/movement/player-walk oracles and
+  isolated release scene-audit. Preserve load-before-hasFlags, repeated chunk and
+  landscape reads, retained arrays across callbacks, absolute flag keys independent
+  of mutable ChunkFlags bases and differing walking/projectile defaults. Teleport
+  permitted and clipped are not complements. Water captures its first flag before
+  its independent landscape/clipping query. No guards span host callbacks. The
+  Host now uses actual Scene permission for ground reach; this is not live Take,
+  full RegionManager startup, water-NPC supplier or parallel simulation proof.
+
+## Overview
+
 `world::region_queries` ports the original RegionManager getClippingFlag,
 isLandscape, isTeleportPermitted, isClipped and getWaterClipFlag control flow.
 `Scene::World` binds these functions to its actual Region.load, chunks, terrain

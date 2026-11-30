@@ -1,5 +1,46 @@
 # Magic spell framework
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the spell framework (world/spells: Runes, CombinationRune, MagicStaff,
+  SpellUtils.hasRunes, MagicSpell/CombatSpell/DefaultCombatSpell, SpellType,
+  SpellBookManager, SpellBlocks, WeaponInterface's autocast members and the
+  53 combat spell registrations), run `cargo test -p rs09-server --test all
+  suite::spells::` and `cargo xtask spells-oracle --check` with Python/JDK 11, plus
+  the combat_swing, combat_pulse and prayer suites and their oracles.
+  Preserve the 8,600 cases. Keep hasRunes' JDK HashMap walk (resizes
+  included), combination runes first in declaration order with zero-usage
+  entries, the stale spell:runes attribute, the staff-of-light draw before
+  any rune check, the autocast-staff check against the autocast spell, the
+  binding delay through Player.sendMessage, every repeated location/weapon/
+  god-cast/NPC-id read, the God spells' three failure sounds and delay-0
+  impact sound, Crumble undead's null NPC and the double requirement checks
+  of Teleblock and the miasmic spells. Spell objects are host-owned values
+  (spell_id and DefaultCombatSpell's projectile mutate); every outside call
+  is a required service with no default. spells::combat answers the combat
+  slices' spell services and is replayed against the same corpus; no corpus
+  runs the real MagicSwingHandler with these spells. fireEffect of the nine
+  classes with an effect is spells::effects (its own Effects services, the
+  combat host's spell_fire_effect answers through it): ported from the
+  pinned classes with NO JVM corpus, so run `cargo test -p rs09-server --test
+  all suite::spell_effects::` (a recording host) and, with the cache,
+  `--test all suite::live_spell_effects::`; do not cite it as differential evidence.
+  Keep the impling's -2 before the splash return, Bind's -2 only for BIND,
+  the binding ticks read from the state's spell (9/17/25) and entangleDelay
+  = tick + ticks + 2, the god spells' drain whatever the hit, Teleblock's
+  second timer query and its cast of the caster, the ice ticks
+  `(ordinal - 4) * 8` with frozen marked only for a Barrage, Blood's
+  `hit / 4`, Shadow's truncated tenth and Miasmic's `(spellId - 15) * 20`
+  whatever the hit. The live world installs the library for every
+  registered combat spell (world/live/magic.rs); the listeners and
+  non-combat plugins are refused there by name. Non-combat and lunar spells
+  are not ported.
+
+## Overview
+
 `world::spells` ports the framework that magic combat and spell casting run
 on: rune requirements with combination runes and elemental staves, the cast
 pipeline, the spell books with their registered combat spells, spell blocks

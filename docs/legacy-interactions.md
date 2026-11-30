@@ -1,5 +1,24 @@
 # Legacy interaction dispatch and arrival
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For legacy interaction orchestration/arrival changes, run legacy_interaction,
+  player_walk and scenery_action tests and reproduce legacy-interaction-oracle
+  and scenery-action-oracle with Python/JDK11. Preserve cached hasHandler/walk
+  decisions versus repeated handler reads, manager receiver capture before
+  construction, immutable pulse captures, face-before-lock ordering, short
+  circuits and dispatch after helper returns. Walk/invalid arrivals catch and
+  log; delayed default arrivals propagate. Print precedes virtual error-message
+  lookup and logging. Default locale and concrete profile/content/mask bindings
+  remain explicit. Face geometry must pack the intermediate top-right location.
+  Logical-state oracle transport uses UTF-8 and must verify scenario round trips;
+  test-console encoding is distinct from original gameplay string wire formats.
+
+## Overview
+
 `world/legacy_interaction.rs` ports the complete selected InteractPlugin.handle,
 handleInvalidInteraction, handleWalkOption, handleDefaultOption and the actual
 anonymous walk, invalid and delayed arrival bodies. `Task::from(&Approach)`

@@ -1,5 +1,24 @@
 # Ground-item pickup
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For pickup handler/plugin or cape/pouch lookup changes, run pickup, inventory,
+  ground_manager, ground_spawn, ground_spawn_loader, chunk_sync, clear_chunk and
+  pulses tests plus both live examples. Reproduce pickup/ground-manager/ground-
+  spawn/ground-spawn-loader/chunk-sync/clear-chunk/pulses/inventory/attributes/item/
+  item-config oracles. Preserve subtype versus virtual-auto distinctions,
+  manager identity membership, cached UID rebinding, captured new Items versus
+  late ground fields, each actual inventory/plugin receiver and failed prefixes.
+  Destroy does not set removed itself. Pickup attribute cleanup is not finally.
+  Native container regressions do not establish InventoryListener/profile, ground
+  packet approach/arrival, content callbacks or live Take. Keep the pinned bundled
+  ConstLib evidence and explicit missing PICK2_2582 dependency boundary visible.
+
+## Overview
+
 `world::pickup` ports the complete control flow of the pinned PickupHandler.take,
 PickupHandler.canTake and PickupPlugin registration/handle/destination methods.
 It uses the existing native ground manager, item/subtype state and packet paths.

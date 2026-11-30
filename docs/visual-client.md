@@ -174,6 +174,7 @@ Window and view:
 | `--workbench-keys` | In a live session, enable F9, F10 and what F9 unlocks. |
 | `--cpu-static-mesh` | Draw static scenery through the streaming path instead of persistent GPU buffers. |
 | `--full-window-backdrop` | An intentional difference from RT4, off by default (the owner's decision of 2026-11-29). In the resizable frame (746), a modal interface's translucent full-size backdrop is drawn over the whole scene viewport instead of only the centred 512 x 334 modal slot. See "Full-window modal backdrop". |
+| `--no-compass-north` | Turns off an intentional difference from RT4 that is on by default (the owner's decision of 2026-11-30): clicking the minimap compass faces the camera north ("Face North"). With it off the compass does nothing, as in RT4. See "Compass faces the camera north". |
 | `--no-frustum-culling` | Submit every static chunk. |
 
 Offline inputs and diagnostics (none has an original counterpart):
@@ -2234,3 +2235,43 @@ Only those opened in the modal slot change. The skill guide (499), the
 skill advance guide (741) and the quest journal scroll (275) are opened
 there. The darkness overlays (96 to 98) open in the overlay slot 746:5 and
 do not change.
+
+### Compass faces the camera north
+
+Clicking the minimap compass faces the camera north. This is an intentional
+difference from the original client, on by default (the owner's decision of
+2026-11-30). `--no-compass-north` turns it off, and with it off the client
+does exactly what RT4 does: nothing.
+
+In the pinned client and cache the compass does nothing when clicked:
+- the compass components, 548:65 (fixed frame) and 746:10 (resizable), are
+  type 5 IF3 sprites with client code 1339, no ops, no onOptionClick hook
+  and no events;
+- `Cs1ScriptRunner.renderComponent` (445-454) draws the compass and skips
+  `MiniMenu.addComponentEntries`, so it never adds a menu entry;
+- `InterfaceList.processComponents` (736-790) gives client codes 1337,
+  1338 and 1400 to 1402 input of their own, but not 1339, and
+  `MiniMenu.handleSpecialButtonAction` handles only 205;
+- none of the cache's 2,063 CS2 scripts or 31,622 components says
+  "Face North", and the server (`MainGameInterface.kt`) handles no compass
+  button.
+
+Later clients give the compass a "Face North" option. With the option on
+(`rs09_client::ui::compass_north`):
+- hovering the compass inside its click mask (the mask it is drawn with)
+  adds one menu entry, "Face North", with no target; it is the top entry,
+  so a left click chooses it, and it is in the right-click menu;
+- the entry is added by the client's special-component callback, where the
+  minimap's walk entry is added. No cache component or op is changed, and
+  the shared menu walk (`State::menu_at_with`) is untouched;
+- choosing it sets the yaw target to 0 and keeps the pitch target, through
+  `Follow::set_angles`, the same call CS2 5504 makes (both are clamped).
+  The follow camera draws the yaw target directly, so the view snaps north
+  rather than easing;
+- nothing is sent to the server. The entry's action is a negative,
+  client-only code that no packet handler knows.
+
+With the option off, the compass takes the generic menu walk exactly as
+before, and the click mask is not even read. Outside the mask the generic
+walk runs too. Both modes behave the same, since both compasses have client
+code 1339.

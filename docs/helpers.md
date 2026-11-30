@@ -1,5 +1,27 @@
 # AttackListener, the debug members and hasGraveAt
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For AttackListener, Player.toggleDebug/debug/isDebug or
+  GraveController.hasGraveAt (world/helpers), run `cargo test -p rs09-server
+  --test all suite::helpers::` and `cargo xtask helpers-oracle --check` with Python/JDK
+  11 (it needs the pinned ConstLib jar in a runs/*-oracle folder). Preserve
+  the 355 cases (178 designed, 177 injected failures). Keep flagInstant
+  before on, the swing handler asked only for a dummy, a handler without a
+  type refused by both dummies, the killerwatt cast before the provocation,
+  the handler's true in every branch, the Boolean cast of the debug
+  attribute, the attribute written before the message, the rights read
+  before the attribute, and the failure on a null location. SystemConfig.
+  validLogin and ContentAPI registerHintIcon/clearHintIcon are not here:
+  they are world/system_manager (command-sets-oracle) and
+  world/content_api/ui (content-api-oracle). `rs09-server --world` still
+  uses its own bodies; docs/helpers.md lists the replacements.
+
+## Overview
+
 `crates/server/src/world/helpers.rs` holds small original members the live
 world had written for itself:
 

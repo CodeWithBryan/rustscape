@@ -1,5 +1,20 @@
 # Projectile pathfinding and script line of sight
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For projectile path or script line-of-sight changes, reproduce
+  `cargo xtask projectile-oracle --check` with JDK 11, run the projectile,
+  region_queries and script suites, and run the three controlled examples.
+  Preserve the original query order/short circuits, source plane, the stop on
+  a blocked diagonal, multi-tile footprint loop order, and partial path outcomes.
+  Admission uses canonical actor coordinates and both scene flag layers.
+  The script binding does not establish full combat or content parity.
+
+## Overview
+
 The controlled Rust server runs the original projectile traversal when an
 interaction script reaches its target range. It reads both collision layers
 from the owning scene and uses the actor's current location and footprint.

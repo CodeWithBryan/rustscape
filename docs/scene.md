@@ -1,5 +1,36 @@
 # Native region and scenery integration
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For scenery construction/morph ownership, run the scenery_node tests and
+  `cargo xtask scenery-node-oracle --check` with Python/JDK 11. Preserve retained
+  definitions/names/sizes, frozen direction, child/wrapper identity, shared child
+  arrays, default/config selection and live callback order. Child views keep the
+  family alive without parent/child Arc cycles; test release after traversal.
+  Node interaction dispatch, mutable/reflection child arrays and malformed cyclic
+  graphs remain separate. Shared handle changes also require item/attribute tests.
+
+- For Region.load ordering, run region_load tests and
+  `cargo xtask region-load-oracle --check` with Python/JDK 11. Preserve early
+  returns, loaded/hasFlags publication, walking-only marker resets, nested loads,
+  landscape exception recovery and enhanced-for list modification checks. Cache/
+  parser/service adapters in this corpus do not establish integrated world entry.
+
+- For native scene integration, run scene tests and
+  `cargo xtask scene-oracle --check` with Python/JDK 11. With pinned assets also
+  run release `scene-audit`. Preserve original static/dynamic object identity,
+  region-border collision, late packet fields, stopped/removed pulse behavior
+  and 500-tick restoration. The portable joined corpus uses synthetic cache
+  terrain/land streams; the whole-data audit uses real pinned Lumbridge bytes.
+  Player movement/path/audio services, chunk fanout, live world delivery and
+  600ms scheduling remain separate. Exported native packets are trace evidence,
+  not live world-entry or player-capacity evidence.
+
+## Overview
+
 `server::world::scene` connects the native cache provider, retained scenery
 definitions and constructors, Region.load, terrain/landscape parsers, chunk
 storage, movement/projectile collision, door rules, builder pulses and outgoing

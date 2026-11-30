@@ -1,5 +1,23 @@
 # Native navigation composition
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For Node destination dispatch or native navigation bindings, run path_dispatch,
+  navigation, walking, movement, pathfinding and scene tests, plus fresh
+  `cargo xtask path-dispatch-oracle --check` and `cargo xtask navigation-oracle
+  --check` with Python/JDK 11. Preserve selected-versus-global collision suppliers,
+  late destination reads, Java flag rotation, canonical queue/Location aliases,
+  energy/direction publication and reentrant mutations. The joined replay uses
+  explicit command phases and external entity/script/zone/content services; it
+  does not prove complete world phases or live walk handling. SMART is currently
+  executable; remaining finders must report an explicit error rather than fall
+  back. Same-workspace recursive search behavior remains unverified.
+
+## Overview
+
 `world/navigation.rs` binds the ported MovementPulse to real native destination
 dispatch, SmartPathfinder, DumbPathfinder and WalkingQueue operations. It reuses the smart search
 workspace; it does not return an authored route or expand a path in a test-only

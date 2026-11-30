@@ -1,5 +1,21 @@
 # Native server pathfinding
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For server pathfinding/reach changes, run pathfinding tests and
+  `cargo xtask pathfinding-oracle --check` with Python/JDK 11, plus
+  `python tools/port_reach.py --check`. Preserve A*/BFS selection, Java heap tie
+  order, ring/via/cost mutations, callback query ordering, caught supplier errors,
+  fallback/truncation/backtracking quirks, mutable Location reads and the sized
+  reach helper's direct RegionManager access. Generated predicates use wrapping
+  i32 arithmetic. Node destination dispatch, Path.walk, MovementPulse and actual
+  scene/world integration remain separate; native malformed iteration is bounded.
+
+## Overview
+
 `crates/server/src/world/pathfinding/` ports the pinned SmartPathfinder search
 and five Pathfinder reach predicates: door, decoration, rectangle, sized
 rectangle, and standing/overlap. The native scene context supplies real loaded

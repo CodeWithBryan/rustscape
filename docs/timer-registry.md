@@ -1,5 +1,21 @@
 # Native timer registration and factories
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For timer-registry or ROOT string-case changes, also run the timer_registry and
+  xtask string_case tests, `cargo xtask timer-registry-oracle --check`,
+  `cargo xtask string-case-oracle --check` with Python/JDK 11, and
+  `python tools/port_jdk_lower.py --check`. Preserve prototype identity, first type
+  match in HashMap order, nullable/typed spawn differences, argument dispatch,
+  duplicate registration logs, automatic-list fail-fast/reentrancy, and JDK 11
+  contextual ROOT lowercasing. Factory/argument/subtype bindings are native content
+  boundaries; default-locale casing and complete world entity startup are separate.
+
+## Overview
+
 `server::timers::registry` now supplies the behavior of TimerRegistry and the
 ContentAPI spawn/get-or-start wrappers, connected to the native timer manager.
 Registration and lookup use JDK 11 ROOT lowercasing. Entity active-timer queries

@@ -1,5 +1,41 @@
 # Activities and cutscenes
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the activity and cutscene framework (world/activities: ActivityManager's
+  registry, register and start; ActivityPlugin and CutscenePlugin as a native
+  zones::Zone with their enter/leave, region bases over native instances,
+  start/leave/stop/end and the StartPulse/EndPulse bodies; Cutscene.kt with
+  its stages, dialogue updates, camera, NPC and teleport helpers, timed and
+  ending pulses, death hook and logout listener), run `cargo test -p rs09-server
+  --test all suite::activities::` and `cargo xtask activities-oracle --check`
+  with Python/JDK 11 (its cache input is fixtures/dynamic-regions/cache.json,
+  hash-checked, never re-exported), plus the dynamic_regions, zones,
+  dialogue, dialogue_dsl, interfaces, pulses and content_timers suites and
+  dynamic-regions-oracle. Preserve the 513 cases (68 designed, 445 injected
+  failures). Keep register's configure only when not instanced, start's
+  reassigned plugin (a failing configure reports the new instance) and the
+  dev-mode reads that fail on null settings; safeRespawn read at
+  construction; the start/end pulses built with `checks = [null]` and their
+  `counter++` switches; "real-end" removed then stored, the EndPulse's
+  original-loc read before real-end with one cast; setRegionBase(regions)
+  comparing region units with tile coordinates and adding RegionZones to the
+  lists directly; Cutscene.start running the stored stage before resetting
+  it; the lateinit base failing as Uninitialized; the fading end's `when`
+  returning true right after the ninth-run teleport; the stop override's
+  empty-simple-name log of failing end actions; addedNPCs in Java HashMap
+  order with the table kept by clear(). Every outside call is a required
+  Host service with no default (the host is the zones and dynamic_region
+  host); PlayerCamera and the ContentAPI dialogue functions are services;
+  pulses dispatch by identity through activities::Pulses. Content
+  activities and cutscenes are Content/Script implementations, none ported;
+  nothing installs the framework in `--world`.
+
+## Overview
+
 `world/activities` ports the activity and cutscene framework of
 `core.game.activity`: ActivityManager, ActivityPlugin, CutscenePlugin and the
 Kotlin Cutscene utility. Content activities and cutscenes (Pest Control, the

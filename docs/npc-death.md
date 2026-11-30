@@ -1,5 +1,40 @@
 # NPC death and the drop
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For NPCDropTables.drop/createDrop/getLooter/sendDropMessage/handleBoneCrusher,
+  announceIfRare, DeathTask, kill credit or NPC finalizeDeath/handleDrops
+  (world/drop_tables/drop.rs, definitions.rs, world/npc_death.rs), run
+  `cargo test -p rs09-server --test all -- suite::npc_death:: suite::drop_tables::` and
+  `cargo xtask npc-death-oracle --check` with Python/JDK 11, plus the suites
+  of what they join: ground_manager/chunk_sync, pulses, npc_tick,
+  npc_definitions, item_definitions/item_config and inventory. Preserve all
+  474 cases and the 510 drop-table cases. Keep every service call in the
+  original order with no default answers: the roll before the null-looter
+  failure and the behaviour callback; the drop location read per item; bone
+  crusher before plugins; three plugin lookups; unstackable stacks split for
+  the killer without announcement, message or loot share; the looter chain's
+  short circuits, its `random(10)` only for a member above the highest points
+  so far, and the price read after the `true`/`false` message. DeathTask.start
+  runs twice per death, a held strong pulse leaves the entity dead, and a
+  failure while the death finishes makes Pulse.update finish it again (kill
+  and roll counted twice): keep all three. Kill credit walks both damage logs
+  in HashMap order; non-player sources need the binding's identity hash, and
+  equal hashes are refused, not guessed. Host::roll must call the native table
+  roll with the server's generators. The adapters of this oracle must not
+  expose a public field named like a Kotlin getter property (`username` did
+  and bypassed getUsername). A player's own death and DeathTask.getContainers
+  are docs/player-death.md's; the rest of handleImpact, NPC.clear, real Properties/attributes/zones/
+  behaviours/plugins/clans/prices and any alpha binding are not ported;
+  `rs09-server --world` installs the NPC death and the drop
+  (world/live/combat/death.rs); the en-US locale, entity hashes and the tick
+  driver are oracle inputs.
+
+## Overview
+
 `world/npc_death` and `world/drop_tables/drop` port the path from a lethal hit
 on an NPC to its items on the ground: who the kill is credited to, the death
 task, the end of the death, the roll, and `createDrop` for every rolled item.

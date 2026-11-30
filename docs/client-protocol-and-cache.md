@@ -1,5 +1,76 @@
 # Client: status, verification and what is still missing
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For music changes (rs09-audio midi/vorbis/sound_stream/music, client music.rs
+  or the PCM output's music mix), run `cargo test -p rs09-audio` and
+  `cargo xtask music-oracle --check` with JDK 25 and the pinned cache. The
+  fixture holds hashes over real cache data, so the Rust test skips without
+  assets/cache; a pass without the cache establishes nothing. Preserve integer
+  wrapping, the 22050-byte loading budget per isSongReady call, exclusive-group
+  slots that keep naming a note after it left the list (group 0 is never
+  freed), the limiter reaching only voices a note still owns, and separate
+  clipping of music and effects. The oracle opens no device: do not infer
+  hardware output, latency or pacing from it.
+
+- For the visual client's JVM-checked parts, reproduce the matching corpus with
+  JDK 25 (`cargo run -p xtask -- NAME --check`) and run the named rs09-client
+  test; each compiles unchanged RT4 classes (or method text copied verbatim at
+  generation time, recorded in the fixture's provenance file) with adapters
+  under `oracle/<topic>/`:
+  `input-oracle` (`tests/input.rs`: Keyboard/Mouse state after every call),
+  `preferences-oracle` (lib tests in `preferences_file.rs` and `cheat.rs`:
+  preference file read/decode/write, `toInt`, `::` command effects),
+  `menus-oracle` (`tests/menus.rs`: hover-text glyph layout, CursorType),
+  `minimap-oracle` (`tests/minimap_features.rs`: drift, floor jitter, player
+  dots, label layout),
+  `camera-oracle` (`tests/camera_reference.rs`: follow camera, viewport bounds,
+  projectToScreen), `roof-oracle` (`tests/roofs.rs`: roofVisibility and tile
+  arrays), `materials-oracle` (`tests/materials.rs`: noise volumes and the
+  liquid table; `tests/underwater.rs`: water/underwater material GL traces),
+  `picking-oracle` (`tests/picking.rs`: hover test, walk tile, draw order),
+  `ui-fidelity-oracle` (`tests/ui_fidelity.rs`: hook walk, layout, drag start,
+  kerned widths, tag numbers, item count text),
+  `actors-oracle` (`tests/actors_oracle.rs`: BAS decode, acceleration, yaw and
+  lean, crowd thinning, ProjAnim flights, rgbToHsl),
+  `loc-oracle` (`tests/loc_placement.rs`: LocType placement fields, GL models
+  by shape and rotation, hill skew, getMultiLoc),
+  `lighting-oracle` (`tests/lighting_oracle.rs`: light selection, light meshes,
+  floor shadows, isObjectInShadow),
+  `display-oracle` (`tests/display.rs`: DisplayMode.setWindowMode calls, state
+  and letterbox after every step),
+  `title-oracle` (`tests/title_scene.rs`: title region set-up, NPC files,
+  wandering and the title camera; `tests/title_cache.rs` needs the cache),
+  `occlusion-oracle` (`tests/occlusion.rs`: occluder construction, active
+  occluders, the visibility queries and renderTile with real occlusion).
+  The terrain corpus is a client example, not an xtask command:
+  `cargo run -p rs09-client --example terrain_oracle -- --check`
+  (`tests/terrain.rs`: HD floor mesh, tile shade, merged normals;
+  `tests/underwater.rs`: underwater maps, water data, floor and locations). It
+  also needs `runs/player-session/xteas.json`.
+  JVM-derived but without a regenerating command here: `tests/title.rs`
+  (LoadingBar layout; javac line in `oracle/title/TitleOracle.java`),
+  `tests/login_flow.rs` (login, create and world-list trace) and
+  `tests/world_map.rs` (world map hashes); the last two harnesses are not in
+  the repository.
+  These establish the named algorithms only. Input event translation from the
+  window system, GPU shaders, draw-call output and anything a report under
+  docs/ lists as a transcription test are not JVM-verified; say so when
+  describing them. The fixtures hold hashes of pinned sources and, for some,
+  of real cache data: a pass without `assets/cache` establishes nothing there.
+  See docs/client-protocol-and-cache.md for what each client area rests on,
+  its known differences and the "Still missing" list.
+  Shift-click (`Cheat.shiftClick`, a 2009scape addition) is ported and starts
+  on, as in the pinned client (the owner's decision of 2026-11-26).
+  Full-window modal backdrop is an opt-in difference, default off (the
+  owner's decision of 2026-11-29): `--full-window-backdrop`,
+  ui/modal_backdrop.rs, docs/visual-client.md.
+
+## Overview
+
 This is the status record of the visual client (`crates/client`, package
 `rs09-client`), the audio crate, and the client side of the protocol, net and
 cache crates. It says what the client does, area by area; how each part is

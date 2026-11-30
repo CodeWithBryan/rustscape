@@ -1,5 +1,37 @@
 # Porting content
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For ported content (world/content, live/ported) or the content kit
+  (tools/content_scaffold.py, oracle/content-kit, the dialogue-dsl native.rs
+  extension point, crates/server/build.rs, oracle/ci.d,
+  tests/content_dialogues.rs and tests/live_dialogues), follow
+  docs/content-porting.md: lay a port out with `cargo xtask content-scaffold
+  dialogue <source>`, fill its cases, port the bodies, bind its Host live
+  (refusals, never fabricated success). A port adds its own files and one
+  sorted `pub mod` line: the registry, its replay test and its live
+  registration come from its `pub const PORT` (crates/server/build.rs), its
+  CI entry is oracle/ci.d/<topic>.toml and its live_world scenario
+  tests/live_dialogues/<name>.toml. Each port runs `cargo xtask
+  <topic>-oracle --check` with Python/JDK 11 and `cargo test -p rs09-server
+  --test all -- suite::content_dialogues:: suite::content_registry::`, plus
+  dialogue_dsl, dialogue, plain_dialogue and live_world; a kit or stand-in
+  change also reruns every content oracle (rows byte-identical, provenance
+  regenerated) and dialogue-dsl-oracle (its 3,600 cases byte-identical).
+  --check and the replay refuse a corpus with no designed cases or a TODO
+  scope. A class enters the live world only when its `PORT` says `live: true`
+  (content_registry fails while its module keeps a "not ported yet" stub);
+  live classes register in scan.initializable order after the other
+  installs, through ClassScanner's branch for their type (DIALOGUE: init(),
+  a failure printed, not fatal). A dialogue that reaches a named refusal
+  (`content::refused`) is closed with DialogueInterpreter.close() and the
+  refusal is listed in docs/live-world.md ("Dead ends" below).
+
+## Overview
+
 How to port one piece of original content (an NPC's dialogue, a listener, an option handler) into the native server
 and the live world, checked against the original. The kit makes the common case, a dialogue, a short job:
 

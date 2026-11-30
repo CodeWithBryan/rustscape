@@ -1,5 +1,162 @@
 # Gathering skills: tables, woodcutting, mining and fishing
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For gathering tables, tools, woodcutting, mining, fishing or the gathering
+  binding (world/gathering), run `cargo test -p rs09-server --test all suite::gathering::`,
+  `cargo xtask gathering-oracle --check` with Python/JDK 11 (it reproduces both
+  corpora) and `python tools/port_gathering.py --check`; for binding.rs also
+  run the skills, inventory, container_ownership, container_listeners and
+  item_definitions suites. Preserve all 10,504 cases; the first 9,281 lines
+  are the woodcutting/mining corpus byte for byte (the test pins their
+  SHA-256), so new cases are appended, never inserted. Preserve the 362
+  binding cases. Every outside call is a required service in the
+  original order; never add defaults or perform one inside the library. Keep
+  the four generators distinct (shared RANDOM, Math.random, thread-local,
+  Collections.shuffle) and their draw counts; the pinned JDK 11 thread-local
+  nextDouble can return its bound. The listener and the legacy pulse differ
+  (sound draw order, adze roll, bark XP, felling identifiers, Varrock
+  thresholds, essence shortcut, message channel): keep each as its source has
+  it. The gem-rock table is shared state shuffled by every roll. Fishing:
+  FishingListener and FishingPulse differ too (hasSpaceFor on the API versus
+  the container, roll(20) after versus random(100) <= 5 before the catch,
+  incrementAttribute versus get/set, rewardXP versus the three-argument
+  addExperience, barehand rules, the debug line, skill tasks, Location
+  identity). Keep rollFish's draw order (randomize(100) for the big net, one
+  shared nextDouble per eligible fish, `<`), the stripy-feather question per
+  lure fish, hasBait's short circuit, removeBait from the last bait, the
+  repeated name lookups in the two dialogue texts, the pulse's first reward
+  that only sets the delay, and the never-finishing barehand Pulse(1) whose
+  random(1) is never one. Item names, the en-US default locale, the adapter
+  world state, player direction as a step vector and the modelled per-tick
+  driver are oracle inputs, not ports. binding::Host answers skill, inventory,
+  equipment-slot and item-name requests from native player::skills,
+  inventory::container and the definition registry with the pinned ContentAPI
+  bodies; its corpus runs the unmodified sources over the original Skills,
+  Container and Item. Do not answer any other service there: scripts/clocks,
+  pulses, the listener registry, attributes, messages, scenery, inEquipment,
+  bank/beast-of-burden containers and EquipmentContainer's own overrides
+  remain required services, and removeItem removes one default-charge unit
+  because the service carries only the id. Pickaxe repair
+  and the FishingPulse option handlers are not ported; spot movement
+  (FishingNPC and FishSpots: gathering/fishing_npc.rs, run live by
+  world/live/fishing_spots.rs) and barbarian fishing
+  (gathering/barbarian.rs, run live by world/live/items/barbarian.rs)
+  are ported without a corpus, as are firemaking (world/firemaking.rs,
+  run live by world/live/items/firemaking.rs for inventory logs only;
+  docs/firemaking.md), bone burying (world/bone_burying.rs, run live
+  by world/live/items/bones.rs: the "bury" option only, no altar and no
+  BoneBuryEvent; docs/bone-burying.md), praying at altars
+  (world/prayer_altar.rs, run live by world/live/items/altar.rs: the
+  tribal statue never recharges because no quest is registered, and the
+  chaos altar 61's "check" is not installed; docs/prayer-altar.md),
+  fletching logs with a knife (world/fletching_logs.rs, run live by
+  world/live/items/fletching.rs with the make-X skill dialogue;
+  docs/fletching-logs.md), stringing bows and assembling arrows
+  (world/fletching_assembly.rs, run live by
+  world/live/items/fletching_assembly.rs; broad arrows are always refused
+  because SlayerFlags is not ported; docs/fletching-assembly.md), bolts,
+  darts, crossbow limbs, gem bolt tips and the mithril grapple
+  (world/fletching_ammo.rs, run live by
+  world/live/items/fletching_ammo.rs; broad bolts are always refused and
+  darts need a save that already holds Tourist Trap complete;
+  ZogreFletchingListeners is not ported; docs/fletching-ammo.md; the three
+  fletching libraries are replayed against the JVM corpus
+  fixtures/fletching from oracle/fletching, their live bindings are not),
+  pickpocketing (world/thieving_pickpocket.rs, run live by
+  world/live/items/pickpocket.rs; replayed against the JVM corpus
+  fixtures/thieving from oracle/thieving, the live binding is not; the
+  treasure trail manager and SkillcapePerks are not ported;
+  docs/thieving-pickpocket.md), market stalls (world/thieving_stall.rs,
+  run live by world/live/items/stalls.rs; replayed against the JVM
+  corpus fixtures/thieving-stalls from oracle/thieving-stalls, the live
+  binding is not; the Rellekka fur and fish stalls always refuse because
+  no quest is ported; docs/thieving-stalls.md), thieving chests
+  (world/thieving_chest.rs, run live by world/live/items/chests.rs;
+  replayed against the JVM corpus fixtures/thieving-chests from
+  oracle/thieving-chests, the live binding is not;
+  docs/thieving-chests.md), doors
+  (world/door_option.rs and world/doors.rs, run live by
+  world/live/items/doors.rs with no JVM corpus of the binding; a door
+  option the booted original gives to other content, fixtures/door-claims
+  from oracle/door-claims embedded as world/door_claims.txt, is refused
+  by name; docs/live-world-doors.md), lock-picked doors
+  (world/thieving_door.rs, run live by world/live/items/pick_doors.rs;
+  replayed against the JVM corpus fixtures/thieving-doors from
+  oracle/thieving-doors, the live binding is not;
+  docs/thieving-doors.md), herblore's herb cleaning and potion mixing
+  (world/herblore.rs, run live by world/live/items/herblore.rs; replayed
+  against the JVM corpus fixtures/herblore from oracle/herblore, the live
+  binding is not; the potions that ask hasRequirement always refuse;
+  docs/herblore.md), herblore's grinding, herb tar and barbarian mixes
+  (world/herblore_tools.rs, run live by
+  world/live/items/herblore_tools.rs through UseWithHandler's
+  item-on-item pulse; replayed against the JVM corpus
+  fixtures/herblore-tools from oracle/herblore-tools, the live binding is
+  not; swamp toads are not ported; docs/herblore-tools.md), crafting's
+  gem cutting, limestone bricks, amulet stringing and silver stringing
+  (world/crafting_tools.rs, run live by
+  world/live/items/crafting_tools.rs; replayed against the JVM corpus
+  fixtures/crafting-tools from oracle/crafting-tools, the live binding is
+  not; docs/crafting-tools.md), crafting's battlestaves, glassblowing,
+  molten glass and spiky vambraces (world/crafting_wares.rs, run live by
+  world/live/items/crafting_wares.rs; replayed against the JVM corpus
+  fixtures/crafting-wares from oracle/crafting-wares, the live binding is
+  not; docs/crafting-wares.md), crafting's spinning and silver casting
+  (world/crafting_stations.rs, run live by
+  world/live/items/crafting_stations.rs; replayed against the JVM corpus
+  fixtures/crafting-stations from oracle/crafting-stations, the live
+  binding is not; docs/crafting-stations.md), crafting's jewellery
+  casting (world/crafting_jewellery.rs, run live by
+  world/live/items/crafting_jewellery.rs; replayed against the JVM corpus
+  fixtures/crafting-jewellery from oracle/crafting-jewellery, the live
+  binding is not; the Slayer ring is refused live except through its
+  unguarded Make-X;
+  docs/crafting-jewellery.md), crafting's leather with a needle
+  (world/crafting_leather.rs, run live by
+  world/live/items/crafting_leather.rs; replayed against the JVM corpus
+  fixtures/crafting-leather from oracle/crafting-leather, the live binding
+  is not; docs/crafting-leather.md), crafting's pottery
+  (world/crafting_pottery.rs, run live by
+  world/live/items/crafting_pottery.rs; replayed against the JVM corpus
+  fixtures/crafting-pottery from oracle/crafting-pottery, the live binding
+  is not; docs/crafting-pottery.md), crafting's weaving at a loom
+  (world/crafting_weaving.rs, run live by
+  world/live/items/crafting_weaving.rs; replayed against the JVM corpus
+  fixtures/crafting-weaving from oracle/crafting-weaving, the live binding
+  is not; docs/crafting-weaving.md), crafting's studded and snakeskin
+  armour (world/crafting_armour.rs, run live by
+  world/live/items/crafting_armour.rs; replayed against the JVM corpus
+  fixtures/crafting-armour from oracle/crafting-armour, the live binding
+  is not; docs/crafting-armour.md), crafting's light sources and snelms
+  (world/crafting_lights.rs, run live by
+  world/live/items/crafting_lights.rs; replayed against the JVM corpus
+  fixtures/crafting-lights from oracle/crafting-lights, the live binding
+  is not; tanning and the rest of the crafting package are not ported;
+  docs/crafting-lights.md), agility's Gnome Stronghold and Barbarian
+  Outpost courses (world/agility.rs over world/force_movement.rs, run live by
+  world/live/items/agility.rs with the players' ForceMove mask; replayed
+  against the JVM corpus fixtures/agility from oracle/agility, the live
+  binding is not; BarcrawlManager and the guard's dialogue are refused
+  by name; the other courses and shortcuts are not ported;
+  docs/agility.md) and Otto
+  Godblessed's barbarian
+  training conversation (dialogue_dsl/otto.rs, run live by
+  world/live/items/otto.rs; its spear topic always rejects because no
+  quest is registered, and the two books cannot be read); of the
+  library the listeners are installed in a live world (the woodcutting
+  pulse, WoodcuttingListener's, MiningListener's and FishingListener's
+  scripts and ProspectListener: world/live/items/woodcutting.rs, mining.rs
+  and fishing.rs, a binding without a corpus; MiningSkillPulse and
+  FishingPulse are not installed; after touching it run the live_world `gather`
+  scenario) and the examples' bronze-axe stand-in is
+  unrelated.
+
+## Overview
+
 `world::gathering` ports, as a library, the pinned `SkillingTool`,
 `WoodcuttingNode`, `MiningNode` and `SkillingResource` tables, the
 `RandomFunction` methods they use, `WoodcuttingListener`,

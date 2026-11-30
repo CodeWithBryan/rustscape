@@ -1,5 +1,25 @@
 # NPC update-mask encoders (`NPCFlags530`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the NPC update-mask encoders (world/npc_masks: NPCFlags530's nine
+  providers and writeTo bodies, EFlagProvider.logInvalidType), run `cargo test
+  -p rs09-server --test all suite::npc_masks::` and `cargo xtask npc-masks-oracle
+  --check` with Python/JDK 11, plus update_masks, npc_render and live_world.
+  Preserve the 1,545 cases. Keep PrimaryHit's two bytes before the entity
+  read, one maximumLifepoints read and two lifepoints reads below the
+  maximum, Java int ratio arithmetic with ArithmeticException for a zero
+  maximum, FaceEntity's null as -1, TypeSwap's Graphics in its log
+  message, AnimationSequence writing nothing, putString's bytes and 0, and
+  the log-and-write-nothing answer to a context of another class. The
+  entity reads and the log are required Host services with no default; the
+  live world encodes its NPC masks through the library.
+
+## Overview
+
 `crates/server/src/world/npc_masks.rs` ports the revision 530 NPC update-mask
 providers of the pinned `core/game/world/update/flag/NPCFlags530.kt`: the
 nine providers' constructor rows (flag, presence flag, ordinal) and their

@@ -1,5 +1,24 @@
 # Ironman manager and canonical player values
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- Canonical players now own a value-attribute store and a real Ironman manager.
+  Capture the actual player for attribute views; raw key presence includes null
+  and false. Typed integer reads preserve wrong-type failures and original null
+  defaults. Generic object-valued attributes/profile parsing remain separate;
+  do not introduce untraced object-to-player cycles through that store. Trace the
+  Ironman manager's actual final player field once per object, including exposed
+  manager roots after disconnect; it must release after its last external view.
+  Run ironman/owned_player, all ownership/container/listener/world/ground suites
+  and fresh ironman-oracle plus affected existing corpora. The81 complete original
+  cases preserve nullable modes, ordinal thresholds, aliases and message callback
+  reentry/failure. No manager/field guard spans message or other host callbacks.
+
+## Overview
+
 `player/ironman.rs` ports the complete pinned IronmanManager and IronmanMode
 behavior. Modes keep the original ordinal and icon order. A null mode is still
 different from NONE; isIronman therefore returns true, while a restriction check

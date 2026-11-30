@@ -1,5 +1,18 @@
 # Dialogue line wrap (an intentional difference)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- Wrapping of dialogue lines too wide for the chatbox is an intentional
+  difference, on by default (the owner's decision of 2026-11-30):
+  `world.wrap_long_dialogue_lines`, world/dialogue/wrap.rs. Interpreter::new
+  installs no wrap, so every oracle replay runs the original senders; only
+  the live world passes it.
+
+## Overview
+
 Wrapping of dialogue lines too wide for the chatbox is an intentional
 difference from the original, on by default (the owner's decision of
 2026-11-30). `world.wrap_long_dialogue_lines = false` in the server

@@ -1,5 +1,26 @@
 # Shared containers and captured player inventory
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- Container is a shared object handle. Clone must retain current/replaced arrays,
+  events and the same live listener list; never snapshot its fields for a retained
+  receiver. Use listener_list for the real exposed ArrayList, listeners only for
+  diagnostic values. Structural edits change modCount; set does not. Preserve
+  captured iterators, late element/event reads and reset/failure prefixes. Run
+  container_ownership and fresh container-ownership-oracle as well as the 389-case
+  inventory baseline, whose bytes must remain unchanged. Containers retain real
+  native ContainerListener objects, never labels or registry observation IDs.
+  Preserve identity even for equal payloads, aliases and nonstructural replacement.
+  Clone the actual typed receiver before invoking it; no guards span callbacks.
+  Also run container_listeners and container-listeners-oracle, preserving both
+  prior389/207 corpora. Full Player/backreference graph collection remains open;
+  typed objects and weak receiver retirement alone do not establish complete GC.
+
+## Overview
+
 The production Container now retains one shared state object. Cloning a handle
 means another reference to the same container. Array replacement, event reset,
 kind/capacity/sort and listener changes stay attached to that object. Holding

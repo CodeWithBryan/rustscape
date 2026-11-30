@@ -1,5 +1,32 @@
 # NPC drop tables
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For NPC drop tables, the shared rare/Chaos Elemental/herb/gem/seed tables or
+  the drop random sources, run `cargo test -p rs09-server --test all suite::drop_tables::`
+  and `cargo xtask drop-tables-oracle --check` with Python/JDK 11. Preserve the
+  three separate generators (RandomFunction.RANDOM, the one private to
+  Collections.shuffle, the thread's ThreadLocalRandom) and their draw order:
+  insertion swaps while loading, all selection before any amount, one double
+  per non-empty table per time, pick before shuffle in the weighted chance
+  tables, double before shuffle in the rare table. Keep the half-open amount
+  range, `<= 0` selection, totals summed in insertion order, herb and
+  uncommon-seed slots repeating by amount, the herb coin before the receiver
+  check, nothing entries counted in the rare total but passed over in its walk,
+  in-place shuffles that persist, `rand <= weight`, rows refused only for a
+  minimum above the maximum, and the pinned JDK's uncorrected
+  nextDouble(origin, bound). Looter, clue registry, definition lookup,
+  inventory and logging are explicit inputs; do not answer them from native
+  state before those systems are bound. The 444 pinned rows/2,152 NPC ids and
+  seven shared files are in the portable corpus. Behaviour content and loader
+  start-up order are not ported, and a rolled list is not a drop: what turns
+  it into one is docs/npc-death.md.
+
+## Overview
+
 `world/drop_tables` ports the pinned server's drop-table model, its
 configuration loader, the shared tables a slot can hand off to, and the roll
 with its original random-draw order. A roll ends with the list of items the

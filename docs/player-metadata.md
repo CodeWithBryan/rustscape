@@ -1,5 +1,17 @@
 # Native player metadata
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For player metadata changes, run `cargo test -p rs09-server --test all suite::player::`
+  and `cargo xtask player-oracle --check` with Python/JDK 11. Preserve account
+  aliasing, Java contact iteration, nullable ranks, partial parse/save mutations
+  and clock boundaries. The oracle's world adapters do not prove playable login.
+
+## Overview
+
 `crates/server/src/player` implements the data setup between authentication and
 `Login.proceedWith`. It retains the authenticated account handle, parses its
 communication fields, and carries the packet's client modes, dimensions,

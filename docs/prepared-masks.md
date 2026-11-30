@@ -1,5 +1,27 @@
 # Prepared-player mask binding
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For prepared-player mask/Actor binding changes, run prepared_masks/update_masks,
+  player_render/rebuild/appearance, player_inventory/inventory_listener/settings/
+  skills/interfaces, world_update/player_walk/tick, shared ownership/entity-region/
+  NPC/ground suites, headless tests and all three live example targets. Reproduce
+  prepared-masks/update-masks/player-render/appearance/player-inventory/inventory-
+  listener/settings/skills/interfaces/world-update/player-walk/tick/entity-regions/
+  map-chunk-render and affected ground/NPC oracles. Keep the actual shared body,
+  owner and canonical face target; never resolve a retained context by wire index.
+  Player client indices OR 0x8000. Preserve clear-during-updating behavior,
+  prepare-before-render, reset after all viewers, and source-only synced facing
+  for later viewers. Private host views must retire even with self-facing; no
+  guards span clock/encoding callbacks. Controlled previews explicitly register
+  appearance. Full profile/body preparation, combat/hit providers, other concrete
+  flags, mutable registry startup and authoritative Take remain unbound.
+
+## Overview
+
 The actual player_session, movement_session and npc_session Actors now own
 `PreparedMasks`, which uses the verified UpdateMasks core. Separate animation/
 spot fields and hand-built header assembly are removed. Prepared appearance
