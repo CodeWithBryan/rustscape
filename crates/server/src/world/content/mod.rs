@@ -21,6 +21,7 @@ use crate::world::{
 };
 
 pub mod asgarnia;
+pub mod global;
 pub mod java_plugin;
 pub mod listener;
 pub mod lumbridge;

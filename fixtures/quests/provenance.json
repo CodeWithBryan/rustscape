@@ -1,0 +1,4829 @@
+{
+  "caseCount": 1297,
+  "constantsJar": {
+    "checked": {
+      "Components": [
+        "QUESTJOURNAL_SCROLL_275"
+      ],
+      "Vars": {
+        "VARP_QUEST_CHOMPY": 293
+      },
+      "redirectedCallSites": {
+        "core.game.node.entity.player.link.quest.Quest": {
+          "new Random()": 1
+        }
+      }
+    },
+    "lock": "oracle/bank/constants.lock.json"
+  },
+  "coverage": {
+    "actions": 3153,
+    "designedCases": 89,
+    "errors": {
+      "Binding": 1119,
+      "IllegalState: Tried to complete quest Cook's Assistant twice, which is not allowed!": 1,
+      "IllegalState: Tried to complete quest Doric's Quest twice, which is not allowed!": 2,
+      "IllegalState: null": 674,
+      "Index: Index 0 out of bounds for length 0": 1,
+      "Index: Index 1 out of bounds for length 1": 1,
+      "Index: Quest -> Witch's Potion configs array length was not valid. config length = 0!": 7,
+      "Index: Quest -> Witch's Potion configs array length was not valid. config length = 3!": 8,
+      "Null": 15
+    },
+    "events": {
+      "add_experience": 67,
+      "api_message": 21,
+      "attribute": 114,
+      "close_event": 1,
+      "close_interface": 311,
+      "custom_config": 17,
+      "has_requirements": 13,
+      "interface_text": 48160,
+      "inventory_contains": 38,
+      "item_zoom": 73,
+      "jingle": 210,
+      "log": 122,
+      "new_instance": 3,
+      "new_random": 216,
+      "open_component": 1551,
+      "open_interface": 9,
+      "packet_message": 222,
+      "player_by_name": 655,
+      "player_message": 678,
+      "print_stack_trace": 3,
+      "remove_attribute": 305,
+      "reset": 4,
+      "run_script": 4,
+      "stat_level": 2016,
+      "string": 429714,
+      "update_varps": 7,
+      "varbit": 225,
+      "varp": 1100
+    },
+    "failureCases": 1208,
+    "operations": {
+      "api_complete": 8,
+      "api_finish": 25,
+      "api_get_quest": 8,
+      "api_has_quest_req": 5,
+      "api_has_req": 19,
+      "api_in_progress": 8,
+      "api_points": 4,
+      "api_require": 2,
+      "api_set_stage": 5,
+      "api_stage": 8,
+      "api_start": 14,
+      "api_started": 8,
+      "available_points": 4,
+      "close_reward": 3,
+      "command": 2082,
+      "dock_points": 1,
+      "draw_journal": 342,
+      "draw_reward": 1,
+      "evaluate": 20,
+      "finish": 82,
+      "for_button": 3,
+      "for_index": 3,
+      "get_config": 36,
+      "get_quest": 5,
+      "get_stage": 13,
+      "has_completed_all": 2,
+      "has_requirements": 2,
+      "has_started": 2,
+      "increment_points": 2,
+      "is_complete": 4,
+      "is_completed": 6,
+      "is_started": 7,
+      "limit_scrolling": 4,
+      "line": 17,
+      "line_crossed": 13,
+      "points": 3,
+      "repo_get_stage": 2,
+      "repo_set_stage": 6,
+      "repo_set_stage_nonmonotonic": 1,
+      "scan": 4,
+      "set_stage": 7,
+      "show_requirements": 320,
+      "stage_of": 2,
+      "start": 16,
+      "sync_points": 2,
+      "sync_tab": 18,
+      "to_string": 4
+    },
+    "recordedCalls": 485859
+  },
+  "fixtureSha256": "b40721f221beea13a7a51d9d5c7d494efb40af402bcf3e0dca081be5ddb76398",
+  "format": 1,
+  "kotlinCompiler": "1.8.20",
+  "locale": "en-US",
+  "scope": "Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet and CooksAssistant on JDK 11 with Kotlin 1.8.20 and the published ConstLib 1.4.28. Original text inserted into adapters at generation time: the ContentAPI functions getQuestPoints, getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both hasRequirement overloads and requireQuest; ClassScanner's QUEST branch; the Log enum; the Skills constants and SKILL_NAME. Everything else is a recording adapter answering from the case: varps, varbits, jingles, logging, getStatLevel, ContentAPI sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, InterfaceManager.open, Player.sendMessage, attributes, the inventory, Skills.addExperience, Repository.getPlayerByName and the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish's `new Random()` is redirected in the compiled class file (oracle/quests/Rewrite.java) to `new Random(seed)`, the seed recorded as a new_random event (1, 2, ... per case); the source is unchanged. The 66 registered quest classes' constructor values (world/quests/table.rs ORIGINAL) come from tools/port_quests.py over the sources, not from this corpus; their Quests, QuestRequirements and getNameForButton tables are compared here (provenance tables).",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/quests/Rewrite.java": "a2c4ef06d9c3ebe4274a0a5b56b6141f92504705544ddf0e7c3e3687af667410",
+    "oracle/quests/Support.java": "663eed4b0ddc78643a915853a65746324749a2d0c1b867caa9243c200e66e264",
+    "oracle/quests/adapters.py": "4705f2d40ef4b4153cf1a6ace51c86b352c930716e4f1ec66a308692f526b58e",
+    "oracle/quests/cases.py": "8acf100c4ff12b8ad5d42caf7baba331790883ffcba0ae66e61c022d68ceb5c1",
+    "oracle/quests/generate.py": "8659207e173140f0b96fd8475fcd64176ac110d93eba5f9a309b4c0975867c55",
+    "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
+    "reference/server/Server/src/main/content/global/handlers/iface/tabs/QuestTabUtils.kt": "5ec90efca84e0243a93c8b1e0e3728e47937577b080c8bf02aa167bbc5c9cf23",
+    "reference/server/Server/src/main/content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt": "595f3ea2ed5a4c6cc23725073e3f172ee85e48257f69ecfb2f9f4a6068fc3494",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/game/node/entity/player/link/quest/Quest.java": "210699e66027c81c7b56f46c244e3e4ed790fd0fd5bb4e5b000b827a8bb9768c",
+    "reference/server/Server/src/main/core/game/node/entity/player/link/quest/QuestRepository.java": "9121d6f61ded46330cd3deaeda24c96188469431774d62d8b47846b8abee3e04",
+    "reference/server/Server/src/main/core/game/node/entity/skill/Skills.java": "b442b260cc591406dc903d46cd729db27976b9470413bc039d6766bd4fe1f0db",
+    "reference/server/Server/src/main/core/game/requirement/Requirement.kt": "0478da33e3e111125dd9d105a58e61ca8d3b865397cb9b8b859ab5d59d40d450",
+    "reference/server/Server/src/main/core/game/system/command/sets/CommandSet.kt": "4425b95c019805eeecd2ddeecd5a41d178351b99213e786255291b2e44d2aec1",
+    "reference/server/Server/src/main/core/game/system/command/sets/QuestCommandSet.kt": "f5cb88da93305a7c5b233ac76f0cc4a6cb92045845237a9603102bd216280a75",
+    "reference/server/Server/src/main/core/plugin/ClassScanner.kt": "e395febbe8a80c41413a9809603a3194b78d5da774bd08339465bc52d9a03762",
+    "reference/server/Server/src/main/core/tools/Globals.kt": "d96171014cf3f1786c65cf36590aa3b882370121e3bf966af5d1c48202ab567b",
+    "reference/server/Server/src/main/core/tools/SystemLogger.kt": "7119ef8a19c691f0d5054a978295b080d4ea5f94921e1e7a7545fd5b02cae561",
+    "tools/port_quests.py": "b1ea9611fb3c36660af191c4cd2265233a947609d410869f81733bf5e7bb88dd",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "tables": {
+    "buttons": [
+      [
+        -1,
+        ""
+      ],
+      [
+        0,
+        ""
+      ],
+      [
+        1,
+        ""
+      ],
+      [
+        2,
+        ""
+      ],
+      [
+        3,
+        ""
+      ],
+      [
+        4,
+        ""
+      ],
+      [
+        5,
+        ""
+      ],
+      [
+        6,
+        ""
+      ],
+      [
+        7,
+        ""
+      ],
+      [
+        8,
+        ""
+      ],
+      [
+        9,
+        ""
+      ],
+      [
+        10,
+        "Myths of the White Lands"
+      ],
+      [
+        11,
+        "Myths of the White Lands"
+      ],
+      [
+        12,
+        "Free Quests"
+      ],
+      [
+        13,
+        "Black Knights' Fortress"
+      ],
+      [
+        14,
+        "Cook's Assistant"
+      ],
+      [
+        15,
+        "Demon Slayer"
+      ],
+      [
+        16,
+        "Doric's Quest"
+      ],
+      [
+        17,
+        "Dragon Slayer"
+      ],
+      [
+        18,
+        "Ernest the Chicken"
+      ],
+      [
+        19,
+        "Goblin Diplomacy"
+      ],
+      [
+        20,
+        "Imp Catcher"
+      ],
+      [
+        21,
+        "The Knight's Sword"
+      ],
+      [
+        22,
+        "Pirate's Treasure"
+      ],
+      [
+        23,
+        "Prince Ali Rescue"
+      ],
+      [
+        24,
+        "The Restless Ghost"
+      ],
+      [
+        25,
+        "Romeo & Juliet"
+      ],
+      [
+        26,
+        "Rune Mysteries"
+      ],
+      [
+        27,
+        "Sheep Shearer"
+      ],
+      [
+        28,
+        "Shield of Arrav"
+      ],
+      [
+        29,
+        "Vampire Slayer"
+      ],
+      [
+        30,
+        "Witch's Potion"
+      ],
+      [
+        31,
+        "Members' Quests"
+      ],
+      [
+        32,
+        "Animal Magnetism"
+      ],
+      [
+        33,
+        "Between a Rock..."
+      ],
+      [
+        34,
+        "Big Chompy Bird Hunting"
+      ],
+      [
+        35,
+        "Biohazard"
+      ],
+      [
+        36,
+        "Cabin Fever"
+      ],
+      [
+        37,
+        "Clock Tower"
+      ],
+      [
+        38,
+        "Contact!"
+      ],
+      [
+        39,
+        "Zogre Flesh Eaters"
+      ],
+      [
+        40,
+        "Creature of Fenkenstrain"
+      ],
+      [
+        41,
+        "Darkness of Hallowvale"
+      ],
+      [
+        42,
+        "Death to the Dorgeshuun"
+      ],
+      [
+        43,
+        "Death Plateau"
+      ],
+      [
+        44,
+        "Desert Treasure"
+      ],
+      [
+        45,
+        "Devious Minds"
+      ],
+      [
+        46,
+        "The Dig Site"
+      ],
+      [
+        47,
+        "Druidic Ritual"
+      ],
+      [
+        48,
+        "Dwarf Cannon"
+      ],
+      [
+        49,
+        "Eadgar's Ruse"
+      ],
+      [
+        50,
+        "Eagles' Peak"
+      ],
+      [
+        51,
+        "Elemental Workshop I"
+      ],
+      [
+        52,
+        "Elemental Workshop II"
+      ],
+      [
+        53,
+        "Enakhra's Lament"
+      ],
+      [
+        54,
+        "Enlightened Journey"
+      ],
+      [
+        55,
+        "The Eyes of Glouphrie"
+      ],
+      [
+        56,
+        "Fairytale I - Growing Pains"
+      ],
+      [
+        57,
+        "Fairytale II - Cure a Queen"
+      ],
+      [
+        58,
+        "Family Crest"
+      ],
+      [
+        59,
+        "The Feud"
+      ],
+      [
+        60,
+        "Fight Arena"
+      ],
+      [
+        61,
+        "Fishing Contest"
+      ],
+      [
+        62,
+        "Forgettable Tale..."
+      ],
+      [
+        63,
+        "The Fremennik Trials"
+      ],
+      [
+        64,
+        "Waterfall Quest"
+      ],
+      [
+        65,
+        "Garden of Tranquility"
+      ],
+      [
+        66,
+        "Gertrude's Cat"
+      ],
+      [
+        67,
+        "Ghosts Ahoy"
+      ],
+      [
+        68,
+        "The Giant Dwarf"
+      ],
+      [
+        69,
+        "The Golem"
+      ],
+      [
+        70,
+        "The Grand Tree"
+      ],
+      [
+        71,
+        "The Hand in the Sand"
+      ],
+      [
+        72,
+        "Haunted Mine"
+      ],
+      [
+        73,
+        "Hazeel Cult"
+      ],
+      [
+        74,
+        "Heroes' Quest"
+      ],
+      [
+        75,
+        "Holy Grail"
+      ],
+      [
+        76,
+        "Horror from the Deep"
+      ],
+      [
+        77,
+        "Icthlarin's Little Helper"
+      ],
+      [
+        78,
+        "In Aid of the Myreque"
+      ],
+      [
+        79,
+        "In Search of the Myreque"
+      ],
+      [
+        80,
+        "Jungle Potion"
+      ],
+      [
+        81,
+        "Legend's Quest"
+      ],
+      [
+        82,
+        "Lost City"
+      ],
+      [
+        83,
+        "The Lost Tribe"
+      ],
+      [
+        84,
+        "Lunar Diplomacy"
+      ],
+      [
+        85,
+        "Making History"
+      ],
+      [
+        86,
+        "Merlin's Crystal"
+      ],
+      [
+        87,
+        "Monkey Madness"
+      ],
+      [
+        88,
+        "Monk's Friend"
+      ],
+      [
+        89,
+        "Mountain Daughter"
+      ],
+      [
+        90,
+        "Mourning's End Part I"
+      ],
+      [
+        91,
+        "Mourning's End Part II"
+      ],
+      [
+        92,
+        "Murder Mystery"
+      ],
+      [
+        93,
+        "My Arm's Big Adventure"
+      ],
+      [
+        94,
+        "Nature Spirit"
+      ],
+      [
+        95,
+        "Observatory Quest"
+      ],
+      [
+        96,
+        "One Small Favour"
+      ],
+      [
+        97,
+        "Plague City"
+      ],
+      [
+        98,
+        "Priest in Peril"
+      ],
+      [
+        99,
+        "Rag and Bone Man"
+      ],
+      [
+        100,
+        "Ratcatchers"
+      ],
+      [
+        101,
+        "Recipe for Disaster"
+      ],
+      [
+        102,
+        "Recruitment Drive"
+      ],
+      [
+        103,
+        "Regicide"
+      ],
+      [
+        104,
+        "Roving Elves"
+      ],
+      [
+        105,
+        "Royal Trouble"
+      ],
+      [
+        106,
+        "Rum Deal"
+      ],
+      [
+        107,
+        "Scorpion Catcher"
+      ],
+      [
+        108,
+        "Sea Slug"
+      ],
+      [
+        109,
+        "The Slug Menace"
+      ],
+      [
+        110,
+        "Shades of Mort'ton"
+      ],
+      [
+        111,
+        "Shadow of the Storm"
+      ],
+      [
+        112,
+        "Sheep Herder"
+      ],
+      [
+        113,
+        "Shilo Village"
+      ],
+      [
+        114,
+        "A Soul's Bane"
+      ],
+      [
+        115,
+        "Spirits of the Elid"
+      ],
+      [
+        116,
+        "Swan Song"
+      ],
+      [
+        117,
+        "Tai Bwo Wannai Trio"
+      ],
+      [
+        118,
+        "A Tail of Two Cats"
+      ],
+      [
+        119,
+        "Tears of Guthix"
+      ],
+      [
+        120,
+        "Temple of Ikov"
+      ],
+      [
+        121,
+        "Throne of Miscellania"
+      ],
+      [
+        122,
+        "The Tourist Trap"
+      ],
+      [
+        123,
+        "Witch's House"
+      ],
+      [
+        124,
+        "Tree Gnome Village"
+      ],
+      [
+        125,
+        "Tribal Totem"
+      ],
+      [
+        126,
+        "Troll Romance"
+      ],
+      [
+        127,
+        "Troll Stronghold"
+      ],
+      [
+        128,
+        "Underground Pass"
+      ],
+      [
+        129,
+        "Wanted!"
+      ],
+      [
+        130,
+        "Watchtower"
+      ],
+      [
+        131,
+        "Cold War"
+      ],
+      [
+        132,
+        "The Fremennik Isles"
+      ],
+      [
+        133,
+        "Tower of Life"
+      ],
+      [
+        134,
+        "The Great Brain Robbery"
+      ],
+      [
+        135,
+        "What Lies Below"
+      ],
+      [
+        136,
+        "Olaf's Quest"
+      ],
+      [
+        137,
+        "Another Slice of H.A.M"
+      ],
+      [
+        138,
+        "Dream Mentor"
+      ],
+      [
+        139,
+        "Grim Tales"
+      ],
+      [
+        140,
+        "King's Ransom"
+      ],
+      [
+        141,
+        "The Path of Glouphrie"
+      ],
+      [
+        142,
+        "Back to my Roots"
+      ],
+      [
+        143,
+        "Land of the Goblins"
+      ],
+      [
+        144,
+        "Dealing with Scabaras"
+      ],
+      [
+        145,
+        "Wolf Whistle"
+      ],
+      [
+        146,
+        "As a First Resort..."
+      ],
+      [
+        147,
+        "Catapult Construction"
+      ],
+      [
+        148,
+        "Kennith's Concerns"
+      ],
+      [
+        149,
+        "Legacy of Seergaze"
+      ],
+      [
+        150,
+        "Perils of Ice Mountain"
+      ],
+      [
+        151,
+        "TokTz-Ket-Dill"
+      ],
+      [
+        152,
+        "Smoking Kills"
+      ],
+      [
+        153,
+        "Rocking Out"
+      ],
+      [
+        154,
+        "Spirit of Summer"
+      ],
+      [
+        155,
+        "Meeting History"
+      ],
+      [
+        156,
+        "All Fired Up"
+      ],
+      [
+        157,
+        "Summer's End"
+      ],
+      [
+        158,
+        "Defender of Varrock"
+      ],
+      [
+        159,
+        "Swept Away"
+      ],
+      [
+        160,
+        "While Guthix Sleeps"
+      ],
+      [
+        161,
+        "In Pyre Need"
+      ],
+      [
+        162,
+        "Myths of the White Lands"
+      ],
+      [
+        163,
+        ""
+      ],
+      [
+        164,
+        ""
+      ],
+      [
+        165,
+        ""
+      ],
+      [
+        166,
+        ""
+      ],
+      [
+        167,
+        ""
+      ],
+      [
+        168,
+        ""
+      ],
+      [
+        169,
+        ""
+      ],
+      [
+        170,
+        ""
+      ]
+    ],
+    "quests": [
+      [
+        "MYTHS_OF_THE_WHITE_LANDS",
+        "Myths of the White Lands",
+        "Myths of the White Lands"
+      ],
+      [
+        "BLACK_KNIGHTS_FORTRESS",
+        "Black Knights' Fortress",
+        "Black Knights' Fortress"
+      ],
+      [
+        "COOKS_ASSISTANT",
+        "Cook's Assistant",
+        "Cook's Assistant"
+      ],
+      [
+        "DEMON_SLAYER",
+        "Demon Slayer",
+        "Demon Slayer"
+      ],
+      [
+        "DORICS_QUEST",
+        "Doric's Quest",
+        "Doric's Quest"
+      ],
+      [
+        "DRAGON_SLAYER",
+        "Dragon Slayer",
+        "Dragon Slayer"
+      ],
+      [
+        "ERNEST_THE_CHICKEN",
+        "Ernest the Chicken",
+        "Ernest the Chicken"
+      ],
+      [
+        "GOBLIN_DIPLOMACY",
+        "Goblin Diplomacy",
+        "Goblin Diplomacy"
+      ],
+      [
+        "IMP_CATCHER",
+        "Imp Catcher",
+        "Imp Catcher"
+      ],
+      [
+        "THE_KNIGHTS_SWORD",
+        "The Knight's Sword",
+        "The Knight's Sword"
+      ],
+      [
+        "PIRATES_TREASURE",
+        "Pirate's Treasure",
+        "Pirate's Treasure"
+      ],
+      [
+        "PRINCE_ALI_RESCUE",
+        "Prince Ali Rescue",
+        "Prince Ali Rescue"
+      ],
+      [
+        "THE_RESTLESS_GHOST",
+        "The Restless Ghost",
+        "The Restless Ghost"
+      ],
+      [
+        "ROMEO_JULIET",
+        "Romeo & Juliet",
+        "Romeo & Juliet"
+      ],
+      [
+        "RUNE_MYSTERIES",
+        "Rune Mysteries",
+        "Rune Mysteries"
+      ],
+      [
+        "SHEEP_SHEARER",
+        "Sheep Shearer",
+        "Sheep Shearer"
+      ],
+      [
+        "SHIELD_OF_ARRAV",
+        "Shield of Arrav",
+        "Shield of Arrav"
+      ],
+      [
+        "VAMPIRE_SLAYER",
+        "Vampire Slayer",
+        "Vampire Slayer"
+      ],
+      [
+        "WITCHS_POTION",
+        "Witch's Potion",
+        "Witch's Potion"
+      ],
+      [
+        "ANIMAL_MAGNETISM",
+        "Animal Magnetism",
+        "Animal Magnetism"
+      ],
+      [
+        "BETWEEN_A_ROCK",
+        "Between a Rock...",
+        "Between a Rock..."
+      ],
+      [
+        "BIG_CHOMPY_BIRD_HUNTING",
+        "Big Chompy Bird Hunting",
+        "Big Chompy Bird Hunting"
+      ],
+      [
+        "BIOHAZARD",
+        "Biohazard",
+        "Biohazard"
+      ],
+      [
+        "CABIN_FEVER",
+        "Cabin Fever",
+        "Cabin Fever"
+      ],
+      [
+        "CLOCK_TOWER",
+        "Clock Tower",
+        "Clock Tower"
+      ],
+      [
+        "CONTACT",
+        "Contact!",
+        "Contact!"
+      ],
+      [
+        "ZOGRE_FLESH_EATERS",
+        "Zogre Flesh Eaters",
+        "Zogre Flesh Eaters"
+      ],
+      [
+        "CREATURE_OF_FENKENSTRAIN",
+        "Creature of Fenkenstrain",
+        "Creature of Fenkenstrain"
+      ],
+      [
+        "DARKNESS_OF_HALLOWVALE",
+        "Darkness of Hallowvale",
+        "Darkness of Hallowvale"
+      ],
+      [
+        "DEATH_TO_THE_DORGESHUUN",
+        "Death to the Dorgeshuun",
+        "Death to the Dorgeshuun"
+      ],
+      [
+        "DEATH_PLATEAU",
+        "Death Plateau",
+        "Death Plateau"
+      ],
+      [
+        "DESERT_TREASURE",
+        "Desert Treasure",
+        "Desert Treasure"
+      ],
+      [
+        "DEVIOUS_MINDS",
+        "Devious Minds",
+        "Devious Minds"
+      ],
+      [
+        "THE_DIG_SITE",
+        "The Dig Site",
+        "The Dig Site"
+      ],
+      [
+        "DRUIDIC_RITUAL",
+        "Druidic Ritual",
+        "Druidic Ritual"
+      ],
+      [
+        "DWARF_CANNON",
+        "Dwarf Cannon",
+        "Dwarf Cannon"
+      ],
+      [
+        "EADGARS_RUSE",
+        "Eadgar's Ruse",
+        "Eadgar's Ruse"
+      ],
+      [
+        "EAGLES_PEAK",
+        "Eagles' Peak",
+        "Eagles' Peak"
+      ],
+      [
+        "ELEMENTAL_WORKSHOP_I",
+        "Elemental Workshop I",
+        "Elemental Workshop I"
+      ],
+      [
+        "ELEMENTAL_WORKSHOP_II",
+        "Elemental Workshop II",
+        "Elemental Workshop II"
+      ],
+      [
+        "ENAKHRAS_LAMENT",
+        "Enakhra's Lament",
+        "Enakhra's Lament"
+      ],
+      [
+        "ENLIGHTENED_JOURNEY",
+        "Enlightened Journey",
+        "Enlightened Journey"
+      ],
+      [
+        "THE_EYES_OF_GLOUPHRIE",
+        "The Eyes of Glouphrie",
+        "The Eyes of Glouphrie"
+      ],
+      [
+        "FAIRYTALE_I_GROWING_PAINS",
+        "Fairytale I - Growing Pains",
+        "Fairytale I - Growing Pains"
+      ],
+      [
+        "FAIRYTALE_II_CURE_A_QUEEN",
+        "Fairytale II - Cure a Queen",
+        "Fairytale II - Cure a Queen"
+      ],
+      [
+        "FAMILY_CREST",
+        "Family Crest",
+        "Family Crest"
+      ],
+      [
+        "THE_FEUD",
+        "The Feud",
+        "The Feud"
+      ],
+      [
+        "FIGHT_ARENA",
+        "Fight Arena",
+        "Fight Arena"
+      ],
+      [
+        "FISHING_CONTEST",
+        "Fishing Contest",
+        "Fishing Contest"
+      ],
+      [
+        "FORGETTABLE_TALE",
+        "Forgettable Tale...",
+        "Forgettable Tale..."
+      ],
+      [
+        "THE_FREMENNIK_TRIALS",
+        "The Fremennik Trials",
+        "The Fremennik Trials"
+      ],
+      [
+        "WATERFALL_QUEST",
+        "Waterfall Quest",
+        "Waterfall Quest"
+      ],
+      [
+        "GARDEN_OF_TRANQUILITY",
+        "Garden of Tranquility",
+        "Garden of Tranquility"
+      ],
+      [
+        "GERTRUDES_CAT",
+        "Gertrude's Cat",
+        "Gertrude's Cat"
+      ],
+      [
+        "GHOSTS_AHOY",
+        "Ghosts Ahoy",
+        "Ghosts Ahoy"
+      ],
+      [
+        "THE_GIANT_DWARF",
+        "The Giant Dwarf",
+        "The Giant Dwarf"
+      ],
+      [
+        "THE_GOLEM",
+        "The Golem",
+        "The Golem"
+      ],
+      [
+        "THE_GRAND_TREE",
+        "The Grand Tree",
+        "The Grand Tree"
+      ],
+      [
+        "THE_HAND_IN_THE_SAND",
+        "The Hand in the Sand",
+        "The Hand in the Sand"
+      ],
+      [
+        "HAUNTED_MINE",
+        "Haunted Mine",
+        "Haunted Mine"
+      ],
+      [
+        "HAZEEL_CULT",
+        "Hazeel Cult",
+        "Hazeel Cult"
+      ],
+      [
+        "HEROES_QUEST",
+        "Heroes' Quest",
+        "Heroes' Quest"
+      ],
+      [
+        "HOLY_GRAIL",
+        "Holy Grail",
+        "Holy Grail"
+      ],
+      [
+        "HORROR_FROM_THE_DEEP",
+        "Horror from the Deep",
+        "Horror from the Deep"
+      ],
+      [
+        "ICTHLARINS_LITTLE_HELPER",
+        "Icthlarin's Little Helper",
+        "Icthlarin's Little Helper"
+      ],
+      [
+        "IN_AID_OF_THE_MYREQUE",
+        "In Aid of the Myreque",
+        "In Aid of the Myreque"
+      ],
+      [
+        "IN_SEARCH_OF_THE_MYREQUE",
+        "In Search of the Myreque",
+        "In Search of the Myreque"
+      ],
+      [
+        "JUNGLE_POTION",
+        "Jungle Potion",
+        "Jungle Potion"
+      ],
+      [
+        "LEGENDS_QUEST",
+        "Legend's Quest",
+        "Legend's Quest"
+      ],
+      [
+        "LOST_CITY",
+        "Lost City",
+        "Lost City"
+      ],
+      [
+        "THE_LOST_TRIBE",
+        "The Lost Tribe",
+        "The Lost Tribe"
+      ],
+      [
+        "LUNAR_DIPLOMACY",
+        "Lunar Diplomacy",
+        "Lunar Diplomacy"
+      ],
+      [
+        "MAKING_HISTORY",
+        "Making History",
+        "Making History"
+      ],
+      [
+        "MERLINS_CRYSTAL",
+        "Merlin's Crystal",
+        "Merlin's Crystal"
+      ],
+      [
+        "MONKEY_MADNESS",
+        "Monkey Madness",
+        "Monkey Madness"
+      ],
+      [
+        "MONKS_FRIEND",
+        "Monk's Friend",
+        "Monk's Friend"
+      ],
+      [
+        "MOUNTAIN_DAUGHTER",
+        "Mountain Daughter",
+        "Mountain Daughter"
+      ],
+      [
+        "MOURNINGS_END_PART_I",
+        "Mourning's End Part I",
+        "Mourning's End Part I"
+      ],
+      [
+        "MOURNINGS_END_PART_II",
+        "Mourning's End Part II",
+        "Mourning's End Part II"
+      ],
+      [
+        "MURDER_MYSTERY",
+        "Murder Mystery",
+        "Murder Mystery"
+      ],
+      [
+        "MY_ARMS_BIG_ADVENTURE",
+        "My Arm's Big Adventure",
+        "My Arm's Big Adventure"
+      ],
+      [
+        "NATURE_SPIRIT",
+        "Nature Spirit",
+        "Nature Spirit"
+      ],
+      [
+        "OBSERVATORY_QUEST",
+        "Observatory Quest",
+        "Observatory Quest"
+      ],
+      [
+        "ONE_SMALL_FAVOUR",
+        "One Small Favour",
+        "One Small Favour"
+      ],
+      [
+        "PLAGUE_CITY",
+        "Plague City",
+        "Plague City"
+      ],
+      [
+        "PRIEST_IN_PERIL",
+        "Priest in Peril",
+        "Priest in Peril"
+      ],
+      [
+        "RAG_AND_BONE_MAN",
+        "Rag and Bone Man",
+        "Rag and Bone Man"
+      ],
+      [
+        "RATCATCHERS",
+        "Ratcatchers",
+        "Ratcatchers"
+      ],
+      [
+        "RECIPE_FOR_DISASTER",
+        "Recipe for Disaster",
+        "Recipe for Disaster"
+      ],
+      [
+        "RECRUITMENT_DRIVE",
+        "Recruitment Drive",
+        "Recruitment Drive"
+      ],
+      [
+        "REGICIDE",
+        "Regicide",
+        "Regicide"
+      ],
+      [
+        "ROVING_ELVES",
+        "Roving Elves",
+        "Roving Elves"
+      ],
+      [
+        "ROYAL_TROUBLE",
+        "Royal Trouble",
+        "Royal Trouble"
+      ],
+      [
+        "RUM_DEAL",
+        "Rum Deal",
+        "Rum Deal"
+      ],
+      [
+        "SCORPION_CATCHER",
+        "Scorpion Catcher",
+        "Scorpion Catcher"
+      ],
+      [
+        "SEA_SLUG",
+        "Sea Slug",
+        "Sea Slug"
+      ],
+      [
+        "THE_SLUG_MENACE",
+        "The Slug Menace",
+        "The Slug Menace"
+      ],
+      [
+        "SHADES_OF_MORTTON",
+        "Shades of Mort'ton",
+        "Shades of Mort'ton"
+      ],
+      [
+        "SHADOW_OF_THE_STORM",
+        "Shadow of the Storm",
+        "Shadow of the Storm"
+      ],
+      [
+        "SHEEP_HERDER",
+        "Sheep Herder",
+        "Sheep Herder"
+      ],
+      [
+        "SHILO_VILLAGE",
+        "Shilo Village",
+        "Shilo Village"
+      ],
+      [
+        "A_SOULS_BANE",
+        "A Soul's Bane",
+        "A Soul's Bane"
+      ],
+      [
+        "SPIRITS_OF_THE_ELID",
+        "Spirits of the Elid",
+        "Spirits of the Elid"
+      ],
+      [
+        "SWAN_SONG",
+        "Swan Song",
+        "Swan Song"
+      ],
+      [
+        "TAI_BWO_WANNAI_TRIO",
+        "Tai Bwo Wannai Trio",
+        "Tai Bwo Wannai Trio"
+      ],
+      [
+        "A_TAIL_OF_TWO_CATS",
+        "A Tail of Two Cats",
+        "A Tail of Two Cats"
+      ],
+      [
+        "TEARS_OF_GUTHIX",
+        "Tears of Guthix",
+        "Tears of Guthix"
+      ],
+      [
+        "TEMPLE_OF_IKOV",
+        "Temple of Ikov",
+        "Temple of Ikov"
+      ],
+      [
+        "THRONE_OF_MISCELLANIA",
+        "Throne of Miscellania",
+        "Throne of Miscellania"
+      ],
+      [
+        "THE_TOURIST_TRAP",
+        "The Tourist Trap",
+        "The Tourist Trap"
+      ],
+      [
+        "WITCHS_HOUSE",
+        "Witch's House",
+        "Witch's House"
+      ],
+      [
+        "TREE_GNOME_VILLAGE",
+        "Tree Gnome Village",
+        "Tree Gnome Village"
+      ],
+      [
+        "TRIBAL_TOTEM",
+        "Tribal Totem",
+        "Tribal Totem"
+      ],
+      [
+        "TROLL_ROMANCE",
+        "Troll Romance",
+        "Troll Romance"
+      ],
+      [
+        "TROLL_STRONGHOLD",
+        "Troll Stronghold",
+        "Troll Stronghold"
+      ],
+      [
+        "UNDERGROUND_PASS",
+        "Underground Pass",
+        "Underground Pass"
+      ],
+      [
+        "WANTED",
+        "Wanted!",
+        "Wanted!"
+      ],
+      [
+        "WATCHTOWER",
+        "Watchtower",
+        "Watchtower"
+      ],
+      [
+        "COLD_WAR",
+        "Cold War",
+        "Cold War"
+      ],
+      [
+        "THE_FREMENNIK_ISLES",
+        "The Fremennik Isles",
+        "The Fremennik Isles"
+      ],
+      [
+        "TOWER_OF_LIFE",
+        "Tower of Life",
+        "Tower of Life"
+      ],
+      [
+        "THE_GREAT_BRAIN_ROBBERY",
+        "The Great Brain Robbery",
+        "The Great Brain Robbery"
+      ],
+      [
+        "WHAT_LIES_BELOW",
+        "What Lies Below",
+        "What Lies Below"
+      ],
+      [
+        "OLAFS_QUEST",
+        "Olaf's Quest",
+        "Olaf's Quest"
+      ],
+      [
+        "ANOTHER_SLICE_OF_HAM",
+        "Another Slice of H.A.M",
+        "Another Slice of H.A.M"
+      ],
+      [
+        "DREAM_MENTOR",
+        "Dream Mentor",
+        "Dream Mentor"
+      ],
+      [
+        "GRIM_TALES",
+        "Grim Tales",
+        "Grim Tales"
+      ],
+      [
+        "KINGS_RANSOM",
+        "King's Ransom",
+        "King's Ransom"
+      ],
+      [
+        "THE_PATH_OF_GLOUPHRIE",
+        "The Path of Glouphrie",
+        "The Path of Glouphrie"
+      ],
+      [
+        "BACK_TO_MY_ROOTS",
+        "Back to my Roots",
+        "Back to my Roots"
+      ],
+      [
+        "LAND_OF_THE_GOBLINS",
+        "Land of the Goblins",
+        "Land of the Goblins"
+      ],
+      [
+        "DEALING_WITH_SCABARAS",
+        "Dealing with Scabaras",
+        "Dealing with Scabaras"
+      ],
+      [
+        "WOLF_WHISTLE",
+        "Wolf Whistle",
+        "Wolf Whistle"
+      ],
+      [
+        "AS_A_FIRST_RESORT",
+        "As a First Resort...",
+        "As a First Resort..."
+      ],
+      [
+        "CATAPULT_CONSTRUCTION",
+        "Catapult Construction",
+        "Catapult Construction"
+      ],
+      [
+        "KENNITHS_CONCERNS",
+        "Kennith's Concerns",
+        "Kennith's Concerns"
+      ],
+      [
+        "LEGACY_OF_SEERGAZE",
+        "Legacy of Seergaze",
+        "Legacy of Seergaze"
+      ],
+      [
+        "PERILS_OF_ICE_MOUNTAIN",
+        "Perils of Ice Mountain",
+        "Perils of Ice Mountain"
+      ],
+      [
+        "TOKTZ_KET_DILL",
+        "TokTz-Ket-Dill",
+        "TokTz-Ket-Dill"
+      ],
+      [
+        "SMOKING_KILLS",
+        "Smoking Kills",
+        "Smoking Kills"
+      ],
+      [
+        "ROCKING_OUT",
+        "Rocking Out",
+        "Rocking Out"
+      ],
+      [
+        "SPIRIT_OF_SUMMER",
+        "Spirit of Summer",
+        "Spirit of Summer"
+      ],
+      [
+        "MEETING_HISTORY",
+        "Meeting History",
+        "Meeting History"
+      ],
+      [
+        "ALL_FIRED_UP",
+        "All Fired Up",
+        "All Fired Up"
+      ],
+      [
+        "SUMMERS_END",
+        "Summer's End",
+        "Summer's End"
+      ],
+      [
+        "DEFENDER_OF_VARROCK",
+        "Defender of Varrock",
+        "Defender of Varrock"
+      ],
+      [
+        "SWEPT_AWAY",
+        "Swept Away",
+        "Swept Away"
+      ],
+      [
+        "WHILE_GUTHIX_SLEEPS",
+        "While Guthix Sleeps",
+        "While Guthix Sleeps"
+      ],
+      [
+        "IN_PYRE_NEED",
+        "In Pyre Need",
+        "In Pyre Need"
+      ],
+      [
+        "TEST_QUEST",
+        "Test Quest",
+        "Test Quest"
+      ]
+    ],
+    "requirements": [
+      [
+        "COOK_ASSIST",
+        "COOKS_ASSISTANT",
+        []
+      ],
+      [
+        "DEMON_SLAYER",
+        "DEMON_SLAYER",
+        []
+      ],
+      [
+        "DORIC_QUEST",
+        "DORICS_QUEST",
+        []
+      ],
+      [
+        "DRAGON_SLAYER",
+        "DRAGON_SLAYER",
+        [
+          [
+            "qp",
+            32
+          ]
+        ]
+      ],
+      [
+        "ERNEST",
+        "ERNEST_THE_CHICKEN",
+        []
+      ],
+      [
+        "GOBLIN_DIP",
+        "GOBLIN_DIPLOMACY",
+        []
+      ],
+      [
+        "IMP_CATCHER",
+        "IMP_CATCHER",
+        []
+      ],
+      [
+        "KNIGHT_SWORD",
+        "THE_KNIGHTS_SWORD",
+        [
+          [
+            "skill",
+            14,
+            10,
+            true
+          ]
+        ]
+      ],
+      [
+        "PIRATE_T",
+        "PIRATES_TREASURE",
+        []
+      ],
+      [
+        "ALI_RESCUE",
+        "PRINCE_ALI_RESCUE",
+        []
+      ],
+      [
+        "RESTLESS_GHOST",
+        "THE_RESTLESS_GHOST",
+        []
+      ],
+      [
+        "ROMEO",
+        "ROMEO_JULIET",
+        []
+      ],
+      [
+        "RUNE_MYST",
+        "RUNE_MYSTERIES",
+        []
+      ],
+      [
+        "SHEEP",
+        "SHEEP_SHEARER",
+        []
+      ],
+      [
+        "ARRAV",
+        "SHIELD_OF_ARRAV",
+        []
+      ],
+      [
+        "VAMPIRE",
+        "VAMPIRE_SLAYER",
+        []
+      ],
+      [
+        "DORIC",
+        "DORICS_QUEST",
+        []
+      ],
+      [
+        "RUNE_MYSTERIES",
+        "RUNE_MYSTERIES",
+        []
+      ],
+      [
+        "BLACK_KNIGHT",
+        "BLACK_KNIGHTS_FORTRESS",
+        [
+          [
+            "qp",
+            12
+          ]
+        ]
+      ],
+      [
+        "WITCH_POTION",
+        "WITCHS_POTION",
+        []
+      ],
+      [
+        "DRUIDIC_RITUAL",
+        "DRUIDIC_RITUAL",
+        []
+      ],
+      [
+        "LOST_CITY",
+        "LOST_CITY",
+        [
+          [
+            "skill",
+            12,
+            31,
+            true
+          ],
+          [
+            "skill",
+            8,
+            36,
+            true
+          ]
+        ]
+      ],
+      [
+        "WITCH_HOUSE",
+        "WITCHS_HOUSE",
+        []
+      ],
+      [
+        "MERLIN",
+        "MERLINS_CRYSTAL",
+        []
+      ],
+      [
+        "HERO",
+        "HEROES_QUEST",
+        [
+          [
+            "qp",
+            55
+          ],
+          [
+            "skill",
+            7,
+            53,
+            true
+          ],
+          [
+            "skill",
+            10,
+            53,
+            true
+          ],
+          [
+            "skill",
+            15,
+            25,
+            true
+          ],
+          [
+            "skill",
+            14,
+            50,
+            true
+          ],
+          [
+            "quest",
+            "ARRAV",
+            100
+          ],
+          [
+            "quest",
+            "LOST_CITY",
+            100
+          ],
+          [
+            "quest",
+            "MERLIN",
+            100
+          ],
+          [
+            "quest",
+            "DRAGON_SLAYER",
+            100
+          ]
+        ]
+      ],
+      [
+        "SCORP_CATCHER",
+        "SCORPION_CATCHER",
+        [
+          [
+            "skill",
+            5,
+            31,
+            false
+          ]
+        ]
+      ],
+      [
+        "FAMILY_CREST",
+        "FAMILY_CREST",
+        [
+          [
+            "skill",
+            14,
+            40,
+            true
+          ],
+          [
+            "skill",
+            13,
+            40,
+            true
+          ],
+          [
+            "skill",
+            6,
+            59,
+            true
+          ],
+          [
+            "skill",
+            12,
+            40,
+            true
+          ]
+        ]
+      ],
+      [
+        "FISHING_CONTEST",
+        "FISHING_CONTEST",
+        [
+          [
+            "skill",
+            10,
+            10,
+            false
+          ]
+        ]
+      ],
+      [
+        "TOTEM",
+        "TRIBAL_TOTEM",
+        [
+          [
+            "skill",
+            17,
+            21,
+            false
+          ]
+        ]
+      ],
+      [
+        "MONK",
+        "MONKS_FRIEND",
+        []
+      ],
+      [
+        "IKOV",
+        "TEMPLE_OF_IKOV",
+        [
+          [
+            "skill",
+            17,
+            42,
+            true
+          ],
+          [
+            "skill",
+            4,
+            40,
+            false
+          ]
+        ]
+      ],
+      [
+        "CLOCK_TOWER",
+        "CLOCK_TOWER",
+        []
+      ],
+      [
+        "GRAIL",
+        "HOLY_GRAIL",
+        [
+          [
+            "quest",
+            "MERLIN",
+            100
+          ],
+          [
+            "skill",
+            0,
+            20,
+            false
+          ]
+        ]
+      ],
+      [
+        "GNOME_VILLAGE",
+        "TREE_GNOME_VILLAGE",
+        []
+      ],
+      [
+        "FIGHT_ARENA",
+        "FIGHT_ARENA",
+        []
+      ],
+      [
+        "HAZEEL",
+        "HAZEEL_CULT",
+        []
+      ],
+      [
+        "SHEEP_HERDER",
+        "SHEEP_HERDER",
+        []
+      ],
+      [
+        "PLAGUE_CITY",
+        "PLAGUE_CITY",
+        []
+      ],
+      [
+        "SEA_SLUG",
+        "SEA_SLUG",
+        [
+          [
+            "skill",
+            11,
+            30,
+            true
+          ]
+        ]
+      ],
+      [
+        "WATERFALL",
+        "WATERFALL_QUEST",
+        []
+      ],
+      [
+        "POTION",
+        "JUNGLE_POTION",
+        [
+          [
+            "skill",
+            15,
+            3,
+            true
+          ],
+          [
+            "quest",
+            "DRUIDIC_RITUAL",
+            100
+          ]
+        ]
+      ],
+      [
+        "GRAND_TREE",
+        "THE_GRAND_TREE",
+        [
+          [
+            "skill",
+            16,
+            25,
+            true
+          ]
+        ]
+      ],
+      [
+        "BIOHAZARD",
+        "BIOHAZARD",
+        [
+          [
+            "quest",
+            "PLAGUE_CITY",
+            100
+          ]
+        ]
+      ],
+      [
+        "UNDERGROUND_PASS",
+        "UNDERGROUND_PASS",
+        [
+          [
+            "skill",
+            4,
+            25,
+            false
+          ],
+          [
+            "quest",
+            "BIOHAZARD",
+            100
+          ],
+          [
+            "quest",
+            "PLAGUE_CITY",
+            100
+          ]
+        ]
+      ],
+      [
+        "OBSERVATORY",
+        "OBSERVATORY_QUEST",
+        []
+      ],
+      [
+        "TOURIST",
+        "THE_TOURIST_TRAP",
+        [
+          [
+            "skill",
+            9,
+            10,
+            true
+          ],
+          [
+            "skill",
+            13,
+            20,
+            true
+          ]
+        ]
+      ],
+      [
+        "WATCHTOWER",
+        "WATCHTOWER",
+        [
+          [
+            "skill",
+            6,
+            14,
+            true
+          ],
+          [
+            "skill",
+            17,
+            15,
+            true
+          ],
+          [
+            "skill",
+            16,
+            25,
+            true
+          ],
+          [
+            "skill",
+            15,
+            14,
+            true
+          ],
+          [
+            "skill",
+            14,
+            40,
+            true
+          ]
+        ]
+      ],
+      [
+        "DWARF_CANNON",
+        "DWARF_CANNON",
+        []
+      ],
+      [
+        "MURDER_MYS",
+        "MURDER_MYSTERY",
+        []
+      ],
+      [
+        "DIG_SITE",
+        "THE_DIG_SITE",
+        [
+          [
+            "skill",
+            16,
+            10,
+            true
+          ],
+          [
+            "skill",
+            15,
+            10,
+            true
+          ],
+          [
+            "skill",
+            17,
+            25,
+            true
+          ]
+        ]
+      ],
+      [
+        "GERTRUDE",
+        "GERTRUDES_CAT",
+        []
+      ],
+      [
+        "SHILO",
+        "SHILO_VILLAGE",
+        [
+          [
+            "quest",
+            "POTION",
+            100
+          ],
+          [
+            "skill",
+            12,
+            20,
+            true
+          ],
+          [
+            "skill",
+            16,
+            32,
+            true
+          ]
+        ]
+      ],
+      [
+        "LEGEND",
+        "LEGENDS_QUEST",
+        [
+          [
+            "qp",
+            107
+          ],
+          [
+            "skill",
+            16,
+            50,
+            true
+          ],
+          [
+            "skill",
+            12,
+            50,
+            true
+          ],
+          [
+            "skill",
+            15,
+            45,
+            true
+          ],
+          [
+            "skill",
+            6,
+            56,
+            true
+          ],
+          [
+            "skill",
+            14,
+            52,
+            true
+          ],
+          [
+            "skill",
+            5,
+            42,
+            true
+          ],
+          [
+            "skill",
+            13,
+            50,
+            true
+          ],
+          [
+            "skill",
+            2,
+            50,
+            true
+          ],
+          [
+            "skill",
+            17,
+            50,
+            true
+          ],
+          [
+            "skill",
+            8,
+            50,
+            true
+          ],
+          [
+            "quest",
+            "FAMILY_CREST",
+            100
+          ],
+          [
+            "quest",
+            "HERO",
+            100
+          ],
+          [
+            "quest",
+            "SHILO",
+            100
+          ],
+          [
+            "quest",
+            "UNDERGROUND_PASS",
+            100
+          ],
+          [
+            "quest",
+            "WATERFALL",
+            100
+          ]
+        ]
+      ],
+      [
+        "DEATH_PLATEAU",
+        "DEATH_PLATEAU",
+        []
+      ],
+      [
+        "TROLL_STRONGHOLD",
+        "TROLL_STRONGHOLD",
+        [
+          [
+            "quest",
+            "DEATH_PLATEAU",
+            100
+          ],
+          [
+            "skill",
+            16,
+            15,
+            true
+          ]
+        ]
+      ],
+      [
+        "EADGAR",
+        "EADGARS_RUSE",
+        [
+          [
+            "quest",
+            "DRUIDIC_RITUAL",
+            100
+          ],
+          [
+            "quest",
+            "TROLL_STRONGHOLD",
+            100
+          ],
+          [
+            "skill",
+            15,
+            31,
+            true
+          ]
+        ]
+      ],
+      [
+        "CHOMPY",
+        "BIG_CHOMPY_BIRD_HUNTING",
+        [
+          [
+            "skill",
+            9,
+            5,
+            true
+          ],
+          [
+            "skill",
+            7,
+            30,
+            true
+          ],
+          [
+            "skill",
+            4,
+            30,
+            false
+          ]
+        ]
+      ],
+      [
+        "ELEMENTAL_W1",
+        "ELEMENTAL_WORKSHOP_I",
+        [
+          [
+            "skill",
+            14,
+            20,
+            true
+          ],
+          [
+            "skill",
+            13,
+            20,
+            true
+          ],
+          [
+            "skill",
+            12,
+            20,
+            true
+          ]
+        ]
+      ],
+      [
+        "PRIEST",
+        "PRIEST_IN_PERIL",
+        []
+      ],
+      [
+        "NATURE_SPIRIT",
+        "NATURE_SPIRIT",
+        [
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "quest",
+            "RESTLESS_GHOST",
+            100
+          ]
+        ]
+      ],
+      [
+        "REGICIDE",
+        "REGICIDE",
+        [
+          [
+            "quest",
+            "UNDERGROUND_PASS",
+            100
+          ],
+          [
+            "skill",
+            12,
+            10,
+            false
+          ],
+          [
+            "skill",
+            16,
+            56,
+            true
+          ]
+        ]
+      ],
+      [
+        "TAI_BWO",
+        "TAI_BWO_WANNAI_TRIO",
+        [
+          [
+            "skill",
+            16,
+            15,
+            true
+          ],
+          [
+            "skill",
+            7,
+            30,
+            false
+          ],
+          [
+            "skill",
+            10,
+            65,
+            true
+          ],
+          [
+            "quest",
+            "POTION",
+            100
+          ]
+        ]
+      ],
+      [
+        "SHADES",
+        "SHADES_OF_MORTTON",
+        [
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "skill",
+            12,
+            20,
+            true
+          ],
+          [
+            "skill",
+            15,
+            15,
+            true
+          ],
+          [
+            "skill",
+            11,
+            5,
+            true
+          ]
+        ]
+      ],
+      [
+        "FREM_TRIALS",
+        "THE_FREMENNIK_TRIALS",
+        [
+          [
+            "skill",
+            9,
+            25,
+            true
+          ],
+          [
+            "skill",
+            8,
+            40,
+            true
+          ],
+          [
+            "skill",
+            12,
+            40,
+            true
+          ]
+        ]
+      ],
+      [
+        "HORROR_DEEP",
+        "HORROR_FROM_THE_DEEP",
+        [
+          [
+            "skill",
+            16,
+            35,
+            true
+          ]
+        ]
+      ],
+      [
+        "THRONE",
+        "THRONE_OF_MISCELLANIA",
+        [
+          [
+            "quest",
+            "HERO",
+            100
+          ],
+          [
+            "quest",
+            "FREM_TRIALS",
+            100
+          ]
+        ]
+      ],
+      [
+        "MONKEY",
+        "MONKEY_MADNESS",
+        [
+          [
+            "quest",
+            "GRAND_TREE",
+            100
+          ],
+          [
+            "quest",
+            "GNOME_VILLAGE",
+            100
+          ]
+        ]
+      ],
+      [
+        "MINE",
+        "HAUNTED_MINE",
+        [
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "skill",
+            12,
+            35,
+            true
+          ],
+          [
+            "skill",
+            16,
+            15,
+            true
+          ]
+        ]
+      ],
+      [
+        "TROLL_ROMANCE",
+        "TROLL_ROMANCE",
+        [
+          [
+            "quest",
+            "TROLL_STRONGHOLD",
+            100
+          ],
+          [
+            "skill",
+            16,
+            28,
+            true
+          ]
+        ]
+      ],
+      [
+        "SEARCH_MYREQUE",
+        "IN_SEARCH_OF_THE_MYREQUE",
+        [
+          [
+            "quest",
+            "NATURE_SPIRIT",
+            100
+          ],
+          [
+            "skill",
+            16,
+            25,
+            true
+          ]
+        ]
+      ],
+      [
+        "FENKENSTRAIN",
+        "CREATURE_OF_FENKENSTRAIN",
+        [
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "quest",
+            "RESTLESS_GHOST",
+            100
+          ],
+          [
+            "skill",
+            17,
+            25,
+            true
+          ],
+          [
+            "skill",
+            12,
+            20,
+            true
+          ]
+        ]
+      ],
+      [
+        "ROVING_ELVES",
+        "ROVING_ELVES",
+        [
+          [
+            "quest",
+            "REGICIDE",
+            100
+          ],
+          [
+            "quest",
+            "WATERFALL",
+            100
+          ],
+          [
+            "skill",
+            16,
+            56,
+            true
+          ]
+        ]
+      ],
+      [
+        "GHOSTS_AHOY",
+        "GHOSTS_AHOY",
+        [
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "quest",
+            "RESTLESS_GHOST",
+            100
+          ],
+          [
+            "skill",
+            16,
+            25,
+            true
+          ],
+          [
+            "skill",
+            7,
+            20,
+            true
+          ]
+        ]
+      ],
+      [
+        "FAVOR",
+        "ONE_SMALL_FAVOUR",
+        [
+          [
+            "quest",
+            "RUNE_MYSTERIES",
+            100
+          ],
+          [
+            "quest",
+            "SHILO",
+            100
+          ],
+          [
+            "skill",
+            16,
+            36,
+            true
+          ],
+          [
+            "skill",
+            12,
+            25,
+            true
+          ],
+          [
+            "skill",
+            15,
+            18,
+            true
+          ],
+          [
+            "skill",
+            13,
+            30,
+            true
+          ]
+        ]
+      ],
+      [
+        "MOUNTAIN_DAUGHTER",
+        "MOUNTAIN_DAUGHTER",
+        [
+          [
+            "skill",
+            16,
+            20,
+            true
+          ]
+        ]
+      ],
+      [
+        "BETWEEN_ROCK",
+        "BETWEEN_A_ROCK",
+        [
+          [
+            "quest",
+            "DWARF_CANNON",
+            100
+          ],
+          [
+            "quest",
+            "FISHING_CONTEST",
+            100
+          ],
+          [
+            "skill",
+            1,
+            30,
+            true
+          ],
+          [
+            "skill",
+            14,
+            40,
+            true
+          ],
+          [
+            "skill",
+            13,
+            50,
+            true
+          ]
+        ]
+      ],
+      [
+        "FEUD",
+        "THE_FEUD",
+        [
+          [
+            "skill",
+            17,
+            30,
+            false
+          ]
+        ]
+      ],
+      [
+        "GOLEM",
+        "THE_GOLEM",
+        [
+          [
+            "skill",
+            12,
+            20,
+            true
+          ],
+          [
+            "skill",
+            17,
+            25,
+            true
+          ]
+        ]
+      ],
+      [
+        "DESERT",
+        "DESERT_TREASURE",
+        [
+          [
+            "quest",
+            "DIG_SITE",
+            100
+          ],
+          [
+            "quest",
+            "IKOV",
+            100
+          ],
+          [
+            "quest",
+            "TOURIST",
+            100
+          ],
+          [
+            "quest",
+            "TROLL_STRONGHOLD",
+            100
+          ],
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "quest",
+            "WATERFALL",
+            100
+          ],
+          [
+            "skill",
+            17,
+            53,
+            false
+          ],
+          [
+            "skill",
+            6,
+            50,
+            false
+          ],
+          [
+            "skill",
+            11,
+            50,
+            true
+          ],
+          [
+            "skill",
+            18,
+            10,
+            false
+          ]
+        ]
+      ],
+      [
+        "ICTHLARIN",
+        "ICTHLARINS_LITTLE_HELPER",
+        [
+          [
+            "quest",
+            "GERTRUDE",
+            100
+          ]
+        ]
+      ],
+      [
+        "TEARS_OF_GUTHIX",
+        "TEARS_OF_GUTHIX",
+        [
+          [
+            "qp",
+            43
+          ],
+          [
+            "skill",
+            11,
+            49,
+            true
+          ],
+          [
+            "skill",
+            12,
+            20,
+            true
+          ],
+          [
+            "skill",
+            14,
+            20,
+            true
+          ]
+        ]
+      ],
+      [
+        "LOST_TRIBE",
+        "THE_LOST_TRIBE",
+        [
+          [
+            "quest",
+            "GOBLIN_DIP",
+            100
+          ],
+          [
+            "quest",
+            "RUNE_MYSTERIES",
+            100
+          ],
+          [
+            "skill",
+            16,
+            13,
+            true
+          ],
+          [
+            "skill",
+            17,
+            13,
+            true
+          ],
+          [
+            "skill",
+            14,
+            17,
+            true
+          ]
+        ]
+      ],
+      [
+        "GIANT_DWARF",
+        "THE_GIANT_DWARF",
+        [
+          [
+            "skill",
+            12,
+            12,
+            true
+          ],
+          [
+            "skill",
+            11,
+            16,
+            true
+          ],
+          [
+            "skill",
+            6,
+            33,
+            true
+          ],
+          [
+            "skill",
+            17,
+            14,
+            true
+          ]
+        ]
+      ],
+      [
+        "RECRUITMENT_DRIVE",
+        "RECRUITMENT_DRIVE",
+        [
+          [
+            "quest",
+            "BLACK_KNIGHT",
+            100
+          ],
+          [
+            "quest",
+            "DRUIDIC_RITUAL",
+            100
+          ]
+        ]
+      ],
+      [
+        "MEP_1",
+        "MOURNINGS_END_PART_I",
+        [
+          [
+            "skill",
+            4,
+            60,
+            false
+          ],
+          [
+            "skill",
+            17,
+            50,
+            false
+          ],
+          [
+            "quest",
+            "ROVING_ELVES",
+            100
+          ],
+          [
+            "quest",
+            "CHOMPY",
+            100
+          ],
+          [
+            "quest",
+            "SHEEP_HERDER",
+            100
+          ]
+        ]
+      ],
+      [
+        "FORGETTABLE",
+        "FORGETTABLE_TALE",
+        [
+          [
+            "skill",
+            7,
+            22,
+            true
+          ],
+          [
+            "skill",
+            19,
+            17,
+            true
+          ],
+          [
+            "quest",
+            "GIANT_DWARF",
+            100
+          ],
+          [
+            "quest",
+            "FISHING_CONTEST",
+            100
+          ]
+        ]
+      ],
+      [
+        "GARDEN",
+        "GARDEN_OF_TRANQUILITY",
+        [
+          [
+            "quest",
+            "FENKENSTRAIN",
+            100
+          ],
+          [
+            "skill",
+            19,
+            25,
+            false
+          ]
+        ]
+      ],
+      [
+        "TWO_CATS",
+        "A_TAIL_OF_TWO_CATS",
+        [
+          [
+            "quest",
+            "ICTHLARIN",
+            100
+          ]
+        ]
+      ],
+      [
+        "WANTED",
+        "WANTED",
+        [
+          [
+            "qp",
+            32
+          ],
+          [
+            "quest",
+            "RECRUITMENT_DRIVE",
+            100
+          ],
+          [
+            "quest",
+            "LOST_TRIBE",
+            100
+          ],
+          [
+            "quest",
+            "PRIEST",
+            100
+          ]
+        ]
+      ],
+      [
+        "MEP_2",
+        "MOURNINGS_END_PART_II",
+        [
+          [
+            "quest",
+            "MEP_1",
+            100
+          ]
+        ]
+      ],
+      [
+        "ZOGRE",
+        "ZOGRE_FLESH_EATERS",
+        [
+          [
+            "quest",
+            "CHOMPY",
+            100
+          ],
+          [
+            "quest",
+            "POTION",
+            100
+          ],
+          [
+            "skill",
+            13,
+            4,
+            true
+          ],
+          [
+            "skill",
+            15,
+            8,
+            true
+          ],
+          [
+            "skill",
+            4,
+            30,
+            false
+          ]
+        ]
+      ],
+      [
+        "RUM_DEAL",
+        "RUM_DEAL",
+        [
+          [
+            "quest",
+            "ZOGRE",
+            100
+          ],
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "skill",
+            12,
+            42,
+            true
+          ],
+          [
+            "skill",
+            10,
+            50,
+            true
+          ],
+          [
+            "skill",
+            19,
+            40,
+            true
+          ],
+          [
+            "skill",
+            5,
+            47,
+            true
+          ],
+          [
+            "skill",
+            18,
+            42,
+            false
+          ]
+        ]
+      ],
+      [
+        "SHADOW",
+        "SHADOW_OF_THE_STORM",
+        [
+          [
+            "skill",
+            12,
+            30,
+            true
+          ],
+          [
+            "quest",
+            "GOLEM",
+            100
+          ],
+          [
+            "quest",
+            "DEMON_SLAYER",
+            100
+          ]
+        ]
+      ],
+      [
+        "HISTORY",
+        "MAKING_HISTORY",
+        [
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "quest",
+            "RESTLESS_GHOST",
+            100
+          ]
+        ]
+      ],
+      [
+        "RATCATCHERS",
+        "RATCATCHERS",
+        [
+          [
+            "quest",
+            "ICTHLARIN",
+            100
+          ],
+          [
+            "quest",
+            "GIANT_DWARF",
+            100
+          ]
+        ]
+      ],
+      [
+        "SPIRITS_ELID",
+        "SPIRITS_OF_THE_ELID",
+        [
+          [
+            "skill",
+            6,
+            33,
+            true
+          ],
+          [
+            "skill",
+            4,
+            37,
+            true
+          ],
+          [
+            "skill",
+            14,
+            37,
+            true
+          ],
+          [
+            "skill",
+            17,
+            37,
+            true
+          ]
+        ]
+      ],
+      [
+        "DEVIOUS",
+        "DEVIOUS_MINDS",
+        [
+          [
+            "skill",
+            13,
+            65,
+            true
+          ],
+          [
+            "skill",
+            20,
+            50,
+            true
+          ],
+          [
+            "skill",
+            9,
+            50,
+            true
+          ],
+          [
+            "quest",
+            "WANTED",
+            100
+          ],
+          [
+            "quest",
+            "TROLL_STRONGHOLD",
+            100
+          ],
+          [
+            "quest",
+            "DORIC",
+            100
+          ]
+        ]
+      ],
+      [
+        "SAND",
+        "THE_HAND_IN_THE_SAND",
+        [
+          [
+            "skill",
+            17,
+            17,
+            true
+          ],
+          [
+            "skill",
+            12,
+            49,
+            true
+          ]
+        ]
+      ],
+      [
+        "ENAKHRA",
+        "ENAKHRAS_LAMENT",
+        [
+          [
+            "skill",
+            12,
+            50,
+            true
+          ],
+          [
+            "skill",
+            11,
+            45,
+            true
+          ],
+          [
+            "skill",
+            5,
+            43,
+            true
+          ],
+          [
+            "skill",
+            6,
+            39,
+            true
+          ]
+        ]
+      ],
+      [
+        "CABIN_FEVER",
+        "CABIN_FEVER",
+        [
+          [
+            "quest",
+            "PIRATE_T",
+            100
+          ],
+          [
+            "quest",
+            "RUM_DEAL",
+            100
+          ],
+          [
+            "skill",
+            16,
+            42,
+            false
+          ],
+          [
+            "skill",
+            12,
+            45,
+            false
+          ],
+          [
+            "skill",
+            13,
+            50,
+            false
+          ],
+          [
+            "skill",
+            4,
+            40,
+            false
+          ]
+        ]
+      ],
+      [
+        "FAIRYTALE_1",
+        "FAIRYTALE_I_GROWING_PAINS",
+        [
+          [
+            "quest",
+            "LOST_CITY",
+            100
+          ],
+          [
+            "quest",
+            "NATURE_SPIRIT",
+            100
+          ]
+        ]
+      ],
+      [
+        "RFD",
+        "RECIPE_FOR_DISASTER",
+        [
+          [
+            "qp",
+            175
+          ],
+          [
+            "quest",
+            "COOK_ASSIST",
+            100
+          ],
+          [
+            "skill",
+            7,
+            70,
+            true
+          ],
+          [
+            "skill",
+            16,
+            48,
+            true
+          ],
+          [
+            "skill",
+            14,
+            50,
+            true
+          ],
+          [
+            "skill",
+            10,
+            53,
+            true
+          ],
+          [
+            "skill",
+            17,
+            53,
+            true
+          ],
+          [
+            "skill",
+            15,
+            25,
+            true
+          ],
+          [
+            "skill",
+            6,
+            59,
+            true
+          ],
+          [
+            "skill",
+            13,
+            40,
+            true
+          ],
+          [
+            "skill",
+            11,
+            50,
+            true
+          ],
+          [
+            "skill",
+            4,
+            40,
+            false
+          ],
+          [
+            "skill",
+            12,
+            40,
+            true
+          ],
+          [
+            "skill",
+            9,
+            10,
+            true
+          ],
+          [
+            "skill",
+            8,
+            36,
+            true
+          ],
+          [
+            "quest",
+            "FISHING_CONTEST",
+            100
+          ],
+          [
+            "quest",
+            "GOBLIN_DIP",
+            100
+          ],
+          [
+            "quest",
+            "CHOMPY",
+            100
+          ],
+          [
+            "quest",
+            "MURDER_MYS",
+            100
+          ],
+          [
+            "quest",
+            "NATURE_SPIRIT",
+            100
+          ],
+          [
+            "quest",
+            "WITCH_HOUSE",
+            100
+          ],
+          [
+            "quest",
+            "GERTRUDE",
+            100
+          ],
+          [
+            "quest",
+            "SHADOW",
+            100
+          ],
+          [
+            "quest",
+            "LEGEND",
+            100
+          ],
+          [
+            "quest",
+            "MONKEY",
+            100
+          ],
+          [
+            "quest",
+            "DESERT",
+            100
+          ],
+          [
+            "quest",
+            "HORROR_DEEP",
+            100
+          ]
+        ]
+      ],
+      [
+        "AID_MYREQUE",
+        "IN_AID_OF_THE_MYREQUE",
+        [
+          [
+            "quest",
+            "SEARCH_MYREQUE",
+            100
+          ],
+          [
+            "skill",
+            16,
+            25,
+            true
+          ],
+          [
+            "skill",
+            12,
+            25,
+            false
+          ],
+          [
+            "skill",
+            14,
+            15,
+            false
+          ],
+          [
+            "skill",
+            6,
+            7,
+            true
+          ]
+        ]
+      ],
+      [
+        "SOUL_BANE",
+        "A_SOULS_BANE",
+        []
+      ],
+      [
+        "BONE_MAN_1",
+        "RAG_AND_BONE_MAN",
+        []
+      ],
+      [
+        "SWAN",
+        "SWAN_SONG",
+        [
+          [
+            "qp",
+            100
+          ],
+          [
+            "skill",
+            6,
+            66,
+            true
+          ],
+          [
+            "skill",
+            7,
+            62,
+            true
+          ],
+          [
+            "skill",
+            10,
+            62,
+            true
+          ],
+          [
+            "skill",
+            13,
+            45,
+            true
+          ],
+          [
+            "skill",
+            11,
+            42,
+            true
+          ],
+          [
+            "skill",
+            12,
+            40,
+            true
+          ],
+          [
+            "quest",
+            "FAVOR",
+            100
+          ],
+          [
+            "quest",
+            "GARDEN",
+            100
+          ]
+        ]
+      ],
+      [
+        "ROYAL_TROUBLE",
+        "ROYAL_TROUBLE",
+        [
+          [
+            "skill",
+            16,
+            40,
+            true
+          ],
+          [
+            "skill",
+            18,
+            40,
+            true
+          ],
+          [
+            "quest",
+            "THRONE",
+            100
+          ]
+        ]
+      ],
+      [
+        "DEATH_DORGESHUUN",
+        "DEATH_TO_THE_DORGESHUUN",
+        [
+          [
+            "quest",
+            "LOST_TRIBE",
+            100
+          ],
+          [
+            "skill",
+            16,
+            23,
+            true
+          ],
+          [
+            "skill",
+            17,
+            23,
+            true
+          ]
+        ]
+      ],
+      [
+        "FAIRYTALE_2",
+        "FAIRYTALE_II_CURE_A_QUEEN",
+        [
+          [
+            "quest",
+            "FAIRYTALE_1",
+            100
+          ],
+          [
+            "skill",
+            17,
+            40,
+            false
+          ],
+          [
+            "skill",
+            19,
+            49,
+            true
+          ],
+          [
+            "skill",
+            15,
+            57,
+            true
+          ]
+        ]
+      ],
+      [
+        "LUNAR_DIPLOMACY",
+        "LUNAR_DIPLOMACY",
+        [
+          [
+            "quest",
+            "FREM_TRIALS",
+            100
+          ],
+          [
+            "quest",
+            "LOST_CITY",
+            100
+          ],
+          [
+            "quest",
+            "RUNE_MYSTERIES",
+            100
+          ],
+          [
+            "quest",
+            "SHILO",
+            100
+          ],
+          [
+            "skill",
+            15,
+            5,
+            false
+          ],
+          [
+            "skill",
+            12,
+            61,
+            false
+          ],
+          [
+            "skill",
+            1,
+            40,
+            false
+          ],
+          [
+            "skill",
+            11,
+            49,
+            false
+          ],
+          [
+            "skill",
+            6,
+            65,
+            false
+          ],
+          [
+            "skill",
+            14,
+            60,
+            false
+          ],
+          [
+            "skill",
+            8,
+            55,
+            false
+          ]
+        ]
+      ],
+      [
+        "GLOUPHRIE",
+        "THE_EYES_OF_GLOUPHRIE",
+        [
+          [
+            "quest",
+            "GRAND_TREE",
+            100
+          ],
+          [
+            "skill",
+            22,
+            5,
+            false
+          ],
+          [
+            "skill",
+            6,
+            46,
+            false
+          ]
+        ]
+      ],
+      [
+        "HALLOWVALE",
+        "DARKNESS_OF_HALLOWVALE",
+        [
+          [
+            "quest",
+            "AID_MYREQUE",
+            100
+          ],
+          [
+            "skill",
+            22,
+            5,
+            true
+          ],
+          [
+            "skill",
+            14,
+            20,
+            false
+          ],
+          [
+            "skill",
+            17,
+            22,
+            false
+          ],
+          [
+            "skill",
+            16,
+            26,
+            true
+          ],
+          [
+            "skill",
+            12,
+            32,
+            false
+          ],
+          [
+            "skill",
+            6,
+            33,
+            true
+          ],
+          [
+            "skill",
+            2,
+            40,
+            false
+          ]
+        ]
+      ],
+      [
+        "SLUG_MENACE",
+        "THE_SLUG_MENACE",
+        [
+          [
+            "quest",
+            "WANTED",
+            100
+          ],
+          [
+            "quest",
+            "SEA_SLUG",
+            100
+          ],
+          [
+            "skill",
+            12,
+            30,
+            false
+          ],
+          [
+            "skill",
+            20,
+            30,
+            false
+          ],
+          [
+            "skill",
+            18,
+            30,
+            false
+          ],
+          [
+            "skill",
+            17,
+            30,
+            false
+          ]
+        ]
+      ],
+      [
+        "ELEMENTAL_W2",
+        "ELEMENTAL_WORKSHOP_II",
+        [
+          [
+            "quest",
+            "ELEMENTAL_W1",
+            100
+          ],
+          [
+            "skill",
+            6,
+            20,
+            true
+          ],
+          [
+            "skill",
+            13,
+            30,
+            true
+          ]
+        ]
+      ],
+      [
+        "ARM_ADVENTURE",
+        "MY_ARMS_BIG_ADVENTURE",
+        [
+          [
+            "skill",
+            19,
+            29,
+            true
+          ],
+          [
+            "skill",
+            8,
+            10,
+            false
+          ],
+          [
+            "quest",
+            "EADGAR",
+            100
+          ],
+          [
+            "quest",
+            "FEUD",
+            100
+          ],
+          [
+            "quest",
+            "POTION",
+            100
+          ]
+        ]
+      ],
+      [
+        "ENL_JOURNEY",
+        "ENLIGHTENED_JOURNEY",
+        [
+          [
+            "qp",
+            20
+          ],
+          [
+            "skill",
+            11,
+            20,
+            true
+          ],
+          [
+            "skill",
+            19,
+            30,
+            true
+          ],
+          [
+            "skill",
+            12,
+            36,
+            true
+          ]
+        ]
+      ],
+      [
+        "EAGLE",
+        "EAGLES_PEAK",
+        [
+          [
+            "skill",
+            21,
+            27,
+            true
+          ]
+        ]
+      ],
+      [
+        "ANMA",
+        "ANIMAL_MAGNETISM",
+        [
+          [
+            "quest",
+            "RESTLESS_GHOST",
+            100
+          ],
+          [
+            "quest",
+            "ERNEST",
+            100
+          ],
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "skill",
+            18,
+            18,
+            false
+          ],
+          [
+            "skill",
+            12,
+            19,
+            false
+          ],
+          [
+            "skill",
+            4,
+            30,
+            false
+          ],
+          [
+            "skill",
+            8,
+            35,
+            false
+          ]
+        ]
+      ],
+      [
+        "CONTACT",
+        "CONTACT",
+        [
+          [
+            "quest",
+            "ALI_RESCUE",
+            100
+          ],
+          [
+            "quest",
+            "ICTHLARIN",
+            100
+          ]
+        ]
+      ],
+      [
+        "COLD_WAR",
+        "COLD_WAR",
+        [
+          [
+            "skill",
+            21,
+            10,
+            false
+          ],
+          [
+            "skill",
+            16,
+            30,
+            true
+          ],
+          [
+            "skill",
+            12,
+            30,
+            false
+          ],
+          [
+            "skill",
+            22,
+            34,
+            false
+          ],
+          [
+            "skill",
+            17,
+            15,
+            false
+          ]
+        ]
+      ],
+      [
+        "FREM_ISLES",
+        "THE_FREMENNIK_ISLES",
+        [
+          [
+            "quest",
+            "FREM_TRIALS",
+            100
+          ],
+          [
+            "skill",
+            22,
+            20,
+            true
+          ]
+        ]
+      ],
+      [
+        "BRAIN_ROBBERY",
+        "THE_GREAT_BRAIN_ROBBERY",
+        [
+          [
+            "skill",
+            12,
+            16,
+            false
+          ],
+          [
+            "skill",
+            22,
+            30,
+            false
+          ],
+          [
+            "skill",
+            5,
+            50,
+            false
+          ],
+          [
+            "quest",
+            "FENKENSTRAIN",
+            100
+          ],
+          [
+            "quest",
+            "CABIN_FEVER",
+            100
+          ],
+          [
+            "quest",
+            "RFD",
+            100
+          ]
+        ]
+      ],
+      [
+        "WHAT_LIES_BELOW",
+        "WHAT_LIES_BELOW",
+        [
+          [
+            "quest",
+            "RUNE_MYSTERIES",
+            100
+          ],
+          [
+            "skill",
+            20,
+            35,
+            false
+          ]
+        ]
+      ],
+      [
+        "OLAF",
+        "OLAFS_QUEST",
+        [
+          [
+            "quest",
+            "FREM_TRIALS",
+            100
+          ],
+          [
+            "skill",
+            11,
+            40,
+            true
+          ],
+          [
+            "skill",
+            8,
+            50,
+            true
+          ]
+        ]
+      ],
+      [
+        "ANOTHER_SLICE",
+        "ANOTHER_SLICE_OF_HAM",
+        [
+          [
+            "skill",
+            0,
+            15,
+            false
+          ],
+          [
+            "skill",
+            5,
+            25,
+            false
+          ],
+          [
+            "quest",
+            "DEATH_DORGESHUUN",
+            100
+          ],
+          [
+            "quest",
+            "GIANT_DWARF",
+            100
+          ],
+          [
+            "quest",
+            "DIG_SITE",
+            100
+          ]
+        ]
+      ],
+      [
+        "DREAM_MENTOR",
+        "DREAM_MENTOR",
+        [
+          [
+            "quest",
+            "LUNAR_DIPLOMACY",
+            100
+          ],
+          [
+            "quest",
+            "EADGAR",
+            100
+          ]
+        ]
+      ],
+      [
+        "GRIM_TALES",
+        "GRIM_TALES",
+        [
+          [
+            "quest",
+            "WITCH_HOUSE",
+            100
+          ],
+          [
+            "skill",
+            19,
+            45,
+            true
+          ],
+          [
+            "skill",
+            15,
+            52,
+            true
+          ],
+          [
+            "skill",
+            17,
+            58,
+            true
+          ],
+          [
+            "skill",
+            16,
+            59,
+            true
+          ],
+          [
+            "skill",
+            8,
+            71,
+            true
+          ]
+        ]
+      ],
+      [
+        "KINGS_RANSOM",
+        "KINGS_RANSOM",
+        [
+          [
+            "skill",
+            6,
+            45,
+            false
+          ],
+          [
+            "skill",
+            14,
+            45,
+            true
+          ],
+          [
+            "skill",
+            1,
+            65,
+            false
+          ],
+          [
+            "quest",
+            "BLACK_KNIGHT",
+            100
+          ],
+          [
+            "quest",
+            "GRAIL",
+            100
+          ],
+          [
+            "quest",
+            "MURDER_MYS",
+            100
+          ],
+          [
+            "quest",
+            "FAVOR",
+            100
+          ]
+        ]
+      ],
+      [
+        "TOWER_OF_LIFE",
+        "TOWER_OF_LIFE",
+        [
+          [
+            "skill",
+            22,
+            10,
+            false
+          ]
+        ]
+      ],
+      [
+        "BONE_MAN_2",
+        "RAG_AND_BONE_MAN",
+        [
+          [
+            "skill",
+            18,
+            40,
+            true
+          ],
+          [
+            "skill",
+            1,
+            20,
+            false
+          ],
+          [
+            "quest",
+            "BONE_MAN_1",
+            100
+          ],
+          [
+            "quest",
+            "FREM_TRIALS",
+            100
+          ],
+          [
+            "quest",
+            "FENKENSTRAIN",
+            100
+          ],
+          [
+            "quest",
+            "ZOGRE",
+            100
+          ],
+          [
+            "quest",
+            "WATERFALL",
+            100
+          ]
+        ]
+      ],
+      [
+        "LAND_GOBLINS",
+        "LAND_OF_THE_GOBLINS",
+        [
+          [
+            "quest",
+            "ANOTHER_SLICE",
+            100
+          ],
+          [
+            "quest",
+            "FISHING_CONTEST",
+            100
+          ],
+          [
+            "skill",
+            16,
+            38,
+            false
+          ],
+          [
+            "skill",
+            10,
+            40,
+            false
+          ],
+          [
+            "skill",
+            17,
+            45,
+            false
+          ],
+          [
+            "skill",
+            15,
+            48,
+            false
+          ]
+        ]
+      ],
+      [
+        "PATH_GLOUPHRIE",
+        "THE_PATH_OF_GLOUPHRIE",
+        [
+          [
+            "quest",
+            "GLOUPHRIE",
+            100
+          ],
+          [
+            "quest",
+            "GNOME_VILLAGE",
+            100
+          ],
+          [
+            "quest",
+            "WATERFALL",
+            100
+          ],
+          [
+            "skill",
+            16,
+            45,
+            false
+          ],
+          [
+            "skill",
+            4,
+            47,
+            false
+          ],
+          [
+            "skill",
+            18,
+            56,
+            false
+          ],
+          [
+            "skill",
+            2,
+            60,
+            false
+          ],
+          [
+            "skill",
+            17,
+            56,
+            false
+          ]
+        ]
+      ],
+      [
+        "DEFENDER_VARROCK",
+        "DEFENDER_OF_VARROCK",
+        [
+          [
+            "quest",
+            "ARRAV",
+            100
+          ],
+          [
+            "quest",
+            "KNIGHT_SWORD",
+            100
+          ],
+          [
+            "quest",
+            "DEMON_SLAYER",
+            100
+          ],
+          [
+            "quest",
+            "IKOV",
+            100
+          ],
+          [
+            "quest",
+            "FAMILY_CREST",
+            100
+          ],
+          [
+            "quest",
+            "WHAT_LIES_BELOW",
+            100
+          ],
+          [
+            "quest",
+            "GARDEN",
+            100
+          ],
+          [
+            "skill",
+            16,
+            51,
+            false
+          ],
+          [
+            "skill",
+            21,
+            51,
+            false
+          ],
+          [
+            "skill",
+            14,
+            59,
+            false
+          ],
+          [
+            "skill",
+            13,
+            54,
+            false
+          ]
+        ]
+      ],
+      [
+        "SPIRIT_OF_SUMMER",
+        "SPIRIT_OF_SUMMER",
+        [
+          [
+            "quest",
+            "RESTLESS_GHOST",
+            100
+          ],
+          [
+            "skill",
+            22,
+            40,
+            false
+          ],
+          [
+            "skill",
+            19,
+            26,
+            false
+          ],
+          [
+            "skill",
+            5,
+            35,
+            false
+          ],
+          [
+            "skill",
+            23,
+            19,
+            false
+          ]
+        ]
+      ],
+      [
+        "SUMMERS_END",
+        "SUMMERS_END",
+        [
+          [
+            "quest",
+            "SPIRIT_OF_SUMMER",
+            100
+          ],
+          [
+            "skill",
+            11,
+            47,
+            false
+          ],
+          [
+            "skill",
+            21,
+            35,
+            false
+          ],
+          [
+            "skill",
+            14,
+            45,
+            false
+          ],
+          [
+            "skill",
+            5,
+            55,
+            false
+          ],
+          [
+            "skill",
+            23,
+            23,
+            false
+          ],
+          [
+            "skill",
+            8,
+            37,
+            false
+          ]
+        ]
+      ],
+      [
+        "SEERGAZE",
+        "LEGACY_OF_SEERGAZE",
+        [
+          [
+            "quest",
+            "HALLOWVALE",
+            100
+          ],
+          [
+            "skill",
+            16,
+            29,
+            false
+          ],
+          [
+            "skill",
+            22,
+            20,
+            false
+          ],
+          [
+            "skill",
+            12,
+            47,
+            false
+          ],
+          [
+            "skill",
+            11,
+            40,
+            false
+          ],
+          [
+            "skill",
+            6,
+            49,
+            false
+          ],
+          [
+            "skill",
+            14,
+            35,
+            false
+          ],
+          [
+            "skill",
+            18,
+            31,
+            false
+          ]
+        ]
+      ],
+      [
+        "SMOKING_KILLS",
+        "SMOKING_KILLS",
+        [
+          [
+            "quest",
+            "RESTLESS_GHOST",
+            100
+          ],
+          [
+            "quest",
+            "ICTHLARIN",
+            100
+          ],
+          [
+            "skill",
+            12,
+            25,
+            false
+          ],
+          [
+            "skill",
+            18,
+            35,
+            false
+          ]
+        ]
+      ],
+      [
+        "WHILE_GUTHIX_SLEEPS",
+        "WHILE_GUTHIX_SLEEPS",
+        [
+          [
+            "skill",
+            23,
+            23,
+            false
+          ],
+          [
+            "skill",
+            21,
+            55,
+            false
+          ],
+          [
+            "skill",
+            17,
+            60,
+            false
+          ],
+          [
+            "skill",
+            1,
+            65,
+            false
+          ],
+          [
+            "skill",
+            19,
+            65,
+            false
+          ],
+          [
+            "skill",
+            15,
+            65,
+            false
+          ],
+          [
+            "skill",
+            6,
+            75,
+            false
+          ],
+          [
+            "quest",
+            "DEFENDER_VARROCK",
+            100
+          ],
+          [
+            "quest",
+            "DREAM_MENTOR",
+            100
+          ],
+          [
+            "quest",
+            "SAND",
+            100
+          ],
+          [
+            "quest",
+            "KINGS_RANSOM",
+            100
+          ],
+          [
+            "quest",
+            "LEGEND",
+            100
+          ],
+          [
+            "quest",
+            "MEP_2",
+            100
+          ],
+          [
+            "quest",
+            "PATH_GLOUPHRIE",
+            100
+          ],
+          [
+            "quest",
+            "RFD",
+            100
+          ],
+          [
+            "quest",
+            "SUMMERS_END",
+            100
+          ],
+          [
+            "quest",
+            "SWAN",
+            100
+          ],
+          [
+            "quest",
+            "TEARS_OF_GUTHIX",
+            100
+          ],
+          [
+            "quest",
+            "ZOGRE",
+            100
+          ]
+        ]
+      ],
+      [
+        "ALL_FIRED_UP",
+        "ALL_FIRED_UP",
+        [
+          [
+            "quest",
+            "PRIEST",
+            100
+          ],
+          [
+            "skill",
+            11,
+            43,
+            false
+          ]
+        ]
+      ],
+      [
+        "KENNITHS_CONCERNS",
+        "KENNITHS_CONCERNS",
+        [
+          [
+            "quest",
+            "SLUG_MENACE",
+            100
+          ],
+          [
+            "skill",
+            14,
+            46,
+            false
+          ]
+        ]
+      ]
+    ]
+  },
+  "unchanged": [
+    "core/game/node/entity/player/link/quest/Quest.java",
+    "core/game/node/entity/player/link/quest/QuestRepository.java",
+    "content/data/Quests.kt",
+    "core/game/requirement/Requirement.kt",
+    "content/global/handlers/iface/tabs/QuestTabUtils.kt",
+    "core/tools/Globals.kt",
+    "core/game/system/command/sets/CommandSet.kt",
+    "core/game/system/command/sets/QuestCommandSet.kt",
+    "content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt"
+  ],
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}
