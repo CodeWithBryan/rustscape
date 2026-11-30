@@ -57,6 +57,7 @@ pub mod host;
 pub mod inner;
 pub mod interface_container;
 pub mod items;
+pub mod log_tap;
 pub mod magic;
 pub mod not_ported;
 pub mod npc_life;

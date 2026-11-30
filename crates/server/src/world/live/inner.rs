@@ -204,6 +204,7 @@ pub fn native<E: std::fmt::Debug>(e: E) -> crate::world::login::Error {
 
 impl Inner {
     pub fn log_line(&mut self, line: String) {
+        self.not_ported.tap.push(|| line.clone());
         if self.verbose {
             eprintln!("[live] {line}");
         }

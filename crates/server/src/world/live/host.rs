@@ -1910,41 +1910,53 @@ impl driver::Host<P> for Live {
         Ok(())
     }
     fn player_tick(&mut self, p: &P) -> driver::Result<()> {
-        // DropListener's soft queued scripts that are due (super::items).
-        self.run_drop_scripts(p).map_err(fail)?;
-        // The potions' dose messages that are due (super::eating).
-        self.run_dose_scripts(p).map_err(fail)?;
-        let node = p.node();
-        // The walking queue's copies of Settings' run state, energy, weight
-        // and the Agility level (Inner::sync_walking).
-        self.inner.sync_walking(p).map_err(fail)?;
-        // Entity.tick: scripts, skills.pulse(), the walking queue (and the
-        // region move it asks for), then timers.processTimers() (its event
-        // is the last of entity_before_masks), then updateMasks.prepare.
-        // The script phases run with the whole world behind their bodies
-        // (super::scripts).
-        self.with_script_host(|world| world.entity_before_masks(node))
-            .map_err(fail)?;
-        self.process_timers_of(p).map_err(fail)?;
-        // updateMasks.prepare polls the ImpactHandler's queue: the impacts
-        // the prepared masks will poll this tick, with their health ratio.
-        self.hand_impacts_to_masks(p);
-        self.with_walk(|world| world.prepare_masks(node))
-            .map_err(fail)?;
-        let Inner { state, players, .. } = &mut self.inner;
-        if let Some(slot) = players.get_mut(&node) {
-            walk::project(state, node, slot).map_err(fail)?;
+        // What the tick logs is copied for its player when the log tap is
+        // on (super::log_tap).
+        let tap = self.inner.not_ported.tap.clone();
+        let previous = tap.enter(|| self.inner.slot(p).name.clone());
+        #[allow(clippy::redundant_closure_call)]
+        let result = (|| -> driver::Result<()> {
+            // DropListener's soft queued scripts that are due (super::items).
+            self.run_drop_scripts(p).map_err(fail)?;
+            // The potions' dose messages that are due (super::eating).
+            self.run_dose_scripts(p).map_err(fail)?;
+            let node = p.node();
+            // The walking queue's copies of Settings' run state, energy, weight
+            // and the Agility level (Inner::sync_walking).
+            self.inner.sync_walking(p).map_err(fail)?;
+            // Entity.tick: scripts, skills.pulse(), the walking queue (and the
+            // region move it asks for), then timers.processTimers() (its event
+            // is the last of entity_before_masks), then updateMasks.prepare.
+            // The script phases run with the whole world behind their bodies
+            // (super::scripts).
+            self.with_script_host(|world| world.entity_before_masks(node))
+                .map_err(fail)?;
+            self.process_timers_of(p).map_err(fail)?;
+            // updateMasks.prepare polls the ImpactHandler's queue: the impacts
+            // the prepared masks will poll this tick, with their health ratio.
+            self.hand_impacts_to_masks(p);
+            self.with_walk(|world| world.prepare_masks(node))
+                .map_err(fail)?;
+            let Inner { state, players, .. } = &mut self.inner;
+            if let Some(slot) = players.get_mut(&node) {
+                walk::project(state, node, slot).map_err(fail)?;
+            }
+            // musicPlayer.tick(), native.
+            Tabs::new(&mut self.inner, p.clone())
+                .music(|tabs, player| player.tick(tabs))
+                .map_err(fail)?;
+            self.inner
+                .not_ported
+                .skip("Player.tick potion timers, wealth, off-map check (not ported)");
+            // getPrayer().tick(): the prayer drain (world::prayer).
+            self.prayer_tick(p).map_err(fail)?;
+            Ok(())
+        })();
+        if let Err(error) = &result {
+            tap.push(|| format!("tick error: {error:?}"));
         }
-        // musicPlayer.tick(), native.
-        Tabs::new(&mut self.inner, p.clone())
-            .music(|tabs, player| player.tick(tabs))
-            .map_err(fail)?;
-        self.inner
-            .not_ported
-            .skip("Player.tick potion timers, wealth, off-map check (not ported)");
-        // getPrayer().tick(): the prayer drain (world::prayer).
-        self.prayer_tick(p).map_err(fail)?;
-        Ok(())
+        tap.leave(previous);
+        result
     }
     fn update_scene_graph_flag(&mut self, p: &P) -> driver::Result<bool> {
         Ok(self.render(p).read().update_scene)
