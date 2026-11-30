@@ -72,6 +72,26 @@ SHARED_SERVICES = {
     r'player\.getSkills\(\)\.getLevel\(.*\)': 'tutors::Host::skill_level',
     r'player\.getSkills\(\)\.getStaticLevel\(.*\)': 'tutors::Host::static_level',
     r'player\.getSkills\(\)\.getMasteredSkills\(\)': 'tutors::Host::mastered_skills',
+    # The everyday services (world/content/everyday.rs; docs/content-porting.md, "Shared services").
+    r'player\.(getBank|getEquipment|getBankPrimary|getBankSecondary)\(\)\.(add|remove|contains|containsItem|freeSlots|hasSpaceFor|getAmount|get)\(.*\)':
+        'content::Services::container_* (content::Container)',
+    r'player\.(inventory|bank|equipment)\.(add|remove|contains|containsItem|freeSlots|hasSpaceFor|getAmount)\(.*\)':
+        'content::Services::container_* (content::Container)',
+    r'(addItem|removeItem|addItemOrDrop|inInventory|inBank|inEquipment|amountInInventory|amountInBank|amountInEquipment|freeSlots|hasSpaceFor)\(.*\)':
+        'content::everyday::<the same name>',
+    r'(npc|player)!*\.sendChat\(.*\)': 'content::everyday::send_chat (content::Services::send_chat)',
+    r'sendChat\(.*\)': 'content::everyday::send_chat',
+    r'(npc|player)!*\.(animate|graphics|visualize)\(.*\)': 'content::Services::animate / graphics / visualize',
+    r'(animate|visualize)\(.*\)': 'content::everyday::animate / visualize',
+    r'(setVarp|getVarp|setVarbit|getVarbit)\(.*\)': 'content::Services::set_varp / get_varp / set_varbit / get_varbit',
+    r'(player!*\.)?(getAttribute|setAttribute|removeAttribute)\(.*\)':
+        'content::everyday::get_attribute / set_attribute / remove_attribute',
+    r'(openInterface|closeInterface)\(.*\)': 'content::Services::open_interface / close_interface',
+    r'sendMessage\(.*\)': 'content::everyday::send_message',
+    r'rewardXP\(.*\)': 'content::everyday::reward_xp',
+    r'player\.getSkills\(\)\.addExperience\(.*\)': 'content::Services::add_experience',
+    r'(getStatLevel|getDynLevel)\(.*\)': 'content::everyday::get_stat_level / get_dyn_level',
+    r'RandomFunction\.roll\(.*\)': 'content::everyday::roll',
 }
 LIBRARY_RECEIVERS = {'ChatAnim', 'FacialExpression', 'Topic', 'IfTopic', 'DialogueOption', 'super', 'this'}
 

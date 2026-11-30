@@ -18,7 +18,9 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   tests/live_dialogues/<name>.toml. Each port runs `cargo xtask
   <topic>-oracle --check` with Python/JDK 11 and `cargo test -p rs09-server
   --test all -- suite::content_dialogues:: suite::content_registry::`, plus
-  dialogue_dsl, dialogue, plain_dialogue and live_world; a kit or stand-in
+  dialogue_dsl, dialogue, plain_dialogue and live_world (a change to the
+  shared services, world/content/everyday.rs or live/ported/everyday.rs, also
+  runs `suite::content_services::` and live_world's `everyday` scenario); a kit or stand-in
   change also reruns every content oracle (rows byte-identical, provenance
   regenerated) and dialogue-dsl-oracle (its 3,600 cases byte-identical).
   --check and the replay refuse a corpus with no designed cases or a TODO
@@ -66,7 +68,8 @@ that used to be a shared list is discovered from the port's own files.
 | Only for a port with its own `Host`: the recording host's answers and the live world's answers | a block in `oracle/content-kit/hosts.rs`, `crates/server/src/world/live/ported/<module>.rs` (and its `mod` line) | scaffold (recording and refusing blocks), then porter |
 
 A port's calls outside the dialogue library belong on shared services wherever other content will call them too:
-`content::Services`, `lumbridge::tutors::Host` and the dialogue DSLs' host, which the kit's stand-ins, the recording
+`content::Services` (with the everyday calls listed in "Shared services" below), `lumbridge::tutors::Host` and the
+dialogue DSLs' host, which the kit's stand-ins, the recording
 hosts (`oracle/content-kit/dialogue.rs`, `oracle/content-kit/hosts.rs`) and the live world (`world/live/talk.rs`,
 `world/live/ported/`) already answer. The kit's stand-ins cover every member the plain Lumbridge dialogues of
 docs/lumbridge-census.md call, so such a port changes no stand-in and no shared host. A port's own `Host` is the
@@ -153,8 +156,53 @@ not in a wave of parallel ports.
 
 ## Shared services (what a port gets for free)
 
-In progress (the everyday calls: containers, chat, animations, varps, attributes, interfaces, messages, random draws,
-skills). The final list replaces this paragraph.
+A call on this list needs no `Host` of the port's own: `content::Services` (world/content/mod.rs) has the member, the
+live world answers it through the library that owns it (world/live/ported/everyday.rs, never a fabricated success),
+and the recording host answers it (oracle/content-kit/hosts.rs). The ContentAPI functions content calls are written
+once in world/content/everyday.rs over those members, in the original's order (ContentAPI.kt's bodies). Counts are
+files with a dialogue class under `content/` calling the member (1,110 such files; a text count, so a rough guide).
+
+| Original call | Native | Live answer | Files |
+| --- | --- | --- | --- |
+| `Container.add/remove/contains/containsItem/freeSlots/hasSpaceFor/getAmount/get` on the inventory, bank (active, primary, secondary) or equipment | `Services::container_*` with `content::Container` | `inventory::container` on the canonical player, through its listeners (the update is sent) | add 152, remove 160, contains 163, freeSlots 32, hasSpaceFor 16, getAmount 20; bank 42, equipment 34 |
+| ContentAPI `addItem`, `removeItem` (an `Item` or an id), `addItemOrDrop`, `inInventory`, `amountInInventory`, `inBank`, `amountInBank`, `inEquipment`, `amountInEquipment`, `freeSlots`, `hasSpaceFor` | `everyday::<name>` | the members above, plus `Services::item_stackable`, `item_equip_slot` (the definitions), `bank_first_amount`, `drop_item` (`GroundItemManager.create`) | addItem 77, removeItem 151, addItemOrDrop 127, inInventory 152, inBank 8, inEquipment 25, freeSlots 28 |
+| `npc.sendChat(text)`, ContentAPI `sendChat(entity, text)` (no delay) | `Services::send_chat`, `everyday::send_chat` | the NPC's ForceChat mask. **A player's is refused** by name (the prepared player masks carry no force-chat text yet) | 55 (NPC 12, player 10) |
+| `entity.animate`, `getAnimator().forceAnimation`, `graphics`, `visualize`; ContentAPI `animate(entity, anim, forced)`, `visualize` | `Services::animate/force_animation/graphics/visualize`, `everyday::animate/visualize`; `Anim`, `Gfx`, `Actor` | the player's or NPC's `Animator` (world/animation) | animate 51 + 45, Animation 71, Graphics 30, visualize 11 |
+| ContentAPI `getVarp`, `setVarp`, `getVarbit`, `setVarbit` (with `save`) | `Services::get_varp/set_varp/get_varbit/set_varbit` | `player::variables` (the varp packet sent) | setVarbit 31, setVarp 17, getVarbit 11, getVarp 6 |
+| `getAttribute(key, default)`, `setAttribute` (with `"/save:"`), `removeAttribute` | `everyday::get_attribute(_int/_bool)/set_attribute/remove_attribute`; `Services::attribute/put_attribute/remove_attribute_key`; `Attr` (Int, Long, Bool, String) | the canonical player's GameAttributes (`"/save:"` saved with the player) | get 203, set 179, remove 57, `/save:` 81 |
+| ContentAPI `openInterface`, `closeInterface` | `Services::open_interface/close_interface` | the interface manager with the world's interface context | 28 + 8 (InterfaceManager.open/close 25 + 17) |
+| ContentAPI `sendMessage` (split at 86) | `everyday::send_message` over `Services::send_messages` | PacketDispatch.sendMessage of each line | 201 |
+| ContentAPI `rewardXP`, `skills.addExperience` | `everyday::reward_xp`, `Services::add_experience` | `Skills.addExperience` on the canonical skills | 22 |
+| `getStatLevel`, `getDynLevel` | `everyday::get_stat_level/get_dyn_level` | `tutors::Host::static_level/skill_level` | 31 + 29 |
+| `RandomFunction.random(a, b)`, `random(max)`, `RANDOM.nextInt`, `roll(chance)` | `content::random_between/random_below`, `Services::random_next_int`, `everyday::roll` | the world's shared generator | 59 |
+
+Already free before these, through the dialogue library and its hosts: `interpreter.sendItemMessage` and
+`sendDoubleItemMessage` (`java_plugin::item/double_item`), `PacketDispatch.sendMessage` (`tutors::dispatch_message`),
+`setAttribute` of an Int or a Boolean through the dialogue host, `ServerConstants.SERVER_NAME`, `npc.openShop`.
+
+**Not offered (a port still needs its own service or waits):** a player's `sendChat` (refused live, above);
+ContentAPI `sendChat` with a delay (it queues a script); `Container.BoB` (a familiar's burden); NPC attributes;
+`RandomFunction.getRandom` (Math.random, a separate generator); graphics at a location (`sendGraphics`); quest
+state (the quest framework); `lock`, `teleport` and the other calls outside this list.
+
+**The kit's stand-ins.** The recording host already answers every member, but the oracle's Java/Kotlin stand-ins
+for the new members are not written yet (they change every port's provenance, so they land after the kit's
+per-port provenance change). Until then a source compiles over the kit when it calls only what the stand-ins have:
+`Container.add`, `containsItem`, `freeSlots`, `contains` and `remove` on `getInventory()`/`getBank()`/
+`getEquipment()`, `Player.getAttribute/setAttribute`, `sendMessage`, `RandomFunction.random`. The recording names
+the stand-ins must use are those in hosts.rs (`hasSpaceFor`, `getAmount`, `get`, `bankAmount`, `stackable`,
+`equipSlot`, `groundCreate`, `sendChat`, `animate`, `forceAnimation`, `graphics`, `visualize`, `getVarp`,
+`setVarp`, `getVarbit`, `setVarbit`, `removeAttribute`, `openInterface`, `closeInterface`, `addExperience`), and the
+ContentAPI functions above are inserted from the pinned ContentAPI.kt (`ORIGINAL_METHOD` markers in
+stand-ins/core/api/ContentAPIContent.kt). `contains` and `remove` keep the existing stand-in's recording
+(`invContains`, `invRemove`, with the player's oid) whatever the container.
+
+**Proof.** The content_services suite runs the ContentAPI bodies and a test-only probe dialogue
+(world/content/probe.rs: not original content, no `PORT`) over the recording host; live_world's `everyday` scenario
+registers the probe for Fayeth (2342, a farmer whose dialogue waits on farming; the probe replaces it in that test
+world only) through
+`boot::Options::content_probe` (`rs09-server` never sets it) and checks the give and take, the varp packet, the
+NPC's ForceChat and animation, the player's animation, the experience, the game message and the saved attribute.
 
 ## Dead ends
 
