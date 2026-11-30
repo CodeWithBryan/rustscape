@@ -8936,14 +8936,18 @@ async fn use_content_scenario(address: std::net::SocketAddr, saves: &std::path::
     };
     let messages = cider.messages.len();
     for slot in 0..5 {
-        let index = patron(&cider).unwrap();
+        // The patron can still wander out of the door while the player
+        // walks to it; the lambda then answers nothing outside the pub, so
+        // a stalled walk picks the patron nearest the middle again.
         let from = cider.texts.len();
-        cider.send(use_with_npc(5763, slot, index)).await;
-        cider
-            .until_pinging(Duration::from_secs(30), "the patron's first line", |c| {
-                read(c, from, "Ah, a glass of cider, Don't mind if I do!")
-            })
-            .await;
+        npc_action_until(
+            &mut cider,
+            "the patron's first line",
+            patron,
+            |index| use_with_npc(5763, slot, index),
+            |c| read(c, from, "Ah, a glass of cider, Don't mind if I do!"),
+        )
+        .await;
         assert_eq!(
             held(&cider, 5763),
             5 - slot as usize,
