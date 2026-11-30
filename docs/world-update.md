@@ -1,5 +1,25 @@
 # Packet processing and entity update lifecycle
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For packet-queue, initializing-list or update-sequence changes, run world_update,
+  tick and player_walk tests, the movement_session example tests, and fresh
+  `cargo xtask world-update-oracle --check` with Python/JDK 11. Preserve both
+  shared packet buffers, nested processing, global NoProcess, accumulated error
+  logs, live initialization queues, duplicate/early-removal behavior, captured
+  list aliases, Kotlin iterator checks and partial failures. Keep node leases
+  through deferred removal; stale wire indices must not rebind old input. The
+  probe's empty lobby/NPC/chunk/ground-item services and partial Player methods
+  do not establish full repository, Player, content, disconnect or world parity.
+  Repository NPC lists use CopyOnWriteArrayList iterator snapshots; lobby and
+  initializing player lists use live ArrayList iterators. Ordinary list add/remove
+  applies immediately; only initializing player membership uses deferred entries.
+
+## Overview
+
 The native world now has the original PacketProcessor two-buffer queue,
 InitializingNodeList deferred admission/removal behavior and UpdateSequence
 start/run/end orchestration. The controlled movement_session binds these to the

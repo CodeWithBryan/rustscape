@@ -1,5 +1,36 @@
 # Deferred input and bank transfer kernel
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For deferred input/BankUtils or object attributes, reproduce input-prompt-oracle
+  and affected ownership/attribute/bank/UI/world corpora; run input_prompt,
+  owned_player, plain_dialogue and all three controlled examples. Preserve initial790
+  and1131 observations; the current1137 cases include244/65/23 wire decoding.
+  Modern RunScript.kt is the reference, not the old Java player/link class.
+  Keep raw Int<=0 early returns, ASCII suffix regex after ROOT lowercasing,
+  discarded callback result, preparation versus callback failures, two distinct
+  finally cleanups, captured player and late bank lookups. Attribute set/remove
+  event failures retain the completed map mutation. Object captures report each
+  actual physical node/PIN/container/native-header/attribute-object field once;
+  aliases are not duplicate object fields. No owner/attribute guard spans metadata
+  or gameplay callbacks; exposed object values do not anchor their former owner.
+  New opaque field kinds require tracing before storage. Arbitrary opaque-only
+  object cycles/concurrent GC remain open. Kernels and recording services do not
+  establish full gameplay parity. The controlled live binding independently verifies
+ 244/65/23, actual callbacks and210/132 error/Continue. Retained callbacks can still
+  transfer after bank Close: original addItem/takeItem have no bank-open guard;
+  late packets lose the current script and preserve stale parseamount. Keep fresh
+  fresh action queue/content dialogue boundaries explicit; actual lock queries
+  use canonical actor state. `rs09-server --world` installs receive/send and
+  transferX (world/live/talk.rs: the bank's transfer, the shops' and the
+  trade's amount scripts, the DSLs' callbacks). No PIN/profile/capacity claim.
+  See docs/input-prompt.md and docs/plain-dialogue.md.
+
+## Overview
+
 `world/input_prompt.rs` ports the modern RunScript.processInput algorithm, the
 selected PacketProcessor.InputPromptResponse branch, ContentAPI input prompts
 and BankUtils.transferX's captured callback. The original Java player/link script

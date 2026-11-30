@@ -1,5 +1,23 @@
 # Smelting at furnaces (`world::smelting`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For smelting (world/smelting: FurnaceOptionPlugin and its
+  SmeltUseWithHandler, SmeltingInterface, SmeltingPulse, Bar), run
+  `cargo test -p rs09-server --test all suite::smelting::`. There is no JVM corpus: the
+  test is a recording host written from the pinned sources plus a
+  comparison of the tables with the source text, so do not call the module
+  differentially verified. Keep the quirks docs/smelting.md lists (the
+  chatbox closed on every requirement check, "smelt bronze .", the ring of
+  forging stopping the pulse from inside success, the null destination).
+  The live binding is world/live/items/smelting.rs;
+  after touching it run the live_world `usewith` scenario.
+
+## Overview
+
 Scope: the furnace half of the pinned `content/global/skill/smithing` and
 its chatbox in `content/global/handlers/iface`:
 

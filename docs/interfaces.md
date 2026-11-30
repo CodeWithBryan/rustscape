@@ -1,5 +1,23 @@
 # Native interfaces and gameframe startup
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For interface metadata, component open/close/plugin lookup, gameframe/tab/chat
+  orchestration or window-mode changes, run interfaces and game_packets tests,
+  both movement_session/npc_session examples and fresh interfaces-oracle and
+  game-packets-oracle checks with Python/JDK11. Preserve global definition versus
+  retained component aliases, the parser's double parse/replacement, callback
+  order and reentrancy, partial failures, odd typed pane behavior, signed wrapping
+  packet counters and original fixed/resizable child IDs. Keep tutorial, weapon,
+  friends, plugins and full login configuration explicit until implemented.
+  --gameframe uses real pinned metadata, an empty native inventory and explicit
+  post-tutorial input; live UI evidence does not establish full Player or content.
+
+## Overview
+
 `world/interfaces.rs` implements the original component definitions, interface
 types, configuration parser and component/InterfaceManager lifecycle methods.
 The latest lifecycle and ownership evidence is in `interface-manager.md`.

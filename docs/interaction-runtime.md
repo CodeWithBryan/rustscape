@@ -1,5 +1,23 @@
 # Canonical interaction scheduling
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For canonical plain tasks or the legacy_runtime binding, run interaction_runtime,
+  player_walk, legacy_interaction and pulses tests and reproduce interaction-runtime-
+  oracle/player-walk-oracle/pulses-oracle. Keep original movement and plain tasks
+  on the same runner with its fixed queue prefix; ordinary delayed/unhandled
+  pulses do not replace Entity.currentMovement. Capture managers before
+  construction, retain body nodes independently of mutable checks, and preserve
+  exposed old checks without retaining detached task/manager cycles forever.
+  Verify the prior 190 player-walk observations remain byte-for-byte unchanged
+  when changing shared harness assembly. Profile, handler, zone, face-mask and
+  live scene bindings are explicit; joined scheduling is not live door parity.
+
+## Overview
+
 world/legacy_runtime.rs binds the selected original InteractPlugin dispatch and
 arrival bodies to player_walk::State. A captured manager includes its original
 node lease, so callbacks can replace the live manager without changing the

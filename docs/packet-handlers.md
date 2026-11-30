@@ -1,5 +1,41 @@
 # Item, NPC, player, use-with, spell, slot and examine packets (`world/packet_handlers`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the item, NPC, player, use-with, component use-with, slot switch,
+  examine and track-finished packets (world/packet_handlers:
+  processItemAction with InteractPlugin.handleItemOption, processNpcAction,
+  processPlayerAction, processUseWith with NodeUsageEvent and
+  UseWithHandler, processComponentUseWith, processSlotSwitch/switchItem, the
+  examine getters, EquipHandler, DropListener) or their driver routes, run
+  `cargo test -p rs09-server --test all -- suite::packet_handlers:: suite::tick_driver::` and
+  `cargo xtask packet-handlers-oracle --check` with Python/JDK 11, plus the
+  interaction_listeners, legacy_interaction, inventory, equipment, trade,
+  spells, player_tabs and world_login suites. Preserve the 3,314 cases. Keep
+  the second item.interaction read, the pulse's own-node target and its
+  logging catch, the NPC listeners' NPC with the shown id, the ROOT player
+  option name, the use-with flip and which misses clear the minimap, run's
+  swallowed exceptions against the pulses' propagated ones, the live handler
+  list and the PLAYER_TYPE array growth, "Too late!" after the clear, the
+  strict magic delay, the tab drag's remove-and-add and `secondSlot - 1`,
+  the examine cache with the note overwrite and "It's an Hans.", the casts
+  of the equip slot/sound and unequip's plugin answer, and the drop's lock
+  presence test and identity checks. Oracle adapter fields must not share a
+  name with a getter's Kotlin property (the original reads getters). Every
+  outside call is a required service with no default; EquipmentContainer.add
+  is a service here (its body is inventory/equipment, not run with
+  EquipHandler by any corpus); content listeners, plugins and
+  UseWithHandler subclasses stay content. The live world binds the item,
+  NPC, player, use-with, slot switch, examine and track-finished handlers
+  (docs/live-world.md); component use-with is not bound there yet. The
+  wield/use skill check (hasRequirement) is world/packet_handlers/requirement.rs
+  (docs/wield-requirements.md).
+
+## Overview
+
 `crates/server/src/world/packet_handlers/` ports the branches of
 `PacketProcessor` that the tick driver used to refuse, and the core handlers
 those branches reach. Each is a library over a `Context` trait (a shared

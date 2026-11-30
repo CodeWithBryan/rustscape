@@ -1,0 +1,57 @@
+# Gee (2237, GeeDialogue in world/content/lumbridge, docs/gee-dialogue.md), who
+# wanders north-east of Lumbridge castle: Talk-to through NPCTalkListener to
+# the ported plugin, the greeting, the options, "Can I buy your stick?" and
+# the whole stick exchange (its FURIOUS line, Zaff's shop) to the Continue
+# that ends it. Nothing is given.
+npc = 2237
+at = [3249, 3264, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Hello there, can I help you?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can I buy your stick?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can I buy your stick?"
+expect = "Can I buy your stick?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "staff!"
+chatbox = 242
+# The original's first line is wider than the chatbox: the line wrap (on by
+# default, docs/dialogue-line-wrap.md) reflows the two lines.
+lines = ["It's not a stick! I'll have you know it's a very", "powerful staff!"]
+
+[[step]]
+press = "next"
+expect = "Really? Show me what it can do!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Um..It's a bit low on power at the moment.."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It's a stick isn't it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Zaff in Varrock square sells them in his shop."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well good luck with that."
+chatbox = 64

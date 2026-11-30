@@ -1,5 +1,162 @@
 # The live world (`rs09-server --world`, `world/live`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the live world (world/live: `rs09-server --world`, its boot, the
+  production login/driver/repository/social hosts, walking, the player
+  update with prepared masks, the player tabs and their buttons, NPCs,
+  entity regions, zone monitors and music zones, region activation, the map
+  chunk renderer, ground items and pickup, the item/NPC/player/examine,
+  use-with, slot switch and scenery packets with DropListener and
+  EquipHandler, EquipmentContainer and the appearance body, the region zones
+  of ZoneBuilder.startup with SkullManager, the engine timers, the global
+  handlers, combat (combat_pulse/combat_swing, ImpactHandler, NPC update
+  masks, aggression, NPC death and drops, prayer, a player's death,
+  projectiles, ammunition use, poison from swings, special attacks), the
+  lobby (sendLobbyScreen, LastLoginInfo, the welcome screen's play button),
+  runtime NPCs, graves, the NPC class overrides, the dragons,
+  LoginValidationPlugin, the worker loop and the saver), run
+  `cargo test -p rs09-server --test live_world` (needs assets/cache and
+  runs/startup-loaders-oracle/template; it prints SKIPPED without them, and a
+  skip establishes nothing) plus world_login, tick_driver, tick, world_update,
+  repository, pulses, social, world_trace, canonical_player, startup,
+  world_session, player_tabs, npc_walk, npc_behaviour, npc_render, zones,
+  entity_regions, chunk_sync, map_chunk_render, player_walk, action_locks,
+  scene, packet_handlers, ground_manager, ground_spawn, ground_spawn_loader,
+  ground_options, ground_target, ground_runtime, pickup, wilderness,
+  player_managers, equipment, inventory, interaction_listeners, timers,
+  content_timers, global_handlers, scenery_action, wield_requirements,
+  combat_pulse, combat_swing, prayer, npc_behaviour, npc_death, drop_tables,
+  update_masks, prepared_masks, special_attacks, player_death, projectile,
+  dragonfire, npc_masks, npc_classes, equipment_registers and familiars. Keep the
+  libraries unchanged: a host answers through them (prepared_masks gained
+  the player hit encoders and queue_impact; npc_death gained task_stop_with,
+  DeathTask.stop with the caller's NPC finalizeDeath; the player_walk
+  assembly gained follow_motion, MovementPulse(mover, destination,
+  pathfinder) for a familiar's follow pulse, and walking_update, a walking
+  queue update outside the entity's tick for an unrendered familiar's call).
+  `zones::Host` is `Live` itself (a monitor per entity); NPCs keep the
+  start-up's slots, store and generators; regions are never unloaded (named).
+  Combat (world/live/combat): the live world is combat_swing::Host,
+  combat_pulse::Host, npc_behaviour::Host, npc_death::Host/drop::Host and,
+  per call, prayer::Host; one combat pulse and impact handler per entity in
+  Inner.combat; the combat pulse is a Class::Combat pulse object current in
+  the entity's canonical manager (STANDARD) and submitted to GameWorld.Pulser,
+  dispatched by identity like every combat and death pulse; a walk's clear
+  stops it right after the walking call. NPC masks are update_masks::Masks
+  with the world/npc_masks encoders (npc-masks-oracle), prepared after the NPC's tick when it
+  reached Entity.tick; selectTarget runs right after the NPC's tick kernel. The engine timers run on
+  the canonical profile's timer manager (its lists aliased, never copied)
+  through `timers::content::Natives` with world/live/timers.rs as the host
+  (`Saving` while a save is written or parsed); processTimers runs right
+  after the walking call of Entity.tick. The global handlers are registered
+  by `register_scanned` into the live registries and replace the world's own
+  tab button bodies; their scenery OptionHandlers run right after the
+  walking call that reached them and getDestination over the scene
+  (world/live/destination.rs). The live client of the test sends PING (93)
+  during long waits (the 20-second ping timeout).
+  Every call into a system without a port is a named answer in
+  world/live/not_ported.rs (skipped, or the original's empty answer when that
+  is what it does with no content) or a refusal; list each in
+  docs/live-world.md and never answer one with a fabricated success. Keep the
+  login-tick comparison with the world-trace new-character tick (removed
+  segments pinned by marker and count, entries before reinitVarps in order,
+  counter-carrying packets by opcode and length, reinitVarps as a subset); a
+  segment that becomes native must be taken off the list. Saves are built on
+  the worker thread and written by the saver thread; nothing blocks the tick
+  on file I/O. Ground items join the start-up's manager, spawns and option
+  table; DropListener's soft script runs at the player's next tick; the
+  appearance block is appearance_writer over the live receivers, run at the
+  mask write (live/appearance.rs; no transformNPC; isUsingSummoning from the
+  pouch flag and the player's familiar manager); reconnect (operation 18) is LoginParser.reconnect with
+  Player.initReconnect and, as in the original, no Entity.init. A player's death is player_death over the live world (the dying
+  player's containers answer through its context); a
+  projectile is a foreign chunk flag written as ProjectileUpdateFlag at the
+  chunk update and dropped by resetAll (ported without a corpus of its own);
+  the special handlers are HandlerSlots with their Special, their settings
+  calls recorded and made after the combat call, their pulses dispatched by
+  identity. NPCs made after start-up go through the start-up's npc_init
+  context with the live repository, region move and renderable list
+  (runtime_npcs.rs; the two NPC lists keep the same slots). A grave is that
+  NPC, kept by node (graves.rs; Grave.tick replaces its NPC.tick,
+  GraveController.tick is a tick listener; the server-store copy is not
+  kept). NPC subclasses dispatch through npc_classes::classes where the
+  original's virtual calls are (subclasses.rs; quest and diary reads from
+  the persisted state, quest content refused); dragon and MonkNPC handler
+  instances are handler slots whose subclass answers Host::overrides
+  (dragons.rs). LoginValidationPlugin runs as the login plugin. Spells and
+  teleports (world/live/magic.rs): the registered combat spells with their
+  fireEffect (spells::effects; an NPC's prayer drain is a named skip, and
+  no player reaches the ancient book: the login resets it without Desert
+  Treasure) through MagicSpell.castSpell and the combat pulse, the
+  spell-on-entity packets (items/component_use.rs), a TeleportManager per
+  entity whose pulses run on the world runner with their stop override
+  through driver::Host::pulse_stop, and ModernListeners' Varrock, Lumbridge
+  and Falador teleports from the magic tab; the live_world magic, effects
+  and teleport scenarios cover them. Content, NPC spells, the other spell
+  listeners and teleports, ForceMovement,
+  quick chat, the Grand Exchange and region unloading remain open; commands
+  are world/live/commands.rs (`::setlevel` there is ported without a
+  corpus; the refusals and what any player can do under dev = true are in
+  docs/live-world.md).
+  Termination (world/live/system.rs, system_manager::Host over the live
+  world): Ctrl+C/SIGTERM/the Windows console events, ::shutdown's
+  exitProcess and the updater's last pulse all reach SystemShutdownHook ->
+  flag(TERMINATED) -> SystemTermination.terminate on the worker thread;
+  players leave through world::disconnection (logout listeners,
+  finishClear, the save); run() waits at most 30 s (a second signal exits
+  at once) and then for the saver, which writes each save through a .tmp
+  rename; Running::stop answers a Summary and run() fails when it shows a
+  problem (a failed or skipped save, a panic, a player left). No LOGOUT
+  reaches the client, as in the original (the reactor is terminated before
+  the players are cleared, so IoSession.write's key.isValid() check
+  disconnects instead): keep it. A termination that does not complete
+  is followed by an emergency save of everyone not yet saved; stale .tmp
+  saves are removed at boot. After touching any of this run the live_world
+  test `live_world_termination_saves_every_player`, `cargo test -p
+  rs09-server --features test-hooks --test live_world
+  live_world_termination_survives_a_panic_in_the_hook` (the feature is
+  test-only fault injection, never enabled for rs09-server), the
+  `world::live::server::tests` unit tests and the command_sets suite with
+  command-sets-oracle (docs/live-world.md, "Termination").
+  The eighth round (world/live/round.rs holds its state): one dialogue
+  interpreter per player made when first asked for, the live world itself
+  as dialogue::Host/dialogue_dsl::Host/BankHost (talk.rs), Continue through
+  interface_packets::continue_option, the NPC talk and banker listeners
+  dispatched by identity (a start-up banker becomes a BankerNPC when first
+  interacted with), a content listener's walk as
+  player_walk::World::listener_motion whose arrival is found by the
+  approach's option handle and run right after the walking call, input
+  prompts (the runscript attribute holds the transfer object or a mark for
+  a callback the world keeps), the bank over the interface context
+  (bank.rs: BankUi, also from InterfaceManager.close and runOpen), shops
+  over the interface context too (shopping.rs; Shops.tick is a tick
+  listener), requests and trade over the whole world (trading.rs: its
+  trade::ui::Ui is the interface context of the Close packet and of a
+  walk's close; a TradeCloseEvent reached through the plain context is
+  refused), the player option handlers in an arena the legacy runtime
+  resolves for a player target and the follow pulse as a canonical
+  movement (follow.rs), and eating and drinking (eating.rs: skills taken
+  out of the profile for the call, put back around calls into systems that
+  read them). Also run dialogue, dialogue_dsl, input_prompt, bank,
+  bank_interface, interfaces, shops, trade, consumables,
+  consumables_timers, legacy_interaction and movement. Bank booths,
+  chests and deposit boxes run (world/live/banks.rs: defineInteraction
+  scripts on the canonical processor, the deposit box with generateItems
+  through world/grand_exchange's Host; for these also run scripts,
+  script_objects, script_runtime, interaction_listeners, global_handlers,
+  region_queries, projectile and grand_exchange, and reproduce
+  interaction-listeners-, scripts-, script-runtime-, global-handlers-,
+  bank-, bank-interface-, projectile- and grand-exchange-oracle); the bank
+  PIN, AssistSession and the global handlers' openDialogue remain refused
+  (the global handlers' dialogue senders and ClimbDialogue run through the
+  interpreter: world/live/global_ui.rs, live_world's climb scenario).
+
+## Overview
+
 `crates/server/src/world/live/` installs the verified libraries in a running
 server: the native start-up, the login, the tick driver, the repository and
 disconnection queue, social, the canonical players with their own libraries,
@@ -81,7 +238,8 @@ listeners, quests, tutorial, content item, NPC and scenery handlers other
 than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
-other than the Gnome Stronghold and Barbarian Outpost courses' (docs/agility.md),
+other than the Gnome Stronghold and Barbarian Outpost courses' and the first
+six agility shortcuts' (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.
@@ -154,8 +312,9 @@ modes of `rs09-server` are unchanged.
 | projectiles | `Projectile` (create, ranged, magic, copy), `Projectile.send`, `ProjectileUpdateFlag` | `combat/projectiles.rs`: the projectile fields (source centre, victim, end location, heights, delay, speed, angle, distance) kept per foreign chunk flag (`chunk_sync::Flag::Foreign`) on the source location's chunk; written by `RegionChunk.update` as opcode 16 inside the chunk update (230) with the target index and end location read at write time; dropped by `ChunkUpdateTracker.resetAll`. Ranged swings (`AmmunitionCopy`, the dark bow's `create`, NPC `ranged`), Retribution (location-based) and the specials send through it |
 | ammunition, poison | `RangeSwingHandler.useAmmo`, `applyPoison` from a swing | `equipment.replace(item, slot)` over the canonical equipment (`Container.replace` with its listeners); `applyPoison` is `timers::content::apply_poison` over the victim's timer manager (a player; an NPC victim refuses: NPC timers) |
 | special attacks | the 34 special handler classes' `newInstance` (`CombatSwingHandler.register`), `Player.getSwingHandler`, the subclass members, `CombatTabInterface`'s special bar and `handleInstantSpec` | `combat/specials.rs`: one handler instance per `Special` in the swing handler table (`HandlerSlot.special`), `register_all` at boot over the melee and range singletons; `combat_pulse::Host::overrides` answers `special_attacks::overrides`, `swing_handler` answers `player_swing_handler`; `special_attacks::Host` over the live world (settings recorded and made after the call, spawned timers through the timer registry, the specials' pulses on `GameWorld.Pulser` dispatched by identity, their projectiles); the global handlers' `special_handler`, `special_instant`, `combat_victim` and `special_swing` |
-| dialogue | `DialogueInterpreter` (one per player), `DialoguePlugin`/`DialogueFile`, DialogueLabeller/DialogueBuilder, the ContinueOption branch | `talk.rs`: `world::dialogue` and `world::dialogue_dsl` with the live world as `dialogue::Host`, `dialogue_dsl::Host` and `banker::BankHost` (interface packets through the player's packet counter, the chatbox through the native InterfaceManager, attributes, NPC id, `setDialoguePlayer`, the NPC's walking queue reset and pulse clear, definitions); an interpreter made the first time a player's is asked for; `interface_packets::continue_option` over it (`buttons.rs`); `DialogueInterpreter.close()` from IfAction, the walk request (right after the request returns) and the trade; `DialogueClosed` hooks run from the close event; `Component.setUnclosable`'s close event. The plugin registry holds SkillDialoguePlugin (`items/fletching.rs`), LeatherCraftDialogue (`items/crafting_leather.rs`) and the ported content plugins listed in `content::LIVE_DIALOGUES` (registered by `ported/mod.rs` in scan order among themselves, after the other installs; a failing `init()` is printed and skipped as in ClassScanner.definePlugin: Donie, docs/donie-dialogue.md; the Lumbridge combat tutors Harlan, Nemarti and Mikasi, docs/combat-tutors.md; the six Lumbridge skill tutors and the Lumbridge Guide, docs/lumbridge-tutors.md; SmithingApparenticeDialogue for the Lumbridge Smelting tutor 4904 and the Varrock Smithing apprentice 7959 (`world::content::varrock`, no outside call, nothing refused; docs/lumbridge-tutors.md; LumbridgeInstructorNPC, the tutors' AbstractNPC, is still not ported); docs/content-porting.md) |
-| Lumbridge combat tutors | `HarlanDialogue` (705), `RangedTutorDialogue` (Nemarti, 1861), `MagicTutorDialogue` (Mikasi, 4707), `GameInstructorPlugin` (Claim) | `ported/` (`world::content::lumbridge`, docs/combat-tutors.md): the three plugins in `content::LIVE_DIALOGUES` (Talk-to through NPCTalkListener); GameInstructorPlugin in `content::LIVE_NPC_OPTION_HANDLERS`, its `newInstance` run at boot in scan order, storing one handler under "option:claim" in the definitions of 4707 and 1861 (`walk.npc_definition_handlers`, read by the NPC InteractPlugin before OPTION_HANDLERS); the legacy walk to the NPC (OptionHandler's null `getDestination` for an NPC option handler without an override) and its `handle` deferred to run with the whole world (`Deferred::ContentNpcHandler`, `ported/npc_options.rs`); the shared `tutors::Host` (`ported/tutors.rs`): the canonical inventory, bank and equipment through their listeners, the canonical skills, the saved `GlobalData.tutor_claim`, the wall clock, the ground item manager. Refused by name: `Skillcape.purchase` (Harlan's Defence cape at 99). Not ported: `LumbridgeInstructorNPC` (the tutors keep the start-up's NPC behaviour). Checked live by the `harlan`, `nemarti` and `mikasi` scenarios |
+| dialogue | `DialogueInterpreter` (one per player), `DialoguePlugin`/`DialogueFile`, DialogueLabeller/DialogueBuilder, the ContinueOption branch | `talk.rs`: `world::dialogue` and `world::dialogue_dsl` with the live world as `dialogue::Host`, `dialogue_dsl::Host` and `banker::BankHost` (interface packets through the player's packet counter, the chatbox through the native InterfaceManager, attributes, NPC id, `setDialoguePlayer`, the NPC's walking queue reset and pulse clear, definitions); an interpreter made the first time a player's is asked for; `interface_packets::continue_option` over it (`buttons.rs`); `DialogueInterpreter.close()` from IfAction, the walk request (right after the request returns) and the trade; `DialogueClosed` hooks run from the close event; `Component.setUnclosable`'s close event. The plugin registry holds SkillDialoguePlugin (`items/fletching.rs`), LeatherCraftDialogue (`items/crafting_leather.rs`) and the ported content plugins marked live (its `PORT`, `live: true`) (registered by `ported/mod.rs` in scan order among themselves, after the other installs; a failing `init()` is printed and skipped as in ClassScanner.definePlugin: Donie, docs/donie-dialogue.md; the Lumbridge combat tutors Harlan, Nemarti and Mikasi, docs/combat-tutors.md; the six Lumbridge skill tutors and the Lumbridge Guide, docs/lumbridge-tutors.md; SmithingApparenticeDialogue for the Lumbridge Smelting tutor 4904 and the Varrock Smithing apprentice 7959 (`world::content::varrock`, no outside call, nothing refused; docs/lumbridge-tutors.md; LumbridgeInstructorNPC, the tutors' AbstractNPC, is still not ported); docs/content-porting.md) |
+| Lumbridge combat tutors | `HarlanDialogue` (705), `RangedTutorDialogue` (Nemarti, 1861), `MagicTutorDialogue` (Mikasi, 4707), `GameInstructorPlugin` (Claim) | `ported/` (`world::content::lumbridge`, docs/combat-tutors.md): the three plugins in the live `content::PORTS` (Talk-to through NPCTalkListener); GameInstructorPlugin in `content::LIVE_NPC_OPTION_HANDLERS`, its `newInstance` run at boot in scan order, storing one handler under "option:claim" in the definitions of 4707 and 1861 (`walk.npc_definition_handlers`, read by the NPC InteractPlugin before OPTION_HANDLERS); the legacy walk to the NPC (OptionHandler's null `getDestination` for an NPC option handler without an override) and its `handle` deferred to run with the whole world (`Deferred::ContentNpcHandler`, `ported/npc_options.rs`); the shared `tutors::Host` (`ported/tutors.rs`): the canonical inventory, bank and equipment through their listeners, the canonical skills, the saved `GlobalData.tutor_claim`, the wall clock, the ground item manager. Refused by name: `Skillcape.purchase` (Harlan's Defence cape at 99). Not ported: `LumbridgeInstructorNPC` (the tutors keep the start-up's NPC behaviour). Checked live by the `harlan`, `nemarti` and `mikasi` scenarios |
+| shared content services | `content::Services`, `content::random_between`/`random_below`, the shared `lumbridge::tutors::Host` | `ported/mod.rs` and `ported/tutors.rs`: `GameWorld.settings?.name` and `ServerConstants.SERVER_NAME` (the configured server name), `RandomFunction.RANDOM.nextInt` (the world's shared generator; `IllegalArgumentException` for a bound below 1), the Woodsman's and the candle seller's skill level, mastered skills, inventory `contains` and `remove` (the canonical player); `NPC.openShop(player)` as `Live::npc_open_shop` (`shopping.rs`, **no corpus**: an NPC whose name contains "assistant" opens the shop of the keeper `getId() - 1` that `RegionManager.getNpc(location, id, 16)` finds among the local NPCs, otherwise the NPC's own shop from `Shops.getShopsByNpc()`, false without one, then the open dialogue's `end()`). Refused by name (the dead-end rule closes the dialogue): `AchievementDiary.isComplete`/`updateTask` from content. The live ports on them: Gee (2237) and the candle seller (1834), docs/gee-dialogue.md and docs/candle-seller-dialogue.md, checked live by the `gee` and `candleseller` scenarios (tests/live_dialogues) |
 | NPC talk, bankers | `NPCTalkListener`, `BankerNPC` (listeners, destination override, `init`'s booth search, companion), `BankerDialogueLabellerFile` | `talk.rs`, `subclasses.rs`: the listeners of `npc_classes::listeners` registered in the native InteractionListeners at boot (BankerNPC, then NPCTalkListener, as scanned), dispatched by `run_interaction` with the NPC class host; `banker_conversation` is `dialogue_dsl::banker::talk_to`; `RandomEvents.randomIDs` and `HolidayRandomEvents.holidayRandomIDs` are the pinned lists; a start-up banker becomes a `BankerNPC` the first time it is interacted with (class, direction, `isWalks = false`, `facing_booth` from `findAdjacentBankBoothLocation` over the scene) |
 | the walk to an NPC or player for a listener | `InteractionListeners.run`'s `MovementPulse(player, node, flag, destOverride)` and its arrival | `talk.rs`, `round.rs`: `player_walk::World::listener_motion` (the `Destination` constructor of `world::movement`) with an approach whose option handle identifies the arrival; the arrival (`interaction_listeners::arrival`: zone, face, the handler) runs with the whole world right after the walking call; a destination override is evaluated when the pulse is made |
 | input prompts | `RunScript.processInput`, the InputPromptResponse branch, `sendInputDialogue`, `BankUtils.transferX` | `talk.rs`: `world::input_prompt` with `Prompt` as its context; the `runscript` attribute holds the transfer object or a mark for a callback the world keeps (a DSL's, a shop's or a trade's amount script) |
@@ -753,7 +912,7 @@ persist-player content hooks.
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),
 `DialogueInterpreter.open` of an NPC key without a ported plugin (false: only
-the classes of `content::LIVE_DIALOGUES` are registered), `DialogueInterpreter.close` after an equip or a drop (true),
+the classes of the live `content::PORTS` are registered), `DialogueInterpreter.close` after an equip or a drop (true),
 `AntiMacro.getEventNpc` and `HolidayRandoms.getEventNpc` (null: no random
 event content), `hasAwaitingGrandExchangeCollections` (false: no offer
 records without the Grand Exchange), `AIRepository.PulseRepository` (no
@@ -820,11 +979,19 @@ zone's `GlobalStats.incrementGuardPickpockets` (statistics database not
 ported) on a pickpocket of a "guard"; the zone then answers false and the
 option runs. The list of zones and ids is docs/live-world-zones.md.
 
-Refused (an error the caller logs; never a success): the Lumbridge
-Guide's `ModeratorZone.teleport` (the P-Mod room is not ported: the
-dialogue has ended, no teleport) and its `Graphics.send` at a location (the
-de-iron spell: no native GraphicUpdateFlag, so a de-iron stops before the
-mode changes; `ported/lumbridge_guide_dialogue.rs`, docs/lumbridge-tutors.md);
+Refused (an error the caller logs; never a success). A content dialogue
+that reaches a refusal is closed there with `DialogueInterpreter.close()`
+(`Live::end_refused_dialogue`, the dead-end rule of docs/content-porting.md):
+the Lumbridge Guide's `ModeratorZone.teleport` (the P-Mod room is not ported:
+the dialogue has ended, no teleport) and its `Graphics.send` at a location
+(the de-iron spell: no native GraphicUpdateFlag, so a de-iron stops before
+the mode changes and the dialogue closes; `ported/lumbridge_guide_dialogue.rs`,
+docs/lumbridge-tutors.md); Harlan's `Skillcape.purchase` (`ported/tutors.rs`:
+no skillcape content, the dialogue closes before the cape); content's
+`AchievementDiary.isComplete` and `updateTask` (`content::Services::diary_is_complete`
+and `diary_update_task`, `ported/mod.rs`: diaries are not joined to content;
+only ManDialoguePlugin's cider branch calls them, which no caller of the pinned
+source reaches);
 the routed packets
 the driver refuses (quick chat, report abuse, GE); in the command system
 (`commands.rs`, each refusal named "not ported in the live world: ..."
@@ -1700,7 +1867,11 @@ reach with `dev = false`.
   pulse and ForceMovements on the world pulser, the ForceMove mask, the
   rope's scenery animation chunk flag, the course extension and the
   logout listeners. BarcrawlManager (the outpost's gates and the barcrawl
-  card) and the guard's dialogue are refused by name; the card's and the
+  card) and the guard's dialogue are refused by name. The first six
+  AgilityShortcut classes (crumbling wall, log balances, fence jump, Al
+  Kharid pit, Zanaris squeeze, strange floor) are their objects' option
+  handlers, with their ForceMovements and pulses on the world pulser, the
+  level dialogue and the diary tasks; the card's and the
   scorpions' item and NPC options are not registered. The other courses
   and the shortcuts are not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no

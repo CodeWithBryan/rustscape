@@ -1,5 +1,28 @@
 # Typed component callbacks and captures
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For typed ComponentPlugin/CloseEvent or component capture graph changes, run
+  interfaces/bank_pin/owned_player, all ownership/container/player/world/ground
+  suites and all three examples; reproduce interfaces-oracle and affected existing
+  JVM corpora. Preserve the first238 observations byte-for-byte and compare actual
+  equal-label distinct objects, aliases, late lookup/replacement, callback reentry
+  and failed prefixes. Runtime dispatch uses captured typed objects, never observer
+  IDs. Count physical manager/tab/component/definition/callback/PIN/container fields
+  once, distinguish aliases from separate fields, and preserve global-definition
+  roots. Exposed components retain only players actually captured by their fields;
+  stateless unclosable events use the close caller's attributes. Foreign PIN events
+  fail before mutation. No guards span callbacks or side-effect-free capture
+  metadata. NativeObject.captures must report all supported strong fields; new
+  opaque field kinds need explicit tracing before use. Do not introduce owner
+  anchors into their own graphs. Full listener/content/PIN/profile/bank
+  runtime and arbitrary plugin GC remain pending; docs/component-objects.md.
+
+## Overview
+
 Components and definitions now store actual native ComponentPlugin and CloseEvent
 objects in `server/world/component_objects.rs`, rather than observation numbers.
 Handles preserve object identity, typed payloads, weak upgrades and captured

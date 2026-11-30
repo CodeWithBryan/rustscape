@@ -1,5 +1,22 @@
 # Native server scenery definitions
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For server scenery definitions, run `cargo test -p rs09-server --test all
+  suite::scenery_definitions::`, `cargo xtask scenery-definition-oracle --check` with
+  Python/JDK 11, and `python tools/port_scenery_schema.py --check`. With pinned
+  assets also run release `scenery-definition-audit`. Preserve signed-byte
+  strings, original decoder stop/log behavior, child placeholder/reload identity,
+  configuration order, missing-file versus lookup defaults, array/map aliases,
+  manual ID changes and child/action selection. Player values, logs and concrete
+  plugins are explicit bindings. `scenery-definition-samples` changes authored
+  inputs; regenerate/review fixtures only after verifying the pinned cache.
+
+## Overview
+
 `server::definitions::scenery` implements the pinned server's scenery cache
 decoder, ordered registry loading/configuration, memoized lookup, child selection
 and action/options queries. It stores all original instance fields, including

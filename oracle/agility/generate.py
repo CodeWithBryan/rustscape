@@ -1,4 +1,4 @@
-"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses) over a recording world.
+"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses, AgilityShortcut and six shortcuts) over a recording world.
 
 Java/Kotlin are the test oracle only. --check never rewrites the fixture.
 """
@@ -31,6 +31,13 @@ UNMODIFIED = [
     AGILITY + "AgilityCourse.java",
     AGILITY + "GnomeStrongholdCourse.kt",
     AGILITY + "BarbarianOutpostCourse.kt",
+    AGILITY + "AgilityShortcut.java",
+    AGILITY + "shortcuts/CrumblingWallShortcut.java",
+    AGILITY + "shortcuts/LogBalanceShortcut.java",
+    AGILITY + "shortcuts/FenceJumpShortcut.java",
+    AGILITY + "shortcuts/AlKharidPitShortcut.java",
+    AGILITY + "shortcuts/ZanarisSqueezeShortcut.java",
+    AGILITY + "shortcuts/StrangeFloorShortcut.java",
     "core/game/node/entity/impl/ForceMovement.java",
     "core/game/system/task/Pulse.java",
     "core/game/world/map/Direction.java",
@@ -70,11 +77,15 @@ OBSERVED = [
     "core/game/node/entity/player/link/PacketDispatch.java",
     "core/game/world/update/flag/context/Graphics.java",
     "core/plugin/ClassScanner.kt",
+    "core/game/node/entity/player/link/diary/AchievementDiaryManager.java",
+    "core/game/node/entity/player/link/diary/AchievementDiary.java",
+    "core/game/node/entity/player/link/diary/DiaryType.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged AgilityHandler, AgilityCourse, GnomeStrongholdCourse, BarbarianOutpostCourse (its "
-    "BarbarianGuardDialogue compiled, registered and never run), ForceMovement, Pulse, Direction, Point, "
+    "BarbarianGuardDialogue compiled, registered and never run), AgilityShortcut, CrumblingWallShortcut, "
+    "LogBalanceShortcut, FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut, StrangeFloorShortcut, ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled with Kotlin 1.8.20/JDK 11. "
     "ClimbActionHandler.CLIMB_UP, "
     "Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
@@ -86,10 +97,12 @@ SCOPE = (
     "appearance's setAnimations and sync, the settings' run energy, the extensions and the logout listeners), the NPCs "
     "(create, init, walkRadius, sendChat), the barcrawl (isFinished, isStarted, read), the dialogue interpreter's open, "
     "the impact handler's manualHit, graphics, the packet dispatch's sendSceneryAnimation (sendMessages is pinned "
-    "text), ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
+    "text), the achievement diaries (finishTask, getDiary's isComplete and updateTask; DiaryType's constant order), "
+    "the dialogue interpreter's sendDialogue, ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
     "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
+    "each shortcut class's newInstance(null) and the handle and getDestination of the handler it put on a definition, "
     "getCourse, flag and the logout listeners, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
     "or a pulse runner: nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
     "MovementPulse does, how an option reaches the course, or what a lock does."

@@ -1,5 +1,22 @@
 # Native player settings and fresh skill startup
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For player Settings changes, run settings and skills tests and reproduce
+  settings-oracle with Python/JDK11. Preserve the ignored private-chat and
+  special-toggle arguments, wrapping integer fields, IEEE NaN/signed-zero energy,
+  ordered partial parse mutations, captured service receivers and callback/error
+  order. Inventory weight ignores nonpositive entries; equipment includes signed
+  weights and scans only11 slots, with Java compound-assignment LHS capture.
+  Fields/services are shared owning-player state; do not hold locks across calls.
+  Packet/container/item/property adapters do not establish full Player, profile,
+  content integration or original client volume-preference interpretation.
+
+## Overview
+
 `player/settings.rs` ports the pinned Settings state and operations. The complete
 unchanged Java class runs against explicit owning-player, property, container,
 item configuration and packet-service adapters. The current corpus contains

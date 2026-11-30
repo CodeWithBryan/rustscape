@@ -1,5 +1,46 @@
 # Everyday item handlers (`world/global_items2`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the everyday item handlers (world/global_items2: EmptyOptionListener
+  with EmptyItem and the potion products, LightSourceListeners, the spade
+  with SpadeDigListener and DigSpadeHandler, CasketListener, BirdNestScript,
+  BirdNestPlugin and BirdNest, LampPlugin and Lamps, StarterPackPlugin,
+  RingUnchargePlugin, RunePackPlugin, HerbBoxPlugin, NewspaperListener,
+  CadavaPotionListener, DrinkBlamishOilListener, ItemQuestRequirementListener,
+  MorphItemListener, ToyListeners, ToyHorseListener, EnchantedGemListener and
+  PetRock with their dialogue files, toys/ (Diango, the snow globe),
+  withobject/ water, sand, chest key, hat stand and sack on hay, the brawling
+  and Fist of Guthix gloves and their registrations), run `cargo test -p
+  rs09-server --test all suite::global_items2::` and `cargo xtask global-items2-oracle
+  --check` with Python/JDK 11, plus global_items, global_handlers,
+  packet_handlers, item_option_registry, interaction_listeners, dialogue_dsl,
+  inventory, equipment, consumables and skills. Preserve the 1,430 cases and
+  the three generators' raw states after every operation (RandomFunction.RANDOM,
+  Collections.shuffle's generator, the thread's ThreadLocalRandom, which is
+  also Kotlin's `random()`). Keep EmptyItem's list order (rows, potion
+  products, then the case-sensitive name scan of the definitions in their
+  HashMap walk; blamish oil is a potion), HatStand's missing slot counting as
+  the head, WaterVessel's HashMap key walk with the unvalidated array
+  `onUseWith`, the shared non-capturing lambdas, the casket table's insertion
+  draws at class initialisation, `getChanceItem`'s draw before its shuffle,
+  DigSpadeHandler's lookup before the animation and lock and its listener
+  first, the lamp's default `Item(2528)` built first, the herb box's removal
+  before the lock, the brawling gloves' default manager and stale-count
+  message, the FOG cap written before the test, `ITEMS` growing on every
+  DiangoReclaimInterface `newInstance`. Every outside call is a required Host
+  service with no default; quests, slayer, POH storage, random reachable
+  locations and the dig callbacks are named content services. The global
+  books are world/books (docs/books.md); `--world` installs only the water,
+  sand, hay sack and hat stand use-with listeners
+  (world/live/items/everyday.rs; the full binding is described in
+  docs/global-items2.md).
+
+## Overview
+
 `crates/server/src/world/global_items2/` ports the everyday item options and
 the item-on-object basics of `content/global/handlers/item`, the second pass
 of that slice after the teleport items of `world/global_items`

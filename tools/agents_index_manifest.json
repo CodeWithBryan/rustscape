@@ -1,0 +1,4608 @@
+[
+ {
+  "head": "- Tests and agents are headless by default: use the test-world kit, `liv",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "display-oracle",
+   "cargo xtask client-smoke",
+   "09",
+   "oracle/refcompare",
+   "tools/play.ps1",
+   "`live_world`",
+   "`RS09_ALLOW_VISUAL=1`",
+   "`cargo xtask client-smoke`",
+   "`oracle/refcompare`",
+   "`cargo run -p rs09-client`",
+   "`rs09-client.exe`",
+   "`tools/play.ps1`",
+   "`terrain_oracle`",
+   "`-Djava.awt.headless=true`",
+   "`DisplayOracle`",
+   "`ScreenOracle`",
+   "`DisplayMode`",
+   "`java.awt.Frame`",
+   "`screen_modes`",
+   "`FullScreenManager`",
+   "`GraphicsDevice.getDisplayModes()`",
+   "live_world",
+   "terrain_oracle",
+   "screen_modes"
+  ]
+ },
+ {
+  "head": "- For modern InteractionListeners changes, reproduce interaction-listene",
+  "docs": [
+   "docs/interaction-listeners.md"
+  ],
+  "tokens": [
+   "interaction-listeners-oracle",
+   "1168",
+   "1278",
+   "09",
+   "scripts/legacy-interaction/interaction-runtime/player-walk/pulses",
+   "registry/interface/script",
+   "identity/captures",
+   "validation/bulk",
+   "case/locale",
+   "script/manager",
+   "IDs/zone/callback",
+   "ownership/native",
+   "actor-clock/tick",
+   "world/live/talk.rs",
+   "world/live/scenery.rs",
+   "world/live/scripts.rs",
+   "world/live/banks.rs",
+   "world/live/items/use_with.rs",
+   "docs/interaction-listeners.md",
+   "`rs09-server --world`",
+   "`run`",
+   "`gather`",
+   "`booth`",
+   "`chest`",
+   "`depositbox`",
+   "`bankrefusals`",
+   "interaction_listeners",
+   "live_world",
+   "use_with"
+  ]
+ },
+ {
+  "head": "- For ActionLocks/Lock/LockElapse changes, run action_locks/owned_player",
+  "docs": [
+   "docs/action-locks.md"
+  ],
+  "tokens": [
+   "action-locks-oracle",
+   "11",
+   "309",
+   "ActionLocks/Lock/LockElapse",
+   "action_locks/owned_player",
+   "script/pulse/player/NPC/world/ownership/input/interface",
+   "equipment/messages/events/keys",
+   "fields/bodies",
+   "action/lock/map",
+   "lock/map",
+   "foreign/unscoped",
+   "script/walk/NPC/legacy",
+   "input/button",
+   "content/world",
+   "docs/action-locks.md",
+   "action_locks",
+   "owned_player",
+   "lock_until"
+  ]
+ },
+ {
+  "head": "- For projectile path or script line-of-sight changes, reproduce `cargo ",
+  "docs": [
+   "docs/projectile.md"
+  ],
+  "tokens": [
+   "projectile-oracle",
+   "cargo xtask projectile-oracle",
+   "order/short",
+   "`cargo xtask projectile-oracle --check`",
+   "region_queries"
+  ]
+ },
+ {
+  "head": "- For Projectile or ProjectileUpdateFlag changes (world/projectiles: the",
+  "docs": [
+   "docs/projectiles.md"
+  ],
+  "tokens": [
+   "suite::projectiles::",
+   "projectiles-oracle",
+   "cargo xtask projectiles-oracle",
+   "09",
+   "787",
+   "575",
+   "212",
+   "11",
+   "world/projectiles",
+   "Python/JDK",
+   "Node.size/getLocation/getIndex",
+   "world/live/combat/projectiles.rs",
+   "docs/projectiles.md",
+   "`cargo test -p rs09-server --test all suite::projectiles::`",
+   "`cargo xtask projectiles-oracle --check`",
+   "`getDistance(victim.getLocation())`",
+   "`source == null ? 11`",
+   "`rs09-server --world`",
+   "chunk_sync",
+   "map_chunk_render",
+   "combat_swing",
+   "combat_pulse"
+  ]
+ },
+ {
+  "head": "- For runtime NPC members (world/npc_runtime: the NPC constructors, tran",
+  "docs": [
+   "docs/npc-runtime.md"
+  ],
+  "tokens": [
+   "suite::npc_runtime::",
+   "npc-runtime-oracle",
+   "npc-init-oracle",
+   "cargo xtask npc-runtime-oracle",
+   "09",
+   "912",
+   "362",
+   "550",
+   "world/npc_runtime",
+   "Python/JDK",
+   "initConfig/configure",
+   "world/npc_init",
+   "world/live/runtime_npcs.rs",
+   "docs/npc-runtime.md",
+   "`cargo test -p rs09-server --test all suite::npc_runtime::`",
+   "`cargo xtask npc-runtime-oracle --check`",
+   "`rs09-server --world`",
+   "npc_runtime",
+   "npc_init",
+   "entity_regions",
+   "npc_masks",
+   "npc_classes",
+   "runtime_npcs"
+  ]
+ },
+ {
+  "head": "- For AttackListener, Player.toggleDebug/debug/isDebug or GraveControlle",
+  "docs": [
+   "docs/helpers.md"
+  ],
+  "tokens": [
+   "suite::helpers::",
+   "helpers-oracle",
+   "command-sets-oracle",
+   "content-api-oracle",
+   "cargo xtask helpers-oracle",
+   "09",
+   "11",
+   "355",
+   "178",
+   "177",
+   "Player.toggleDebug/debug/isDebug",
+   "world/helpers",
+   "Python/JDK",
+   "runs/*-oracle",
+   "registerHintIcon/clearHintIcon",
+   "world/system_manager",
+   "world/content_api/ui",
+   "docs/helpers.md",
+   "`cargo test -p rs09-server --test all suite::helpers::`",
+   "`cargo xtask helpers-oracle --check`",
+   "`rs09-server --world`",
+   "system_manager",
+   "content_api"
+  ]
+ },
+ {
+  "head": "- For the entity event hooks (world/entity_events: Entity.hook, unhook a",
+  "docs": [
+   "docs/entity-events.md"
+  ],
+  "tokens": [
+   "suite::entity_events::",
+   "entity-events-oracle",
+   "cargo xtask entity-events-oracle",
+   "09",
+   "520",
+   "23",
+   "400",
+   "97",
+   "world/entity_events",
+   "world/live/events.rs",
+   "Python/JDK",
+   "AttributeSet/RemoveEvent",
+   "docs/entity-events.md",
+   "`cargo test -p rs09-server --test all suite::entity_events::`",
+   "`cargo xtask entity-events-oracle --check`",
+   "`prayerhook`",
+   "`--world`",
+   "`Inner`",
+   "entity_events",
+   "dialogue_dsl",
+   "content_timers",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For the combat chase (world/combat_chase: CombatPulse's private Moveme",
+  "docs": [
+   "docs/attack-chase.md"
+  ],
+  "tokens": [
+   "suite::attack_chase::",
+   "suite::movement::",
+   "attack-chase-oracle",
+   "movement-oracle",
+   "cargo xtask attack-chase-oracle",
+   "09",
+   "821",
+   "world/combat_chase",
+   "Python/JDK",
+   "oracle/movement/generate.py",
+   "fixtures/movement",
+   "world/live/combat/host.rs",
+   "docs/attack-chase.md",
+   "`cargo test -p rs09-server --test all -- suite::attack_chase:: suite::movement::`",
+   "`cargo xtask attack-chase-oracle --check`",
+   "`rs09-server --world`",
+   "`chase_movement`",
+   "`combat_motion`",
+   "`sametile`",
+   "combat_chase",
+   "attack_chase",
+   "chase_movement",
+   "player_walk",
+   "combat_motion",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For core/api/utils WeightedTable, PlayerCamera or CameraUtils (world/a",
+  "docs": [
+   "docs/api-utils.md"
+  ],
+  "tokens": [
+   "suite::api_utils::",
+   "api-utils-oracle",
+   "cargo xtask api-utils-oracle",
+   "09",
+   "11",
+   "395",
+   "230",
+   "165",
+   "core/api/utils",
+   "world/api_utils",
+   "Python/JDK",
+   "java.base/java.util",
+   "world/drop_tables",
+   "world/content_api",
+   "docs/api-utils.md",
+   "`cargo test -p rs09-server --test all suite::api_utils::`",
+   "`cargo xtask api-utils-oracle --check`",
+   "`--add-opens java.base/java.util=ALL-UNNAMED`",
+   "`nextInt(i)`",
+   "`min + (max - min) * d`",
+   "`<= 0`",
+   "api_utils",
+   "drop_tables",
+   "content_api"
+  ]
+ },
+ {
+  "head": "- For combat swing calculation or BattleState changes, reproduce `cargo ",
+  "docs": [
+   "docs/combat-swing.md"
+  ],
+  "tokens": [
+   "suite::combat_swing::",
+   "combat-swing-oracle",
+   "cargo xtask combat-swing-oracle",
+   "4,461",
+   "20,762",
+   "11",
+   "09",
+   "Python/JDK",
+   "attackStyle/lifepoints/equipment",
+   "audio/graphics/message",
+   "world/combat_pulse",
+   "world/live/combat",
+   "docs/live-world.md",
+   "examples/common/combat.rs",
+   "docs/combat-swing.md",
+   "`cargo xtask combat-swing-oracle --check`",
+   "`cargo test -p rs09-server --test all suite::combat_swing::`",
+   "`max`",
+   "`max + 1`",
+   "`rs09-server --world`",
+   "combat_swing",
+   "combat_pulse"
+  ]
+ },
+ {
+  "head": "- For CombatPulse, ImpactHandler or the handler members around a swing (",
+  "docs": [
+   "docs/combat-pulse.md"
+  ],
+  "tokens": [
+   "suite::combat_pulse::",
+   "suite::combat_swing::",
+   "suite::projectile::",
+   "combat-pulse-oracle",
+   "combat-swing-oracle",
+   "projectile-oracle",
+   "cargo xtask combat-pulse-oracle",
+   "7,377",
+   "24,619",
+   "11",
+   "09",
+   "world/combat_pulse",
+   "canSwing/isAttackable/canStepTowards/canMelee",
+   "Python/JDK",
+   "world/dragonfire",
+   "Entity.onImpact/isAttackable",
+   "world/live/combat",
+   "docs/live-world.md",
+   "docs/combat-pulse.md",
+   "`cargo xtask combat-pulse-oracle --check`",
+   "`cargo test -p rs09-server --test all -- suite::combat_pulse:: suite::combat_swing:: suite::projectile::`",
+   "`rs09-server --world`",
+   "combat_pulse",
+   "combat_swing"
+  ]
+ },
+ {
+  "head": "- For weapon special attacks (world/special_attacks: the 34 special hand",
+  "docs": [
+   "docs/special-attacks.md"
+  ],
+  "tokens": [
+   "suite::special_attacks::",
+   "special-attacks-oracle",
+   "combat-swing-oracle",
+   "combat-pulse-oracle",
+   "cargo xtask special-attacks-oracle",
+   "3,705",
+   "34",
+   "09",
+   "10",
+   "world/special_attacks",
+   "Python/JDK",
+   "combat-swing-oracle/combat-pulse-oracle",
+   "world/dragonfire",
+   "world/equipment_registers",
+   "world/live/combat/specials.rs",
+   "docs/live-world.md",
+   "docs/special-attacks.md",
+   "`cargo test -p rs09-server --test all suite::special_attacks::`",
+   "`cargo xtask special-attacks-oracle --check`",
+   "`*_super`",
+   "`&&`",
+   "`rs09-server --world`",
+   "special_attacks",
+   "combat_pulse",
+   "combat_swing",
+   "content_timers",
+   "npc_classes",
+   "player_tabs",
+   "equipment_registers",
+   "swing_handler"
+  ]
+ },
+ {
+  "head": "- For dragonfire and switching NPC attacks (world/dragonfire: Dragonfire",
+  "docs": [
+   "docs/dragonfire.md"
+  ],
+  "tokens": [
+   "suite::dragonfire::",
+   "dragonfire-oracle",
+   "special-attacks-oracle",
+   "combat-pulse-oracle",
+   "combat-swing-oracle",
+   "npc-classes-oracle",
+   "cargo xtask dragonfire-oracle",
+   "1,264",
+   "09",
+   "60",
+   "world/dragonfire",
+   "Python/JDK",
+   "calculateAccuracy/calculateDefence",
+   "0.5/0.3",
+   "shield/potion",
+   "world/live/dragons.rs",
+   "docs/dragonfire.md",
+   "`cargo test -p rs09-server --test all suite::dragonfire::`",
+   "`cargo xtask dragonfire-oracle --check`",
+   "`rs09-server --world`",
+   "combat_pulse",
+   "combat_swing",
+   "defence_of",
+   "special_attacks",
+   "content_timers",
+   "npc_classes",
+   "npc_behaviour"
+  ]
+ },
+ {
+  "head": "- For the equipment registers, the chinchompa and salamander swing handl",
+  "docs": [
+   "docs/equipment-registers.md"
+  ],
+  "tokens": [
+   "suite::equipment_registers::",
+   "equipment-registers-oracle",
+   "startup-loaders-oracle",
+   "cargo xtask equipment-registers-oracle",
+   "09",
+   "687",
+   "100",
+   "12",
+   "world/equipment_registers",
+   "world/creatures",
+   "Python/JDK",
+   "runs/startup-loaders-oracle/template",
+   "canSwing/calculateAccuracy/calculateHit",
+   "docs/equipment-registers.md",
+   "`cargo test -p rs09-server --test all suite::equipment_registers::`",
+   "`cargo xtask equipment-registers-oracle --check`",
+   "`npcs.subclasses`",
+   "`2 + ceil(distance * 0.3)`",
+   "`value + 2 & 3`",
+   "`--world`",
+   "equipment_registers",
+   "special_attacks",
+   "combat_swing",
+   "combat_pulse",
+   "npc_classes",
+   "npc_behaviour",
+   "global_items"
+  ]
+ },
+ {
+  "head": "- For the summoning familiar framework (world/familiars: FamiliarManager",
+  "docs": [
+   "docs/familiars.md"
+  ],
+  "tokens": [
+   "suite::familiars::",
+   "familiars-oracle",
+   "cargo xtask familiars-oracle",
+   "09",
+   "565",
+   "16",
+   "world/familiars",
+   "player/persisted/familiars.rs",
+   "Python/JDK",
+   "world/live/familiars.rs",
+   "tools/port_summoning_pouches.py",
+   "docs/familiars.md",
+   "docs/live-world.md",
+   "`cargo test -p rs09-server --test all suite::familiars::`",
+   "`cargo xtask familiars-oracle --check`",
+   "`>> 16 & 0xFFFF`",
+   "`new NPC(id, null)`",
+   "`same`",
+   "`rs09-server --world`",
+   "`tools/port_summoning_pouches.py`",
+   "`--check`",
+   "`familiar`",
+   "canonical_player",
+   "player_save",
+   "player_state",
+   "player_death",
+   "npc_classes",
+   "equipment_registers",
+   "combat_pulse",
+   "world_login",
+   "port_summoning_pouches",
+   "player_walk",
+   "walking_update",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For the artificial player engine (world/bots: AIPlayer with Artificial",
+  "docs": [
+   "docs/bots.md"
+  ],
+  "tokens": [
+   "suite::bots::",
+   "bots-oracle",
+   "cargo xtask bots-oracle",
+   "1,343",
+   "09",
+   "75",
+   "16",
+   "world/bots",
+   "Python/JDK",
+   "docs/bots.md",
+   "`cargo test -p rs09-server --test all suite::bots::`",
+   "`cargo xtask bots-oracle --check`",
+   "`Random()`",
+   "`.random()`",
+   "`--world`",
+   "canonical_player",
+   "world_login",
+   "world_trace",
+   "content_api",
+   "combat_pulse",
+   "player_clear"
+  ]
+ },
+ {
+  "head": "- For Prayer/PrayerType/PrayerCategory, the prayer tab handler, Player c",
+  "docs": [
+   "docs/prayer.md"
+  ],
+  "tokens": [
+   "suite::prayer::",
+   "prayer-oracle",
+   "combat-swing-oracle",
+   "combat-pulse-oracle",
+   "cargo xtask prayer-oracle",
+   "3,145",
+   "09",
+   "30",
+   "12",
+   "28",
+   "Prayer/PrayerType/PrayerCategory",
+   "commenceDeath/fullRestore",
+   "world/prayer",
+   "Python/JDK",
+   "combat-swing-oracle/combat-pulse-oracle",
+   "1/30f",
+   "world/live/combat/prayer.rs",
+   "docs/prayer.md",
+   "`cargo test -p rs09-server --test all suite::prayer::`",
+   "`cargo xtask prayer-oracle --check`",
+   "`(1/30f) * bonuses[12]`",
+   "`rs09-server --world`",
+   "combat_swing",
+   "combat_pulse"
+  ]
+ },
+ {
+  "head": "- For the spell framework (world/spells: Runes, CombinationRune, MagicSt",
+  "docs": [
+   "docs/spells.md"
+  ],
+  "tokens": [
+   "suite::spells::",
+   "suite::spell_effects::",
+   "suite::live_spell_effects::",
+   "spells-oracle",
+   "cargo xtask spells-oracle",
+   "8,600",
+   "53",
+   "09",
+   "17",
+   "25",
+   "15",
+   "20",
+   "world/spells",
+   "MagicSpell/CombatSpell/DefaultCombatSpell",
+   "Python/JDK",
+   "location/weapon",
+   "god-cast/NPC-id",
+   "9/17/25",
+   "world/live/magic.rs",
+   "docs/spells.md",
+   "`cargo test -p rs09-server --test all suite::spells::`",
+   "`cargo xtask spells-oracle --check`",
+   "`cargo test -p rs09-server --test all suite::spell_effects::`",
+   "`--test all suite::live_spell_effects::`",
+   "`(ordinal - 4) * 8`",
+   "`hit / 4`",
+   "`(spellId - 15) * 20`",
+   "combat_swing",
+   "combat_pulse",
+   "spell_id",
+   "spell_fire_effect",
+   "spell_effects",
+   "live_spell_effects"
+  ]
+ },
+ {
+  "head": "- For the player tab systems (world/player_tabs: WeaponInterface, LevelU",
+  "docs": [
+   "docs/player-tabs.md"
+  ],
+  "tokens": [
+   "suite::player_tabs::",
+   "suite::world_login::",
+   "player-tabs-oracle",
+   "cargo xtask player-tabs-oracle",
+   "5,041",
+   "09",
+   "92",
+   "24",
+   "62",
+   "world/player_tabs",
+   "EmoteManager/Emotes",
+   "MusicPlayer/MusicZone.enter",
+   "QuestRepository.syncronizeTab/forButtonId/forIndex",
+   "Python/JDK",
+   "player/persisted",
+   "world/live/tabs.rs",
+   "docs/player-tabs.md",
+   "`cargo test -p rs09-server --test all -- suite::player_tabs:: suite::world_login::`",
+   "`cargo xtask player-tabs-oracle --check`",
+   "`rs09-server --world`",
+   "player_tabs",
+   "world_login",
+   "combat_swing",
+   "combat_pulse",
+   "player_state"
+  ]
+ },
+ {
+  "head": "- For the engine timers (timers/content: SkillRestore, Poison, PoisonImm",
+  "docs": [
+   "docs/content-timers.md"
+  ],
+  "tokens": [
+   "suite::content_timers::",
+   "content-timers-oracle",
+   "cargo xtask content-timers-oracle",
+   "2,311",
+   "09",
+   "100",
+   "51",
+   "timers/content",
+   "spawn/getOrStart/hasTimerActive/applyPoison/curePoison",
+   "Python/JDK",
+   "docs/live-world.md",
+   "docs/content-timers.md",
+   "`cargo test -p rs09-server --test all suite::content_timers::`",
+   "`cargo xtask content-timers-oracle --check`",
+   "content_timers",
+   "timer_registry",
+   "core_data",
+   "player_save",
+   "player_state",
+   "canonical_player"
+  ]
+ },
+ {
+  "head": "- For the item, NPC, player, use-with, component use-with, slot switch, ",
+  "docs": [
+   "docs/packet-handlers.md"
+  ],
+  "tokens": [
+   "suite::packet_handlers::",
+   "suite::tick_driver::",
+   "packet-handlers-oracle",
+   "cargo xtask packet-handlers-oracle",
+   "3,314",
+   "09",
+   "world/packet_handlers",
+   "processSlotSwitch/switchItem",
+   "Python/JDK",
+   "slot/sound",
+   "inventory/equipment",
+   "docs/live-world.md",
+   "wield/use",
+   "world/packet_handlers/requirement.rs",
+   "docs/packet-handlers.md",
+   "`cargo test -p rs09-server --test all -- suite::packet_handlers:: suite::tick_driver::`",
+   "`cargo xtask packet-handlers-oracle --check`",
+   "`secondSlot - 1`",
+   "packet_handlers",
+   "tick_driver",
+   "interaction_listeners",
+   "legacy_interaction",
+   "player_tabs",
+   "world_login"
+  ]
+ },
+ {
+  "head": "- For ItemDefinition.hasRequirement (world/packet_handlers/requirement.r",
+  "docs": [
+   "docs/wield-requirements.md"
+  ],
+  "tokens": [
+   "suite::wield_requirements::",
+   "wield-requirements-oracle",
+   "cargo xtask wield-requirements-oracle",
+   "1,146",
+   "09",
+   "24",
+   "world/packet_handlers/requirement.rs",
+   "Python/JDK",
+   "docs/wield-requirements.md",
+   "`cargo test -p rs09-server --test all suite::wield_requirements::`",
+   "`cargo xtask wield-requirements-oracle --check`",
+   "packet_handlers",
+   "wield_requirements",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For Properties.updateDefenceAnimation (player/properties.rs `update_de",
+  "docs": [
+   "docs/defence-animation.md"
+  ],
+  "tokens": [
+   "suite::defence_animation::",
+   "defence-animation-oracle",
+   "cargo xtask defence-animation-oracle",
+   "09",
+   "264",
+   "1156",
+   "424",
+   "player/properties.rs",
+   "world/live/inner.rs",
+   "Python/JDK",
+   "1156/424/397",
+   "docs/defence-animation.md",
+   "`update_defence_animation`",
+   "`EquipmentContext::defence_animation`",
+   "`cargo test -p rs09-server --test all suite::defence_animation::`",
+   "`cargo xtask defence-animation-oracle --check`",
+   "`block`",
+   "update_defence_animation",
+   "defence_animation",
+   "canonical_player",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For the global handlers (world/global_handlers: AttackOptionPlugin, Fo",
+  "docs": [
+   "docs/global-handlers.md"
+  ],
+  "tokens": [
+   "suite::global_handlers::",
+   "global-handlers-oracle",
+   "cargo xtask global-handlers-oracle",
+   "1,766",
+   "09",
+   "20",
+   "world/global_handlers",
+   "MainGame/Login/Death/CharacterDesign/WorldMap/Experience",
+   "FriendsList/Rules/Scroll/GenericItemSelect/AutocastSelect/Teleother",
+   "RequestAssist/BankDepositBox/BankCharge",
+   "LookAt/Search/Ladder",
+   "Python/JDK",
+   "oracle/global-handlers/port_special_ladders.py",
+   "Java/Kotlin",
+   "world/npc_classes",
+   "world/live/global.rs",
+   "world/live/banks.rs",
+   "openInterface/openSingleTab/close",
+   "world/live/global_ui.rs",
+   "docs/live-world.md",
+   "docs/global-handlers.md",
+   "`cargo test -p rs09-server --test all suite::global_handlers::`",
+   "`cargo xtask global-handlers-oracle --check`",
+   "`oracle/global-handlers/port_special_ladders.py --check`",
+   "`(z + dz) % 4`",
+   "`rs09-server --world`",
+   "`Inner`",
+   "global_handlers",
+   "port_special_ladders",
+   "interaction_listeners",
+   "legacy_interaction",
+   "interaction_options",
+   "interaction_runtime",
+   "bank_interface",
+   "player_tabs",
+   "player_managers",
+   "packet_handlers",
+   "scenery_options",
+   "scenery_action",
+   "register_scanned",
+   "npc_classes",
+   "global_ui"
+  ]
+ },
+ {
+  "head": "- For the NPC subclass framework or the global NPC handlers (world/npc_c",
+  "docs": [
+   "docs/npc-classes.md"
+  ],
+  "tokens": [
+   "suite::npc_classes::",
+   "npc-classes-oracle",
+   "startup-loaders-oracle",
+   "cargo xtask npc-classes-oracle",
+   "09",
+   "815",
+   "11",
+   "15",
+   "world/npc_classes",
+   "startup/npcs.rs",
+   "Python/JDK",
+   "runs/startup-loaders-oracle/template",
+   "s/DarkWizard",
+   "south/west/north/east",
+   "Host/Factory",
+   "world/dialogue_dsl",
+   "world/live/subclasses.rs",
+   "world/dragonfire/dragons.rs",
+   "world/creatures",
+   "docs/npc-classes.md",
+   "docs/live-world.md",
+   "`cargo test -p rs09-server --test all suite::npc_classes::`",
+   "`cargo xtask npc-classes-oracle --check`",
+   "`npcs.subclasses`",
+   "`Class`",
+   "`classes`",
+   "`banker::talk_to`",
+   "`rs09-server --world`",
+   "npc_classes",
+   "npc_init",
+   "npc_behaviour",
+   "npc_walk",
+   "npc_render",
+   "npc_death",
+   "drop_tables",
+   "global_handlers",
+   "interaction_listeners",
+   "dialogue_dsl",
+   "talk_to",
+   "finalize_death",
+   "task_stop_with",
+   "on_attack",
+   "on_impact",
+   "swing_handler"
+  ]
+ },
+ {
+  "head": "- For the global item handlers (world/global_items: EnchantedJewellery a",
+  "docs": [
+   "docs/global-items.md"
+  ],
+  "tokens": [
+   "suite::global_items::",
+   "global-items-oracle",
+   "cargo xtask global-items-oracle",
+   "09",
+   "835",
+   "world/global_items",
+   "Python/JDK",
+   "world/global_items2",
+   "docs/global-items.md",
+   "`cargo test -p rs09-server --test all suite::global_items::`",
+   "`cargo xtask global-items-oracle --check`",
+   "`teleport(1, next charge)`",
+   "`--world`",
+   "global_items",
+   "global_handlers",
+   "packet_handlers",
+   "item_option_registry",
+   "interaction_listeners",
+   "global_items2"
+  ]
+ },
+ {
+  "head": "- For the everyday item handlers (world/global_items2: EmptyOptionListen",
+  "docs": [
+   "docs/global-items2.md"
+  ],
+  "tokens": [
+   "suite::global_items2::",
+   "global-items2-oracle",
+   "cargo xtask global-items2-oracle",
+   "1,430",
+   "09",
+   "2528",
+   "world/global_items2",
+   "Python/JDK",
+   "world/books",
+   "world/live/items/everyday.rs",
+   "docs/global-items2.md",
+   "`cargo test -p rs09-server --test all suite::global_items2::`",
+   "`cargo xtask global-items2-oracle --check`",
+   "`random()`",
+   "`onUseWith`",
+   "`getChanceItem`",
+   "`Item(2528)`",
+   "`ITEMS`",
+   "`newInstance`",
+   "`--world`",
+   "global_items2",
+   "global_items",
+   "global_handlers",
+   "packet_handlers",
+   "item_option_registry",
+   "interaction_listeners",
+   "dialogue_dsl"
+  ]
+ },
+ {
+  "head": "- For the item-on-NPC basics (world/item_on_npc: FeedOnStrayDog and Feed",
+  "docs": [
+   "docs/item-on-npc.md"
+  ],
+  "tokens": [
+   "suite::item_on_npc::",
+   "09",
+   "world/item_on_npc",
+   "world/live/items/everyday.rs",
+   "docs/live-world.md",
+   "docs/item-on-npc.md",
+   "`cargo test -p rs09-server --test all suite::item_on_npc::`",
+   "`usewith`",
+   "item_on_npc",
+   "global_items2",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For the nine small item-on-object listeners (world/item_on_object: Sap",
+  "docs": [
+   "docs/item-on-object.md"
+  ],
+  "tokens": [
+   "suite::item_on_object::",
+   "09",
+   "world/item_on_object",
+   "docs/item-on-object.md",
+   "world/live/items/withobject.rs",
+   "world/live/items/woodcutting.rs",
+   "`cargo test -p rs09-server --test all suite::item_on_object::`",
+   "`usewith`",
+   "item_on_object",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For content zones before scenery options (world/zone_claims.rs, world/",
+  "docs": [
+   "docs/live-world-zones.md"
+  ],
+  "tokens": [
+   "suite::zone_claims::",
+   "zone-claims-oracle",
+   "cargo xtask zone-claims-oracle",
+   "09",
+   "7434",
+   "7435",
+   "world/zone_claims.rs",
+   "world/live/content_zones.rs",
+   "Python/JDK",
+   "world/zone_claims.txt",
+   "fixtures/zone-claims",
+   "7434/7435",
+   "docs/live-world-zones.md",
+   "`cargo test -p rs09-server --test all suite::zone_claims::`",
+   "`cargo xtask zone-claims-oracle --check`",
+   "`gather`",
+   "`zone_on`",
+   "`zone`",
+   "`zonenpc`",
+   "`shop`",
+   "`zone_interact`",
+   "zone_claims",
+   "content_zones",
+   "live_world",
+   "zone_on",
+   "ground_items",
+   "zone_interact"
+  ]
+ },
+ {
+  "head": "- For cooking (world/cooking: CookingRewrite's use-with listener, the St",
+  "docs": [
+   "docs/cooking.md"
+  ],
+  "tokens": [
+   "suite::cooking::",
+   "09",
+   "world/cooking",
+   "Standard/Pie/Pizza/IntentionalBurn",
+   "docs/cooking.md",
+   "world/live/items/cooking.rs",
+   "`cargo test -p rs09-server --test all suite::cooking::`",
+   "`usewith`",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- Cow milking in the live world is world/live/items/milking.rs: the live",
+  "docs": [
+   "docs/equipment-registers.md"
+  ],
+  "tokens": [
+   "world/live/items/milking.rs",
+   "world/creatures",
+   "world/equipment_registers",
+   "items/use_with.rs",
+   "`Live::use_handler_handle`",
+   "`movement`",
+   "`usewith`",
+   "equipment_registers",
+   "use_handler_handle",
+   "use_with",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For smelting (world/smelting: FurnaceOptionPlugin and its SmeltUseWith",
+  "docs": [
+   "docs/smelting.md"
+  ],
+  "tokens": [
+   "suite::smelting::",
+   "09",
+   "world/smelting",
+   "docs/smelting.md",
+   "world/live/items/smelting.rs",
+   "`cargo test -p rs09-server --test all suite::smelting::`",
+   "`usewith`",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For smithing at anvils (world/smithing: SmithingPlugin, SmithingBuilde",
+  "docs": [
+   "docs/smithing.md"
+  ],
+  "tokens": [
+   "suite::smithing::",
+   "09",
+   "world/smithing",
+   "docs/smithing.md",
+   "world/live/items/smithing.rs",
+   "`cargo test -p rs09-server --test all suite::smithing::`",
+   "`usewith`",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For ported content (world/content, live/ported) or the content kit (to",
+  "docs": [
+   "docs/content-porting.md",
+   "docs/donie-dialogue.md",
+   "docs/lumbridge-tutors.md"
+  ],
+  "tokens": [
+   "dialogue-dsl-oracle",
+   "cargo xtask content-scaffold",
+   "3,600",
+   "1,165",
+   "1,398",
+   "11",
+   "09",
+   "322",
+   "15",
+   "307",
+   "460",
+   "287",
+   "601",
+   "227",
+   "368",
+   "99",
+   "86",
+   "world/content",
+   "live/ported",
+   "tools/content_scaffold.py",
+   "oracle/content-kit",
+   "docs/content-porting.md",
+   "Python/JDK",
+   "docs/donie-dialogue.md",
+   "docs/lumbridge-tutors.md",
+   "165/460/287/601/227/368",
+   "world/content/java_plugin.rs",
+   "`cargo xtask content-scaffold dialogue <source>`",
+   "`cargo xtask <topic>-oracle --check`",
+   "suite::content_dialogues::<area>::<module>",
+   "`skilltutors`",
+   "`woodsman`",
+   "`lumbridgeguide`",
+   "`freeSlots() == 1`",
+   "content_scaffold",
+   "dialogue_dsl",
+   "plain_dialogue",
+   "live_world",
+   "content_registry",
+   "java_plugin"
+  ]
+ },
+ {
+  "head": "- For the Lumbridge combat tutors (world/content/lumbridge: HarlanDialog",
+  "docs": [
+   "docs/combat-tutors.md"
+  ],
+  "tokens": [
+   "suite::content_dialogues::lumbridge::harlan_dialogue",
+   "suite::content_dialogues::lumbridge::ranged_tutor_dialogue",
+   "suite::content_dialogues::lumbridge::magic_tutor_dialogue",
+   "suite::content_registry::",
+   "harlan-dialogue-oracle",
+   "ranged-tutor-dialogue-oracle",
+   "magic-tutor-dialogue-oracle",
+   "cargo xtask harlan-dialogue-oracle",
+   "09",
+   "715",
+   "835",
+   "16",
+   "230",
+   "world/content/lumbridge",
+   "world/live/ported/tutors.rs",
+   "Python/JDK",
+   "docs/combat-tutors.md",
+   "`cargo xtask harlan-dialogue-oracle --check`",
+   "`ranged-tutor-dialogue-oracle --check`",
+   "`magic-tutor-dialogue-oracle --check`",
+   "`harlan`",
+   "`nemarti`",
+   "`mikasi`",
+   "npc_options",
+   "harlan_dialogue",
+   "ranged_tutor_dialogue",
+   "magic_tutor_dialogue",
+   "content_registry",
+   "live_world",
+   "constant_item"
+  ]
+ },
+ {
+  "head": "- For the Smelting tutor (world/content/varrock: SmithingApparenticeDial",
+  "docs": [
+   "docs/lumbridge-tutors.md"
+  ],
+  "tokens": [
+   "suite::content_dialogues::varrock::smithing_apparentice_dialogue",
+   "suite::content_registry::",
+   "smithing-apparentice-dialogue-oracle",
+   "cargo xtask smithing-apparentice-dialogue-oracle",
+   "4904",
+   "7959",
+   "09",
+   "219",
+   "16",
+   "203",
+   "world/content/varrock",
+   "Python/JDK",
+   "docs/lumbridge-tutors.md",
+   "`cargo xtask smithing-apparentice-dialogue-oracle --check`",
+   "`smeltingtutor`",
+   "smithing_apparentice_dialogue",
+   "content_registry",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For core.api (world/content_api: every ContentAPI.kt function, its Con",
+  "docs": [
+   "docs/content-api.md"
+  ],
+  "tokens": [
+   "suite::content_api::",
+   "content-api-oracle",
+   "cargo xtask content-api-oracle",
+   "1,635",
+   "09",
+   "974",
+   "661",
+   "world/content_api",
+   "core/api",
+   "utils/Vector",
+   "Python/JDK",
+   "restartScript/stopExecuting",
+   "player/variables",
+   "docs/content-api.md",
+   "`cargo test -p rs09-server --test all suite::content_api::`",
+   "`cargo xtask content-api-oracle --check`",
+   "`Host::call(Member, args)`",
+   "`player.bank`",
+   "`Item(...)`",
+   "`Item.toString()`",
+   "`setTitle`",
+   "`runcs2`",
+   "`forceMove`",
+   "`Math.pow(x, 2.0)`",
+   "`x * x`",
+   "`content_api::ported`",
+   "content_api",
+   "plain_dialogue",
+   "content_timers",
+   "global_items",
+   "global_items2",
+   "dialogue_dsl",
+   "special_attacks",
+   "grand_exchange",
+   "drop_tables",
+   "global_handlers"
+  ]
+ },
+ {
+  "head": "- For the book interface and the global books (world/books: BookInterfac",
+  "docs": [
+   "docs/books.md"
+  ],
+  "tokens": [
+   "suite::books::",
+   "books-oracle",
+   "cargo xtask books-oracle",
+   "1,239",
+   "1,190",
+   "09",
+   "11",
+   "49",
+   "world/books",
+   "models/items",
+   "Python/JDK",
+   "oracle/books/port_contents.py",
+   "docs/books.md",
+   "`cargo test -p rs09-server --test all suite::books::`",
+   "`cargo xtask books-oracle --check`",
+   "`oracle/books/port_contents.py --check`",
+   "`contents[currentPage]`",
+   "`::display`",
+   "`--world`",
+   "port_contents",
+   "global_items2",
+   "global_handlers",
+   "interaction_listeners"
+  ]
+ },
+ {
+  "head": "- For eating and drinking (world/consumables: Consumable, Food, Drink, P",
+  "docs": [
+   "docs/consumables.md"
+  ],
+  "tokens": [
+   "suite::consumables::",
+   "suite::consumables_timers::",
+   "consumables-oracle",
+   "cargo xtask consumables-oracle",
+   "3,867",
+   "34",
+   "09",
+   "65535",
+   "world/consumables",
+   "Python/JDK",
+   "remove/DUPE_ALERT/equipment",
+   "world/live/eating.rs",
+   "docs/consumables.md",
+   "`cargo test -p rs09-server --test all -- suite::consumables:: suite::consumables_timers::`",
+   "`cargo xtask consumables-oracle --check`",
+   "`& 0xFFFF`",
+   "`rs09-server --world`",
+   "consumables_timers",
+   "content_timers",
+   "item_option_registry",
+   "interaction_listeners",
+   "packet_handlers"
+  ]
+ },
+ {
+  "head": "- For ForceMovement (world/force_movement), run `cargo test -p rs09-serv",
+  "docs": [
+   "docs/force-movement.md"
+  ],
+  "tokens": [
+   "suite::force_movement::",
+   "force-movement-oracle",
+   "cargo xtask force-movement-oracle",
+   "09",
+   "846",
+   "world/force_movement",
+   "Python/JDK",
+   "infinite/NaN",
+   "docs/force-movement.md",
+   "`cargo test -p rs09-server --test all suite::force_movement::`",
+   "`cargo xtask force-movement-oracle --check`",
+   "force_movement",
+   "update_masks",
+   "prepared_masks"
+  ]
+ },
+ {
+  "head": "- For commands, quick chat or abuse reports (world/commands: CommandSyst",
+  "docs": [
+   "docs/commands.md"
+  ],
+  "tokens": [
+   "suite::commands::",
+   "suite::tick_driver::",
+   "commands-oracle",
+   "cargo xtask commands-oracle",
+   "09",
+   "11",
+   "325",
+   "128",
+   "197",
+   "202",
+   "world/commands",
+   "world/quick_chat",
+   "world/abuse_report",
+   "Python/JDK",
+   "assets/cache",
+   "docs/commands.md",
+   "world/live/commands.rs",
+   "`cargo test -p rs09-server --test all -- suite::commands:: suite::tick_driver::`",
+   "`cargo xtask commands-oracle --check`",
+   "`::to`",
+   "`rs09-server --world`",
+   "`commands`",
+   "quick_chat",
+   "abuse_report",
+   "tick_driver",
+   "world_login",
+   "saved_data",
+   "java_double",
+   "format_float",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For the Misc, Spawn and Stats command sets, the system manager or thei",
+  "docs": [
+   "docs/command-sets.md"
+  ],
+  "tokens": [
+   "suite::command_sets::",
+   "suite::commands::",
+   "command-sets-oracle",
+   "commands-oracle",
+   "cargo xtask command-sets-oracle",
+   "09",
+   "691",
+   "156",
+   "535",
+   "311",
+   "world/commands/sets",
+   "world/system_manager",
+   "world/command_packets",
+   "Python/JDK",
+   "world/live/commands.rs",
+   "world/live/system.rs",
+   "docs/command-sets.md",
+   "`cargo test -p rs09-server --test all -- suite::command_sets:: suite::commands::`",
+   "`cargo xtask command-sets-oracle --check`",
+   "`rs09-server --world`",
+   "system_manager",
+   "command_packets",
+   "command_sets",
+   "tick_driver",
+   "world_login",
+   "exit_process"
+  ]
+ },
+ {
+  "head": "- For deferred input/BankUtils or object attributes, reproduce input-pro",
+  "docs": [
+   "docs/input-prompt.md"
+  ],
+  "tokens": [
+   "input-prompt-oracle",
+   "790",
+   "1131",
+   "1137",
+   "244",
+   "65",
+   "23",
+   "210",
+   "132",
+   "09",
+   "input/BankUtils",
+   "ownership/attribute/bank/UI/world",
+   "include244/65/23",
+   "player/link",
+   "set/remove",
+   "node/PIN/container/native-header/attribute-object",
+   "owner/attribute",
+   "cycles/concurrent",
+   "244/65/23",
+   "and210/132",
+   "error/Continue",
+   "addItem/takeItem",
+   "queue/content",
+   "receive/send",
+   "world/live/talk.rs",
+   "PIN/profile/capacity",
+   "docs/input-prompt.md",
+   "docs/plain-dialogue.md",
+   "`rs09-server --world`",
+   "input_prompt",
+   "owned_player",
+   "plain_dialogue"
+  ]
+ },
+ {
+  "head": "- For DialogueInterpreter/DialoguePlugin/DialogueFile/EmptyPlugin/Topic ",
+  "docs": [
+   "docs/dialogue.md"
+  ],
+  "tokens": [
+   "dialogue-oracle",
+   "plain-dialogue-oracle",
+   "11",
+   "1586",
+   "09",
+   "DialogueInterpreter/DialoguePlugin/DialogueFile/EmptyPlugin/Topic",
+   "Python/JDK11",
+   "world/dialogue",
+   "NPC/quest/skill",
+   "world/dialogue_dsl",
+   "queue/pulse",
+   "Plugin/file/interpreter",
+   "world/live/talk.rs",
+   "items/fletching",
+   "items/crafting_leather",
+   "docs/dialogue.md",
+   "`rs09-server --world`",
+   "plain_dialogue",
+   "input_prompt",
+   "dialogue_dsl",
+   "crafting_leather"
+  ]
+ },
+ {
+  "head": "- For the dialogue DSLs (world/dialogue_dsl: DialogueLabeller with Dialo",
+  "docs": [
+   "docs/dialogue-dsl.md"
+  ],
+  "tokens": [
+   "suite::dialogue_dsl::",
+   "dialogue-dsl-oracle",
+   "dialogue-oracle",
+   "cargo xtask dialogue-dsl-oracle",
+   "3,600",
+   "3,446",
+   "09",
+   "154",
+   "world/dialogue_dsl",
+   "DialogueBuilder/DialogueBuilderFile",
+   "SkillDialogueHandler/SkillDialogue/SkillDialoguePlugin",
+   "openDialogue/sendInputDialogue",
+   "Python/JDK",
+   "world/live/talk.rs",
+   "activity/cutscene",
+   "world/activities",
+   "docs/activities.md",
+   "docs/dialogue-dsl.md",
+   "`cargo test -p rs09-server --test all suite::dialogue_dsl::`",
+   "`cargo xtask dialogue-dsl-oracle --check`",
+   "`super.stage`",
+   "`stage == counter && jumpTo == null`",
+   "`open`",
+   "`setUnclosable`",
+   "`afterClose`",
+   "`openDialogue`",
+   "`buttonID - 1`",
+   "`betweenStage`",
+   "`stage + 2`",
+   "`iteml`",
+   "`rs09-server --world`",
+   "`banker_conversation`",
+   "`banker::talk_to`",
+   "dialogue_dsl",
+   "plain_dialogue",
+   "input_prompt",
+   "npc_classes",
+   "global_handlers",
+   "interaction_listeners",
+   "bank_interface",
+   "banker_conversation",
+   "talk_to"
+  ]
+ },
+ {
+  "head": "- For plain dialogue or Continue changes, reproduce plain-dialogue-oracl",
+  "docs": [
+   "docs/plain-dialogue.md"
+  ],
+  "tokens": [
+   "plain-dialogue-oracle",
+   "424",
+   "430",
+   "16",
+   "input/interface/bank",
+   "sender/Continue",
+   "interpreter/queue/manager/listener/plugin",
+   "UTF16/ASCII",
+   "docs/plain-dialogue.md",
+   "plain_dialogue",
+   "input_prompt",
+   "bank_interface"
+  ]
+ },
+ {
+  "head": "- For BankInterface, InterfaceListeners or IfAction/CloseIface changes, ",
+  "docs": [
+   "docs/bank-interface.md"
+  ],
+  "tokens": [
+   "bank-interface-oracle",
+   "336",
+   "559",
+   "09",
+   "IfAction/CloseIface",
+   "bank/ownership/UI/world",
+   "bank_interface/owned_player",
+   "bank/component/definition",
+   "plugin/dispatch",
+   "false/zero",
+   "locks/zones/events",
+   "world/live/bank.rs",
+   "world/live/banks.rs",
+   "help/deposit",
+   "login/map/profile/content",
+   "docs/bank-interface.md",
+   "`rs09-server --world`",
+   "bank_interface",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- For canonical bank runtime/listener/variable-archive bindings, run ban",
+  "docs": [
+   "docs/bank-runtime.md"
+  ],
+  "tokens": [
+   "22",
+   "runtime/listener/variable-archive",
+   "ownership/player/world/ground",
+   "bank/variables/interfaces",
+   "tab/space",
+   "replacements/late",
+   "UI/listener/variable",
+   "world/live/banks.rs",
+   "docs/bank-runtime.md",
+   "docs/bank-interface.md",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- For InterfaceManager lifecycle/ownership changes, run interfaces/owned",
+  "docs": [
+   "docs/interface-manager.md"
+  ],
+  "tokens": [
+   "interfaces-oracle",
+   "238",
+   "351",
+   "lifecycle/ownership",
+   "interfaces/owned_player",
+   "ownership/player/container/world/ground",
+   "opened/overlay/tab-array",
+   "veto/discard",
+   "single/overlay/wilderness",
+   "foreign/rebound",
+   "content/listener/bank/PIN/profile",
+   "docs/interface-manager.md",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- For typed ComponentPlugin/CloseEvent or component capture graph change",
+  "docs": [
+   "docs/component-objects.md"
+  ],
+  "tokens": [
+   "interfaces-oracle",
+   "238",
+   "ComponentPlugin/CloseEvent",
+   "interfaces/bank_pin/owned_player",
+   "ownership/container/player/world/ground",
+   "lookup/replacement",
+   "manager/tab/component/definition/callback/PIN/container",
+   "listener/content/PIN/profile/bank",
+   "docs/component-objects.md",
+   "bank_pin",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- For BankPinManager/PinStatus/BankPinInterface changes, run bank_pin/ow",
+  "docs": [
+   "docs/bank-pin.md"
+  ],
+  "tokens": [
+   "bank-pin-oracle",
+   "855",
+   "836",
+   "16",
+   "BankPinManager/PinStatus/BankPinInterface",
+   "bank_pin/owned_player",
+   "ownership/player/container/world/ground",
+   "dispatch/interface/close",
+   "order/int",
+   "try/recovery",
+   "failed/reentrant",
+   "UI/packet/audio/GE/world",
+   "close/plugin/profile/content",
+   "PIN/bank",
+   "docs/bank-pin.md",
+   "bank_pin",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- For player variables, varbit definitions/loaders or canonical variable",
+  "docs": [
+   "docs/variables.md"
+  ],
+  "tokens": [
+   "variables-oracle",
+   "definitions/loaders",
+   "variables/owned_player",
+   "ownership/player",
+   "world/ground",
+   "narrowing/shared",
+   "map/order/modCount",
+   "AIPlayer/session/cipher",
+   "cursor/default",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- For BankContainer or player item ownership changes, run bank/owned_pla",
+  "docs": [
+   "docs/bank.md"
+  ],
+  "tokens": [
+   "bank-oracle",
+   "488",
+   "bank/owned_player",
+   "ownership/container/listener/equipment/player/ground",
+   "overload/listener",
+   "charge/note",
+   "failed/reentrant",
+   "primary/secondary",
+   "inventory/bank/equipment",
+   "services/PIN/profile/UI/content/live",
+   "docs/bank.md",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- The existing parent project is separate. Keep changes in this workspac",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": []
+ },
+ {
+  "head": "- `upstream.lock.json` defines the behavioral reference. Never silently ",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "`upstream.lock.json`"
+  ]
+ },
+ {
+  "head": "- Keep reference source unmodified. JVM oracle adapters belong under `or",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "`oracle/`"
+  ]
+ },
+ {
+  "head": "- Describe the exact scope of every compatibility claim. Never call a pa",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": []
+ },
+ {
+  "head": "- Add JVM differential fixtures and regression tests for ported behavior",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": []
+ },
+ {
+  "head": "- Preserve valid-input quirks, integer wrapping, update order, and defau",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": []
+ },
+ {
+  "head": "- Do not change XP rates, timing, drops, economy, or game rules for perf",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": []
+ },
+ {
+  "head": "- Profile actual workloads. Benchmark reports must identify reference/na",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "reference/native"
+  ]
+ },
+ {
+  "head": "- Runtime game logic must use Rust. Java is permitted only as the test o",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": []
+ },
+ {
+  "head": "- Keep simulation independent of graphics/network/model inference and de",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "graphics/network/model"
+  ]
+ },
+ {
+  "head": "- Integration tests of rs09-server, rs09-client and xtask are one test b",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "suite::a::",
+   "suite::b::",
+   "09",
+   "tools/merge_tests.py",
+   "tests/<suite>.rs",
+   ".config/nextest.toml",
+   "`all`",
+   "`tests/<suite>.rs`",
+   "`suite::<suite>`",
+   "`cargo test -p rs09-server --test all suite::<suite>::`",
+   "`cargo nextest run -p rs09-server suite::<suite>::`",
+   "`--test all -- suite::a:: suite::b::`",
+   "`python tools/merge_tests.py`",
+   "`cargo test`",
+   "`SEPARATE`",
+   "`--test live_world`",
+   "`--test transport`",
+   "`cargo test --workspace`",
+   "`cargo nextest run --workspace`",
+   "merge_tests",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- Verify in tiers (docs/dev-speed.md). While developing: the touched cra",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "09",
+   "docs/dev-speed.md",
+   "tools/run_oracles.py",
+   "`RS09_LIVE_SCENARIOS=a,b`",
+   "`cargo fmt --check`",
+   "`python tools/run_oracles.py --markers <shared folder>`",
+   "`cargo test -p rs09-server --test live_world`",
+   "run_oracles",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "cargo xtask oracle",
+   "25",
+   "11",
+   "Kotlin/JVM",
+   "`cargo fmt --check`",
+   "`cargo clippy --workspace --all-targets -- -D warnings`",
+   "`cargo test --workspace`",
+   "`cargo xtask oracle --check`"
+  ]
+ },
+ {
+  "head": "- For local Windows builds set CARGO_PROFILE_DEV_DEBUG=0, CARGO_PROFILE_",
+  "docs": [
+   "AGENTS.md"
+  ],
+  "tokens": [
+   "336",
+   "201",
+   "222",
+   "104",
+   "44",
+   "70",
+   "docs/dev-speed.md",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For cache changes, also run cargo xtask cache-oracle --check; when ass",
+  "docs": [
+   "docs/cache.md"
+  ],
+  "tokens": [
+   "cache-oracle",
+   "cargo xtask cache-oracle"
+  ]
+ },
+ {
+  "head": "- For transport changes, run cargo xtask network-oracle --check and the ",
+  "docs": [
+   "docs/server.md"
+  ],
+  "tokens": [
+   "network-oracle",
+   "cargo xtask network-oracle",
+   "09",
+   "500",
+   "`network-smoke --clients 4 --output NEW_EMPTY_DIRECTORY`"
+  ]
+ },
+ {
+  "head": "- For login changes, run the login differential/transport tests and `car",
+  "docs": [
+   "docs/login.md"
+  ],
+  "tokens": [
+   "login-oracle",
+   "cargo xtask login-oracle",
+   "cargo xtask login-interop",
+   "10",
+   "11",
+   "differential/transport",
+   "original/native",
+   "oracle/login/kotlin.lock.json",
+   "`cargo xtask login-oracle --check`",
+   "`cargo xtask login-interop`"
+  ]
+ },
+ {
+  "head": "- For account/password changes, also run the server auth tests, `cargo x",
+  "docs": [
+   "docs/accounts.md"
+  ],
+  "tokens": [
+   "auth-oracle",
+   "cargo xtask auth-oracle",
+   "cargo xtask auth-interop",
+   "11",
+   "account/password",
+   "Python/JDK",
+   "clock/entropy",
+   "`cargo xtask auth-oracle --check`",
+   "`cargo xtask auth-interop`"
+  ]
+ },
+ {
+  "head": "- For SQL storage changes, also run `cargo test -p xtask --test all suit",
+  "docs": [
+   "docs/sql-storage.md"
+  ],
+  "tokens": [
+   "suite::sql::",
+   "sql-oracle",
+   "cargo xtask sql-oracle",
+   "11",
+   "Python/JDK",
+   "`cargo test -p xtask --test all suite::sql::`",
+   "`cargo xtask sql-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For configuration changes, also run `cargo test -p rs09-server --test ",
+  "docs": [
+   "docs/configuration.md"
+  ],
+  "tokens": [
+   "suite::config::",
+   "config-oracle",
+   "cargo xtask config-oracle",
+   "09",
+   "11",
+   "Python/JDK",
+   "exits/version/logging",
+   "`cargo test -p rs09-server --test all suite::config::`",
+   "`cargo xtask config-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For player metadata changes, run `cargo test -p rs09-server --test all",
+  "docs": [
+   "docs/player-metadata.md"
+  ],
+  "tokens": [
+   "suite::player::",
+   "player-oracle",
+   "cargo xtask player-oracle",
+   "09",
+   "11",
+   "Python/JDK",
+   "parse/save",
+   "`cargo test -p rs09-server --test all suite::player::`",
+   "`cargo xtask player-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For saved-data or Java numeric compatibility changes, run `cargo test ",
+  "docs": [
+   "docs/saved-data.md"
+  ],
+  "tokens": [
+   "suite::saved_data::",
+   "saved-data-oracle",
+   "cargo xtask saved-data-oracle",
+   "09",
+   "11",
+   "Python/JDK",
+   "`cargo test -p rs09-server --test all suite::saved_data::`",
+   "`cargo xtask saved-data-oracle --check`",
+   "saved_data"
+  ]
+ },
+ {
+  "head": "- For attribute persistence changes, run `cargo test -p rs09-server --te",
+  "docs": [
+   "docs/attributes.md"
+  ],
+  "tokens": [
+   "suite::attributes::",
+   "attributes-oracle",
+   "cargo xtask attributes-oracle",
+   "09",
+   "11",
+   "Python/JDK",
+   "`cargo test -p rs09-server --test all suite::attributes::`",
+   "`cargo xtask attributes-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For skill changes, run `cargo test -p rs09-server --test all suite::sk",
+  "docs": [
+   "docs/skills.md"
+  ],
+  "tokens": [
+   "suite::skills::",
+   "skills-oracle",
+   "cargo xtask skills-oracle",
+   "09",
+   "11",
+   "Python/JDK",
+   "overflow/saturation",
+   "callback/error",
+   "Entity/content",
+   "assist/perk/gear/world",
+   "`cargo test -p rs09-server --test all suite::skills::`",
+   "`cargo xtask skills-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For gathering tables, tools, woodcutting, mining, fishing or the gathe",
+  "docs": [
+   "docs/gathering.md"
+  ],
+  "tokens": [
+   "suite::gathering::",
+   "gathering-oracle",
+   "cargo xtask gathering-oracle",
+   "10,504",
+   "9,281",
+   "09",
+   "11",
+   "256",
+   "362",
+   "20",
+   "100",
+   "61",
+   "world/gathering",
+   "Python/JDK",
+   "tools/port_gathering.py",
+   "woodcutting/mining",
+   "get/set",
+   "scripts/clocks",
+   "bank/beast-of-burden",
+   "gathering/fishing_npc.rs",
+   "world/live/fishing_spots.rs",
+   "gathering/barbarian.rs",
+   "world/live/items/barbarian.rs",
+   "world/firemaking.rs",
+   "world/live/items/firemaking.rs",
+   "docs/firemaking.md",
+   "world/bone_burying.rs",
+   "world/live/items/bones.rs",
+   "docs/bone-burying.md",
+   "world/prayer_altar.rs",
+   "world/live/items/altar.rs",
+   "docs/prayer-altar.md",
+   "world/fletching_logs.rs",
+   "world/live/items/fletching.rs",
+   "docs/fletching-logs.md",
+   "world/fletching_assembly.rs",
+   "world/live/items/fletching_assembly.rs",
+   "docs/fletching-assembly.md",
+   "world/fletching_ammo.rs",
+   "world/live/items/fletching_ammo.rs",
+   "docs/fletching-ammo.md",
+   "fixtures/fletching",
+   "oracle/fletching",
+   "world/thieving_pickpocket.rs",
+   "world/live/items/pickpocket.rs",
+   "fixtures/thieving",
+   "oracle/thieving",
+   "docs/thieving-pickpocket.md",
+   "world/thieving_stall.rs",
+   "world/live/items/stalls.rs",
+   "fixtures/thieving-stalls",
+   "oracle/thieving-stalls",
+   "docs/thieving-stalls.md",
+   "world/thieving_chest.rs",
+   "world/live/items/chests.rs",
+   "fixtures/thieving-chests",
+   "oracle/thieving-chests",
+   "docs/thieving-chests.md",
+   "world/door_option.rs",
+   "world/doors.rs",
+   "world/live/items/doors.rs",
+   "fixtures/door-claims",
+   "oracle/door-claims",
+   "world/door_claims.txt",
+   "docs/live-world-doors.md",
+   "world/thieving_door.rs",
+   "world/live/items/pick_doors.rs",
+   "fixtures/thieving-doors",
+   "oracle/thieving-doors",
+   "docs/thieving-doors.md",
+   "world/herblore.rs",
+   "world/live/items/herblore.rs",
+   "fixtures/herblore",
+   "oracle/herblore",
+   "docs/herblore.md",
+   "world/herblore_tools.rs",
+   "world/live/items/herblore_tools.rs",
+   "fixtures/herblore-tools",
+   "oracle/herblore-tools",
+   "docs/herblore-tools.md",
+   "world/crafting_tools.rs",
+   "world/live/items/crafting_tools.rs",
+   "fixtures/crafting-tools",
+   "oracle/crafting-tools",
+   "docs/crafting-tools.md",
+   "world/crafting_wares.rs",
+   "world/live/items/crafting_wares.rs",
+   "fixtures/crafting-wares",
+   "oracle/crafting-wares",
+   "docs/crafting-wares.md",
+   "world/crafting_stations.rs",
+   "world/live/items/crafting_stations.rs",
+   "fixtures/crafting-stations",
+   "oracle/crafting-stations",
+   "docs/crafting-stations.md",
+   "world/crafting_jewellery.rs",
+   "world/live/items/crafting_jewellery.rs",
+   "fixtures/crafting-jewellery",
+   "oracle/crafting-jewellery",
+   "docs/crafting-jewellery.md",
+   "world/crafting_leather.rs",
+   "world/live/items/crafting_leather.rs",
+   "fixtures/crafting-leather",
+   "oracle/crafting-leather",
+   "docs/crafting-leather.md",
+   "world/crafting_pottery.rs",
+   "world/live/items/crafting_pottery.rs",
+   "fixtures/crafting-pottery",
+   "oracle/crafting-pottery",
+   "docs/crafting-pottery.md",
+   "world/crafting_weaving.rs",
+   "world/live/items/crafting_weaving.rs",
+   "fixtures/crafting-weaving",
+   "oracle/crafting-weaving",
+   "docs/crafting-weaving.md",
+   "world/crafting_armour.rs",
+   "world/live/items/crafting_armour.rs",
+   "fixtures/crafting-armour",
+   "oracle/crafting-armour",
+   "docs/crafting-armour.md",
+   "world/crafting_lights.rs",
+   "world/live/items/crafting_lights.rs",
+   "fixtures/crafting-lights",
+   "oracle/crafting-lights",
+   "docs/crafting-lights.md",
+   "world/agility.rs",
+   "world/force_movement.rs",
+   "world/live/items/agility.rs",
+   "fixtures/agility",
+   "oracle/agility",
+   "docs/agility.md",
+   "dialogue_dsl/otto.rs",
+   "world/live/items/otto.rs",
+   "world/live/items/woodcutting.rs",
+   "docs/gathering.md",
+   "`cargo test -p rs09-server --test all suite::gathering::`",
+   "`cargo xtask gathering-oracle --check`",
+   "`python tools/port_gathering.py --check`",
+   "`<`",
+   "`gather`",
+   "port_gathering",
+   "container_ownership",
+   "container_listeners",
+   "item_definitions",
+   "fishing_npc",
+   "fishing_spots",
+   "bone_burying",
+   "prayer_altar",
+   "fletching_logs",
+   "fletching_assembly",
+   "fletching_ammo",
+   "thieving_pickpocket",
+   "thieving_stall",
+   "thieving_chest",
+   "door_option",
+   "door_claims",
+   "thieving_door",
+   "pick_doors",
+   "herblore_tools",
+   "crafting_tools",
+   "crafting_wares",
+   "crafting_stations",
+   "crafting_jewellery",
+   "crafting_leather",
+   "crafting_pottery",
+   "crafting_weaving",
+   "crafting_armour",
+   "crafting_lights",
+   "force_movement",
+   "dialogue_dsl",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For item-definition changes, run `cargo test -p rs09-server --test all",
+  "docs": [
+   "docs/item-definitions.md"
+  ],
+  "tokens": [
+   "suite::item_definitions::",
+   "item-oracle",
+   "cargo xtask item-oracle",
+   "09",
+   "11",
+   "16",
+   "Python/JDK",
+   "arrays/maps",
+   "inventory/equipment",
+   "regenerate/review",
+   "tools/port_jdk_case.py",
+   "`cargo test -p rs09-server --test all suite::item_definitions::`",
+   "`cargo xtask item-oracle --check`",
+   "`cargo run --release -p xtask -- item-audit`",
+   "`item-samples`",
+   "`tools/port_jdk_case.py`",
+   "`--check`",
+   "item_definitions",
+   "port_jdk_case"
+  ]
+ },
+ {
+  "head": "- For item-instance/container changes, run `cargo test -p rs09-server --",
+  "docs": [
+   "docs/inventory.md"
+  ],
+  "tokens": [
+   "suite::inventory::",
+   "inventory-oracle",
+   "cargo xtask inventory-oracle",
+   "09",
+   "11",
+   "item-instance/container",
+   "Python/JDK",
+   "constructor/setter",
+   "items/events/arrays",
+   "loads/mutations",
+   "Node/world",
+   "inventory/bank/equipment",
+   "integer/String",
+   "collision/resize/tree-bin",
+   "`cargo test -p rs09-server --test all suite::inventory::`",
+   "`cargo xtask inventory-oracle --check`"
+  ]
+ },
+ {
+  "head": "- Container is a shared object handle. Clone must retain current/replace",
+  "docs": [
+   "docs/container-ownership.md"
+  ],
+  "tokens": [
+   "container-ownership-oracle",
+   "container-listeners-oracle",
+   "389",
+   "207",
+   "current/replaced",
+   "element/event",
+   "reset/failure",
+   "prior389/207",
+   "Player/backreference",
+   "listener_list",
+   "container_ownership",
+   "container_listeners"
+  ]
+ },
+ {
+  "head": "- Canonical actors own the currently bound player fields in player/owned",
+  "docs": [
+   "docs/owned-player.md"
+  ],
+  "tokens": [
+   "88",
+   "184",
+   "player/owned.rs",
+   "domains/leases",
+   "Player/InventoryListener",
+   "Settings/interface/mask",
+   "packet/event/pouch",
+   "inventory/equipment/counter/body",
+   "ownership/actor/ground/mask",
+   "owned-player/player-inventory/inventory-listener/container-listeners",
+   "container-ownership/core-profile/settings",
+   "world/mask",
+   "Player/profile/save",
+   "skills/Animator",
+   "equipment/bank/content",
+   "retained_nodes",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- For captured player inventory/Settings bindings, also run player_inven",
+  "docs": [
+   "docs/player-inventory.md"
+  ],
+  "tokens": [
+   "inventory/Settings",
+   "inventory_listener/settings/core_data",
+   "prepared_masks/animator",
+   "player_walk/world_update",
+   "player-inventory/inventory-listener/settings/core-profile/inventory",
+   "world/ground",
+   "bank/equipment",
+   "profiles/saves/content",
+   "player_inventory",
+   "inventory_listener",
+   "core_data",
+   "shared_ownership",
+   "prepared_masks",
+   "player_walk",
+   "world_update"
+  ]
+ },
+ {
+  "head": "- For InventoryListener changes, run inventory_listener/inventory/settin",
+  "docs": [
+   "docs/inventory-listener.md"
+  ],
+  "tokens": [
+   "inventory-listener-oracle",
+   "inventory-oracle",
+   "game-packets-oracle",
+   "65536",
+   "inventory_listener/inventory/settings",
+   "tools/port_summoning_pouch_ids.py",
+   "Player/weight/familiar/appearance/session",
+   "inventory_listener",
+   "port_summoning_pouch_ids"
+  ]
+ },
+ {
+  "head": "- For EquipmentContainer/EquipmentListener or generic two-argument add d",
+  "docs": [
+   "docs/equipment.md"
+  ],
+  "tokens": [
+   "equipment-oracle",
+   "EquipmentContainer/EquipmentListener",
+   "inventory/container_ownership/container_listeners",
+   "player_inventory/inventory_listener",
+   "settings/core_data/shared_ownership",
+   "world/mask/headless/examples",
+   "inventory/ownership/listener/player/Settings/core-profile/item/config/writer",
+   "one/three-argument",
+   "removal/hook/rollback",
+   "index/name",
+   "weapon/combat/appearance/requirements",
+   "docs/equipment.md",
+   "container_ownership",
+   "container_listeners",
+   "owned_player",
+   "player_inventory",
+   "inventory_listener",
+   "core_data",
+   "shared_ownership"
+  ]
+ },
+ {
+  "head": "- For player inventory binding, run player_inventory/inventory_listener/",
+  "docs": [
+   "docs/player-inventory.md"
+  ],
+  "tokens": [
+   "10",
+   "player_inventory/inventory_listener/settings",
+   "inventory/interfaces/player_render/rebuild",
+   "player-inventory/inventory-listener/settings/interfaces/game",
+   "packets/player-render/appearance",
+   "ground/chunk/viewport/pulse",
+   "event/array",
+   "registry/field",
+   "equipment/familiar/profile/content",
+   "Take/Drop",
+   "player_inventory",
+   "inventory_listener",
+   "player_render"
+  ]
+ },
+ {
+  "head": "- For item-configuration/property changes, run `cargo test -p rs09-serve",
+  "docs": [
+   "docs/item-configuration.md"
+  ],
+  "tokens": [
+   "suite::item_config::",
+   "item-config-oracle",
+   "cargo xtask item-config-oracle",
+   "09",
+   "11",
+   "item-configuration/property",
+   "Python/JDK",
+   "arrays/maps/constructor",
+   "metadata/constructor",
+   "content/plugin",
+   "tools/port_item_config.py",
+   "`cargo test -p rs09-server --test all suite::item_config::`",
+   "`cargo xtask item-config-oracle --check`",
+   "`item-config-audit`",
+   "`item-audit`",
+   "`tools/port_item_config.py --check`",
+   "item_config",
+   "port_item_config"
+  ]
+ },
+ {
+  "head": "- For timer/core-profile changes, run `cargo test -p rs09-server --test ",
+  "docs": [
+   "docs/core-profiles.md"
+  ],
+  "tokens": [
+   "suite::timers::",
+   "suite::core_data::",
+   "core-profile-oracle",
+   "cargo xtask core-profile-oracle",
+   "09",
+   "11",
+   "timer/core-profile",
+   "Python/JDK",
+   "activation/removal",
+   "registry/entity-startup",
+   "inventory/bank",
+   "profiles/file",
+   "I/O",
+   "Constructor/clock/registry",
+   "`cargo test -p rs09-server --test all -- suite::timers:: suite::core_data::`",
+   "`cargo xtask core-profile-oracle --check`",
+   "core_data"
+  ]
+ },
+ {
+  "head": "- For the whole character save file (player/save.rs and save/parser.rs, ",
+  "docs": [
+   "docs/player-save.md"
+  ],
+  "tokens": [
+   "suite::player_save::",
+   "suite::player_state::",
+   "player-save-oracle",
+   "cargo xtask player-save-oracle",
+   "2,637",
+   "09",
+   "11",
+   "267",
+   "256",
+   "16",
+   "player/save.rs",
+   "save/parser.rs",
+   "player/persisted",
+   "Python/JDK",
+   "core_data/timers",
+   "house/familiar",
+   "I/O",
+   "docs/player-save.md",
+   "`cargo test -p rs09-server --test all -- suite::player_save:: suite::player_state::`",
+   "`cargo xtask player-save-oracle --check`",
+   "`version`",
+   "`lifepoints`",
+   "`saveFile!!`",
+   "player_save",
+   "player_state",
+   "core_data",
+   "saved_data",
+   "player_appearance",
+   "bank_pin"
+  ]
+ },
+ {
+  "head": "- For the canonical player's profile state (player/owned/profile.rs: det",
+  "docs": [
+   "docs/canonical-player.md"
+  ],
+  "tokens": [
+   "suite::canonical_player::",
+   "suite::owned_player::",
+   "suite::player_save::",
+   "suite::player_state::",
+   "canonical-player-oracle",
+   "player-save-oracle",
+   "cargo xtask canonical-player-oracle",
+   "09",
+   "11",
+   "player/owned/profile.rs",
+   "player/properties.rs",
+   "save/load",
+   "Python/JDK",
+   "docs/canonical-player.md",
+   "`cargo test -p rs09-server --test all -- suite::canonical_player:: suite::owned_player:: suite::player_save:: suite::player_state::`",
+   "`cargo xtask canonical-player-oracle --check`",
+   "canonical_player",
+   "owned_player",
+   "player_save",
+   "player_state",
+   "core_data"
+  ]
+ },
+ {
+  "head": "- For timer-registry or ROOT string-case changes, also run the timer_reg",
+  "docs": [
+   "docs/timer-registry.md"
+  ],
+  "tokens": [
+   "timer-registry-oracle",
+   "string-case-oracle",
+   "cargo xtask timer-registry-oracle",
+   "cargo xtask string-case-oracle",
+   "11",
+   "Python/JDK",
+   "tools/port_jdk_lower.py",
+   "nullable/typed",
+   "fail-fast/reentrancy",
+   "Factory/argument/subtype",
+   "`cargo xtask timer-registry-oracle --check`",
+   "`cargo xtask string-case-oracle --check`",
+   "`python tools/port_jdk_lower.py --check`",
+   "timer_registry",
+   "string_case",
+   "port_jdk_lower"
+  ]
+ },
+ {
+  "head": "- For pulses, entity pulse manager or world pulse queue changes, run `ca",
+  "docs": [
+   "docs/pulses.md"
+  ],
+  "tokens": [
+   "suite::pulses::",
+   "pulses-oracle",
+   "cargo xtask pulses-oracle",
+   "09",
+   "11",
+   "600",
+   "Python/JDK",
+   "movement/combat/skill",
+   "`cargo test -p rs09-server --test all suite::pulses::`",
+   "`cargo xtask pulses-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For entity scripts, run scripts/script_objects/script_runtime/owned_pl",
+  "docs": [
+   "docs/scripts.md"
+  ],
+  "tokens": [
+   "scripts-oracle",
+   "script-runtime-oracle",
+   "11",
+   "295",
+   "328",
+   "1064",
+   "scripts/script_objects/script_runtime/owned_player",
+   "ownership/player/world",
+   "scripts-oracle/script-runtime-oracle",
+   "interaction/pulse/player-walk",
+   "owner/world",
+   "function/node",
+   "alias/reentry",
+   "external/foreign",
+   "modal/clock/center",
+   "queue/tick",
+   "node/PIN/container/header/attribute",
+   "processor/script",
+   "closure/dialogue",
+   "arrival/content",
+   "execution/equality",
+   "resets/failures",
+   "interface/content",
+   "player/world",
+   "script_objects",
+   "script_runtime",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- For gameplay packet changes, run `cargo test -p xtask --test all suite",
+  "docs": [
+   "docs/game-packets.md"
+  ],
+  "tokens": [
+   "suite::game_packets::",
+   "game-packets-oracle",
+   "cargo xtask game-packets-oracle",
+   "11",
+   "Python/JDK",
+   "fields/tails",
+   "sentinel/amount",
+   "malformed/oversized",
+   "login/world",
+   "`cargo test -p xtask --test all suite::game_packets::`",
+   "`cargo xtask game-packets-oracle --check`",
+   "game_packets"
+  ]
+ },
+ {
+  "head": "- For door rules/configuration, run `cargo test -p rs09-server --test al",
+  "docs": [
+   "docs/doors.md"
+  ],
+  "tokens": [
+   "suite::doors::",
+   "doors-oracle",
+   "cargo xtask doors-oracle",
+   "09",
+   "11",
+   "rules/configuration",
+   "Python/JDK",
+   "west/east/south/north",
+   "wrapper/constructed",
+   "diagonal/fence/special-ID",
+   "charge/pulse/audio/diary",
+   "Scenery/Node",
+   "`cargo test -p rs09-server --test all suite::doors::`",
+   "`cargo xtask doors-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For scenery replacement/restoration, run `cargo test -p rs09-server --",
+  "docs": [
+   "docs/scenery.md"
+  ],
+  "tokens": [
+   "suite::scenery::",
+   "scenery-oracle",
+   "cargo xtask scenery-oracle",
+   "09",
+   "11",
+   "replacement/restoration",
+   "Python/JDK",
+   "constructed/replaced",
+   "stop/submit",
+   "storage/chunk",
+   "`cargo test -p rs09-server --test all suite::scenery::`",
+   "`cargo xtask scenery-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For server collision flags, run `cargo test -p rs09-server --test all ",
+  "docs": [
+   "docs/scenery.md"
+  ],
+  "tokens": [
+   "suite::clipping::",
+   "clipping-oracle",
+   "cargo xtask clipping-oracle",
+   "65,536",
+   "09",
+   "11",
+   "Python/JDK",
+   "movement/projectile",
+   "loading/routing",
+   "`cargo test -p rs09-server --test all suite::clipping::`",
+   "`cargo xtask clipping-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For chunk scenery storage, also run `cargo test -p rs09-server --test ",
+  "docs": [
+   "docs/scenery.md"
+  ],
+  "tokens": [
+   "suite::chunk::",
+   "chunk-oracle",
+   "cargo xtask chunk-oracle",
+   "09",
+   "11",
+   "Python/JDK",
+   "static/dynamic",
+   "copy/rebase",
+   "Item/entity",
+   "`cargo test -p rs09-server --test all suite::chunk::`",
+   "`cargo xtask chunk-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For landscape placement/removal/decoding, run `cargo test -p rs09-serv",
+  "docs": [
+   "docs/scenery.md"
+  ],
+  "tokens": [
+   "suite::landscape::",
+   "landscape-oracle",
+   "cargo xtask landscape-oracle",
+   "09",
+   "11",
+   "placement/removal/decoding",
+   "Python/JDK",
+   "load/storage/routing",
+   "`cargo test -p rs09-server --test all suite::landscape::`",
+   "`cargo xtask landscape-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For server scenery definitions, run `cargo test -p rs09-server --test ",
+  "docs": [
+   "docs/scenery-definitions.md"
+  ],
+  "tokens": [
+   "suite::scenery_definitions::",
+   "scenery-definition-oracle",
+   "cargo xtask scenery-definition-oracle",
+   "09",
+   "Python/JDK",
+   "tools/port_scenery_schema.py",
+   "stop/log",
+   "placeholder/reload",
+   "array/map",
+   "child/action",
+   "regenerate/review",
+   "`cargo test -p rs09-server --test all suite::scenery_definitions::`",
+   "`cargo xtask scenery-definition-oracle --check`",
+   "`python tools/port_scenery_schema.py --check`",
+   "`scenery-definition-audit`",
+   "`scenery-definition-samples`",
+   "scenery_definitions",
+   "port_scenery_schema"
+  ]
+ },
+ {
+  "head": "- For terrain/mapscape parsing and floor clipping, run `cargo test -p rs",
+  "docs": [
+   "docs/scenery.md"
+  ],
+  "tokens": [
+   "suite::mapscape::",
+   "mapscape-oracle",
+   "cargo xtask mapscape-oracle",
+   "09",
+   "11",
+   "terrain/mapscape",
+   "Python/JDK",
+   "z/x/y",
+   "z/chunk-x/chunk-y/x/y",
+   "wall/object",
+   "source/destination",
+   "tables/landscape",
+   "getter/flag",
+   "loading/routing",
+   "`cargo test -p rs09-server --test all suite::mapscape::`",
+   "`cargo xtask mapscape-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For scenery construction/morph ownership, run the scenery_node tests a",
+  "docs": [
+   "docs/scene.md"
+  ],
+  "tokens": [
+   "scenery-node-oracle",
+   "cargo xtask scenery-node-oracle",
+   "11",
+   "construction/morph",
+   "Python/JDK",
+   "definitions/names/sizes",
+   "child/wrapper",
+   "default/config",
+   "parent/child",
+   "mutable/reflection",
+   "item/attribute",
+   "`cargo xtask scenery-node-oracle --check`",
+   "scenery_node"
+  ]
+ },
+ {
+  "head": "- For Region.load ordering, run region_load tests and `cargo xtask regio",
+  "docs": [
+   "docs/scene.md"
+  ],
+  "tokens": [
+   "region-load-oracle",
+   "cargo xtask region-load-oracle",
+   "11",
+   "Python/JDK",
+   "loaded/hasFlags",
+   "parser/service",
+   "`cargo xtask region-load-oracle --check`",
+   "region_load"
+  ]
+ },
+ {
+  "head": "- For native scene integration, run scene tests and `cargo xtask scene-o",
+  "docs": [
+   "docs/scene.md"
+  ],
+  "tokens": [
+   "scene-oracle",
+   "cargo xtask scene-oracle",
+   "11",
+   "500",
+   "600",
+   "Python/JDK",
+   "static/dynamic",
+   "stopped/removed",
+   "terrain/land",
+   "movement/path/audio",
+   "`cargo xtask scene-oracle --check`",
+   "`scene-audit`"
+  ]
+ },
+ {
+  "head": "- For player render/rebuild changes, run player_render and rebuild tests",
+  "docs": [
+   "docs/world-sessions.md"
+  ],
+  "tokens": [
+   "player-render-oracle",
+   "cargo xtask player-render-oracle",
+   "11",
+   "255",
+   "render/rebuild",
+   "Python/JDK",
+   "order/location",
+   "contents/spatial",
+   "`cargo xtask player-render-oracle --check`",
+   "player_render"
+  ]
+ },
+ {
+  "head": "- For appearance field encoding, run appearance tests and `cargo xtask a",
+  "docs": [
+   "docs/player-appearance.md"
+  ],
+  "tokens": [
+   "appearance-oracle",
+   "cargo xtask appearance-oracle",
+   "11",
+   "16",
+   "37",
+   "Python/JDK",
+   "NPC/gender/size/color",
+   "PvP/summoning",
+   "equipped-body/content",
+   "`cargo xtask appearance-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For full Appearance/BodyPart/Gender or configured/runtime Animation id",
+  "docs": [
+   "docs/player-appearance.md"
+  ],
+  "tokens": [
+   "player-appearance-oracle",
+   "appearance-writer-oracle",
+   "appearance-oracle",
+   "448",
+   "604",
+   "468",
+   "127",
+   "Appearance/BodyPart/Gender",
+   "configured/runtime",
+   "owned_player/equipment/container",
+   "ownership/listeners",
+   "item_config/NPC",
+   "definitions/init",
+   "animator/prepared_masks/appearance/player_render",
+   "world/headless",
+   "animator/item-config/NPC-definition",
+   "objects/cached",
+   "parse/copy/failed",
+   "render/property/attribute/appearance",
+   "parts/arrays",
+   "player/appearance_writer.rs",
+   "player_appearance/prepared_masks/update_masks/player_render/animator",
+   "skull/size/world",
+   "properties/familiar",
+   "bytes/cursor/header",
+   "fixture/source",
+   "world/live/appearance.rs",
+   "Properties/skull/skills/attribute",
+   "docs/appearance-writer.md",
+   "properties/attributes/skills/familiar/profile/content",
+   "getter/encoding",
+   "docs/player-appearance.md",
+   "player_appearance",
+   "owned_player",
+   "item_config",
+   "prepared_masks",
+   "player_render",
+   "render_info",
+   "appearance_writer",
+   "update_masks",
+   "write_late",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For world-session stream changes, run world_session and existing login",
+  "docs": [
+   "docs/world-sessions.md"
+  ],
+  "tokens": [
+   "login/transport",
+   "network/login",
+   "oracle/interop",
+   "NPC/content",
+   "bank/shop",
+   "world_session",
+   "player_session"
+  ]
+ },
+ {
+  "head": "- For walking-queue changes, run walking tests and `cargo xtask walking-",
+  "docs": [
+   "docs/walking.md"
+  ],
+  "tokens": [
+   "walking-oracle",
+   "cargo xtask walking-oracle",
+   "65,536",
+   "11",
+   "Python/JDK",
+   "point/Location",
+   "walk/run",
+   "run-disable/depletion",
+   "perk/timer",
+   "teleport/scene",
+   "replacement/mutation",
+   "Entity/Settings/timer/zone/item/packet",
+   "`cargo xtask walking-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For server pathfinding/reach changes, run pathfinding tests and `cargo",
+  "docs": [
+   "docs/pathfinding.md"
+  ],
+  "tokens": [
+   "pathfinding-oracle",
+   "cargo xtask pathfinding-oracle",
+   "32",
+   "pathfinding/reach",
+   "Python/JDK",
+   "tools/port_reach.py",
+   "A*/BFS",
+   "ring/via/cost",
+   "fallback/truncation/backtracking",
+   "scene/world",
+   "`cargo xtask pathfinding-oracle --check`",
+   "`python tools/port_reach.py --check`",
+   "port_reach"
+  ]
+ },
+ {
+  "head": "- For player Animate/SpotAnim payload or AudioPacket.write field changes",
+  "docs": [
+   "docs/player-spot-probe.md"
+  ],
+  "tokens": [
+   "appearance-oracle",
+   "16",
+   "09",
+   "65535",
+   "Animate/SpotAnim",
+   "global/area",
+   "short/int",
+   "rendering/audio",
+   "player_render/rebuild",
+   "movement_session/npc_session",
+   "slots/packed",
+   "TCP/WebSocket",
+   "`(height << 16) + delay`",
+   "`cargo test -p rs09-server --example player_session`",
+   "animation_probe",
+   "player_session",
+   "player_render",
+   "movement_session",
+   "npc_session"
+  ]
+ },
+ {
+  "head": "- For MovementPulse/DestinationFlag/truncateLoc changes, run movement te",
+  "docs": [
+   "docs/movement.md"
+  ],
+  "tokens": [
+   "movement-oracle",
+   "cargo xtask movement-oracle",
+   "11",
+   "MovementPulse/DestinationFlag/truncateLoc",
+   "Python/JDK",
+   "handles/Location",
+   "weak/normal",
+   "moving/combat",
+   "near/interaction",
+   "`cargo xtask movement-oracle --check`"
+  ]
+ },
+ {
+  "head": "- For Node destination dispatch or native navigation bindings, run path_",
+  "docs": [
+   "docs/navigation.md"
+  ],
+  "tokens": [
+   "path-dispatch-oracle",
+   "navigation-oracle",
+   "cargo xtask path-dispatch-oracle",
+   "cargo xtask navigation-oracle",
+   "11",
+   "Python/JDK",
+   "queue/Location",
+   "energy/direction",
+   "entity/script/zone/content",
+   "`cargo xtask path-dispatch-oracle --check`",
+   "`cargo xtask navigation-oracle --check`",
+   "path_dispatch"
+  ]
+ },
+ {
+  "head": "- For walk requests, player-walk assembly or tick phase changes, run wal",
+  "docs": [
+   "docs/player-walking.md"
+  ],
+  "tokens": [
+   "walk-request-oracle",
+   "tick-oracle",
+   "player-walk-oracle",
+   "09",
+   "11",
+   "Python/JDK",
+   "script/queue",
+   "catch/finally",
+   "movement/base/check/queue/manager/node",
+   "inventory/attribute",
+   "script/zone/content",
+   "ordinary/animation",
+   "`cargo test -p rs09-server --example movement_session`",
+   "walk_request",
+   "player_walk",
+   "movement_session"
+  ]
+ },
+ {
+  "head": "- For packet-queue, initializing-list or update-sequence changes, run wo",
+  "docs": [
+   "docs/world-update.md"
+  ],
+  "tokens": [
+   "world-update-oracle",
+   "cargo xtask world-update-oracle",
+   "11",
+   "Python/JDK",
+   "duplicate/early-removal",
+   "lobby/NPC/chunk/ground-item",
+   "add/remove",
+   "`cargo xtask world-update-oracle --check`",
+   "world_update",
+   "player_walk",
+   "movement_session"
+  ]
+ },
+ {
+  "head": "- For NPC tick/spawn/render/queue changes, run npc_tick, npc_spawns, npc",
+  "docs": [
+   "docs/npcs.md"
+  ],
+  "tokens": [
+   "npc-tick-oracle",
+   "npc-spawns-oracle",
+   "npc-render-oracle",
+   "dumb-path-oracle",
+   "navigation-oracle",
+   "11",
+   "tick/spawn/render/queue",
+   "Python/JDK11",
+   "tools/port_dumb.py",
+   "initialization/failure",
+   "oracle/players/generate.py",
+   "definitions/config",
+   "combat/content",
+   "repository/region",
+   "npc_tick",
+   "npc_spawns",
+   "npc_render",
+   "npc_walk",
+   "dumb_path",
+   "player_walk",
+   "movement_session",
+   "port_dumb",
+   "npc_updates"
+  ]
+ },
+ {
+  "head": "- For NPC definition/configuration changes, run npc_definitions tests, n",
+  "docs": [
+   "docs/npc-definitions.md"
+  ],
+  "tokens": [
+   "npc-definition-oracle",
+   "item-config-oracle",
+   "1,749",
+   "11",
+   "126",
+   "definition/configuration",
+   "Python/JDK11",
+   "tools/port_npc_schema.py",
+   "lookup/publication",
+   "bytes/shorts",
+   "enums/animation",
+   "drop/combat/content/behavior",
+   "fixtures/npc-definitions/provenance.json",
+   "`drop_tables`",
+   "`#[serde(skip)]`",
+   "npc_definitions",
+   "port_npc_schema",
+   "item_config",
+   "drop_tables"
+  ]
+ },
+ {
+  "head": "- For NPC drop tables, the shared rare/Chaos Elemental/herb/gem/seed tab",
+  "docs": [
+   "docs/drop-tables.md"
+  ],
+  "tokens": [
+   "suite::drop_tables::",
+   "drop-tables-oracle",
+   "cargo xtask drop-tables-oracle",
+   "2,152",
+   "09",
+   "11",
+   "444",
+   "rare/Chaos",
+   "Elemental/herb/gem/seed",
+   "Python/JDK",
+   "rows/2",
+   "docs/drop-tables.md",
+   "`cargo test -p rs09-server --test all suite::drop_tables::`",
+   "`cargo xtask drop-tables-oracle --check`",
+   "`<= 0`",
+   "`rand <= weight`",
+   "drop_tables"
+  ]
+ },
+ {
+  "head": "- For NPCDropTables.drop/createDrop/getLooter/sendDropMessage/handleBone",
+  "docs": [
+   "docs/npc-death.md"
+  ],
+  "tokens": [
+   "suite::npc_death::",
+   "suite::drop_tables::",
+   "npc-death-oracle",
+   "cargo xtask npc-death-oracle",
+   "09",
+   "474",
+   "510",
+   "10",
+   "NPCDropTables.drop/createDrop/getLooter/sendDropMessage/handleBoneCrusher",
+   "finalizeDeath/handleDrops",
+   "world/drop_tables/drop.rs",
+   "world/npc_death.rs",
+   "Python/JDK",
+   "ground_manager/chunk_sync",
+   "item_definitions/item_config",
+   "Properties/attributes/zones",
+   "behaviours/plugins/clans/prices",
+   "world/live/combat/death.rs",
+   "docs/npc-death.md",
+   "`cargo test -p rs09-server --test all -- suite::npc_death:: suite::drop_tables::`",
+   "`cargo xtask npc-death-oracle --check`",
+   "`random(10)`",
+   "`true`",
+   "`false`",
+   "`username`",
+   "`rs09-server --world`",
+   "drop_tables",
+   "npc_death",
+   "ground_manager",
+   "chunk_sync",
+   "npc_tick",
+   "npc_definitions",
+   "item_definitions",
+   "item_config"
+  ]
+ },
+ {
+  "head": "- For a player's death, kept items or graves (world/player_death: getCon",
+  "docs": [
+   "docs/player-death.md"
+  ],
+  "tokens": [
+   "suite::player_death::",
+   "player-death-oracle",
+   "cargo xtask player-death-oracle",
+   "09",
+   "938",
+   "150",
+   "50",
+   "90",
+   "30",
+   "world/player_death",
+   "Player.commenceDeath/finalizeDeath",
+   "Python/JDK",
+   "150/50",
+   "90/30",
+   "world/live/combat/player_death.rs",
+   "world/live/graves.rs",
+   "docs/player-death.md",
+   "`cargo test -p rs09-server --test all suite::player_death::`",
+   "`cargo xtask player-death-oracle --check`",
+   "`<=`",
+   "`k`",
+   "`location`",
+   "`String.valueOf`",
+   "`rs09-server --world`",
+   "player_death",
+   "npc_death",
+   "drop_tables",
+   "ground_manager",
+   "chunk_sync",
+   "container_ownership",
+   "container_listeners",
+   "item_definitions",
+   "item_config",
+   "player_save",
+   "player_state"
+  ]
+ },
+ {
+  "head": "- For NodeList, Repository, DisconnectionQueue or Player.clear/finishCle",
+  "docs": [
+   "docs/repository.md"
+  ],
+  "tokens": [
+   "suite::repository::",
+   "repository-oracle",
+   "cargo xtask repository-oracle",
+   "09",
+   "625",
+   "Player.clear/finishClear",
+   "world/repository",
+   "world/disconnection",
+   "Python/JDK",
+   "docs/repository.md",
+   "`cargo test -p rs09-server --test all suite::repository::`",
+   "`cargo xtask repository-oracle --check`",
+   "world_update",
+   "world_session",
+   "owned_player",
+   "player_walk"
+  ]
+ },
+ {
+  "head": "- For friends/ignores, private messages, clans, ManagementEvents, Global",
+  "docs": [
+   "docs/social.md"
+  ],
+  "tokens": [
+   "suite::social::",
+   "social-oracle",
+   "cargo xtask social-oracle",
+   "09",
+   "166",
+   "friends/ignores",
+   "world/social",
+   "Python/JDK",
+   "contact/clan/pm_index",
+   "join/kick",
+   "cleaning/updating",
+   "put/remove/clear",
+   "docs/social.md",
+   "`cargo test -p rs09-server --test all suite::social::`",
+   "`cargo xtask social-oracle --check`",
+   "player_save",
+   "update_masks",
+   "pm_index"
+  ]
+ },
+ {
+  "head": "- For the world-trace oracle (oracle/world-trace, fixtures/world-trace),",
+  "docs": [
+   "docs/world-trace.md"
+  ],
+  "tokens": [
+   "suite::world_trace::",
+   "world-trace-oracle",
+   "cargo xtask world-trace-oracle",
+   "3,487",
+   "09",
+   "11",
+   "111",
+   "600",
+   "50",
+   "oracle/world-trace",
+   "fixtures/world-trace",
+   "Python/JDK",
+   "docs/world-trace.md",
+   "`cargo test -p rs09-server --test all suite::world_trace::`",
+   "`cargo xtask world-trace-oracle --check`",
+   "world_trace",
+   "enable_bots"
+  ]
+ },
+ {
+  "head": "- For the native start-up (crates/server/src/startup/: loaders, generato",
+  "docs": [
+   "docs/startup.md"
+  ],
+  "tokens": [
+   "suite::startup::",
+   "startup-loaders-oracle",
+   "startup-draws-oracle",
+   "cargo xtask startup-loaders-oracle",
+   "cargo xtask startup-draws-oracle",
+   "09",
+   "11",
+   "52",
+   "47",
+   "crates/server/src/startup",
+   "Python/JDK",
+   "item/npc",
+   "split/trim/toBoolean",
+   "docs/startup.md",
+   "startup/scan_order.txt",
+   "`cargo test -p rs09-server --test all suite::startup::`",
+   "`cargo xtask startup-loaders-oracle --check`",
+   "`cargo xtask startup-draws-oracle --check`",
+   "drop_tables",
+   "scan_order",
+   "chunk_sync",
+   "ground_spawn_loader",
+   "npc_spawns",
+   "npc_init",
+   "timer_registry"
+  ]
+ },
+ {
+  "head": "- For login into the world (world/login: Login.proceedWith and the rest ",
+  "docs": [
+   "docs/world-login.md"
+  ],
+  "tokens": [
+   "suite::world_login::",
+   "world-login-oracle",
+   "cargo xtask world-login-oracle",
+   "09",
+   "11",
+   "282",
+   "258",
+   "world/login",
+   "Player.init/Entity.init",
+   "Python/JDK",
+   "world/player_tabs",
+   "world/driver",
+   "docs/world-login.md",
+   "`cargo test -p rs09-server --test all suite::world_login::`",
+   "`cargo xtask world-login-oracle --check`",
+   "world_login",
+   "canonical_player",
+   "world_trace",
+   "player_tabs"
+  ]
+ },
+ {
+  "head": "- For the tick driver (world/driver: handleTickActions' phases with the ",
+  "docs": [
+   "docs/tick-driver.md"
+  ],
+  "tokens": [
+   "suite::world_login::",
+   "suite::tick_driver::",
+   "world-login-oracle",
+   "530",
+   "09",
+   "255",
+   "50",
+   "world/driver",
+   "catch/finally",
+   "docs/tick-driver.md",
+   "`cargo test -p rs09-server --test all -- suite::world_login:: suite::tick_driver::`",
+   "`rs09-server --world`",
+   "world_login",
+   "tick_driver",
+   "world_update",
+   "world_trace",
+   "canonical_player"
+  ]
+ },
+ {
+  "head": "- For the NPC update-mask encoders (world/npc_masks: NPCFlags530's nine ",
+  "docs": [
+   "docs/npc-masks.md"
+  ],
+  "tokens": [
+   "suite::npc_masks::",
+   "npc-masks-oracle",
+   "cargo xtask npc-masks-oracle",
+   "1,545",
+   "530",
+   "09",
+   "world/npc_masks",
+   "Python/JDK",
+   "docs/npc-masks.md",
+   "`cargo test -p rs09-server --test all suite::npc_masks::`",
+   "`cargo xtask npc-masks-oracle --check`",
+   "npc_masks",
+   "update_masks",
+   "npc_render",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For the live world (world/live: `rs09-server --world`, its boot, the p",
+  "docs": [
+   "docs/live-world.md"
+  ],
+  "tokens": [
+   "startup-loaders-oracle",
+   "npc-masks-oracle",
+   "command-sets-oracle",
+   "grand-exchange-oracle",
+   "09",
+   "93",
+   "20",
+   "18",
+   "30",
+   "world/live",
+   "login/driver/repository/social",
+   "item/NPC/player/examine",
+   "combat_pulse/combat_swing",
+   "assets/cache",
+   "runs/startup-loaders-oracle/template",
+   "world/live/combat",
+   "Host/drop",
+   "world/npc_masks",
+   "world/live/timers.rs",
+   "world/live/destination.rs",
+   "world/live/not_ported.rs",
+   "docs/live-world.md",
+   "I/O",
+   "live/appearance.rs",
+   "world/live/magic.rs",
+   "items/component_use.rs",
+   "world/live/commands.rs",
+   "world/live/system.rs",
+   "C/SIGTERM/the",
+   "world/live/round.rs",
+   "Host/dialogue_dsl",
+   "Host/BankHost",
+   "world/live/banks.rs",
+   "world/grand_exchange",
+   "world/live/global_ui.rs",
+   "`rs09-server --world`",
+   "`cargo test -p rs09-server --test live_world`",
+   "`zones::Host`",
+   "`Live`",
+   "`timers::content::Natives`",
+   "`Saving`",
+   "`register_scanned`",
+   "`::setlevel`",
+   "`live_world_termination_saves_every_player`",
+   "`cargo test -p rs09-server --features test-hooks --test live_world live_world_termination_survives_a_panic_in_the_hook`",
+   "`world::live::server::tests`",
+   "combat_pulse",
+   "combat_swing",
+   "live_world",
+   "world_login",
+   "tick_driver",
+   "world_update",
+   "world_trace",
+   "canonical_player",
+   "world_session",
+   "player_tabs",
+   "npc_walk",
+   "npc_behaviour",
+   "npc_render",
+   "entity_regions",
+   "chunk_sync",
+   "map_chunk_render",
+   "player_walk",
+   "action_locks",
+   "packet_handlers",
+   "ground_manager",
+   "ground_spawn",
+   "ground_spawn_loader",
+   "ground_options",
+   "ground_target",
+   "ground_runtime",
+   "player_managers",
+   "interaction_listeners",
+   "content_timers",
+   "global_handlers",
+   "scenery_action",
+   "wield_requirements",
+   "npc_death",
+   "drop_tables",
+   "update_masks",
+   "prepared_masks",
+   "special_attacks",
+   "player_death",
+   "npc_masks",
+   "npc_classes",
+   "equipment_registers",
+   "queue_impact",
+   "task_stop_with",
+   "follow_motion",
+   "walking_update",
+   "register_scanned",
+   "not_ported",
+   "appearance_writer",
+   "npc_init",
+   "runtime_npcs",
+   "component_use",
+   "pulse_stop",
+   "system_manager",
+   "live_world_termination_saves_every_player",
+   "live_world_termination_survives_a_panic_in_the_hook",
+   "command_sets",
+   "dialogue_dsl",
+   "interface_packets",
+   "continue_option",
+   "listener_motion",
+   "input_prompt",
+   "bank_interface",
+   "consumables_timers",
+   "legacy_interaction",
+   "grand_exchange",
+   "script_objects",
+   "script_runtime",
+   "region_queries",
+   "global_ui"
+  ]
+ },
+ {
+  "head": "- For NPC factory/init/configuration application, run npc_init and playe",
+  "docs": [
+   "docs/npcs.md"
+  ],
+  "tokens": [
+   "npc-init-oracle",
+   "11",
+   "factory/init/configuration",
+   "movement_session/npc_session",
+   "Python/JDK11",
+   "prototype/null",
+   "property/skill",
+   "index/size",
+   "parent/child",
+   "packet/visual",
+   "NPC/Entity",
+   "npc_init",
+   "player_walk",
+   "movement_session",
+   "npc_session"
+  ]
+ },
+ {
+  "head": "- For entity-region membership, move/local queries or tolerance changes,",
+  "docs": [
+   "docs/entity-regions.md"
+  ],
+  "tokens": [
+   "entity-regions-oracle",
+   "chunk-oracle",
+   "scene-oracle",
+   "65,536",
+   "11",
+   "move/local",
+   "entity_regions/chunk/region_load/scene/player_walk/world_update",
+   "entity-regions-oracle/chunk-oracle/region-load",
+   "oracle/scene-oracle",
+   "Python/JDK11",
+   "duplicate/null",
+   "x/y",
+   "lists/maps",
+   "activity/zone/cache",
+   "entity_regions",
+   "region_load",
+   "player_walk",
+   "world_update"
+  ]
+ },
+ {
+  "head": "- For zones (world/zones.rs, zone_impls.rs) or region activity (world/re",
+  "docs": [
+   "docs/zones.md"
+  ],
+  "tokens": [
+   "suite::zones::",
+   "zones-oracle",
+   "cargo xtask zones-oracle",
+   "1,019",
+   "09",
+   "world/zones.rs",
+   "world/region_activity.rs",
+   "Python/JDK",
+   "docs/zones.md",
+   "`cargo test -p rs09-server --test all suite::zones::`",
+   "`cargo xtask zones-oracle --check`",
+   "zone_impls",
+   "region_activity",
+   "entity_regions",
+   "region_load",
+   "region_queries",
+   "chunk_sync",
+   "map_chunk_render",
+   "player_walk",
+   "check_inactive",
+   "zone_update"
+  ]
+ },
+ {
+  "head": "- For DynamicRegion or RegionChunk instancing (world/dynamic_region.rs: ",
+  "docs": [
+   "docs/dynamic-regions.md"
+  ],
+  "tokens": [
+   "suite::dynamic_regions::",
+   "dynamic-regions-oracle",
+   "zones-oracle",
+   "cargo xtask dynamic-regions-oracle",
+   "09",
+   "11",
+   "36",
+   "52",
+   "world/dynamic_region.rs",
+   "create/copy/replaceChunk",
+   "world/dynamic_scene.rs",
+   "Python/JDK",
+   "invalidated/cleared",
+   "activity/cutscene",
+   "world/activities",
+   "docs/dynamic-regions.md",
+   "`Kind`",
+   "`_in`",
+   "`cargo test -p rs09-server --test all suite::dynamic_regions::`",
+   "`cargo xtask dynamic-regions-oracle --check`",
+   "`&=`",
+   "`--world`",
+   "dynamic_region",
+   "region_activity",
+   "dynamic_scene",
+   "dynamic_regions",
+   "entity_regions",
+   "chunk_sync",
+   "map_chunk_render",
+   "region_load",
+   "world_update"
+  ]
+ },
+ {
+  "head": "- For the activity and cutscene framework (world/activities: ActivityMan",
+  "docs": [
+   "docs/activities.md"
+  ],
+  "tokens": [
+   "suite::activities::",
+   "activities-oracle",
+   "dynamic-regions-oracle",
+   "cargo xtask activities-oracle",
+   "09",
+   "11",
+   "513",
+   "68",
+   "445",
+   "world/activities",
+   "enter/leave",
+   "start/leave/stop/end",
+   "StartPulse/EndPulse",
+   "Python/JDK",
+   "fixtures/dynamic-regions/cache.json",
+   "start/end",
+   "Content/Script",
+   "docs/activities.md",
+   "`cargo test -p rs09-server --test all suite::activities::`",
+   "`cargo xtask activities-oracle --check`",
+   "`checks = [null]`",
+   "`counter++`",
+   "`when`",
+   "`--world`",
+   "dynamic_regions",
+   "dialogue_dsl",
+   "content_timers",
+   "dynamic_region"
+  ]
+ },
+ {
+  "head": "- For TeleportManager, TeleportType, TeleportPulse or Entity.isTeleporti",
+  "docs": [
+   "docs/teleport.md"
+  ],
+  "tokens": [
+   "suite::teleport::",
+   "teleport-oracle",
+   "cargo xtask teleport-oracle",
+   "1,027",
+   "09",
+   "12",
+   "world/teleport.rs",
+   "Python/JDK",
+   "WILDY_TELEPORT/OBELISK",
+   "docs/teleport.md",
+   "`cargo test -p rs09-server --test all suite::teleport::`",
+   "`cargo xtask teleport-oracle --check`",
+   "`++delay`",
+   "prepared_masks",
+   "update_masks",
+   "action_locks",
+   "is_tele_blocked"
+  ]
+ },
+ {
+  "head": "- For WildernessZone, DarkZone, LightSource or ZoneBuilder.startup (worl",
+  "docs": [
+   "docs/wilderness.md"
+  ],
+  "tokens": [
+   "suite::wilderness::",
+   "wilderness-oracle",
+   "zones-oracle",
+   "cargo xtask wilderness-oracle",
+   "09",
+   "696",
+   "6400",
+   "381",
+   "14",
+   "50",
+   "world/wilderness_zone.rs",
+   "world/dark_zone.rs",
+   "Python/JDK",
+   "id/name",
+   "docs/wilderness.md",
+   "`cargo test -p rs09-server --test all suite::wilderness::`",
+   "`cargo xtask wilderness-oracle --check`",
+   "wilderness_zone",
+   "dark_zone",
+   "combat_pulse",
+   "combat_swing",
+   "npc_behaviour"
+  ]
+ },
+ {
+  "head": "- For SkullManager, HintIconManager (HintIcon packet), WarningMessages, ",
+  "docs": [
+   "docs/player-managers.md"
+  ],
+  "tokens": [
+   "suite::player_managers::",
+   "player-managers-oracle",
+   "cargo xtask player-managers-oracle",
+   "09",
+   "865",
+   "49",
+   "48",
+   "25",
+   "AchievementDiaryManager/AchievementDiary/DiaryType",
+   "world/player_managers",
+   "Python/JDK",
+   "oracle/player-managers/port_diary_data.py",
+   "49/48",
+   "isComplete/updateTask",
+   "docs/player-managers.md",
+   "`cargo test -p rs09-server --test all suite::player_managers::`",
+   "`cargo xtask player-managers-oracle --check`",
+   "`oracle/player-managers/port_diary_data.py --check`",
+   "`rs09-server --world`",
+   "player_managers",
+   "player_tabs",
+   "canonical_player",
+   "player_save",
+   "port_diary_data",
+   "set_skull_icon",
+   "set_skulled"
+  ]
+ },
+ {
+  "head": "- For aggression, NPCBehavior hooks or the NPC/Entity/Player combat memb",
+  "docs": [
+   "docs/npc-behaviour.md"
+  ],
+  "tokens": [
+   "suite::npc_behaviour::",
+   "npc-behaviour-oracle",
+   "cargo xtask npc-behaviour-oracle",
+   "1,243",
+   "09",
+   "10",
+   "40",
+   "NPC/Entity/Player",
+   "world/npc_behaviour",
+   "AggressiveHandler/AggressiveBehavior",
+   "isInvisible/isHidden",
+   "Python/JDK",
+   "switching/attacking",
+   "10/40",
+   "path/moving-pulse",
+   "return/talk",
+   "CombatPulse/ImpactHandler",
+   "world/npc_classes",
+   "world/live/combat/behaviour.rs",
+   "docs/npc-behaviour.md",
+   "`cargo test -p rs09-server --test all suite::npc_behaviour::`",
+   "`cargo xtask npc-behaviour-oracle --check`",
+   "`<=`",
+   "`rs09-server --world`",
+   "npc_behaviour",
+   "npc_tick",
+   "npc_init",
+   "npc_walk",
+   "combat_pulse",
+   "combat_swing",
+   "npc_death",
+   "entity_regions",
+   "can_tolerate",
+   "is_tolerated",
+   "npc_classes"
+  ]
+ },
+ {
+  "head": "- For requests or trading (world/trade: RequestManager, RequestType, Tra",
+  "docs": [
+   "docs/trade.md"
+  ],
+  "tokens": [
+   "suite::trade::",
+   "trade-oracle",
+   "cargo xtask trade-oracle",
+   "09",
+   "373",
+   "334",
+   "335",
+   "world/trade",
+   "Python/JDK",
+   "world/live/trading.rs",
+   "334/335/336",
+   "docs/trade.md",
+   "`cargo test -p rs09-server --test all suite::trade::`",
+   "`cargo xtask trade-oracle --check`",
+   "`rs09-server --world`",
+   "container_ownership",
+   "container_listeners",
+   "input_prompt",
+   "owned_player",
+   "bank_interface"
+  ]
+ },
+ {
+  "head": "- For shops (world/shops: Shop, ShopItem, ShopListener, Shops' start-up,",
+  "docs": [
+   "docs/shops.md"
+  ],
+  "tokens": [
+   "suite::shops::",
+   "shops-oracle",
+   "cargo xtask shops-oracle",
+   "620",
+   "621",
+   "09",
+   "634",
+   "245",
+   "12",
+   "4067",
+   "world/shops",
+   "620/621",
+   "Python/JDK",
+   "world/live/shopping.rs",
+   "docs/shops.md",
+   "`cargo test -p rs09-server --test all suite::shops::`",
+   "`cargo xtask shops-oracle --check`",
+   "`rs09-server --world`",
+   "container_ownership",
+   "container_listeners",
+   "input_prompt",
+   "owned_player",
+   "bank_interface",
+   "item_definitions",
+   "item_config"
+  ]
+ },
+ {
+  "head": "- For the Grand Exchange (world/grand_exchange: GEDB over SQLite, GrandE",
+  "docs": [
+   "docs/grand-exchange.md"
+  ],
+  "tokens": [
+   "suite::grand_exchange::",
+   "grand-exchange-oracle",
+   "cargo xtask grand-exchange-oracle",
+   "09",
+   "321",
+   "110",
+   "world/grand_exchange",
+   "Python/JDK",
+   "docs/grand-exchange.md",
+   "`cargo test -p rs09-server --test all suite::grand_exchange::`",
+   "`cargo xtask grand-exchange-oracle --check`",
+   "`rusqlite`",
+   "`exchange::run_worker`",
+   "grand_exchange",
+   "input_prompt",
+   "tick_driver",
+   "run_worker"
+  ]
+ },
+ {
+  "head": "- For interface metadata, component open/close/plugin lookup, gameframe/",
+  "docs": [
+   "docs/interfaces.md"
+  ],
+  "tokens": [
+   "interfaces-oracle",
+   "game-packets-oracle",
+   "11",
+   "open/close/plugin",
+   "gameframe/tab/chat",
+   "movement_session/npc_session",
+   "Python/JDK11",
+   "parse/replacement",
+   "fixed/resizable",
+   "game_packets",
+   "movement_session",
+   "npc_session"
+  ]
+ },
+ {
+  "head": "- For player Settings changes, run settings and skills tests and reprodu",
+  "docs": [
+   "docs/settings.md"
+  ],
+  "tokens": [
+   "settings-oracle",
+   "11",
+   "Python/JDK11",
+   "NaN/signed-zero",
+   "callback/error",
+   "Fields/services",
+   "Packet/container/item/property"
+  ]
+ },
+ {
+  "head": "- For scenery click dispatch, run scenery_action and xtask game_packets ",
+  "docs": [
+   "docs/scenery-actions.md"
+  ],
+  "tokens": [
+   "scenery-options-oracle",
+   "ground-options-oracle",
+   "scenery-action-oracle",
+   "game-packets-oracle",
+   "doors-oracle",
+   "11",
+   "interaction/door/scene/ground/ownership",
+   "node/scenery/table",
+   "docs/live-doors.md",
+   "autowalk/diaries/trapdoor",
+   "content/world",
+   "scenery-action-oracle/game-packets-oracle",
+   "Python/JDK11",
+   "status/options/interaction",
+   "scripts/listener/plugin",
+   "invalid/legacy",
+   "doors/scenery/scenery_node",
+   "animation/audio",
+   "transform/replace/player/door",
+   "scenery_action",
+   "game_packets",
+   "scenery_options",
+   "door_option",
+   "scenery_node"
+  ]
+ },
+ {
+  "head": "- Scenery approach ownership also requires player_walk's retained-captur",
+  "docs": [
+   "docs/scenery-actions.md"
+  ],
+  "tokens": [
+   "mover/destination/checks",
+   "movement/task",
+   "player_walk"
+  ]
+ },
+ {
+  "head": "- For legacy interaction orchestration/arrival changes, run legacy_inter",
+  "docs": [
+   "docs/legacy-interactions.md"
+  ],
+  "tokens": [
+   "legacy-interaction-oracle",
+   "scenery-action-oracle",
+   "11",
+   "orchestration/arrival",
+   "Python/JDK11",
+   "hasHandler/walk",
+   "Walk/invalid",
+   "profile/content/mask",
+   "legacy_interaction",
+   "player_walk",
+   "scenery_action"
+  ]
+ },
+ {
+  "head": "- For canonical plain tasks or the legacy_runtime binding, run interacti",
+  "docs": [
+   "docs/interaction-runtime.md"
+  ],
+  "tokens": [
+   "player-walk-oracle",
+   "pulses-oracle",
+   "190",
+   "oracle/player-walk-oracle/pulses-oracle",
+   "delayed/unhandled",
+   "task/manager",
+   "legacy_runtime",
+   "interaction_runtime",
+   "player_walk",
+   "legacy_interaction"
+  ]
+ },
+ {
+  "head": "- For a shared entity/scenery runner, run world_pulses, interaction_runt",
+  "docs": [
+   "docs/world-pulses.md"
+  ],
+  "tokens": [
+   "world-pulses-oracle",
+   "interaction-runtime-oracle",
+   "player-walk-oracle",
+   "scene-oracle",
+   "pulses-oracle",
+   "190",
+   "323",
+   "37",
+   "entity/scenery",
+   "world-pulses-oracle/interaction-runtime-oracle/player-walk-oracle/scene-oracle",
+   "update/catch/telemetry",
+   "190/323/37",
+   "world_pulses",
+   "interaction_runtime",
+   "player_walk",
+   "collect_pulses"
+  ]
+ },
+ {
+  "head": "- For map viewport traversal, run map_chunk_render, player_render, rebui",
+  "docs": [
+   "docs/map-chunk-render.md"
+  ],
+  "tokens": [
+   "map-chunk-render-oracle",
+   "11",
+   "Python/JDK11",
+   "outer/row",
+   "x/y",
+   "synchronization/flag",
+   "serialization/reset",
+   "map_chunk_render",
+   "player_render",
+   "entity_regions",
+   "world_update"
+  ]
+ },
+ {
+  "head": "- For chunk synchronization/flag queues or ground-item visibility, run c",
+  "docs": [
+   "docs/chunk-synchronization.md"
+  ],
+  "tokens": [
+   "chunk-sync-oracle",
+   "map-chunk-render-oracle",
+   "scene-oracle",
+   "game-packets-oracle",
+   "synchronization/flag",
+   "inventory/attributes",
+   "object/item",
+   "capture/short-circuit",
+   "Queued/exposed",
+   "player/activity",
+   "chunk_sync",
+   "map_chunk_render",
+   "world_pulses",
+   "player_walk",
+   "entity_regions",
+   "region_load",
+   "world_update"
+  ]
+ },
+ {
+  "head": "- For shared client ground item packets/lists/selection, run protocol gr",
+  "docs": [
+   "docs/ground-items.md"
+  ],
+  "tokens": [
+   "ground-items-oracle",
+   "game-packets-oracle",
+   "packets/lists/selection",
+   "native/WASM",
+   "count/remove",
+   "values/list/node",
+   "teardown/rebuild",
+   "ground_items",
+   "game_packets"
+  ]
+ },
+ {
+  "head": "- The shared GPU-independent pack/item decoder is in crates/client-data;",
+  "docs": [
+   "docs/headless-scenery.md"
+  ],
+  "tokens": [
+   "48",
+   "25",
+   "pack/item",
+   "crates/client-data",
+   "rebuild/ChangeLocRequest",
+   "protocol/game/actions.rs",
+   "Scene/rebuild/interaction",
+   "client/headless/protocol",
+   "native/WASM",
+   "deltas/private",
+   "Session/scenery",
+   "login/network",
+   "docs/headless-scenery.md",
+   "client/headless",
+   "drops/Take",
+   "port_client_items"
+  ]
+ },
+ {
+  "head": "- `cargo xtask client-smoke` (docs/client-smoke.md) drives the real visu",
+  "docs": [
+   "docs/client-smoke.md"
+  ],
+  "tokens": [
+   "cargo xtask client-smoke",
+   "09",
+   "43594",
+   "docs/client-smoke.md",
+   "game/npc_menu_capture.rs",
+   "`cargo xtask client-smoke`",
+   "`--capture-npc-menu`",
+   "`RS09_ALLOW_VISUAL=1`",
+   "npc_menu_capture"
+  ]
+ },
+ {
+  "head": "- Headless agent actions (`headless/agent.rs`) build packets only throug",
+  "docs": [
+   "docs/headless-agent.md"
+  ],
+  "tokens": [
+   "headless/agent.rs",
+   "protocol/game/menu.rs",
+   "NPCs/scenery/players",
+   "world/live/items/use_with.rs",
+   "docs/headless-agent.md",
+   "`headless/agent.rs`",
+   "`live_agent`",
+   "`usewith`",
+   "live_agent",
+   "use_with",
+   "live_world"
+  ]
+ },
+ {
+  "head": "- For GroundItemManager/chunk item mutation or tradeability, run ground_",
+  "docs": [
+   "docs/ground-manager.md"
+  ],
+  "tokens": [
+   "1,831",
+   "15",
+   "26",
+   "259",
+   "GroundItemManager/chunk",
+   "player_render/rebuild",
+   "inventory/attributes",
+   "item_definitions/item_config",
+   "manager/chunk-sync/map-chunk-render/scene/world-pulses/game-packets/inventory",
+   "item/item-config",
+   "receiver/argument",
+   "active/private",
+   "Take/inventory",
+   "ground_manager",
+   "chunk_sync",
+   "map_chunk_render",
+   "world_pulses",
+   "player_walk",
+   "entity_regions",
+   "region_load",
+   "world_update",
+   "player_render",
+   "item_definitions",
+   "item_config",
+   "direct_frames",
+   "ground_item",
+   "as_item"
+  ]
+ },
+ {
+  "head": "- For GroundSpawn subtype/rates/respawn changes, run ground_spawn, groun",
+  "docs": [
+   "docs/ground-spawns.md"
+  ],
+  "tokens": [
+   "11",
+   "16",
+   "405",
+   "259",
+   "subtype/rates/respawn",
+   "ground-spawn/ground-manager/chunk-sync",
+   "Python/JDK11",
+   "ground/Item/task",
+   "`(min | max) << 16`",
+   "ground_spawn",
+   "ground_manager",
+   "chunk_sync"
+  ]
+ },
+ {
+  "head": "- For ground-spawn configuration changes, run ground_spawn_loader, groun",
+  "docs": [
+   "docs/ground-spawn-loader.md"
+  ],
+  "tokens": [
+   "177",
+   "717",
+   "pinned177rows/717spawns",
+   "literal/null",
+   "I/O",
+   "ground_spawn_loader",
+   "ground_spawn",
+   "ground_manager",
+   "chunk_sync"
+  ]
+ },
+ {
+  "head": "- For owning-world ground assembly or ClearRegionChunk changes, also run",
+  "docs": [
+   "docs/ground-world.md"
+  ],
+  "tokens": [
+   "clear-chunk-oracle",
+   "11",
+   "movement_session/npc_session",
+   "Python/JDK11",
+   "Scene/actors",
+   "UID/name",
+   "viewport/rebuild",
+   "rebuild/plane",
+   "Take/Drop/default",
+   "clear_chunk",
+   "movement_session",
+   "npc_session"
+  ]
+ },
+ {
+  "head": "- For pickup handler/plugin or cape/pouch lookup changes, run pickup, in",
+  "docs": [
+   "docs/pickup.md"
+  ],
+  "tokens": [
+   "2582",
+   "handler/plugin",
+   "cape/pouch",
+   "pickup/ground-manager/ground",
+   "spawn/ground-spawn-loader/chunk-sync/clear-chunk/pulses/inventory/attributes/item",
+   "inventory/plugin",
+   "InventoryListener/profile",
+   "approach/arrival",
+   "ground_manager",
+   "ground_spawn",
+   "ground_spawn_loader",
+   "chunk_sync",
+   "clear_chunk"
+  ]
+ },
+ {
+  "head": "- Canonical players now own a value-attribute store and a real Ironman m",
+  "docs": [
+   "docs/ironman.md"
+  ],
+  "tokens": [
+   "ironman-oracle",
+   "81",
+   "attributes/profile",
+   "ironman/owned_player",
+   "ownership/container/listener/world/ground",
+   "reentry/failure",
+   "manager/field",
+   "owned_player"
+  ]
+ },
+ {
+  "head": "- pickup_runtime joins the real ground-world context to captured canonic",
+  "docs": [
+   "docs/live-take.md"
+  ],
+  "tokens": [
+   "66",
+   "171",
+   "667",
+   "159",
+   "receivers/listeners",
+   "cape/pouch",
+   "content/bank",
+   "dialogue/plugin/audit/animation/audio/event",
+   "packet/option/movement/arrival",
+   "TCP/WS",
+   "actor/spectator",
+   "inventory/audio",
+   "docs/live-take.md",
+   "content/startup/profile/Drop",
+   "pickup_runtime"
+  ]
+ },
+ {
+  "head": "- For interaction option-table or ground-click dispatch changes, run int",
+  "docs": [
+   "docs/interaction-options.md"
+  ],
+  "tokens": [
+   "game-packets-oracle",
+   "Definition/locale/handler/packet",
+   "invalid/approach",
+   "content/profile/default-registry",
+   "interaction_options",
+   "ground_action",
+   "legacy_interaction",
+   "scenery_action",
+   "player_walk",
+   "ground_manager",
+   "ground_spawn",
+   "ground_spawn_loader",
+   "chunk_sync",
+   "clear_chunk"
+  ]
+ },
+ {
+  "head": "- Ground packet Lookup now exposes only the actual player-location and n",
+  "docs": [
+   "docs/ground-runtime.md"
+  ],
+  "tokens": [
+   "plugins/listeners",
+   "foreign/nonplayer",
+   "target/table",
+   "action/options/target",
+   "interaction/runtime/player-walk/pickup",
+   "Pickup/profile/container",
+   "docs/ground-runtime.md",
+   "ground_runtime"
+  ]
+ },
+ {
+  "head": "- For canonical ground targets or weak exposed-view ownership, run groun",
+  "docs": [
+   "docs/ground-targets.md"
+  ],
+  "tokens": [
+   "navigation/path_dispatch",
+   "ground/dropper/current-motion",
+   "ground/Item/subtype",
+   "registries/droppers",
+   "content/arrival",
+   "ground_target",
+   "player_walk",
+   "interaction_runtime",
+   "world_pulses",
+   "ground_action",
+   "ground_manager",
+   "ground_spawn",
+   "ground_spawn_loader",
+   "chunk_sync",
+   "clear_chunk",
+   "path_dispatch"
+  ]
+ },
+ {
+  "head": "- For typed native option registries or Pickup Program registration, run",
+  "docs": [
+   "docs/item-option-registry.md"
+  ],
+  "tokens": [
+   "item-option-registry-oracle",
+   "22937",
+   "item_option_registry/shared_ownership",
+   "ownership/ground",
+   "Iterator/view",
+   "numeric/JSON",
+   "handler/map",
+   "owner/anchor",
+   "item_option_registry",
+   "shared_ownership",
+   "interaction_options",
+   "ground_action",
+   "ground_target"
+  ]
+ },
+ {
+  "head": "- For owning-world ground option bindings, run ground_options, interacti",
+  "docs": [
+   "docs/ground-options.md"
+  ],
+  "tokens": [
+   "ground-options-oracle",
+   "ground_action/ground_target",
+   "interaction_runtime/world_pulses",
+   "ground/chunk/scene",
+   "ground/actor",
+   "packet/navigation/arrival",
+   "ground_options",
+   "interaction_options",
+   "item_option_registry",
+   "ground_action",
+   "ground_target",
+   "player_walk",
+   "interaction_runtime",
+   "world_pulses"
+  ]
+ },
+ {
+  "head": "- For RegionManager query or Scene predicate changes, run region_queries",
+  "docs": [
+   "docs/region-queries.md"
+  ],
+  "tokens": [
+   "navigation/path_dispatch",
+   "movement/player_walk",
+   "region-queries/clipping/mapscape",
+   "region-load/scene/navigation/path-dispatch/movement/player-walk",
+   "walking/projectile",
+   "landscape/clipping",
+   "region_queries",
+   "region_load",
+   "path_dispatch",
+   "player_walk",
+   "ground_target"
+  ]
+ },
+ {
+  "head": "- For UpdateMasks lifecycle changes, run update_masks, player_render, ap",
+  "docs": [
+   "docs/update-masks.md"
+  ],
+  "tokens": [
+   "update-masks-oracle",
+   "player-render-oracle",
+   "appearance-oracle",
+   "world-update-oracle",
+   "context/provider",
+   "current/synced",
+   "peek/poll",
+   "Registry/log/clock/impact/encoder",
+   "update_masks",
+   "player_render",
+   "world_update"
+  ]
+ },
+ {
+  "head": "- For prepared-player mask/Actor binding changes, run prepared_masks/upd",
+  "docs": [
+   "docs/prepared-masks.md"
+  ],
+  "tokens": [
+   "8000",
+   "mask/Actor",
+   "prepared_masks/update_masks",
+   "player_render/rebuild/appearance",
+   "player_inventory/inventory_listener/settings",
+   "skills/interfaces",
+   "world_update/player_walk/tick",
+   "ownership/entity-region",
+   "NPC/ground",
+   "prepared-masks/update-masks/player-render/appearance/player-inventory/inventory",
+   "listener/settings/skills/interfaces/world-update/player-walk/tick/entity-regions",
+   "ground/NPC",
+   "clock/encoding",
+   "profile/body",
+   "combat/hit",
+   "prepared_masks",
+   "update_masks",
+   "player_render",
+   "player_inventory",
+   "inventory_listener",
+   "world_update",
+   "player_walk"
+  ]
+ },
+ {
+  "head": "- For server Animation/Graphics/Animator or animation-definition changes",
+  "docs": [
+   "docs/animator.md"
+  ],
+  "tokens": [
+   "100",
+   "Animation/Graphics/Animator",
+   "animator/prepared_masks/update_masks/player_render/appearance",
+   "animator/prepared-masks/update-masks/appearance",
+   "RT4/client",
+   "milliseconds/600",
+   "reset/context",
+   "deadlines/ticks",
+   "clocks/masks",
+   "world/cache/mask",
+   "Entity/profile/combat/content",
+   "priority/timing",
+   "prepared_masks",
+   "update_masks",
+   "player_render"
+  ]
+ },
+ {
+  "head": "- For music changes (rs09-audio midi/vorbis/sound_stream/music, client m",
+  "docs": [
+   "docs/client-protocol-and-cache.md"
+  ],
+  "tokens": [
+   "music-oracle",
+   "cargo xtask music-oracle",
+   "09",
+   "25",
+   "22050",
+   "midi/vorbis/sound_stream/music",
+   "assets/cache",
+   "docs/client-protocol-and-cache.md",
+   "`cargo test -p rs09-audio`",
+   "`cargo xtask music-oracle --check`",
+   "sound_stream"
+  ]
+ },
+ {
+  "head": "- For the visual client's JVM-checked parts, reproduce the matching corp",
+  "docs": [
+   "docs/client-protocol-and-cache.md"
+  ],
+  "tokens": [
+   "input-oracle",
+   "preferences-oracle",
+   "menus-oracle",
+   "minimap-oracle",
+   "camera-oracle",
+   "roof-oracle",
+   "materials-oracle",
+   "picking-oracle",
+   "ui-fidelity-oracle",
+   "actors-oracle",
+   "loc-oracle",
+   "lighting-oracle",
+   "display-oracle",
+   "title-oracle",
+   "occlusion-oracle",
+   "25",
+   "09",
+   "2009",
+   "2026",
+   "11",
+   "26",
+   "29",
+   "30",
+   "oracle/<topic>",
+   "tests/input.rs",
+   "Keyboard/Mouse",
+   "read/decode/write",
+   "tests/menus.rs",
+   "tests/minimap_features.rs",
+   "tests/camera_reference.rs",
+   "tests/roofs.rs",
+   "tests/materials.rs",
+   "tests/underwater.rs",
+   "water/underwater",
+   "tests/picking.rs",
+   "tests/ui_fidelity.rs",
+   "tests/actors_oracle.rs",
+   "tests/loc_placement.rs",
+   "tests/lighting_oracle.rs",
+   "tests/display.rs",
+   "tests/title_scene.rs",
+   "tests/title_cache.rs",
+   "tests/occlusion.rs",
+   "tests/terrain.rs",
+   "runs/player-session/xteas.json",
+   "tests/title.rs",
+   "oracle/title/TitleOracle.java",
+   "tests/login_flow.rs",
+   "tests/world_map.rs",
+   "assets/cache",
+   "docs/client-protocol-and-cache.md",
+   "ui/modal_backdrop.rs",
+   "docs/visual-client.md",
+   "ui/compass_north.rs",
+   "world/dialogue/wrap.rs",
+   "docs/dialogue-line-wrap.md",
+   "`cargo run -p xtask -- NAME --check`",
+   "`oracle/<topic>/`",
+   "`input-oracle`",
+   "`tests/input.rs`",
+   "`preferences-oracle`",
+   "`preferences_file.rs`",
+   "`cheat.rs`",
+   "`toInt`",
+   "`::`",
+   "`menus-oracle`",
+   "`tests/menus.rs`",
+   "`minimap-oracle`",
+   "`tests/minimap_features.rs`",
+   "`camera-oracle`",
+   "`tests/camera_reference.rs`",
+   "`roof-oracle`",
+   "`tests/roofs.rs`",
+   "`materials-oracle`",
+   "`tests/materials.rs`",
+   "`tests/underwater.rs`",
+   "`picking-oracle`",
+   "`tests/picking.rs`",
+   "`ui-fidelity-oracle`",
+   "`tests/ui_fidelity.rs`",
+   "`actors-oracle`",
+   "`tests/actors_oracle.rs`",
+   "`loc-oracle`",
+   "`tests/loc_placement.rs`",
+   "`lighting-oracle`",
+   "`tests/lighting_oracle.rs`",
+   "`display-oracle`",
+   "`tests/display.rs`",
+   "`title-oracle`",
+   "`tests/title_scene.rs`",
+   "`tests/title_cache.rs`",
+   "`occlusion-oracle`",
+   "`tests/occlusion.rs`",
+   "`cargo run -p rs09-client --example terrain_oracle -- --check`",
+   "`tests/terrain.rs`",
+   "`runs/player-session/xteas.json`",
+   "`tests/title.rs`",
+   "`oracle/title/TitleOracle.java`",
+   "`tests/login_flow.rs`",
+   "`tests/world_map.rs`",
+   "`assets/cache`",
+   "`Cheat.shiftClick`",
+   "`--full-window-backdrop`",
+   "`--no-compass-north`",
+   "`world.wrap_long_dialogue_lines`",
+   "preferences_file",
+   "minimap_features",
+   "camera_reference",
+   "ui_fidelity",
+   "actors_oracle",
+   "loc_placement",
+   "lighting_oracle",
+   "title_scene",
+   "title_cache",
+   "terrain_oracle",
+   "login_flow",
+   "world_map",
+   "modal_backdrop",
+   "compass_north",
+   "wrap_long_dialogue_lines"
+  ]
+ }
+]

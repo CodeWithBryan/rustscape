@@ -1,5 +1,33 @@
 # Canonical player field ownership
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- Canonical actors own the currently bound player fields in player/owned.rs.
+  Bind once and reject foreign domains/leases before entering operations. Never
+  resolve retained Player/InventoryListener receivers through UI metadata or a
+  recycled wire index. Base inventory views follow actual listener edges; clearing
+  their list can release the player. Settings/interface/mask views retain their
+  actual owner. Count each physical node field once and deduplicate shared lists,
+  objects and mask contexts when tracing roots; detached listener cycles must free.
+  NativeListener.retained_nodes is side-effect-free ownership metadata and must
+  report every stored strong canonical node field. No field guards span it.
+  Do not store an exposed view's owner anchor inside that owner's graph: the
+  stored appearance payload uses an unowned internal edge to the same body data.
+  Same-world InventoryListeners can update another container: packet/event/pouch
+  reads use that container, while weight uses the listener's actual player's own
+  inventory/equipment/counter/body. Foreign worlds fail before mutation. Run
+  owned_player, all ownership/actor/ground/mask suites, headless and all examples;
+  reproduce owned-player/player-inventory/inventory-listener/container-listeners/
+  container-ownership/core-profile/settings and affected world/mask oracles. The
+  88-case original distinct-player corpus uses actual original writers and keeps
+  the 184-case baseline unchanged. Full Player/profile/save, remaining Settings/
+  skills/Animator joins, equipment/bank/content and concurrent GC remain open.
+
+## Overview
+
 The owning State actor now stores one native player-field record. This record
 contains the currently bound inventory/equipment data containers, Settings,
 definition table, interface manager/counter, fresh familiar flag and prepared

@@ -1,5 +1,26 @@
 # Chunk synchronization and ground items
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For chunk synchronization/flag queues or ground-item visibility, run chunk_sync,
+  map_chunk_render, scene, world_pulses, player_walk, entity_regions, chunk,
+  region_load, world_update, inventory/attributes and both live example targets.
+  Reproduce chunk-sync-oracle, map-chunk-render-oracle, scene-oracle, world-pulses-
+  oracle and game-packets-oracle; with pinned assets also run isolated release
+  scene-audit. Preserve per-chunk identity, flag-array snapshots, live object/item
+  fields, owner UID rebinding, clock capture/short-circuit order, constructor
+  partial states and failed writer prefixes. Reset only after all viewer flushes.
+  Queued/exposed flags and ground droppers retain canonical node leases; foreign
+  registry IDs require capture owners, not numeric-node guesses. Scene's weak
+  chunk bindings must not retain replaced chunks after dirty reset. Ground item
+  managers, player/activity services, all foreign flag payloads, shared client
+  item reducers and live fanout remain separate until independently integrated.
+
+## Overview
+
 chunk_sync ports RegionChunk.synchronize, appendUpdate, drawItems, update, flag,
 resetUpdateFlags and the nullable item-list getter/setter behavior. New viewers
 compare static and current scenery in x/y/slot order; same-layer replacements

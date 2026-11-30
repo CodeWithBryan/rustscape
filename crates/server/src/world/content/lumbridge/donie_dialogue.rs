@@ -20,10 +20,12 @@ use std::sync::Arc;
 /// `NPCs.DONIE_2238`.
 pub const DONIE: i32 = 2238;
 
-/// The calls DonieDialogue.kt makes outside the dialogue library: none of
-/// its own. Its one outside read, `GameWorld.settings?.name`, is the shared
-/// [`content::Services::settings_name`].
-pub trait Host: content::Services {}
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.DonieDialogue",
+    topic: "donie-dialogue",
+    live: true,
+};
 
 /// `DonieDialogue`, the registered prototype (ClassScanner: `DonieDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {

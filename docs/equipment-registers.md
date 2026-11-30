@@ -1,5 +1,52 @@
 # Equipment registers, chinchompas, salamanders and the global creatures
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the equipment registers, the chinchompa and salamander swing
+  handlers or the remaining global creature classes
+  (world/equipment_registers: BarrowsEquipment, EquipmentDegrader with the
+  Barrows, PvP and crystal registers, HastaEquipListener,
+  ChinchompaSwingHandler, SalamanderSwingHandler; world/creatures:
+  SheepBehavior, ChinchompaDeathListener, ShooAwayStrayDogListener,
+  CowMilkingPlugin, DecantListener, and the WorldClass enum the start-up's
+  STARTUP_NPC_CLASSES uses), run `cargo test -p rs09-server --test all
+  suite::equipment_registers::` and `cargo xtask equipment-registers-oracle --check`
+  with Python/JDK 11, plus the dragonfire, special_attacks, combat_swing,
+  combat_pulse, npc_classes, npc_behaviour, equipment, startup (its
+  `npcs.subclasses` check counts the dragon classes; it needs
+  runs/startup-loaders-oracle/template) and global_items suites and the
+  dragonfire, special-attacks, combat-pulse, combat-swing and npc-classes
+  oracles. Preserve the 687 cases. Keep the degrader's re-read of the
+  packed idHash after every charge write (the decrement of 0 turns the id
+  into 0xFFFF), the first state's charge dropped unless its name holds
+  "100", getNext answering the last element itself, addItemOrDrop for the
+  next-last state, the equipment slot passed as add's inventory slot, slots
+  0..12 but 3, the register order Barrows, PvP, crystal; the chinchompa's
+  single accuracy roll, its targets set even on -1, the cast failure of a
+  non-player in multi combat and `2 + ceil(distance * 0.3)`; the
+  salamander's style re-read in canSwing/calculateAccuracy/calculateHit only,
+  its inherited CombatSwingHandler members (base adjust, empty postSwing,
+  null armour set) and delegations through the override table;
+  Direction.getOpposite's `value + 2 & 3`; the explosion's eight tiles
+  without the NPC's own; definePlugin's swallowed failure; and the decant
+  slot order. Every outside call is a required Host service with no
+  default; the potion rows are the native consumables table. Nothing
+  installs the libraries in `--world`.
+
+- Cow milking in the live world is world/live/items/milking.rs: the live
+  world is equipment_registers::Host and creatures::Host for
+  CowMilkingPlugin only, and every other service of those two traits is a
+  refusal by name. Join a service before installing another class of
+  world/creatures or world/equipment_registers; a new UseWithHandler class
+  needs an id in `Live::use_handler_handle` and, if it overrides
+  getDestination, the handler branch of items/use_with.rs `movement`.
+  After touching it run the live_world `usewith` scenario.
+
+## Overview
+
 `world::equipment_registers` ports, from the pinned server's
 content/global/handlers/item/equipment:
 

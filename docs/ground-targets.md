@@ -1,5 +1,28 @@
 # Canonical ground approach targets
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For canonical ground targets or weak exposed-view ownership, run ground_target,
+  player_walk, interaction_runtime, world_pulses, ground_action, pickup, inventory,
+  attributes, ground_manager, ground_spawn, ground_spawn_loader, chunk_sync,
+  clear_chunk, pulses, scene, navigation/path_dispatch and both live examples;
+  reproduce their JVM corpora. Typed targets retain the exact ordinary ground or
+  GroundSpawn owner after list removal. Count internal dropper leases separately
+  from external roots, then trace ground/dropper/current-motion edges together.
+  Exposed ground/Item/subtype views and detached checks are roots; disconnected
+  cycles without external roots must release. Weak upgrades retain the actual
+  subtype owner, including after a particular anchor retires. Reject foreign
+  subtype registries/droppers; never infer subtype from coordinates or auto-spawn.
+  Preserve inherited node size, original removed-or-before-decay active behavior,
+  unconditional spawn activity and GroundItem path-dispatch kind. Ground target
+  walking uses the native clock and required content/arrival services; it does
+  not establish default registries, packet-to-inventory binding or live Take.
+
+## Overview
+
 `player_walk::State::ground_target` binds an exact GroundItem reference to a
 canonical node identity. Reusing that reference returns the same binding;
 another object on the same tile receives a different identity. Removed items

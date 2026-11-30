@@ -1,7 +1,7 @@
 package core.cache.def.impl;
 import java.util.HashMap;
 import java.util.Map;
-// forId(id).getHandlers().put(key, handler) is recorded.
+// forId(id).getHandlers().put(key, handler) is recorded, and the handler kept for the driver.
 public class SceneryDefinition {
     private final int id;
     private SceneryDefinition(int id) { this.id = id; }
@@ -11,6 +11,7 @@ public class SceneryDefinition {
         return new HashMap<String, Object>() {
             @Override public Object put(String key, Object value) {
                 oracle.W.emit("handler", at, key, value.getClass().getName());
+                oracle.W.handlers.put(at + ":" + key, value);
                 return null;
             }
         };

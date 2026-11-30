@@ -1,5 +1,23 @@
 # One world pulse phase
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For a shared entity/scenery runner, run world_pulses, interaction_runtime,
+  player_walk, scene and both live-example regression targets; reproduce
+  world-pulses-oracle/interaction-runtime-oracle/player-walk-oracle/scene-oracle
+  plus pulses-oracle. Keep one global fixed-prefix update/catch/telemetry phase;
+  route foreign checks in their owning domain and validate pulse identity before
+  dispatch or stop. Scene.collect_pulses only reaps metadata, never advances the
+  queue or clears viewer flags. Foreign captures of canonical actor IDs require
+  retained node leases. Preserve the existing 190/323/37 observation records.
+  Full original MapChunkRenderer viewport synchronization and flag fanout still
+  require their own implementation; do not substitute a radius-only broadcast.
+
+## Overview
+
 The canonical player_walk state and native Scene can now share one PulseRunner.
 State::with_runner attaches the queue at construction; State::runner exposes its
 shared handle. The controlled movement/NPC probe constructs its state from the

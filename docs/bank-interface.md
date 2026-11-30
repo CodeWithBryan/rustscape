@@ -1,5 +1,30 @@
 # Bank content and interface packet dispatch
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For BankInterface, InterfaceListeners or IfAction/CloseIface changes, reproduce
+  bank-interface-oracle and all affected bank/ownership/UI/world corpora; run
+  bank_interface/owned_player and all three controlled examples. Preserve the
+  first336 and first559 observations byte-for-byte. Runtime callbacks are actual
+  typed objects, including the shared stateless help function, never observation
+  labels. Preserve specific-before-generic lookup, null versus false, function
+  arity casts, late bank/component/definition reads, captured plugin/dispatch and
+  completed failure prefixes. Count actual captured player fields once and do
+  not span callbacks with guards. CloseIface must ignore close's boolean and use
+  non-null attribute presence, including false/zero. Fresh fixture empty dialogue,
+  locks/zones/events and one-shot --bank-probe admission remain explicit test
+  boundaries. `rs09-server --world` installs the program with the canonical
+  bank at a banker (world/live/bank.rs) and at booths, chests and deposit
+  boxes (world/live/banks.rs); PIN, help/deposit dialogue and
+  full login/map/profile/content still need real bindings. Browser pointer and
+  native protocol-driven rendering proofs must be labelled separately; neither
+  proves native pointer input.
+
+## Overview
+
 The Rust BankInterface program now registers real open and button callbacks in
 the controlled movement/NPC server. InterfaceManager calls that same registry,
 and decoded IfAction packets run the selected original PacketProcessor algorithm

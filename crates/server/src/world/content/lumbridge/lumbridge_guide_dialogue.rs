@@ -72,6 +72,13 @@ pub trait Host: content::Services {
     fn send_graphics(&mut self, id: i32, location: &Self::Location) -> Result<()>;
 }
 
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.LumbridgeGuideDialogue",
+    topic: "lumbridge-guide-dialogue",
+    live: true,
+};
+
 /// `LumbridgeGuideDialogue`, the registered prototype (ClassScanner: `LumbridgeGuideDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(LumbridgeGuideDialogue)

@@ -29,6 +29,13 @@ pub const CLAIM_MILLIS: i64 = 1_800_000;
 /// [`tutors::Host`]'s.
 pub trait Host: tutors::Host {}
 
+/// This module's entry in the content registry (crates/server/build.rs).
+pub const PORT: content::Port = content::Port {
+    class: "content.region.misthalin.lumbridge.dialogue.RangedTutorDialogue",
+    topic: "ranged-tutor-dialogue",
+    live: true,
+};
+
 /// `RangedTutorDialogue`, the registered prototype (ClassScanner: `RangedTutorDialogue()`, then `init()`).
 pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(RangedTutorDialogue::<H>::new())

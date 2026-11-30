@@ -1,5 +1,18 @@
 # Native server configuration
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For configuration changes, also run `cargo test -p rs09-server --test all suite::config::`
+  and `cargo xtask config-oracle --check` with Python/JDK 11 on Windows. Preserve
+  initial-vs-parsed defaults, ordered partial assignments, packed coordinates,
+  original path and TOML string quirks. JVM exits/version/logging are explicit
+  oracle adapters; the native runtime must never invoke Java to load settings.
+
+## Overview
+
 `rs09-server::config::Configuration` loads the pinned server configuration format
 without Java. It implements the 82 ordered ServerConfigParser assignments,
 their initial and parsed defaults, world settings construction, paths,

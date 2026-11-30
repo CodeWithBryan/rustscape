@@ -1306,6 +1306,7 @@ impl Game {
         let ground_renderer = &mut self.ground_renderer;
         let world_picker = &mut self.world_picker;
         let mut minimap = &mut self.minimap;
+        let compass_north = self.compass_north;
         let ui_vm = &mut self.ui_vm;
         let motion = &mut self.motion;
         let follow = &mut self.follow;
@@ -1441,6 +1442,23 @@ impl Game {
                                 cursor: -1,
                             });
                             return Some(false);
+                        }
+                        // The compass's "Face North" entry: an intentional
+                        // difference, on by default. With it off (or outside
+                        // the compass's mask) the generic walk runs, as before.
+                        let point = [mouse.0 as i32, mouse.1 as i32];
+                        match rs09_client::ui::compass_north::menu_special(
+                            compass_north,
+                            c,
+                            menu,
+                            || match &mut minimap {
+                                Some(map) => map.over_compass(&workbench.pack, c, node, point),
+                                None => Ok(false),
+                            },
+                        ) {
+                            Ok(Some(hit)) => return Some(hit),
+                            Ok(None) => {}
+                            Err(e) => minimap_errors.push(format!("Compass: {e}")),
                         }
                         if c.client_code != 1338 {
                             return None;

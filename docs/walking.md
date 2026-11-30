@@ -1,5 +1,21 @@
 # Native walking queue
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For walking-queue changes, run walking tests and `cargo xtask walking-oracle
+  --check` with Python/JDK 11. Preserve point/Location aliases, origin consumption,
+  walk/run ordinal versus direction value, run-disable/depletion behavior, energy
+  and perk/timer order, teleport/scene publication, zone vetoes and partial callback
+  failures. Route cleanup retains the captured ArrayList iterator across callback
+  replacement/mutation. Explicit Entity/Settings/timer/zone/item/packet adapters
+  do not establish pathfinding, collision-aware routing, original world phases or
+  playable live movement. Malformed addPath expansion is bounded to 65,536 points.
+
+## Overview
+
 `crates/server/src/world/walking.rs` ports the pinned server's complete
 `WalkingQueue` method bodies and `Point` data behavior. It uses the existing
 server Direction port and shared packed Location handles. This is the movement

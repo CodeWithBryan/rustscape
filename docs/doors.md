@@ -1,5 +1,21 @@
 # Native door rules
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For door rules/configuration, run `cargo test -p rs09-server --test all suite::doors::` and
+  `cargo xtask doors-oracle --check` with Python/JDK 11. Preserve ordered forward/
+  reverse configuration overwrites, retained handles and partial load failures;
+  west/east/south/north lookup priority, wrapper/constructed differences,
+  diagonal/fence/special-ID geometry, signed remainder, captured logout locations,
+  charge/pulse/audio/diary ordering and callback failures. Scene replacements are
+  explicit bindings: this corpus does not establish SceneryBuilder, collision,
+  walking, audio delivery, live world sessions or a full Scenery/Node replacement.
+
+## Overview
+
 `server::world::doors` ports DoorActionHandler's door decisions, geometry and
 anonymous autowalk pulse bodies, together with DoorConfigLoader's load/lookup
 behavior. Scene replacement, collision, walking, entity locks, player services,

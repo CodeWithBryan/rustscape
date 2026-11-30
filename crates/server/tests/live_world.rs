@@ -435,12 +435,13 @@ impl Client {
         while !done(self) {
             assert!(
                 Instant::now() < end && !self.closed,
-                "{}: timed out waiting for {what} (closed: {}, at {:?} plane {}, last messages {:?})",
+                "{}: timed out waiting for {what} (closed: {}, at {:?} plane {}, last messages {:?}, last texts {:?})",
                 self.name,
                 self.closed,
                 self.base.map(|_| self.position()),
                 self.players.plane,
-                &self.messages[self.messages.len().saturating_sub(5)..]
+                &self.messages[self.messages.len().saturating_sub(5)..],
+                &self.texts[self.texts.len().saturating_sub(5)..]
             );
             if ping.elapsed() > Duration::from_secs(5) {
                 self.send(frame(93, &[])).await;
@@ -1877,8 +1878,10 @@ async fn drive(
                 "harlan" => harlan_scenario(address, saves).await,
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
-                "smeltingtutor" => smelting_tutor_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
+                other if dialogue_scenario_path(other).is_file() => {
+                    dialogue_scenario(address, saves, other).await
+                }
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1967,7 +1970,9 @@ async fn drive(
     harlan_scenario(address, saves).await;
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
-    smelting_tutor_scenario(address, saves).await;
+    for name in dialogue_scenarios() {
+        dialogue_scenario(address, saves, &name).await;
+    }
     quests_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
     hook.await.expect("the prayer hook scenario");
@@ -6596,6 +6601,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     lights_part(address, &players).await;
     agility_part(address, &players).await;
     barbarian_part(address, &players).await;
+    shortcuts_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -8546,6 +8552,90 @@ async fn barbarian_part(address: std::net::SocketAddr, players: &std::path::Path
         eprintln!("swimrun fell off the log and swam out of the water");
     }
     swim.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The agility shortcuts part of the gather scenario: CrumblingWallShortcut
+/// west over Falador's crumbling wall 11844, FenceJumpShortcut's walk to
+/// (3240, 3331) and jump north over Varrock's fence 9300, and the same fence
+/// refused below Agility 13 with AgilityShortcut's dialogue.
+async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let at = |c: &Client, to: [i32; 3]| {
+        c.base.is_some() && {
+            let [x, y, _] = c.position();
+            [x, y, c.players.plane] == to
+        }
+    };
+    let level = |n: &'static str| {
+        move |save: &mut Value| {
+            save["skills"][16]["static"] = Value::String(n.into());
+            save["skills"][16]["dynamic"] = Value::String(n.into());
+        }
+    };
+    let login = |name: &'static str, start: [i32; 3], agility: &'static str| async move {
+        write_save_with(players, "traceone", name, start, &[], level(agility));
+        let (code, client) = Client::login(address, name).await;
+        assert_eq!(code, 2, "{name}'s login");
+        let mut client = client.unwrap();
+        client
+            .until(
+                Duration::from_secs(10),
+                "the shortcut player's rebuild",
+                |c| c.base.is_some() && !c.updates.is_empty(),
+            )
+            .await;
+        client
+    };
+    let mut wall = login("wallrun", [2936, 3355, 0], "99").await;
+    let updates = wall.updates.len();
+    wall.send(scenery_option1(11844, 2935, 3355)).await;
+    wall.until_pinging(Duration::from_secs(20), "over the crumbling wall", |c| {
+        at(c, [2934, 3355, 0])
+    })
+    .await;
+    let base = wall.base.expect("a rebuild");
+    let climbed = wall.updates[updates..]
+        .iter()
+        .flat_map(|(_, u)| &u.extended)
+        .filter(|e| e.index == players::SELF)
+        .flat_map(|e| &e.fields)
+        .any(|f| {
+            matches!(f, players::Field::ForcedMovement { start, destination, .. }
+                if *start == [2936 - base[0], 3355 - base[1]]
+                    && *destination == [2934 - base[0], 3355 - base[1]])
+        });
+    assert!(climbed, "the crumbling wall's ForceMove mask");
+    eprintln!("wallrun climbed over the crumbling wall");
+    wall.writer.close(1000, "logout").await.unwrap();
+
+    let mut fence = login("fencerun", [3240, 3328, 0], "99").await;
+    fence.send(scenery_option1(9300, 3240, 3335)).await;
+    fence
+        .until_pinging(Duration::from_secs(30), "over the fence", |c| {
+            at(c, [3240, 3335, 0])
+        })
+        .await;
+    eprintln!("fencerun jumped the Varrock fence");
+    fence.writer.close(1000, "logout").await.unwrap();
+
+    let mut low = login("fencelow", [3240, 3331, 0], "1").await;
+    let from = low.texts.len();
+    low.send(scenery_option1(9300, 3240, 3335)).await;
+    low.until_pinging(Duration::from_secs(20), "the fence's level dialogue", |c| {
+        // The interpreter may wrap the line: the texts joined by spaces.
+        let joined: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        joined
+            .join(" ")
+            .contains("You need an Agility level of at least 13 to negotiate this obstacle.")
+    })
+    .await;
+    eprintln!("fencelow was refused the fence below Agility 13");
+    low.pump(Duration::from_millis(1500)).await;
+    assert!(
+        at(&low, [3240, 3331, 0]),
+        "fencelow stays south of the fence"
+    );
+    low.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
@@ -11188,51 +11278,6 @@ async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path:
 /// the hood 9809 added, then the farewell. 99 Woodcutting with 98,999 coins:
 /// the refusal "Sorry, I don't seem to have enough coins." with the coins
 /// kept.
-/// The Lumbridge Smelting tutor (4904, SmithingApparenticeDialogue in
-/// world/content/varrock, docs/lumbridge-tutors.md): a new character beside
-/// its spawn north of the castle, Talk-to through NPCTalkListener to the
-/// ported plugin, the player's question, the tutor's three lines and the
-/// Continue that ends it. Nothing is given: the inventory stays empty.
-async fn smelting_tutor_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
-    use Press::{Next, Talk};
-    let (mut one, npc) = near_npc(
-        address,
-        saves,
-        "smelttutor",
-        [3228, 3252, 0],
-        &[],
-        |_| {},
-        4904,
-    )
-    .await;
-    converse(
-        &mut one,
-        npc,
-        Talk,
-        "Can you teach me the basics of smelting please?",
-        64,
-    )
-    .await;
-    let from = one.texts.len();
-    converse(&mut one, npc, Next, "how to do this.", 243).await;
-    let answer = [
-        "You'll need to have mined some ore to smelt first. Go",
-        "see the mining tutor to the south if you're not sure",
-        "how to do this.",
-    ];
-    let said = said_since(&one, from);
-    assert!(
-        said.windows(3).any(|w| w == answer),
-        "the tutor's answer, in order: {said:?}"
-    );
-    assert_eq!(
-        one.containers.get(&93).map_or(0, |c| c.len()),
-        0,
-        "no item from the smelting tutor"
-    );
-    conversation_ends(one).await;
-}
-
 /// The quest framework (world/live/quests.rs) with Cook's Assistant's
 /// ported Quest class. `questone`, a new character with a bucket of milk:
 /// the login's quest tab varps (the points varp 101 and Cook's Assistant's
@@ -11650,7 +11695,7 @@ async fn woodsman_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
 /// de-ironing; the three warnings, "Yes, I'm sure.", the check and "Sit
 /// still for a moment..."; the next Continue reaches the spell's
 /// Graphics.send at a location, refused by name, so the spell's line is
-/// never sent.
+/// never sent and the dialogue is closed (the dead-end rule).
 async fn lumbridge_guide_scenario(
     address: std::net::SocketAddr,
     saves: &std::path::Path,
@@ -11784,6 +11829,7 @@ async fn lumbridge_guide_scenario(
     converse(&mut one, npc, Next, "let me just check one thing...", 241).await;
     converse(&mut one, npc, Next, "Sit", 242).await;
     let from = one.texts.len();
+    let frames = one.frames.len();
     let last = one.texts.last().map_or(0, |(_, p, _)| *p);
     one.send(continue_option(last >> 16, 5)).await;
     one.pump(Duration::from_secs(3)).await;
@@ -11793,6 +11839,17 @@ async fn lumbridge_guide_scenario(
             .any(|t| t.contains("strange spell")),
         "the spell is refused at Graphics.send: {:?}",
         said_since(&one, from)
+    );
+    // The dead-end rule (docs/content-porting.md): the refusal ends the
+    // dialogue with DialogueInterpreter.close(), so the chatbox closes
+    // (CloseInterface, 149) instead of staying on "Sit still".
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "the refused de-iron closes the chatbox (149): frames {after:?}"
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -14391,4 +14448,206 @@ async fn mikasi_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         "the claim ends the dialogue: frames {after:?}"
     );
     tutor_logout(two).await;
+}
+
+/// The folder of the data-driven dialogue scenarios: one
+/// `<name>.toml` per scenario, run as `RS09_LIVE_SCENARIOS=<name>` and, in
+/// the full run, after the coded scenarios in file name order. A content
+/// port adds its scenario here instead of editing this file
+/// (docs/content-porting.md, step 7; the format is in
+/// tests/live_dialogues/README.md).
+fn dialogue_scenarios_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/live_dialogues")
+}
+
+fn dialogue_scenario_path(name: &str) -> std::path::PathBuf {
+    dialogue_scenarios_dir().join(format!("{name}.toml"))
+}
+
+/// Every data-driven dialogue scenario, by name, in name order.
+fn dialogue_scenarios() -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dialogue_scenarios_dir())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+        .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Reads tests/live_dialogues/<name>.toml and refuses unknown keys (a typo
+/// must not skip an assertion) and an `option` without press = "pick".
+fn dialogue_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
+    let path = dialogue_scenario_path(name);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let spec: toml::Table =
+        toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    // Unknown keys are refused: a typo must not skip an assertion.
+    let known = |table: &toml::Table, keys: &[&str], what: &str| {
+        for key in table.keys() {
+            assert!(
+                keys.contains(&key.as_str()),
+                "{}: {what} has an unknown key {key:?} (known: {keys:?}; tests/live_dialogues/README.md)",
+                path.display()
+            );
+        }
+    };
+    known(
+        &spec,
+        &[
+            "npc",
+            "at",
+            "character",
+            "inventory",
+            "items",
+            "holds",
+            "end",
+            "step",
+        ],
+        "the scenario",
+    );
+    let steps = spec
+        .get("step")
+        .and_then(|v| v.as_array())
+        .unwrap_or_else(|| panic!("{}: no [[step]] tables", path.display()));
+    for (i, step) in steps.iter().enumerate() {
+        let step = step
+            .as_table()
+            .unwrap_or_else(|| panic!("{}: step {i} is not a table", path.display()));
+        known(
+            step,
+            &["press", "option", "expect", "chatbox", "lines"],
+            &format!("step {i}"),
+        );
+        assert_eq!(
+            step.contains_key("option"),
+            step.get("press").and_then(|p| p.as_str()) == Some("pick"),
+            "{}: step {i}: `option` goes with press = \"pick\" and only with it",
+            path.display()
+        );
+    }
+    (path, spec)
+}
+
+/// Every data-driven dialogue scenario parses and has only known keys: checked
+/// without the cache, so a malformed file fails even where the live world
+/// is skipped.
+#[test]
+fn dialogue_scenario_files_are_well_formed() {
+    let names = dialogue_scenarios();
+    assert!(!names.is_empty(), "no tests/live_dialogues/*.toml");
+    for name in names {
+        let (path, spec) = dialogue_spec(&name);
+        for key in ["npc", "at", "step"] {
+            assert!(spec.contains_key(key), "{}: no `{key}`", path.display());
+        }
+    }
+}
+
+/// One data-driven dialogue scenario (tests/live_dialogues/<name>.toml): a
+/// character made from traceone's save at `at` with `inventory`, Talk-to on
+/// the NPC `npc` and the scripted steps, each waiting for its `expect` text
+/// on its `chatbox` (and, with `lines`, those texts in order among the
+/// step's), then the end: `close` (the last Continue closes the chatbox and
+/// nothing more is said) or `stay` (logs out with the dialogue open). With
+/// `items`, the inventory then holds that many stacks; with `holds`, exactly
+/// those `[id, amount]` stacks.
+async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
+    let (_, spec) = dialogue_spec(name);
+    let int = |v: &toml::Value| v.as_integer().unwrap() as i32;
+    let character = spec
+        .get("character")
+        .and_then(|v| v.as_str())
+        .unwrap_or(name)
+        .to_owned();
+    assert!(
+        character.len() <= 12,
+        "{name}: the character name {character:?} is longer than 12"
+    );
+    let at: Vec<i32> = spec["at"].as_array().unwrap().iter().map(int).collect();
+    let inventory: Vec<(i32, i32, i32)> =
+        spec.get("inventory")
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |items| {
+                items
+                    .iter()
+                    .map(|i| {
+                        let i: Vec<i32> = i.as_array().unwrap().iter().map(int).collect();
+                        (i[0], i[1], i[2])
+                    })
+                    .collect()
+            });
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        &character,
+        [at[0], at[1], at[2]],
+        &inventory,
+        |_| {},
+        int(&spec["npc"]),
+    )
+    .await;
+    let steps = spec["step"].as_array().unwrap();
+    for (i, step) in steps.iter().enumerate() {
+        let step = step.as_table().unwrap();
+        let press = match step["press"].as_str().unwrap() {
+            "talk" => Press::Talk,
+            "next" => Press::Next,
+            "pick" => {
+                let option = step["option"].as_str().unwrap().to_owned();
+                Press::Pick(Box::leak(option.into_boxed_str()))
+            }
+            other => panic!("{name} step {i}: press {other:?} (talk, next or pick)"),
+        };
+        let expect = step["expect"].as_str().unwrap();
+        let from = one.texts.len();
+        converse(&mut one, npc, press, expect, int(&step["chatbox"])).await;
+        if let Some(lines) = step.get("lines").and_then(|v| v.as_array()) {
+            let lines: Vec<String> = lines
+                .iter()
+                .map(|l| l.as_str().unwrap().to_owned())
+                .collect();
+            let said = said_since(&one, from);
+            assert!(
+                said.windows(lines.len()).any(|w| w == lines.as_slice()),
+                "{name} step {i}: the lines {lines:?} in order among {said:?}"
+            );
+        }
+    }
+    if let Some(items) = spec.get("items") {
+        assert_eq!(
+            one.containers.get(&93).map_or(0, |c| c.len()),
+            int(items) as usize,
+            "{name}: the inventory's stacks"
+        );
+    }
+    if let Some(holds) = spec.get("holds").and_then(|v| v.as_array()) {
+        let mut expected: Vec<(i32, i32)> = holds
+            .iter()
+            .map(|h| {
+                let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                (h[0], h[1])
+            })
+            .collect();
+        let mut held: Vec<(i32, i32)> = one
+            .containers
+            .get(&93)
+            .map_or(Vec::new(), |c| c.values().copied().collect());
+        expected.sort_unstable();
+        held.sort_unstable();
+        assert_eq!(
+            held, expected,
+            "{name}: the inventory's [id, amount] stacks"
+        );
+    }
+    match spec.get("end").and_then(|v| v.as_str()).unwrap_or("close") {
+        "close" => conversation_ends(one).await,
+        "stay" => {
+            one.writer.close(1000, "logout").await.unwrap();
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+        other => panic!("{name}: end {other:?} (close or stay)"),
+    }
+    eprintln!("{name}: the dialogue scenario passed");
 }

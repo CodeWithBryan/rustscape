@@ -1,5 +1,52 @@
 # NPC classes (`world/npc_classes`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the NPC subclass framework or the global NPC handlers
+  (world/npc_classes: AbstractNPC's registry, newInstance, forId, construct
+  and the subclass half of NPC.create, IdleAbstractNPC, ShopNPC, BankerNPC,
+  CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC, HighwayManNPC, IceGiantNPC,
+  DarkWizardNPC, NPCTalkListener, NPCDisturbPlugin, HairCutPlugin, their
+  registrations; the start-up join in startup/npcs.rs), run `cargo test -p
+  rs09-server --test all suite::npc_classes::` and `cargo xtask npc-classes-oracle
+  --check` with Python/JDK 11, plus the startup (its `npcs.subclasses`
+  check needs runs/startup-loaders-oracle/template), npc_init, npc_behaviour,
+  npc_walk, npc_render, npc_death, drop_tables, shops, global_handlers and
+  interaction_listeners suites. Preserve the 815 cases. Keep newInstance's
+  class identity (JDK 11's cached simple name: the same class replaces
+  silently, another class keeps the id and logs once per id), the
+  constructors' setWalks (and Guard's/DarkWizard's setAggressive),
+  construct ignoring the direction, BankerNPC.construct's Kotlin null check,
+  the booth search order south/west/north/east with Location's 15-bit
+  packing, the destination override's id cases and BankerNPC-only search,
+  NPCTalkListener's repeated getEventNpc reads, identity comparison and
+  getter-read finalized, the two gnome cooking ordinal reads, the slayer
+  message that does not refuse, and the second getDiary before updateTask.
+  The subclass is data on the NPC (`Class`); overridden members dispatch in
+  `classes`. Every outside call is a required Host/Factory service with no
+  default; the banker conversation (ported as world/dialogue_dsl's
+  `banker::talk_to`), random event, holiday, barcrawl and gnome cooking
+  content are named services. The
+  start-up world registers only STARTUP_NPC_CLASSES (not BankerNPC or
+  DarkWizardNPC: no region objects or spells there); `rs09-server --world`
+  installs `classes` (init, tick, finalize_death through
+  npc_death::task_stop_with, on_attack, on_impact, swing_handler with
+  MonkNPC's CombatAction; world/live/subclasses.rs), not the listeners,
+  talk, banker or idle bodies. The dragon classes and ChromaticDragonBehavior are
+  world/dragonfire/dragons.rs (an Abstract outside Class, registered at
+  start-up through creatures::classes::WorldClass); Sheep, Chinchompa,
+  stray dogs, cow milking and decanting are world/creatures; QuestTabUtils
+  is not ported. See docs/npc-classes.md.
+  QuestTabUtils.showRequirementsInterface is not ported. `rs09-server --world`
+  installs the class overrides and, since the eighth round, NPCTalkListener's
+  and BankerNPC's listeners with the banker conversation
+  (world/live/subclasses.rs, talk.rs; docs/live-world.md).
+
+## Overview
+
 `crates/server/src/world/npc_classes/` ports the NPC subclass framework of
 `core/game/node/entity/npc` (`AbstractNPC`, `IdleAbstractNPC`, the subclass
 half of `NPC.create`) and the global NPC handlers of

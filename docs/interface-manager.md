@@ -1,5 +1,25 @@
 # Native interface lifecycle
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For InterfaceManager lifecycle/ownership changes, run interfaces/owned_player,
+  all ownership/player/container/world/ground suites and all three examples;
+  reproduce interfaces-oracle and affected JVM corpora. The complete original
+  Manager class is the oracle, preserving both initial238 and typed351 cases.
+  Preserve late opened/overlay/tab-array reads, veto/discard differences,
+  reset-script attribute prefixes, nullable shared tabs, lookup priority, hidden
+  fixed child offsets and signed packet counters. Each actual manager owns one
+  fixed physical player field; exposed views must not add owner anchors. Count
+  its field once even when shared, and trace single/overlay/wilderness fields.
+  Reject foreign/rebound receiver contexts before any observable mutation.
+  Full content/listener/bank/PIN/profile and close-packet admission services are
+  still required; controlled empty event listeners do not establish game dispatch.
+
+## Overview
+
 `world/interfaces.rs` now ports the pinned InterfaceManager's open/close, main
 interface, chatbox, single-tab, overlay, tab removal/restoration/view selection,
 lookup and existing gameframe/window operations. The oracle compiles the complete

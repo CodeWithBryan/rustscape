@@ -1,6 +1,7 @@
-//! The calls the Lumbridge combat tutors (HarlanDialogue, RangedTutorDialogue,
-//! MagicTutorDialogue and GameInstructorPlugin) make outside the dialogue
-//! library, shared by the three ports: a player's containers, a skill level,
+//! The calls Lumbridge content (the combat tutors HarlanDialogue,
+//! RangedTutorDialogue, MagicTutorDialogue and GameInstructorPlugin, the
+//! Woodsman tutor, the Candle seller) makes outside the dialogue library,
+//! shared by every port: a player's containers, skill levels,
 //! Skillcape.purchase, GlobalData's tutorClaim, the clock, the ground items
 //! and Location.transform. Every one is a required service with no default;
 //! the live world answers them in world/live/ported/tutors.rs, the recording
@@ -54,6 +55,14 @@ pub trait Host: content::Services {
     ) -> Result<bool>;
     /// `container.freeSlots()`.
     fn free_slots(&mut self, player: &NodeHandle, container: Container) -> Result<i32>;
+    /// `player.getSkills().getLevel(skill)`.
+    fn skill_level(&mut self, player: &NodeHandle, skill: i32) -> Result<i32>;
+    /// `player.getSkills().getMasteredSkills()`.
+    fn mastered_skills(&mut self, player: &NodeHandle) -> Result<i32>;
+    /// `player.getInventory().contains(id, amount)`.
+    fn inventory_contains(&mut self, player: &NodeHandle, id: i32, amount: i32) -> Result<bool>;
+    /// `player.getInventory().remove(item)`.
+    fn inventory_remove(&mut self, player: &NodeHandle, item: &Self::Item) -> Result<bool>;
     /// `player.getSkills().getStaticLevel(skill)`.
     fn static_level(&mut self, player: &NodeHandle, skill: i32) -> Result<i32>;
     /// `Skillcape.purchase(player, skill)`.

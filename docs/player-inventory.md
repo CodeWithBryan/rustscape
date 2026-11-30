@@ -1,5 +1,41 @@
 # Owning-player inventory integration
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For captured player inventory/Settings bindings, also run player_inventory,
+  inventory_listener/settings/core_data, shared_ownership, prepared_masks/animator,
+  player_walk/world_update and ground suites, headless and all three examples.
+  Reproduce player-inventory/inventory-listener/settings/core-profile/inventory/
+  container-ownership and affected world/ground oracles. The actual captured
+  listener, containers, settings, body, familiar flag and packet counter must
+  survive metadata retirement without rebinding by wire index. Reject foreign
+  worlds before mutating fields. Frame delivery must verify the canonical node
+  still occupies that wire index. No row or field guard spans callbacks. Keep
+  bank/equipment subclasses, full profiles/saves/content, complete listener GC
+  and authoritative Take explicit until they are independently bound.
+
+- For player inventory binding, run player_inventory/inventory_listener/settings/
+  inventory/interfaces/player_render/rebuild tests, both live examples, headless
+  tests and fresh player-inventory/inventory-listener/settings/interfaces/game-
+  packets/player-render/appearance oracles. Ground-world definition ownership
+  changes also require its ground/chunk/viewport/pulse suites and prior gates.
+  Use actual cached Item definitions, not a lookup by the item's current ID;
+  charge changes can leave a different cached definition. Weight ignores amount,
+  skips nonpositive inventory weights and includes signed equipment weights only
+  in slots0..10. Preserve send-before-weight, integer-cast text and shared UI
+  counter order, event/array aliases, callback reentry and failed prefixes.
+  No registry/field guard may span a host callback. The loaded definition table
+  is shared; mutable per-definition handles remain live. The fresh-player probe
+  drops its own listener lease on disconnect and exposes no retained old profile
+  captures. This does not complete equipment/familiar/profile/content lifecycle,
+  late render-phase masks or authoritative Take/Drop. Headless histories retain
+  decoded wire events and label bytes; do not invent precise weight or UI state.
+
+## Overview
+
 The native inventory listener now binds to the actual inventory, equipment,
 Settings fields and canonical player. The live gameframe invokes that listener
 for inventory refresh, and its shared interface manager emits the weight-text

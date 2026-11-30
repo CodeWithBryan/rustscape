@@ -183,6 +183,9 @@ others:
   quest class's overridden member without a port goes to `Host::not_ported`. The
   live world answers it with a named skip only for `getConfig`/`updateVarps` and
   a refusal otherwise, never with a fabricated answer.
+- A quest-content port implements `quests::Quest`, joins `live::quests::PORTED`
+  and gets JVM evidence (above). Its dialogues answer quest calls through
+  `inner.quest_call`, never from the save directly.
 - `quests::table` is generated: change tools/port_quests.py, never the file.
 - The quest probe (`boot::Options::quest_probe`, `::questprobe`) is test-only and
   must stay off in `rs09-server`.

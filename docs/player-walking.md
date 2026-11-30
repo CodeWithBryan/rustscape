@@ -1,5 +1,26 @@
 # Player walking through the native session
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For walk requests, player-walk assembly or tick phase changes, run walk_request,
+  tick, player_walk, pulses, walking, movement, pathfinding, navigation and scene
+  tests plus `cargo test -p rs09-server --example movement_session`. Reproduce
+  walk-request-oracle, tick-oracle and player-walk-oracle with Python/JDK 11.
+  Preserve handler short circuits, strict request versus inclusive pulse distance
+  checks, arrival capture, fixed runner prefixes, script/queue phase order and
+  catch/finally flush behavior. Retained movement/base/check/queue/manager/node
+  handles keep original node identities alive; detached internal edges must not
+  retain cycles. Shared ownership helpers also require inventory/attribute tests.
+  The controlled movement_session uses real pinned cache collision and native
+  walking, with explicitly empty content services. It is not a complete Player,
+  profile, UpdateSequence, region-activity, script/zone/content or production world
+  replacement. Keep ordinary/animation endpoints unchanged during its probes.
+
+## Overview
+
 The player-walk assembly joins real native walk requests, MovementPulse,
 PulseManager/PulseRunner, destination dispatch, SmartPathfinder, WalkingQueue and
 the Entity.tick sequence. A separate live probe supplies pinned cache collision

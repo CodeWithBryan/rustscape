@@ -1,5 +1,27 @@
 # Interaction options and ground clicks
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For interaction option-table or ground-click dispatch changes, run
+  interaction_options, ground_action, legacy_interaction, scenery_action,
+  player_walk, pickup, ground_manager, ground_spawn, ground_spawn_loader,
+  chunk_sync and clear_chunk tests and reproduce their JVM corpora plus
+  game-packets-oracle. Preserve canonical static Option identity, old exposed
+  arrays, live table loop bounds, retained input names, item location versus
+  subtype selection and partial initialization. Definition/locale/handler/packet
+  services remain explicit; never hold locks across them. Ground lookup precedes
+  scripts; plugin precedes GROUNDITEM then ITEM listeners. Re-read the interaction
+  receiver after callbacks while retaining the selected option. Runtime node and
+  handler IDs must retain their owning-world identity while captured. Recording
+  invalid/approach callbacks do not establish authoritative live Take or complete
+  content/profile/default-registry bindings. Oracle Kotlin properties must use
+  the original getters rather than public adapter fields; snapshots copy arrays.
+
+## Overview
+
 `world::interaction_options` ports the option-table methods of InteractPlugin
 and Option.defaultHandler against the pinned server. Tables begin with eight
 slots. init replaces the array but preserves initialized; setDefault publishes

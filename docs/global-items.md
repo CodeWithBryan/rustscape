@@ -1,5 +1,36 @@
 # Global item handlers (`world/global_items`)
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the global item handlers (world/global_items: EnchantedJewellery and
+  EnchantedJewelleryListener with its dialogue file, EnchantJewelleryTab,
+  TeleTabs, HouseTeleTabOption, TeleportCrystalPlugin with its dialogue,
+  EctophialListener, ExplorersRingPlugin, FaladorShieldPlugin and their
+  registrations), run `cargo test -p rs09-server --test all suite::global_items::` and
+  `cargo xtask global-items-oracle --check` with Python/JDK 11, plus the
+  global_handlers, packet_handlers, item_option_registry,
+  interaction_listeners, teleport, wilderness, inventory, equipment and
+  consumables suites. Preserve the 835 cases. Keep idMap's JDK HashMap key
+  walk for the jewellery registration, one object for a non-capturing lambda,
+  operate options before prayer-restore for the shields; the jewellery zone
+  rule `teleport(1, next charge)` before Tarn's Lair, the location read after
+  both, the INSTANT teleport script with its stages and the last ring of
+  slaying's fallbacks (identity comparison of replaceSlot); the tablets' two
+  duration reads and identity dupe test; the two inInventory reads and
+  Ardougne's Boolean cast; the crystal's args[1] before args[0], teleport and
+  degrade whatever send answers; the ring's stale count and the two lower
+  cases; the shield's null-passing cast, Long cast and effect before the
+  array read. Every outside call is a required Host service with no default;
+  slayer, construction, runecrafting, alchemy and quest tables are named
+  content services. The everyday item options and item-on-object basics of
+  the slice are world/global_items2 (docs/global-items2.md); nothing installs the
+  library in `--world` (the binding is described in docs/global-items.md).
+
+## Overview
+
 `crates/server/src/world/global_items/` ports the general-purpose item
 handlers of `content/global/handlers/item` a playable world needs. This pass
 covers the teleport items (the first of the three groups of the slice); the

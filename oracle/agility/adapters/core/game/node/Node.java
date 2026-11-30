@@ -8,6 +8,8 @@ public abstract class Node {
     public Node(String name, Location location) { this.name = name; this.location = location; }
     public Location getLocation() { return location; }
     public int getId() { return id; }
+    public core.game.node.scenery.Scenery asScenery() { return (core.game.node.scenery.Scenery) this; }
+    public core.game.node.entity.player.Player asPlayer() { return (core.game.node.entity.player.Player) this; }
     public boolean isActive() {
         oracle.W.emit("active", oracle.W.label(this));
         return true;

@@ -97,9 +97,32 @@ impl tutors::Host for Live {
             .map_err(bind)?
             .ok_or(d::Error::Index)
     }
+    fn skill_level(&mut self, player: &NodeHandle, skill: i32) -> d::Result<i32> {
+        let p = self.tutor_player(player)?;
+        crate::world::combat_swing::Host::level(self, &p, skill).map_err(bind)
+    }
+    fn mastered_skills(&mut self, player: &NodeHandle) -> d::Result<i32> {
+        let p = self.tutor_player(player)?;
+        self.inner
+            .with_profile(&p, |profile| profile.skills.mastered_skills())
+            .map_err(bind)
+    }
+    fn inventory_contains(&mut self, player: &NodeHandle, id: i32, amount: i32) -> d::Result<bool> {
+        let p = self.tutor_player(player)?;
+        Ok(self
+            .inner
+            .canonical(&p)
+            .player
+            .inventory()
+            .contains(id, amount))
+    }
+    fn inventory_remove(&mut self, player: &NodeHandle, item: &ItemHandle) -> d::Result<bool> {
+        let p = self.tutor_player(player)?;
+        self.remove_from_inventory(&p, item).map_err(bind)
+    }
     fn skillcape_purchase(&mut self, _: &NodeHandle, _: i32) -> d::Result<bool> {
-        Err(d::Error::Binding(
-            "not ported in the live world: Skillcape.purchase (skillcape content)".into(),
+        Err(crate::world::content::refused(
+            "Skillcape.purchase (skillcape content)",
         ))
     }
     fn tutor_claim(&mut self, player: &NodeHandle) -> d::Result<i64> {

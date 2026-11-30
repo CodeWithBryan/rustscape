@@ -1,5 +1,28 @@
 # Native item option registry
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For typed native option registries or Pickup Program registration, run
+  item_option_registry/shared_ownership, pickup, interaction_options, ground_action,
+  ground_target and the shared ownership/ground suites above; reproduce
+  item-option-registry-oracle and all affected corpora. Item-local option:name
+  configuration precedes the exact case-sensitive global key. A null name forms
+  option:null locally but remains a null global key. Wrong local types fail
+  before global fallback. setOptionHandler reports whether the previous value
+  was nonnull, not whether a key existed. Preserve real handler object identity,
+  exposed map aliases and nonnull forId fallback. Only an explicit null lookup
+  at22937 logs the original missing-definition error. Iterator/view semantics
+  remain separate; authored sorted snapshots never establish HashMap iteration.
+  Native program payloads bind through owning-world dispatch, never decoded
+  numeric/JSON observation IDs. Keep callbacks outside handler/map locks.
+  Shared-handle layout probes measure inline storage only; record exact source,
+  binary and toolchain inputs, preserving weak owner/anchor retirement behavior.
+
+## Overview
+
 `definitions::option_handler` ports ItemDefinition.getOptionHandler,
 setOptionHandler and the shared map returned by getOptionHandlers. Item-local
 `option:name` configuration takes precedence over the global entry. Lookup is

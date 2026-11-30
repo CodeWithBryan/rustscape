@@ -1,5 +1,52 @@
 # Player appearance state and body preparation
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For appearance field encoding, run appearance tests and
+  `cargo xtask appearance-oracle --check` with Python/JDK 11. Preserve transformed
+  length, prepared equipment indices versus item IDs, NPC/gender/size/color fields,
+  UTF-16 Base37 names and PvP/summoning level branches. Naked defaults are compared
+  with original body preparation; equipped-body/content bindings remain separate.
+
+- For full Appearance/BodyPart/Gender or configured/runtime Animation identity,
+  run player_appearance, owned_player/equipment/container ownership/listeners,
+  item_config/NPC definitions/init, animator/prepared_masks/appearance/player_render,
+  affected world/headless and all examples. Reproduce player-appearance-oracle,
+  animator/item-config/NPC-definition and affected existing JVM corpora. Preserve
+  real per-domain defaults and animation objects/cached definitions; nullable
+  array elements, raw array identity, part aliases and getters; parse/copy/failed
+  constructor prefixes; separate captured render/property/attribute/appearance
+  lookups; and prepared=true before all equipment queries. Appearance's player
+  field is a counted graph edge. Detached parts/arrays do not retain the player;
+  the production render_info view does. No guards span callbacks. The 448-case
+  whole-class corpus uses recording services and retained observation identities.
+  The late field writer is player/appearance_writer.rs. Changes require its
+  appearance_writer tests, fresh appearance-writer-oracle and appearance-oracle,
+  player_appearance/prepared_masks/update_masks/player_render/animator, headless,
+  all examples and the workspace checks. Preserve the Kotlin buffer-null check
+  before context dispatch, one captured Appearance, distinct skull/size/world/
+  properties/familiar lookups, five captured color references, actual render
+  override callbacks, reentry and failed bytes/cursor/header patches. No guards
+  span callbacks. Its 604 original cases retain the first 468 byte-for-byte and
+  cross-check 127 older original field encodings. Recording Player adapters must
+  not expose a field with the same name as a synthetic Kotlin getter property;
+  validate the real reference layout and require the getter events. Always use
+  explicit UTF-8 for fixture/source edits on Windows. The growing byte-output
+  subset is not a full IoBuffer replacement. The live world runs this writer at
+  the mask write (world/live/appearance.rs, PreparedMasks::write_late) over its
+  Properties/skull/skills/attribute receivers; familiars (the pouch flag or a
+  summoned familiar that is not a pet) are joined, transformNPC is not, and that join has no JVM fixture of its own. The
+  examples keep the prepared transport publisher. Changes there also need the
+  live_world appearance scenario. See docs/appearance-writer.md.
+  Late writer runtime, properties/attributes/skills/familiar/profile/content bindings
+  and accepted Equip remain open; do not substitute a cached DTO projection for
+  original late getter/encoding order.
+
+## Overview
+
 `player/appearance.rs` ports the entire pinned Appearance, BodyPart and Gender
 API, including constructors, parsing, copying, exposed arrays/defaults, equipped
 body preparation, human/NPC animations, transforms, render overrides, carts and

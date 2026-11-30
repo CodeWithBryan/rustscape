@@ -1,5 +1,30 @@
 # Native action locks
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For ActionLocks/Lock/LockElapse changes, run action_locks/owned_player and all
+  affected script/pulse/player/NPC/world/ownership/input/interface suites plus all
+  three examples. Reproduce action-locks-oracle and affected JVM corpora using
+  JDK11. Compile all three unchanged source files; preserve initial309 observations.
+  Preserve expiration-before-clock evaluation, distinct conditional assignment
+  samples, signed wrap, strict deadlines, movement-then-interaction default order
+  (not teleport), nullable equipment/messages/events/keys and exact shared aliases.
+  Custom unlock clears first, reloads the event, calls with the selected object,
+  then removes the current key after reentry; failures skip that removal. Do not
+  invent automatic expiry callbacks. Actual runtime fields/bodies use typed native
+  objects; diagnostic IDs never dispatch gameplay. Trace physical action/lock/map/
+  callback fields once and count incoming aliases separately. Stateless exposed
+  lock/map views do not anchor their storing player. Collect typed cycles, preserve
+  foreign/unscoped state and drop payloads outside guards. Validate actual scopes
+  before native body effects. Shared actor locks now bind script/walk/NPC/legacy/
+  input/button admission; do not reintroduce the old NPC-only lock_until shadow.
+  Broader content/world, arbitrary opaque cycles and concurrent GC remain open.
+
+## Overview
+
 `world::action_locks` ports the complete unchanged ActionLocks, Lock and LockElapse
 algorithms. Every canonical actor owns actual shared lock state. Script delayEntity,
 walking, NPC movement, legacy interaction, bank buttons and deferred input use

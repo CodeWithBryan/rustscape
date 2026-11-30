@@ -1,5 +1,34 @@
 # Eating and drinking
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For eating and drinking (world/consumables: Consumable, Food, Drink, Potion,
+  Cake, HalfableFood, BarbarianMix, FakeConsumable, ConsumableEffect, the
+  Consumables table, the 34 effect classes and ConsumableListener), run
+  `cargo test -p rs09-server --test all -- suite::consumables:: suite::consumables_timers::`
+  and `cargo xtask consumables-oracle --check` with Python/JDK 11, plus the content_timers,
+  prayer, skills, settings, inventory, item_option_registry,
+  interaction_listeners and packet_handlers suites. Preserve the 3,867 cases.
+  Keep getConsumableById's first-declared row per id (CHOCOLATE_BOMB is
+  VEG_BALL), the effect looked up again by the item's id, Item.getId's
+  `& 0xFFFF` (the last id's -1 becomes 65535 and empties the slot),
+  replaceSlot's remove/DUPE_ALERT/equipment fallback, the option read before
+  the clock gates and the item check after them, every separate
+  GameWorld.ticks read, delayAttack's fixed 3, the potion's SOFT two-tick
+  script with stopExecuting's double active-script read, the halves' and
+  drinks' name stripping with Java trim, and each effect's int truncation,
+  draw order and messages. Skills and run energy are native; every other
+  call is a required Host service with no default; consumables::join answers
+  the timer services from timers::content. `rs09-server --world` installs
+  the handler (world/live/eating.rs: ConsumableListener in the native
+  InteractionListeners, the dose script kept by the world); the Trouble
+  Brewing rum, sendChat and diary tasks stay refused there.
+
+## Overview
+
 `world::consumables` ports core/game/consumable (`Consumable`, `Food`,
 `Drink`, `Potion`, `Cake`, `HalfableFood`, `BarbarianMix`,
 `FakeConsumable`, `ConsumableEffect`), the `Consumables` table of

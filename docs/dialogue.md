@@ -1,5 +1,37 @@
 # Native dialogue interpreter, plugin and file contracts
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For DialogueInterpreter/DialoguePlugin/DialogueFile/EmptyPlugin/Topic changes,
+  reproduce dialogue-oracle and plain-dialogue-oracle with Python/JDK11; run
+  dialogue, plain_dialogue, input_prompt and interfaces. Preserve all1586 initial
+  observations. world/dialogue is a library: no example or alpha installs it and
+  no NPC/quest/skill content is ported here (the DSLs are world/dialogue_dsl,
+  docs/dialogue-dsl.md). Compile the complete unchanged classes; scripted
+  oracle content may only call inherited original methods. Keep the END check on
+  the player's current interpreter, the file captured before a topic runs,
+  re-read dialogue fields after events, close's early true with a chatbox close
+  event, the cleared dialogue before plugin close, overwrite-without-close in
+  open and the single caught queue/pulse block. Entity forms without hide use the
+  shown NPC, forms with hide use getId. Substitution keeps appendReplacement
+  escapes and group references. Plugin helpers pass the caller's message array;
+  file helpers pass a copy. Plain sending and splitting stay in plain_dialogue.
+  The registry is an explicit world handle, not process-global state. Host
+  services have no defaults and must not fabricate success; labels never select
+  behaviour and no guard spans a host or content call. Plugin/file/interpreter
+  back-references are strong and not yet traced by the canonical capture graph.
+  `rs09-server --world` binds Host to the live world with one interpreter
+  per player and the Continue packet (world/live/talk.rs); the registry holds
+  SkillDialoguePlugin (items/fletching), LeatherCraftDialogue
+  (items/crafting_leather) and the ported content plugins of
+  the live content::PORTS there, and the capture graph join and all
+  other content but the banker conversation remain required.
+
+## Overview
+
 `world/dialogue/` ports DialogueInterpreter, the DialoguePlugin and DialogueFile
 base classes, EmptyPlugin, Topic/IfTopic, SimpleDialoguePlugin, FacialExpression
 and the DialogueAction interface. It is a library. `rs09-server --world`

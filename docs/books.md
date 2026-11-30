@@ -1,5 +1,31 @@
 # Books
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For the book interface and the global books (world/books: BookInterface
+  with its three components, page setup, pagination, models/items on pages
+  and the page-turning listeners; GeneralRuleBook, GoblinBook, GrimDiary,
+  SecurityBookPlugin, StrongholdNotes and their registrations), run `cargo test
+  -p rs09-server --test all suite::books::`, `cargo xtask books-oracle --check` with
+  Python/JDK 11 and `oracle/books/port_contents.py --check` (the page tables
+  in contents.rs are generated; never edit them by hand), plus the
+  global_items2, global_handlers, interaction_listeners and interfaces
+  suites. Preserve the 1,239 cases (49 designed, 1,190 injected failures).
+  Keep the current page read before the setup, the component reopened by
+  every setup, `contents[currentPage]` failing after the title, the
+  right-page number blanked for single-page sets, button children shown
+  then sent, the callback cast before the page moves, the rules index only
+  on page 0 and its "Index" button elsewhere, no house store for the Grim
+  Reaper's diary, and the lambda and `::display` classes. Every outside call
+  (attributes, interfaces, packet dispatch, storeBookInHouse, the world's
+  names) is a required Host service with no default; nothing installs the
+  books in `--world`.
+
+## Overview
+
 `world/books` ports `content.global.handlers.iface.BookInterface` and the
 global books of `content.global.handlers.item.book`: GeneralRuleBook (the
 rules a Town Crier shows), GoblinBook, GrimDiary, SecurityBookPlugin and

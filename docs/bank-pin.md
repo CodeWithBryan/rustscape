@@ -1,5 +1,25 @@
 # Native bank PIN state and interface program
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For BankPinManager/PinStatus/BankPinInterface changes, run bank_pin/owned_player
+  and all existing ownership/player/container/world/ground suites plus all three
+  examples; reproduce bank-pin-oracle and affected JVM corpora. Preserve the855
+  original cases and independently pinned initial836 observations, UTF16 text,
+  captured dispatch/interface/close receivers, clock-call order/int narrowing,
+  shuffle RNG state, try/recovery quirks and failed/reentrant prefixes. Each actual
+  manager owns one player field; each distinct close event owns one manager field,
+  while aliases keep the same event object. Count these physical edges correctly
+  when joining real component graphs; internal UI cycles must not become roots.
+  No guards span callbacks. Required UI/packet/audio/GE/world services must not
+  fabricate success. Full close/plugin/profile/content runtime and live PIN/bank
+  acceptance remain open until independently joined and verified; docs/bank-pin.md.
+
+## Overview
+
 `server/player/bank_pin.rs` ports the full pinned BankPinManager and nested
 PinStatus algorithms, plus BankPinInterface registration and button handling.
 Canonical players own a real manager with its final player backreference. Close

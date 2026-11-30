@@ -1,11 +1,16 @@
-# Agility: the Gnome Stronghold and Barbarian Outpost courses (`world::agility`)
+# Agility: the Gnome Stronghold and Barbarian Outpost courses and the first shortcuts (`world::agility`, `world::agility_shortcuts`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt` and
-`BarbarianOutpostCourse.kt`, over the ported ForceMovement
+`BarbarianOutpostCourse.kt`, `AgilityShortcut.java` and six of its
+subclasses in `shortcuts/` (CrumblingWallShortcut, LogBalanceShortcut,
+FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut and
+StrangeFloorShortcut), over the ported ForceMovement
 (`world::force_movement`, docs/force-movement.md). The other courses
 (Wilderness, Ape Atoll, the brimhaven arena, Werewolf and the rest of the
-package), BarbarianGuardDialogue and the agility shortcuts are not ported.
+package), BarbarianGuardDialogue and the other shortcuts (the bar squeeze,
+monkey bars, tunnels, pipes, stepping stones, rock climbs, the stile, the
+rope swing and the grapples) are not ported.
 
 | original | here |
 |---|---|
@@ -17,6 +22,8 @@ package), BarbarianGuardDialogue and the agility shortcuts are not ported.
 | `GnomeStrongholdCourse.handle`, `getDestination`, `configure` | `gnome_handle`, `gnome_destination`, `gnome_configure` (`TRAINERS`, `GNOME_OPTIONS`) |
 | `BarbarianOutpostCourse.handle` (and its `handleRopeSwing`, `handleLogBalance`, `handleLedgeBalance`), `getDestination`, `configure`, `getSwimPulse`, the companion `ropeDelay` | `barbarian_handle`, `barbarian_destination`, `barbarian_configure`, `AgilityPulse::Swim`, `Host::rope_delay` (`BARB_SCENERY_OPTIONS`, `BARCRAWL_CARD`, `SCORPIONS`) |
 | the "forcewalk" and "agility" logout listeners | `Logout`, `logout` |
+| `AgilityShortcut.handle`, `checkRequirements`, each subclass's `run`, `getDestination` and `newInstance`/`configure` | `agility_shortcuts::handle`, `configure`, `destination` (`Shortcut`, `LOG_BALANCES`, `CLASSES`) |
+| FenceJumpShortcut's and StrangeFloorShortcut's anonymous Pulses | `ShortcutPulse`, `agility_shortcuts::pulse` |
 
 The bodies are functions over `agility::Host`, which extends
 `force_movement::Host`; every call the original makes outside these
@@ -24,7 +31,7 @@ classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (420 cases) is recorded from the
+- `fixtures/agility/oracle.jsonl` (2174 cases) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -85,13 +92,25 @@ classes is a required method with no default.
   scorpions (385 to 387) sting for 3. The lap pays 46.2.
 - `hasFailed` never fails 70 or more levels above the obstacle's level
   and otherwise draws `Math.random` twice.
+- A shortcut below its level opens the dialogue "You need an Agility
+  level of at least N to negotiate this obstacle." and does nothing else;
+  none of the six can fail, and only the log balances pay experience
+  (5 for 2296, 1 for the others). The Seers' log balance (9322, 9324) updates the Seers' Village
+  diary's task (1, 0) when it ends at (2722, 3596) and the task is not yet
+  complete; the Varrock fence's jump pulse finishes Varrock's task (0, 5).
+  The crumbling wall, the fence and the strange floor pick their side by
+  the player's x or y; the Al Kharid pit and the Zanaris squeeze move
+  from wherever the player is. StrangeFloorShortcut registers only
+  "jump-over" on its first id.
 
 ## Live world
 
 `world/live/items/agility.rs` runs `newInstance` for each course the class
 scan names, in its order: the trainers are made and initialised and each
 course is the option handler of its obstacles' scenery definitions. The
-binding has no JVM corpus.
+binding has no JVM corpus. The six shortcut classes run their
+`newInstance(null)` in the same scan order: each shortcut object is the
+option handler of its ids.
 
 - The scenery option reaches the course through the scenery runtime;
   `getDestination` is answered by the walk host from the player's
@@ -133,3 +152,13 @@ binding has no JVM corpus.
   hundred: the swim pulse's messages and its end at (2545, 3542) (the rare
   success is accepted and reported). The ledge's fall and the gates are
   not run live.
+- The shortcuts' ForceMovements go on the world pulser as their own
+  pulses (`ForceMovement.pulse` and `stop`), their anonymous Pulses too;
+  `sendDialogue` is the interpreter's one-line dialogue and the diary
+  calls (`finishTask`, `isComplete(level, index)`, `updateTask`) read and
+  change the player's saved diaries. `shortcuts_part` climbs Falador's
+  crumbling wall 11844 at (2935, 3355) west (with its ForceMove mask),
+  jumps Varrock's fence 9300 at (3240, 3335) north after the walk to
+  (3240, 3331), and is refused the fence at Agility 1 with the level
+  dialogue. The log balances, the Al Kharid pit, the Zanaris squeeze and
+  the strange floor are not run live.

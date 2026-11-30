@@ -1,5 +1,46 @@
 # Dragonfire and switching NPC attacks
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For dragonfire and switching NPC attacks (world/dragonfire:
+  DragonfireSwingHandler, FireType, SwitchAttack, MultiSwingHandler,
+  MixedSwingHandlers, ContentAPI calculateDragonfireMaxHit and
+  hasDragonfireShieldProtection, Player.getDragonfireProtection,
+  DragonfireShieldListener with DFSItemPlugin, ChromaticDragonNPC,
+  MetalDragonNPC, ChromaticDragonBehavior), the combat_pulse Overrides
+  members they add (canSwing, addExperience, postSwing, getArmourSet and
+  the four calculations) or combat_swing Handler::defence_of, run `cargo test -p
+  rs09-server --test all suite::dragonfire::` and `cargo xtask dragonfire-oracle
+  --check` with Python/JDK 11, plus the special_attacks, combat_swing,
+  combat_pulse, spells, prayer, content_timers, npc_classes, npc_behaviour,
+  equipment and consumables suites and special-attacks-oracle,
+  combat-pulse-oracle, combat-swing-oracle and npc-classes-oracle. Preserve
+  the 1,264 cases. Keep the virtual calls where the original makes them
+  (isAccurateImpact's calculateAccuracy/calculateDefence, a switching
+  handler's delegations to its current attack's handler, the mixed objects'
+  defence), dragonfire's random(max + 1) against the switch's random(max),
+  the next attack drawn before the current one swings, the type set from the
+  current style, the 0.5/0.3 delay factors, the prayer-only 60% with additive
+  shield/potion shares and the fiery-only potion message, the shield charge
+  that returns before freeze and defence animation, Item's packed idHash
+  charge, the icy redraw only above 10, the anonymous shield swing's order
+  (varp, attribute, shield check, audio, delay, charge, uncharge in the
+  shield slot, bonuses, lock) with BETTER_DFS read at construction, one
+  static dragonfire per dragon class shared by its instances, and EGG_RATE
+  as mutable state. Every outside call is a required Host service with no
+  default. DragonClass implements npc_classes::Abstract but is not in
+  npc_classes::Class; the start-up registers it through
+  creatures::classes::WorldClass; `rs09-server --world` installs the
+  dragons' handlers (world/live/dragons.rs; not the shield's handler and
+  listener).
+  The other creature listeners and the equipment registers are
+  docs/equipment-registers.md.
+
+## Overview
+
 `world::dragonfire` ports, from the pinned server:
 
 - content/global/handlers/item/equipment/special/DragonfireSwingHandler.java

@@ -1,5 +1,22 @@
 # Native pulses and scheduling queues
 
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and what
+must be preserved. It moved here word for word from AGENTS.md, whose index links it.
+
+- For pulses, entity pulse manager or world pulse queue changes, run
+  `cargo test -p rs09-server --test all suite::pulses::` and `cargo xtask pulses-oracle --check`
+  with Python/JDK 11. Preserve base virtual dispatch, wrapping ticks, check-array
+  aliases, stopped-slot priority, script-removal order, strong interruptions,
+  HashMap.forEach's late modification check, fixed queue prefix, exception and
+  telemetry ordering. Enum identity hashes and wall clock are explicit oracle/
+  replay inputs. Parallel producer tests do not establish parallel game simulation
+  or player capacity. Concrete movement/combat/skill pulses, scripts, world startup,
+  the 600ms tick driver, telemetry storage and JVM thread interruption remain separate.
+
+## Overview
+
 `server::pulses` implements base Pulse state/update behavior, the entity
 PulseManager, and the world PulseRunner queue. Content, nodes, scripts, packet
 dispatch, death state, clock and telemetry are explicit native `Context<S>`
