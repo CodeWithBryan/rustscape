@@ -1848,6 +1848,9 @@ async fn drive(
                 other if dialogue_scenario_path(other).is_file() => {
                     dialogue_scenario(address, saves, other).await
                 }
+                other if listener_scenario_path(other).is_file() => {
+                    listener_scenario(address, saves, other).await
+                }
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1938,6 +1941,9 @@ async fn drive(
     mikasi_scenario(address, saves).await;
     for name in dialogue_scenarios() {
         dialogue_scenario(address, saves, &name).await;
+    }
+    for name in listener_scenarios() {
+        listener_scenario(address, saves, &name).await;
     }
     healer.await.expect("the heal scenario");
     hook.await.expect("the prayer hook scenario");
@@ -14360,4 +14366,242 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         other => panic!("{name}: end {other:?} (close or stay)"),
     }
     eprintln!("{name}: the dialogue scenario passed");
+}
+
+/// The folder of the data-driven listener scenarios (the listener kit,
+/// docs/content-porting.md): one `<name>.toml` per scenario, run as
+/// `RS09_LIVE_SCENARIOS=<name>` and, in the full run, after the dialogue
+/// scenarios in file name order. The format is in
+/// tests/live_listeners/README.md.
+fn listener_scenarios_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/live_listeners")
+}
+
+fn listener_scenario_path(name: &str) -> std::path::PathBuf {
+    listener_scenarios_dir().join(format!("{name}.toml"))
+}
+
+/// Every data-driven listener scenario, by name, in name order.
+fn listener_scenarios() -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(listener_scenarios_dir())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+        .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Reads tests/live_listeners/<name>.toml and refuses unknown keys, a step
+/// without exactly one target (`npc` or `scenery`) and a step without an
+/// expectation.
+fn listener_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
+    let path = listener_scenario_path(name);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let spec: toml::Table =
+        toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let known = |table: &toml::Table, keys: &[&str], what: &str| {
+        for key in table.keys() {
+            assert!(
+                keys.contains(&key.as_str()),
+                "{}: {what} has an unknown key {key:?} (known: {keys:?}; tests/live_listeners/README.md)",
+                path.display()
+            );
+        }
+    };
+    known(
+        &spec,
+        &["at", "character", "inventory", "step"],
+        "the scenario",
+    );
+    assert!(spec.contains_key("at"), "{}: no `at`", path.display());
+    let steps = spec
+        .get("step")
+        .and_then(|v| v.as_array())
+        .unwrap_or_else(|| panic!("{}: no [[step]] tables", path.display()));
+    for (i, step) in steps.iter().enumerate() {
+        let step = step
+            .as_table()
+            .unwrap_or_else(|| panic!("{}: step {i} is not a table", path.display()));
+        known(
+            step,
+            &[
+                "npc",
+                "scenery",
+                "option",
+                "message",
+                "interface",
+                "text",
+                "loc",
+            ],
+            &format!("step {i}"),
+        );
+        assert!(
+            step.contains_key("npc") != step.contains_key("scenery"),
+            "{}: step {i}: one target, `npc` or `scenery`",
+            path.display()
+        );
+        assert!(
+            step.contains_key("option"),
+            "{}: step {i}: no `option`",
+            path.display()
+        );
+        assert!(
+            ["message", "interface", "text", "loc"]
+                .iter()
+                .any(|k| step.contains_key(*k)),
+            "{}: step {i}: no expectation (`message`, `interface`, `text` or `loc`)",
+            path.display()
+        );
+    }
+    (path, spec)
+}
+
+/// Every data-driven listener scenario parses and has only known keys:
+/// checked without the cache, so a malformed file fails even where the live
+/// world is skipped.
+#[test]
+fn listener_scenario_files_are_well_formed() {
+    let names = listener_scenarios();
+    assert!(!names.is_empty(), "no tests/live_listeners/*.toml");
+    for name in names {
+        listener_spec(&name);
+    }
+}
+
+/// An NPC option by its index in the definition (1 to 5): NPC_ACTION_1..5.
+fn npc_option(option: i32, index: i32) -> Frame {
+    match option {
+        1 => frame(78, &[&le16(index)]),
+        2 => frame(3, &[&la16(index)]),
+        3 => frame(148, &[&sa16(index)]),
+        4 => frame(30, &[&be16(index)]),
+        5 => frame(218, &[&le16(index)]),
+        other => panic!("NPC option {other} (1 to 5)"),
+    }
+}
+
+/// A scenery option by its index in the definition (1 to 5):
+/// OBJECT_ACTION_1..5.
+fn scenery_option(option: i32, id: i32, x: i32, y: i32) -> Frame {
+    match option {
+        1 => frame(254, &[&le16(x), &sa16(id), &be16(y)]),
+        2 => frame(194, &[&la16(y), &le16(x), &be16(id)]),
+        3 => frame(84, &[&la16(id), &la16(y), &le16(x)]),
+        4 => frame(247, &[&le16(y), &la16(x), &be16(id)]),
+        5 => frame(170, &[&la16(id), &la16(x), &la16(y)]),
+        other => panic!("scenery option {other} (1 to 5)"),
+    }
+}
+
+/// One data-driven listener scenario (tests/live_listeners/<name>.toml): a
+/// character made from traceone's save at `at` with `inventory`, then each
+/// step: the option `option` of an NPC of type `npc` in view (sent again
+/// where it now stands when the walk to it ends short) or of the scenery
+/// `scenery` = [id, x, y] on the character's plane, waiting until the step
+/// brings everything it expects: a game message containing `message`, the
+/// interface `interface` opened, an interface text containing `text`, the
+/// scenery `loc` = [id, x, y] added.
+async fn listener_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
+    let (_, spec) = listener_spec(name);
+    let int = |v: &toml::Value| v.as_integer().unwrap() as i32;
+    let ints = |v: &toml::Value| -> Vec<i32> { v.as_array().unwrap().iter().map(int).collect() };
+    let character = spec
+        .get("character")
+        .and_then(|v| v.as_str())
+        .unwrap_or(name)
+        .to_owned();
+    assert!(
+        character.len() <= 12,
+        "{name}: the character name {character:?} is longer than 12"
+    );
+    let at = ints(&spec["at"]);
+    let inventory: Vec<(i32, i32, i32)> =
+        spec.get("inventory")
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |items| {
+                items
+                    .iter()
+                    .map(|i| {
+                        let i = ints(i);
+                        (i[0], i[1], i[2])
+                    })
+                    .collect()
+            });
+    write_save_with(
+        &saves.join("players"),
+        "traceone",
+        &character,
+        [at[0], at[1], at[2]],
+        &inventory,
+        |_| {},
+    );
+    let mut one = enter(address, &character).await;
+    one.until(Duration::from_secs(15), "the rebuild", |c| c.base.is_some())
+        .await;
+    for (i, step) in spec["step"].as_array().unwrap().iter().enumerate() {
+        let step = step.as_table().unwrap();
+        let option = int(&step["option"]);
+        let message = step
+            .get("message")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned);
+        let interface = step.get("interface").map(int);
+        let text = step.get("text").and_then(|v| v.as_str()).map(str::to_owned);
+        let loc = step.get("loc").map(ints);
+        let plane = at[2];
+        let from = (
+            one.messages.len(),
+            one.opened.len(),
+            one.texts.len(),
+            one.loc_changes.len(),
+        );
+        let done = move |c: &Client| {
+            message
+                .as_deref()
+                .is_none_or(|m| c.messages[from.0..].iter().any(|(_, t)| t.contains(m)))
+                && interface.is_none_or(|id| c.opened[from.1..].iter().any(|(_, o)| *o == id))
+                && text
+                    .as_deref()
+                    .is_none_or(|m| c.texts[from.2..].iter().any(|(_, _, t)| t.contains(m)))
+                && loc.as_ref().is_none_or(|l| {
+                    c.loc_changes[from.3..]
+                        .iter()
+                        .any(|(_, tile, id)| *tile == [l[1], l[2], plane] && *id == Some(l[0]))
+                })
+        };
+        let what = format!("{name} step {i}");
+        if let Some(npc) = step.get("npc").map(int) {
+            let find = move |c: &Client| {
+                c.npcs
+                    .actors
+                    .iter()
+                    .find(|(_, n)| n.type_id == npc)
+                    .map(|(i, _)| *i as i32)
+            };
+            one.until(
+                Duration::from_secs(15),
+                &format!("{what}: NPC {npc} in view"),
+                |c| find(c).is_some(),
+            )
+            .await;
+            npc_action_until(
+                &mut one,
+                &what,
+                find,
+                |index| npc_option(option, index),
+                &done,
+            )
+            .await;
+        } else {
+            let s = ints(&step["scenery"]);
+            one.send(scenery_option(option, s[0], s[1], s[2])).await;
+            one.until_pinging(Duration::from_secs(20), &what, &done)
+                .await;
+        }
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    eprintln!("{name}: the listener scenario passed");
 }

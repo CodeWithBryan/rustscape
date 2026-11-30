@@ -96,7 +96,11 @@ fn ports_are_scanned_ported_and_checked() {
 /// oracle passing while its replay, prototype and live registration are gone.
 #[test]
 fn every_corpus_and_fragment_belongs_to_a_port() {
-    let topics: std::collections::BTreeSet<&str> = content::PORTS.iter().map(|p| p.topic).collect();
+    let topics: std::collections::BTreeSet<&str> = content::PORTS
+        .iter()
+        .map(|p| p.topic)
+        .chain(content::LISTENERS.iter().map(|l| l.topic))
+        .collect();
     let names = |dir: &str| -> Vec<(String, PathBuf)> {
         std::fs::read_dir(root().join(dir))
             .unwrap()
@@ -116,7 +120,8 @@ fn every_corpus_and_fragment_belongs_to_a_port() {
     // The dialogue library's own corpora, not content ports.
     let libraries = ["plain-dialogue"];
     for (name, _) in names("fixtures") {
-        if name.ends_with("-dialogue") && !libraries.contains(&name.as_str()) {
+        let content = name.ends_with("-dialogue") || name.ends_with("-listener");
+        if content && !libraries.contains(&name.as_str()) {
             assert!(
                 topics.contains(name.as_str()),
                 "fixtures/{name} belongs to no content::PORTS entry"
@@ -125,8 +130,10 @@ fn every_corpus_and_fragment_belongs_to_a_port() {
     }
     for (name, path) in names("oracle") {
         let generator = path.join("generate.py");
-        let kit = std::fs::read_to_string(&generator)
-            .is_ok_and(|t| t.contains("oracle/content-kit/dialogue.py"));
+        let kit = std::fs::read_to_string(&generator).is_ok_and(|t| {
+            t.contains("oracle/content-kit/dialogue.py")
+                || t.contains("oracle/content-kit/listener.py")
+        });
         if kit {
             assert!(
                 topics.contains(name.as_str()),
@@ -147,6 +154,79 @@ fn live_npc_option_handlers_are_scanned_and_ported() {
         assert!(
             content::npc_option_handler::<Live>(class).is_some(),
             "{class} has no content::npc_option_handler arm"
+        );
+    }
+}
+
+/// The listener kit's registry (crates/server/build.rs, from each module's
+/// `pub const LISTENER`): every `content::LISTENERS` entry is a scanned
+/// InteractionListener class (`scan.contentInterfaces`) with a native port,
+/// a corpus and a CI entry of its own; no class or topic is a dialogue
+/// port's too; a live one keeps no scaffold stub.
+#[test]
+fn listeners_are_scanned_ported_and_checked() {
+    let scanned = rs09_server::startup::scan::section("scan.contentInterfaces");
+    let content_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/world/content");
+    let mut files = Vec::new();
+    sources(&content_dir, &mut files);
+    let texts: Vec<(PathBuf, String)> = files
+        .into_iter()
+        .map(|p| {
+            let text = std::fs::read_to_string(&p).unwrap();
+            (p, text)
+        })
+        .collect();
+    let mut topics: std::collections::BTreeSet<&str> =
+        content::PORTS.iter().map(|p| p.topic).collect();
+    let mut classes: std::collections::BTreeSet<&str> =
+        content::PORTS.iter().map(|p| p.class).collect();
+    for listener in content::LISTENERS {
+        assert!(
+            topics.insert(listener.topic),
+            "two ports share the topic {}",
+            listener.topic
+        );
+        assert!(
+            classes.insert(listener.class),
+            "two ports declare {}",
+            listener.class
+        );
+        assert!(
+            scanned.contains(&listener.class),
+            "{} is a content::LISTENER but not in scan.contentInterfaces",
+            listener.class
+        );
+        assert!(
+            content::interaction_listener::<Live>(listener.class).is_some(),
+            "{} has no content::interaction_listener",
+            listener.class
+        );
+        for needed in [
+            format!("oracle/{}/generate.py", listener.topic),
+            format!("oracle/{}/cases.py", listener.topic),
+            format!("fixtures/{}/oracle.jsonl", listener.topic),
+            format!("fixtures/{}/provenance.json", listener.topic),
+            format!("oracle/ci.d/{}.toml", listener.topic),
+        ] {
+            assert!(
+                root().join(&needed).is_file(),
+                "{}: {needed} is missing",
+                listener.class
+            );
+        }
+        if !listener.live {
+            continue;
+        }
+        let declaration = format!("\"{}\";", listener.class);
+        let (path, text) = texts
+            .iter()
+            .find(|(_, t)| t.contains(&declaration) && t.contains("pub const LISTENER: "))
+            .unwrap_or_else(|| panic!("no module under world/content declares {}", listener.class));
+        assert!(
+            !text.contains("is not ported yet"),
+            "{} is registered live but {} still has a scaffold stub (\"is not ported yet\")",
+            listener.class,
+            path.display()
         );
     }
 }
