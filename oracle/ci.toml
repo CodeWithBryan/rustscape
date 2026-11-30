@@ -1325,3 +1325,9 @@ always = "runs through xtask's <topic>-oracle fallback arm, whose generator the 
 name = "Reproduce original SmithingApparenticeDialogue content (smithing-apparentice-dialogue)"
 xtask = ["smithing-apparentice-dialogue-oracle", "--check"]
 always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+
+[[check]]
+name = "Reproduce original quest framework (quests)"
+xtask = ["quests-oracle", "--check"]
+tools = ["tools/port_quests.py"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
