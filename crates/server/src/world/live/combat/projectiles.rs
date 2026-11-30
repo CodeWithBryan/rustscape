@@ -61,7 +61,8 @@ impl Projectiles {
         self.flagged.get(&key)
     }
     pub fn owns(key: usize) -> bool {
-        key >= BASE
+        // The scenery animation flags (super::items::agility) start at 1 << 41.
+        (BASE..1 << 41).contains(&key)
     }
     /// How many projectiles were sent since the last reset.
     pub fn len(&self) -> usize {

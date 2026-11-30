@@ -21,6 +21,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -48,9 +49,27 @@ def stand_ins():
     return {p.relative_to(folder).as_posix(): p for p in sorted(folder.rglob('*')) if p.is_file()}
 
 
+ORIGINAL_MARKER = re.compile(r'/\* ORIGINAL_(METHOD|LINE) (\S+) :: (.+?) \*/')
+
+
+def insert_original(text):
+    """Replace each `/* ORIGINAL_METHOD <path> :: <signature> */` with that member of the pinned source (from the
+    signature to its closing brace) and each `/* ORIGINAL_LINE <path> :: <prefix> */` with the one line of the pinned
+    source that starts with the prefix: original text a kit stand-in needs, read at generation time, not retyped."""
+    def original(m):
+        source = c.read(SERVER / m.group(2))
+        if m.group(1) == 'METHOD':
+            return c.method(source, m.group(3))
+        found = [line.strip() for line in source.split('\n') if line.strip().startswith(m.group(3))]
+        if len(found) != 1:
+            raise RuntimeError(f'expected one line of {m.group(2)} starting with {m.group(3)}: {found}')
+        return found[0]
+    return ORIGINAL_MARKER.sub(original, text)
+
+
 def kit_bundles(original_bundles):
     """The dialogue-dsl bundles with the kit's stand-ins in place of their namesakes and the kit actions spliced in."""
-    replacements = {name: c.read(path) for name, path in stand_ins().items()}
+    replacements = {name: insert_original(c.read(path)) for name, path in stand_ins().items()}
     stems = {name.rsplit('.', 1)[0] for name in replacements}
 
     def bundles(inserted):
@@ -118,7 +137,13 @@ def main(topic, unchanged, cases, scope, doc=None):
     for (case, sweep), row in zip(planned, rows):
         if sweep is None:
             continue
-        for at, event in enumerate(row['expected'][sweep]['events'], 1):
+        events = row['expected'][sweep]['events']
+        # `sweepLast`: only the last N recorded calls of the swept action fail (an action whose first calls repeat
+        # one call many times, such as a scan of 256 tiles, would otherwise give a failure case per repetition).
+        first = len(events) - case['sweepLast'] + 1 if 'sweepLast' in case else 1
+        for at, event in enumerate(events, 1):
+            if at < first:
+                continue
             actions = [dict(a, failAt=at) if k == sweep else a for k, a in enumerate(case['actions'][:sweep + 1])]
             key = json.dumps(dict(case, name=None, actions=actions), sort_keys=True)
             if key in seen:

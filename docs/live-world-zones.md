@@ -254,7 +254,7 @@ scenery. The option's handler does not run and the player gets no message.
   ghost banker, the Varrock guard's skip, the MTA arena items on the
   ground, a duel area's player target, Lumbridge.
 
-- `cargo test -p rs09-server --test zone_claims`: the fixture against its
+- `cargo test -p rs09-server --test all suite::zone_claims::`: the fixture against its
   provenance, the embedded table, a reading for every recorded override,
   and the decisions at Port Phasmatys, Lumbridge, Varrock and a duel area.
 - `cargo xtask zone-claims-oracle --check` (JDK 11, cache, the compiled

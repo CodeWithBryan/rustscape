@@ -101,7 +101,7 @@ and complete world shutdown remain pending.
 
 ```powershell
 cargo test -p rs09-server
-cargo test -p xtask --test network
+cargo test -p xtask --test all suite::network::
 cargo xtask network-oracle --check
 cargo xtask network-interop
 cargo build -p rs09-headless

@@ -137,7 +137,7 @@ the reserved areas, the pulse queue (class, owner, delay, ticks, running)
 and the player's location, attributes, properties, logout listeners, hooks
 and dialogue actions.
 
-`cargo test -p rs09-server --test activities` replays it against the port
+`cargo test -p rs09-server --test all suite::activities::` replays it against the port
 with the real native scene, Region.load and `dynamic_region` over the same
 cache. Fourteen deliberate breaks of the port were run against the replay
 (the instanced logout spawn, the unlock/reset order, the "real-end"

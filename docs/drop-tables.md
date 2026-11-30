@@ -184,7 +184,7 @@ tables and the sharing this corpus recorded from the original.
 ## Reproduction
 
 ```powershell
-cargo test -p rs09-server --test drop_tables
+cargo test -p rs09-server --test all suite::drop_tables::
 cargo xtask drop-tables-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

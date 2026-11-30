@@ -1,0 +1,39 @@
+package core.game.node.entity;
+import core.game.node.Node;
+import core.game.node.entity.combat.ImpactHandler;
+import core.game.node.entity.impl.Animator;
+import core.game.node.entity.impl.WalkingQueue;
+import core.game.world.map.Location;
+import core.game.world.update.UpdateMasks;
+import core.game.world.update.flag.context.Animation;
+// The case's entity; every member the sources call is recorded.
+public abstract class Entity extends Node {
+    private final ImpactHandler impactHandler = new ImpactHandler(this);
+    private final UpdateMasks updateMasks = new UpdateMasks(this);
+    private final WalkingQueue walkingQueue = new WalkingQueue(this);
+    private final Properties properties = new Properties(this);
+    private final Animator animator = new Animator(this);
+    public Entity() { super(null, null); }
+    @Override public Location getLocation() {
+        oracle.W.emit("location", oracle.W.label(this));
+        return oracle.W.at();
+    }
+    public void setLocation(Location location) { oracle.W.emit("set_location", oracle.W.label(this), oracle.W.loc(location)); }
+    public boolean animate(Animation animation) {
+        oracle.W.emit("animate", oracle.W.label(this), oracle.W.anim(animation));
+        return true;
+    }
+    public boolean graphics(core.game.world.update.flag.context.Graphics graphics) {
+        oracle.W.emit("graphics", oracle.W.label(this), graphics.getId());
+        return true;
+    }
+    public Animator getAnimator() { return animator; }
+    public ImpactHandler getImpactHandler() { return impactHandler; }
+    public UpdateMasks getUpdateMasks() { return updateMasks; }
+    public WalkingQueue getWalkingQueue() { return walkingQueue; }
+    public Properties getProperties() { return properties; }
+    public void lock() { oracle.W.emit("lock", oracle.W.label(this)); }
+    public void lock(int ticks) { oracle.W.emit("lock_for", oracle.W.label(this), ticks); }
+    public void unlock() { oracle.W.emit("unlock", oracle.W.label(this)); }
+    public void faceLocation(Location location) { oracle.W.emit("face", oracle.W.label(this), oracle.W.loc(location)); }
+}

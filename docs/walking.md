@@ -37,7 +37,7 @@ retained point/location aliases, callbacks, return values and failure prefixes.
 Generated fixture and source hashes are checked in Rust tests and CI.
 
 ```powershell
-cargo test -p rs09-server --test walking
+cargo test -p rs09-server --test all suite::walking::
 cargo xtask walking-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

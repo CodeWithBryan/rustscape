@@ -47,7 +47,7 @@ and approach/arrival binding, PickupHandler world/inventory/profile services and
 packet-loop binding. These tests do not establish live Take, full interactions,
 complete classes, performance improvements or player capacity.
 
-Run `cargo test -p rs09-server --test interaction_options --test ground_action`
+Run `cargo test -p rs09-server --test all -- suite::interaction_options:: suite::ground_action::`
 and `cargo xtask interaction-options-oracle --check` /
 `cargo xtask ground-action-oracle --check` with Python3.10+ and JDK11. Shared
 legacy, ground and packet regression gates are listed in AGENTS.md.

@@ -202,6 +202,6 @@ ActivityPlugin, CutscenePlugin, Cutscene) is `world/activities`
 (docs/activities.md).
 
 ```powershell
-cargo test -p rs09-server --test dialogue_dsl --test dialogue --test npc_classes
+cargo test -p rs09-server --test all -- suite::dialogue_dsl:: suite::dialogue:: suite::npc_classes::
 cargo xtask dialogue-dsl-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
 ```

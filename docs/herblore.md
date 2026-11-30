@@ -32,7 +32,7 @@ docs/consumables.md.
   is recorded from the unmodified sources above with the unmodified
   `SkillPulse`, `Pulse`, `GrindingItem`, `Quests` and `IntType`, compiled
   with Kotlin 1.8.20/JDK 11 (`oracle/herblore/generate.py`, `cargo xtask
-  herblore-oracle`), and `cargo test -p rs09-server --test herblore`
+  herblore-oracle`), and `cargo test -p rs09-server --test all suite::herblore::`
   replays every case over this module and compares each result and each
   recorded call in order. One operation compares the three tables row by
   row and another the three registrations with their ids.

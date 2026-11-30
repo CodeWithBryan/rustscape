@@ -36,6 +36,8 @@ pub enum Pending {
     Listener(Arrival<super::items::Node, super::items::Node>),
     /// `UseWithHandler.run`'s movement pulse body (`UseWithHandler$1`).
     UseWith(crate::world::packet_handlers::use_with::Body<super::items::Node>),
+    /// AgilityHandler.walk's movement pulse body (`AgilityHandler$7`).
+    Agility(crate::world::agility::AgilityPulse),
 }
 
 /// A pending arrival: its option handle (the identity the walk host finds
@@ -86,6 +88,8 @@ pub struct Round {
     pub crafting_jewellery: super::items::crafting_jewellery::CraftingJewelleryWorld,
     /// The three leather pulses (super::items::crafting_leather).
     pub crafting_leather: super::items::crafting_leather::CraftingLeatherWorld,
+    /// The Gnome Stronghold course (super::items::agility).
+    pub agility: super::items::agility::AgilityWorld,
     /// The weave plugin and WeavePulse (super::items::crafting_weaving).
     pub crafting_weaving: super::items::crafting_weaving::CraftingWeavingWorld,
     /// StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).

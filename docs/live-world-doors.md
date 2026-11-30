@@ -37,7 +37,7 @@ would give a player a quest door or a toll gate for free, so:
   oracle/world-trace compiles it and reads the registries by reflection;
   two fresh JVM runs must agree.
 - `world/door_claims.txt` is that file, embedded in the server
-  (`world::door_claims`); `cargo test -p rs09-server --test door_claims`
+  (`world::door_claims`); `cargo test -p rs09-server --test all suite::door_claims::`
   checks the two are byte for byte the same.
 - `Live::door_handle` refuses a listed pair by name (a live log line, no
   message to the player) before the door rules run. A `PluginInteraction`

@@ -417,7 +417,7 @@ TODO: the classes and members, and what the live world does with them (registrat
 ## The corpus
 
 `cargo xtask {topic}-oracle --check` (Python, JDK 11, the pinned reference and ConstLib) compiles the source unchanged
-over the dialogue content kit and reproduces `fixtures/{topic}`; `cargo test -p rs09-server --test content_{snake(topic)}`
+over the dialogue content kit and reproduces `fixtures/{topic}`; `cargo test -p rs09-server --test all suite::content_{snake(topic)}::`
 replays it natively. TODO: the cases and their counts.
 
 ## Services
@@ -508,6 +508,10 @@ def main():
                     'always = "runs through xtask\'s <topic>-oracle fallback arm, whose generator the input check cannot resolve"\n')
         written.append('oracle/ci.toml (registered)')
     rustfmt(written)
+    # The new tests/content_<module>.rs is a suite of the merged test binary:
+    # list it (and turn the docs' new --test command into the merged form).
+    subprocess.run([sys.executable, str(ROOT / 'tools/merge_tests.py')], cwd=ROOT, check=True)
+    written.append('crates/server/tests/all/suite.rs (tools/merge_tests.py)')
     print('Wrote:\n' + '\n'.join('  ' + w for w in written))
     print('\nOutside calls found (now Host methods; fix their signatures):\n' + ('\n'.join('  ' + c for c in calls) or '  none'))
     if shared:
@@ -523,7 +527,7 @@ def main():
     print(f'\nThe empty corpus is not a port yet: --check and the replay refuse a corpus without designed cases or '
           f'a scope with TODO in it.\nNext: fill oracle/{topic}/cases.py and SCOPE, run `cargo xtask {topic}-oracle` '
           f'(then --check), port the stubs in world/content/{area}/{module}.rs and run `cargo test -p rs09-server '
-          f'--test content_{module}`. Then answer live/ported/{module}.rs and list the class in '
+          f'--test all suite::content_{module}::`. Then answer live/ported/{module}.rs and list the class in '
           'content::LIVE_DIALOGUES (docs/content-porting.md, step 6).')
 
 

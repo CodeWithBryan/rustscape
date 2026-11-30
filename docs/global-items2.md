@@ -149,7 +149,7 @@ yet.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test global_items2
+cargo test -p rs09-server --test all suite::global_items2::
 cargo xtask global-items2-oracle --check --java-home <jdk11>
 ```
 

@@ -84,7 +84,7 @@ source call paths rather than silently correcting these transformations.
 ## Verification and integration
 
 ```powershell
-cargo test -p xtask --test game_packets
+cargo test -p xtask --test all suite::game_packets::
 cargo xtask game-packets-oracle --check --python <python> --java-home <jdk11>
 ```
 

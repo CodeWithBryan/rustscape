@@ -52,7 +52,7 @@ rotation shifts, near outcomes, null results, reentrant replacements and failure
 prefixes. Source and fixture hashes are checked in Rust tests and CI.
 
 ```powershell
-cargo test -p rs09-server --test movement
+cargo test -p rs09-server --test all suite::movement::
 cargo xtask movement-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

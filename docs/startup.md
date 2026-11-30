@@ -371,4 +371,4 @@ the per-class table says exactly which.
 `cargo xtask startup-draws-oracle --check --java-home <JDK 11>` (and
 `--python` where needed). The first compiles the original server once (about
 three minutes, shared with `world-trace-oracle`); each boots it twice (about a
-minute each). Then `cargo test -p rs09-server --test startup`.
+minute each). Then `cargo test -p rs09-server --test all suite::startup::`.

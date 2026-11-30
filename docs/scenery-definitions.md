@@ -37,7 +37,7 @@ comparison; options exclude exact `null` and optionally exact `Examine` values.
 ## Verification
 
 ```powershell
-cargo test -p rs09-server --test scenery_definitions
+cargo test -p rs09-server --test all suite::scenery_definitions::
 cargo xtask scenery-definition-oracle --check --python <python> --java-home <jdk11>
 python tools/port_scenery_schema.py --check
 cargo run --release -p xtask -- scenery-definition-audit --python <python> --java-home <jdk11>

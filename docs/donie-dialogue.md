@@ -26,8 +26,8 @@ default, so the live run cannot tell them apart; the corpus does (`serverName: "
 ## The corpus
 
 `cargo xtask donie-dialogue-oracle --check` (Python, JDK 11, the pinned reference and ConstLib 1.4.28) compiles the
-source unchanged over the dialogue content kit and reproduces `fixtures/donie-dialogue`; `cargo test -p rs09-server
---test content_donie_dialogue` replays it natively. 322 cases: 15 designed and 307 injected failures (every recorded
+source unchanged over the dialogue content kit and reproduces `fixtures/donie-dialogue`; `cargo
+test -p rs09-server --test all suite::content_donie_dialogue::` replays it natively. 322 cases: 15 designed and 307 injected failures (every recorded
 call of each swept action failing once in turn, each distinct failure once); 1,196 actions, 32,154 recorded calls.
 
 The designed cases: the greeting; the options; each of the three branches to the end and past it; the weather line

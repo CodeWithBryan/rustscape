@@ -39,8 +39,8 @@ original makes outside these classes is a required method with no default.
   `runTask`, `sendSkillDialogue` and `SkillDialogueBuilder` spliced
   verbatim, compiled with Kotlin 1.8.20/JDK 11
   (`oracle/crafting-wares/generate.py`, `cargo xtask
-  crafting-wares-oracle`), and `cargo test -p rs09-server --test
-  crafting_wares` replays every case over this module and compares each
+  crafting-wares-oracle`), and `cargo test -p rs09-server --test all
+  suite::crafting_wares::` replays every case over this module and compares each
   result and each recorded call in order. One operation compares the two
   tables row by row and another the registrations with their lambda
   classes.

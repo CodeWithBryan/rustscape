@@ -58,7 +58,7 @@ all 259 chunk-sync records and all 1,831 item-definition observations remain
 byte-for-byte unchanged after extending the harness.
 
 ```powershell
-cargo test -p rs09-server --test ground_manager --test chunk_sync
+cargo test -p rs09-server --test all -- suite::ground_manager:: suite::chunk_sync::
 cargo xtask ground-manager-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

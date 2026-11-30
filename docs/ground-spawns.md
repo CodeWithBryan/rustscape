@@ -37,7 +37,7 @@ subtype visibility, duplicate destroys and newly submitted pulse ordering.
 Native regressions additionally verify canonical task and Item ownership release.
 
 ```powershell
-cargo test -p rs09-server --test ground_spawn --test ground_manager --test chunk_sync
+cargo test -p rs09-server --test all -- suite::ground_spawn:: suite::ground_manager:: suite::chunk_sync::
 cargo xtask ground-spawn-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```
 

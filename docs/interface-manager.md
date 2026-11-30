@@ -56,7 +56,7 @@ remain `not_replaced`; this kernel is not complete UI/server/game replacement or
 a performance claim.
 
 ```powershell
-cargo test -p rs09-server --test interfaces --test bank_pin --test owned_player
+cargo test -p rs09-server --test all -- suite::interfaces:: suite::bank_pin:: suite::owned_player::
 cargo test -p rs09-server --example movement_session --example npc_session --example player_session
 cargo xtask interfaces-oracle --check --java-home runs/jdk11/jdk-11.0.32.1+1
 ```

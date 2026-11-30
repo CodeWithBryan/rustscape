@@ -60,5 +60,5 @@ varp store. Their runtime loads archive22 and both pinned custom definitions
 before admission; UI metadata no longer substitutes an outgoing frame for a
 player-state mutation. This is still a development admission path.
 
-Reproduce with `cargo test -p rs09-server --test variables` and
+Reproduce with `cargo test -p rs09-server --test all suite::variables::` and
 `cargo xtask variables-oracle --check --java-home PATH_TO_JDK11`.

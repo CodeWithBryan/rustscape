@@ -1041,6 +1041,20 @@ impl<S: Services> World<'_, S> {
             Arrival::Interaction(approach),
         )
     }
+    /// `MovementPulse(mover, location)` (the two-argument constructor: no
+    /// destination flag, the default pathfinder, not forced to run) toward
+    /// a plain location, whose arrival is the approach's: AgilityHandler.walk's
+    /// pulse to an obstacle's start tile (the live world's agility).
+    pub fn location_motion(&mut self, approach: Approach, location: Location) -> Result<Movement> {
+        let player = approach.player;
+        self.construct_motion(
+            player,
+            Some(location),
+            false,
+            None,
+            Arrival::Interaction(approach),
+        )
+    }
     /// `MovementPulse(mover, destination, pathfinder)` (the four-argument
     /// constructor with `forceRun` false) whose arrival is the approach's:
     /// a familiar's `startFollowing` pulse (the live world's familiars).
@@ -1143,6 +1157,14 @@ impl<S: Services> World<'_, S> {
     pub fn queue_add(&mut self, node: Node, x: i32, y: i32) -> Result<()> {
         let q = self.queue(node)?;
         navigation::add(&mut Walking { world: self, node }, &q, x, y).map_err(Error::Movement)
+    }
+    /// `entity.getWalkingQueue().addPath(x, y, runDisabled)` on its own
+    /// (AgilityHandler.walk).
+    pub fn queue_add_run(&mut self, node: Node, x: i32, y: i32, run_disabled: bool) -> Result<()> {
+        let q = self.queue(node)?;
+        q.clone()
+            .add_path(&mut Walking { world: self, node }, x, y, Some(run_disabled))
+            .map_err(|e| Error::Movement(navigation::walking_error(e)))
     }
     pub fn find_path(
         &mut self,

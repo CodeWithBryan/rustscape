@@ -71,7 +71,7 @@ recorded calls: tables of every small size under five seed pairs, sixteen
 weight sets (zero, negative, huge, tiny, infinite, NaN, signed zero), null,
 int and duplicate elements, every `removeAt` index, the inherited members,
 a random walk, and every camera member with and without a player.
-`cargo test -p rs09-server --test api_utils` replays them with
+`cargo test -p rs09-server --test all suite::api_utils::` replays them with
 `rs09_game_core::random::JavaRandom` under the same seeds: recorded draws and
 packets in order, results, errors, the entries and total weight (as bits) and
 the camera context after every operation.

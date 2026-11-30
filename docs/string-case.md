@@ -20,7 +20,7 @@ The adaptation retains the original OpenJDK notices and Classpath exception; see
 THIRD_PARTY_NOTICES.md and third-party/openjdk11-case.json.
 
 ```powershell
-cargo test -p xtask --test string_case
+cargo test -p xtask --test all suite::string_case::
 cargo xtask string-case-oracle --check --python <python> --java-home <jdk11>
 python tools/port_jdk_lower.py --check
 ```

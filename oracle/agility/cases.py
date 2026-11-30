@@ -1,0 +1,178 @@
+"""Designed corpus for AgilityHandler, AgilityCourse and the Gnome Stronghold and Barbarian Outpost courses."""
+
+GNOME = [(2295, "walk-across"), (2285, "climb-over"), (35970, "climb"), (2312, "walk-on"), (4059, "walk-on"),
+         (2314, "climb-down"), (2315, "climb-down"), (2286, "climb-over"), (4058, "squeeze-through"),
+         (154, "squeeze-through"), (999, "walk-on")]
+# Where each obstacle is in the world, and where a player stands to use it.
+SPOTS = {2295: ([2474, 3435, 0], [2474, 3436, 0]), 2285: ([2475, 3426, 0], [2475, 3425, 0]),
+         35970: ([2473, 3422, 1], [2473, 3423, 1]), 2312: ([2478, 3420, 2], [2477, 3420, 2]),
+         4059: ([2483, 3420, 2], [2483, 3420, 2]), 2314: ([2486, 3419, 2], [2485, 3419, 2]),
+         2315: ([2487, 3419, 2], [2485, 3420, 2]), 2286: ([2483, 3426, 0], [2485, 3425, 0]),
+         4058: ([2487, 3431, 0], [2487, 3430, 0]), 154: ([2484, 3431, 0], [2484, 3430, 0]), 999: ([0, 0, 0], [0, 0, 0])}
+
+
+def state(at=(2474, 3436, 0), level=50, lifepoints=99, ticks=100, queue=7, seed=1, durations=None, barcrawl=(False, False)):
+    return dict(at=list(at), level=level, lifepoints=lifepoints, ticks=ticks, queue=queue, seed=seed,
+                durations=durations or {"828": 2, "1950": 3, "760": 2}, barcrawl=list(barcrawl))
+
+
+# The Barbarian Outpost's obstacles: id, option, where it is and where a player stands to use it.
+BARB = [(2115, "open", [2545, 3569, 0], [2545, 3570, 0]), (2116, "open", [2546, 3569, 0], [2546, 3570, 0]),
+        (2282, "swing-on", [2551, 3550, 0], [2551, 3554, 0]), (2294, "walk-across", [2550, 3546, 0], [2551, 3546, 0]),
+        (20211, "climb-over", [2538, 3546, 0], [2539, 3546, 0]), (2302, "walk-across", [2535, 3547, 1], [2536, 3547, 1]),
+        (1948, "climb-over", [2536, 3553, 0], [2535, 3553, 0]), (1948, "climb-over", [2539, 3553, 0], [2538, 3553, 0]),
+        (1948, "climb-over", [2542, 3553, 0], [2541, 3553, 0]), (999, "x", [0, 0, 0], [0, 0, 0])]
+
+
+def op(name, **fields):
+    return dict(op=name, **fields)
+
+
+def set_(**changes):
+    return op("set", state=changes)
+
+
+def pulses(*ks):
+    return [op("pulse", k=k) for k in ks]
+
+
+def census(out):
+    kinds = {}
+    for case in out:
+        for o, result in zip(case["ops"], case["expected"]):
+            key = o["op"] + (":throws" if "throws" in result else "")
+            kinds[key] = kinds.get(key, 0) + 1
+    return dict(sorted(kinds.items()))
+
+
+def requests():
+    cases = []
+
+    def add(st, ops):
+        cases.append(dict(state=st, ops=ops))
+
+    # The course's configure, then every obstacle with and without its trainers made.
+    add(state(), [op("configure")])
+    for configured in [True, False]:
+        for extension in [None, True]:
+            for id, option in GNOME:
+                loc, stand = SPOTS[id]
+                ops = ([op("configure")] if configured else []) + ([op("extension", gnome=True)] if extension else [])
+                ops += [op("handle", id=id, loc=loc, option=option)]
+                # Every pulse it submitted, in turn, then a stop of each.
+                ops += pulses(0, 1, 2, 3, 0) + [op("stop", k=k) for k in range(4)] + pulses(4, 5)
+                ops += [op("logout", key="agility"), op("logout", key="forcewalk")]
+                add(state(at=stand), ops)
+    # A walk from elsewhere: the MovementPulse, then its pulse after arriving.
+    for id in [2295, 2312]:
+        loc, stand = SPOTS[id]
+        add(state(at=[2470, 3440, 0]), [op("configure"), op("handle", id=id, loc=loc, option="walk-on"),
+                                         op("pulse", k=0), set_(at=stand), op("pulse", k=0), op("pulse", k=1), op("pulse", k=2)])
+    # The pipes: the wrong side, a pipe in use, the lap's last obstacle, the delayed movements.
+    for id in [154, 4058]:
+        loc, stand = SPOTS[id]
+        for ticks, used in [(100, None), (95, 104), (95, 105), (95, 106)]:
+            ops = [op("configure"), op("handle", id=id, loc=[loc[0], 3435, 0], option="squeeze-through")]
+            if used is not None:
+                ops += [set_(ticks=used - 10), op("handle", id=id, loc=loc, option="squeeze-through"), set_(ticks=ticks)]
+            ops += [op("handle", id=id, loc=loc, option="squeeze-through")]
+            ops += pulses(0, 1, 2, 3, 4, 5, 6) + [op("stop", k=k) for k in range(9)]
+            add(state(at=stand, ticks=ticks), ops)
+    # A whole lap: every obstacle's flag in order, the last one paying the lap.
+    lap = [(2295, 0), (2285, 1), (35970, 2), (2312, 3), (2314, 4), (2286, 5), (154, 6)]
+    ops = [op("configure")]
+    for id, index in lap:
+        ops += [op("setObstacleFlag", index=index)] if index == 0 else []
+        ops += [op("handle", id=id, loc=SPOTS[id][0], option="x")]
+    add(state(), ops + [op("getCourse")] + [op("setObstacleFlag", index=i) for i in [0, 1, 2, 3, 4, 5, 6, 6, 7, -1]])
+    for skip in range(7):
+        add(state(), [op("extension", gnome=True)] + [op("flag", index=i) for i in range(7) if i != skip] + [op("flag", index=6)])
+    add(state(), [op("extension", gnome=True), op("flag", index=7), op("flag", index=-1)])
+    add(state(), [op("setObstacleFlag", index=0), op("getCourse"), op("getCourse"), op("extension", gnome=False), op("getCourse")])
+
+    # The handler's own forms.
+    for level in [1, 10, 30, 50, 69, 70, 99]:
+        for seed in [1, 2, 3]:
+            add(state(level=level, seed=seed),
+                [op("hasFailed", level=lv, chance=ch) for lv in [1, 20, 30, 60] for ch in [0.0, 0.5, 1.0, 2.0]])
+    for hit, message in [(0, None), (5, "You fall."), (-1, "Ouch")]:
+        for direction in [None, "NORTH", "WEST"]:
+            for at in [[2474, 3436, 0], [2470, 3436, 0]]:
+                add(state(at=at), [op("failWalk", delay=d, start=[2474, 3436, 0], end=[2474, 3431, 0], dest=[2474, 3430, 0], anim=a,
+                                      speed=s, hit=hit, message=message, direction=direction)
+                                   for d, a, s in [(1, 1950, 10), (3, None, 5)]]
+                    + [op("stop", k=0), op("stop", k=1), op("pulse", k=0)])
+    for anim in [None, 1950, 828]:
+        for hit in [0, 4]:
+            for at in [[2474, 3430, 0], [2474, 3431, 0]]:
+                add(state(at=at), [op("fail", delay=2, dest=[2474, 3430, 0], anim=anim, hit=hit, message="You slip."),
+                                   op("pulse", k=0), op("pulse", k=0), op("fail", delay=0, dest=[1, 2, 3], anim=anim, hit=hit, message=None),
+                                   op("pulse", k=1)])
+    for index in [-1, 0, 3, 6, 7]:
+        for xp in [0.0, 7.5]:
+            for message in [None, "Done."]:
+                walks = [op("forceWalk", index=index, start=[2484, 3430, 0], end=[2484, 3433, 0], anim=a, speed=s, xp=xp, message=message, **extra)
+                         for a, s, extra in [(844, 10, {}), (10580, 20, dict(direction="SOUTH")), (None, 10, dict(delay=0)),
+                                              (844, 10, dict(delay=3)), (844, 10, dict(direction=None))]]
+                add(state(at=[2484, 3429, 0]), [op("extension", gnome=True)] + walks + pulses(0, 1, 2, 3, 4, 5, 3, 4)
+                    + [op("stop", k=k) for k in range(7)] + [op("logout", key="forcewalk")])
+    for index in [-1, 1, 6]:
+        for delay in [None, 0, 1, 4]:
+            for message in [None, "Up."]:
+                extra = {} if delay is None else dict(delay=delay)
+                add(state(), [op("extension", gnome=True), op("climb", index=index, anim=828, dest=[2473, 3420, 2], xp=5.0, message=message, **extra),
+                              op("climb", index=index, anim=None, dest=None, xp=0.0, message=None, **extra), op("pulse", k=0), op("pulse", k=1)])
+    for index in [-1, 0, 6]:
+        for infinite in [None, True, False]:
+            for queue in [0, 7]:
+                for anim in [None, 155]:
+                    extra = {} if infinite is None else dict(infinite=infinite)
+                    add(state(at=[2474, 3436, 0], queue=queue),
+                        [op("extension", gnome=True), op("walk", index=index, start=[2474, 3436, 0], end=[2474, 3429, 0], anim=anim, xp=7.5,
+                                                         message="Across.", **extra),
+                         op("walk", index=index, start=[2474, 3437, 0], end=[2474, 3429, 0], anim=anim, xp=0.0, message=None, **extra),
+                         op("pulse", k=0), op("pulse", k=1), op("logout", key="agility")])
+    for lifepoints in [0, 10, 23, 24, 25, 99, 990]:
+        add(state(lifepoints=lifepoints), [op("hit")])
+    # getDestination over the obstacles, and the net's clamp.
+    for id, (loc, stand) in SPOTS.items():
+        add(state(at=stand), [op("destination", id=id, loc=loc), op("destination", id=id, loc=[loc[0], 3431, 0])])
+    for x in [2480, 2483, 2484, 2485, 2490]:
+        add(state(at=[x, 3424, 0]), [op("destination", id=2286, loc=[2483, 3426, 0])])
+    # The Barbarian Outpost course: configure, each obstacle from its side and the other, failing and not.
+    add(state(), [op("configure", barb=True)])
+    for id, option, loc, stand in BARB:
+        for seed in [1, 2, 3, 4]:
+            for level in [1, 99]:
+                for at in [stand, [stand[0] + 2, stand[1] - 5, stand[2]]]:
+                    ops = [op("extension", barb=True)] if seed % 2 else []
+                    ops += [op("handle", barb=True, id=id, loc=loc, option=option)]
+                    ops += pulses(0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5) + [op("stop", k=k) for k in range(6)]
+                    add(state(at=at, level=level, seed=seed), ops)
+    # The gates by the barcrawl, the rope in use, the card and the scorpions.
+    for barcrawl in [(False, False), (True, False), (True, True), (False, True)]:
+        for id in [2115, 2116]:
+            loc, stand = BARB[id - 2115][2:]
+            add(state(at=stand, barcrawl=barcrawl), [op("handle", barb=True, id=id, loc=loc, option="open")])
+    for ticks, delay_set in [(100, 99), (100, 101), (100, 102)]:
+        add(state(at=[2551, 3554, 0], ticks=ticks, seed=7),
+            [op("handle", barb=True, id=2282, loc=[2551, 3550, 0], option="swing-on"), set_(ticks=delay_set),
+             op("handle", barb=True, id=2282, loc=[2551, 3550, 0], option="swing-on")])
+    add(state(), [op("handle", barb=True, node="item", id=455, option="read")])
+    for id in [385, 386, 387, 388]:
+        add(state(), [op("handle", barb=True, node="npc", id=id, option="pick-up")])
+    add(state(), [op("handle", barb=True, node="npc", id=2282, option="x"), op("handle", barb=True, node="item", id=20211, option="x")])
+    # The swim pulse to its end, after a failed log.
+    for seed in range(1, 12):
+        add(state(at=[2551, 3546, 0], level=1, seed=seed, lifepoints=40),
+            [op("extension", barb=True), op("handle", barb=True, id=2294, loc=[2550, 3546, 0], option="walk-across")]
+            + pulses(*([0, 1, 2] * 12)) + pulses(3, 4, 5, 3, 4, 5))
+    # A whole lap of flags: the walls give 4, 5 and 6.
+    add(state(), [op("extension", barb=True)] + [op("setObstacleFlag", index=i) for i in range(6)] + [op("getCourse", barb=True),
+                  op("getCourse"), op("getCourse", barb=True)])
+    for id, option, loc, stand in BARB:
+        add(state(at=stand), [op("destination", barb=True, id=id, loc=loc)])
+    add(state(), [op("destination", barb=True, node="npc", id=2282)])
+    for n, case in enumerate(cases):
+        case["id"] = n
+    return cases

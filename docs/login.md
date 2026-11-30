@@ -56,7 +56,7 @@ Ordinary tests use portable committed expectations and require no JVM, compiler
 or game assets:
 
 ```powershell
-cargo test -p xtask --test login
+cargo test -p xtask --test all suite::login::
 cargo test -p rs09-server --test login
 ```
 

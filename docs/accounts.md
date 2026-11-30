@@ -62,7 +62,7 @@ No JVM is part of the account runtime.
 ## Reproduce checks
 
 ```powershell
-cargo test -p rs09-server --test auth
+cargo test -p rs09-server --test all suite::auth::
 cargo xtask auth-oracle --check --java-home PATH_TO_JDK_11
 cargo xtask auth-interop --java-home PATH_TO_JDK_11
 ```

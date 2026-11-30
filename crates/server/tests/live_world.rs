@@ -435,9 +435,12 @@ impl Client {
         while !done(self) {
             assert!(
                 Instant::now() < end && !self.closed,
-                "{}: timed out waiting for {what} (closed: {})",
+                "{}: timed out waiting for {what} (closed: {}, at {:?} plane {}, last messages {:?})",
                 self.name,
-                self.closed
+                self.closed,
+                self.base.map(|_| self.position()),
+                self.players.plane,
+                &self.messages[self.messages.len().saturating_sub(5)..]
             );
             if ping.elapsed() > Duration::from_secs(5) {
                 self.send(frame(93, &[])).await;
@@ -839,7 +842,8 @@ enum Termination {
 /// when the world terminates: the queue's forced clear saves it. With
 /// `::shutdown`, a third character's save path is a directory, so its save
 /// cannot be written: the summary reports the failed save (`run()` exits
-/// with an error then).
+/// with an error then). With `::update`, a character with a summoned
+/// spirit wolf is online: the termination's save holds the familiar.
 #[test]
 fn live_world_termination_saves_every_player() {
     let Some((cache, data)) = inputs() else {
@@ -900,6 +904,7 @@ fn live_world_termination_saves_every_player() {
         let name = format!("termination{n}");
         let queued = format!("termqueued{n}");
         let blocked = format!("termblock{n}");
+        let familiar = format!("termfam{n}");
         let ended = running.ended();
         let terminate = running.terminate_flag();
         let players = saves.join("players");
@@ -959,7 +964,44 @@ fn live_world_termination_saves_every_player() {
                     // The save path becomes a directory: no save can land.
                     std::fs::create_dir_all(players.join(format!("{blocked}.json"))).unwrap();
                 }
-                Termination::Update => {}
+                Termination::Update => {
+                    // A character with a summoned familiar (the live
+                    // world's familiars): its first logout makes its save,
+                    // which gets the spirit wolf pouch, Summoning 13 and
+                    // Wolf Whistle; it logs in again and summons.
+                    let first = enter(server.tcp, &familiar).await;
+                    drop(first);
+                    let save = players.join(format!("{familiar}.json"));
+                    let end = Instant::now() + Duration::from_secs(20);
+                    while !save.exists() {
+                        assert!(Instant::now() < end, "{familiar}'s first save");
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                    }
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                    write_save_with(
+                        &players,
+                        &familiar,
+                        &familiar,
+                        [3222, 3222, 0],
+                        &[(0, 12047, 1)],
+                        |save| {
+                            save["quests"]["questStages"]
+                                .as_array_mut()
+                                .expect("the save's quest stages")
+                                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+                            save["skills"][23]["static"] = Value::String("13".into());
+                            save["skills"][23]["dynamic"] = Value::String("13".into());
+                            save["skills"][23]["experience"] = Value::String("2107.0".into());
+                        },
+                    );
+                    let mut fam = enter(server.tcp, &familiar).await;
+                    fam.send(item_option4(12047, 0)).await;
+                    fam.until_pinging(Duration::from_secs(15), "the spirit wolf summoned", |c| {
+                        c.slot_of(93, 12047).is_none() && !nearest_npcs(c, &[6829]).is_empty()
+                    })
+                    .await;
+                    kept = Some(fam);
+                }
             }
             let from = one.frames.len();
             let outcome = match how {
@@ -1036,7 +1078,7 @@ fn live_world_termination_saves_every_player() {
             "{how:?}: {summary:?}"
         );
         assert!(summary.saves_skipped.is_empty(), "{how:?}: {summary:?}");
-        let online = if how == Termination::Update { 1 } else { 2 };
+        let online = 2;
         assert_eq!(
             t.players_at, online,
             "{how:?}: the players the termination found"
@@ -1084,6 +1126,18 @@ fn live_world_termination_saves_every_player() {
             assert!(
                 (3210..3235).contains(&xyz[0]) && (3205..3235).contains(&xyz[1]),
                 "{queued}'s saved location near the man: {location}"
+            );
+        }
+        if how == Termination::Update {
+            // The familiar summoned when the world terminated is in the
+            // termination's save (PlayerSaver.saveFamiliarManager).
+            let text = std::fs::read_to_string(players.join(format!("{familiar}.json")))
+                .unwrap_or_else(|e| panic!("{familiar}.json: {e}"));
+            let saved: Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(
+                saved["familiarManager"]["familiar"]["originalId"], "6829",
+                "the saved familiar: {}",
+                saved["familiarManager"]
             );
         }
         let text = std::fs::read_to_string(players.join(format!("{name}.json")))
@@ -1652,6 +1706,12 @@ async fn drive(
                 "events" => events_scenario(address, saves).await,
                 "multiway" => multiway_scenario(address, saves).await,
                 "donie" => donie_scenario(address, saves).await,
+                "skilltutors" => skill_tutors_scenario(address, saves).await,
+                "woodsman" => woodsman_scenario(address, saves).await,
+                "lumbridgeguide" => lumbridge_guide_scenario(address, saves, accounts).await,
+                "harlan" => harlan_scenario(address, saves).await,
+                "nemarti" => nemarti_scenario(address, saves).await,
+                "mikasi" => mikasi_scenario(address, saves).await,
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1733,6 +1793,12 @@ async fn drive(
     events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
     donie_scenario(address, saves).await;
+    skill_tutors_scenario(address, saves).await;
+    woodsman_scenario(address, saves).await;
+    lumbridge_guide_scenario(address, saves, accounts).await;
+    harlan_scenario(address, saves).await;
+    nemarti_scenario(address, saves).await;
+    mikasi_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
     hook.await.expect("the prayer hook scenario");
     restorer.await.expect("the door restoration scenario");
@@ -6358,6 +6424,8 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     weaving_part(address, &players).await;
     armour_part(address, &players).await;
     lights_part(address, &players).await;
+    agility_part(address, &players).await;
+    barbarian_part(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -8048,6 +8116,266 @@ async fn weaving_part(address: std::net::SocketAddr, players: &std::path::Path) 
     );
     eprintln!("loomman was refused a sack and wove a strip of cloth and a basket");
     loom.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The agility part of the gather scenario: one lap of the Gnome
+/// Stronghold course (GnomeStrongholdCourse over AgilityHandler): the log
+/// balance and the tightrope walked with the render animation, the two
+/// nets and the two trees climbed, and the pipe squeezed through with
+/// three forced movements (the ForceMove mask). Every obstacle's
+/// experience and the lap's 39 come to 86.5.
+async fn agility_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let start = [2474, 3438, 0];
+    write_save_with(players, "traceone", "gnomerun", start, &[], |_| {});
+    let (code, run) = Client::login(address, "gnomerun").await;
+    assert_eq!(code, 2, "gnomerun's login");
+    let mut run = run.unwrap();
+    run.until(Duration::from_secs(10), "gnomerun's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = run.messages.len();
+    // The plane of a climb is the player update's (no rebuild follows).
+    let at = |c: &Client, to: [i32; 3]| {
+        c.base.is_some() && {
+            let [x, y, _] = c.position();
+            [x, y, c.players.plane] == to
+        }
+    };
+
+    // The log balance: walked to its start tile (getDestination), then
+    // seven tiles south over eight ticks.
+    run.send(scenery_option1(2295, 2474, 3435)).await;
+    run.until_pinging(Duration::from_secs(30), "across the log", |c| {
+        at(c, [2474, 3429, 0]) && said(c, from, "...You make it safely to the other side.")
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The first net: one plane up, a tile south of the net.
+    run.send(scenery_option1(2285, 2473, 3425)).await;
+    run.until_pinging(Duration::from_secs(30), "over the first net", |c| {
+        at(c, [2473, 3424, 1])
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The tree branch to the platform.
+    run.send(scenery_option1(35970, 2473, 3422)).await;
+    run.until_pinging(Duration::from_secs(30), "up the tree", |c| {
+        at(c, [2473, 3420, 2]) && said(c, from, "...To the platform above.")
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The tightrope from its start tile, six tiles east.
+    run.send(scenery_option1(2312, 2478, 3420)).await;
+    run.until_pinging(Duration::from_secs(30), "across the tightrope", |c| {
+        at(c, [2483, 3420, 2]) && said(c, from, "You carefully cross the tightrope.")
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // Down the tree.
+    run.send(scenery_option1(2314, 2486, 3419)).await;
+    run.until_pinging(Duration::from_secs(30), "down the tree", |c| {
+        at(c, [2487, 3420, 0]) && said(c, from, "You land on the ground.")
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The second net: from the tile south of it, two tiles north.
+    run.send(scenery_option1(2286, 2485, 3426)).await;
+    run.until_pinging(Duration::from_secs(30), "over the second net", |c| {
+        c.base.is_some() && c.position()[1] == 3427
+    })
+    .await;
+    // The obstacle's lock outlasts its pulse by a tick.
+    run.pump(Duration::from_millis(1500)).await;
+    // The western pipe: from the tile south of it, three forced movements
+    // to the far side.
+    let updates = run.updates.len();
+    run.send(scenery_option1(154, 2484, 3431)).await;
+    run.until_pinging(Duration::from_secs(40), "through the pipe", |c| {
+        at(c, [2484, 3437, 0])
+    })
+    .await;
+    run.pump(Duration::from_secs(2)).await;
+    let base = run.base.expect("a rebuild");
+    let moves: Vec<_> = run.updates[updates..]
+        .iter()
+        .flat_map(|(_, u)| &u.extended)
+        .filter(|e| e.index == players::SELF)
+        .flat_map(|e| &e.fields)
+        .filter_map(|f| match f {
+            players::Field::ForcedMovement {
+                start,
+                destination,
+                direction,
+                ..
+            } => Some((*start, *destination, *direction)),
+            _ => None,
+        })
+        .collect();
+    let scene = |x: i32, y: i32| [x - base[0], y - base[1]];
+    assert_eq!(
+        moves,
+        vec![
+            (scene(2484, 3430), scene(2484, 3433), 0),
+            (scene(2484, 3433), scene(2484, 3435), 0),
+            (scene(2484, 3435), scene(2484, 3437), 0),
+        ],
+        "the pipe's three ForceMove masks, northwards"
+    );
+    assert_eq!(
+        run.skills.get(&16).map(|s| s.1),
+        Some(86),
+        "a lap's agility experience (86.5)"
+    );
+    eprintln!("gnomerun ran a lap of the Gnome Stronghold course: {moves:?}");
+    run.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Barbarian Outpost agility part of the gather scenario: at Agility 99
+/// no obstacle fails. A lap: the rope swing, the log, the net, the ledge,
+/// the ladder down (ClimbActionHandler) and the three low walls.
+async fn barbarian_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let at = |c: &Client, to: [i32; 3]| {
+        c.base.is_some() && {
+            let [x, y, _] = c.position();
+            [x, y, c.players.plane] == to
+        }
+    };
+    let agile = |save: &mut Value| {
+        save["skills"][16]["static"] = Value::String("99".into());
+        save["skills"][16]["dynamic"] = Value::String("99".into());
+        // The experience stays under the 175 an unfinished tutorial caps it at.
+        save["skills"][16]["experience"] = Value::String("0.0".into());
+    };
+    write_save_with(players, "traceone", "barbrun", [2551, 3556, 0], &[], agile);
+    let (code, run) = Client::login(address, "barbrun").await;
+    assert_eq!(code, 2, "barbrun's login");
+    let mut run = run.unwrap();
+    run.until(Duration::from_secs(10), "barbrun's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = run.messages.len();
+    // The rope swing: walked to (2551, 3554) (getDestination), then a
+    // forced movement south over the pit.
+    let updates = run.updates.len();
+    run.send(scenery_option1(2282, 2551, 3550)).await;
+    run.until_pinging(Duration::from_secs(30), "over the rope swing", |c| {
+        at(c, [2551, 3549, 0]) && said(c, from, "You skillfully swing across.")
+    })
+    .await;
+    let base = run.base.expect("a rebuild");
+    let swung = run.updates[updates..]
+        .iter()
+        .flat_map(|(_, u)| &u.extended)
+        .filter(|e| e.index == players::SELF)
+        .flat_map(|e| &e.fields)
+        .any(|f| {
+            matches!(f, players::Field::ForcedMovement { start, destination, .. }
+                if *start == [2551 - base[0], 3554 - base[1]]
+                    && *destination == [2551 - base[0], 3549 - base[1]])
+        });
+    assert!(swung, "the rope swing's ForceMove mask");
+    run.pump(Duration::from_millis(1500)).await;
+    // The log balance, from its east end.
+    run.send(scenery_option1(2294, 2550, 3546)).await;
+    run.until_pinging(Duration::from_secs(30), "across the log", |c| {
+        at(c, [2541, 3546, 0]) && said(c, from, "...You make it safely to the other side.")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    // The net, a tile west and a plane up.
+    run.send(scenery_option1(20211, 2538, 3545)).await;
+    run.until_pinging(Duration::from_secs(30), "up the net", |c| {
+        c.base.is_some() && c.players.plane == 1 && said(c, from, "You climb the netting...")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    // The ledge, four tiles west.
+    run.send(scenery_option1(2302, 2535, 3547)).await;
+    run.until_pinging(Duration::from_secs(30), "across the ledge", |c| {
+        at(c, [2532, 3547, 1]) && said(c, from, "You skillfully edge across the gap.")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    assert_eq!(
+        run.skills.get(&16).map(|s| s.1),
+        Some(65),
+        "the rope, log, net and ledge's agility experience (65.5)"
+    );
+    // Down the ladder beside the ledge.
+    run.send(scenery_option1(3205, 2532, 3545)).await;
+    run.until_pinging(Duration::from_secs(30), "down the ladder", |c| {
+        c.base.is_some() && c.players.plane == 0
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    for (n, x) in [2536, 2539, 2542].into_iter().enumerate() {
+        run.send(scenery_option1(1948, x, 3553)).await;
+        run.until_pinging(Duration::from_secs(30), "over a low wall", |c| {
+            at(c, [x + 1, 3553, 0])
+                && c.messages[from..]
+                    .iter()
+                    .filter(|(_, m)| m == "You climb the low wall...")
+                    .count()
+                    > n
+        })
+        .await;
+        run.pump(Duration::from_millis(1500)).await;
+    }
+    // The last wall flags the sixth obstacle: the lap's 46.2 is paid.
+    assert_eq!(
+        run.skills.get(&16).map(|s| s.1),
+        Some(152),
+        "a lap's agility experience (152.2)"
+    );
+    eprintln!("barbrun ran a lap of the Barbarian Outpost course");
+    run.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // At Agility 1 the log fails unless the second Math.random draw is under
+    // a fiftieth of the first (about one time in a hundred): the walk to the
+    // middle of the log, then the swim pulse, whose own walk out of the
+    // water is AgilityHandler.walk's MovementPulse to its start tile.
+    write_save_with(players, "traceone", "swimrun", [2551, 3549, 0], &[], |_| {});
+    let (code, swim) = Client::login(address, "swimrun").await;
+    assert_eq!(code, 2, "swimrun's login");
+    let mut swim = swim.unwrap();
+    swim.until(Duration::from_secs(10), "swimrun's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let from = swim.messages.len();
+    swim.send(scenery_option1(2294, 2550, 3546)).await;
+    swim.until_pinging(Duration::from_secs(40), "off the log", |c| {
+        at(c, [2545, 3542, 0]) || said(c, from, "...You make it safely to the other side.")
+    })
+    .await;
+    if said(&swim, from, "...You make it safely to the other side.") {
+        eprintln!("swimrun crossed the log at Agility 1 (the rare success)");
+    } else {
+        assert!(
+            said(
+                &swim,
+                from,
+                "...You loose your footing and fall into the water."
+            ) && said(&swim, from, "Something in the water bites you."),
+            "the swim pulse's messages"
+        );
+        eprintln!("swimrun fell off the log and swam out of the water");
+    }
+    swim.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
@@ -10291,6 +10619,655 @@ async fn logout_save(
     }
 }
 
+/// What one step of a scripted conversation sends (the tutor scenarios).
+#[derive(Clone, Copy)]
+enum Press {
+    /// Talk-to (NPC_ACTION_1) on the NPC.
+    Talk,
+    /// Continue on the chatbox the last line was sent to.
+    Next,
+    /// The option with this text on the options chatbox just shown.
+    Pick(&'static str),
+}
+
+/// A character made from traceone's save at `at` (with `inventory` and a
+/// further edit of its save), logged in and rebuilt, with an NPC of type
+/// `npc` in view: the client and that NPC's index.
+async fn near_npc(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    edit: impl FnOnce(&mut Value),
+    npc: i32,
+) -> (Client, i32) {
+    write_save_with(
+        &saves.join("players"),
+        "traceone",
+        name,
+        at,
+        inventory,
+        edit,
+    );
+    let mut one = enter(address, name).await;
+    let find = move |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == npc)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until(Duration::from_secs(15), "the NPC in view", |c| {
+        find(c).is_some()
+    })
+    .await;
+    let index = find(&one).unwrap();
+    (one, index)
+}
+
+/// One step: sends `press`, waits for a line containing `expect` and checks
+/// the chatbox it was sent to (241-244 an NPC's or an item message's 1-4
+/// lines, 64-67 the player's, 224 + 2 * n n options).
+async fn converse(one: &mut Client, npc: i32, press: Press, expect: &str, chatbox: i32) {
+    let frame = match press {
+        Press::Talk => npc_option1(npc),
+        Press::Next => {
+            let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+            continue_option(last >> 16, 5)
+        }
+        Press::Pick(option) => {
+            let at = one
+                .texts
+                .iter()
+                .rev()
+                .find(|(_, _, t)| t == option)
+                .map(|(_, p, _)| *p)
+                .unwrap_or_else(|| panic!("{}: no option {option:?} shown", one.name));
+            continue_option(at >> 16, at & 0xffff)
+        }
+    };
+    let from = one.texts.len();
+    one.send(frame).await;
+    one.until_pinging(Duration::from_secs(20), expect, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t.contains(expect))
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    assert_eq!(at >> 16, chatbox, "{}: {expect:?}'s chatbox", one.name);
+}
+
+/// The texts sent since `from`.
+fn said_since(one: &Client, from: usize) -> Vec<String> {
+    one.texts[from..]
+        .iter()
+        .map(|(_, _, t)| t.clone())
+        .collect()
+}
+
+/// The Continue that ends a conversation: the interpreter closes the
+/// chatbox (CloseInterface, 149) and nothing more is said. Then logs out.
+async fn conversation_ends(mut one: Client) {
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let (frames, texts) = (one.frames.len(), one.texts.len());
+    one.send(continue_option(last >> 16, 5)).await;
+    one.pump(Duration::from_secs(2)).await;
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "{}: the end closes the chatbox (149): frames {after:?}",
+        one.name
+    );
+    assert_eq!(
+        one.texts.len(),
+        texts,
+        "{}: nothing is said after the end",
+        one.name
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Lumbridge skill tutors without items (world/content/lumbridge,
+/// docs/lumbridge-tutors.md): a new character beside each, Talk-to through
+/// NPCTalkListener to the ported DialoguePlugin `Live::install_ported`
+/// registered, one main branch walked to its end. The fishing tutor (4901):
+/// the fish menu, small net fishing and its item messages, back to the menu,
+/// goodbye. The mining tutor (4902): the quests answer (the player's line
+/// keeps the original's "Are there are"), goodbye. The cooking tutor (4899):
+/// the food menu, the pie's double item messages and lines, back, goodbye.
+/// The crafting tutor (4900, upstairs in the castle): the whole dialogue.
+/// The prayer tutor (4903): the tips, whose first line names the player.
+/// None gives an item: each inventory is unchanged.
+async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    use Press::{Next, Pick, Talk};
+    let menu4 = 232;
+    let menu3 = 230;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "fishtutor",
+        [3244, 3157, 0],
+        &[],
+        |_| {},
+        4901,
+    )
+    .await;
+    converse(&mut one, npc, Talk, "Tell me about different fish.", menu4).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Tell me about different fish."),
+        "Tell me about different fish.",
+        64,
+    )
+    .await;
+    converse(&mut one, npc, Next, "Rod and Fly Fishing", menu4).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Small Net Fish"),
+        "Ahoy, small net fishin'",
+        241,
+    )
+    .await;
+    converse(&mut one, npc, Next, "Shrimps and anchovies", 241).await;
+    converse(&mut one, npc, Next, "Small Net Fish", menu4).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Tell me about..."),
+        "Where and what should I fish?",
+        menu4,
+    )
+    .await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    assert_eq!(
+        one.containers.get(&93).map_or(0, |c| c.len()),
+        0,
+        "no item from the fishing tutor"
+    );
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "minetutor",
+        [3227, 3148, 0],
+        &[],
+        |_| {},
+        4902,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "Are there any mining related quests?",
+        menu3,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Are there any mining related quests?"),
+        "Are there are mining related quests?",
+        64,
+    )
+    .await;
+    converse(&mut one, npc, Next, "speak to Doric", 243).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "Can you teach me the basics of mining please?",
+        menu3,
+    )
+    .await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "cooktutor",
+        [3231, 3198, 0],
+        &[],
+        |_| {},
+        4899,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "Tell me about different food I can make.",
+        menu3,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Tell me about different food I can make."),
+        "Tell me about different food",
+        64,
+    )
+    .await;
+    converse(&mut one, npc, Next, "Go back to teaching", 234).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Pie"),
+        "Use a pot of flour with a bucket of water.",
+        241,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "Use the pastry dough with a pie dish",
+        241,
+    )
+    .await;
+    converse(&mut one, npc, Next, "cooking range. Mmmm...pie.", 242).await;
+    converse(&mut one, npc, Next, "There's pizza too!", 244).await;
+    converse(&mut one, npc, Next, "Fish and Meat", 234).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Go back to teaching"),
+        "Can you teach me the basics of cooking please?",
+        menu3,
+    )
+    .await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "crafttutor",
+        [3211, 3213, 1],
+        &[],
+        |_| {},
+        4900,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "Can you teach me the basics of crafting please?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "with crafting will be marked on your mini map.",
+        244,
+    )
+    .await;
+    converse(&mut one, npc, Next, "I see... so where should I start?", 64).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "you can find it on the roof of this very castle.",
+        242,
+    )
+    .await;
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "prayertutor",
+        [3244, 3215, 0],
+        &[],
+        |_| {},
+        4903,
+    )
+    .await;
+    converse(&mut one, npc, Talk, "Tell me about different bones.", menu3).await;
+    let tip = "I already know about the basic prayers, got any tips?";
+    converse(&mut one, npc, Pick(tip), tip, 64).await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "? Always. There are many", 244).await;
+    assert!(
+        said_since(&one, from)
+            .iter()
+            .any(|t| t.starts_with("For you ") && t.to_lowercase().contains("prayertutor")),
+        "the tip names the player: {:?}",
+        said_since(&one, from)
+    );
+    converse(&mut one, npc, Next, "useful prayers.", 241).await;
+    converse(&mut one, npc, Next, "wilderness is protect item.", 243).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "a risky business, store your items",
+        243,
+    )
+    .await;
+    converse(&mut one, npc, Next, tip, menu3).await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    conversation_ends(one).await;
+}
+
+/// Wilfred, the woodcutting tutor (4906, docs/lumbridge-tutors.md), whose
+/// only item-giving branch is the Skillcape of Woodcutting. Level 1: the
+/// trees and axes menu, the axes branch (its item messages; "talk to me if
+/// you have mislaid yours" gives no axe), back, goodbye; the inventory stays
+/// empty. 99 Woodcutting with 99,000 coins: the offer, "Yes, please." and
+/// the purchase: the coins removed, the cape 9807 (one mastered skill) and
+/// the hood 9809 added, then the farewell. 99 Woodcutting with 98,999 coins:
+/// the refusal "Sorry, I don't seem to have enough coins." with the coins
+/// kept.
+async fn woodsman_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    use Press::{Next, Pick, Talk};
+    let at = [3231, 3244, 0];
+    let master = |save: &mut Value| {
+        save["skills"][8]["static"] = Value::String("99".into());
+        save["skills"][8]["dynamic"] = Value::String("99".into());
+        save["skills"][8]["experience"] = Value::String("13034431.0".into());
+    };
+
+    let (mut one, npc) = near_npc(address, saves, "woodsone", at, &[], |_| {}, 4906).await;
+    let trees = "Tell me about different trees and axes.";
+    converse(&mut one, npc, Talk, trees, 230).await;
+    converse(&mut one, npc, Pick(trees), trees, 64).await;
+    converse(&mut one, npc, Next, "Magic and other trees", 234).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Axes"),
+        "talk to me if you have mislaid yours.",
+        241,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "can wield your woodcutting axe as a weapon",
+        243,
+    )
+    .await;
+    converse(&mut one, npc, Next, "anything up to steel you can buy", 241).await;
+    converse(&mut one, npc, Next, "Rune axes can be player made", 241).await;
+    converse(&mut one, npc, Next, "Oak and Willow", 234).await;
+    converse(
+        &mut one,
+        npc,
+        Pick("Go back to teaching"),
+        "What is that cape you're wearing?",
+        230,
+    )
+    .await;
+    converse(&mut one, npc, Pick("Goodbye."), "Goodbye.", 64).await;
+    assert_eq!(
+        one.containers.get(&93).map_or(0, |c| c.len()),
+        0,
+        "no axe from the woodsman"
+    );
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "woodstwo",
+        at,
+        &[(0, 995, 99000)],
+        master,
+        4906,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "maybe you are interested in buying a Skillcape of",
+        244,
+    )
+    .await;
+    converse(&mut one, npc, Next, "No, thank you.", 228).await;
+    converse(&mut one, npc, Pick("Yes, please."), "Yes, please.", 64).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "Excellent! Wear that cape with pride my friend.",
+        241,
+    )
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the cape and hood", |c| {
+        c.slot_of(93, 9807).is_some()
+            && c.slot_of(93, 9809).is_some()
+            && c.slot_of(93, 995).is_none()
+    })
+    .await;
+    converse(&mut one, npc, Next, "Will do, Wilfred.", 64).await;
+    converse(&mut one, npc, Next, "Very well, farewell adventurer.", 241).await;
+    conversation_ends(one).await;
+
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "woodsthree",
+        at,
+        &[(0, 995, 98999)],
+        master,
+        4906,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Talk,
+        "maybe you are interested in buying a Skillcape of",
+        244,
+    )
+    .await;
+    converse(&mut one, npc, Next, "No, thank you.", 228).await;
+    converse(&mut one, npc, Pick("Yes, please."), "Yes, please.", 64).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "Sorry, I don't seem to have enough coins.",
+        64,
+    )
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    let held = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(
+        held.get(&0),
+        Some(&(995, 98999)),
+        "the coins are kept: {held:?}"
+    );
+    assert!(
+        one.slot_of(93, 9807).is_none() && one.slot_of(93, 9809).is_none(),
+        "no cape without the coins"
+    );
+    converse(&mut one, npc, Next, "Very well, farewell adventurer.", 241).await;
+    conversation_ends(one).await;
+}
+
+/// Phileas, the Lumbridge Guide (2244, docs/lumbridge-tutors.md).
+/// Characters made from traceone's save are administrators (`isStaff`):
+/// the greeting, then four topics and "More Options..." (the bank hidden),
+/// whose topics offer the P-Mod room; its answer, then the Continue that
+/// ends the dialogue and reaches ModeratorZone.teleport, which the live
+/// world refuses by name: the chatbox closes and the player stays put.
+/// Regular players (accounts stored with rights 0; needs the in-process
+/// world's account storage): the five topics with the bank and no "More
+/// Options...", where to find a quest (no Cook's Assistant stage in the
+/// save: the Cook) and the end; security, its two lines (the second
+/// finishes a Lumbridge diary task) and back to the topics. A regular
+/// standard ironman: the bank moves to "More Options...", whose topics offer
+/// de-ironing; the three warnings, "Yes, I'm sure.", the check and "Sit
+/// still for a moment..."; the next Continue reaches the spell's
+/// Graphics.send at a location, refused by name, so the spell's line is
+/// never sent.
+async fn lumbridge_guide_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    accounts: Option<&Arc<dyn rs09_server::auth::storage::AccountStorage>>,
+) {
+    use Press::{Next, Pick, Talk};
+    let at = [3233, 3229, 0];
+
+    let (mut one, npc) = near_npc(address, saves, "guidestaff", at, &[], |_| {}, 2244).await;
+    converse(&mut one, npc, Talk, "I am Phileas, the Lumbridge", 243).await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "More Options...", 234).await;
+    assert!(
+        !said_since(&one, from)
+            .iter()
+            .any(|t| t == "Where can I find a bank?"),
+        "a staff member's bank topic is under More Options"
+    );
+    let pmod = "I would like to access the P-Mod room.";
+    converse(&mut one, npc, Pick("More Options..."), pmod, 230).await;
+    converse(&mut one, npc, Pick(pmod), pmod, 64).await;
+    converse(&mut one, npc, Next, "Yes, of course.", 241).await;
+    let before = one.position();
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let (frames, texts) = (one.frames.len(), one.texts.len());
+    one.send(continue_option(last >> 16, 5)).await;
+    one.pump(Duration::from_secs(3)).await;
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(after.contains(&149), "end() closes the chatbox: {after:?}");
+    assert_eq!(one.texts.len(), texts, "nothing is said after the end");
+    assert_eq!(one.position(), before, "the P-Mod room teleport is refused");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let Some(accounts) = accounts else {
+        eprintln!("SKIPPED: the Guide's regular players need their accounts in-process");
+        return;
+    };
+    let regular = |name: &str| {
+        let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
+        account.username = name.into();
+        account.rights = 0;
+        accounts.store(account.shared()).expect("a regular account");
+    };
+
+    regular("guideone");
+    let (mut one, npc) = near_npc(address, saves, "guideone", at, &[], |_| {}, 2244).await;
+    converse(&mut one, npc, Talk, "I am Phileas, the Lumbridge", 243).await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "Where can I find a bank?", 234).await;
+    assert!(
+        !said_since(&one, from)
+            .iter()
+            .any(|t| t == "More Options..."),
+        "no More Options for a player who is neither staff nor an ironman"
+    );
+    let quest = "Where can I find a quest to go on?";
+    converse(&mut one, npc, Pick(quest), quest, 64).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "You can try talking to the Cook in the Lumbridge",
+        242,
+    )
+    .await;
+    conversation_ends(one).await;
+
+    regular("guidetwo");
+    let (mut one, npc) = near_npc(address, saves, "guidetwo", at, &[], |_| {}, 2244).await;
+    converse(&mut one, npc, Talk, "I am Phileas, the Lumbridge", 243).await;
+    converse(&mut one, npc, Next, "Where can I find a bank?", 234).await;
+    let security = "I'd like to know more about security.";
+    converse(&mut one, npc, Pick(security), security, 64).await;
+    converse(&mut one, npc, Next, "Stronghold of Security", 244).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "bit of an adventure at the same time.",
+        244,
+    )
+    .await;
+    converse(&mut one, npc, Next, "Where can I find a bank?", 234).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    regular("guideiron");
+    let ironman = |save: &mut Value| save["ironManMode"] = Value::String("1".into());
+    let (mut one, npc) = near_npc(address, saves, "guideiron", at, &[], ironman, 2244).await;
+    converse(&mut one, npc, Talk, "I am Phileas, the Lumbridge", 243).await;
+    let from = one.texts.len();
+    converse(&mut one, npc, Next, "More Options...", 234).await;
+    assert!(
+        !said_since(&one, from)
+            .iter()
+            .any(|t| t == "Where can I find a bank?"),
+        "an ironman's bank topic is under More Options"
+    );
+    converse(
+        &mut one,
+        npc,
+        Pick("More Options..."),
+        "I would like to de-iron.",
+        230,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Pick("I would like to de-iron."),
+        "I would like to de-iron.",
+        64,
+    )
+    .await;
+    converse(&mut one, npc, Next, "let me give you a word of", 242).await;
+    converse(
+        &mut one,
+        npc,
+        Next,
+        "you will not have the option to return.",
+        242,
+    )
+    .await;
+    converse(&mut one, npc, Next, "remove ironman mode?", 242).await;
+    converse(&mut one, npc, Next, "No, I've changed my mind.", 228).await;
+    converse(&mut one, npc, Pick("Yes, I'm sure."), "Yes, I'm sure.", 64).await;
+    converse(&mut one, npc, Next, "let me just check one thing...", 241).await;
+    converse(&mut one, npc, Next, "Sit", 242).await;
+    let from = one.texts.len();
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert!(
+        !said_since(&one, from)
+            .iter()
+            .any(|t| t.contains("strange spell")),
+        "the spell is refused at Graphics.send: {:?}",
+        said_since(&one, from)
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// A saved character made from another's save: its location and inventory
 /// replaced (the native parser loads it at login like any returning one).
 fn write_save(
@@ -12439,4 +13416,329 @@ async fn track_walk(c: &mut Client, limit: Duration, target: [i32; 3]) -> Vec<[i
         }
     }
     steps
+}
+
+/// The Lumbridge combat tutors (world/content/lumbridge, docs/combat-tutors.md):
+/// a tutor in view by its NPC id.
+struct Tutor {
+    id: i32,
+}
+impl Tutor {
+    fn index(&self, c: &Client) -> Option<i32> {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == self.id)
+            .map(|(i, _)| *i as i32)
+    }
+    async fn in_view(&self, one: &mut Client) -> i32 {
+        one.until(Duration::from_secs(15), "the tutor in view", |c| {
+            self.index(c).is_some()
+        })
+        .await;
+        self.index(one).unwrap()
+    }
+}
+/// The component pointer of the first text since `from` holding `what`.
+fn tutor_text(c: &Client, from: usize, what: &str) -> Option<i32> {
+    c.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t.contains(what))
+        .map(|(_, p, _)| *p)
+}
+/// Waits for `what` in a chatbox text since `from` and answers its chatbox.
+async fn tutor_says(one: &mut Client, from: usize, what: &str) -> i32 {
+    one.until(Duration::from_secs(15), what, |c| {
+        tutor_text(c, from, what).is_some()
+    })
+    .await;
+    tutor_text(one, from, what).unwrap() >> 16
+}
+/// Continue on the last chatbox, then waits for `what`; answers its chatbox.
+async fn tutor_continue(one: &mut Client, what: &str) -> i32 {
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let from = one.texts.len();
+    one.send(continue_option(last >> 16, 5)).await;
+    tutor_says(one, from, what).await
+}
+/// Chooses the option whose text holds `option` on the open options chatbox,
+/// then waits for `what`.
+async fn tutor_choose(one: &mut Client, option: &str, what: &str) -> i32 {
+    let pointer = one
+        .texts
+        .iter()
+        .rev()
+        .find(|(_, _, t)| t.contains(option))
+        .map(|(_, p, _)| *p)
+        .unwrap_or_else(|| panic!("no option {option:?}"));
+    let from = one.texts.len();
+    one.send(continue_option(pointer >> 16, pointer & 0xffff))
+        .await;
+    tutor_says(one, from, what).await
+}
+/// The amount of `id` in the client's inventory (container 93).
+fn tutor_held(c: &Client, id: i32) -> i32 {
+    c.containers.get(&93).map_or(0, |slots| {
+        slots
+            .values()
+            .filter(|(i, _)| *i == id)
+            .map(|(_, a)| a)
+            .sum()
+    })
+}
+/// The last Continue ends the dialogue: CloseInterface (149), nothing more said.
+async fn tutor_ends(one: &mut Client) {
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let (frames, texts) = (one.frames.len(), one.texts.len());
+    one.send(continue_option(last >> 16, 5)).await;
+    one.pump(Duration::from_secs(2)).await;
+    let after: Vec<i32> = one.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "the end closes the chatbox: frames {after:?}"
+    );
+    assert_eq!(one.texts.len(), texts, "nothing is said after the end");
+}
+async fn tutor_login(address: std::net::SocketAddr, name: &str) -> Client {
+    let (code, one) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "the rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    one
+}
+async fn tutor_logout(mut one: Client) {
+    one.send(close_interface()).await;
+    one.pump(Duration::from_secs(1)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The tutors' Claim option: the slot of "Claim" in the cache definitions of
+/// Nemarti (1861) and Mikasi (4707).
+const CLAIM_SLOT: u8 = 2;
+fn claim(index: i32) -> Frame {
+    rs09_protocol::game::menu::npc_option(CLAIM_SLOT, index).unwrap()
+}
+
+/// Harlan (705, HarlanDialogue): Talk-to, "Can you tell me about different
+/// weapon types I can use?", the four pages, "I'd like a training sword and
+/// shield.": the training sword (9703) and then the training shield (9704)
+/// into an empty inventory, one item message (241) each, and the end. Asked
+/// again, Harlan finds both and refuses ("You already have them!").
+async fn harlan_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(&players, "traceone", "harlanone", [3209, 3253, 0], &[]);
+    let mut one = tutor_login(address, "harlanone").await;
+    let harlan = Tutor { id: 705 };
+    let index = harlan.in_view(&mut one).await;
+    for round in 0..2 {
+        let from = one.texts.len();
+        one.send(npc_option1(index)).await;
+        let chatbox = tutor_says(&mut one, from, "Please tell me about skillcapes.").await;
+        assert_eq!(chatbox, 230, "three options are chatbox 230");
+        let chatbox = tutor_choose(&mut one, "different weapon types", "use?").await;
+        assert_eq!(chatbox, 65, "the player's two lines are chatbox 65");
+        for (said, chatbox) in [
+            ("stabbing type weapons", 244),
+            ("for Defence and many forms of Attack.", 241),
+            ("It depends a lot on how you want to fight.", 244),
+            ("this rather good sword!", 241),
+        ] {
+            assert_eq!(tutor_continue(&mut one, said).await, chatbox, "{said:?}");
+        }
+        let ask = "I'd like a training sword and shield.";
+        assert_eq!(
+            tutor_continue(&mut one, ask).await,
+            228,
+            "two options are chatbox 228"
+        );
+        assert_eq!(
+            tutor_choose(&mut one, ask, ask).await,
+            64,
+            "the player's line"
+        );
+        if round == 0 {
+            let sword = "Harlan gives you a training sword.";
+            assert_eq!(
+                tutor_continue(&mut one, sword).await,
+                241,
+                "the sword's item message"
+            );
+            one.until(Duration::from_secs(10), "the training sword", |c| {
+                tutor_held(c, 9703) == 1
+            })
+            .await;
+            let shield = "Harlan gives you a training shield.";
+            assert_eq!(
+                tutor_continue(&mut one, shield).await,
+                241,
+                "the shield's item message"
+            );
+            one.until(Duration::from_secs(10), "the training shield", |c| {
+                tutor_held(c, 9704) == 1
+            })
+            .await;
+            tutor_ends(&mut one).await;
+        } else {
+            let chatbox = tutor_continue(&mut one, "You already have them!").await;
+            assert_eq!(chatbox, 242, "the refusal's two lines");
+            tutor_ends(&mut one).await;
+            assert_eq!(tutor_held(&one, 9703), 1, "still one sword");
+            assert_eq!(tutor_held(&one, 9704), 1, "still one shield");
+        }
+    }
+    tutor_logout(one).await;
+}
+
+/// Nemarti (1861, RangedTutorDialogue) and the Claim option
+/// (GameInstructorPlugin, `open(1861, npc, true)`): Talk-to shows the three
+/// options; Claim gives the training shortbow (9705) with its item message,
+/// Continue gives 25 training arrows (9706), the next Continue ends; a second
+/// Claim inside the 30 minutes refuses ("cheeky people try to take both!").
+/// A player already holding the bow is refused by name ("You have a training
+/// bow in your inventory.").
+async fn nemarti_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(&players, "traceone", "nemartione", [3209, 3255, 0], &[]);
+    write_save(
+        &players,
+        "traceone",
+        "nemartitwo",
+        [3209, 3255, 0],
+        &[(0, 9705, 1)],
+    );
+    let nemarti = Tutor { id: 1861 };
+    let mut one = tutor_login(address, "nemartione").await;
+    let index = nemarti.in_view(&mut one).await;
+    let from = one.texts.len();
+    one.send(npc_option1(index)).await;
+    assert_eq!(
+        tutor_says(&mut one, from, "What about fletching?").await,
+        230
+    );
+    assert_eq!(tutor_choose(&mut one, "Goodbye.", "Goodbye.").await, 64);
+    tutor_ends(&mut one).await;
+
+    let from = one.texts.len();
+    one.send(claim(index)).await;
+    let bow = "Nemarti gives you a Training Shortbow. It can only be used with Training Arrows.";
+    assert_eq!(
+        tutor_says(&mut one, from, bow).await,
+        241,
+        "the bow's item message"
+    );
+    one.until(Duration::from_secs(10), "the training bow", |c| {
+        tutor_held(c, 9705) == 1
+    })
+    .await;
+    let arrows =
+        "Nemarti gives you 25 training arrows. They can only be used with the Training Shortbow.";
+    assert_eq!(
+        tutor_continue(&mut one, arrows).await,
+        241,
+        "the arrows' item message"
+    );
+    one.until(Duration::from_secs(10), "25 training arrows", |c| {
+        tutor_held(c, 9706) == 25
+    })
+    .await;
+    tutor_ends(&mut one).await;
+    // A second claim inside the half hour.
+    let from = one.texts.len();
+    one.send(claim(index)).await;
+    let chatbox = tutor_says(&mut one, from, "cheeky people try to take both!").await;
+    assert_eq!(chatbox, 244, "the cooldown's four lines");
+    let chatbox = tutor_continue(&mut one, "either arrows OR runes, but not both.").await;
+    assert_eq!(chatbox, 243);
+    tutor_ends(&mut one).await;
+    assert_eq!(tutor_held(&one, 9705), 1, "still one bow");
+    assert_eq!(tutor_held(&one, 9706), 25, "still 25 arrows");
+    tutor_logout(one).await;
+
+    let mut two = tutor_login(address, "nemartitwo").await;
+    let index = nemarti.in_view(&mut two).await;
+    let from = two.texts.len();
+    two.send(claim(index)).await;
+    let refusal = "You have a training bow in your inventory.";
+    assert_eq!(tutor_says(&mut two, from, refusal).await, 241);
+    tutor_ends(&mut two).await;
+    assert_eq!(tutor_held(&two, 9706), 0, "no arrows for a bow holder");
+    tutor_logout(two).await;
+}
+
+/// Mikasi (4707, MagicTutorDialogue) and the Claim option: Talk-to shows the
+/// three options; Claim scans the 16x16 tiles for dropped runes, then gives
+/// 30 mind runes (558) and 30 air runes (556) with two game messages and no
+/// dialogue; a second Claim inside the 30 minutes refuses. A player holding
+/// mind runes hears "You have some mind runes already!" and the Continue
+/// gives the 30 air runes alone.
+async fn mikasi_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(&players, "traceone", "mikasione", [3211, 3253, 0], &[]);
+    write_save(
+        &players,
+        "traceone",
+        "mikasitwo",
+        [3211, 3254, 0],
+        &[(0, 558, 5)],
+    );
+    let mikasi = Tutor { id: 4707 };
+    let mut one = tutor_login(address, "mikasione").await;
+    let index = mikasi.in_view(&mut one).await;
+    let from = one.texts.len();
+    one.send(npc_option1(index)).await;
+    let options = tutor_says(&mut one, from, "Teach me about making runes.").await;
+    assert_eq!(options, 230);
+    assert_eq!(tutor_choose(&mut one, "Goodbye.", "Goodbye.").await, 64);
+    tutor_ends(&mut one).await;
+
+    let gave = |c: &Client, what: &str| c.messages.iter().any(|(_, m)| m == what);
+    one.send(claim(index)).await;
+    one.until(Duration::from_secs(15), "the runes", |c| {
+        tutor_held(c, 558) == 30 && tutor_held(c, 556) == 30
+    })
+    .await;
+    assert!(gave(&one, "Mikasi gives you 30 mind runes."));
+    assert!(gave(&one, "Mikasi gives you 30 air runes."));
+    let from = one.texts.len();
+    one.send(claim(index)).await;
+    let chatbox = tutor_says(&mut one, from, "cheeky people try to take both!").await;
+    assert_eq!(chatbox, 244, "the cooldown's four lines");
+    tutor_continue(&mut one, "either arrows OR runes, but not both.").await;
+    tutor_ends(&mut one).await;
+    let held = (tutor_held(&one, 558), tutor_held(&one, 556));
+    assert_eq!(held, (30, 30), "nothing more inside the half hour");
+    tutor_logout(one).await;
+
+    let mut two = tutor_login(address, "mikasitwo").await;
+    let index = mikasi.in_view(&mut two).await;
+    let from = two.texts.len();
+    two.send(claim(index)).await;
+    let held = tutor_says(&mut two, from, "You have some mind runes already!").await;
+    assert_eq!(held, 241);
+    let last = two.texts.last().map_or(0, |(_, p, _)| *p);
+    let frames = two.frames.len();
+    two.send(continue_option(last >> 16, 5)).await;
+    two.until(Duration::from_secs(10), "the air runes", |c| {
+        tutor_held(c, 556) == 30
+    })
+    .await;
+    two.pump(Duration::from_secs(1)).await;
+    assert!(gave(&two, "Mikasi gives you 30 air runes."));
+    assert!(!gave(&two, "Mikasi gives you 30 mind runes."));
+    assert_eq!(tutor_held(&two, 558), 5, "the held mind runes only");
+    let after: Vec<i32> = two.frames[frames..]
+        .iter()
+        .map(|f| i32::from(f.opcode))
+        .collect();
+    assert!(
+        after.contains(&149),
+        "the claim ends the dialogue: frames {after:?}"
+    );
+    tutor_logout(two).await;
 }

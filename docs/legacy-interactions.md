@@ -48,7 +48,7 @@ it does not change gameplay packet string encoding or pinned reference sources.
 Historical reports retain their exact earlier source/fixture archives.
 
 ```powershell
-cargo test -p rs09-server --test legacy_interaction --test player_walk --test scenery_action
+cargo test -p rs09-server --test all -- suite::legacy_interaction:: suite::player_walk:: suite::scenery_action::
 cargo xtask legacy-interaction-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 cargo xtask scenery-action-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK11
 ```

@@ -478,6 +478,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             barbarian_spots: Vec::new(),
             familiar_follows: Vec::new(),
             npc_option_handlers: BTreeMap::new(),
+            npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
         },
         login_listeners: names("listeners.login"),
@@ -562,6 +563,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_leather()?;
     live.install_crafting_pottery()?;
     live.install_crafting_weaving()?;
+    live.install_agility()?;
     live.install_crafting_armour()?;
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;

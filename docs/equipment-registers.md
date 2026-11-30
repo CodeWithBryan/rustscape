@@ -180,7 +180,7 @@ the row and its ids), `Consumables.potions` and `CalquatDecant.allKegIds`.
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test equipment_registers
+cargo test -p rs09-server --test all suite::equipment_registers::
 cargo xtask equipment-registers-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 

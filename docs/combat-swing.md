@@ -101,7 +101,7 @@ answers to the three prayer services from native prayer state
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test combat_swing
+cargo test -p rs09-server --test all suite::combat_swing::
 cargo xtask combat-swing-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 

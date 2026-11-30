@@ -25,8 +25,8 @@ calls (quest content elsewhere) are not installed.
   operations) is recorded from the unmodified Java source, with the
   unmodified `Direction`, compiled with Kotlin 1.8.20/JDK 11
   (`oracle/thieving-doors/generate.py`, `cargo xtask
-  thieving-doors-oracle`), and `cargo test -p rs09-server --test
-  thieving_doors` replays every case over this module and compares each
+  thieving-doors-oracle`), and `cargo test -p rs09-server --test all
+  suite::thieving_doors::` replays every case over this module and compares each
   result and each recorded call in order. One operation compares every
   door's fields and another the handler keys `newInstance` puts on each
   definition.

@@ -24,7 +24,7 @@ classes), and the bots that smith.
 **There is no JVM differential corpus for this module.** It was ported by
 reading the pinned sources.
 
-- `cargo test -p rs09-server --test smithing`: a recording host written
+- `cargo test -p rs09-server --test all suite::smithing::`: a recording host written
   from the same sources checks the calls of each branch in order (Doric's
   anvil, the hammer, the shield and godsword refusals and dialogue keys, the
   interface for bronze and for blurite, the level refusal, the option

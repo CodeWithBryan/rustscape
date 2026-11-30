@@ -55,7 +55,7 @@ combat pulse made over an existing movement, NPC movers' pathfinders, the
 hint icon, border tiles under every clipping answer, the pulse updated
 anyway, every service failing or changing the world once, and a random walk.
 
-`cargo test -p rs09-server --test attack_chase` replays them over the movement
+`cargo test -p rs09-server --test all suite::attack_chase::` replays them over the movement
 oracle's native world (`oracle/movement/native.rs`, included), running each
 `chase` action through `world::combat_chase`: events, nodes, pulse fields,
 paths, aliases, results and errors after every action. The same cases are

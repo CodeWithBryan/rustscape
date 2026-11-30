@@ -144,7 +144,7 @@ event's class from a copy of the list (as `Entity.dispatch` does) and calls
 ## Reference tests
 
 ```powershell
-cargo test -p rs09-server --test content_timers
+cargo test -p rs09-server --test all suite::content_timers::
 cargo xtask content-timers-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 

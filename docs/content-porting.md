@@ -73,7 +73,7 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
    new file are evaluated on every pass). Give each outside call its real signature on the port's `Host` trait,
    or on `content::Services` when other content will need it too (then add its pattern to the scaffold's
    `SHARED_SERVICES`).
-5. **Replay.** `cargo test -p rs09-server --test content_<module>`. The recording host answers the port's services
+5. **Replay.** `cargo test -p rs09-server --test all suite::content_<module>::`. The recording host answers the port's services
    in `oracle/content-kit/hosts.rs` exactly as the oracle's stand-ins do (same recorded name, same values from the
    case). The first difference is printed as a JSON path into the snapshot (`/1/chat: native=1, original=0`).
 6. **Bind it live.** Fill `live/ported/<module>.rs` with the live world's answers. A service that needs a system
@@ -115,6 +115,17 @@ actions (`DialogueOps.java`):
 Every dialogue-dsl action stays available (`handle` is the Continue packet: `c` the interface, `b` the button;
 options are buttons 2 and up; `close`, `input`, `closeEvent`, ...). The world is dialogue-dsl's (`npcs`, `attrs`,
 `items`, `male`, `noLocation`, `bank`, ...) plus the kit's `settings` (null: no settings) and `serverName`.
+
+The tutors (docs/combat-tutors.md) added the stand-ins that a player's containers, skills, saved data and ground items need
+(Container by kind with `containsItem`/`add`/`freeSlots`, Player's `getBank`/`getEquipment`/`getSkills`/`getSavedData`,
+Skills, Skillcape, GlobalData, GroundItem/GroundItemManager, Location.transform, NPCDefinition with its handler map), a
+`System` in `content/region/misthalin/lumbridge/dialogue` for the unchanged sources' `currentTimeMillis()` (a class of
+the content's own package shadows `java.lang.System`), two actions for NPC option handler plugins: `registerOption`
+(class: `newInstance(null)`) and `option` (npc, option: the handler stored under "option:NAME" in the NPC's definition,
+then its `handle`; "none" when nothing is stored), and the case key `sweepLast` (only the swept action's last N recorded
+calls fail: for an action that repeats one call hundreds of times before the content's own calls). An Item built by a
+class initialiser (a static constant) is not recorded: the JVM builds it once per process, before whichever case first
+touches the class; the native side builds such constants with `tutors::Host::constant_item`.
 
 The native side mirrors it: `oracle/content-kit/dialogue.rs` replays a corpus over the dialogue-dsl recording host
 (`oracle/dialogue-dsl/native.rs`, `evaluate_with`) and handles the kit's actions. The dialogue-dsl fixtures are not

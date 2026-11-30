@@ -1,0 +1,757 @@
+//! Native replay of the agility corpus (AgilityHandler, AgilityCourse, the
+//! Gnome Stronghold course and the Barbarian Outpost course).
+//!
+//! The case's declared state answers every query, exactly as the oracle's
+//! recording world does, and every recorded call is logged in the same form;
+//! each operation's result, log, kept pulses and course must equal the
+//! original's.
+use rs09_game_core::random::JavaRandom;
+use rs09_server::definitions::item::Shared;
+use rs09_server::pulses;
+use rs09_server::world::agility::{
+    self as ag, After, AgilityCourse, AgilityMovement, AgilityPulse, BARB_CLASS, BARB_GUARD_CLASS,
+    CourseHandle, Error, GNOME_CLASS, Host, Logout, Result, Scenery, Target, Walk,
+};
+use rs09_server::world::force_movement::{
+    self as fm, AnimationHandle, Direction, ForceMoveCtx, Location, Node, Priority, Statics,
+};
+use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
+
+const PLAYER: Node = 0;
+const HANDLER: &str = "content.global.skill.agility.AgilityHandler";
+
+fn bits(v: f64) -> String {
+    format!("d:{:016x}", v.to_bits())
+}
+
+fn loc(l: Option<Location>) -> Value {
+    l.map_or(Value::Null, |l| json!(l))
+}
+
+fn place(v: &Value) -> Option<Location> {
+    let a = v.as_array()?;
+    Some([
+        a[0].as_i64().unwrap() as i32,
+        a[1].as_i64().unwrap() as i32,
+        a[2].as_i64().unwrap() as i32,
+    ])
+}
+
+#[derive(Clone)]
+enum Kept {
+    Pulse(AgilityPulse),
+    Movement(AgilityMovement),
+}
+
+pub struct World {
+    state: Map<String, Value>,
+    trace: Vec<Value>,
+    random: JavaRandom,
+    statics: Statics,
+    kept: Vec<Kept>,
+    course: Option<CourseHandle>,
+    trainers: [bool; 5],
+    pipes: [i32; 2],
+    logout: BTreeMap<String, Logout>,
+    /// BarbarianOutpostCourse's companion `ropeDelay`, 0 in each case.
+    rope: i32,
+    /// The course whose `configure` registers the options.
+    registrar: &'static str,
+}
+
+impl World {
+    fn emit(&mut self, row: Value) {
+        self.trace.push(row);
+    }
+    fn number(&self, key: &str) -> i32 {
+        self.state[key].as_i64().unwrap() as i32
+    }
+    fn at(&self) -> Location {
+        place(&self.state["at"]).unwrap()
+    }
+    fn label(&self, node: Node) -> Value {
+        assert_eq!(node, PLAYER, "only the player is an entity here");
+        json!("p")
+    }
+    fn keep(&mut self, kept: Kept) -> String {
+        if let Kept::Movement(m) = &kept
+            && let Some(at) = self
+                .kept
+                .iter()
+                .position(|k| matches!(k, Kept::Movement(o) if o.fm.same(&m.fm)))
+        {
+            return format!("k{at}");
+        }
+        self.kept.push(kept);
+        format!("k{}", self.kept.len() - 1)
+    }
+    fn describe(&self) -> Value {
+        let class = |n: u8| format!("{HANDLER}${n}");
+        Value::Array(
+            self.kept
+                .iter()
+                .map(|k| match k {
+                    Kept::Pulse(p) => match p {
+                        AgilityPulse::Fail { delay, .. } => json!([class(2), delay]),
+                        AgilityPulse::Delayed { delay, .. } => json!([class(5), delay]),
+                        AgilityPulse::Climb { delay, .. } => json!([class(6), delay]),
+                        AgilityPulse::Approach { walk } => json!([class(7), 1, walk.start]),
+                        AgilityPulse::Walk { delay, .. } => json!([class(8), delay]),
+                        AgilityPulse::Swim { counter } => {
+                            json!([format!("{BARB_CLASS}$getSwimPulse$1"), 1, counter])
+                        }
+                    },
+                    Kept::Movement(m) => {
+                        let n = match m.after {
+                            After::FailWalk { .. } => 1,
+                            After::ForceWalk { delayed: false, .. } => 3,
+                            After::ForceWalk { delayed: true, .. } => 4,
+                        };
+                        let f = m.fm.read();
+                        let pulse = f.pulse.read();
+                        json!([
+                            class(n),
+                            pulse.delay,
+                            pulse.running,
+                            f.commence_speed,
+                            f.path_speed,
+                            f.direction.map(Direction::name)
+                        ])
+                    }
+                })
+                .collect(),
+        )
+    }
+    fn course_state(&self) -> Value {
+        self.course.as_ref().map_or(Value::Null, |c| {
+            let c = c.read();
+            json!([c.class, c.passed])
+        })
+    }
+}
+
+impl fm::Host for World {
+    fn is_player(&self, entity: Node) -> bool {
+        entity == PLAYER
+    }
+    fn location(&mut self, entity: Node) -> pulses::Result<Option<Location>> {
+        let row = json!(["location", self.label(entity)]);
+        self.emit(row);
+        Ok(Some(self.at()))
+    }
+    fn animate(
+        &mut self,
+        entity: Node,
+        animation: Option<&AnimationHandle>,
+    ) -> pulses::Result<bool> {
+        let anim = animation.map_or(Value::Null, |a| {
+            let a = a.read();
+            json!([a.id, a.priority.name()])
+        });
+        let row = json!(["animate", self.label(entity), anim]);
+        self.emit(row);
+        Ok(true)
+    }
+    fn set_disabled_ticks(&mut self, entity: Node, ticks: i32) -> pulses::Result<()> {
+        let row = json!(["disabled_ticks", self.label(entity), ticks]);
+        self.emit(row);
+        Ok(())
+    }
+    fn register_force_move(&mut self, entity: Node, c: ForceMoveCtx) -> pulses::Result<bool> {
+        let row = json!([
+            "register_mask",
+            self.label(entity),
+            "ForceMove",
+            [
+                c.start,
+                c.dest,
+                c.start_arrive,
+                c.dest_arrive,
+                c.direction.name()
+            ]
+        ]);
+        self.emit(row);
+        Ok(true)
+    }
+    fn update_region(
+        &mut self,
+        entity: Node,
+        start: Location,
+        destination: Location,
+        forced: bool,
+    ) -> pulses::Result<bool> {
+        let row = json!([
+            "update_region",
+            self.label(entity),
+            start,
+            destination,
+            forced
+        ]);
+        self.emit(row);
+        Ok(true)
+    }
+    fn set_teleport_location(&mut self, entity: Node, at: Option<Location>) -> pulses::Result<()> {
+        let row = json!(["teleport_location", self.label(entity), loc(at)]);
+        self.emit(row);
+        Ok(())
+    }
+    fn lock(&mut self, entity: Node) -> pulses::Result<()> {
+        let row = json!(["lock", self.label(entity)]);
+        self.emit(row);
+        Ok(())
+    }
+    fn unlock(&mut self, entity: Node) -> pulses::Result<()> {
+        let row = json!(["unlock", self.label(entity)]);
+        self.emit(row);
+        Ok(())
+    }
+    fn submit(&mut self, _: &fm::Handle) -> pulses::Result<()> {
+        panic!("the handler submits its own movements")
+    }
+    fn node_active(&mut self, _: Node) -> pulses::Result<bool> {
+        panic!("Pulse.update is not driven")
+    }
+    fn exception(&mut self, _: &pulses::Error) -> pulses::Result<()> {
+        panic!("Pulse.update is not driven")
+    }
+}
+
+impl Host for World {
+    fn player(&self) -> Node {
+        PLAYER
+    }
+    fn player_location(&mut self) -> Result<Location> {
+        self.emit(json!(["location", "p"]));
+        Ok(self.at())
+    }
+    fn level(&mut self, skill: i32) -> Result<i32> {
+        self.emit(json!(["level", skill]));
+        Ok(self.number("level"))
+    }
+    fn lifepoints(&mut self) -> Result<i32> {
+        self.emit(json!(["lifepoints"]));
+        Ok(self.number("lifepoints"))
+    }
+    fn random(&mut self) -> Result<f64> {
+        Ok(self.random.next_double())
+    }
+    fn message(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["message", message]));
+        Ok(())
+    }
+    fn api_message(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["api_message", message]));
+        Ok(())
+    }
+    fn add_experience(&mut self, skill: i32, xp: f64) -> Result<()> {
+        self.emit(json!(["experience", skill, bits(xp), true]));
+        Ok(())
+    }
+    fn impact(&mut self, hit: i32) -> Result<()> {
+        self.emit(json!(["impact", "p", hit, "NORMAL"]));
+        Ok(())
+    }
+    fn force_animate(&mut self, id: i32, priority: Priority) -> Result<()> {
+        self.emit(json!(["force_animate", "p", id, priority.name()]));
+        Ok(())
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["duration", id]));
+        Ok(self.state["durations"]
+            .get(id.to_string())
+            .and_then(Value::as_i64)
+            .map_or(1, |d| d as i32))
+    }
+    fn teleport(&mut self, dest: Location) -> Result<bool> {
+        self.emit(json!(["teleport", "p", dest, "INSTANT"]));
+        Ok(true)
+    }
+    fn lock_for(&mut self, ticks: i32) -> Result<()> {
+        self.emit(json!(["lock_for", "p", ticks]));
+        Ok(())
+    }
+    fn logout_put(&mut self, key: &str, action: Logout) -> Result<()> {
+        self.emit(json!(["logout_put", key]));
+        self.logout.insert(key.into(), action);
+        Ok(())
+    }
+    fn logout_remove(&mut self, key: &str) -> Result<()> {
+        self.emit(json!(["logout_remove", key]));
+        self.logout.remove(key);
+        Ok(())
+    }
+    fn submit_pulse(&mut self, pulse: AgilityPulse) -> Result<()> {
+        // `fail` submits through ContentAPI's submitWorldPulse.
+        let world = matches!(pulse, AgilityPulse::Fail { .. });
+        let k = self.keep(Kept::Pulse(pulse));
+        self.emit(json!([if world { "world_pulse" } else { "submit" }, k]));
+        Ok(())
+    }
+    fn submit_movement(&mut self, movement: AgilityMovement) -> Result<()> {
+        let k = self.keep(Kept::Movement(movement));
+        self.emit(json!(["submit", k]));
+        Ok(())
+    }
+    fn run_approach(&mut self, pulse: AgilityPulse) -> Result<()> {
+        let k = self.keep(Kept::Pulse(pulse));
+        self.emit(json!(["run_pulse", k, "STANDARD"]));
+        Ok(())
+    }
+    fn walking_reset(&mut self) -> Result<()> {
+        self.emit(json!(["walk_reset"]));
+        Ok(())
+    }
+    fn walking_add_path(&mut self, x: i32, y: i32, run_disabled: bool) -> Result<()> {
+        self.emit(json!(["add_path", x, y, run_disabled]));
+        Ok(())
+    }
+    fn walking_size(&mut self) -> Result<i32> {
+        let size = self.number("queue");
+        self.emit(json!(["queue_size", size]));
+        Ok(size)
+    }
+    fn set_render(&mut self, animation: Option<i32>) -> Result<()> {
+        self.emit(json!(["render", animation]));
+        Ok(())
+    }
+    fn appearance_sync(&mut self) -> Result<()> {
+        self.emit(json!(["sync"]));
+        Ok(())
+    }
+    fn set_run_energy(&mut self, energy: f64) -> Result<()> {
+        self.emit(json!(["run_energy", bits(energy)]));
+        Ok(())
+    }
+    fn course(&mut self) -> Result<Option<CourseHandle>> {
+        self.emit(json!(["get_extension"]));
+        Ok(self.course.clone())
+    }
+    fn set_course(&mut self, course: CourseHandle) -> Result<()> {
+        let class = course.read().class;
+        self.emit(json!(["add_extension", class]));
+        self.course = Some(course);
+        Ok(())
+    }
+    fn trainer_chat(&mut self, index: usize, text: &str) -> Result<()> {
+        if !self.trainers[index] {
+            return Err(Error::Null);
+        }
+        self.emit(json!(["chat", format!("n{index}"), text]));
+        Ok(())
+    }
+    fn face_location(&mut self, at: Location) -> Result<()> {
+        self.emit(json!(["face", "p", at]));
+        Ok(())
+    }
+    fn world_ticks(&mut self) -> Result<i32> {
+        self.emit(json!(["ticks"]));
+        Ok(self.number("ticks"))
+    }
+    fn used_pipe(&mut self, index: usize) -> Result<i32> {
+        Ok(self.pipes[index])
+    }
+    fn set_used_pipe(&mut self, index: usize, value: i32) -> Result<()> {
+        self.pipes[index] = value;
+        Ok(())
+    }
+    fn statics(&self) -> Statics {
+        self.statics.clone()
+    }
+    fn create_trainer(&mut self, index: usize, id: i32, at: Location) -> Result<()> {
+        self.trainers[index] = true;
+        self.emit(json!(["npc_create", id, at]));
+        Ok(())
+    }
+    fn trainer_init(&mut self, index: usize) -> Result<()> {
+        self.emit(json!(["npc_init", format!("n{index}")]));
+        Ok(())
+    }
+    fn trainer_walk_radius(&mut self, index: usize, radius: i32) -> Result<()> {
+        self.emit(json!(["walk_radius", format!("n{index}"), radius]));
+        Ok(())
+    }
+    fn register_option(&mut self, id: i32, option: &str) -> Result<()> {
+        self.emit(json!([
+            "handler",
+            id,
+            format!("option:{option}"),
+            self.registrar
+        ]));
+        Ok(())
+    }
+    fn set_location(&mut self, at: Location) -> Result<()> {
+        self.emit(json!(["set_location", "p", at]));
+        Ok(())
+    }
+    fn teleport_location(&mut self, at: Location) -> Result<()> {
+        self.emit(json!(["teleport_location", "p", at]));
+        Ok(())
+    }
+    fn player_animate(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["animate", "p", [id, "MID"]]));
+        Ok(())
+    }
+    fn graphics(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["graphics", "p", id]));
+        Ok(())
+    }
+    fn manual_hit(&mut self, hit: i32) -> Result<()> {
+        self.emit(json!(["manual_hit", "p", "p", hit, "NORMAL"]));
+        Ok(())
+    }
+    fn scenery_animation(&mut self, object: Scenery, id: i32) -> Result<()> {
+        self.emit(json!([
+            "scenery_animation",
+            object.id,
+            object.location,
+            [id, "MID"],
+            true
+        ]));
+        Ok(())
+    }
+    fn barcrawl_finished(&mut self) -> Result<bool> {
+        self.emit(json!(["barcrawl_finished"]));
+        Ok(self.state["barcrawl"][0] == true)
+    }
+    fn barcrawl_started(&mut self) -> Result<bool> {
+        self.emit(json!(["barcrawl_started"]));
+        Ok(self.state["barcrawl"][1] == true)
+    }
+    fn barcrawl_read(&mut self) -> Result<()> {
+        self.emit(json!(["barcrawl_read"]));
+        Ok(())
+    }
+    fn open_dialogue(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["open_dialogue", id]));
+        Ok(())
+    }
+    fn autowalk_door(&mut self, door: Scenery) -> Result<()> {
+        self.emit(json!(["autowalk_door", "p", door.id, door.location]));
+        Ok(())
+    }
+    fn rope_delay(&mut self) -> Result<i32> {
+        Ok(self.rope)
+    }
+    fn set_rope_delay(&mut self, value: i32) -> Result<()> {
+        self.rope = value;
+        Ok(())
+    }
+    fn register_item_option(&mut self, id: i32, option: &str) -> Result<()> {
+        self.emit(json!([
+            "item_handler",
+            id,
+            format!("option:{option}"),
+            BARB_CLASS
+        ]));
+        Ok(())
+    }
+    fn register_npc_option(&mut self, id: i32, option: &str) -> Result<()> {
+        self.emit(json!([
+            "npc_handler",
+            id,
+            format!("option:{option}"),
+            BARB_CLASS
+        ]));
+        Ok(())
+    }
+    fn define_guard_dialogue(&mut self) -> Result<()> {
+        self.emit(json!(["define_plugin", BARB_GUARD_CLASS]));
+        Ok(())
+    }
+}
+
+fn failure(e: &Error) -> &'static str {
+    match e {
+        Error::Null => "Null",
+        Error::Index => "Index",
+        Error::Cast => "Cast",
+        Error::Binding(b) => panic!("binding failure {b}"),
+    }
+}
+
+fn n(op: &Value, key: &str) -> i32 {
+    op[key].as_i64().unwrap() as i32
+}
+fn d(op: &Value, key: &str) -> f64 {
+    op[key].as_f64().unwrap()
+}
+fn text(op: &Value, key: &str) -> Option<String> {
+    op[key].as_str().map(str::to_string)
+}
+fn anim(op: &Value) -> Option<AnimationHandle> {
+    op["anim"].as_i64().map(|id| ag::animation(id as i32))
+}
+fn direction(op: &Value) -> Option<Direction> {
+    op["direction"]
+        .as_str()
+        .map(|d| Direction::value_of(d).unwrap())
+}
+fn scenery(op: &Value) -> Scenery {
+    Scenery {
+        id: n(op, "id"),
+        location: place(&op["loc"]).unwrap(),
+    }
+}
+
+/// The node of a barbarian operation: a scenery, or an item or NPC of the
+/// declared id.
+fn target(op: &Value) -> Target {
+    match op["node"].as_str() {
+        Some("item") => Target::Item(n(op, "id")),
+        Some("npc") => Target::Npc(n(op, "id")),
+        _ => Target::Scenery(scenery(op)),
+    }
+}
+
+fn step(w: &mut World, op: &Value) -> Result<Value> {
+    let barb = op["barb"] == true;
+    Ok(match op["op"].as_str().unwrap() {
+        "set" => {
+            for (k, v) in op["state"].as_object().unwrap() {
+                w.state.insert(k.clone(), v.clone());
+            }
+            Value::Null
+        }
+        "configure" if barb => {
+            w.registrar = BARB_CLASS;
+            ag::barbarian_configure(w)?;
+            json!(BARB_CLASS)
+        }
+        "configure" => {
+            w.registrar = GNOME_CLASS;
+            ag::gnome_configure(w)?;
+            json!(GNOME_CLASS)
+        }
+        "handle" if barb => json!(ag::barbarian_handle(w, target(op))?),
+        "handle" => json!(ag::gnome_handle(w, scenery(op))?),
+        "destination" if barb => loc(ag::barbarian_destination(target(op))),
+        "destination" => loc(ag::gnome_destination(w, scenery(op))?),
+        "getCourse" => {
+            let class = if barb { BARB_CLASS } else { GNOME_CLASS };
+            json!(ag::get_course(w, class)?.read().class)
+        }
+        "extension" => {
+            w.course = if op["gnome"] == true {
+                Some(Shared::new(AgilityCourse::gnome()))
+            } else if barb {
+                Some(Shared::new(AgilityCourse::barbarian()))
+            } else {
+                None
+            };
+            Value::Null
+        }
+        "flag" => {
+            let course = w.course.clone().ok_or(Error::Null)?;
+            ag::flag(w, &course, n(op, "index"))?;
+            Value::Null
+        }
+        "hit" => json!(ag::hit_amount(w)?),
+        "hasFailed" => json!(ag::has_failed(w, n(op, "level"), d(op, "chance"))?),
+        "failWalk" => {
+            let message = text(op, "message");
+            ag::fail_walk(
+                w,
+                n(op, "delay"),
+                place(&op["start"]),
+                place(&op["end"]),
+                place(&op["dest"]),
+                anim(op),
+                n(op, "speed"),
+                n(op, "hit"),
+                message.as_deref(),
+                direction(op),
+            )?;
+            Value::Null
+        }
+        "fail" => {
+            let message = text(op, "message");
+            let a = op["anim"].as_i64().map(|id| (id as i32, Priority::Mid));
+            ag::fail(
+                w,
+                place(&op["dest"]).unwrap(),
+                a,
+                n(op, "hit"),
+                message.as_deref(),
+            )?;
+            Value::Null
+        }
+        "forceWalk" => {
+            let message = text(op, "message");
+            let (index, start, end) = (n(op, "index"), place(&op["start"]), place(&op["end"]));
+            let (speed, xp) = (n(op, "speed"), d(op, "xp"));
+            if op.get("delay").is_some() {
+                let delay = n(op, "delay");
+                ag::force_walk_delayed(
+                    w,
+                    index,
+                    start,
+                    end,
+                    anim(op),
+                    speed,
+                    xp,
+                    message.as_deref(),
+                    delay,
+                )?;
+            } else {
+                let dir = direction(op);
+                ag::force_walk(
+                    w,
+                    index,
+                    start,
+                    end,
+                    anim(op),
+                    speed,
+                    xp,
+                    message.as_deref(),
+                    dir,
+                )?;
+            }
+            Value::Null
+        }
+        "climb" => {
+            let message = text(op, "message");
+            let delay = op.get("delay").map_or(2, |_| n(op, "delay"));
+            let (index, dest, xp) = (n(op, "index"), place(&op["dest"]), d(op, "xp"));
+            ag::climb(w, index, anim(op), dest, xp, message.as_deref(), delay)?;
+            Value::Null
+        }
+        "walk" => {
+            ag::walk(
+                w,
+                Walk {
+                    course_index: n(op, "index"),
+                    start: place(&op["start"]).unwrap(),
+                    end: place(&op["end"]).unwrap(),
+                    animation: op["anim"].as_i64().map(|a| a as i32),
+                    experience: d(op, "xp"),
+                    message: text(op, "message"),
+                    infinite_run: op["infinite"] == true,
+                },
+            )?;
+            Value::Null
+        }
+        "setObstacleFlag" => {
+            ag::set_obstacle_flag(w, n(op, "index"))?;
+            Value::Null
+        }
+        "pulse" => {
+            let k = n(op, "k") as usize;
+            let Some(kept) = w.kept.get(k).cloned() else {
+                return Ok(json!("no pulse"));
+            };
+            match kept {
+                Kept::Pulse(mut p) => {
+                    let done = ag::pulse(w, &mut p);
+                    w.kept[k] = Kept::Pulse(p);
+                    json!(done?)
+                }
+                Kept::Movement(m) => json!(fm::pulse(&mut Fm(w), &m.fm).map_err(Error::from)?),
+            }
+        }
+        "stop" => {
+            let k = n(op, "k") as usize;
+            let Some(kept) = w.kept.get(k).cloned() else {
+                return Ok(json!("no pulse"));
+            };
+            match kept {
+                // Pulse.stop(): the running flag only, which these pulses do not show.
+                Kept::Pulse(_) => {}
+                Kept::Movement(m) => ag::movement_stop(w, &m)?,
+            }
+            Value::Null
+        }
+        "logout" => {
+            let key = text(op, "key").unwrap();
+            let Some(action) = w.logout.get(&key).cloned() else {
+                return Ok(json!("none"));
+            };
+            ag::logout(w, &action)?;
+            Value::Null
+        }
+        other => panic!("unknown op {other}"),
+    })
+}
+
+/// The world as a plain `force_movement::Host` for a movement's own `pulse`.
+struct Fm<'a>(&'a mut World);
+impl fm::Host for Fm<'_> {
+    fn is_player(&self, e: Node) -> bool {
+        self.0.is_player(e)
+    }
+    fn location(&mut self, e: Node) -> pulses::Result<Option<Location>> {
+        fm::Host::location(self.0, e)
+    }
+    fn animate(&mut self, e: Node, a: Option<&AnimationHandle>) -> pulses::Result<bool> {
+        self.0.animate(e, a)
+    }
+    fn set_disabled_ticks(&mut self, e: Node, t: i32) -> pulses::Result<()> {
+        self.0.set_disabled_ticks(e, t)
+    }
+    fn register_force_move(&mut self, e: Node, c: ForceMoveCtx) -> pulses::Result<bool> {
+        self.0.register_force_move(e, c)
+    }
+    fn update_region(
+        &mut self,
+        e: Node,
+        s: Location,
+        d: Location,
+        f: bool,
+    ) -> pulses::Result<bool> {
+        self.0.update_region(e, s, d, f)
+    }
+    fn set_teleport_location(&mut self, e: Node, l: Option<Location>) -> pulses::Result<()> {
+        self.0.set_teleport_location(e, l)
+    }
+    fn lock(&mut self, e: Node) -> pulses::Result<()> {
+        fm::Host::lock(self.0, e)
+    }
+    fn unlock(&mut self, e: Node) -> pulses::Result<()> {
+        self.0.unlock(e)
+    }
+    fn submit(&mut self, m: &fm::Handle) -> pulses::Result<()> {
+        self.0.submit(m)
+    }
+    fn node_active(&mut self, n: Node) -> pulses::Result<bool> {
+        self.0.node_active(n)
+    }
+    fn exception(&mut self, e: &pulses::Error) -> pulses::Result<()> {
+        self.0.exception(e)
+    }
+}
+
+pub fn replay(case: &Value) -> Value {
+    let state = case["state"].as_object().unwrap().clone();
+    let seed = state["seed"].as_i64().unwrap();
+    let mut w = World {
+        state,
+        trace: Vec::new(),
+        random: JavaRandom::new(seed),
+        statics: Statics::default(),
+        kept: Vec::new(),
+        course: None,
+        trainers: [false; 5],
+        pipes: [0; 2],
+        logout: BTreeMap::new(),
+        rope: 0,
+        registrar: GNOME_CLASS,
+    };
+    let mut out = Vec::new();
+    for op in case["ops"].as_array().unwrap() {
+        w.trace.clear();
+        let mut result = Map::new();
+        match step(&mut w, op) {
+            Ok(v) => {
+                result.insert("result".into(), v);
+            }
+            Err(e) => {
+                result.insert("throws".into(), json!(failure(&e)));
+            }
+        }
+        result.insert("trace".into(), Value::Array(std::mem::take(&mut w.trace)));
+        result.insert("pulses".into(), w.describe());
+        result.insert("course".into(), w.course_state());
+        out.push(Value::Object(result));
+    }
+    Value::Array(out)
+}

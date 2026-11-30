@@ -22,7 +22,7 @@ captured before argument evaluation, including null receivers and callback
 mutations. Shared settings fields remain unlocked during external calls.
 
 ```powershell
-cargo test -p rs09-server --test settings --test skills
+cargo test -p rs09-server --test all -- suite::settings:: suite::skills::
 cargo xtask settings-oracle --check --python PYTHON --java-home JDK11
 cargo xtask skills-oracle --check --python PYTHON --java-home JDK11
 cargo test -p rs09-server --example movement_session --example npc_session

@@ -577,12 +577,47 @@ fn check(out: &Path, npc: &str, skip_welcome: bool) -> Value {
         }),
     );
 
+    // (f) the hitsplats are drawn against client.loop, the counter they are
+    // stamped with (PathingEntity.addHit: until = loop + 70; drawn while
+    // until > loop), so none outlives its 70 cycles
+    // (CodeWithBryan/rustscape#85: they were drawn against the world's
+    // animation clock, which falls behind by every loading cycle).
+    let detail = after_done(&capture);
+    let overhead_cycle = detail["overhead_cycle"].as_i64();
+    let lp = detail["loop"].as_i64();
+    let stamped = detail["hits"].as_array().cloned().unwrap_or_default();
+    let too_long: Vec<_> = stamped
+        .iter()
+        .filter(|h| {
+            h["until"]
+                .as_i64()
+                .zip(lp)
+                .is_some_and(|(until, lp)| until - lp > 70)
+        })
+        .cloned()
+        .collect();
+    add(
+        "f",
+        "the hitsplats are drawn against client.loop, the clock they were stamped with, so none lasts more than 70 cycles",
+        overhead_cycle.is_some()
+            && overhead_cycle == detail["overhead_loop"].as_i64()
+            && too_long.is_empty(),
+        json!({
+            "overhead_cycle": detail["overhead_cycle"],
+            "overhead_loop": detail["overhead_loop"],
+            "loop": detail["loop"],
+            "world_clock": detail["world_clock"],
+            "hits": detail["hits"],
+            "ending_more_than_70_cycles_ahead": too_long,
+        }),
+    );
+
     if skip_welcome {
         for c in checks.iter_mut().filter(|c| c["id"] == "a2") {
             c["skipped"] = json!(true);
             c["result"] = json!("skipped");
             c["note"] = json!(
-                "known server gap: --skip-welcome seeds a character without tutorial:complete (still under the tutorial's rules), so no welcome screen is shown. The live world does not port LoginInterface.onClose(378), which refuses the client's CLOSE_IFACE until Play locks \"login\"; its InterfaceListeners.runClose default answers true, so the server closes the screen and drops the 378:140 button that follows (docs/client-smoke.md)"
+                "not tested: --skip-welcome seeds a character without tutorial:complete (still under the tutorial's rules), so the server shows no welcome screen (docs/client-smoke.md)"
             );
         }
     }
@@ -590,6 +625,11 @@ fn check(out: &Path, npc: &str, skip_welcome: bool) -> Value {
         .iter()
         .all(|c| c["skipped"] == true || c["pass"] == true);
     json!({"pass": pass, "skipped": false, "checks": checks})
+}
+
+/// The detail the capture wrote when its `after` stage ended, or null.
+fn after_done(capture: &Value) -> Value {
+    stage(capture, "after").map_or(Value::Null, |d| d["detail"].clone())
 }
 
 /// Add the run's context, write `report.json` and `report.md`, print the
@@ -620,7 +660,7 @@ fn finish_report(mut report: Value, world: &Value, out: &Path, npc: &str) -> Res
         status.clone()
     } else {
         format!(
-            "{status} ({} skipped: known server gap, --skip-welcome)",
+            "{status} ({} skipped: not tested under --skip-welcome)",
             skipped_checks.join(", ")
         )
     };

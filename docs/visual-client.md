@@ -173,6 +173,7 @@ Window and view:
 | `--lighting-switch FRAME`, `--texture-switch FRAME` | From that frame on the lighting or texture detail is the other way round, as if a script had changed the preference (CS2 6012, 6006): for capturing a change at run time. |
 | `--workbench-keys` | In a live session, enable F9, F10 and what F9 unlocks. |
 | `--cpu-static-mesh` | Draw static scenery through the streaming path instead of persistent GPU buffers. |
+| `--full-window-backdrop` | An intentional difference from RT4, off by default (the owner's decision of 2026-11-29). In the resizable frame (746), a modal interface's translucent full-size backdrop is drawn over the whole scene viewport instead of only the centred 512 x 334 modal slot. See "Full-window modal backdrop". |
 | `--no-frustum-culling` | Submit every static chunk. |
 
 Offline inputs and diagnostics (none has an original counterpart):
@@ -1126,7 +1127,7 @@ rearrangement modifies only the original client widget arrays.
 Additional reproduction:
 
 ```powershell
-cargo test -p rs09-client --test ui
+cargo test -p rs09-client --test all suite::ui::
 python oracle/ui/generate.py --check
 python tools/port_component_fields.py --check
 python tools/port_client_items.py --check
@@ -1158,7 +1159,7 @@ ordering are not established by these component comparisons.
 The original `JavaMouseWheel` accumulator now runs in Rust, preserving signed
 wrapping, previous rotation and destructive polling. Another 4,128 observations
 execute the unchanged pinned AWT listener with actual `MouseWheelEvent` inputs;
-`cargo test -p rs09-client --test wheel` compares the complete state and poll
+`cargo test -p rs09-client --test all suite::wheel::` compares the complete state and poll
 results. `python oracle/players/generate.py --check` reproduces that corpus along
 with the other player/NPC/animation fixtures.
 
@@ -1191,7 +1192,7 @@ fixed for the whole cycle and a click is seen by exactly one cycle.
 
 `cargo xtask input-oracle --check` (JDK only, no cache) runs the unchanged
 `rt4.Keyboard` and `rt4.Mouse` with real AWT event objects on a headless canvas;
-`cargo test -p rs09-client --test input` compares 20,772 keyboard and 4,677 mouse
+`cargo test -p rs09-client --test all suite::input::` compares 20,772 keyboard and 4,677 mouse
 observations of their complete state. The table from window-system keys to AWT
 key codes, the characters AWT typed for Enter, Delete, Backspace, Tab and Escape,
 and the detection of the pointer leaving the window are platform policy written
@@ -2194,3 +2195,42 @@ sparse source bits and original GL/BAS arithmetic. See
 corpora and remaining boundaries. Older dated checkpoints below retain their
 historical pending lists.
 
+### Full-window modal backdrop
+
+`--full-window-backdrop` is an opt-in difference from the original client.
+It is off by default, and with it off the client draws exactly what RT4
+draws.
+
+In the original, a modal interface opened into the resizable frame's slot
+746:6 (`InterfaceType.DEFAULT`) is laid out inside that slot: 512 x 334,
+centred in the window. Some of these interfaces start with a translucent
+filled rectangle at least as large as their container. For example, the
+skill guide's 499:0 is colour 0x46341D at alpha 80, size mode 2 at
+16391/16384. `Cs1ScriptRunner.renderComponent` (717-739) draws it with
+`fillRectAlpha(..., 256 - (alpha & 0xFF))`. In the fixed frame that dims
+the whole game view; in a large resizable window it dims only the centre.
+
+With the option on, such a backdrop is drawn over the visible scene
+viewport (the component with client code 1337) instead.
+
+When it applies (`rs09_client::ui::modal_backdrop`):
+- the root is 746 (the resizable and full-screen frame);
+- the component belongs to the interface open in 746:6;
+- the component is IF3, type 3, filled and translucent (alpha not 0);
+- it has no parent inside its interface;
+- it is at (0, 0) with position modes 0;
+- both size modes are 2, at 16384 or more.
+
+Only the fill's rectangle and clip grow. The component's layout, every other
+component and all input hit tests are unchanged. The fixed frame (548) is
+never affected, and opaque backgrounds (alpha 0) are left alone.
+
+Components in the pinned cache that pass the component test:
+
+96:0, 97:0, 98:0, 103:0, 119:0, 121:0, 135:0, 190:0, 275:0, 481:1, 499:0,
+559:0, 599:0, 611:0, 654:0, 655:0, 741:0, 761:0.
+
+Only those opened in the modal slot change. The skill guide (499), the
+skill advance guide (741) and the quest journal scroll (275) are opened
+there. The darkness overlays (96 to 98) open in the overlay slot 746:5 and
+do not change.

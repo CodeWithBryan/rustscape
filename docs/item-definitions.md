@@ -68,7 +68,7 @@ method is also copied verbatim. Numeric TRADEABLE configuration is an explicit
 adapter. The harness records every source hash and never modifies the reference.
 
 ```powershell
-cargo test -p rs09-server --test item_definitions
+cargo test -p rs09-server --test all suite::item_definitions::
 cargo xtask item-oracle --check --java-home PATH_TO_JDK_11
 python tools/port_jdk_case.py --check
 ```

@@ -283,6 +283,31 @@ impl appearance_writer::Context for Receivers<'_> {
     }
 }
 
+/// `Appearance.setAnimations(anim)`: the render animation, then `sync()`.
+pub fn set_render(inner: &Inner, p: &P, id: i32) -> Result<()> {
+    let appearance = inner.canonical(p).player.appearance();
+    let skulls = HashMap::new();
+    appearance.set_render_animation(
+        &mut Receivers {
+            inner,
+            skulls: &skulls,
+            wild_pvp: false,
+        },
+        Some(&crate::world::animation::Animation::new(id)),
+    )
+}
+
+/// `Appearance.sync()`.
+pub fn sync(inner: &Inner, p: &P) -> Result<()> {
+    let appearance = inner.canonical(p).player.appearance();
+    let skulls = HashMap::new();
+    appearance.sync(&mut Receivers {
+        inner,
+        skulls: &skulls,
+        wild_pvp: false,
+    })
+}
+
 /// `Appearance.setAnimations()` of a player from the EquipmentListener: the
 /// weapon's stand, walk, run and turn animations and its render animation
 /// (the appearance block's stance). Not called for a transformed player.

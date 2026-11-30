@@ -1,0 +1,235 @@
+"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses) over a recording world.
+
+Java/Kotlin are the test oracle only. --check never rewrites the fixture.
+"""
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+HERE = pathlib.Path(__file__).resolve().parent
+RUN = ROOT / "runs/agility-oracle"
+SERVER = ROOT / "reference/server/Server/src/main"
+spec = importlib.util.spec_from_file_location("compiler", ROOT / "oracle/login/generate.py")
+c = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(c)
+read, run = c.read, c.run
+spec = importlib.util.spec_from_file_location("cases", HERE / "cases.py")
+corpus = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(corpus)
+
+AGILITY = "content/global/skill/agility/"
+UNMODIFIED = [
+    AGILITY + "AgilityHandler.java",
+    AGILITY + "AgilityCourse.java",
+    AGILITY + "GnomeStrongholdCourse.kt",
+    AGILITY + "BarbarianOutpostCourse.kt",
+    "core/game/node/entity/impl/ForceMovement.java",
+    "core/game/system/task/Pulse.java",
+    "core/game/world/map/Direction.java",
+    "core/game/world/map/Point.java",
+    "core/game/world/map/path/ClipMaskSupplier.java",
+    "core/game/world/update/flag/context/Animation.java",
+    "core/game/world/update/flag/context/ForceMoveCtx.kt",
+    "core/game/world/update/flag/EntityFlag.kt",
+    "core/game/node/entity/impl/PulseType.java",
+    "core/plugin/Plugin.java",
+    "core/plugin/Initializable.java",
+]
+# Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
+OBSERVED = [
+    "core/api/ContentAPI.kt",
+    "core/cache/def/impl/SceneryDefinition.java",
+    "core/game/interaction/MovementPulse.java",
+    "core/game/interaction/OptionHandler.java",
+    "core/game/node/Node.java",
+    "core/game/node/scenery/Scenery.java",
+    "core/game/node/entity/Entity.java",
+    "core/game/node/entity/combat/ImpactHandler.java",
+    "core/game/node/entity/impl/Animator.java",
+    "core/game/node/entity/impl/WalkingQueue.java",
+    "core/game/node/entity/npc/NPC.java",
+    "core/game/node/entity/player/Player.java",
+    "core/game/node/entity/player/link/TeleportManager.java",
+    "core/game/node/entity/skill/Skills.java",
+    "core/game/world/GameWorld.kt",
+    "core/game/world/map/Location.kt",
+    "content/region/kandarin/barcrawl/BarcrawlManager.java",
+    "core/cache/def/impl/ItemDefinition.java",
+    "core/cache/def/impl/NPCDefinition.java",
+    "core/game/dialogue/DialogueInterpreter.java",
+    "core/game/dialogue/DialoguePlugin.java",
+    "core/game/global/action/ClimbActionHandler.java",
+    "core/game/node/entity/player/link/PacketDispatch.java",
+    "core/game/world/update/flag/context/Graphics.java",
+    "core/plugin/ClassScanner.kt",
+]
+JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
+SCOPE = (
+    "Complete unchanged AgilityHandler, AgilityCourse, GnomeStrongholdCourse, BarbarianOutpostCourse (its "
+    "BarbarianGuardDialogue compiled, registered and never run), ForceMovement, Pulse, Direction, Point, "
+    "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled with Kotlin 1.8.20/JDK 11. "
+    "ClimbActionHandler.CLIMB_UP, "
+    "Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
+    "hashCode and transform(x, y, z), Animator.Priority and the Skills constants are pinned text spliced into adapter "
+    "shells. Math.random is the JDK's own, its generator seeded per case by reflection. The player (location, setLocation, "
+    "animate, the animator's forceAnimation, the impact handler's setDisabledTicks, the update masks, the walking queue's "
+    "updateRegion, reset, addPath and queue size, the properties' teleport location, lock, unlock, faceLocation, the "
+    "skills' getLevel, getLifepoints and addExperience, the packet dispatch's sendMessage, the pulse manager's run, the "
+    "appearance's setAnimations and sync, the settings' run energy, the extensions and the logout listeners), the NPCs "
+    "(create, init, walkRadius, sendChat), the barcrawl (isFinished, isStarted, read), the dialogue interpreter's open, "
+    "the impact handler's manualHit, graphics, the packet dispatch's sendSceneryAnimation (sendMessages is pinned "
+    "text), ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
+    "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
+    "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
+    "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
+    "getCourse, flag and the logout listeners, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
+    "or a pulse runner: nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
+    "MovementPulse does, how an option reaches the course, or what a lock does."
+)
+
+
+def artifact(lock, name, candidates):
+    target = RUN / name
+    def valid(path):
+        return path.is_file() and path.stat().st_size == lock["size"] and hashlib.sha256(path.read_bytes()).hexdigest() == lock["sha256"]
+    if not valid(target):
+        for other in candidates:
+            if valid(other):
+                shutil.copyfile(other, target)
+                break
+        else:
+            with urllib.request.urlopen(lock["url"], timeout=60) as response:
+                data = response.read(lock["size"] + 1)
+            if len(data) != lock["size"] or hashlib.sha256(data).hexdigest() != lock["sha256"]:
+                raise RuntimeError(f"{name} differs from its pin")
+            target.write_bytes(data)
+    return target
+
+
+def line(text, prefix):
+    for candidate in text.split("\n"):
+        if candidate.strip().startswith(prefix):
+            return candidate.strip()
+    raise RuntimeError(f"no line starts with {prefix}")
+
+
+def between(text, start, end):
+    a = text.index(start)
+    b = text.index(end, a)
+    return text[a:b].rstrip()
+
+
+def splices():
+    location = read(SERVER / "core/game/world/map/Location.kt")
+    animator = read(SERVER / "core/game/node/entity/impl/Animator.java")
+    hash_start = location.index("    @JvmInline\n    value class LocationHash")
+    return {
+        "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
+        "/* LOCATION_CONSTRUCTORS */": between(location, "    @JvmOverloads\n    constructor(x: Int, y: Int, z: Int = 0)", "    constructor(location: Location)"),
+        "/* LOCATION_PROPERTIES */": between(location, "    var x: Int", "    companion object {"),
+        "/* LOCATION_CREATE */": line(location, "@JvmStatic @JvmOverloads fun create(x: Int, y: Int, z: Int = 0): Location"),
+        "/* LOCATION_DISTANCE */": c.method(location, "@JvmStatic fun getDistance(first: Location, second: Location): Double"),
+        "/* LOCATION_DELTA */": line(location, "@JvmStatic fun getDelta(location: Location, other: Location): Location"),
+        "/* LOCATION_INSTANCE_DISTANCE */": line(location, "fun getDistance(other: Location): Double = getDistance(this, other)"),
+        "/* LOCATION_EQUALS */": c.method(location, "override fun equals(other: Any?): Boolean"),
+        "/* LOCATION_HASHCODE */": line(location, "override fun hashCode(): Int = hash.hash"),
+        "/* LOCATION_TRANSFORM */": line(location, "fun transform(diffX: Int, diffY: Int, z: Int): Location"),
+        "/* LOCATION_HASH */": c.method(location[hash_start:], "@JvmInline\n    value class LocationHash(val hash: Int) {"),
+        "/* PRIORITY */": c.method(animator, "public static enum Priority"),
+        "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
+    }
+
+
+def generate(check):
+    lock = json.loads(read(ROOT / "upstream.lock.json"))
+    for part in ["server", "client"]:
+        path = ROOT / "reference" / part
+        if run(["git", "-C", path, "rev-parse", "HEAD"]).stdout.decode().strip() != lock[part]["commit"]:
+            raise RuntimeError("Reference pin differs")
+        run(["git", "-C", path, "diff", "--quiet", "HEAD", "--"])
+    RUN.mkdir(parents=True, exist_ok=True)
+    classes = RUN / "classes"
+    if classes.exists():
+        shutil.rmtree(classes)
+    classes.mkdir()
+    jars = c.artifacts()
+    std = next(p for p in jars if p.name.startswith("kotlin-stdlib-"))
+    simple = artifact(json.loads(read(ROOT / "oracle/auth/json.lock.json")), "json-simple-1.1.1.jar",
+                      [ROOT / "runs/crafting-lights-oracle/json-simple-1.1.1.jar", ROOT / "runs/herblore-oracle/json-simple-1.1.1.jar"])
+    constants = json.loads(read(ROOT / "oracle/bank/constants.lock.json"))
+    consts = artifact(constants, "ConstLib-1.4.28.jar",
+                      [ROOT / "runs/crafting-lights-oracle/ConstLib-1.4.28.jar", ROOT / "runs/herblore-oracle/ConstLib-1.4.28.jar"])
+    java, kotlin = [], []
+    for name in UNMODIFIED:
+        path = SERVER / name
+        read(path)
+        (java if name.endswith(".java") else kotlin).append(path)
+    for name in OBSERVED:
+        read(SERVER / name)
+    spliced = splices()
+    staged = RUN / "adapters"
+    if staged.exists():
+        shutil.rmtree(staged)
+    for path in sorted((HERE / "adapters").rglob("*")):
+        if not path.is_file():
+            continue
+        text = read(path)
+        for token, value in spliced.items():
+            text = text.replace(token, value)
+        target = staged / path.relative_to(HERE / "adapters")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="\n")
+        (java if target.suffix == ".java" else kotlin).append(target)
+    compile_cp = os.pathsep.join(map(str, [std, simple, consts]))
+    cp = os.pathsep.join(map(str, [classes, std, simple, consts]))
+    run(["java", "-Xmx1g", "-cp", os.pathsep.join(map(str, jars)), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler", "-no-stdlib",
+         "-no-reflect", "-nowarn", "-jvm-target", "11", "-classpath", compile_cp, "-d", classes, *kotlin, *java])
+    run(["javac", "--release", "11", "-nowarn", "-encoding", "UTF-8", "-cp", cp, "-d", classes, *java])
+    cases = corpus.requests()
+    source = RUN / "input.jsonl"
+    source.write_text("".join(json.dumps(x) + "\n" for x in cases), encoding="utf-8", newline="\n")
+    exe = c.JAVA_HOME / "bin" / ("java.exe" if os.name == "nt" else "java") if c.JAVA_HOME else "java"
+    with source.open("rb") as stdin:
+        p = subprocess.run(list(map(str, [exe, *JVM_FLAGS, "-cp", cp, "oracle.Oracle"])), cwd=ROOT, stdin=stdin, capture_output=True, timeout=600)
+    if p.returncode:
+        raise RuntimeError(p.stderr.decode(errors="replace"))
+    out = [json.loads(line) for line in p.stdout.splitlines() if line]
+    assert len(out) == len(cases)
+    data = "".join(json.dumps(x, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n" for x in out).encode()
+    for module in sorted(HERE.glob("*.py")):
+        read(module)
+    read(ROOT / "oracle/login/generate.py")
+    # The JVM may print option notices first; the version line is the one that names it.
+    version = next(line for line in run(["java", "-version"]).stderr.decode().splitlines() if " version " in line)
+    provenance = dict(format=1, upstream=lock, sources=dict(sorted(c.SOURCES.items())), caseCount=len(cases),
+                      fixtureSha256=hashlib.sha256(data).hexdigest(), sourceHashAlgorithm="sha256, CR removed",
+                      kotlinCompiler="1.8.20", javaVersion=version, jvmFlags=JVM_FLAGS,
+                      constants=dict(version=constants["version"], sha256=constants["sha256"]),
+                      kinds=corpus.census(out), scope=SCOPE)
+    folder = ROOT / "fixtures/agility"
+    if check:
+        if (folder / "oracle.jsonl").read_bytes() != data or json.loads((folder / "provenance.json").read_text(encoding="utf-8")) != provenance:
+            raise RuntimeError("Agility fixtures/provenance differ; inspect before regeneration")
+        print(f"{len(out)} original agility cases reproduced.")
+    else:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "oracle.jsonl").write_bytes(data)
+        (folder / "provenance.json").write_text(json.dumps(provenance, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
+        print(f"Generated {len(out)} original agility cases.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--java-home", type=pathlib.Path)
+    args = parser.parse_args()
+    c.JAVA_HOME = args.java_home or (pathlib.Path(os.environ["RS09_ORACLE_JAVA_HOME"]) if "RS09_ORACLE_JAVA_HOME" in os.environ else None)
+    generate(args.check)

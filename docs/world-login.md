@@ -70,7 +70,7 @@ direct. `provenance.json` holds the pins, hashes and counts.
 ## Verification
 
 ```powershell
-cargo test -p rs09-server --test world_login
+cargo test -p rs09-server --test all suite::world_login::
 cargo xtask world-login-oracle --check --python <python> --java-home <jdk11>
 ```
 
