@@ -733,7 +733,7 @@ impl quests::Host for World {
     fn varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
         self.emit(json!(["varbit", id, value, save]))
     }
-    fn quest_config(&mut self, quest: &Quest, stage: i32) -> Result<Vec<i32>> {
+    fn quest_config(&mut self, quest: &Quest, stage: i32) -> Result<Option<Vec<i32>>> {
         let ordinal = self
             .rows
             .iter()
@@ -746,9 +746,9 @@ impl quests::Host for World {
                 let config = config.clone();
                 let constant = row.constant.clone();
                 self.emit(json!(["custom_config", constant, stage]))?;
-                Ok(config)
+                Ok(Some(config))
             }
-            None => quests::base_config(&row.configs, stage),
+            None => quests::base_config(&row.configs, stage).map(Some),
         }
     }
     fn update_varps(&mut self, quest: &Quest) -> Result<()> {

@@ -1270,3 +1270,18 @@ xtask = ["sql-oracle", "--check"]
 # The pinned MariaDB is the portable Windows build (oracle/sql/database.py).
 windows = true
 always = "sql_oracle.rs runs the rs09-server SQL provider against MariaDB"
+
+[[check]]
+name = "Reproduce original quest framework (quests)"
+xtask = ["quests-oracle", "--check"]
+tools = ["tools/port_quests.py"]
+inputs = [
+  "oracle/quests/**",
+  "oracle/login/**",
+  "oracle/auth/**",
+  "oracle/bank/**",
+  "fixtures/quests/**",
+  "tools/port_quests.py",
+  "crates/server/src/world/quests/table.rs",
+  "crates/server/src/startup/scan_order.txt",
+]

@@ -330,8 +330,19 @@ impl cr::Host for Live {
     fn force_walk(&mut self, _: &P, _: [i32; 3], _: &str) -> Result<()> {
         refuse("world::creatures' forceWalk (sheep)")
     }
-    fn quest_started(&mut self, _: &P, _: &str) -> Result<bool> {
-        refuse("world::creatures' quest stage (sheep)")
+    fn quest_started(&mut self, player: &P, quest: &str) -> Result<bool> {
+        // questRepository.getQuest(quest).isStarted(player)
+        // (world::live::quests); an unregistered quest is a null.
+        self.inner
+            .quest_call(player, |h, me| {
+                let object = crate::world::quests::repository::get_quest(
+                    h,
+                    crate::world::live::quests::ordinal(quest)?,
+                )
+                .ok_or(crate::world::quests::Error::Null)?;
+                crate::world::quests::quest::is_started(h, object.definition(), me)
+            })
+            .map_err(bind)
     }
     fn inventory_contains(&mut self, player: &P, id: i32, amount: i32) -> Result<bool> {
         // Container.contains(id, amount): getAmount(id) >= amount.

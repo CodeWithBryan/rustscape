@@ -394,6 +394,9 @@ pub mod projectiles;
 #[path = "../pulses.rs"]
 pub mod pulses;
 
+#[path = "../quests.rs"]
+pub mod quests;
+
 #[path = "../rebuild.rs"]
 pub mod rebuild;
 

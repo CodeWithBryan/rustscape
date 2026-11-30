@@ -239,7 +239,7 @@ than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
 other than the Gnome Stronghold and Barbarian Outpost courses' and the first
-six agility shortcuts' (docs/agility.md),
+eight agility shortcuts' (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.
@@ -269,7 +269,7 @@ modes of `rs09-server` are unchanged.
 | packet routes | `PacketProcessor.process` | the driver's table; `Walk` (`player_walk::World::process`, i.e. `world::walk_request`), `Social` (`Social::process`), `DisplayUpdate` (client info and `interfaces::switch_window_mode`), `IfAction` and `CloseIface` (`interface_packets::if_action`/`close_iface`, `buttons.rs`), `GroundItemAction` (`ground_items.rs`), `SceneryAction` (`scenery.rs`), `ItemAction`, `NpcAction`, `PlayerAction`, `UseWith`, `SlotSwitch`, `Examine` and `TrackFinished` (`items.rs`) and `Command` (`commands.rs`) bound; the rest below |
 | pulses | `GameWorld.Pulser.updateAll` | the driver's runner (login pulses, the combat tab's one-tick pulses), then the canonical state's runner (movement pulses) at the start of the tick-listener phase |
 | `Player.tick` | `Entity.tick`, music, prayer â€¦ | `player_walk::World::entity_before_masks` (script phases through `script_runtime::phase` with `scripts.rs`'s `ScriptHost`, which runs a script's body with the whole world; the walking queue) and `prepare_masks`, then `MusicPlayer.tick`; the queue's entity is projected into the render view and the slot |
-| player tabs | `WeaponInterface`, `LevelUp`, `EmoteManager`/`Emotes`, `MusicPlayer`, `QuestRepository.syncronizeTab` | `world::player_tabs` with `tabs::Tabs` as their host (the world-login test's binding): the weapon tab is created with the tab array (`create_weapon`), opened by `WeaponInterface.open` and refreshed by `updateInterface` from the equipment listener; `LevelUp.sendFlashingIcons` from `Skills.refresh`; the emote, music and quest tabs at login; the persisted emotes, songs and quest stages joined, not copied |
+| player tabs | `WeaponInterface`, `LevelUp`, `EmoteManager`/`Emotes`, `MusicPlayer`, `QuestRepository.syncronizeTab` | `world::player_tabs` with `tabs::Tabs` as their host (the world-login test's binding): the weapon tab is created with the tab array (`create_weapon`), opened by `WeaponInterface.open` and refreshed by `updateInterface` from the equipment listener; `LevelUp.sendFlashingIcons` from `Skills.refresh`; the emote and music tabs at login (the quest tab's `syncronizeTab` is `quests.rs`, docs/quests.md); the persisted emotes, songs and quest stages joined, not copied |
 | tab buttons | `CombatTabInterface`, `EmoteTabInterface`, `MusicTabInterface` | the component plugin of interface 92 and every weapon interface (attack styles through `WeaponInterface.setAttackStyle`, `openAutocastSelect`, `selectAutoSpell`; retaliate and special bar in `Pulse(1, p)`), listeners of 464 (`Emotes.handle`) and 187 (play, loop, the admin unlock); their few content lines are written over the libraries (not differentially tested themselves) |
 | NPCs | `NPC.init`, `NPC.tick`, `NPC.reset` | the start-up's NPCs in the live repository (same slots and indices) and in the scene's chunks; `npc_walk::tick` (the `world::npc` kernel on the canonical actor's queue, navigation with the behaviour's pathfinder and clipping supplier, water NPCs' `Pathfinder.findWater` over the scene's water clipping, the shared runner, `RandomFunction.RANDOM` of the start-up's generators); behaviour hooks through `npc_behaviour` with the start-up's NPC store; `NPC.onRegionInactivity` through `npc_behaviour::lifecycle` (`npc_life.rs`) |
 | `Player.update` | scene graph, three renderers | the native rebuild writer (XTEA keys from the start-up), `player_render::render` with `RegionManager.getLocalPlayers(location, 15)` candidates, `npc_render::render` with `getLocalNPCs` candidates, `map_chunk_render::render` with `chunk_sync` (synchronise, update, `ClearRegionChunk`) |
@@ -306,7 +306,7 @@ modes of `rs09-server` are unchanged.
 | runtime NPCs | `new NPC(id, location)`, `NPC.create`, `NPC.init`, `NPC.transform`, `NPC.clear` | `runtime_npcs.rs`: construction, `Entity.init` (`addAutoTimers`), `initConfig`, `configure`, `setDefaultBehavior`, the child NPCs and `onCreation` through the start-up's `npc_init::Context` (`startup::npcs::Init`) over the live actors and NPC store, the start-up's NPC definition table (archive 18 and the `NPCConfigParser` configurations) and timer registry; `Repository.npcs.add` (the live repository and the start-up's list, same slots), `RegionManager.move` (`entity_regions` with the zone update), `Region.isActive` and `addRenderableNPC` are the live world's. `transform` sets the id, definition, size, `initConfig`, `configure` and the TypeSwap mask (synced unless back to the original id) and the renderer's view; `clear` is `Entity.clear` (inactive, out of its chunk, pulses cleared), `removeRenderableNPC`, `Repository.npcs.remove` and `onRemoval` |
 | graves | `Grave`, `GraveController` (`tick`, the four options, `hasGraveAt`), `GraveType`, ContentAPI `registerHintIcon`/`clearHintIcon`, `HintIconManager` | `graves.rs`, `content.rs`: `world::player_death::grave` over a grave NPC made by `new Grave()` (`AbstractNPC(GRAVESTONE_6571, (0,0,0), false)`), kept by its NPC's node; `GraveController.tick` in `GameWorld.tickListeners` (scan order: GraveController before Shops); `Grave.tick` replaces the grave NPC's `NPC.tick` (the hint icon, no `Entity.tick`); the hint icon through `world::player_managers::hint_icons` per player; the four options registered in the native InteractionListeners at boot and dispatched by identity; `hasGraveAt` for DropListener |
 | familiars, pets | `FamiliarManager` (summon, pets, `pickup`, `dismiss`, `login`, `parse`, `isUsingSummoning`, `adjustBattleState`), `Familiar` (init, `handleTickActions`, `call`, `startFollowing`, `dismiss`), `BurdenBeast` (its container, `withdrawAll`, the dismissal drop), `Pet`/`Pets`, `SpiritWolfNPC`, `ThornySnailNPC`, `SummoningPouch.get`, `SummonFamiliarPlugin`, `FamiliarNPCOptionPlugin`, `SummoningTabListener`, `RegionManager.getSpawnLocation` | `familiars.rs` (the binding has no corpus of its own; the library is `world::familiars`, replayed against the familiars oracle): one `FamiliarManager` per player in `Inner::familiars`, made when first asked for over the profile's persisted `PetStore`, with a map from each familiar NPC to its owner (filled at `NPC.init`, emptied at `NPC.clear`) answering `instanceof Familiar`; `FAMILIARS` filled at boot in the class scan's order with the two familiar classes ported here (their `construct` and `getIds`; the base `getText`, `configureFamiliar`, `handleFamiliarTick`, `adjustPlayerBattle`); `SummoningPouch.get` is the generated `familiars/pouches.rs` (`python tools/port_summoning_pouches.py --check`); a familiar's NPC is `new NPC(id, null)` made at runtime (`runtime_npcs.rs`), never an `AbstractNPC`; its `NPC.tick` runs `Familiar.handleTickActions` in place of `NPC.handleTickActions` (the NPC kernel's own walk, return, aggression and chat fields made inert), then `Entity.tick`; `startFollowing`'s `MovementPulse(this, owner, DUMB)` is a canonical movement (`player_walk::World::follow_motion`) whose `pulse()` answers false and whose `face` runs on the NPC's masks (`Deferred::NpcFace`); `call` of an unrendered familiar (its region gone inactive after the owner teleported or walked off) runs the NPC's walking queue update right away (`player_walk::World::walking_update`: the teleport and the region move) and prepares its masks; "summon" is `ItemDefinition.setOptionHandler`'s handler, run by `InteractPlugin$1`; a pet's "drop" is DropListener's `summon(item, true)`; the five NPC options are `NPCDefinition.OPTION_HANDLERS` (`Walk::npc_option_handlers`), run by the legacy arrival (`Deferred::NpcHandler`); `on(662)` is a registered InterfaceListener; `FamiliarManager.parse` runs right after the save's load (the save host keeps the `familiarManager` object; a failure is reported as `PlayerParser.parse` printing it, but after the later parse steps ran; the kept object is taken before anything can fail, so a failed login leaves none behind); a saved familiar whose class is not installed is refused by name instead of failing every login of the account: it is not spawned, the rest of the manager is parsed, and every save writes the saved entry back unchanged while the player has no familiar (a familiar summoned here replaces it; the original would have spawned it and answered "You already have a follower."); the current familiar is written into the persisted state before each save, logout clears the familiar's NPC (`Player.clear`) and the manager goes with the slot. Refused by name: specials and scrolls (`SummoningScroll.forPouch`, `specialMove`, the hit pulse), the familiar dialogues (343823 and the per-NPC "interact"), `DismissDialoguePlugin` (the tab's "Dismiss"; "Dismiss now" works), the beast of burden interface (`openInterface`, `BurdenInterfacePlugin`, `generateItems`: store and withdraw), familiar combat (assisting the owner in multi-combat, the swing handler; `isAttackable` with a familiar's NPC as victim or attacker is a named refusal in `combat/host.rs`; aggression selects players only, so no NPC targets a familiar), `SummonFamiliarPlugin` inside a cutscene (the `in-cutscene` attribute), forager production, every other familiar class. `isPoisonImmune` is the class's (`BurdenBeast` and `ThornySnailNPC` answer true; `SpiritWolfNPC` keeps the definition's), the gathering bodies' familiar, `getBoost` and `hasFamiliar` are the manager's |
-| NPC class overrides | the AbstractNPC subclasses' members (ShopNPC, CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC, HighwayManNPC, IceGiantNPC) | `subclasses.rs`: `world::npc_classes::classes` with the live world as `npc_classes::Host`: `tick` from the driver's NPC tick, `finalizeDeath` from the death task's stop (`npc_death::task_stop_with`), `onAttack` and `onImpact` from combat, `getSwingHandler` (MonkNPC's static `CombatAction` is a handler slot whose `swing` override is `monk_swing`), `init` of an NPC made at runtime. `getQuest`/`isStarted` read the persisted quest stage of the quests the original registers (Witch's Potion: index 31; 0 when the save has none); the Falador diary is the persisted diary through `world::player_managers::diary` (`isComplete`, `updateTask` with its messages and tab lines) |
+| NPC class overrides | the AbstractNPC subclasses' members (ShopNPC, CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC, HighwayManNPC, IceGiantNPC) | `subclasses.rs`: `world::npc_classes::classes` with the live world as `npc_classes::Host`: `tick` from the driver's NPC tick, `finalizeDeath` from the death task's stop (`npc_death::task_stop_with`), `onAttack` and `onImpact` from combat, `getSwingHandler` (MonkNPC's static `CombatAction` is a handler slot whose `swing` override is `monk_swing`), `init` of an NPC made at runtime. `getQuest`/`isStarted` go through the quest framework (`quests.rs`, docs/quests.md); the Falador diary is the persisted diary through `world::player_managers::diary` (`isComplete`, `updateTask` with its messages and tab lines) |
 | dragons | `ChromaticDragonNPC`, `MetalDragonNPC` (`getSwingHandler`, `getDragonfireProtection`), `DragonfireSwingHandler`, `MultiSwingHandler`, `calculateDragonfireMaxHit` | `dragons.rs`: the live world is `dragonfire::Host`; each class's static `DRAGONFIRE` and each dragon's `combatAction` are handler slots made the first time they are asked for (no draws), whose subclass answers `combat_pulse::Host::overrides` with `dragonfire::overrides`; projectile copies are sent as `Projectile.send`; NPC protection tokens are the dragon classes' (every token) or 0 |
 | login plugin | `LoginConfiguration.LOGIN_PLUGINS`: `LoginValidationPlugin` | the global handlers' registration at boot; `login_plugin` runs `registry::run_login` with `GHost` (`unlock`, `SystemConfig.validLogin` (true), `toggleDebug` in dev mode, the fight caves/falconry attributes, Dragon Slayer's saved "repaired", the saved loot-share delay and points, `hasCompletedAll` over the live quest registry) |
 | projectiles | `Projectile` (create, ranged, magic, copy), `Projectile.send`, `ProjectileUpdateFlag` | `combat/projectiles.rs`: the projectile fields (source centre, victim, end location, heights, delay, speed, angle, distance) kept per foreign chunk flag (`chunk_sync::Flag::Foreign`) on the source location's chunk; written by `RegionChunk.update` as opcode 16 inside the chunk update (230) with the target index and end location read at write time; dropped by `ChunkUpdateTracker.resetAll`. Ranged swings (`AmmunitionCopy`, the dark bow's `create`, NPC `ranged`), Retribution (location-based) and the specials send through it |
@@ -548,7 +548,12 @@ persists, and `::shutdown`/`::update` were refused.
   instead of counting as an invalid packet.
 - `GameWorld.Pulser` is two runners: the driver's (login and tab pulses) and
   the canonical actor state's (movement pulses), run one after the other in
-  the pulse phase position.
+  the pulse phase position. The movement runner's count is taken when the
+  driver's runner starts (`Host::pulses_starting`), as the one queue's
+  `pulses.size` is: a movement pulse a world pulse submits that tick first
+  runs on the next one (AgilityHandler.walk's MovementPulse from the
+  monkey bars' pulse, docs/agility.md). Within one tick the movement pulses
+  still run after every world pulse, not interleaved in submission order.
 - `RegionManager.move` from the walking queue runs right after the walking
   call that asked for it returns (it needs the whole world: zones, the
   repository), still inside the same entity's tick; at login it runs in
@@ -640,10 +645,12 @@ persists, and `::shutdown`/`::update` were refused.
   repository, which holds only NPCs).
 - `interfaces::close` asked by the walk request (and `close_chatbox`) runs
   right after the walk request returns, answered true meanwhile.
-- The quest registry is empty (quest classes are content): `syncronizeTab`
-  sends the quest points varp only, and a returning character's quest points
-  become 0 through `syncPoints`, as the original does with no quests
-  registered.
+- The quest registry holds the original's 66 quest classes (`quests.rs`,
+  docs/quests.md): `syncronizeTab` sends the points varp and the configs of
+  the 59 classes that do not override `getConfig`; the content overrides of
+  `getConfig` and `updateVarps` are named skips, counted per class (seven
+  `getConfig` overrides: GoblinDiplomacy, WolfWhistle, DwarfCannon, ElementalWorkshopQuest, LostTribe, AnimalMagnetism and WhatLiesBelow; twelve `updateVarps` overrides: DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine), and every
+  other overridden member of a class without a port is refused by name.
 - `timers.processTimers()` runs right after the walking call of
   `Entity.tick` returns (it is that call's last step), before the masks are
   prepared; the timers' messages and skull calls of a timer registered by a
@@ -826,10 +833,8 @@ persists, and `::shutdown`/`::update` were refused.
   `npc_death::task_stop_with` (the library's `DeathTask.stop` with the NPC
   member given by the caller); the base member is
   `npc_death::npc_finalize_death`.
-- `getQuestRepository().getQuest(q)` answers the quests the original
-  registers (only Witch's Potion is named by the installed classes) as
-  present; their stage is the persisted stage, 0 when the save holds none
-  (the original's repository puts 0 for every registered quest).
+- `getQuestRepository().getQuest(q)` and `isStarted` go through the quest
+  framework over the original's registered classes (docs/quests.md).
 - The persisted diaries are taken out of the player's profile for one
   diary call and put back after it.
 - `NPC.getSwingHandler(swing)` of a base NPC does not read `swing`; the live
@@ -923,7 +928,7 @@ Poison's `onRegister` reads `Tasks.forId(id).levelReq` from
 `degrade` (nothing: no degradable equipment registered),
 `ClueScrollPlugin.ORGANIZED` in a drop roll (none registered),
 the Marathon perk (false), `Player.logoutListeners` (empty),
-`QuestRequirements.hasRequirement` (false), ServerStore `daily-accounts`
+ServerStore `daily-accounts`
 (empty: the account limit counts nothing across logins) and `flagged-ips`
 (empty), skillcape perks (false, `skillcape_perks` off),
 `ZoneMonitor.move` (no installed region zone overrides move: true),
@@ -938,12 +943,9 @@ registered scenery `on` listener runs, see the coal truck),
 `UseWithHandler.HANDLERS` for a key no installed handler registered (null: only
 CowMilkingPlugin's BucketHandler, FurnaceOptionPlugin's SmeltUseWithHandler,
 SmithingPlugin, GrindItemPlugin and HerbTarPlugin are installed),
-`QuestRepository.isComplete` for smelting (false: no blurite) and for
-smithing with `hasRequirement` (false: Doric's anvil 2782 refuses, no dart
-tips or claws), `SkillcapePerks.isActive(BAREFISTED_SMITHING)` (false),
+`SkillcapePerks.isActive(BAREFISTED_SMITHING)` (false),
 `NPCDefinition.getOptionHandler` (null: NPC option handlers are content; the definitions' own handler map holds only the ported ones of `content::LIVE_NPC_OPTION_HANDLERS`, GameInstructorPlugin's Claim of 4707 and 1861),
-`QuestRepository.isComplete` for cooking (false: no quest is ported, so the
-Lumbridge castle range 114 always refuses), `SkillcapePerks.isActive(HASTY_COOKING)`
+`SkillcapePerks.isActive(HASTY_COOKING)`
 (false),
 `DegradableEquipment.getDropReplacement` (the item's own id: no degradable
 equipment registered),
@@ -1000,7 +1002,7 @@ the driver refuses (quick chat, report abuse, GE); in the command system
 (`commands.rs`, each refusal named "not ported in the live world: ..."
 and logged as "Command refused or failed"): every `Body::Content` command
 body (the commands of the classes the commands-oracle registry names as
-content: Development other than `setlevel`, Fun, Quest, Slayer, Animation,
+content: Development other than `setlevel`, Fun, Slayer, Animation,
 Camera, Config, Music, the content classes' commands), the bodies of the
 legacy `CommandPlugin`s (MapDumpCommand, SimpleDumpingCommands,
 VisualCommand) for the names their `when (name)` handles (any other name
@@ -1081,14 +1083,12 @@ and item containers' other calls (`get`, `add`, `refresh`,
 settings, BankInterface's help and deposit dialogues, a transfer's after
 callback other than the deposit box's refresh,
 buying the secondary bank account, the Grand Exchange collection box,
-`new NPC(id)`, quest stages and the slayer gem in a dialogue DSL, the
+`new NPC(id)`, the slayer gem in a dialogue DSL, the
 Lunar Isle seal, a morphing NPC's shown NPC, random event and holiday NPC
 conversations, the barcrawl and gnome cooking dialogues, a
 TradeCloseEvent reached by an interface close without the world (deaths
 and the other interface paths that close through the plain context);
-shops: content item views, tanning, the quest
-reads of Siegfried Erkle's, the fur trader's and the candle maker's
-listeners; trade: `AssistSession.open`, the money-doubling bots;
+shops: content item views, tanning; trade: `AssistSession.open`, the money-doubling bots;
 consumables: `Player.sendChat`, the Trouble Brewing rum's pulses and
 teleport, diary tasks, queued scripts other than the dose message; scenery:
 the hardcoded constructed scenery of `processSceneryAction`, varbit- and
@@ -1155,9 +1155,10 @@ Teleblock, Frozen and Miasmic) and `applyPoison`. The ancient spells'
 multi-target `getTargets` answers through `findMultihitTargets`
 (`special_attacks::multihit`). Two limits: an NPC's prayer points are not
 kept in its row, so Saradomin Strike's `decrementPrayerPoints` of an NPC is
-a named skip; and no player reaches the ancient book here, because the
-login puts a character without Desert Treasure back on the standard book
-(no quest is installed) and neither the altar nor `::spellbook` is ported,
+a named skip; and a player reaches the ancient book here only from a save
+that is on it with Desert Treasure complete, because the login puts a
+character without it back on the standard book (`hasRequirement` over the
+save's stages, docs/quests.md) and neither the altar nor `::spellbook` is ported,
 so the ancient effects are exercised in process only
 (`live_spell_effects`), never from a client. Teleblock on a player is
 covered by the recording-host test only.
@@ -1168,8 +1169,8 @@ non-combat `MagicSpell` plugins (EnchantSpell, EnchantCrossbowSpell,
 TelekineticGrabSpell, TeleotherSpells, ChargeSpell, BountyLocateSpell,
 AncientTeleportPlugin, and the lunar MagicImbue, Vengeance, StatBoost,
 StatRestore and Heal spells); every other `SpellListener` (home teleport,
-Camelot (diary task), Ardougne, Watchtower, Trollheim and Ape Atoll (quest
-requirements), house teleport, alchemy (and MTA's), superheat, bones to
+Camelot (diary task), Ardougne, Watchtower, Trollheim and Ape Atoll (their
+listener bodies), house teleport, alchemy (and MTA's), superheat, bones to
 bananas/peaches, charge orb, the whole lunar book); a combat spell cast on
 an item or ground item; spells on scenery (charge orbs: scenery is not a
 node of the item handlers); familiar specials; the autocast selection tab
@@ -1193,18 +1194,21 @@ the client-side player and NPC update decoders):
 
 - `traceone` (new) logs in: reply 2, index 1, the rebuild (162) and player
   updates. Its login tick is compared with the world-trace new-character
-  login tick: of the original's 394 entries after the reply, 106 come from
+  login tick: of the original's 394 entries after the reply, 47 come from
   calls answered as not ported (pinned by marker and count:
-  CropCircleController 1, FriendsListInterface 2, QuestRepository 103 (its
-  first entry, the points varp, is native); `FamiliarManager.login`'s three
+  CropCircleController 1, FriendsListInterface 2, QuestRepository 44: the
+  content classes' `getConfig` and `updateVarps` overrides; its other 60
+  entries, the points varp and 59 configs, are native and kept when equal,
+  byte for byte, to the next native entry; `FamiliarManager.login`'s three
   varbits are native and compared); the
-  172 entries before `reinitVarps` are equal in order, 126 byte for byte
+  231 entries before `reinitVarps` are equal in order, 185 byte for byte
   (LoginValidationPlugin's "Your debug mode is toggled to true." and
   MusicPlayer.play's track name with the " (62)" debug mode adds are now
   native) and 46 counter-carrying interface packets by opcode and length
   (the skipped calls' packets advance the original's interface packet
-  counter); `reinitVarps`' 43 native varps are all among the original's
-  116; nothing else follows. The weapon tab (24 entries), the
+  counter); `reinitVarps`' 102 native varps are all among the original's
+  116 except one a skipped quest override changes (The Golem's 437); nothing
+  else follows. The weapon tab (24 entries), the
   flashing icons, the emote refresh, the music player and the region move
   with its music zone are now in the compared entries.
 - A walk three tiles east: three steps in the player updates, the client's
@@ -1756,8 +1760,9 @@ reach with `dev = false`.
   docs/thieving-stalls.md; the library is replayed against the JVM
   corpus `fixtures/thieving-stalls`, the live binding is not):
   ThievingOptionPlugin's three option names run StallThiefPulse, which
-  empties the stall through the cache scene; no quest is ported, so the
-  Rellekka fur and fish stalls always refuse there. Thieving chests are
+  empties the stall through the cache scene; the Rellekka fur and fish
+  stalls ask `isQuestComplete(The Fremennik Trials)` of the save's stage
+  (docs/quests.md). Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):
@@ -1871,9 +1876,9 @@ reach with `dev = false`.
   pulse and ForceMovements on the world pulser, the ForceMove mask, the
   rope's scenery animation chunk flag, the course extension and the
   logout listeners. BarcrawlManager (the outpost's gates and the barcrawl
-  card) and the guard's dialogue are refused by name. The first six
+  card) and the guard's dialogue are refused by name. The first eight
   AgilityShortcut classes (crumbling wall, log balances, fence jump, Al
-  Kharid pit, Zanaris squeeze, strange floor) are their objects' option
+  Kharid pit, Zanaris squeeze, strange floor, pipes, monkey bars) are their objects' option
   handlers, with their ForceMovements and pulses on the world pulser, the
   level dialogue and the diary tasks; the card's and the
   scorpions' item and NPC options are not registered. The other courses
@@ -1888,8 +1893,9 @@ reach with `dev = false`.
   `dialogue_dsl/otto.rs`, installed by `items/otto.rs`, no JVM corpus)
   sets the training attributes and varbits, hands out its two books and
   finishes the Fremennik diary task, so the bed gives the rod after the
-  rod topic; `hasRequirement` answers false (no quest is registered), so
-  the spear topic always takes its Tai Bwo Wannai Trio rejection, the
+  rod topic; `hasRequirement` goes through the quest framework, so the
+  spear topic takes its Tai Bwo Wannai Trio rejection unless the save
+  holds the quest complete, the
   other trainings' stage 2 is set by content that is not ported (barehand
   fishing's is, barbarian mixes, spear smithing, bow firemaking and pyre
   ships are not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the

@@ -124,12 +124,19 @@ impl Host for Stealer<'_> {
             .ok_or(Error::Null)?;
         Ok(super::super::walk::region_id(&at) == region)
     }
-    fn quest_complete(&mut self, _: &str) -> Result<bool> {
+    fn quest_complete(&mut self, quest: &str) -> Result<bool> {
+        // ContentAPI isQuestComplete (world::live::quests).
+        let p = self.p.clone();
         self.live
             .inner
-            .not_ported
-            .default_answer("isQuestComplete (quests not ported: false)");
-        Ok(false)
+            .quest_call(&p, |h, me| {
+                crate::world::quests::api::is_quest_complete(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest)?,
+                )
+            })
+            .map_err(fail)
     }
     fn dialogue(&mut self, message: &str) -> Result<()> {
         let node = self.player();
