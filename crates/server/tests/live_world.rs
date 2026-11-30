@@ -14194,7 +14194,10 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             .map_or(Vec::new(), |c| c.values().copied().collect());
         expected.sort_unstable();
         held.sort_unstable();
-        assert_eq!(held, expected, "{name}: the inventory's [id, amount] stacks");
+        assert_eq!(
+            held, expected,
+            "{name}: the inventory's [id, amount] stacks"
+        );
     }
     match spec.get("end").and_then(|v| v.as_str()).unwrap_or("close") {
         "close" => conversation_ends(one).await,
