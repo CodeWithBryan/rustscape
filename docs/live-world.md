@@ -617,6 +617,27 @@ persists, and `::shutdown`/`::update` were refused.
   while the special runs and made when the combat call returns
   (`sync_combat`): they keep their order among themselves but follow the
   swing's other packets of that call.
+- The settings toggles the global handlers call (`SettingsTabInterface` on
+  261: Run 261:3, chat effects 261:4, split private chat 261:5, mouse
+  buttons 261:6, accept aid 261:7 behind `restrictForIronman`; the run orb
+  `on(TOPSTAT_RUN_750)`; retaliate and the special bar from the combat
+  tab) run the native `player::settings` toggles (`toggleRun`,
+  `toggleChatEffects`, `toggleSplitPrivateChat`, `toggleMouseButton`,
+  `toggleAcceptAid`, settings-oracle) over `SettingsContext`: varps 173,
+  171, 287, 170 and 427. The original's WalkingQueue reads
+  `settings.isRunToggled()`, `getRunEnergy()`, `getWeight()` and
+  `skills.getLevel(AGILITY)` where it uses them; `world::walking` keeps
+  copies of the four on its entity, so `Inner::sync_walking` refreshes them
+  from the player's Settings and dynamic Agility level at the start of each
+  player tick and right after a Run toggle, and `SettingsContext`'s
+  `run_energy` (every `Settings.updateRunEnergy`) writes the energy through
+  at once (before, only the login set the run flag and energy, and weight
+  and Agility stayed at the walking library's defaults 0 and 1). A weight
+  or Agility change earlier in the same tick (a script phase) reaches the
+  queue at the next tick's refresh. Assisted levels are not consulted
+  (AssistSession is refused). The live_world `run`
+  scenario checks the buttons, two tiles a tick while running, one while
+  walking, the energy drained and restored and the four other varps.
 - ContentAPI `runTask` (the lobby's play button) submits its pulse to
   `GameWorld.Pulser` directly, not through the entity's pulse manager, so a
   walk does not stop it; a body run more than once refuses.
@@ -887,8 +908,7 @@ quests and diaries, clans, assist sessions, bot info, familiars beyond
 `open_tab`/`open_default_tabs`/`open_windows_pane`/`component_open`
 (the friends list and tab rebuilds; `remove_tabs` is bound for the deposit
 box), `scriptConfigs`,
-pulse bodies other than FollowOptionPlugin's and the climbing ones, the
-settings toggles other than retaliate and the special bar, item examine
+pulse bodies other than FollowOptionPlugin's and the climbing ones, item examine
 and item containers' other calls (`get`, `add`, `refresh`,
 `getAmount`)); talking and banking: the bank PIN entry interface and PIN
 settings, BankInterface's help and deposit dialogues, a transfer's after

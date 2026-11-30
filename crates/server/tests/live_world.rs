@@ -1687,6 +1687,7 @@ async fn drive(
                 "trade" => trade_scenario(address, saves).await,
                 "follow" => follow_scenario(address, saves).await,
                 "eat" => eat_scenario(address, saves).await,
+                "run" => run_toggle_scenario(address, saves).await,
                 "usewith" => use_with_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
@@ -1777,6 +1778,7 @@ async fn drive(
     trade_scenario(address, saves).await;
     follow_scenario(address, saves).await;
     eat_scenario(address, saves).await;
+    run_toggle_scenario(address, saves).await;
     use_with_scenario(address, saves).await;
     gather_scenario(address, saves).await;
     magic_scenario(address, saves).await;
@@ -12119,6 +12121,124 @@ fn item_option1(id: i32, slot: i32) -> Frame {
 /// native InteractionListeners to ConsumableListener and `Food.consume`):
 /// "You eat the shrimps.", the shrimps leave the inventory, hitpoints go
 /// from 4 to 7 with "It heals some health.", animation 829 and sound 2393.
+/// The self steps (speed > 0) of each player update since update `from`
+/// that moved the client's own player: 2 for a run tick, 1 for a walk tick.
+fn self_steps(c: &Client, from: usize) -> Vec<usize> {
+    c.updates[from..]
+        .iter()
+        .map(|(_, u)| {
+            u.movements
+                .iter()
+                .filter(|m| {
+                    matches!(m, players::Movement::Step { index, speed, .. }
+                        if *index == players::SELF && *speed > 0)
+                })
+                .count()
+        })
+        .filter(|n| *n > 0)
+        .collect()
+}
+
+/// Run energy packets (234) since frame `from`, in order.
+fn energies(c: &Client, from: usize) -> Vec<i32> {
+    c.frames[from..]
+        .iter()
+        .filter_map(|f| match updates::ServerUpdate::decode(f) {
+            Ok(Some(updates::ServerUpdate::RunEnergy { energy })) => Some(energy),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The settings toggles (`SettingsTabInterface` on 261 and the run orb's
+/// `on(TOPSTAT_RUN_750)` through the native Settings): the settings tab's
+/// Run button (261:3) turns run on (`toggleRun`, varp 173 = 1); a walk then
+/// moves two tiles a tick (WalkingQueue reads `isRunToggled()`) and the
+/// energy drops; the run orb (750:1) turns it off (varp 173 = 0) and the
+/// walk back moves one tile a tick while the energy restores. Then the
+/// chat effects (261:4, varp 171), split private chat (261:5, varp 287),
+/// mouse buttons (261:6, varp 170) and accept aid (261:7, varp 427)
+/// buttons each set their varp to 1.
+async fn run_toggle_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3222, 3218, 0];
+    write_save_with(&players, "traceone", "runone", start, &[], |save| {
+        save["settings"]["runToggled"] = Value::Bool(false);
+        save["settings"]["runEnergy"] = Value::String("100.0".into());
+    });
+    let mut one = enter(address, "runone").await;
+    let target = [start[0] + 12, start[1], 0];
+    let varp_since = |c: &Client, from: usize, id: i32, value: i32| {
+        varps(c)
+            .iter()
+            .any(|(n, i, v)| *n >= from && *i == id && *v == value)
+    };
+
+    // Run on from the settings tab.
+    let from = one.frames.len();
+    one.send(button(261, 3)).await;
+    one.until(Duration::from_secs(10), "run on (varp 173 = 1)", |c| {
+        varp_since(c, from, 173, 1)
+    })
+    .await;
+    let (frames_from, updates_from) = (one.frames.len(), one.updates.len());
+    one.send(actions::worldspace_walk(target[0], target[1], false))
+        .await;
+    let path = track_walk(&mut one, Duration::from_secs(20), target).await;
+    let run = self_steps(&one, updates_from);
+    let drained = energies(&one, frames_from);
+    eprintln!("runone ran {path:?}: steps per tick {run:?}, energy {drained:?}");
+    assert_eq!(one.position(), target, "runone reached {target:?}");
+    assert!(
+        run.len() >= 3 && run[..run.len() - 1].iter().all(|n| *n == 2),
+        "running moves two tiles a tick: {run:?}"
+    );
+    assert!(
+        drained.last().is_some_and(|e| *e < 100),
+        "the energy drained while running: {drained:?}"
+    );
+    let low = *drained.last().unwrap();
+
+    // Run off from the run orb.
+    let from = one.frames.len();
+    one.send(button(750, 1)).await;
+    one.until(Duration::from_secs(10), "run off (varp 173 = 0)", |c| {
+        varp_since(c, from, 173, 0)
+    })
+    .await;
+    let (frames_from, updates_from) = (one.frames.len(), one.updates.len());
+    one.send(actions::worldspace_walk(start[0], start[1], false))
+        .await;
+    let path = track_walk(&mut one, Duration::from_secs(20), start).await;
+    let walk = self_steps(&one, updates_from);
+    let restored = energies(&one, frames_from);
+    eprintln!("runone walked {path:?}: steps per tick {walk:?}, energy {restored:?}");
+    assert_eq!(one.position(), start, "runone walked back to {start:?}");
+    assert!(
+        walk.len() >= 6 && walk.iter().all(|n| *n == 1),
+        "walking moves one tile a tick: {walk:?}"
+    );
+    assert!(
+        restored.last().is_some_and(|e| *e > low),
+        "the energy restored while walking: {low} then {restored:?}"
+    );
+
+    // The other four settings toggles.
+    for (child, varp) in [(4, 171), (5, 287), (6, 170), (7, 427)] {
+        let from = one.frames.len();
+        one.send(button(261, child)).await;
+        one.until(
+            Duration::from_secs(10),
+            &format!("261:{child} sets varp {varp} to 1"),
+            |c| varp_since(c, from, varp, 1),
+        )
+        .await;
+        eprintln!("runone: 261:{child} set varp {varp} to 1");
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// Drinking the potion (`Potion.consume`) leaves a three-dose potion (115),
 /// raises Strength above 1 and, two ticks later, the SOFT dose script says
 /// "You have 3 doses of potion left.".

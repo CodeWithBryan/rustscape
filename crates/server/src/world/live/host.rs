@@ -1915,6 +1915,9 @@ impl driver::Host<P> for Live {
         // The potions' dose messages that are due (super::eating).
         self.run_dose_scripts(p).map_err(fail)?;
         let node = p.node();
+        // The walking queue's copies of Settings' run state, energy, weight
+        // and the Agility level (Inner::sync_walking).
+        self.inner.sync_walking(p).map_err(fail)?;
         // Entity.tick: scripts, skills.pulse(), the walking queue (and the
         // region move it asks for), then timers.processTimers() (its event
         // is the last of entity_before_masks), then updateMasks.prepare.

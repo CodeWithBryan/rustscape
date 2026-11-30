@@ -1023,7 +1023,18 @@ impl gh::Host for GHost<'_> {
         match toggle {
             Toggle::Retaliating => settings.toggle_retaliating(&mut ctx).map_err(bind)?,
             Toggle::SpecialBar => settings.toggle_special_bar(&mut ctx).map_err(bind)?,
-            other => return refuse(&format!("the settings toggle {other:?}")),
+            Toggle::Run => settings.toggle_run(&mut ctx).map_err(bind)?,
+            Toggle::ChatEffects => settings.toggle_chat_effects(&mut ctx).map_err(bind)?,
+            Toggle::SplitPrivateChat => {
+                settings.toggle_split_private_chat(&mut ctx).map_err(bind)?
+            }
+            Toggle::MouseButton => settings.toggle_mouse_button(&mut ctx).map_err(bind)?,
+            Toggle::AcceptAid => settings.toggle_accept_aid(&mut ctx).map_err(bind)?,
+        }
+        if toggle == Toggle::Run {
+            // The walking queue reads isRunToggled() where it uses it; its
+            // copy follows at once (Inner::sync_walking).
+            self.live.inner.sync_walking(&p).map_err(bind)?;
         }
         self.live.inner.drain(&p);
         Ok(())
