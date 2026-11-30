@@ -890,6 +890,18 @@ impl player_walk::Services for WalkHost<'_> {
         {
             return Ok(None);
         }
+        // An NPC option handler's getDestination: OptionHandler's null.
+        // FamiliarNPCOptionPlugin (super::familiars) and the ported content
+        // handlers (super::ported, GameInstructorPlugin) do not override it.
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && self.npcs.rows.contains_key(&target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && (super::host::Live::is_familiar_npc_plugin(&handler)
+                || super::host::Live::content_npc_handler_class(&handler).is_some())
+        {
+            return Ok(None);
+        }
         // OptionHandler.getDestination: PickupPlugin's is null (the default
         // destination); no other handler is installed.
         match service {
