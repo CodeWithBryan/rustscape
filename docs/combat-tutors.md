@@ -77,7 +77,7 @@ the tutors keep the start-up's NPC behaviour.
 
 - `cargo xtask harlan-dialogue-oracle --check`, `ranged-tutor-dialogue-oracle --check` and
   `magic-tutor-dialogue-oracle --check` (JDK 11), and `cargo test -p rs09-server --test all --
-  suite::content_dialogues::harlan_dialogue suite::content_dialogues::ranged_tutor_dialogue suite::content_dialogues::magic_tutor_dialogue
+  suite::content_dialogues::lumbridge::harlan_dialogue suite::content_dialogues::lumbridge::ranged_tutor_dialogue suite::content_dialogues::lumbridge::magic_tutor_dialogue
   suite::content_registry::`;
 - `RS09_LIVE_SCENARIOS=harlan,nemarti,mikasi cargo test -p rs09-server --test live_world` (the cache and the start-up
   template), and the whole live_world.
@@ -92,8 +92,8 @@ must be preserved. It moved here from AGENTS.md, whose content rule links it.
   shared tutors::Host; world/live/ported/tutors.rs and npc_options.rs), run
   `cargo xtask harlan-dialogue-oracle --check`, `ranged-tutor-dialogue-oracle
   --check` and `magic-tutor-dialogue-oracle --check` with Python/JDK 11, `cargo
-  test -p rs09-server --test all -- suite::content_dialogues::harlan_dialogue
-  suite::content_dialogues::ranged_tutor_dialogue suite::content_dialogues::magic_tutor_dialogue
+  test -p rs09-server --test all -- suite::content_dialogues::lumbridge::harlan_dialogue
+  suite::content_dialogues::lumbridge::ranged_tutor_dialogue suite::content_dialogues::lumbridge::magic_tutor_dialogue
   suite::content_registry::` and the live_world `harlan`, `nemarti` and
   `mikasi` scenarios, plus what a content port runs (docs/content-porting.md). Preserve the
   582, 715 and 835 cases. Keep Harlan's hasBoth count per container and

@@ -22,7 +22,7 @@ the line wrap (docs/dialogue-line-wrap.md) sends it reflowed as two lines; the c
 
 `cargo xtask gee-dialogue-oracle --check` (Python, JDK 11, the pinned reference and ConstLib) compiles the source
 unchanged over the dialogue content kit and reproduces `fixtures/gee-dialogue`; `cargo test -p rs09-server --test all
-suite::content_dialogues::gee_dialogue` replays it natively. 396 cases: 19 designed and 377 injected failures; 2,015
+suite::content_dialogues::lumbridge::gee_dialogue` replays it natively. 396 cases: 19 designed and 377 injected failures; 2,015
 actions, 46,155 recorded calls. The designed cases: the greeting; the options; each branch line by line to its end and
 a Continue after it; a button outside the options' range and one that is no option; an unregistered key; an open
 without an NPC; a close mid-way; registration alone. Gee makes no call of its own outside the dialogue library, so

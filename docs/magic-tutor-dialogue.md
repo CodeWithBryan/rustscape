@@ -30,7 +30,7 @@ original's text.
 ## The corpus
 
 `cargo xtask magic-tutor-dialogue-oracle --check` (Python, JDK 11) reproduces the fixture; `cargo test -p rs09-server
---test all suite::content_dialogues::magic_tutor_dialogue` replays it natively. 835 cases: 36 designed and 799 injected
+--test all suite::content_dialogues::lumbridge::magic_tutor_dialogue` replays it natively. 835 cases: 36 designed and 799 injected
 failures; 2,860 actions, 407,329 recorded calls (a full scan is 1,024 of them). A claim that scans every tile is swept
 over its last 24 calls only (the kit's `sweepLast`), so the scan's 1,024 repeated calls do not each make a failure case;
 claims whose scan stops on the first tiles are swept whole.

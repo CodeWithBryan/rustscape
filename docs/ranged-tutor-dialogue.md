@@ -29,7 +29,7 @@ names "the Ranged Combat tutor" (Nemarti says it of himself); "wether" and "arro
 ## The corpus
 
 `cargo xtask ranged-tutor-dialogue-oracle --check` (Python, JDK 11) compiles both sources unchanged over the dialogue
-content kit and reproduces the fixture; `cargo test -p rs09-server --test all suite::content_dialogues::ranged_tutor_dialogue`
+content kit and reproduces the fixture; `cargo test -p rs09-server --test all suite::content_dialogues::lumbridge::ranged_tutor_dialogue`
 replays it natively. 715 cases: 29 designed and 686 injected failures; 2,447 actions, 38,019 recorded calls.
 
 The designed cases: Talk-to, the basics, fletching back to the options, Goodbye; the option's registration; Claim, its

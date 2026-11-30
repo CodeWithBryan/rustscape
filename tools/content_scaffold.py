@@ -16,7 +16,7 @@ the port's own:
                                     dialogue library that no shared service answers, a `Host` trait of those calls
     docs/T.md                       the port's document, with the scope and the services to fill in
 and one sorted line, `pub mod M;`, in world/content/A/mod.rs. The registry, the replay test
-(`suite::content_dialogues::M`) and the union `content::Host` are generated from the module by
+(`suite::content_dialogues::A::M`) and the union `content::Host` are generated from the module by
 crates/server/build.rs. Only a port with its own `Host` also writes oracle/content-kit/hosts.rs (a block at its
 marker) and crates/server/src/world/live/ported/M.rs (each answer refuses until written) with its `mod` line: move
 such calls to a shared service instead where other content will need them (docs/content-porting.md). It then runs
@@ -445,7 +445,7 @@ def live_rs(module, area, calls, relative):
     return '\n'.join(out + ['}', ''])
 
 
-def doc_md(topic, relative, found, calls, kind):
+def doc_md(topic, relative, found, calls, kind, area):
     names = ', '.join(f'`{n}`' for n, _ in found)
     services = '\n'.join(f'- `{c}`: TODO (a service, a library call, or not a call)' for c in calls) or '- none found'
     return f'''# {names}
@@ -461,7 +461,7 @@ TODO: the classes and members, and what the live world does with them (registrat
 ## The corpus
 
 `cargo xtask {topic}-oracle --check` (Python, JDK 11, the pinned reference and ConstLib) compiles the source unchanged
-over the dialogue content kit and reproduces `fixtures/{topic}`; `cargo test -p rs09-server --test all suite::content_dialogues::{snake(topic)}`
+over the dialogue content kit and reproduces `fixtures/{topic}`; `cargo test -p rs09-server --test all suite::content_dialogues::{area}::{snake(topic)}`
 replays it natively. TODO: the cases and their counts.
 
 ## Services
@@ -523,7 +523,7 @@ def main():
               f'//! Ported content of `{pathlib.PurePosixPath(relative).parent.as_posix()}`.\n', False, written)
         add_mod('crates/server/src/world/content/mod.rs', area, written)
     add_mod(f'crates/server/src/world/content/{area}/mod.rs', module, written)
-    write(f'docs/{topic}.md', doc_md(topic, relative, found, calls + [f'{c} (shared: {s})' for c, s in shared], args.kind),
+    write(f'docs/{topic}.md', doc_md(topic, relative, found, calls + [f'{c} (shared: {s})' for c, s in shared], args.kind, area),
           args.force, written)
     if args.kind == 'generic':
         rustfmt(written)
@@ -560,7 +560,7 @@ def main():
     print(f'\nThe empty corpus is not a port yet: --check and the replay refuse a corpus without designed cases or '
           f'a scope with TODO in it.\nNext: fill oracle/{topic}/cases.py and SCOPE, run `cargo xtask {topic}-oracle` '
           f'(then --check), port the stubs in world/content/{area}/{module}.rs and run `cargo test -p rs09-server '
-          f'--test all suite::content_dialogues::{module}`. Then set its PORT to live: true (docs/content-porting.md, '
+          f'--test all suite::content_dialogues::{area}::{module}`. Then set its PORT to live: true (docs/content-porting.md, '
           'step 6) and add a live_world scenario (step 7):\n')
     print(scenario_template(module, ids))
 

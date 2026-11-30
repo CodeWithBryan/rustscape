@@ -27,7 +27,7 @@ What the original does that the source does not make obvious, kept by the port:
 
 `cargo xtask harlan-dialogue-oracle --check` (Python, JDK 11, the pinned reference and ConstLib 1.4.28) compiles the
 source unchanged over the dialogue content kit and reproduces `fixtures/harlan-dialogue`; `cargo test -p rs09-server
---test all suite::content_dialogues::harlan_dialogue` replays it natively. 582 cases: 27 designed and 555 injected failures
+--test all suite::content_dialogues::lumbridge::harlan_dialogue` replays it natively. 582 cases: 27 designed and 555 injected failures
 (every recorded call of each swept action failing once in turn, each distinct failure once); 4,993 actions, 144,864
 recorded calls.
 

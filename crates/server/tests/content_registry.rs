@@ -90,6 +90,52 @@ fn ports_are_scanned_ported_and_checked() {
     }
 }
 
+/// The other direction: every content corpus, CI fragment and kit
+/// generator belongs to a `content::PORTS` entry, so a port whose `PORT` the
+/// registry does not see (a typo, a module nothing declares) cannot keep its
+/// oracle passing while its replay, prototype and live registration are gone.
+#[test]
+fn every_corpus_and_fragment_belongs_to_a_port() {
+    let topics: std::collections::BTreeSet<&str> = content::PORTS.iter().map(|p| p.topic).collect();
+    let names = |dir: &str| -> Vec<(String, PathBuf)> {
+        std::fs::read_dir(root().join(dir))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), p))
+            .collect()
+    };
+    for (name, _) in names("oracle/ci.d") {
+        let topic = name
+            .strip_suffix(".toml")
+            .unwrap_or_else(|| panic!("oracle/ci.d/{name}: only <topic>.toml fragments"));
+        assert!(
+            topics.contains(topic),
+            "oracle/ci.d/{name} belongs to no content::PORTS entry"
+        );
+    }
+    // The dialogue library's own corpora, not content ports.
+    let libraries = ["plain-dialogue"];
+    for (name, _) in names("fixtures") {
+        if name.ends_with("-dialogue") && !libraries.contains(&name.as_str()) {
+            assert!(
+                topics.contains(name.as_str()),
+                "fixtures/{name} belongs to no content::PORTS entry"
+            );
+        }
+    }
+    for (name, path) in names("oracle") {
+        let generator = path.join("generate.py");
+        let kit = std::fs::read_to_string(&generator)
+            .is_ok_and(|t| t.contains("oracle/content-kit/dialogue.py"));
+        if kit {
+            assert!(
+                topics.contains(name.as_str()),
+                "oracle/{name} is a content-kit corpus of no content::PORTS entry"
+            );
+        }
+    }
+}
+
 #[test]
 fn live_npc_option_handlers_are_scanned_and_ported() {
     let scanned = rs09_server::startup::scan::section("scan.initializable");

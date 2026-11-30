@@ -31,7 +31,7 @@ candle (33) alone, and the dialogue runs to its end.
 
 `cargo xtask candle-seller-dialogue-oracle --check` (Python, JDK 11, the pinned reference and ConstLib) compiles the
 source unchanged over the dialogue content kit and reproduces `fixtures/candle-seller-dialogue`; `cargo test -p
-rs09-server --test all suite::content_dialogues::candle_seller_dialogue` replays it natively. 793 cases: 36 designed and
+rs09-server --test all suite::content_dialogues::lumbridge::candle_seller_dialogue` replays it natively. 793 cases: 36 designed and
 757 injected failures; 7,361 actions, 225,837 recorded calls. The designed cases cover each way to buy with 1000
 coins, with 999 and with no free slot, every line to the end and past it, the refusals, buttons outside each menu's
 range, an unregistered key, an open without an NPC, a close mid-way and registration alone. 26 of the failures fail

@@ -2,17 +2,21 @@
 //! modules themselves, so a port adds its own files and no line to a shared
 //! list (docs/content-porting.md, "What a port touches").
 //!
-//! Every `.rs` file under `src/world/content/` (`mod.rs` files excepted) is
-//! read as text:
+//! Every `.rs` file under `src/world/content/` (its own `mod.rs` excepted; an
+//! area's or a directory module's `mod.rs` is that module) is read as text:
 //!
 //! - a file with a line starting `pub const PORT: ` declares a ported scanned
 //!   plugin class (`content::Port`): it enters `content::PORTS`,
 //!   `content::dialogue_plugin` (its `prototype()`) and, in the test crate,
-//!   one replay test named after the module
-//!   (`suite::content_dialogues::<module>`);
+//!   one replay test at the module's path
+//!   (`suite::content_dialogues::<area>::<module>`);
 //! - a file with a line starting `pub trait Host` adds that trait to
 //!   `content::Host`, the union every content test and the live world
 //!   implement.
+//!
+//! Any other declaration of a `PORT` (indented, another visibility, a
+//! `static`) or of a `Host` trait fails the build with its file and line:
+//! nothing that looks like a port is skipped silently.
 //!
 //! The module itself is still declared by its area's `mod.rs` (`pub mod
 //! <module>;`, kept sorted by rustfmt: the one line a port adds there), so
@@ -27,10 +31,45 @@ use std::{
 struct Module {
     /// `lumbridge::donie_dialogue`.
     path: String,
-    /// `donie_dialogue`.
-    name: String,
+    /// `["lumbridge", "donie_dialogue"]`.
+    parts: Vec<String>,
     port: bool,
     host: bool,
+}
+
+/// What a line declares that the registry cares about: a `PORT` item
+/// (`const` or `static`, any visibility or indentation) or a `Host` trait.
+fn declaration(line: &str) -> Option<&'static str> {
+    let mut rest = line.trim_start();
+    if let Some(after) = rest.strip_prefix("pub") {
+        rest = after.trim_start();
+        if rest.starts_with('(') {
+            rest = rest.split_once(')').map_or("", |(_, r)| r).trim_start();
+        }
+    }
+    /// `s` after the keyword `w` and the whitespace that must follow it.
+    fn word<'a>(s: &'a str, w: &str) -> Option<&'a str> {
+        s.strip_prefix(w)
+            .filter(|r| r.starts_with(|c: char| c.is_whitespace()))
+            .map(str::trim_start)
+    }
+    /// Whether `r` starts with the identifier `name` (not a longer one).
+    fn named(r: &str, name: &str) -> bool {
+        r.strip_prefix(name)
+            .is_some_and(|after| !after.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+    }
+    for (keyword, what) in [("const", "const PORT"), ("static", "static PORT")] {
+        if let Some(r) = word(rest, keyword) {
+            let r = r.strip_prefix("mut ").unwrap_or(r).trim_start();
+            if named(r, "PORT") {
+                return Some(what);
+            }
+        }
+    }
+    if word(rest, "trait").is_some_and(|r| named(r, "Host")) {
+        return Some("trait Host");
+    }
+    None
 }
 
 fn modules(root: &Path, dir: &Path, out: &mut Vec<Module>) {
@@ -44,21 +83,46 @@ fn modules(root: &Path, dir: &Path, out: &mut Vec<Module>) {
             modules(root, &path, out);
             continue;
         }
-        if path.extension().is_none_or(|e| e != "rs") || path.file_name().unwrap() == "mod.rs" {
+        if path.extension().is_none_or(|e| e != "rs") || path == root.join("mod.rs") {
             continue;
         }
         let text = fs::read_to_string(&path).unwrap();
-        let has = |needle: &str| text.lines().any(|l| l.starts_with(needle));
-        let relative = path.strip_prefix(root).unwrap().with_extension("");
+        let relative = if path.file_name().unwrap() == "mod.rs" {
+            path.parent()
+                .unwrap()
+                .strip_prefix(root)
+                .unwrap()
+                .to_path_buf()
+        } else {
+            path.strip_prefix(root).unwrap().with_extension("")
+        };
         let parts: Vec<String> = relative
             .components()
             .map(|c| c.as_os_str().to_string_lossy().into_owned())
             .collect();
+        let (mut port, mut host) = (false, false);
+        for (n, line) in text.lines().enumerate() {
+            let declared = declaration(line);
+            if line.starts_with("pub const PORT: ") {
+                port = true;
+            } else if line.starts_with("pub trait Host") && declared == Some("trait Host") {
+                host = true;
+            } else if let Some(what) = declared {
+                panic!(
+                    "{}:{}: `{}` is not read as a content port: declare `pub const PORT: \
+                     content::Port` (or `pub trait Host`) at the start of a line \
+                     (crates/server/build.rs)",
+                    path.display(),
+                    n + 1,
+                    what
+                );
+            }
+        }
         out.push(Module {
             path: parts.join("::"),
-            name: parts.last().unwrap().clone(),
-            port: has("pub const PORT: "),
-            host: has("pub trait Host"),
+            parts,
+            port,
+            host,
         });
     }
 }
@@ -101,19 +165,45 @@ fn main() {
     }
     registry.push_str("    None\n}\n");
 
+    // One test per port, nested in modules named after its path, so ports of
+    // the same name in different areas do not collide.
     let mut tests = String::from(header);
-    for m in found.iter().filter(|m| m.port) {
-        writeln!(
-            tests,
-            "#[test]\nfn {}() {{\n    replay(&rs09_server::world::content::{}::PORT);\n}}\n",
-            m.name, m.path
-        )
-        .unwrap();
-    }
+    let ports: Vec<&Module> = found.iter().filter(|m| m.port).collect();
+    emit_tests(&mut tests, &ports, 0);
 
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     write(&out.join("content_registry.rs"), &registry);
     write(&out.join("content_tests.rs"), &tests);
+}
+
+/// The tests of `ports` at path depth `depth`: a test for each port whose
+/// path ends there, a module for each next segment.
+fn emit_tests(out: &mut String, ports: &[&Module], depth: usize) {
+    for m in ports.iter().filter(|m| m.parts.len() == depth + 1) {
+        writeln!(
+            out,
+            "#[test]\nfn {}() {{\n    replay(&rs09_server::world::content::{}::PORT);\n}}",
+            m.parts[depth], m.path
+        )
+        .unwrap();
+    }
+    let mut segments: Vec<&str> = ports
+        .iter()
+        .filter(|m| m.parts.len() > depth + 1)
+        .map(|m| m.parts[depth].as_str())
+        .collect();
+    segments.sort_unstable();
+    segments.dedup();
+    for segment in segments {
+        let inner: Vec<&Module> = ports
+            .iter()
+            .copied()
+            .filter(|m| m.parts.len() > depth + 1 && m.parts[depth] == segment)
+            .collect();
+        writeln!(out, "mod {segment} {{\nuse super::replay;").unwrap();
+        emit_tests(out, &inner, depth + 1);
+        out.push_str("}\n");
+    }
 }
 
 /// Writes only when the text changed.

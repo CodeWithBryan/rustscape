@@ -14100,6 +14100,75 @@ fn dialogue_scenarios() -> Vec<String> {
     names
 }
 
+/// Reads tests/live_dialogues/<name>.toml and refuses unknown keys (a typo
+/// must not skip an assertion) and an `option` without press = "pick".
+fn dialogue_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
+    let path = dialogue_scenario_path(name);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let spec: toml::Table =
+        toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    // Unknown keys are refused: a typo must not skip an assertion.
+    let known = |table: &toml::Table, keys: &[&str], what: &str| {
+        for key in table.keys() {
+            assert!(
+                keys.contains(&key.as_str()),
+                "{}: {what} has an unknown key {key:?} (known: {keys:?}; tests/live_dialogues/README.md)",
+                path.display()
+            );
+        }
+    };
+    known(
+        &spec,
+        &[
+            "npc",
+            "at",
+            "character",
+            "inventory",
+            "items",
+            "holds",
+            "end",
+            "step",
+        ],
+        "the scenario",
+    );
+    let steps = spec
+        .get("step")
+        .and_then(|v| v.as_array())
+        .unwrap_or_else(|| panic!("{}: no [[step]] tables", path.display()));
+    for (i, step) in steps.iter().enumerate() {
+        let step = step
+            .as_table()
+            .unwrap_or_else(|| panic!("{}: step {i} is not a table", path.display()));
+        known(
+            step,
+            &["press", "option", "expect", "chatbox", "lines"],
+            &format!("step {i}"),
+        );
+        assert_eq!(
+            step.contains_key("option"),
+            step.get("press").and_then(|p| p.as_str()) == Some("pick"),
+            "{}: step {i}: `option` goes with press = \"pick\" and only with it",
+            path.display()
+        );
+    }
+    (path, spec)
+}
+
+/// Every data-driven dialogue scenario parses and has only known keys: checked
+/// without the cache, so a malformed file fails even where the live world
+/// is skipped.
+#[test]
+fn dialogue_scenario_files_are_well_formed() {
+    let names = dialogue_scenarios();
+    assert!(!names.is_empty(), "no tests/live_dialogues/*.toml");
+    for name in names {
+        let (path, spec) = dialogue_spec(&name);
+        for key in ["npc", "at", "step"] {
+            assert!(spec.contains_key(key), "{}: no `{key}`", path.display());
+        }
+    }
+}
+
 /// One data-driven dialogue scenario (tests/live_dialogues/<name>.toml): a
 /// character made from traceone's save at `at` with `inventory`, Talk-to on
 /// the NPC `npc` and the scripted steps, each waiting for its `expect` text
@@ -14109,10 +14178,7 @@ fn dialogue_scenarios() -> Vec<String> {
 /// `items`, the inventory then holds that many stacks; with `holds`, exactly
 /// those `[id, amount]` stacks.
 async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
-    let path = dialogue_scenario_path(name);
-    let text = std::fs::read_to_string(&path).unwrap();
-    let spec: toml::Table =
-        toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let (_, spec) = dialogue_spec(name);
     let int = |v: &toml::Value| v.as_integer().unwrap() as i32;
     let character = spec
         .get("character")

@@ -304,22 +304,81 @@ def shard(entries, index, count):
     return [entry for i, entry in enumerate(entries) if i in chosen]
 
 
-def manifest_entries(manifest):
+# The keys a [[check]] table may have (the manifest's header documents them).
+KEYS = {"name", "xtask", "tools", "inputs", "windows", "exclusive", "always"}
+# A content port's fragment: its one check, `<topic>-oracle --check`.
+FRAGMENT_KEYS = {"name", "xtask", "inputs", "always"}
+
+
+def read_checks(path):
+    """The [[check]] tables of one manifest file, each a dict with its source file under "file"; a malformed file
+    or table names the file."""
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise SystemExit(f"{path}: {error}")
+    checks = document.get("check")
+    if not isinstance(checks, list) or not checks:
+        raise SystemExit(f"{path}: no [[check]] table")
+    for index, entry in enumerate(checks, 1):
+        where = f"{path}: [[check]] {index}"
+        for key in ("name", "xtask"):
+            if key not in entry:
+                raise SystemExit(f"{where}: missing `{key}`")
+        if not isinstance(entry["xtask"], list) or not entry["xtask"] or not all(isinstance(a, str) for a in entry["xtask"]):
+            raise SystemExit(f"{where}: `xtask` must be a non-empty list of strings")
+        unknown = set(entry) - KEYS
+        if unknown:
+            raise SystemExit(f"{where}: unknown key(s) {', '.join(sorted(unknown))}")
+        entry["file"] = path
+    return checks
+
+
+def fragment_problems(path, checks):
+    """What is wrong with a content port's fragment `oracle/ci.d/<topic>.toml`: one check, the fragment's keys only,
+    `xtask = ["<topic>-oracle", "--check"]` and an existing fixtures/<topic> folder."""
+    topic = path.stem
+    problems = []
+    if len(checks) != 1:
+        problems.append(f"{path}: a fragment holds one [[check]], not {len(checks)}")
+    for entry in checks:
+        unknown = set(entry) - FRAGMENT_KEYS - {"file"}
+        if unknown:
+            problems.append(f"{path}: key(s) a content fragment does not take: {', '.join(sorted(unknown))}")
+        if entry["xtask"] != [f"{topic}-oracle", "--check"]:
+            problems.append(f'{path}: xtask must be ["{topic}-oracle", "--check"], not {entry["xtask"]}')
+    if not (ROOT / "fixtures" / topic).is_dir():
+        problems.append(f"{path}: fixtures/{topic} does not exist")
+    if not (ROOT / "oracle" / topic / "generate.py").is_file():
+        problems.append(f"{path}: oracle/{topic}/generate.py does not exist")
+    return problems
+
+
+def manifest_entries(manifest, problems=None):
     """The manifest's [[check]] tables, then those of every fragment in the
     `ci.d` folder beside it (one file per content port: `oracle/ci.d/<topic>.toml`,
     so parallel ports never edit the same manifest), in file name order. A
-    fragment holds [[check]] tables like the manifest."""
-    entries = tomllib.loads(manifest.read_text(encoding="utf-8"))["check"]
+    fragment holds one [[check]] table like the manifest's. A duplicate name or
+    command across all of them is refused; `problems` (a list) also receives
+    what is wrong with each fragment's shape (`--check-inputs`)."""
+    entries = read_checks(manifest)
     for fragment in sorted((manifest.parent / "ci.d").glob("*.toml")):
-        checks = tomllib.loads(fragment.read_text(encoding="utf-8")).get("check", [])
-        if not checks:
-            raise SystemExit(f"{fragment}: no [[check]] table")
+        checks = read_checks(fragment)
+        if problems is not None:
+            problems.extend(fragment_problems(fragment, checks))
         entries.extend(checks)
+    seen = {}
+    for entry in entries:
+        for key in ("name", repr(entry["xtask"])):
+            label = entry["name"] if key == "name" else "xtask " + " ".join(entry["xtask"])
+            if label in seen:
+                raise SystemExit(f"{entry['file']}: {label!r} is also in {seen[label]}")
+            seen[label] = entry["file"]
     return entries
 
 
-def load(manifest, subset="all", part=(0, 1)):
-    entries = manifest_entries(manifest)
+def load(manifest, subset="all", part=(0, 1), problems=None):
+    entries = manifest_entries(manifest, problems)
     if subset != "all":
         entries = [entry for entry in entries if entry.get("windows", False) == (subset == "windows")]
     main_rs = (ROOT / "xtask/src/main.rs").read_text(encoding="utf-8")
@@ -376,8 +435,9 @@ def main():
     tracked = tracked_files()
     main_rs = (ROOT / "xtask/src/main.rs").read_text(encoding="utf-8")
     if options.check_inputs:
-        everything = load(options.manifest)
-        problems = check_inputs(everything, set(tracked), main_rs)
+        problems = []
+        everything = load(options.manifest, problems=problems)
+        problems += check_inputs(everything, set(tracked), main_rs)
         for problem in problems:
             print(f"oracle/ci.toml: {problem}")
         pure = sum("inputs" in e for e in everything)

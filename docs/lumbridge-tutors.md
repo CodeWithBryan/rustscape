@@ -61,7 +61,7 @@ second time after `end()` before `ModeratorZone.teleport`, and compares a nullab
 
 Each corpus compiles its source unchanged over the dialogue content kit (`oracle/content-kit`) on JDK 11:
 `cargo xtask <topic>-oracle --check` reproduces it, and `cargo test -p rs09-server --test all
-suite::content_dialogues::<module>` replays it natively over the dialogue-dsl recording host and the kit's recording hosts.
+suite::content_dialogues::<area>::<module>` replays it natively over the dialogue-dsl recording host and the kit's recording hosts.
 
 | Corpus | Cases | Designed | Failure cases | Failures of a content service | Failures of a library call |
 | --- | --- | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ must be preserved. It moved here from AGENTS.md, whose content rule links it.
   (docs/lumbridge-tutors.md: Woodsman, Fishing, Mining, Cooking, Crafting
   and Prayer tutors, LumbridgeGuideDialogue; the *-tutor-dialogue,
   miningtutor-dialogue and lumbridge-guide-dialogue oracles and
-  `suite::content_dialogues::<module>` tests, plus the live_world `skilltutors`, `woodsman`
+  `suite::content_dialogues::<area>::<module>` tests, plus the live_world `skilltutors`, `woodsman`
   and `lumbridgeguide` scenarios): preserve the 1,165/460/287/601/227/368/
   1,398 cases. Keep the Woodsman's `freeSlots() == 1` refusal followed by the
   coin check (whose stage replaces 99), the trimmed cape only above one
@@ -171,7 +171,7 @@ must be preserved. It moved here from AGENTS.md, whose content rule links it.
   Varrock Smithing apprentice 7959; it lives under varrock because the kit
   lays content out by the source's region folder), run `cargo xtask
   smithing-apparentice-dialogue-oracle --check` with Python/JDK 11, `cargo
-  test -p rs09-server --test all -- suite::content_dialogues::smithing_apparentice_dialogue
+  test -p rs09-server --test all -- suite::content_dialogues::varrock::smithing_apparentice_dialogue
   suite::content_registry::` and the live_world `smeltingtutor` scenario,
   plus what a content port runs (docs/content-porting.md). Preserve the 219 cases (16
   designed, 203 injected failures). Keep getIds' order {7959, 4904}, the
