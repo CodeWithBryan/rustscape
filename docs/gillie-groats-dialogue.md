@@ -54,6 +54,7 @@ of her own outside the dialogue library, so all 470 failures fail calls of the d
 
 ## Not covered
 
-The milking lesson (two arguments) in the corpus: the kit's open action passes at most one argument (the NPC), so the
-lesson is checked by the native port, its replay of the shared stages and the live `nomilk` scenario only. Packet
+The milk branch is not in the JVM corpus: the kit has no open-with-args action yet (`openId` passes at most the
+NPC), so the lesson (`open` with two arguments, stages 100 to 104) is checked only by the live `nomilk` scenario. A
+later kit PR adds the action and the lesson's cases. Packet
 bytes, real interfaces or definitions (the corpus); Work-for; live, the "Who are you?" branch.
