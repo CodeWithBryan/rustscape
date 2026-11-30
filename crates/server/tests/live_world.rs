@@ -571,11 +571,19 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
     ("FriendsListInterface.open", 2),
     // FamiliarManager.login is native (super::familiars of the live world):
     // its three varbits are compared with the rest.
-    // The first entry of syncronizeTab (the quest points varp 101) is
-    // native; the other 103 are the registered quests' configs and
-    // updateVarps (content; the live registry is empty).
-    ("QuestRepository.syncronizeTab", 103),
+    // syncronizeTab is native over the original's 66 registered quests
+    // (world/live/quests.rs); the entries it does not write are those of
+    // the content classes' getConfig and updateVarps overrides (named
+    // skips): each segment entry is kept when it is, byte for byte, the next
+    // native entry (QUEST_TAB_NATIVE of them), the rest are counted here.
+    ("QuestRepository.syncronizeTab", QUEST_TAB_SKIPPED),
 ];
+/// The quest tab's entries the native login writes: the points varp, then
+/// a varp or varbit for each registered quest whose class does not override
+/// getConfig.
+const QUEST_TAB_NATIVE: usize = 60;
+/// The original's 104 quest tab entries less the native ones.
+const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
 #[test]
 fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
@@ -594,6 +602,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: vec!["probeone".into(), "probebank".into(), "probedark".into()],
+        quest_probe: true,
     })
     .expect("the live world boots");
     eprintln!(
@@ -719,6 +728,7 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        quest_probe: false,
     })
     .expect("the live world boots");
     let limits = rs09_cache::Limits::default();
@@ -858,6 +868,7 @@ wrap_long_dialogue_lines = false
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        quest_probe: false,
     })
     .expect("the live world boots with the line wrap off");
     let limits = rs09_cache::Limits::default();
@@ -1001,6 +1012,7 @@ fn live_world_termination_saves_every_player() {
             saves: saves.clone(),
             verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
             event_probe: Vec::new(),
+            quest_probe: false,
         })
         .expect("the live world boots");
         let limits = rs09_cache::Limits::default();
@@ -1328,6 +1340,7 @@ fn live_world_termination_survives_a_panic_in_the_hook() {
             saves: saves.clone(),
             verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
             event_probe: Vec::new(),
+            quest_probe: false,
         },
         rs09_server::world::live::test_hooks::Faults::panic_before_termination_save(1),
     )
@@ -1478,28 +1491,41 @@ async fn drive(
                 .is_some_and(|frames| frames.iter().any(|f| f.contains(m)))
         })
     };
+    let wire = |f: &Frame| {
+        let mut wire = vec![];
+        f.write(Direction::ServerToClient, None, &mut wire).unwrap();
+        hex(&wire)
+    };
+    let mine: Vec<String> = one.frames.iter().map(wire).collect();
     let mut removed: HashMap<&str, usize> = HashMap::new();
-    // Native leading entries of a segment (the quest tab's points varp).
-    let native_first = |m: &str| usize::from(m == "QuestRepository.syncronizeTab");
-    let mut seen: HashMap<&str, usize> = HashMap::new();
+    let mut quest_tab = 0;
+    // The ids (as written) of the varps the skipped quest tab entries set:
+    // the content getConfig and updateVarps overrides the live world skips.
+    let varp_id = |h: &str| match &h[..2] {
+        "3c" => Some(h[2..6].to_owned()),
+        "e2" => Some(h[10..14].to_owned()),
+        _ => None,
+    };
+    let mut content_varps: Vec<String> = Vec::new();
     // The login reply is the transport's (checked above by code and index).
-    let kept: Vec<(String, Option<Vec<String>>)> = original
-        .iter()
-        .skip(1)
-        .filter(|(_, stack)| match marker_of(stack) {
-            Some((m, _)) => {
-                let n = seen.entry(m).or_insert(0);
-                *n += 1;
-                if *n <= native_first(m) {
-                    return true;
+    let mut kept: Vec<(String, Option<Vec<String>>)> = Vec::new();
+    for (entry, stack) in original.iter().skip(1) {
+        match marker_of(stack) {
+            Some((m, _)) if *m == "QuestRepository.syncronizeTab" => {
+                // Native when it is the next native entry, byte for byte.
+                if mine.get(kept.len()) == Some(entry) {
+                    quest_tab += 1;
+                    kept.push((entry.clone(), stack.clone()));
+                } else {
+                    *removed.entry(m).or_insert(0) += 1;
+                    content_varps.extend(varp_id(entry));
                 }
-                *removed.entry(m).or_insert(0) += 1;
-                false
             }
-            None => true,
-        })
-        .cloned()
-        .collect();
+            Some((m, _)) => *removed.entry(m).or_insert(0) += 1,
+            None => kept.push((entry.clone(), stack.clone())),
+        }
+    }
+    assert_eq!(quest_tab, QUEST_TAB_NATIVE, "native quest tab entries");
     for (marker, n) in NOT_PORTED_SEGMENTS {
         assert_eq!(removed.get(marker).copied().unwrap_or(0), *n, "{marker}");
     }
@@ -1514,12 +1540,6 @@ async fn drive(
                 .is_some_and(|f| f.iter().any(|f| f.contains("reinitVarps")))
         })
         .expect("reinitVarps in the login tick");
-    let wire = |f: &Frame| {
-        let mut wire = vec![];
-        f.write(Direction::ServerToClient, None, &mut wire).unwrap();
-        hex(&wire)
-    };
-    let mine: Vec<String> = one.frames.iter().map(wire).collect();
     // Packets that carry InterfaceManager's packet counter: the skipped
     // calls' own counter-carrying packets advance the original's counter,
     // so these are compared by opcode and length, the rest byte for byte.
@@ -1552,12 +1572,25 @@ async fn drive(
         .iter()
         .take_while(|h| h.starts_with("3c") || h.starts_with("e2"))
         .collect();
+    // A varp a skipped content override set in the original holds the
+    // native base config's value instead: exactly The Golem's 437 (written
+    // as p2add, 01 35), which TheGolemQuest's updateVarps changes.
+    let mut differ = Vec::new();
     for varp in &native_varps {
+        if original_varps.contains(varp) {
+            continue;
+        }
         assert!(
-            original_varps.contains(varp),
+            varp_id(varp).is_some_and(|id| content_varps.contains(&id)),
             "reinitVarps: native {varp} is not the original's"
         );
+        differ.push(varp_id(varp).unwrap());
     }
+    assert_eq!(
+        differ,
+        ["0135"],
+        "reinitVarps: the varps a skipped quest override changes (only The Golem's 437)"
+    );
     // After reinitVarps the login tick has nothing the native world writes.
     assert_eq!(
         kept.len(),
@@ -1845,6 +1878,7 @@ async fn drive(
                 "harlan" => harlan_scenario(address, saves).await,
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
+                "quests" => quests_scenario(address, saves).await,
                 other if dialogue_scenario_path(other).is_file() => {
                     dialogue_scenario(address, saves, other).await
                 }
@@ -1939,6 +1973,7 @@ async fn drive(
     for name in dialogue_scenarios() {
         dialogue_scenario(address, saves, &name).await;
     }
+    quests_scenario(address, saves).await;
     healer.await.expect("the heal scenario");
     hook.await.expect("the prayer hook scenario");
     restorer.await.expect("the door restoration scenario");
@@ -8601,6 +8636,39 @@ async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path
         "fencelow stays south of the fence"
     );
     low.writer.close(1000, "logout").await.unwrap();
+
+    // PipeShortcut: Edgeville dungeon's pipe 29370 at (3150, 9906), from its
+    // west end six tiles east.
+    let mut pipe = login("piperun", [3149, 9906, 0], "99").await;
+    pipe.send(scenery_option1(29370, 3150, 9906)).await;
+    pipe.until_pinging(Duration::from_secs(30), "through the pipe", |c| {
+        at(c, [3155, 9906, 0])
+    })
+    .await;
+    eprintln!("piperun squeezed through the Edgeville dungeon pipe");
+    pipe.writer.close(1000, "logout").await.unwrap();
+
+    // MonkeyBarShortcut: Edgeville dungeon's bars 29375 from the north end
+    // (3120, 9969). The ForceMovement swings to (3120, 9968); the pulse's
+    // second tick reads the location before that teleport is applied
+    // (9969), so the walk's MovementPulse goes to (3120, 9968). That pulse
+    // first runs a tick later, after the teleport, as in the original's one
+    // pulse queue: the walk crosses to (3120, 9965) and the last step
+    // forceWalks to (3120, 9964) with the 14 experience. The booted
+    // original ends on the same tile (docs/agility.md).
+    let mut bars = login("barsrun", [3120, 9970, 0], "99").await;
+    let from = bars.messages.len();
+    bars.send(scenery_option1(29375, 3120, 9969)).await;
+    bars.until_pinging(Duration::from_secs(40), "across the monkey bars", |c| {
+        at(c, [3120, 9964, 0])
+            && c.skills.get(&16).is_some_and(|s| s.1 == 14)
+            && !c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "I can't reach that.")
+    })
+    .await;
+    eprintln!("barsrun swung across the Edgeville monkey bars to (3120, 9964)");
+    bars.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
@@ -11243,6 +11311,260 @@ async fn skill_tutors_scenario(address: std::net::SocketAddr, saves: &std::path:
 /// the hood 9809 added, then the farewell. 99 Woodcutting with 98,999 coins:
 /// the refusal "Sorry, I don't seem to have enough coins." with the coins
 /// kept.
+/// The quest framework (world/live/quests.rs) with Cook's Assistant's
+/// ported Quest class. `questone`, a new character with a bucket of milk:
+/// the login's quest tab varps (the points varp 101 and Cook's Assistant's
+/// varp 29), the journal from the quest tab at stage 0, the start through
+/// ContentAPI `startQuest` (the test probe `::questprobe`: no ported
+/// dialogue calls it yet), the journal at stage 10 with the milk, a stage
+/// advanced by `::setqueststage`, `::quest`'s debug page, the finish with
+/// the reward screen, its rewards and the points, the reward screen's close
+/// event, a second finish refused by the original's exception, the
+/// requirement page of a quest without a registered class, then the save
+/// and a returning login with the points and the completed journal.
+async fn quests_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    use rs09_server::world::quests::{quest_name, quest_ordinal, table};
+    const JOURNAL: i32 = 275;
+    const REWARD: i32 = 277;
+    const BLUE: &str = "<col=08088A>";
+    const RED: &str = "<col=8A0808>";
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "questone",
+        [3208, 3213, 0],
+        &[(0, 1927, 1)],
+    );
+    let mut one = enter(address, "questone").await;
+    let last_varp = |c: &Client, id: i32| {
+        varps(c)
+            .iter()
+            .rev()
+            .find(|(_, v, _)| *v == id)
+            .map(|(_, _, value)| *value)
+    };
+    let text_at = |c: &Client, from: usize, interface: i32, child: i32| {
+        c.texts[from..]
+            .iter()
+            .rev()
+            .find(|(_, at, _)| *at == (interface << 16) | child)
+            .map(|(_, _, t)| t.clone())
+    };
+    assert_eq!(last_varp(&one, 101), Some(0), "the points varp at login");
+    assert_eq!(
+        last_varp(&one, 29),
+        Some(0),
+        "Cook's Assistant's varp at login"
+    );
+
+    // The journal from the quest tab (QuestTabInterface, button 14).
+    let from = one.texts.len();
+    one.send(button(274, 14)).await;
+    one.until(Duration::from_secs(5), "the journal at stage 0", |c| {
+        c.opened.iter().any(|(_, id)| *id == JOURNAL) && text_at(c, from, JOURNAL, 13).is_some()
+    })
+    .await;
+    assert_eq!(
+        text_at(&one, from, JOURNAL, 2).as_deref(),
+        Some("<col=8A0808>Cook's Assistant</col>")
+    );
+    assert_eq!(
+        text_at(&one, from, JOURNAL, 12),
+        Some(format!(
+            "{BLUE}{BLUE}I can start this quest by speaking to the {RED}Cook{BLUE} in the"
+        ))
+    );
+
+    // startQuest: hasRequirements, then start (stage 10 and the tab).
+    let said = one.messages.len();
+    one.send(command("questprobe start cooks_assistant")).await;
+    one.until(Duration::from_secs(5), "the start", |c| {
+        c.messages[said..]
+            .iter()
+            .any(|(_, m)| m.contains("[questprobe] start COOKS_ASSISTANT"))
+    })
+    .await;
+    let outcome = one.messages[said..]
+        .iter()
+        .find(|(_, m)| m.contains("[questprobe]"))
+        .unwrap()
+        .1
+        .clone();
+    assert!(outcome.contains("Ok(\"true\")"), "{outcome}");
+    assert_eq!(last_varp(&one, 29), Some(1), "started: the yellow name");
+
+    // The journal at stage 10 with the milk in the inventory.
+    let from = one.texts.len();
+    one.send(button(274, 14)).await;
+    one.until(Duration::from_secs(5), "the journal at stage 10", |c| {
+        text_at(c, from, JOURNAL, 18).is_some()
+    })
+    .await;
+    assert_eq!(
+        text_at(&one, from, JOURNAL, 12),
+        Some(format!(
+            "{BLUE}{BLUE}It's the {RED}Duke of Lumbridge's{BLUE} birthday and I have to help"
+        ))
+    );
+    assert_eq!(
+        text_at(&one, from, JOURNAL, 15),
+        Some(format!(
+            "{BLUE}{BLUE}I have found a {RED}bucket of milk{BLUE} to give to the cook."
+        ))
+    );
+
+    // ::setqueststage 15 20 (QuestCommandSet), then ::quest's debug page.
+    let said = one.messages.len();
+    one.send(command("setqueststage 15 20")).await;
+    one.until(Duration::from_secs(5), "::setqueststage", |c| {
+        c.messages[said..]
+            .iter()
+            .any(|(_, m)| m.contains("Setting Cook's Assistant to stage 20"))
+    })
+    .await;
+    let from = one.texts.len();
+    one.send(command("quest cook")).await;
+    one.until(Duration::from_secs(5), "::quest", |c| {
+        text_at(c, from, JOURNAL, 12).is_some()
+    })
+    .await;
+    assert_eq!(
+        text_at(&one, from, JOURNAL, 2).as_deref(),
+        Some("<col=ecf0f1>questone's Quest Debug</col>")
+    );
+    let stage = text_at(&one, from, JOURNAL, 12).unwrap();
+    assert!(
+        stage.contains("<shad=2>15</shad>") && stage.contains("<shad=2>20</shad>"),
+        "{stage}"
+    );
+
+    // finishQuest: the reward screen, the stage, the points, the rewards.
+    let from = one.texts.len();
+    let said = one.messages.len();
+    one.send(command("questprobe finish cooks_assistant")).await;
+    one.until(Duration::from_secs(5), "the reward screen", |c| {
+        c.opened.iter().any(|(_, id)| *id == REWARD)
+            && c.messages[said..]
+                .iter()
+                .any(|(_, m)| m.contains("[questprobe] finish"))
+    })
+    .await;
+    for (child, text) in [
+        (4, "You have completed the Cook's Assistant Quest!"),
+        (7, "1"),
+        (10, "1 Quest Point"),
+        (11, "300 Cooking XP"),
+    ] {
+        assert_eq!(
+            text_at(&one, from, REWARD, child).as_deref(),
+            Some(text),
+            "277:{child}"
+        );
+    }
+    assert!(
+        one.messages[said..]
+            .iter()
+            .any(|(_, m)| m == "Congratulations! Quest complete!")
+    );
+    assert_eq!(last_varp(&one, 101), Some(1), "one quest point");
+    assert_eq!(last_varp(&one, 29), Some(2), "complete: the green name");
+    // Skills.addExperience(COOKING, 300.0): the skill update (capped at 175
+    // experience while the tutorial is not complete, as in the original).
+    one.until(Duration::from_secs(5), "the cooking experience", |c| {
+        c.skills.get(&7).is_some_and(|(_, xp)| *xp > 0)
+    })
+    .await;
+    eprintln!("quests: cooking after the reward {:?}", one.skills.get(&7));
+
+    // The reward screen's close event (questCloseEvent, then true).
+    one.send(close_interface()).await;
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    // A second finish: the original's IllegalStateException.
+    let said = one.messages.len();
+    one.send(command("questprobe finish cooks_assistant")).await;
+    one.until(Duration::from_secs(5), "the second finish", |c| {
+        c.messages[said..]
+            .iter()
+            .any(|(_, m)| m.contains("[questprobe] finish"))
+    })
+    .await;
+    let second = one.messages[said..]
+        .iter()
+        .find(|(_, m)| m.contains("[questprobe]"))
+        .unwrap()
+        .1
+        .clone();
+    assert!(
+        second.contains("Tried to complete quest Cook's Assistant twice"),
+        "{second}"
+    );
+
+    // The requirement page (QuestTabUtils) of the first quest-tab button
+    // with requirements and no registered class.
+    let registered: Vec<i32> = table::ORIGINAL.iter().map(|q| q.button).collect();
+    let (button_id, name) = (13..=162)
+        .find_map(|b| {
+            let name = rs09_server::world::quests::tab_utils::name_for_button(b);
+            let required = table::REQUIREMENTS.iter().any(|(_, q, reqs)| {
+                quest_ordinal(q).map(quest_name) == Some(name) && !reqs.is_empty()
+            });
+            (required && !registered.contains(&b)).then_some((b, name))
+        })
+        .expect("a quest-tab button with requirements and no registered class");
+    let from = one.texts.len();
+    one.send(button(274, button_id)).await;
+    one.until(Duration::from_secs(5), "the requirement page", |c| {
+        text_at(c, from, JOURNAL, 310).is_some()
+    })
+    .await;
+    assert_eq!(text_at(&one, from, JOURNAL, 2).as_deref(), Some(name));
+    assert_eq!(
+        text_at(&one, from, JOURNAL, 11).as_deref(),
+        Some("<col=3366ff>[Quests Needed]</col> ")
+    );
+    eprintln!("quests: the requirement page of {name} (button {button_id})");
+
+    // The save holds the stage and the points; a returning login reads them.
+    let before = save_stamp(&players, "questone");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(&players, "questone", before, "the quest state", None, |s| {
+        s["quests"]["points"] == "1"
+    })
+    .await;
+    let stages = save["quests"]["questStages"].as_array().unwrap();
+    assert!(
+        stages
+            .iter()
+            .any(|q| q["questId"] == "15" && q["questStage"] == "100"),
+        "Cook's Assistant saved complete: {stages:?}"
+    );
+    assert_eq!(
+        stages.len(),
+        table::ORIGINAL.len(),
+        "a stage for every registered quest"
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let mut again = enter(address, "questone").await;
+    assert_eq!(
+        last_varp(&again, 101),
+        Some(1),
+        "the points after the login"
+    );
+    assert_eq!(last_varp(&again, 29), Some(2), "complete after the login");
+    let from = again.texts.len();
+    again.send(button(274, 14)).await;
+    again
+        .until(Duration::from_secs(5), "the completed journal", |c| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("QUEST COMPLETE!"))
+        })
+        .await;
+    again.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 async fn woodsman_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     use Press::{Next, Pick, Talk};
     let at = [3231, 3244, 0];
@@ -13333,6 +13655,7 @@ fn live_world_bank_booth_refuses_a_pin_holder_outside_development_mode() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        quest_probe: false,
     })
     .expect("the live world boots with dev = false");
     let limits = rs09_cache::Limits::default();

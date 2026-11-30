@@ -86,8 +86,9 @@ and `SceneryBuilder.replace` are the cache scene's
 (`world::scenery`), so the empty stall is seen by every viewer and restored
 after the constant's delay.
 
-No quest is ported: `isQuestComplete` answers false by name, so the Rellekka
-fur and fish stalls always refuse there. The ResourceProducedEvent is
+`isQuestComplete(The Fremennik Trials)` goes through the quest framework over
+the save's stage (docs/quests.md), so the Rellekka fur and fish stalls refuse
+there unless the save holds the quest complete. The ResourceProducedEvent is
 dispatched (docs/entity-events.md). `stun` is composed in the binding (docs/thieving-pickpocket.md);
 its `pulseManager.clear()` reaches the running pulse in the original, and
 the binding makes that pulse's animation reset itself before the stun. A

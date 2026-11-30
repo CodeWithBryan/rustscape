@@ -16,6 +16,7 @@
 //! tables); every other service is a refusal by name ("not ported in the
 //! live world: global handler service NAME"), listed in docs/live-world.md.
 use super::{P, host::Live, inner::SettingsContext, tabs::Tabs};
+use crate::world::quests;
 use crate::world::{
     dialogue::{FacialExpression, Lines},
     interfaces,
@@ -106,6 +107,15 @@ pub struct GHost<'a> {
 }
 
 impl GHost<'_> {
+    /// A call into the quest framework for `node` (super::quests).
+    fn quest<T>(
+        &mut self,
+        node: &GNode,
+        f: impl FnOnce(&mut super::quests::QuestHost<'_>, quests::Player) -> quests::Result<T>,
+    ) -> Result<T> {
+        let p = self.player(node)?;
+        super::quests::QuestHost::run(&mut self.live.inner, &p, None, f).map_err(quest_error)
+    }
     fn player(&self, node: &GNode) -> Result<P> {
         match node {
             GNode::Entity(p) if self.live.inner.players.contains_key(&p.node()) => Ok(p.clone()),
@@ -163,7 +173,7 @@ impl gh::Host for GHost<'_> {
     type Weapon = P;
     type Special = usize;
     type Operate = Absent;
-    type Quest = Absent;
+    type Quest = std::sync::Arc<dyn crate::world::quests::Quest>;
     type Diary = Absent;
     type Clan = Absent;
     type Session = Absent;
@@ -1583,34 +1593,41 @@ impl gh::Host for GHost<'_> {
         player: &Self::Node,
         button: i32,
     ) -> Result<Option<Self::Quest>> {
-        refuse("quest_for_button")
+        // QuestRepository.forButtonId over the world's registry (super::quests).
+        self.quest(player, |h, _| Ok(quests::repository::for_button(h, button)))
     }
     fn quest_stage(&mut self, quest: &Self::Quest, player: &Self::Node) -> Result<i32> {
-        refuse("quest_stage")
+        // Quest.getStage(player).
+        let quest = quest.clone();
+        self.quest(player, |h, me| {
+            quests::quest::get_stage(h, quest.definition(), me)
+        })
     }
     fn draw_journal(&mut self, quest: &Self::Quest, player: &Self::Node, stage: i32) -> Result<()> {
-        refuse("draw_journal")
+        // quest.drawJournal(player, stage), dispatched to the quest's class.
+        let quest = quest.clone();
+        self.quest(player, |h, me| quest.draw_journal(h, me, stage))
     }
     fn quest_requirements(&mut self, player: &Self::Node, button: i32) -> Result<()> {
-        refuse("quest_requirements")
+        // QuestTabUtils.showRequirementsInterface(player, button).
+        self.quest(player, |h, me| {
+            quests::tab_utils::show_requirements_interface(h, me, button)
+        })
     }
     fn quest_sync_tab(&mut self, player: &Self::Node) -> Result<()> {
-        refuse("quest_sync_tab")
+        self.quest(player, |h, me| quests::repository::syncronize_tab(h, me))
     }
     fn quest_complete(&mut self, player: &Self::Node, quest: Quest) -> Result<bool> {
-        refuse("quest_complete")
+        // QuestRepository.isComplete(Quests.X).
+        let ordinal = quests::quest_ordinal(quest.name()).ok_or(Error::Null)?;
+        self.quest(player, |h, me| {
+            quests::repository::is_complete(h, me, ordinal)
+        })
     }
     fn has_completed_all(&mut self, player: &Self::Node) -> Result<bool> {
-        // QuestRepository.hasCompletedAll over the live quest registry (empty:
-        // quest classes are content; see docs/live-world.md).
-        let p = self.player(player)?;
-        let registry = self.live.inner.world.quests.clone();
-        self.live
-            .inner
-            .with_profile(&p, |profile| {
-                profile.persisted.quests.has_completed_all(&registry)
-            })
-            .map_err(bind)
+        // QuestRepository.hasCompletedAll over the world's registry of the
+        // original's quest classes (super::quests).
+        self.quest(player, |h, me| quests::repository::has_completed_all(h, me))
     }
     fn diary_for_child(&mut self, child: i32) -> Result<Option<usize>> {
         refuse("diary_for_child")
@@ -2152,4 +2169,18 @@ impl Live {
 
 mod driver_result {
     pub type R = std::result::Result<bool, String>;
+}
+
+/// A quest framework failure as the global handlers' error.
+fn quest_error(error: quests::Error) -> Error {
+    match error {
+        quests::Error::Null => Error::Null,
+        quests::Error::Cast => Error::Cast,
+        quests::Error::Index(_) => Error::Index,
+        quests::Error::IllegalState(m) => Error::Binding(Some(format!(
+            "java.lang.IllegalStateException: {}",
+            m.unwrap_or_default()
+        ))),
+        quests::Error::Binding(m) => Error::Binding(Some(m)),
+    }
 }

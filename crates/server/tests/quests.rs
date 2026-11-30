@@ -1,0 +1,640 @@
+//! Replays the quest framework corpus (fixtures/quests) through
+//! `world::quests` and the Cook's Assistant port. Every service answers from
+//! the case the way the oracle's recording adapters do; every recorded call,
+//! result, error and the state after each operation is compared. The tables
+//! the generator wrote (world/quests/table.rs) are compared with the ones the
+//! compiled original reports (provenance `tables`).
+use rs09_server::player::persisted::quests::Repository;
+use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
+use rs09_server::world::quests::{
+    self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
+    commands, quest, repository,
+    requirements::{self, Requirement},
+    tab_utils, table,
+};
+use serde_json::{Value as Json, json};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+const CORPUS: &str = include_str!("../../../fixtures/quests/oracle.jsonl");
+const PROVENANCE: &str = include_str!("../../../fixtures/quests/provenance.json");
+
+fn int(v: &Json) -> i32 {
+    v.as_i64().unwrap() as i32
+}
+
+/// The recorded calls of one operation, with the sweep's injected failure.
+#[derive(Default)]
+struct Recorder {
+    events: Vec<Json>,
+    calls: i64,
+    fail_at: i64,
+    quiet: bool,
+}
+
+impl Recorder {
+    fn emit(&mut self, event: Json) -> Result<()> {
+        if self.quiet {
+            return Ok(());
+        }
+        self.events.push(event);
+        self.calls += 1;
+        if self.calls == self.fail_at {
+            return Err(Error::Binding("injected".into()));
+        }
+        Ok(())
+    }
+}
+
+type Shared = Arc<Mutex<Recorder>>;
+
+/// The case's recording quest (oracle.CaseQuest): each member the case
+/// overrides is recorded and answered from the case.
+struct CaseQuest {
+    definition: Definition,
+    constant: String,
+    spec: serde_json::Map<String, Json>,
+    recorder: Shared,
+}
+
+impl CaseQuest {
+    fn emit(&self, event: Json) -> Result<()> {
+        self.recorder.lock().unwrap().emit(event)
+    }
+}
+
+impl Quest for CaseQuest {
+    fn class(&self) -> &str {
+        "oracle.CaseQuest"
+    }
+    fn definition(&self) -> &Definition {
+        &self.definition
+    }
+    fn new_instance(&self, _: &mut dyn Host) -> Result<()> {
+        if let Some(message) = self.spec.get("newInstance") {
+            self.emit(json!(["new_instance", self.constant]))?;
+            return Err(Error::IllegalState(message.as_str().map(str::to_string)));
+        }
+        Ok(())
+    }
+    fn finish(self: Arc<Self>, h: &mut dyn Host, player: Player) -> Result<()> {
+        quest::finish(h, self, player)
+    }
+    fn get_config(&self, _: &mut dyn Host, _: Player, stage: i32) -> Result<Option<Vec<i32>>> {
+        match self.spec.get("getConfig") {
+            None => quest::get_config(&self.definition, stage).map(Some),
+            Some(values) => {
+                self.emit(json!(["custom_config", self.constant, stage]))?;
+                Ok(Some(values.as_array().unwrap().iter().map(int).collect()))
+            }
+        }
+    }
+    fn update_varps(&self, _: &mut dyn Host, _: Player) -> Result<()> {
+        if self.spec.contains_key("updateVarps") {
+            self.emit(json!(["update_varps", self.constant]))?;
+        }
+        Ok(())
+    }
+    fn has_requirements(&self, _: &mut dyn Host, _: Player) -> Result<bool> {
+        match self.spec.get("hasRequirements") {
+            None => Ok(true),
+            Some(answer) => {
+                self.emit(json!(["has_requirements", self.constant]))?;
+                Ok(answer.as_bool() == Some(true))
+            }
+        }
+    }
+    fn reset(&self, _: &mut dyn Host, _: Player) -> Result<()> {
+        if self.spec.contains_key("reset") {
+            self.emit(json!(["reset", self.constant]))?;
+        }
+        Ok(())
+    }
+    fn quest_close_event(&self, _: &mut dyn Host, _: Player, component: i32) -> Result<()> {
+        if self.spec.contains_key("questCloseEvent") {
+            self.emit(json!(["close_event", self.constant, component]))?;
+        }
+        Ok(())
+    }
+}
+
+struct PlayerState {
+    name: String,
+    repository: Repository,
+    spec: Json,
+}
+
+struct World {
+    registry: Arc<Registry>,
+    objects: HashMap<String, Arc<dyn Quest>>,
+    players: Vec<PlayerState>,
+    online: Vec<String>,
+    opened: Option<(i32, Option<RewardClose>)>,
+    recorder: Shared,
+    /// `new Random()`s so far: the oracle seeds the k-th with k.
+    seeds: i64,
+}
+
+impl World {
+    fn emit(&mut self, event: Json) -> Result<()> {
+        self.recorder.lock().unwrap().emit(event)
+    }
+    fn acting(&self) -> &Json {
+        &self.players[0].spec
+    }
+    fn snapshot(&self) -> Json {
+        let registry: Vec<&str> = self
+            .registry
+            .values()
+            .map(|q| table::QUESTS[q.definition().quest as usize].0)
+            .collect();
+        let players: Vec<Json> = self
+            .players
+            .iter()
+            .map(|p| {
+                let stages: Vec<Json> = p
+                    .repository
+                    .stages
+                    .iter()
+                    .map(|(k, v)| json!([k, v]))
+                    .collect();
+                json!({"name": p.name, "points": p.repository.points, "stages": stages})
+            })
+            .collect();
+        let opened = self
+            .opened
+            .as_ref()
+            .map(|(id, close)| json!([id, close.is_some()]));
+        json!({"registry": registry, "players": players, "opened": opened})
+    }
+}
+
+impl Host for World {
+    fn registry(&self) -> Arc<Registry> {
+        self.registry.clone()
+    }
+    fn repository(&mut self, player: Player) -> Result<&mut Repository> {
+        Ok(&mut self.players[player.0 as usize].repository)
+    }
+    fn name(&mut self, player: Player) -> Result<String> {
+        Ok(self.players[player.0 as usize].name.clone())
+    }
+    fn username(&mut self, player: Player) -> Result<String> {
+        Ok(self.players[player.0 as usize].name.clone())
+    }
+    fn log(&mut self, origin: &str, level: Level, message: &str) -> Result<()> {
+        let level = match level {
+            Level::Warn => "WARN",
+            Level::Err => "ERR",
+        };
+        self.emit(json!(["log", origin, level, message]))
+    }
+    fn print_stack_trace(&mut self, error: &Error) -> Result<()> {
+        self.emit(json!(["print_stack_trace", error_text(error)]))
+    }
+    fn not_ported(&mut self, class: &str, member: &str) -> Result<()> {
+        panic!("the corpus registers no NotPorted quest ({class}.{member})")
+    }
+    fn varp(&mut self, _: Player, id: i32, value: i32, save: bool) -> Result<()> {
+        self.emit(json!(["varp", id, value, save]))
+    }
+    fn varbit(&mut self, _: Player, id: i32, value: i32, save: bool) -> Result<()> {
+        self.emit(json!(["varbit", id, value, save]))
+    }
+    fn send_string(&mut self, _: Player, text: &str, interface: i32, child: i32) -> Result<()> {
+        self.emit(json!(["string", text, interface, child]))
+    }
+    fn packet_message(&mut self, _: Player, text: &str) -> Result<()> {
+        self.emit(json!(["packet_message", text]))
+    }
+    fn player_message(&mut self, _: Player, text: &str) -> Result<()> {
+        self.emit(json!(["player_message", text]))
+    }
+    fn api_message(&mut self, _: Player, text: &str) -> Result<()> {
+        self.emit(json!(["api_message", text]))
+    }
+    fn run_script(&mut self, _: Player, id: i32, types: &str, args: &[i32]) -> Result<()> {
+        self.emit(json!(["run_script", id, types, args]))
+    }
+    fn open_component(&mut self, _: Player, id: i32, close: Option<RewardClose>) -> Result<()> {
+        let has = close.is_some();
+        // The interface manager keeps the component after the recorded call.
+        self.emit(json!(["open_component", id, has]))?;
+        self.opened = Some((id, close));
+        Ok(())
+    }
+    fn open_interface(&mut self, _: Player, id: i32) -> Result<()> {
+        self.emit(json!(["open_interface", id]))
+    }
+    fn close_interface(&mut self, _: Player) -> Result<()> {
+        self.emit(json!(["close_interface"]))
+    }
+    fn interface_text(&mut self, _: Player, text: &str, interface: i32, child: i32) -> Result<()> {
+        self.emit(json!(["interface_text", text, interface, child]))
+    }
+    fn jingle(&mut self, _: Player, id: i32) -> Result<()> {
+        self.emit(json!(["jingle", id]))
+    }
+    /// `new Random().nextInt(bound)`: the oracle seeds the k-th
+    /// construction of a case with k (oracle/quests/Rewrite.java).
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        self.seeds += 1;
+        self.emit(json!(["new_random", self.seeds]))?;
+        Ok(rs09_game_core::random::JavaRandom::new(self.seeds)
+            .next_bound(bound)
+            .expect("a positive bound"))
+    }
+    fn stat_level(&mut self, _: Player, skill: i32) -> Result<i32> {
+        self.emit(json!(["stat_level", skill]))?;
+        Ok(self.acting()["levels"]
+            .get(skill.to_string())
+            .map_or(1, int))
+    }
+    fn player_by_name(&mut self, name: &str) -> Result<Option<Player>> {
+        self.emit(json!(["player_by_name", name]))?;
+        if !self.online.iter().any(|n| n == name) {
+            return Ok(None);
+        }
+        Ok(self
+            .players
+            .iter()
+            .position(|p| p.name == name)
+            .map(|i| Player(i as u32)))
+    }
+    fn attribute_bool(&mut self, _: Player, key: &str, default: bool) -> Result<bool> {
+        self.emit(json!(["attribute", key, default]))?;
+        Ok(self.acting()["attributes"]
+            .get(key)
+            .and_then(Json::as_bool)
+            .unwrap_or(default))
+    }
+    fn remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
+        self.emit(json!(["remove_attribute", key]))
+    }
+    fn inventory_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_contains", id, amount]))?;
+        let held = self.acting()["inventory"]
+            .get(id.to_string())
+            .map_or(0, int);
+        Ok(held >= amount)
+    }
+    fn item_zoom(
+        &mut self,
+        _: Player,
+        item: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()> {
+        self.emit(json!(["item_zoom", item, zoom, interface, child]))
+    }
+    fn add_experience(&mut self, _: Player, skill: i32, experience: f64) -> Result<()> {
+        self.emit(json!(["add_experience", skill, experience]))
+    }
+}
+
+fn error_text(error: &Error) -> String {
+    match error {
+        Error::Null => "Null".into(),
+        Error::Index(m) => format!("Index: {m}"),
+        Error::IllegalState(m) => format!("IllegalState: {}", m.as_deref().unwrap_or("null")),
+        Error::Cast => "Cast".into(),
+        Error::Binding(_) => "Binding".into(),
+    }
+}
+
+fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
+    if spec["kind"] == "cooks" {
+        return Arc::new(CooksAssistant::default());
+    }
+    let constant = spec["quest"].as_str().unwrap().to_string();
+    Arc::new(CaseQuest {
+        definition: Definition {
+            quest: quests::quest_ordinal(&constant).unwrap(),
+            index: int(&spec["index"]),
+            button: int(&spec["button"]),
+            points: int(&spec["points"]),
+            configs: spec["configs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(int)
+                .collect(),
+        },
+        constant,
+        spec: spec["overrides"].as_object().cloned().unwrap_or_default(),
+        recorder: recorder.clone(),
+    })
+}
+
+fn repository_of(registry: &Registry, spec: &Json) -> Repository {
+    let mut repository = Repository::new(registry.persisted());
+    for stage in spec["stages"].as_array().unwrap() {
+        repository.stages.put(int(&stage[0]), int(&stage[1]));
+    }
+    repository.points = spec.get("points").map_or(0, int);
+    repository
+}
+
+fn world(input: &Json) -> World {
+    let recorder: Shared = Arc::new(Mutex::new(Recorder {
+        quiet: true,
+        fail_at: -1,
+        ..Recorder::default()
+    }));
+    let mut w = World {
+        registry: Arc::new(Registry::default()),
+        objects: HashMap::new(),
+        players: Vec::new(),
+        online: input["online"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n.as_str().unwrap().to_string())
+            .collect(),
+        opened: None,
+        recorder: recorder.clone(),
+        seeds: 0,
+    };
+    let mut late = Vec::new();
+    for spec in input["quests"].as_array().unwrap() {
+        let object = build(spec, &recorder);
+        let constant = table::QUESTS[object.definition().quest as usize].0;
+        w.objects.insert(constant.to_string(), object.clone());
+        match spec["when"].as_str().unwrap() {
+            "before" => Arc::make_mut(&mut w.registry).register(object),
+            "scan" => scan(&mut w, object).unwrap(),
+            "after" => late.push(object),
+            _ => {}
+        }
+    }
+    for spec in input["players"].as_array().unwrap() {
+        let repository = repository_of(&w.registry, spec);
+        w.players.push(PlayerState {
+            name: spec["name"].as_str().unwrap().to_string(),
+            repository,
+            spec: spec.clone(),
+        });
+    }
+    for object in late {
+        Arc::make_mut(&mut w.registry).register(object);
+    }
+    recorder.lock().unwrap().quiet = false;
+    w
+}
+
+fn scan(w: &mut World, object: Arc<dyn Quest>) -> Result<()> {
+    let mut registry = (*w.registry).clone();
+    let result = quests::scan_register(w, &mut registry, object);
+    w.registry = Arc::new(registry);
+    result
+}
+
+fn label(quest: Option<Arc<dyn Quest>>) -> Json {
+    quest.map_or(Json::Null, |q| {
+        json!(table::QUESTS[q.definition().quest as usize].0)
+    })
+}
+
+fn requirement(req: &Requirement) -> Json {
+    match *req {
+        Requirement::Skill { skill, level, soft } => json!(["skill", skill, level, soft]),
+        Requirement::Quest { requirement, stage } => {
+            json!(["quest", requirements::row(requirement).0, stage])
+        }
+        Requirement::Qp(amount) => json!(["qp", amount]),
+        Requirement::QpCumulative(amount) => json!(["qpc", amount]),
+    }
+}
+
+fn parse_requirement(v: &Json) -> Requirement {
+    match v[0].as_str().unwrap() {
+        "skill" => Requirement::Skill {
+            skill: int(&v[1]),
+            level: int(&v[2]),
+            soft: v[3].as_bool().unwrap(),
+        },
+        "quest" => Requirement::Quest {
+            requirement: requirements::position(v[1].as_str().unwrap()).unwrap(),
+            stage: int(&v[2]),
+        },
+        "qp" => Requirement::Qp(int(&v[1])),
+        _ => Requirement::QpCumulative(int(&v[1])),
+    }
+}
+
+fn run(w: &mut World, op: &Json) -> Result<Json> {
+    let me = Player(0);
+    let object = w.objects.get(op["quest"].as_str().unwrap_or("")).cloned();
+    let object = || object.clone().expect("the case names the quest");
+    let constant = || quests::quest_ordinal(op["quest"].as_str().unwrap()).unwrap();
+    let text = |key: &str| op[key].as_str().unwrap().to_string();
+    Ok(match op["op"].as_str().unwrap() {
+        "start" => json!(object().start(w, me)?),
+        "draw_journal" => json!(object().draw_journal(w, me, int(&op["stage"]))?),
+        "finish" => json!(object().finish(w, me)?),
+        "line" => json!(quest::line(w, me, &text("message"), int(&op["line"]))?),
+        "line_crossed" => json!(quest::line_crossed(
+            w,
+            me,
+            &text("message"),
+            int(&op["line"]),
+            op["crossed"].as_bool().unwrap()
+        )?),
+        "limit_scrolling" => json!(quest::limit_scrolling(
+            w,
+            me,
+            int(&op["line"]),
+            op["top"].as_bool().unwrap()
+        )?),
+        "draw_reward" => json!(quest::draw_reward(w, me, &text("text"), int(&op["line"]))?),
+        "set_stage" => json!(object().set_stage(w, me, int(&op["stage"]))?),
+        "get_config" => json!(object().get_config(w, me, int(&op["stage"]))?.unwrap()),
+        "is_started" => json!(quest::is_started(w, object().definition(), me)?),
+        "is_completed" => json!(quest::is_completed(w, object().definition(), me)?),
+        "get_stage" => json!(quest::get_stage(w, object().definition(), me)?),
+        "has_requirements" => json!(object().has_requirements(w, me)?),
+        "to_string" => json!(quest::to_string(object().definition())),
+        "close_reward" => {
+            let (id, close) = w.opened.clone().unwrap();
+            json!(quests::close_reward(w, &close.unwrap(), me, id)?)
+        }
+        "scan" => json!(scan(w, object())?),
+        "sync_tab" => json!(repository::syncronize_tab(w, me)?),
+        "repo_set_stage" => json!(repository::set_stage(
+            w,
+            me,
+            object().definition(),
+            int(&op["stage"])
+        )?),
+        "repo_set_stage_nonmonotonic" => json!(repository::set_stage_nonmonotonic(
+            w,
+            me,
+            object().definition(),
+            int(&op["stage"])
+        )?),
+        "increment_points" => json!(repository::increment_points(w, me, int(&op["value"]))?),
+        "dock_points" => json!(repository::dock_points(w, me, int(&op["value"]))?),
+        "sync_points" => json!(repository::sync_points(w, me)?),
+        "available_points" => json!(repository::available_points(w)),
+        "for_button" => label(repository::for_button(w, int(&op["button"]))),
+        "for_index" => label(repository::for_index(w, int(&op["index"]))),
+        "has_completed_all" => json!(repository::has_completed_all(w, me)?),
+        "is_complete" => json!(repository::is_complete(w, me, constant())?),
+        "has_started" => json!(repository::has_started(w, me, constant())?),
+        "stage_of" => json!(repository::stage_of(w, me, constant())?),
+        "repo_get_stage" => json!(repository::stage(w, me, object().definition())?),
+        "get_quest" => label(repository::get_quest(w, constant())),
+        "points" => json!(repository::points(w, me)?),
+        "evaluate" => {
+            let (met, unmet) = requirements::evaluate(w, me, &parse_requirement(&op["req"]))?;
+            json!([met, unmet.iter().map(requirement).collect::<Vec<_>>()])
+        }
+        "api_points" => json!(api::get_quest_points(w, me)?),
+        "api_stage" => json!(api::get_quest_stage(w, me, constant())?),
+        "api_set_stage" => json!(api::set_quest_stage(w, me, constant(), int(&op["stage"]))?),
+        "api_in_progress" => json!(api::is_quest_in_progress(
+            w,
+            me,
+            constant(),
+            int(&op["start"]),
+            int(&op["end"])
+        )?),
+        "api_started" => json!(api::is_quest_started(w, me, constant())?),
+        "api_complete" => json!(api::is_quest_complete(w, me, constant())?),
+        "api_get_quest" => label(Some(api::get_quest(w, me, constant())?)),
+        "api_start" => json!(api::start_quest(w, me, constant())?),
+        "api_finish" => json!(api::finish_quest(w, me, constant())?),
+        "api_has_req" => json!(api::has_requirement(
+            w,
+            me,
+            constant(),
+            op["message"].as_bool().unwrap()
+        )?),
+        "api_has_quest_req" => json!(api::has_requirement_req(
+            w,
+            me,
+            &parse_requirement(&op["req"]),
+            op["message"].as_bool().unwrap()
+        )?),
+        "api_require" => json!(api::require_quest(w, me, constant(), &text("message"))?),
+        "show_requirements" => json!(tab_utils::show_requirements_interface(
+            w,
+            me,
+            int(&op["button"])
+        )?),
+        "command" => {
+            let args: Vec<String> = op["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|a| a.as_str().unwrap().to_string())
+                .collect();
+            json!(commands::run(w, int(&op["lambda"]), me, &args)?)
+        }
+        other => panic!("unknown op {other}"),
+    })
+}
+
+#[test]
+fn provenance_matches_the_corpus() {
+    let provenance: Json = serde_json::from_str(PROVENANCE).unwrap();
+    assert_eq!(
+        provenance["fixtureSha256"],
+        format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
+    );
+    assert_eq!(provenance["caseCount"], CORPUS.lines().count());
+    assert_eq!(provenance["caseCount"], 1297);
+}
+
+#[test]
+fn native_tables_are_the_originals() {
+    let provenance: Json = serde_json::from_str(PROVENANCE).unwrap();
+    let tables = &provenance["tables"];
+    let quests: Vec<Json> = table::QUESTS
+        .iter()
+        .map(|(constant, name)| json!([constant, name, name]))
+        .collect();
+    assert_eq!(tables["quests"], json!(quests));
+    let reqs: Vec<Json> = table::REQUIREMENTS
+        .iter()
+        .map(|(constant, quest, reqs)| {
+            let inner: Vec<Json> = reqs
+                .iter()
+                .map(|r| requirement(&requirements::object(r)))
+                .collect();
+            json!([constant, quest, inner])
+        })
+        .collect();
+    assert_eq!(tables["requirements"], json!(reqs));
+    let buttons: Vec<Json> = (-1..=170)
+        .map(|b| json!([b, tab_utils::name_for_button(b)]))
+        .collect();
+    assert_eq!(tables["buttons"], json!(buttons));
+}
+
+#[test]
+fn native_quests_replay_the_original_corpus() {
+    let provenance: Json = serde_json::from_str(PROVENANCE).unwrap();
+    let mut mismatches = Vec::new();
+    let mut steps = 0usize;
+    for (number, line) in CORPUS.lines().enumerate() {
+        let row: Json = serde_json::from_str(line).unwrap();
+        let input = &row["input"];
+        let mut w = world(input);
+        if w.snapshot() != row["initial"] {
+            mismatches.push(format!(
+                "case {number}: initial state\n  native   {}\n  original {}",
+                w.snapshot(),
+                row["initial"]
+            ));
+            continue;
+        }
+        let mut previous = w.snapshot();
+        for (k, (op, expected)) in input["ops"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(row["expected"].as_array().unwrap())
+            .enumerate()
+        {
+            {
+                let mut recorder = w.recorder.lock().unwrap();
+                recorder.events.clear();
+                recorder.calls = 0;
+                recorder.fail_at = op["failAt"].as_i64().unwrap_or(-1);
+            }
+            let outcome = run(&mut w, op);
+            let (result, error) = match outcome {
+                Ok(v) => (v, Json::Null),
+                Err(e) => (Json::Null, json!(error_text(&e))),
+            };
+            let state = w.snapshot();
+            let state_json = if state == previous {
+                Json::Null
+            } else {
+                state.clone()
+            };
+            previous = state;
+            let events = std::mem::take(&mut w.recorder.lock().unwrap().events);
+            let mine =
+                json!({"result": result, "error": error, "events": events, "state": state_json});
+            if &mine != expected {
+                mismatches.push(format!(
+                    "case {number} op {k} {op}:\n  native   {mine}\n  original {expected}"
+                ));
+                break;
+            }
+            steps += 1;
+        }
+        if mismatches.len() > 5 {
+            break;
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+    assert_eq!(
+        steps,
+        provenance["coverage"]["actions"].as_u64().unwrap() as usize
+    );
+}
