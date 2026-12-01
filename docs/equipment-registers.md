@@ -163,7 +163,7 @@ singletons.
 - `CowMilkingPlugin.handle`: "steal-cowbell" in any case (Java
   `equalsIgnoreCase`) opens dialogue 70099; otherwise the node must be a
   scenery (or null) and milking needs a bucket or a pail (dialogue 3807
-  otherwise); the 8-tick pulse turns a bucket (else a pail) into a bucket of
+  otherwise: live, the ported GillieGroatsDialogue, docs/gillie-groats-dialogue.md); the 8-tick pulse turns a bucket (else a pail) into a bucket of
   milk and goes on while one is left; its `stop` resets the animation, also
   when the player goes inactive. `ClassScanner.definePlugin` prints and
   swallows a failure of the bucket handler's registration.

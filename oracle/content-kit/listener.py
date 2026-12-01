@@ -18,7 +18,7 @@ shop records exactly what a dialogue port does. `ListenerKit` adds, for listener
 
 None of these is in the dialogue kit's folders, so no dialogue port loads, calls or hashes them. A listener port's
 provenance lists, as a dialogue port's does (dialogue.used_kit), the kit and listener actions its cases call, the
-stand-ins its JVM loaded (or may have copied from), the original text inserted into those, every kit and listener
+stand-ins its JVM initialised (or may have copied from), the original text inserted into those, every kit and listener
 helper, and this file. A topic's generate.py names its sources and cases module and calls `main`. Java/Kotlin are
 test oracles only; --check never rewrites a fixture.
 """
@@ -56,7 +56,7 @@ LISTENER_UNCHANGED = [
 ]
 
 # Patches of shared stand-ins, applied in listener builds only: (stand-in path, the one text it must contain, its
-# replacement). The patched file stays in the provenance as itself (when the JVM loads it); the patch is this file's.
+# replacement). The patched file stays in the provenance as itself (when the JVM initialises it); the patch is this file's.
 PATCHES = [
     ('core/game/node/item/Item.java', 'public class Item {', 'public class Item extends core.game.node.Node {'),
     ('core/game/node/entity/player/link/InterfaceManager.java',
@@ -119,7 +119,7 @@ class ListenerKit(dialogue.Kit):
 
 
 def used_kit(kit, rows, loaded):
-    """dialogue.used_kit over the listener kit: the actions the cases call, the stand-ins loaded (or copied from at
+    """dialogue.used_kit over the listener kit: the actions the cases call, the stand-ins initialised (or copied from at
     compile time) with their inserted original text, and every helper, each recorded at the path it came from."""
     ops = sorted({action['op'] for row in rows for action in row['actions']} & set(kit.ops))
     compiled = kit.compiled_stand_ins()
@@ -167,7 +167,7 @@ def main(topic, unchanged, cases, scope, doc=None):
     dialogue.pinned_jars(dsl.RUN)
     lock, classpath, checked = dsl.build()
     planned = list(cases.cases())
-    logs = [dsl.RUN / 'loaded-designed.log', dsl.RUN / 'loaded-failure.log']
+    logs = [dsl.RUN / 'initialised-designed.log', dsl.RUN / 'initialised-failure.log']
     for log in logs:
         log.unlink(missing_ok=True)
     rows = dialogue.execute(classpath, [case for case, _ in planned], logs[0]) if planned else []
@@ -233,8 +233,11 @@ def main(topic, unchanged, cases, scope, doc=None):
             raise RuntimeError(f'{topic}: the scope still says TODO: write what the cases cover and what they do not')
         if not (fixtures / 'oracle.jsonl').exists():
             raise RuntimeError(f'fixtures/{topic} has no corpus yet: run the generator without --check first')
-        if (fixtures / 'oracle.jsonl').read_bytes() != data or json.loads((fixtures / 'provenance.json').read_text(encoding='utf-8')) != provenance:
-            raise RuntimeError(f'{topic} fixtures/provenance differ; inspect before regeneration')
+        committed = json.loads((fixtures / 'provenance.json').read_text(encoding='utf-8'))
+        corpus = (fixtures / 'oracle.jsonl').read_bytes()
+        if corpus != data or committed != provenance:
+            raise RuntimeError(f'{topic} fixtures/provenance differ; inspect before regeneration:\n'
+                               + '\n'.join(dialogue.differences(corpus, data, committed, provenance)))
         print(f'{summary} reproduced.')
     else:
         fixtures.mkdir(parents=True, exist_ok=True)

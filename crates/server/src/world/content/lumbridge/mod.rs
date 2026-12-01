@@ -1,4 +1,5 @@
 //! Ported content of `content/region/misthalin/lumbridge/dialogue`.
+pub mod barfy_bill;
 pub mod candle_seller_dialogue;
 pub mod cooking_tutor_dialogue;
 pub mod cooks_assistant;
@@ -8,6 +9,7 @@ pub mod fishing_tutor_dialogue;
 pub mod fred_chest_listener;
 pub mod game_instructor;
 pub mod gee_dialogue;
+pub mod gillie_groats_dialogue;
 pub mod harlan_dialogue;
 pub mod lumbridge_guide_dialogue;
 pub mod lumbridge_shop_keeper_dialogue;
@@ -15,6 +17,7 @@ pub mod lumbridge_swamp_archer;
 pub mod lumbridge_swamp_monk;
 pub mod lumbridge_swamp_wizard;
 pub mod magic_tutor_dialogue;
+pub mod millie_miller_dialogue;
 pub mod miningtutor_dialogue;
 pub mod prayer_tutor_dialogue;
 pub mod ranged_tutor_dialogue;

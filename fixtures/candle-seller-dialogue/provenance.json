@@ -123,7 +123,7 @@
     "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
     "oracle/candle-seller-dialogue/cases.py": "5b97086513f137566d28721da686f2be19a2ee01ebdd3a4d8ade9bff95baf570",
     "oracle/candle-seller-dialogue/generate.py": "b02e91a169f5537c8ae0a4b3c6fa8a1ff72479c000cf310ffb416f33b68e1b2e",
-    "oracle/content-kit/dialogue.py": "7911563e92232b81a0133ec6d44a7398413bf52f1d7480af26bd6434e81c4c73",
+    "oracle/content-kit/dialogue.py": "8bf9bb5251fcc15f5f0cab46a7873817bd76a3ba30568e47eae93150bee1a7c3",
     "oracle/content-kit/helpers/draw.java": "7a1fb26fbdb0e37158eb2765425709097605f1cc0a334757766fbaa91f54db62",
     "oracle/content-kit/helpers/ground.java": "a9845184fcbcacdd996006386a8ae265db30fe884181550a063bb1fe0b691f8d",
     "oracle/content-kit/helpers/kitState.java": "79a381c575b302d8c03678ea6478a510aa52e513c28bc35acf70937320bf40fd",

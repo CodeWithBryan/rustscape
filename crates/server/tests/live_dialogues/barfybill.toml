@@ -1,0 +1,39 @@
+# Barfy Bill (3331, BarfyBill in world/content/lumbridge, docs/barfy-bill.md),
+# by the River Lum's canoe station: Talk-To (the cache's spelling) through
+# NPCTalkListener to the ported plugin, the player's greeting, his answer, the
+# options and "Can you teach me about Canoeing?" to the Continue that ends it.
+# Nothing is given.
+npc = 3331
+at = [3241, 3240, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh! Hello there."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can you teach me about Canoeing?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Can you teach me about Canoeing?"
+expect = "the water bank and chop it down."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then take your axe to it and shape it how you like!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "you can make a canoe."
+chatbox = 242
