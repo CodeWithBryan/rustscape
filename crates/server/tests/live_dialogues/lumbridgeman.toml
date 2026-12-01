@@ -1,11 +1,14 @@
-# A Lumbridge man (3, ManDialoguePlugin in world/content/global,
-# docs/man-dialogue-plugin.md) north of the castle: Talk-to opens the plugin
-# and the player says "Hello, how's it going?". The answer that follows is
-# one RandomFunction.random(0, 5) draw of the live world's generator, so the
-# scenario stops there and logs out with the dialogue open; the corpus
-# checks every answer.
-npc = 3
-at = [3232, 3240, 0]
+# The Lumbridge men and women (1-6, ManDialoguePlugin in world/content/global,
+# docs/man-dialogue-plugin.md) in the castle courtyard: Talk-to opens the
+# plugin and the player says "Hello, how's it going?" (the player's own line,
+# sent before the draw, so the same whatever the generator answers). The
+# answer after it is one RandomFunction.random(0, 5) draw of the live world's
+# generator, so the scenario stops there and logs out with the dialogue open;
+# the corpus checks every answer. The men wander for the whole run before
+# this scenario: Talk-to tries the men and women in view in turn, nearest
+# first, since one may stand where the walk cannot reach.
+npc = [1, 2, 3, 4, 5, 6]
+at = [3222, 3223, 0]
 character = "lumbridgeman"
 items = 0
 end = "stay"
