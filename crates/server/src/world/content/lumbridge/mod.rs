@@ -10,6 +10,7 @@ pub mod game_instructor;
 pub mod gee_dialogue;
 pub mod gillie_groats_dialogue;
 pub mod harlan_dialogue;
+pub mod lumbridge_cook_dialogue;
 pub mod lumbridge_guide_dialogue;
 pub mod lumbridge_shop_keeper_dialogue;
 pub mod lumbridge_swamp_archer;

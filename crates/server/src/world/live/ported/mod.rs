@@ -12,6 +12,7 @@ use crate::world::{
 };
 
 mod harlan_dialogue;
+mod lumbridge_cook_dialogue;
 mod lumbridge_guide_dialogue;
 mod magic_tutor_dialogue;
 mod npc_options;
