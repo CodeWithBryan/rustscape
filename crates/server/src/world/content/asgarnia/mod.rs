@@ -1,2 +1,8 @@
-//! Ported content of `content/region/asgarnia`.
+//! Ported content of the `content/region/asgarnia/` role folders (`dialogue/`,
+//! `quest/`, `handlers/`, ...).
+//!
+//! Each port adds a sorted `pub mod <module>;` line here
+//! (docs/content-porting.md); created ahead so ports never edit
+//! world/content/mod.rs.
+
 pub mod burthorpe_busy_soldier_listener;
