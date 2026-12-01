@@ -34,9 +34,11 @@ attribute read (`Player.getAttribute(String, int)`) is on no shared host; the di
 DialogueFile ported live (docs/live-world.md, `usecider`).
 
 Its `PORT` is live: `Live::install_ported` registers it at boot and Talk-to on any of the 18 ids opens it. The
-live_world `lumbridgeman` scenario (`crates/server/tests/live_dialogues/lumbridgeman.toml`) talks to the man (3)
-north of the castle over the protocol and receives "Hello, how's it going?"; the answer after it is a draw of the
-live world's generator, so the scenario stops there (`end = "stay"`).
+live_world `lumbridgeman` scenario (`crates/server/tests/live_dialogues/lumbridgeman.toml`) talks to a man or
+woman (1-6) from the castle courtyard over the protocol and receives "Hello, how's it going?"; the answer after it is
+a draw of the live world's generator, so the scenario stops there (`end = "stay"`). It runs after half an hour of
+other scenarios, in which the men wander: each Talk-to attempt picks the next man or woman in view, nearest first,
+since a single man (3, north of the castle, its first version) had wandered where the walk could not reach him.
 
 ## The corpus
 

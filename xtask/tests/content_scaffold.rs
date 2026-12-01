@@ -1,7 +1,7 @@
 //! tools/content_scaffold.py's reading of the pinned sources
 //! (tools/test_content_scaffold.py): indented classes, qualified
 //! superclasses and `open`'s arguments read right, an unreadable declaration
-//! refused. Needs Python (`RS09_PYTHON`, else `python`) and the pinned
+//! refused, and the quest kind's reading and stops (its Quests cases). Needs Python (`RS09_PYTHON`, else `python`) and the pinned
 //! reference checkout.
 use std::path::Path;
 use std::process::Command;

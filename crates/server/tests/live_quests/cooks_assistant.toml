@@ -1,0 +1,187 @@
+# Cook's Assistant end to end (the quest-content kit's proof, docs/cooks-assistant.md):
+# a fresh character with milk, flour and an egg talks to the cook, starts the
+# quest, leaves, hands the three in, finishes with the reward screen, and the
+# save keeps the stage and the point.
+quest = "COOKS_ASSISTANT"
+npc = 278
+at = [3208, 3213, 0]
+character = "cookquest"
+inventory = [[0, 1927, 1], [1, 1933, 1], [2, 1944, 1]]
+items = 0
+# Quest.finish's CooksAssistant.finish removes the hand-in attributes the save kept.
+absent = [
+    "cooks_assistant:milk_submitted",
+    "cooks_assistant:flour_submitted",
+    "cooks_assistant:egg_submitted",
+    "cooks_assistant:all_submitted",
+    "cooks_assistant:submitted_some_items",
+]
+
+[[step]]
+journal = ["I can start this quest by speaking to the"]
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "What am I to do?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Nice hat!"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "What's wrong?"
+expect = "What's wrong?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's the Duke's birthday today"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "four children and a goat"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I'm always happy to help a cook in distress."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'm always happy to help a cook in distress."
+expect = "Yes, I'll help you."
+chatbox = 64
+
+# Stage 50: the lines, then getQuest(COOKS_ASSISTANT).start(player).
+[[step]]
+press = "next"
+expect = "I need milk, an egg and"
+chatbox = 243  # the live line wrap (docs/dialogue-line-wrap.md): 242 unwrapped
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "next"
+expect = "So where do I find these ingredients then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Actually, I know where to find this stuff."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Actually, I know where to find this stuff."
+expect = "Actually, I know where to find this stuff."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["I have found a", "bucket of milk"]
+
+# Stage 100: each ingredient handed in (a saved attribute, the item removed).
+[[step]]
+press = "talk"
+expect = "How are you getting on with finding the ingredients?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here's a bucket of milk."
+chatbox = 64
+holds = [[1933, 1], [1944, 1]]
+
+[[step]]
+press = "next"
+expect = "Here's a pot of flour."
+chatbox = 64
+holds = [[1944, 1]]
+
+[[step]]
+press = "next"
+expect = "Here's a fresh egg."
+chatbox = 64
+holds = []
+
+[[step]]
+press = "next"
+expect = "You've brought me everything I need! I am saved!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So do I get to go to the Duke's Party?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "only the big cheeses get to dine with"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, maybe one day"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Maybe, but I won't be holding my breath."
+chatbox = 241
+
+# Stage 204: end(), then getQuest(COOKS_ASSISTANT).finish(player).
+[[step]]
+press = "next"
+reward = ["You have completed the Cook's Assistant Quest!", "1 Quest Point", "300 Cooking XP"]
+
+# Skills.addExperience(COOKING, 300.0): traceone's save has no tutorial:complete,
+# so Skills caps the experience at 175, as the original does.
+[[step]]
+xp = [7, 175]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]
+
+[[step]]
+press = "talk"
+expect = "Hello friend, how is the adventuring going?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can I use your range?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I keep on dying."
+expect = "I keep on dying."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "at least you keep coming back"
+chatbox = 241
+
+[[step]]
+press = "end"

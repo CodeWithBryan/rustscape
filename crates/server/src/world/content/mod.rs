@@ -48,6 +48,7 @@ pub mod java_plugin;
 pub mod kandarin;
 pub mod karamja;
 pub mod keldagrim;
+pub mod listener;
 pub mod lumbridge;
 pub mod lunarisle;
 pub mod minigame;
@@ -185,6 +186,12 @@ include!(concat!(env!("OUT_DIR"), "/content_registry.rs"));
 /// [`PORTS`] marked `live`.
 pub fn live_dialogues() -> impl Iterator<Item = &'static str> {
     PORTS.iter().filter(|p| p.live).map(|p| p.class)
+}
+
+/// The InteractionListener classes the live world registers (the listener
+/// kit): the classes of the [`LISTENERS`] marked `live`.
+pub fn live_listeners() -> impl Iterator<Item = &'static str> {
+    LISTENERS.iter().filter(|p| p.live).map(|p| p.class)
 }
 
 /// The NPC option handler plugins the live world registers

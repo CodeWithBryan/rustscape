@@ -38,7 +38,9 @@ and player listeners with their movement and arrival (talk.rs), and for scenery
 the `on` listeners with their walk and the `defineInteraction` metadata
 branch over the canonical script processor, whose handler runs inside the
 script phase (scenery.rs, scripts.rs: the gathering listeners' handlers and the
-bank booths', chests' and deposit boxes' in banks.rs; docs/live-world.md). The controlled examples still expose
+bank booths', chests' and deposit boxes' in banks.rs; docs/live-world.md). Ported content listener classes (the
+listener kit, docs/content-porting.md) register into the same registry at boot and run their handlers at arrival
+through `invoke_on`/`invoke_use` and their overrides at the walk (world/live/ported/listeners.rs). The controlled examples still expose
 their explicitly empty listener and script services. Existing legacy
 InteractPlugin scheduling remains separate.
 

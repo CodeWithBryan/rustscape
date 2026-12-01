@@ -576,6 +576,26 @@ impl Model {
         });
         CONSTANT + self.constants.len() - 1
     }
+    /// `new Component(id)` from content (the listener kit,
+    /// oracle/content-kit/listener.rs): a component of the snapshot's
+    /// `comps`, unrecorded, answered by its ref.
+    #[allow(dead_code)] // only the listener tests call it
+    pub fn new_component(&mut self, id: i32) -> usize {
+        self.comps.push(Comp { id, close: None });
+        self.comps.len() - 1
+    }
+    /// Stores an attribute without recording (the quest kit: a "/save:"
+    /// key stored without its prefix, as GameAttributes does).
+    #[allow(dead_code)] // only the content tests call it
+    pub fn put_attr(&mut self, key: &str, value: J) {
+        self.attrs.insert(key.into(), Attr::Json(value));
+    }
+    /// Removes an attribute without recording (the quest kit's
+    /// `removeAttribute`, recorded by its caller).
+    #[allow(dead_code)] // only the content tests call it
+    pub fn remove_attr(&mut self, key: &str) {
+        self.attrs.remove(key);
+    }
     pub fn emit(&mut self, name: &str, args: Vec<J>) -> Result<()> {
         let mut row = vec![json!(name)];
         row.extend(args);

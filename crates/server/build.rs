@@ -12,11 +12,16 @@
 //!   (`suite::content_dialogues::<area>::<module>`);
 //! - a file with a line starting `pub trait Host` adds that trait to
 //!   `content::Host`, the union every content test and the live world
-//!   implement.
+//!   implement;
+//! - a file with a line starting `pub const LISTENER: ` declares a ported
+//!   InteractionListener class (`content::listener::Port`, the listener kit):
+//!   it enters `content::LISTENERS`, `content::interaction_listener` (its
+//!   `listener()`) and, in the test crate, one replay test at the module's
+//!   path (`suite::content_listeners::<area>::<module>`).
 //!
-//! Any other declaration of a `PORT` (indented, another visibility, a
-//! `static`) or of a `Host` trait fails the build with its file and line:
-//! nothing that looks like a port is skipped silently.
+//! Any other declaration of a `PORT` or a `LISTENER` (indented, another
+//! visibility, a `static`) or of a `Host` trait fails the build with its file
+//! and line: nothing that looks like a port is skipped silently.
 //!
 //! The module itself is still declared by its area's `mod.rs` (`pub mod
 //! <module>;`, kept sorted by rustfmt: the one line a port adds there), so
@@ -35,10 +40,12 @@ struct Module {
     parts: Vec<String>,
     port: bool,
     host: bool,
+    listener: bool,
 }
 
-/// What a line declares that the registry cares about: a `PORT` item
-/// (`const` or `static`, any visibility or indentation) or a `Host` trait.
+/// What a line declares that the registry cares about: a `PORT` or a
+/// `LISTENER` item (`const` or `static`, any visibility or indentation) or a
+/// `Host` trait.
 fn declaration(line: &str) -> Option<&'static str> {
     let mut rest = line.trim_start();
     if let Some(after) = rest.strip_prefix("pub") {
@@ -63,6 +70,13 @@ fn declaration(line: &str) -> Option<&'static str> {
             let r = r.strip_prefix("mut ").unwrap_or(r).trim_start();
             if named(r, "PORT") {
                 return Some(what);
+            }
+            if named(r, "LISTENER") {
+                return Some(if keyword == "const" {
+                    "const LISTENER"
+                } else {
+                    "static LISTENER"
+                });
             }
         }
     }
@@ -100,18 +114,20 @@ fn modules(root: &Path, dir: &Path, out: &mut Vec<Module>) {
             .components()
             .map(|c| c.as_os_str().to_string_lossy().into_owned())
             .collect();
-        let (mut port, mut host) = (false, false);
+        let (mut port, mut host, mut listener) = (false, false, false);
         for (n, line) in text.lines().enumerate() {
             let declared = declaration(line);
             if line.starts_with("pub const PORT: ") {
                 port = true;
+            } else if line.starts_with("pub const LISTENER: ") {
+                listener = true;
             } else if line.starts_with("pub trait Host") && declared == Some("trait Host") {
                 host = true;
             } else if let Some(what) = declared {
                 panic!(
                     "{}:{}: `{}` is not read as a content port: declare `pub const PORT: \
-                     content::Port` (or `pub trait Host`) at the start of a line \
-                     (crates/server/build.rs)",
+                     content::Port`, `pub const LISTENER: content::listener::Port` (or \
+                     `pub trait Host`) at the start of a line (crates/server/build.rs)",
                     path.display(),
                     n + 1,
                     what
@@ -123,6 +139,7 @@ fn modules(root: &Path, dir: &Path, out: &mut Vec<Module>) {
             parts,
             port,
             host,
+            listener,
         });
     }
 }
@@ -163,26 +180,56 @@ fn main() {
         )
         .unwrap();
     }
+    registry.push_str("    None\n}\n\n");
+    registry.push_str(
+        "/// Every ported InteractionListener class (the listener kit): the\n\
+         /// `LISTENER` of each module that has one, in module path order\n\
+         /// (generated).\n\
+         pub const LISTENERS: &[listener::Port] = &[\n",
+    );
+    for m in found.iter().filter(|m| m.listener) {
+        writeln!(registry, "    {}::LISTENER,", m.path).unwrap();
+    }
+    registry.push_str("];\n\n");
+    registry.push_str(
+        "/// The native port of a ported InteractionListener class, by the scanned\n\
+         /// class name (`scan.contentInterfaces`), for ClassScanner's\n\
+         /// InteractionListener branch. Generated from each module's `LISTENER`.\n\
+         pub fn interaction_listener<H: listener::ListenerHost>(\n    class: &str,\n) -> Option<listener::Listener<H>> {\n",
+    );
+    for m in found.iter().filter(|m| m.listener) {
+        writeln!(
+            registry,
+            "    if class == {p}::LISTENER.class {{\n        return Some({p}::listener());\n    }}",
+            p = m.path
+        )
+        .unwrap();
+    }
     registry.push_str("    None\n}\n");
 
     // One test per port, nested in modules named after its path, so ports of
     // the same name in different areas do not collide.
     let mut tests = String::from(header);
     let ports: Vec<&Module> = found.iter().filter(|m| m.port).collect();
-    emit_tests(&mut tests, &ports, 0);
+    emit_tests(&mut tests, &ports, 0, "PORT");
+    let mut listener_tests = String::from(header);
+    let listeners: Vec<&Module> = found.iter().filter(|m| m.listener).collect();
+    emit_tests(&mut listener_tests, &listeners, 0, "LISTENER");
 
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     write(&out.join("content_registry.rs"), &registry);
     write(&out.join("content_tests.rs"), &tests);
+    write(&out.join("content_listener_tests.rs"), &listener_tests);
 }
 
 /// The tests of `ports` at path depth `depth`: a test for each port whose
-/// path ends there, a module for each next segment.
-fn emit_tests(out: &mut String, ports: &[&Module], depth: usize) {
+/// path ends there (replaying its `item`, `PORT` or `LISTENER`), a module for
+/// each next segment.
+fn emit_tests(out: &mut String, ports: &[&Module], depth: usize, item: &str) {
     for m in ports.iter().filter(|m| m.parts.len() == depth + 1) {
         writeln!(
             out,
-            "#[test]\nfn {}() {{\n    replay(&rs09_server::world::content::{}::PORT);\n}}",
+            "#[test]\nfn {}() {{\n    replay(&rs09_server::world::content::{}::{item});\n}}",
             m.parts[depth], m.path
         )
         .unwrap();
@@ -201,7 +248,7 @@ fn emit_tests(out: &mut String, ports: &[&Module], depth: usize) {
             .filter(|m| m.parts.len() > depth + 1 && m.parts[depth] == segment)
             .collect();
         writeln!(out, "mod {segment} {{\nuse super::replay;").unwrap();
-        emit_tests(out, &inner, depth + 1);
+        emit_tests(out, &inner, depth + 1, item);
         out.push_str("}\n");
     }
 }
