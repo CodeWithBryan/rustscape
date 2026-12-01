@@ -49,7 +49,9 @@ fn world() -> J {
     for id in 2000..2025 {
         inventory.insert(id.to_string(), json!(1));
     }
-    json!({ "unstackable": [1925, 1931], "inventory": inventory })
+    let mut unstackable = vec![1925, 1931];
+    unstackable.extend(2000..2025);
+    json!({ "stackable": [995], "unstackable": unstackable, "inventory": inventory })
 }
 
 #[test]
@@ -132,10 +134,12 @@ fn bank_and_equipment_reads() {
             m.api_amount_in_bank(&p, 995, false)?,
             m.api_in_equipment(&p, 1205, 1)?,
             m.api_in_equipment(&p, 1277, 1)?,
-            m.api_amount_in_equipment(&p, 995)?,
+            // An item without an equipment slot fails, as the original's
+            // equipment[-1] does.
+            m.api_amount_in_equipment(&p, 995).is_err(),
         ]))
     });
-    assert_eq!(s["result"], json!([true, false, 5, true, false, 0]));
+    assert_eq!(s["result"], json!([true, false, 5, true, false, true]));
 }
 
 #[test]
@@ -290,7 +294,11 @@ fn roll_is_free_for_one_and_wins_on_a_draw_of_one() {
 
 #[test]
 fn the_probe_records_its_passes_in_order() {
-    let mut row = json!({ "unstackable": [1925, 1931], "inventory": { "995": 100 } });
+    let mut row = json!({
+        "stackable": [995],
+        "unstackable": [1925, 1931],
+        "inventory": { "995": 100 },
+    });
     row["npcs"] = json!([2342]);
     row["equipSlots"] = json!({ "1205": 3 });
     row["worn"] = json!({});

@@ -1331,9 +1331,14 @@ impl dsl::Host for Model {
     fn inventory_amount(&mut self, _: &NodeHandle, item: &usize) -> Result<i32> {
         self.emit("invAmount", vec![json!(0), json!(item)])?;
         let id = self.item(*item).id;
-        Ok(self.source["inventory"][id.to_string()]
-            .as_i64()
-            .unwrap_or(0) as i32)
+        // The content kit's Container keeps the inventory's live items
+        // (oracle/content-kit/hosts.rs, "everyday:inventory"); the dialogue-dsl
+        // stand-in answers from the case.
+        let held = match self.kit.get("everyday:inventory") {
+            Some(items) => &items[id.to_string()],
+            None => &self.source["inventory"][id.to_string()],
+        };
+        Ok(held.as_i64().unwrap_or(0) as i32)
     }
     fn dispatch_message(&mut self, d: usize, message: Text) -> Result<()> {
         self.emit("dmessage", vec![json!(d), units(&message)])

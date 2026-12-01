@@ -91,8 +91,9 @@ impl content::Services for Model {
     // items come from the case ("inventory", "bankItems" (the primary bank),
     // "bankSecondary", "equipment": id -> amount) and change with every add
     // and remove; its size is the original container's (inventory 28,
-    // equipment 14, a bank 496), an item taking one slot per stack, or one
-    // slot per unit when the case lists its id in "unstackable"; the case's "freeSlots" and
+    // equipment 14, a bank 496); a bank always stacks, and elsewhere an item
+    // takes one slot per stack ("stackable") or per unit ("unstackable"), a
+    // size check of an item the case lists in neither failing; the case's "freeSlots" and
     // "room" override the size and the adds that succeed. "worn" (slot ->
     // [id, amount]) is the equipment's `get`, "equipSlots" (id -> slot) the
     // definitions', "varps"/"varbits" the variables', "levels"/"skills" the
@@ -170,7 +171,7 @@ impl content::Services for Model {
             vec![json!(kind(self, c)), json!(id), json!(amount)],
         )?;
         let k = kind(self, c);
-        Ok(need(self, k, id, amount) <= free(self, k)?)
+        Ok(need(self, k, id, amount)? <= free(self, k)?)
     }
     fn container_amount(&mut self, _: &NodeHandle, c: Container, id: i32) -> Result<i32> {
         self.emit("getAmount", vec![json!(kind(self, c)), json!(id)])?;
@@ -281,7 +282,7 @@ impl content::Services for Model {
             "ContentAPI.addItemOrDrop",
             vec![json!(0), json!(id), json!(amount)],
         )?;
-        let units = if amount == 1 || stackable(self, id) {
+        let units = if amount == 1 || stackable(self, id)? {
             vec![amount]
         } else {
             vec![1; amount.max(0) as usize]
@@ -338,7 +339,7 @@ impl content::Services for Model {
             d::Host::item_amount(self, item)?,
         );
         self.emit("ContentAPI.hasSpaceFor", vec![json!(0), item_ref(*item)])?;
-        Ok(need(self, "inventory", id, amount) <= free(self, "inventory")?)
+        Ok(need(self, "inventory", id, amount)? <= free(self, "inventory")?)
     }
     fn api_send_chat(&mut self, entity: Actor<'_, usize>, message: &str, delay: i32) -> Result<()> {
         let args = vec![actor(entity), json!(message), json!(delay)];
@@ -485,18 +486,30 @@ fn amount_of(model: &mut Model, kind: &str, id: i32) -> i64 {
         .and_then(J::as_i64)
         .unwrap_or(0)
 }
-/// Whether an item stacks: unless the case lists its id in "unstackable".
-fn stackable(model: &Model, id: i32) -> bool {
-    !model.source["unstackable"]
-        .as_array()
-        .is_some_and(|ids| ids.contains(&json!(id)))
+/// Whether an item stacks, as the case lists it: "stackable" or
+/// "unstackable" (neither fails).
+fn stackable(model: &Model, id: i32) -> Result<bool> {
+    let listed = |key: &str| {
+        model.source[key]
+            .as_array()
+            .is_some_and(|ids| ids.contains(&json!(id)))
+    };
+    if listed("stackable") {
+        return Ok(true);
+    }
+    if listed("unstackable") {
+        return Ok(false);
+    }
+    Err(d::Error::Binding(format!(
+        "the case gives no stackability for item {id}"
+    )))
 }
 /// The slots an add of `amount` of `id` needs.
-fn need(model: &mut Model, kind: &str, id: i32, amount: i32) -> i64 {
-    if stackable(model, id) {
-        i64::from(amount_of(model, kind, id) == 0)
+fn need(model: &mut Model, kind: &str, id: i32, amount: i32) -> Result<i64> {
+    if kind.starts_with("bank") || stackable(model, id)? {
+        Ok(i64::from(amount_of(model, kind, id) == 0))
     } else {
-        i64::from(amount.max(0))
+        Ok(i64::from(amount.max(0)))
     }
 }
 /// The original container's size: inventory 28, equipment 14, a bank 496.
@@ -514,17 +527,15 @@ fn free(model: &mut Model, kind: &str) -> Result<i64> {
         return Ok(v);
     }
     let held = items(model, kind);
-    let used: i64 = held
-        .iter()
-        .map(|(id, n)| {
-            let id: i32 = id.parse().unwrap();
-            if stackable(model, id) {
-                1
-            } else {
-                n.as_i64().unwrap()
-            }
-        })
-        .sum();
+    let mut used = 0;
+    for (id, n) in &held {
+        let id: i32 = id.parse().unwrap();
+        used += if kind.starts_with("bank") || stackable(model, id)? {
+            1
+        } else {
+            n.as_i64().unwrap()
+        };
+    }
     Ok(capacity(kind) - used)
 }
 /// An add: with the case's "room" (successful adds) used up, or no room for
@@ -539,7 +550,7 @@ fn add(model: &mut Model, kind: &str, id: i32, amount: i32) -> Result<bool> {
             return Ok(false);
         }
         model.kit.insert("room".into(), json!(room - 1));
-    } else if need(model, kind, id, amount) > free(model, kind)? {
+    } else if need(model, kind, id, amount)? > free(model, kind)? {
         return Ok(false);
     }
     let mut held = items(model, kind);
@@ -554,7 +565,8 @@ fn add(model: &mut Model, kind: &str, id: i32, amount: i32) -> Result<bool> {
 fn take(model: &mut Model, kind: &str, id: i32, amount: i32) -> bool {
     let mut held = items(model, kind);
     let now = held.get(&id.to_string()).and_then(J::as_i64).unwrap_or(0);
-    if now < i64::from(amount) {
+    // None of the id: the original's slot -1, false.
+    if now == 0 || now < i64::from(amount) {
         return false;
     }
     if now == i64::from(amount) {
@@ -585,9 +597,13 @@ fn worn(model: &mut Model, c: Container, slot: i32) -> Result<Option<usize>> {
 }
 /// amountInEquipment's answer: the "worn" item of the id's "equipSlots" slot.
 fn worn_amount(model: &Model, id: i32) -> Result<i32> {
+    // The original reads equipment[-1] for an item without an EQUIP_SLOT,
+    // which fails: so does an id the case's "equipSlots" does not list.
     let slots = case(model, "equipSlots")?;
     let Some(slot) = slots[id.to_string()].as_i64() else {
-        return Ok(0);
+        return Err(d::Error::Binding(format!(
+            "the case gives no equipSlots.{id}"
+        )));
     };
     let worn = case(model, "worn")?;
     Ok(match worn[slot.to_string()].as_array() {

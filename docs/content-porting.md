@@ -205,29 +205,45 @@ binding refuses its members by name, "ContentAPI member <name> (not bound live)"
 
 **The kit's stand-ins and the recording host answer alike** (oracle/content-kit: `Container`, `Player`, `NPC`,
 `Skills`, `Animation`, `Animator`, `Graphics`, ContentAPI's `Container` and the ContentAPI functions in
-`ContentAPIContent.kt`, the `kitVar` helper; oracle/content-kit/hosts.rs on the native side). Each container's items
-come from the case (`inventory`, `bankItems` for the primary bank, `bankSecondary`, `equipment`: id -> amount) and
-change with every add and remove. A container's size is the original's (inventory 28, equipment 14, a bank 496); an
-item takes one slot per stack, or one slot per unit when the case lists its id in `unstackable`. An add needs room
-(the case's `room`, successful adds, when given); a remove needs the amount; `freeSlots` is the size less the slots
-taken (the case's `freeSlots` overrides it). `getBank()` is the secondary bank when the case sets `useSecondaryBank`.
-`worn` (slot -> [id, amount]) answers the equipment's `get`, `equipSlots` (id -> slot) the definitions; a skill's
-level without a case value is a new character's (10 Hitpoints, 1 otherwise). The ContentAPI functions answer from
-the case's `varps`, `varbits`, `levels`, `skills`, `npcShops`, `equipSlots`/`worn`, and fail without them.
+`ContentAPIContent.kt`, the `kitVar` helper; oracle/content-kit/hosts.rs on the native side). Both answer from a
+**model of the containers kept in the case's state, not from the native containers**: that is what a corpus replay
+needs, and the native containers are checked live instead, by the ContentAPI binding (`LiveApi`,
+world/live/ported/content_api.rs) in live_world's `everyday` scenario and `tests/live_content_api.rs`.
+
+The model: each container's items come from the case (`inventory`, `bankItems` for the primary bank,
+`bankSecondary`, `equipment`: id -> amount) and change with every add and remove. A container's size is the
+original's (inventory 28, equipment 14, a bank 496). A bank always stacks (`Container.ALWAYS_STACK`); in the inventory
+and the equipment an item takes one slot per stack when the case lists its id in `stackable` and one slot per unit
+when it lists it in `unstackable` (the original reads the item definition, which the kit does not have), and a size
+check of an item the case lists in neither fails. Two case keys bypass the size arithmetic altogether: `room` (the
+number of adds that succeed) and `freeSlots` (the answer of every freeSlots). A remove needs the amount, and removing
+an id the container does not hold answers false (the original's slot -1). `getAmount(item)` and `getAmount(id)`
+answer the container's live amount. `getBank()` is the secondary bank when the case sets `useSecondaryBank`. `worn`
+(slot -> [id, amount]) answers the equipment's `get`, `equipSlots` (id -> slot) the definitions (an id it does not
+list fails, as the original's `equipment[-1]` does). A skill's level without a case value is a new character's (10
+Hitpoints, 1 otherwise). The ContentAPI functions answer from the case's `varps`, `varbits`, `levels`, `skills`,
+`npcShops`, `equipSlots`/`worn`, and fail without them.
 
 Recorded names: the `container_*` members `add`, `remove`, `contains`, `containsItem`, `freeSlots`, `hasSpaceFor`,
-`getAmount`, `get` with the container's kind (`inventory`, `bank`, `bankSecondary`, `equipment`); the entity calls
-`sendChat`, `animate`, `forceAnimation`, `graphics`, `visualize` with the player's oid or `["npc", oid]`; the
-attributes `getAttribute`, `setAttribute`, `removeAttribute` (keys as given); `addExperience`; the ContentAPI members
-`ContentAPI.<name>`, except the two the dialogue-dsl adapter already defines: `sendMessage` (`apiMessage`, unsplit)
-and `removeItem(player, item)` with an `Item` and no container (`removeItem`, answered by the case's `remove` flag; an
-id, or an explicit container, records `ContentAPI.removeItem`). The entity calls compile on a `Player` or an `NPC`
-receiver; a call through an `Entity`-typed variable does not compile over the kit yet.
+`getAmount`, `get` with the container's kind (`inventory`, `bank`, `bankSecondary`, `equipment`); `getAmount(item)`
+keeps `invAmount` (the player's oid, the item's ref); the entity calls `sendChat`, `animate`, `forceAnimation`,
+`graphics`, `visualize` with the player's oid or `["npc", oid]`; the attributes `getAttribute`, `setAttribute`,
+`removeAttribute` (keys as given); `addExperience`; the ContentAPI members `ContentAPI.<name>`, except the two the
+dialogue-dsl adapter already defines: `sendMessage` (`apiMessage`, unsplit) and `removeItem` of an `Item` from the
+inventory (`removeItem`, answered by the case's `remove` flag). The kit's own `removeItem(player, item, container)`
+records that too for an `Item` and the inventory, so the call records the same whichever overload Kotlin binds (a
+two-argument call binds the adapter's, an explicit container the kit's); an id, or another container, records
+`ContentAPI.removeItem`. The entity calls compile on a `Player` or an `NPC` receiver; a call through an `Entity`-typed
+variable does not compile over the kit yet.
 
-The stand-ins replaced the old Container stand-in's `invContains`/`invRemove` (the player's oid, answered from the
-case's `inventory` and always true) with `contains`/`remove` by kind, answered from the container: the candle seller's
-and the Woodsman tutor's corpora changed by that renaming only (every other byte of their rows is the same), and every
-other content corpus is byte-identical.
+What the stand-ins changed in the corpora: the old Container stand-in recorded `invContains(oid, id, amount)`,
+answered from the case's `inventory`, and `invRemove(oid, ref)`, always true. The new one records
+`contains(kind, id, amount)` and `remove(kind, id, amount)` (a static constant's ref -1 and a new item's ref became the
+item's id and amount: `invRemove(0, -1)` is now `remove("inventory", 995, 1000)` in the candle seller's corpus,
+`invRemove(0, 0)` is `remove("inventory", 995, 99000)` in the Woodsman tutor's), and the remove takes the items. Those
+two corpora changed by that; the candle seller's, the Woodsman tutor's, Harlan's, Nemarti's, Mikasi's and the kit
+self-test's cases now declare their items' stackability (`stackable`/`unstackable`), so their rows also carry those
+two keys; no other recorded call or answer of any content corpus changed, and every other corpus is byte-identical.
 
 **Proof.** The content_services suite runs every member over the recording host and a test-only probe dialogue
 (world/content/probe.rs: not original content, no `PORT`) through its passes. live_world's `everyday` scenario

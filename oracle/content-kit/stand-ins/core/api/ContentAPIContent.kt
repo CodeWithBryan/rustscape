@@ -45,8 +45,11 @@ private fun gfxRec(gfx: Any?): Any = when (gfx) {
 private fun caseValue(key: String): Any =
     oracle.Oracle.worldValue(key) ?: throw IllegalStateException("the case gives no $key")
 
+// amountInEquipment: the id's EQUIP_SLOT (the case's "equipSlots"; the original reads equipment[-1] for an item
+// without one, which fails: so does a missing entry), then that slot's item in the case's "worn".
 private fun worn(id: Int): Int {
-    val slot = (caseValue("equipSlots") as Map<*, *>)[id.toString()] ?: return 0
+    val slot = (caseValue("equipSlots") as Map<*, *>)[id.toString()]
+        ?: throw IllegalStateException("the case gives no equipSlots.$id")
     val item = (caseValue("worn") as Map<*, *>)[oracle.Rec.n(slot).toString()] as? List<*> ?: return 0
     return if (oracle.Rec.n(item[0]) == id) oracle.Rec.n(item[1]) else 0
 }
@@ -61,7 +64,14 @@ fun addItem(player: Player, id: Int, amount: Int = 1, container: Container = Con
     return box(player, container)?.store(id, amount) ?: false
 }
 
+// removeItem(player, item, container). With an Item and the inventory it answers as the dialogue-dsl adapter's
+// removeItem(player, Item) does ("removeItem", the case's "remove" flag), so the call records the same whichever
+// overload Kotlin binds (a two-argument call with an Item binds the adapter's, an explicit container this one).
 fun <T> removeItem(player: Player, item: T, container: Container = Container.INVENTORY): Boolean {
+    if (item is core.game.node.item.Item && container == Container.INVENTORY) {
+        oracle.Rec.emit("removeItem", player.oid, item.ref)
+        return oracle.Oracle.flag("remove")
+    }
     val (arg, id, amount) = when (item) {
         is core.game.node.item.Item -> Triple(item.ref, item.id, item.amount)
         is Int -> Triple(item, item, 1)
