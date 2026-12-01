@@ -336,4 +336,328 @@ impl content::lumbridge::ranged_tutor_dialogue::Host for Model {}
 
 impl content::lumbridge::magic_tutor_dialogue::Host for Model {}
 
+/// The quest kit's stand-ins (oracle/quest-kit/stand-ins): the overlay
+/// Player's original QuestRepository, registered from the case's
+/// `questClasses` and `questDefinitions` and loaded with its `questStages`,
+/// and the recorded calls the quest framework reaches (setVarp, setVarbit,
+/// jingle without its id, openComponent, addExperience, removeAttribute,
+/// statLevel, log). The native framework runs over `QuestModel`; the
+/// repository is kept in the case's kit state between calls.
+mod quest_kit {
+    use super::{J, Model, json};
+    use rs09_server::{
+        player::persisted::{IntHashMap, quests::Repository},
+        world::{
+            content::lumbridge::cooks_assistant::CooksAssistant,
+            dialogue::{self as d, Error as DError, NodeHandle, Text},
+            dialogue_dsl::{self as dsl, CloseEvent},
+            quests::{
+                self, Definition, Error, Level, Player, Quest, Registry, Result, RewardClose, quest,
+            },
+        },
+    };
+    use std::sync::Arc;
+
+    const COOKS_ASSISTANT: &str =
+        "content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant";
+
+    /// `Player.Registered`: a quest known by its constructor values, every
+    /// member the base's.
+    struct Registered(Definition);
+    impl Quest for Registered {
+        fn class(&self) -> &str {
+            "core.game.node.entity.player.Player$Registered"
+        }
+        fn definition(&self) -> &Definition {
+            &self.0
+        }
+        fn finish(self: Arc<Self>, h: &mut dyn quests::Host, player: Player) -> Result<()> {
+            quest::finish(h, self, player)
+        }
+    }
+
+    fn int(v: &J) -> i32 {
+        v.as_i64().expect("an int") as i32
+    }
+
+    fn lift(e: DError) -> Error {
+        match e {
+            DError::Null => Error::Null,
+            DError::Cast => Error::Cast,
+            other => Error::Binding(format!("{other:?}")),
+        }
+    }
+
+    fn units(text: &str) -> J {
+        json!(text.encode_utf16().collect::<Vec<u16>>())
+    }
+
+    /// The quest framework's host over the recording host.
+    pub struct QuestModel<'a> {
+        m: &'a mut Model,
+        registry: Arc<Registry>,
+        repository: Repository,
+    }
+
+    impl<'a> QuestModel<'a> {
+        /// The repository of the case: made at its first use (the overlay
+        /// Player's `getQuestRepository`), kept in the kit state after.
+        pub fn load(m: &'a mut Model) -> Result<Self> {
+            let mut this = Self {
+                m,
+                registry: Arc::new(Registry::default()),
+                repository: Repository {
+                    stages: IntHashMap::default(),
+                    points: 0,
+                },
+            };
+            let mut registry = Registry::default();
+            let classes = this.m.source["questClasses"].as_array().cloned();
+            for name in classes.unwrap_or_default() {
+                assert_eq!(
+                    name.as_str(),
+                    Some(COOKS_ASSISTANT),
+                    "the quest kit ports CooksAssistant only"
+                );
+                let quest = Arc::new(CooksAssistant::default());
+                quests::scan_register(&mut this, &mut registry, quest)?;
+            }
+            let definitions = this.m.source["questDefinitions"].as_array().cloned();
+            for d in definitions.unwrap_or_default() {
+                let l = d.as_array().expect("a definition");
+                let constant = l[0].as_str().expect("a Quests constant");
+                registry.register(Arc::new(Registered(Definition {
+                    quest: quests::quest_ordinal(constant).expect("a Quests constant"),
+                    index: int(&l[1]),
+                    button: int(&l[2]),
+                    points: int(&l[3]),
+                    configs: l[4..].iter().map(int).collect(),
+                })));
+            }
+            this.registry = Arc::new(registry);
+            this.repository = match this.m.kit.get("questRepository") {
+                Some(saved) => {
+                    let mut r = Repository {
+                        stages: IntHashMap::default(),
+                        points: 0,
+                    };
+                    for e in saved["stages"].as_array().expect("stages") {
+                        r.stages.put(int(&e[0]), int(&e[1]));
+                    }
+                    r.points = int(&saved["points"]);
+                    r
+                }
+                None => {
+                    let mut r = Repository::new(this.registry.persisted());
+                    if let Some(stages) = this.m.source["questStages"].as_object() {
+                        for (index, stage) in stages {
+                            r.stages.put(index.parse().expect("an index"), int(stage));
+                        }
+                    }
+                    r
+                }
+            };
+            Ok(this)
+        }
+        /// Keeps the repository for the case's next call.
+        pub fn save(self) {
+            let r = &self.repository;
+            let stages: Vec<J> = r
+                .stages
+                .keys()
+                .into_iter()
+                .map(|k| json!([k, r.stages.get(k).copied()]))
+                .collect();
+            let saved = json!({"stages": stages, "points": r.points});
+            self.m.kit.insert("questRepository".into(), saved);
+        }
+        fn emit(&mut self, name: &str, args: Vec<J>) -> Result<()> {
+            self.m.emit(name, args).map_err(lift)
+        }
+        fn node(&self) -> NodeHandle {
+            self.m.node.clone()
+        }
+        fn text(text: &str) -> Text {
+            text.encode_utf16().collect()
+        }
+    }
+
+    impl quests::Host for QuestModel<'_> {
+        fn registry(&self) -> Arc<Registry> {
+            self.registry.clone()
+        }
+        fn repository(&mut self, _: Player) -> Result<&mut Repository> {
+            Ok(&mut self.repository)
+        }
+        fn name(&mut self, _: Player) -> Result<String> {
+            Ok("Player0".into())
+        }
+        fn username(&mut self, _: Player) -> Result<String> {
+            self.emit("username", vec![json!(0)])?;
+            Ok("Player0".into())
+        }
+        fn log(&mut self, origin: &str, level: Level, message: &str) -> Result<()> {
+            let level = match level {
+                Level::Warn => "WARN",
+                Level::Err => "ERR",
+            };
+            self.emit("log", vec![json!(origin), json!(level), units(message)])
+        }
+        fn print_stack_trace(&mut self, error: &Error) -> Result<()> {
+            self.emit("printStackTrace", vec![json!(format!("{error:?}"))])
+        }
+        fn not_ported(&mut self, class: &str, member: &str) -> Result<()> {
+            panic!("the quest kit registers no NotPorted quest ({class}.{member})")
+        }
+        fn varp(&mut self, _: Player, id: i32, value: i32, save: bool) -> Result<()> {
+            let args = vec![json!(0), json!(id), json!(value), json!(save)];
+            self.emit("setVarp", args)
+        }
+        fn varbit(&mut self, _: Player, id: i32, value: i32, save: bool) -> Result<()> {
+            let args = vec![json!(0), json!(id), json!(value), json!(save)];
+            self.emit("setVarbit", args)
+        }
+        fn send_string(&mut self, _: Player, text: &str, interface: i32, child: i32) -> Result<()> {
+            let node = self.node();
+            let dispatch = d::Host::dispatch(self.m, &node).map_err(lift)?;
+            let text = Some(Self::text(text));
+            d::Host::send_string(self.m, dispatch, text, interface, child).map_err(lift)
+        }
+        fn packet_message(&mut self, _: Player, text: &str) -> Result<()> {
+            let node = self.node();
+            let dispatch = d::Host::dispatch(self.m, &node).map_err(lift)?;
+            dsl::Host::dispatch_message(self.m, dispatch, Self::text(text)).map_err(lift)
+        }
+        fn player_message(&mut self, _: Player, text: &str) -> Result<()> {
+            self.emit("message", vec![json!(0), units(text)])
+        }
+        fn api_message(&mut self, _: Player, text: &str) -> Result<()> {
+            self.emit("apiMessage", vec![json!(0), units(text)])
+        }
+        fn run_script(&mut self, _: Player, id: i32, _: &str, _: &[i32]) -> Result<()> {
+            Err(Error::Binding(format!(
+                "sendRunScript {id}: not in the quest kit"
+            )))
+        }
+        fn open_component(&mut self, _: Player, id: i32, close: Option<RewardClose>) -> Result<()> {
+            // player.getInterfaceManager().open(new Component(id).setCloseEvent(...)).
+            let node = self.node();
+            d::Host::manager(self.m, &node).map_err(lift)?;
+            let component = self.m.new_component(id);
+            let has = close.is_some();
+            if has {
+                dsl::Host::set_close_event(self.m, &component, CloseEvent::Unclosable)
+                    .map_err(lift)?;
+            }
+            let args = vec![json!(0), json!(id), json!(component), json!(has)];
+            self.emit("openComponent", args)
+        }
+        fn open_interface(&mut self, _: Player, id: i32) -> Result<()> {
+            Err(Error::Binding(format!(
+                "openInterface {id}: not in the quest kit"
+            )))
+        }
+        fn close_interface(&mut self, _: Player) -> Result<()> {
+            Err(Error::Binding(
+                "closeInterface: not in the quest kit".into(),
+            ))
+        }
+        fn interface_text(&mut self, _: Player, _: &str, interface: i32, child: i32) -> Result<()> {
+            Err(Error::Binding(format!(
+                "setInterfaceText {interface}:{child}: not in the quest kit"
+            )))
+        }
+        fn jingle(&mut self, _: Player, _: i32) -> Result<()> {
+            // Recorded without its id: the oracle draws it unseeded.
+            self.emit("jingle", vec![json!(0)])
+        }
+        /// `new Random().nextInt(bound)`: the oracle's generator is
+        /// unseeded and the jingle it picks unrecorded, so the case states
+        /// the draws (`questRandom`, in order); a draw the case does not
+        /// give is a malformed case.
+        fn random(&mut self, bound: i32) -> Result<i32> {
+            let k = self.m.kit.get("questRandomUsed").map_or(0, int) as usize;
+            let draw = self.m.source["questRandom"]
+                .get(k)
+                .map(int)
+                .unwrap_or_else(|| panic!("the case gives no questRandom[{k}] (bound {bound})"));
+            assert!(
+                (0..bound).contains(&draw),
+                "questRandom[{k}] = {draw} outside 0..{bound}"
+            );
+            self.m.kit.insert("questRandomUsed".into(), json!(k + 1));
+            Ok(draw)
+        }
+        /// `getStatLevel`: the case's `levels`; a level the case does not
+        /// give is a malformed case (the overlay throws).
+        fn stat_level(&mut self, _: Player, skill: i32) -> Result<i32> {
+            self.emit("statLevel", vec![json!(skill)])?;
+            let levels = &self.m.source["levels"];
+            Ok(levels
+                .get(skill.to_string())
+                .map(int)
+                .unwrap_or_else(|| panic!("the case gives no levels[{skill}]")))
+        }
+        fn player_by_name(&mut self, name: &str) -> Result<Option<Player>> {
+            Err(Error::Binding(format!(
+                "getPlayerByName {name}: not in the quest kit"
+            )))
+        }
+        fn attribute_bool(&mut self, _: Player, key: &str, default: bool) -> Result<bool> {
+            let node = self.node();
+            dsl::Host::attribute_bool(self.m, &node, key, default).map_err(lift)
+        }
+        fn remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
+            self.emit("removeAttribute", vec![json!(0), json!(key)])?;
+            self.m.remove_attr(key);
+            Ok(())
+        }
+        fn inventory_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            use rs09_server::world::content::lumbridge::tutors::Host as _;
+            let node = self.node();
+            self.m.inventory_contains(&node, id, amount).map_err(lift)
+        }
+        fn item_zoom(
+            &mut self,
+            _: Player,
+            item: i32,
+            zoom: i32,
+            interface: i32,
+            child: i32,
+        ) -> Result<()> {
+            let node = self.node();
+            let dispatch = d::Host::dispatch(self.m, &node).map_err(lift)?;
+            dsl::Host::send_item_zoom_on_interface(self.m, dispatch, item, zoom, interface, child)
+                .map_err(lift)
+        }
+        fn add_experience(&mut self, _: Player, skill: i32, experience: f64) -> Result<()> {
+            let args = vec![json!(0), json!(skill), json!(experience)];
+            self.emit("addExperience", args)
+        }
+    }
+}
+
+/// The overlay Player's QuestRepository through the quest framework, and
+/// GameAttributes' "/save:" keys stored without the prefix.
+impl content::lumbridge::lumbridge_cook_dialogue::Host for Model {
+    fn cook_quest(
+        &mut self,
+        _: &NodeHandle,
+        quest: &str,
+        call: content::lumbridge::lumbridge_cook_dialogue::QuestCall,
+    ) -> Result<Option<i32>> {
+        use content::lumbridge::lumbridge_cook_dialogue::{dialogue_error, quest_call};
+        let mut h = quest_kit::QuestModel::load(self).map_err(dialogue_error)?;
+        let answer = quest_call(&mut h, rs09_server::world::quests::Player(0), quest, call);
+        h.save();
+        answer.map_err(dialogue_error)
+    }
+    fn cook_saved_attribute(&mut self, _: &NodeHandle, key: &str, value: bool) -> Result<()> {
+        let full = format!("/save:{key}");
+        self.emit("setAttribute", vec![json!(0), json!(full), json!(value)])?;
+        self.put_attr(key, json!(value));
+        Ok(())
+    }
+}
+
 // content-scaffold: recording hosts

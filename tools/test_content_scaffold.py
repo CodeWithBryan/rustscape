@@ -179,6 +179,60 @@ class OutsideCalls(unittest.TestCase):
                 self.assertIn(package + found[0][0], module)
 
 
+class Quests(unittest.TestCase):
+    """The quest kind (docs/quest-kit.md, section 1): what it reads and where it stops. None of these writes a file:
+    each stops before its first write."""
+
+    def run_quest(self, source):
+        import argparse
+        import contextlib
+        import io
+        args = argparse.Namespace(source=source, topic=None, area=None, force=False)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+            s.quest_main(args)
+        return out.getvalue(), str(stop.exception.code)
+
+    def test_cooks_assistant_row(self):
+        row = s.quest_row('CooksAssistant')
+        self.assertEqual((row['quest'], row['index'], row['button'], row['points'], row['configs']),
+                         ('COOKS_ASSISTANT', 15, 14, 1, [29, 0, 1, 2]))
+        self.assertEqual(s.quest_row(LUMBRIDGE + 'quest/cooksassistant/CooksAssistant.kt')['cls'], row['cls'])
+
+    def test_the_cook_drives_the_guide_only_reads(self):
+        out, stop = self.run_quest('CooksAssistant')
+        # The cook is joined (its module exists, so the first write stops); the Guide, which only reads the quest, is
+        # listed without being joined (one driving dialogue, so no stop for a second one).
+        self.assertIn('lumbridge_cook_dialogue.rs exists', stop)
+        self.assertIn('LumbridgeGuideDialogue (DialoguePlugin, scanned)', out)
+        self.assertIn('THE_LOST_TRIBE', out)
+        self.assertNotIn('SHEEP_SHEARER', out.split('Other quests')[1])
+
+    def test_a_dialogue_file_driver_stops(self):
+        _, stop = self.run_quest('SheepShearer')
+        self.assertIn('SSFredTheFarmerDialogue.kt', stop)
+        self.assertIn('Dialogue files drive the quest', stop)
+
+    def test_an_unregistered_class_stops(self):
+        _, stop = self.run_quest('NoSuchQuest')
+        self.assertIn('0 registered quest classes named NoSuchQuest', stop)
+
+    def test_drivers_are_writes(self):
+        writes = ['player?.questRepository?.getQuest(Quests.COOKS_ASSISTANT)?.start(player!!)',
+                  'player.questRepository.getQuest(Quests.THE_LOST_TRIBE).setStage(player,20)',
+                  'end().also { player?.questRepository?.getQuest(Quests.COOKS_ASSISTANT)?.finish(player!!) }',
+                  'startQuest(player, Quests.X)', 'setQuestStage(player, Quests.X, 90)', 'finishQuest(player, Quests.X)']
+        reads = ['player?.questRepository?.getQuest(Quests.COOKS_ASSISTANT)!!.getStage(player) <= 0',
+                 'isQuestComplete(player, Quests.X)', 'getQuestStage(player, Quests.X) in 1..99',
+                 'player.questRepository.getStage(Quests.X)']
+        for line in writes:
+            with self.subTest(line):
+                self.assertRegex(line, s.QUEST_DRIVERS)
+        for line in reads:
+            with self.subTest(line):
+                self.assertNotRegex(line, s.QUEST_DRIVERS)
+
+
 if __name__ == '__main__':
     if not s.SERVER.is_dir():
         sys.exit(f'{s.SERVER} is missing: run `cargo xtask bootstrap` first')

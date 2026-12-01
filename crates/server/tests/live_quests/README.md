@@ -1,0 +1,44 @@
+# Data-driven live_world quest scenarios
+
+Each `<name>.toml` here walks one ported quest's stages in the live world
+(the quest-content kit, docs/quest-kit.md): `RS09_LIVE_SCENARIOS=<name>
+cargo test -p rs09-server --test live_world` runs it alone, and the full run
+runs every file after the coded `quests` scenario, in name order. A quest
+port adds its file here and edits nothing else. The runner is
+`quest_scenario` in `../live_world.rs`; `quest_scenario_files_are_well_formed`
+checks every file without the cache.
+
+```toml
+quest = "COOKS_ASSISTANT"    # the Quests constant (a class of table::ORIGINAL)
+npc = 278                    # the NPC the dialogue steps talk to (in view of `at`)
+at = [3208, 3213, 0]         # where the character logs in
+character = "cookquest"      # optional, at most 12 characters; default: the file name
+inventory = [[0, 1927, 1]]   # optional: [slot, id, amount] stacks in the save
+stages = [["COOKS_ASSISTANT", 10]]  # optional: saved [Quests constant, stage]s
+items = 0                    # optional: the inventory's stack count after the steps
+holds = [[33, 1]]            # optional: exactly these [id, amount] stacks after the steps
+absent = ["quest:attr"]      # optional: attribute keys the logout's save must not hold
+
+[[step]]                     # each step is exactly one of:
+journal = ["..."]            # the quest's quest-tab button: each a substring of
+                             # a text sent to the journal (275)
+press = "talk"               # a dialogue step as in tests/live_dialogues
+                             # (talk, next, pick with `option`; `expect`,
+                             # `chatbox` and optional `lines`), or "end": the
+                             # Continue that closes the chatbox, nothing said;
+                             # optional `holds`: the exact stacks after the step
+press = "next"               # with `reward`: the Continue that finishes the
+reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts
+stage = 10                   # the quest's tab config at this stage (its varp)
+points = 1                   # the quest points varp (101)
+xp = [7, 175]                # a skill's experience as the skill packet last sent it
+set = 20                     # ::setqueststage <index> 20 (the original's command)
+close = true                 # closes the open interface (the reward screen)
+```
+
+Stages advance only as a player advances them (dialogue, items); `set` is
+for starting a scenario mid-quest. At least one `stage` step is required:
+after the steps the character logs out, the save must hold the last `stage`
+and the last `points` (0 without a `points` step), and a returning login
+must show the same points and tab config. The character is traceone's save
+moved to `at`. Varbit tab configs (five-value `configs`) are not checked yet.

@@ -1886,6 +1886,9 @@ async fn drive(
                 other if listener_scenario_path(other).is_file() => {
                     listener_scenario(address, saves, other).await
                 }
+                other if quest_scenario_path(other).is_file() => {
+                    quest_scenario(address, saves, other).await
+                }
                 other => panic!("RS09_LIVE_SCENARIOS: no scenario {other}"),
             }
         }
@@ -1978,6 +1981,9 @@ async fn drive(
         dialogue_scenario(address, saves, &name).await;
     }
     quests_scenario(address, saves).await;
+    for name in quest_scenarios() {
+        quest_scenario(address, saves, &name).await;
+    }
     for name in listener_scenarios() {
         listener_scenario(address, saves, &name).await;
     }
@@ -14785,6 +14791,456 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         other => panic!("{name}: end {other:?} (close or stay)"),
     }
     eprintln!("{name}: the dialogue scenario passed");
+}
+
+/// The folder of the data-driven quest scenarios (the quest-content kit,
+/// docs/quest-kit.md): one `<name>.toml` per quest port, run as
+/// `RS09_LIVE_SCENARIOS=<name>` and, in the full run, after the quests
+/// scenario in file name order. The format is in tests/live_quests/README.md.
+fn quest_scenarios_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/live_quests")
+}
+
+fn quest_scenario_path(name: &str) -> std::path::PathBuf {
+    quest_scenarios_dir().join(format!("{name}.toml"))
+}
+
+/// Every data-driven quest scenario, by name, in name order.
+fn quest_scenarios() -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(quest_scenarios_dir())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+        .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// The registered quest class of a `Quests` constant (table::ORIGINAL).
+fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
+    rs09_server::world::quests::table::ORIGINAL
+        .iter()
+        .find(|q| q.quest == constant)
+        .unwrap_or_else(|| panic!("no registered quest class for {constant}"))
+}
+
+/// The kinds of a quest scenario step: exactly one of these keys leads it
+/// (press with reward is the Continue that finishes).
+const QUEST_STEP_KINDS: [&str; 8] = [
+    "journal", "press", "stage", "points", "set", "close", "reward", "xp",
+];
+
+/// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
+/// not skip an assertion), a step without exactly one kind, and a dialogue
+/// key on a step that is not a dialogue step.
+fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
+    let path = quest_scenario_path(name);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let spec: toml::Table =
+        toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let known = |table: &toml::Table, keys: &[&str], what: &str| {
+        for key in table.keys() {
+            assert!(
+                keys.contains(&key.as_str()),
+                "{}: {what} has an unknown key {key:?} (known: {keys:?}; tests/live_quests/README.md)",
+                path.display()
+            );
+        }
+    };
+    known(
+        &spec,
+        &[
+            "quest",
+            "npc",
+            "at",
+            "character",
+            "inventory",
+            "stages",
+            "items",
+            "holds",
+            "absent",
+            "step",
+        ],
+        "the scenario",
+    );
+    for key in ["quest", "npc", "at", "step"] {
+        assert!(spec.contains_key(key), "{}: no `{key}`", path.display());
+    }
+    quest_row(spec["quest"].as_str().expect("quest is a Quests constant"));
+    let steps = spec["step"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{}: no [[step]] tables", path.display()));
+    let mut staged = false;
+    for (i, step) in steps.iter().enumerate() {
+        let step = step
+            .as_table()
+            .unwrap_or_else(|| panic!("{}: step {i} is not a table", path.display()));
+        let kinds: Vec<&str> = QUEST_STEP_KINDS
+            .iter()
+            .copied()
+            .filter(|k| step.contains_key(*k))
+            .collect();
+        let what = format!("step {i}");
+        match kinds.as_slice() {
+            ["journal"] => known(step, &["journal"], &what),
+            ["press"] => {
+                known(
+                    step,
+                    &["press", "option", "expect", "chatbox", "lines", "holds"],
+                    &what,
+                );
+                assert_eq!(
+                    step.contains_key("option"),
+                    step["press"].as_str() == Some("pick"),
+                    "{}: {what}: `option` goes with press = \"pick\" and only with it",
+                    path.display()
+                );
+                let ends = step["press"].as_str() == Some("end");
+                for key in ["expect", "chatbox"] {
+                    assert_eq!(
+                        step.contains_key(key),
+                        !ends,
+                        "{}: {what}: `{key}` goes with every press but \"end\"",
+                        path.display()
+                    );
+                }
+            }
+            ["press", "reward"] => {
+                known(step, &["press", "reward"], &what);
+                assert_eq!(
+                    step["press"].as_str(),
+                    Some("next"),
+                    "{}: {what}: reward goes with press = \"next\"",
+                    path.display()
+                );
+            }
+            ["stage"] => {
+                known(step, &["stage"], &what);
+                staged = true;
+            }
+            ["points"] => known(step, &["points"], &what),
+            ["xp"] => known(step, &["xp"], &what),
+            ["set"] => known(step, &["set"], &what),
+            ["close"] => known(step, &["close"], &what),
+            other => panic!(
+                "{}: {what} has the kinds {other:?}: exactly one of {QUEST_STEP_KINDS:?} (or press with reward)",
+                path.display()
+            ),
+        }
+    }
+    assert!(
+        staged,
+        "{}: no `stage` step (the save check needs the final stage)",
+        path.display()
+    );
+    (path, spec)
+}
+
+/// Every data-driven quest scenario parses, has only known keys and names a
+/// registered quest: checked without the cache.
+#[test]
+fn quest_scenario_files_are_well_formed() {
+    let names = quest_scenarios();
+    assert!(!names.is_empty(), "no tests/live_quests/*.toml");
+    for name in names {
+        quest_spec(&name);
+    }
+}
+
+/// One data-driven quest scenario (tests/live_quests/<name>.toml): a
+/// character made from traceone's save at `at` with `inventory` and the
+/// saved `stages`, near the NPC `npc`, then the steps in order: `journal`
+/// (the quest-tab button of the quest: each line a substring of a text sent
+/// to the journal, 275), dialogue steps as in tests/live_dialogues (and
+/// press = "end": the Continue that closes the chatbox with nothing said),
+/// press = "next" with `reward` (the Continue that finishes: the reward
+/// screen 277 opened with those texts), `stage` (the quest's tab config at
+/// that stage: its varp's last value), `points` (the points varp 101), `set`
+/// (`::setqueststage`, the original's command) and `close` (closes the open
+/// interface). Then `items`/`holds` as in a dialogue scenario, the logout's
+/// save (the last `stage` and `points` kept) and a returning login with the
+/// same points and tab config.
+async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
+    const JOURNAL: i32 = 275;
+    const REWARD: i32 = 277;
+    const POINTS_VARP: i32 = 101;
+    let (_, spec) = quest_spec(name);
+    let int = |v: &toml::Value| v.as_integer().unwrap() as i32;
+    let row = quest_row(spec["quest"].as_str().unwrap());
+    let character = spec
+        .get("character")
+        .and_then(|v| v.as_str())
+        .unwrap_or(name)
+        .to_owned();
+    assert!(
+        character.len() <= 12,
+        "{name}: the character name {character:?} is longer than 12"
+    );
+    let at: Vec<i32> = spec["at"].as_array().unwrap().iter().map(int).collect();
+    let stacks = |key: &str| -> Vec<Vec<i32>> {
+        spec.get(key)
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |items| {
+                items
+                    .iter()
+                    .map(|i| i.as_array().unwrap().iter().map(int).collect())
+                    .collect()
+            })
+    };
+    let inventory: Vec<(i32, i32, i32)> = stacks("inventory")
+        .iter()
+        .map(|i| (i[0], i[1], i[2]))
+        .collect();
+    let stages: Vec<(i32, i32)> =
+        spec.get("stages")
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |s| {
+                s.iter()
+                    .map(|e| {
+                        let e = e.as_array().unwrap();
+                        (quest_row(e[0].as_str().unwrap()).index, int(&e[1]))
+                    })
+                    .collect()
+            });
+    let edit = move |save: &mut Value| {
+        if !stages.is_empty() {
+            save["quests"]["questStages"] = Value::Array(
+                stages
+                    .iter()
+                    .map(|(index, stage)| {
+                        serde_json::json!({"questId": index.to_string(),
+                            "questStage": stage.to_string()})
+                    })
+                    .collect(),
+            );
+        }
+    };
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        &character,
+        [at[0], at[1], at[2]],
+        &inventory,
+        edit,
+        int(&spec["npc"]),
+    )
+    .await;
+    let last_varp = |c: &Client, id: i32| {
+        varps(c)
+            .iter()
+            .rev()
+            .find(|(_, v, _)| *v == id)
+            .map(|(_, _, value)| *value)
+    };
+    // The quest's tab config at a stage (Quest.getConfig's base body).
+    let config = |stage: i32| -> (i32, i32) {
+        let c = rs09_server::world::player_tabs::quests::base_config(row.configs, stage)
+            .unwrap_or_else(|e| panic!("{name}: the config of stage {stage}: {e:?}"));
+        assert_eq!(c.len(), 2, "{name}: a varbit config is not checked yet");
+        (c[0], c[1])
+    };
+    let (mut final_stage, mut final_points) = (None, 0);
+    let steps = spec["step"].as_array().unwrap();
+    for (i, step) in steps.iter().enumerate() {
+        let step = step.as_table().unwrap();
+        let what = format!("{name} step {i}");
+        if let Some(lines) = step.get("journal").and_then(|v| v.as_array()) {
+            let from = one.texts.len();
+            one.send(button(274, row.button)).await;
+            let lines: Vec<&str> = lines.iter().map(|l| l.as_str().unwrap()).collect();
+            one.until(Duration::from_secs(5), &what, |c| {
+                lines.iter().all(|l| {
+                    c.texts[from..]
+                        .iter()
+                        .any(|(_, at, t)| at >> 16 == JOURNAL && t.contains(l))
+                })
+            })
+            .await;
+        } else if let Some(reward) = step.get("reward").and_then(|v| v.as_array()) {
+            let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+            let from = one.texts.len();
+            one.send(continue_option(last >> 16, 5)).await;
+            let reward: Vec<&str> = reward.iter().map(|l| l.as_str().unwrap()).collect();
+            one.until_pinging(Duration::from_secs(20), &what, |c| {
+                c.opened.iter().any(|(_, id)| *id == REWARD)
+                    && reward.iter().all(|l| {
+                        c.texts[from..]
+                            .iter()
+                            .any(|(_, at, t)| at >> 16 == REWARD && t == l)
+                    })
+            })
+            .await;
+        } else if let Some(press) = step.get("press").and_then(|v| v.as_str()) {
+            if press == "end" {
+                let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+                let (frames, texts) = (one.frames.len(), one.texts.len());
+                one.send(continue_option(last >> 16, 5)).await;
+                one.pump(Duration::from_secs(2)).await;
+                assert!(
+                    one.frames[frames..].iter().any(|f| f.opcode == 149),
+                    "{what}: the end closes the chatbox (149)"
+                );
+                assert_eq!(
+                    one.texts.len(),
+                    texts,
+                    "{what}: nothing is said after the end"
+                );
+                continue;
+            }
+            let press = match press {
+                "talk" => Press::Talk,
+                "next" => Press::Next,
+                "pick" => {
+                    let option = step["option"].as_str().unwrap().to_owned();
+                    Press::Pick(Box::leak(option.into_boxed_str()))
+                }
+                other => panic!("{what}: press {other:?} (talk, next, pick or end)"),
+            };
+            let from = one.texts.len();
+            let expect = step["expect"].as_str().unwrap();
+            converse(&mut one, npc, press, expect, int(&step["chatbox"])).await;
+            if let Some(lines) = step.get("lines").and_then(|v| v.as_array()) {
+                let lines: Vec<String> = lines
+                    .iter()
+                    .map(|l| l.as_str().unwrap().to_owned())
+                    .collect();
+                let said = said_since(&one, from);
+                assert!(
+                    said.windows(lines.len()).any(|w| w == lines.as_slice()),
+                    "{what}: the lines {lines:?} in order among {said:?}"
+                );
+            }
+            if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
+                // Exactly these [id, amount] stacks once the step's container
+                // update arrives (a hand-in's removal).
+                let mut expected: Vec<(i32, i32)> = holds
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                expected.sort_unstable();
+                let held = |c: &Client| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    held
+                };
+                one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
+                    .await;
+            }
+        } else if let Some(xp) = step.get("xp").and_then(|v| v.as_array()) {
+            // The skill's experience as the skill packet last sent it.
+            let (skill, experience) = (int(&xp[0]), int(&xp[1]));
+            one.until(Duration::from_secs(5), &what, |c| {
+                c.skills.get(&skill).is_some_and(|(_, e)| *e == experience)
+            })
+            .await;
+        } else if let Some(stage) = step.get("stage") {
+            let stage = int(stage);
+            let (varp, value) = config(stage);
+            one.until(Duration::from_secs(5), &what, |c| {
+                last_varp(c, varp) == Some(value)
+            })
+            .await;
+            final_stage = Some(stage);
+        } else if let Some(points) = step.get("points") {
+            let points = int(points);
+            one.until(Duration::from_secs(5), &what, |c| {
+                last_varp(c, POINTS_VARP) == Some(points)
+            })
+            .await;
+            final_points = points;
+        } else if let Some(stage) = step.get("set") {
+            let stage = int(stage);
+            let said = one.messages.len();
+            one.send(command(&format!("setqueststage {} {stage}", row.index)))
+                .await;
+            let reply = format!("to stage {stage}");
+            one.until(Duration::from_secs(5), &what, |c| {
+                c.messages[said..].iter().any(|(_, m)| m.contains(&reply))
+            })
+            .await;
+        } else if step.contains_key("close") {
+            one.send(close_interface()).await;
+            one.pump(Duration::from_millis(1200)).await;
+        }
+    }
+    if let Some(items) = spec.get("items") {
+        assert_eq!(
+            one.containers.get(&93).map_or(0, |c| c.len()),
+            int(items) as usize,
+            "{name}: the inventory's stacks"
+        );
+    }
+    if spec.contains_key("holds") {
+        let mut expected: Vec<(i32, i32)> = stacks("holds").iter().map(|h| (h[0], h[1])).collect();
+        let mut held: Vec<(i32, i32)> = one
+            .containers
+            .get(&93)
+            .map_or(Vec::new(), |c| c.values().copied().collect());
+        expected.sort_unstable();
+        held.sort_unstable();
+        assert_eq!(
+            held, expected,
+            "{name}: the inventory's [id, amount] stacks"
+        );
+    }
+    // The save keeps the stage and the points; a returning login reads them.
+    let final_stage = final_stage.unwrap();
+    let players = saves.join("players");
+    let before = save_stamp(&players, &character);
+    one.writer.close(1000, "logout").await.unwrap();
+    let (index, points, stage) = (
+        row.index.to_string(),
+        final_points.to_string(),
+        final_stage.to_string(),
+    );
+    let absent: Vec<String> =
+        spec.get("absent")
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |keys| {
+                keys.iter()
+                    .map(|k| k.as_str().unwrap().to_owned())
+                    .collect()
+            });
+    let save = logout_save(&players, &character, before, "the quest state", None, |s| {
+        s["quests"]["points"] == points.as_str()
+            && s["quests"]["questStages"].as_array().is_some_and(|stages| {
+                stages
+                    .iter()
+                    .any(|q| q["questId"] == index.as_str() && q["questStage"] == stage.as_str())
+            })
+    })
+    .await;
+    let saved: Vec<&str> = save["attributes"].as_array().map_or(Vec::new(), |a| {
+        a.iter().filter_map(|e| e["key"].as_str()).collect()
+    });
+    for key in &absent {
+        assert!(
+            !saved.contains(&key.as_str()),
+            "{name}: the saved attribute {key} is still there: {saved:?}"
+        );
+    }
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let mut again = enter(address, &character).await;
+    let (varp, value) = config(final_stage);
+    again
+        .until(
+            Duration::from_secs(5),
+            "the quest state after the login",
+            |c| {
+                last_varp(c, POINTS_VARP) == Some(final_points) && last_varp(c, varp) == Some(value)
+            },
+        )
+        .await;
+    again.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    eprintln!("{name}: the quest scenario passed");
 }
 
 /// The folder of the data-driven listener scenarios (the listener kit,

@@ -30,19 +30,20 @@
   "content.region.misthalin.lumbridge.dialogue.SethGroatsDialogue": "kit: content::lumbridge::seth_groats_dialogue",
   "content.region.misthalin.lumbridge.dialogue.WoodsmanTutorDialogue": "kit: content::lumbridge::woodsman_tutor_dialogue",
   "content.region.misthalin.lumbridge.quest.cooksassistant.GillieGroatsDialogue": "kit: content::lumbridge::gillie_groats_dialogue",
+  "content.region.misthalin.lumbridge.quest.cooksassistant.LumbridgeCookDialogue": "kit: content::lumbridge::lumbridge_cook_dialogue",
   "content.region.misthalin.lumbridge.quest.cooksassistant.MillieMillerDialogue": "kit: content::lumbridge::millie_miller_dialogue",
   "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue": "kit: content::varrock::smithing_apparentice_dialogue"
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1224,
+  "not_ported": 1223,
   "status": {
    "other": 372,
    "plain": 342,
-   "quest": 510
+   "quest": 509
   },
   "reach": {
-   "kit": 736,
+   "kit": 735,
    "kit (args)": 69,
    "kit (from a plugin)": 156,
    "kit (key)": 52,
@@ -61,8 +62,8 @@
    "batch": "Quests",
    "alone": 94,
    "with_quests": 0,
-   "partly": 416,
-   "total": 510,
+   "partly": 415,
+   "total": 509,
    "note": "quest stage/start/finish/requirements (world/quests, #96)"
   },
   {
@@ -105,9 +106,9 @@
    "group": "attributes",
    "batch": "Everyday verbs",
    "alone": 7,
-   "with_quests": 31,
-   "partly": 252,
-   "total": 259,
+   "with_quests": 30,
+   "partly": 251,
+   "total": 258,
    "note": "player attribute reads and writes beyond dialogue::Host::set_attribute"
   },
   {
@@ -806,7 +807,7 @@
    "alone": 106,
    "unlocked_in_order": 106,
    "cumulative": 106,
-   "touches": 646
+   "touches": 645
   },
   {
    "batch": "Quests",
@@ -815,9 +816,9 @@
    ],
    "description": "quest stage reads and writes, start/finish, requirements (world/quests, #96, plus each quest class)",
    "alone": 94,
-   "unlocked_in_order": 305,
-   "cumulative": 411,
-   "touches": 510
+   "unlocked_in_order": 304,
+   "cumulative": 410,
+   "touches": 509
   },
   {
    "batch": "NPCs and the world",
@@ -832,7 +833,7 @@
    "description": "the talking NPC's own state (animate, face, attack, transform, clear), finding NPCs and scenery, movement, pulses and queued scripts, ground items, combat",
    "alone": 9,
    "unlocked_in_order": 111,
-   "cumulative": 522,
+   "cumulative": 521,
    "touches": 199
   },
   {
@@ -841,7 +842,7 @@
    "description": "content-specific members (content:<Class>) and unclassified ones: each class decides",
    "alone": 25,
    "unlocked_in_order": 80,
-   "cumulative": 602,
+   "cumulative": 601,
    "touches": 139
   },
   {
@@ -855,7 +856,7 @@
    "description": "shops opened other than through npc.openShop, bank/GE accounts, skillcapes, ironman modes",
    "alone": 51,
    "unlocked_in_order": 79,
-   "cumulative": 681,
+   "cumulative": 680,
    "touches": 89
   },
   {
@@ -866,7 +867,7 @@
    "description": "teleports, ships, carpets, gliders and other travel a dialogue starts",
    "alone": 7,
    "unlocked_in_order": 66,
-   "cumulative": 747,
+   "cumulative": 746,
    "touches": 76
   },
   {
@@ -881,7 +882,7 @@
    "description": "cutscenes, activities and minigames, random events, Tutorial Island, social, dialogues that register plugins",
    "alone": 2,
    "unlocked_in_order": 56,
-   "cumulative": 803,
+   "cumulative": 802,
    "touches": 61
   },
   {
@@ -893,7 +894,7 @@
    "description": "achievement diary tasks and rewards, emote unlocks",
    "alone": 6,
    "unlocked_in_order": 49,
-   "cumulative": 852,
+   "cumulative": 851,
    "touches": 52
   },
   {
@@ -909,7 +910,7 @@
    "description": "farming, slayer, familiars, construction, jobs, spellbooks",
    "alone": 4,
    "unlocked_in_order": 30,
-   "cumulative": 882,
+   "cumulative": 881,
    "touches": 30
   }
  ],
@@ -66855,7 +66856,7 @@
     "THE_LOST_TRIBE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::lumbridge::lumbridge_cook_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -84991,7 +84992,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 279,
