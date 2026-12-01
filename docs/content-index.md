@@ -31,6 +31,9 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Lumbridge swamp archer (`LumbridgeSwampArcher`) | `world/content/lumbridge/lumbridge_swamp_archer.rs` | [lumbridge-swamp-archer.md](lumbridge-swamp-archer.md) | `lumbridge-swamp-archer` | 192 | `suite::content_dialogues::lumbridge::lumbridge_swamp_archer` |
 | Lumbridge swamp monk (`LumbridgeSwampMonk`) | `world/content/lumbridge/lumbridge_swamp_monk.rs` | [lumbridge-swamp-monk.md](lumbridge-swamp-monk.md) | `lumbridge-swamp-monk` | 113 | `suite::content_dialogues::lumbridge::lumbridge_swamp_monk` |
 | Lumbridge swamp wizard (`LumbridgeSwampWizard`) | `world/content/lumbridge/lumbridge_swamp_wizard.rs` | [lumbridge-swamp-wizard.md](lumbridge-swamp-wizard.md) | `lumbridge-swamp-wizard` | 156 | `suite::content_dialogues::lumbridge::lumbridge_swamp_wizard` |
+| Burthorpe's busy soldiers (`BurthorpeBusySoldierListener`, a listener) | `world/content/asgarnia/burthorpe_busy_soldier_listener.rs` | [burthorpe-busy-soldier-listener.md](burthorpe-busy-soldier-listener.md) | `burthorpe-busy-soldier-listener` | 41 | `suite::content_listeners::asgarnia::burthorpe_busy_soldier_listener` |
+| Varrock sawmill operator (`SawmillListener`, a listener) | `world/content/varrock/sawmill_listener.rs` | [sawmill-listener.md](sawmill-listener.md) | `sawmill-listener` | 36 | `suite::content_listeners::varrock::sawmill_listener` |
+| Fred's chest (`FredChestListener`, a scenery listener) | `world/content/lumbridge/fred_chest_listener.rs` | [fred-chest-listener.md](fred-chest-listener.md) | `fred-chest-listener` | 22 | `suite::content_listeners::lumbridge::fred_chest_listener` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
-content-porting.md's Rules list.
+content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).

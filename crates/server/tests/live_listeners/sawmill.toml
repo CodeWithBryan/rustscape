@@ -1,0 +1,18 @@
+# SawmillListener (world/content/varrock, the listener kit;
+# docs/sawmill-listener.md): the Varrock sawmill operator's Buy-plank opens
+# the plank interface (403) after the walk to the tile in front of his
+# counter (the destination override), and Trade opens his shop. Talk-to
+# opens SawmillOperator's dialogue (key 4250), which is not ported: the live
+# interpreter answers false as the original does with no plugin for the key.
+at = [3302, 3489, 0]
+character = "sawmiller"
+
+[[step]]
+npc = 4250
+option = 3
+interface = 403
+
+[[step]]
+npc = 4250
+option = 4
+interface = 620

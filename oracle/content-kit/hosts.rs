@@ -543,7 +543,7 @@ mod quest_kit {
             // player.getInterfaceManager().open(new Component(id).setCloseEvent(...)).
             let node = self.node();
             d::Host::manager(self.m, &node).map_err(lift)?;
-            let component = self.m.add_component(id);
+            let component = self.m.new_component(id);
             let has = close.is_some();
             if has {
                 dsl::Host::set_close_event(self.m, &component, CloseEvent::Unclosable)

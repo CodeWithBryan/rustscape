@@ -1,0 +1,1 @@
+   case"dest":{kotlin.jvm.functions.Function2 h=Listen.dest(Rec.n(a.get("type")),Rec.n(a.get("id")),(String)a.get("option"));if(h==null)return "none";core.game.world.map.Location l=(core.game.world.map.Location)h.invoke(player,Listen.node((List)a.get("node")));return l==null?null:Arrays.asList(l.x,l.y,l.z);}

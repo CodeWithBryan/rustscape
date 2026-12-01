@@ -1,0 +1,479 @@
+//! Replay of a listener content corpus (oracle/content-kit/listener.py) over
+//! the dialogue-dsl recording host (oracle/dialogue-dsl/native.rs): the
+//! recording host's [`ListenerHost`] (each registration recorded as the
+//! oracle's recording InteractionListeners records it, its handler kept under
+//! the original's key) and the kit's actions `define`, `interact`, `use`,
+//! `equip` and `dest` (oracle/content-kit/ListenerOps.java). A listener test
+//! includes it beside the dialogue kit's files:
+//!
+//! ```ignore
+//! #[path = "../../../oracle/dialogue-dsl/native.rs"]
+//! mod native;
+//! #[path = "../../../oracle/content-kit/dialogue.rs"]
+//! mod kit;
+//! #[path = "../../../oracle/content-kit/hosts.rs"]
+//! mod hosts;
+//! #[path = "../../../oracle/content-kit/listener.rs"]
+//! mod listener;
+//! ```
+use super::{
+    kit,
+    native::{self, Model},
+};
+use rs09_server::world::{
+    content::{
+        self,
+        listener::{Dest, Handler, ListenerHost, Node, On, Registration, Use},
+    },
+    dialogue::{Arg, Host as _, NodeHandle, Result},
+};
+use serde_json::{Value as J, json};
+use std::{cell::RefCell, collections::HashMap};
+
+/// The handlers registered in the current case, by the original's keys, and
+/// the labels of the function objects ("L<n>" by first registration).
+#[derive(Default)]
+struct Registered {
+    on: HashMap<String, On<Model>>,
+    uses: HashMap<String, Use<Model>>,
+    dest: HashMap<String, Dest<Model>>,
+    labels: Vec<String>,
+    /// The listener instances made so far (`define`): a lambda that
+    /// captures `this` is a new function object for each.
+    instances: usize,
+}
+
+thread_local! {
+    static REGISTERED: RefCell<Registered> = RefCell::new(Registered::default());
+}
+
+/// The label of a handler of `class`: assigned at the first registration of
+/// its function object, as `Listen.label` does (before the registration is
+/// recorded, so a failing record still assigns it). A lambda that captures
+/// `this` is a new object for each listener instance.
+fn label<F>(class: &str, handler: &Handler<F>) -> String {
+    REGISTERED.with(|r| {
+        let mut r = r.borrow_mut();
+        let identity = if handler.this {
+            format!("{class}${}#{}", handler.name, r.instances)
+        } else {
+            format!("{class}${}", handler.name)
+        };
+        let n = match r.labels.iter().position(|l| *l == identity) {
+            Some(n) => n,
+            None => {
+                r.labels.push(identity);
+                r.labels.len() - 1
+            }
+        };
+        format!("L{n}")
+    })
+}
+
+/// The original's lowercasing of an option (`String.toLowerCase()` in the
+/// oracle's en-US locale: the JDK's ROOT casing, ported in
+/// `rs09_game_core::java_lower`).
+fn lower(option: &str) -> String {
+    rs09_game_core::java_lower::lowercase_root(option)
+}
+
+fn store_on(keys: Vec<String>, handler: On<Model>) {
+    REGISTERED.with(|r| {
+        r.borrow_mut()
+            .on
+            .extend(keys.into_iter().map(|k| (k, handler)))
+    });
+}
+
+fn store_use(keys: Vec<String>, handler: Use<Model>) {
+    REGISTERED.with(|r| {
+        r.borrow_mut()
+            .uses
+            .extend(keys.into_iter().map(|k| (k, handler)))
+    });
+}
+
+fn store_dest(keys: Vec<String>, handler: Dest<Model>) {
+    REGISTERED.with(|r| {
+        r.borrow_mut()
+            .dest
+            .extend(keys.into_iter().map(|k| (k, handler)))
+    });
+}
+
+impl ListenerHost for Model {
+    type Scenery = usize;
+    fn listen(&mut self, class: &'static str, registration: Registration<Self>) -> Result<()> {
+        // Recorded as called, then stored (a failing record stores nothing).
+        match registration {
+            Registration::Add {
+                id,
+                kind,
+                options,
+                handler,
+            } => {
+                let l = label(class, &handler);
+                self.emit(
+                    "listen.add",
+                    vec![json!(id), json!(kind), json!(options), json!(l)],
+                )?;
+                let keys = options
+                    .iter()
+                    .map(|o| format!("{id}:{kind}:{}", lower(o)))
+                    .collect();
+                store_on(keys, handler);
+            }
+            Registration::AddIds {
+                ids,
+                kind,
+                options,
+                handler,
+            } => {
+                let l = label(class, &handler);
+                self.emit(
+                    "listen.addIds",
+                    vec![json!(ids), json!(kind), json!(options), json!(l)],
+                )?;
+                let keys = ids
+                    .iter()
+                    .flat_map(|id| {
+                        options
+                            .iter()
+                            .map(move |o| format!("{id}:{kind}:{}", lower(o)))
+                    })
+                    .collect();
+                store_on(keys, handler);
+            }
+            Registration::AddOptions {
+                options,
+                kind,
+                handler,
+            } => {
+                let l = label(class, &handler);
+                self.emit(
+                    "listen.addOptions",
+                    vec![json!(options), json!(kind), json!(l)],
+                )?;
+                let keys = options
+                    .iter()
+                    .map(|o| format!("{kind}:{}", lower(o)))
+                    .collect();
+                store_on(keys, handler);
+            }
+            Registration::AddUse {
+                kind,
+                used,
+                with,
+                handler,
+            } => {
+                let l = label(class, &handler);
+                self.emit(
+                    "listen.addUse",
+                    vec![json!(kind), json!(used), json!(with), json!(l)],
+                )?;
+                let keys = with.iter().map(|w| format!("{used}:{w}:{kind}")).collect();
+                store_use(keys, handler);
+            }
+            Registration::AddUses {
+                kind,
+                used,
+                with,
+                handler,
+            } => {
+                let l = label(class, &handler);
+                self.emit(
+                    "listen.addUses",
+                    vec![json!(kind), json!(used), json!(with), json!(l)],
+                )?;
+                let keys = used
+                    .iter()
+                    .flat_map(|u| with.iter().map(move |w| format!("{u}:{w}:{kind}")))
+                    .collect();
+                store_use(keys, handler);
+            }
+            Registration::AddUseAny {
+                kind,
+                with,
+                handler,
+            } => {
+                let l = label(class, &handler);
+                self.emit("listen.addUseAny", vec![json!(kind), json!(with), json!(l)])?;
+                let keys = with.iter().map(|w| format!("{w}:{kind}")).collect();
+                store_use(keys, handler);
+            }
+            Registration::AddEquip { id, handler } => {
+                let l = label(class, &handler);
+                self.emit("listen.addEquip", vec![json!(id), json!(l)])?;
+                store_on(vec![format!("equip:{id}")], handler);
+            }
+            Registration::AddUnequip { id, handler } => {
+                let l = label(class, &handler);
+                self.emit("listen.addUnequip", vec![json!(id), json!(l)])?;
+                store_on(vec![format!("unequip:{id}")], handler);
+            }
+            Registration::Dest { kind, id, handler } => {
+                let l = label(class, &handler);
+                self.emit("listen.dest", vec![json!(kind), json!(id), json!(l)])?;
+                store_dest(vec![format!("{kind}:{id}")], handler);
+            }
+            Registration::DestOptions {
+                kind,
+                options,
+                handler,
+            } => {
+                let l = label(class, &handler);
+                self.emit(
+                    "listen.destOptions",
+                    vec![json!(kind), json!(options), json!(l)],
+                )?;
+                let keys = options
+                    .iter()
+                    .map(|o| format!("{kind}:{}", lower(o)))
+                    .collect();
+                store_dest(keys, handler);
+            }
+            Registration::DestIds {
+                kind,
+                ids,
+                options,
+                handler,
+            } => {
+                let l = label(class, &handler);
+                self.emit(
+                    "listen.destIds",
+                    vec![json!(kind), json!(ids), json!(options), json!(l)],
+                )?;
+                let keys = ids
+                    .iter()
+                    .flat_map(|id| {
+                        options
+                            .iter()
+                            .map(move |o| format!("{kind}:{id}:{}", lower(o)))
+                    })
+                    .collect();
+                store_dest(keys, handler);
+            }
+        }
+        Ok(())
+    }
+    fn scenery_id(&mut self, scenery: &usize) -> Result<i32> {
+        self.emit("sceneryId", vec![json!(scenery)])?;
+        Ok(scenery_entry(self, *scenery)[0])
+    }
+    fn scenery_location(&mut self, scenery: &usize) -> Result<[i32; 3]> {
+        self.emit("sceneryLocation", vec![json!(scenery)])?;
+        let [_, x, y, z] = scenery_entry(self, *scenery);
+        Ok([x, y, z])
+    }
+    fn replace_scenery(
+        &mut self,
+        scenery: &usize,
+        with: i32,
+        ticks: i32,
+        location: Option<[i32; 3]>,
+    ) -> Result<()> {
+        self.emit(
+            "replaceScenery",
+            vec![json!(scenery), json!(with), json!(ticks), json!(location)],
+        )
+    }
+    fn open_dialogue(
+        &mut self,
+        player: &NodeHandle,
+        key: i32,
+        args: &[Arg<Model>],
+    ) -> Result<bool> {
+        // player.dialogueInterpreter (recorded "interpreter"), then the open.
+        let interpreter = self
+            .interpreter(player)?
+            .ok_or(rs09_server::world::dialogue::Error::Null)?;
+        interpreter.open(self, key, args)
+    }
+    fn open_interface(&mut self, _: &NodeHandle, id: i32) -> Result<()> {
+        // player.interfaceManager (recorded "manager"), Component(id) (not
+        // recorded), then open (recorded "openInterface" with its ref).
+        self.emit("manager", vec![json!(0)])?;
+        let component = self.new_component(id);
+        self.emit("openInterface", vec![json!(0), json!(component)])
+    }
+}
+
+/// The case world's "scenery" entry `i`: [id, x, y, z].
+fn scenery_entry(model: &Model, i: usize) -> [i32; 4] {
+    let entry = &model.source["scenery"][i];
+    std::array::from_fn(|k| entry[k].as_i64().unwrap() as i32)
+}
+
+/// A case node: ["npc", i], ["scenery", i], ["item", i] or ["player"].
+fn node(model: &Model, spec: &J) -> Node<Model> {
+    let index = || spec[1].as_u64().unwrap() as usize;
+    match spec[0].as_str().unwrap() {
+        "npc" => Node::Npc(index()),
+        "scenery" => Node::Scenery(index()),
+        "item" => Node::Item(index()),
+        "player" => Node::Player(model.node.clone()),
+        other => panic!("node kind {other}"),
+    }
+}
+
+fn int(a: &J, key: &str) -> i32 {
+    a[key].as_i64().unwrap() as i32
+}
+
+/// ClassScanner's InteractionListener branch: the port's `defineListeners()`
+/// then `defineDestinationOverrides()`.
+fn define(model: &mut Model, a: &J) -> Result<J> {
+    let class = a["class"].as_str().unwrap();
+    let listener = content::interaction_listener::<Model>(class)
+        .unwrap_or_else(|| panic!("no native port of {class}"));
+    // The no-argument constructor: a new instance.
+    REGISTERED.with(|r| r.borrow_mut().instances += 1);
+    (listener.define_listeners)(model)?;
+    (listener.define_destination_overrides)(model)?;
+    Ok(J::Null)
+}
+
+/// The handler `get(id, type, option) ?: get(option, type)` finds, invoked.
+fn interact(model: &mut Model, a: &J) -> Result<J> {
+    let (kind, id) = (int(a, "type"), int(a, "id"));
+    let option = lower(a["option"].as_str().unwrap());
+    let found = REGISTERED.with(|r| {
+        let r = r.borrow();
+        r.on.get(&format!("{id}:{kind}:{option}"))
+            .or_else(|| r.on.get(&format!("{kind}:{option}")))
+            .copied()
+    });
+    let Some(handler) = found else {
+        return Ok(json!("none"));
+    };
+    let (player, target) = (model.node.clone(), node(model, &a["node"]));
+    Ok(json!((handler.run)(model, &player, &target)?))
+}
+
+/// The handler `get(used, with, type)` finds (for ITEM, the flipped lookup
+/// next, the nodes swapped), invoked.
+fn use_with(model: &mut Model, a: &J) -> Result<J> {
+    let (kind, used, with) = (int(a, "type"), int(a, "usedId"), int(a, "withId"));
+    let find = |u: i32, w: i32| {
+        REGISTERED.with(|r| {
+            let r = r.borrow();
+            r.uses
+                .get(&format!("{u}:{w}:{kind}"))
+                .or_else(|| r.uses.get(&format!("{w}:{kind}")))
+                .copied()
+        })
+    };
+    let (mut first, mut second) = (node(model, &a["used"]), node(model, &a["with"]));
+    let mut handler = find(used, with);
+    if handler.is_none() && kind == content::listener::ITEM {
+        handler = find(with, used);
+        std::mem::swap(&mut first, &mut second);
+    }
+    let Some(handler) = handler else {
+        return Ok(json!("none"));
+    };
+    let player = model.node.clone();
+    Ok(json!((handler.run)(model, &player, &first, &second)?))
+}
+
+/// The equip or unequip handler of the id, invoked.
+fn equip(model: &mut Model, a: &J) -> Result<J> {
+    let id = int(a, "id");
+    let which = if a["equip"] == J::Bool(true) {
+        "equip"
+    } else {
+        "unequip"
+    };
+    let key = format!("{which}:{id}");
+    let Some(handler) = REGISTERED.with(|r| r.borrow().on.get(&key).copied()) else {
+        return Ok(json!("none"));
+    };
+    let (player, target) = (model.node.clone(), node(model, &a["node"]));
+    Ok(json!((handler.run)(model, &player, &target)?))
+}
+
+/// The override `getOverride(type, id, option) ?: (type, id) ?: (type,
+/// option lowercased)` finds, as `InteractionListeners.run` asks, invoked:
+/// [x, y, z].
+fn dest(model: &mut Model, a: &J) -> Result<J> {
+    let (kind, id) = (int(a, "type"), int(a, "id"));
+    let option = a["option"].as_str().unwrap();
+    let found = REGISTERED.with(|r| {
+        let r = r.borrow();
+        r.dest
+            .get(&format!("{kind}:{id}:{}", lower(option)))
+            .or_else(|| r.dest.get(&format!("{kind}:{id}")))
+            .or_else(|| r.dest.get(&format!("{kind}:{}", lower(option))))
+            .copied()
+    });
+    let Some(handler) = found else {
+        return Ok(json!("none"));
+    };
+    let (player, target) = (model.node.clone(), node(model, &a["node"]));
+    Ok(json!((handler.run)(model, &player, &target)?))
+}
+
+/// Replays one case.
+pub fn evaluate(row: &J) -> J {
+    REGISTERED.with(|r| *r.borrow_mut() = Registered::default());
+    native::evaluate_with(row, &mut |model, action| match action["op"].as_str()? {
+        "define" => Some(define(model, action)),
+        "interact" => Some(interact(model, action)),
+        "use" => Some(use_with(model, action)),
+        "equip" => Some(equip(model, action)),
+        "dest" => Some(dest(model, action)),
+        _ => None,
+    })
+}
+
+/// Replays every case of a listener corpus (on a thread with a large
+/// stack) and checks the case counts against its provenance, as the
+/// dialogue kit's replay does. Panics with the first difference, and
+/// refuses a corpus that is not a port yet: no designed cases, or a scope
+/// that still says TODO.
+pub fn replay(topic: &'static str, corpus: &'static str, provenance: &str) {
+    let p: J = serde_json::from_str(provenance).unwrap();
+    assert_eq!(p["kit"], "listener", "{topic}: not a listener kit corpus");
+    assert!(
+        p["coverage"]["designedCases"].as_u64().unwrap_or(0) > 0,
+        "{topic}: the corpus has no designed cases (fill oracle/{topic}/cases.py)"
+    );
+    assert!(
+        !p["scope"].as_str().unwrap_or("TODO").contains("TODO"),
+        "{topic}: the provenance scope still says TODO"
+    );
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .stack_size(32 << 20)
+        .spawn(move || {
+            let (mut cases, mut failures) = (0usize, 0usize);
+            for (i, line) in corpus.lines().enumerate() {
+                let row: J = serde_json::from_str(line).unwrap();
+                let actual = evaluate(&row);
+                if let Some(diff) = kit::difference(&actual, &row["expected"], String::new()) {
+                    tx.send(Err(format!("{topic} case {i} ({}): {diff}", row["name"])))
+                        .unwrap();
+                    return;
+                }
+                cases += 1;
+                failures += usize::from(row["onlyLast"] == J::Bool(true));
+            }
+            tx.send(Ok((cases, failures))).unwrap();
+        })
+        .unwrap();
+    let (cases, failures) = rx
+        .recv_timeout(std::time::Duration::from_secs(300))
+        .expect("the replay deadlocked")
+        .unwrap();
+    assert_eq!(p["caseCount"], cases, "{topic}: provenance caseCount");
+    assert_eq!(
+        p["coverage"]["failureCases"], failures,
+        "{topic}: failure cases"
+    );
+    use sha2::{Digest, Sha256};
+    let hash: String = Sha256::digest(corpus.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(p["fixtureSha256"], hash, "{topic}: the fixture's hash");
+}
