@@ -608,6 +608,13 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // of its own (48923, 2238, 3 << 16) and the other installs fill other
     // registries (listeners, use-with handlers, components).
     live.install_ported()?;
+    // Ported listener content (world/content, the live content::LISTENERS):
+    // ClassScanner registers InteractionListeners in the scan of
+    // contentInterfaces, before the initializable plugins; their keys are
+    // their own, so registering them after the other installs is not
+    // observable (two classes registering one key would fail as the
+    // original does, IllegalStateException).
+    live.install_ported_listeners()?;
     // GameWorld.prompt(true)'s last flag: PRIVATE in dev mode, otherwise
     // ACTIVE (super::system); the worker thread starts right after.
     let state = if live.inner.settings.dev_mode {

@@ -1,0 +1,1 @@
+   case"use":{int t=Rec.n(a.get("type")),u=Rec.n(a.get("usedId")),w=Rec.n(a.get("withId"));Object used=Listen.node((List)a.get("used")),with=Listen.node((List)a.get("with"));kotlin.jvm.functions.Function3 h=Listen.use(u,w,t);if(h==null&&t==0){h=Listen.use(w,u,t);Object s=used;used=with;with=s;}if(h==null)return "none";return h.invoke(player,used,with);}

@@ -1,0 +1,21 @@
+# FredChestListener (world/content/lumbridge, the listener kit;
+# docs/fred-chest-listener.md): in Fred the Farmer's house, Open replaces the
+# closed chest (37009) with the open one (37010), Search on it sends its
+# message and Shut puts the closed chest back.
+at = [3191, 3273, 0]
+character = "fredchest"
+
+[[step]]
+scenery = [37009, 3192, 3273]
+option = 1
+loc = [37010, 3192, 3273]
+
+[[step]]
+scenery = [37010, 3192, 3273]
+option = 2
+message = "You search the chest but find nothing."
+
+[[step]]
+scenery = [37010, 3192, 3273]
+option = 3
+loc = [37009, 3192, 3273]
