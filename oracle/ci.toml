@@ -1086,7 +1086,9 @@ inputs = [
 [[check]]
 name = "Reproduce original NPC definitions and configuration"
 xtask = ["npc-definition-oracle", "--check"]
-tools = ["tools/port_npc_schema.py"]
+# The whole-world dialogue census (docs/dialogue-census.md) is regenerated from
+# the pinned source, the NPC fixtures and its cache snapshot, and compared.
+tools = ["tools/port_npc_schema.py", "tools/dialogue_census.py"]
 inputs = [
   "oracle/adapters/**",
   "oracle/auth/**",
@@ -1094,7 +1096,13 @@ inputs = [
   "fixtures/auth/**",
   "fixtures/login/**",
   "fixtures/npc-definitions/**",
+  "fixtures/npc-spawns/npc_spawns.json",
   "tools/port_npc_schema.py",
+  "tools/dialogue_census.py",
+  "tools/dialogue_census_npcs.json",
+  "tools/content_scaffold.py",
+  "docs/dialogue-census.md",
+  "docs/dialogue-census.json",
   "crates/server/src/definitions/npc/data.rs",
 ]
 
