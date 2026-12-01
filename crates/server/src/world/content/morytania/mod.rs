@@ -1,0 +1,6 @@
+//! Ported content of the `content/region/morytania/` role folders (`dialogue/`,
+//! `quest/`, `handlers/`, ...).
+//!
+//! Empty until its first port adds a sorted `pub mod <module>;` line here
+//! (docs/content-porting.md); created ahead so ports never edit
+//! world/content/mod.rs.
