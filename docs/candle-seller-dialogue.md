@@ -35,7 +35,7 @@ rs09-server --test all suite::content_dialogues::lumbridge::candle_seller_dialog
 757 injected failures; 7,361 actions, 225,837 recorded calls. The designed cases cover each way to buy with 1000
 coins, with 999 and with no free slot, every line to the end and past it, the refusals, buttons outside each menu's
 range, an unregistered key, an open without an NPC, a close mid-way and registration alone. 26 of the failures fail
-the candle seller's own calls (`freeSlots` 9, `invContains` 7, `invRemove` 3, `add` 3, `dmessage` 3, `newItem` 1); the
+the candle seller's own calls (`freeSlots` 9, `contains` 7, `remove` 3, `add` 3, `dmessage` 3, `newItem` 1); the
 rest fail calls of the dialogue core on its path. The inventory is the kit's Container stand-in (answers from the
 case), not the original Container: the corpus checks the dialogue's calls and their order, not the container's body.
 

@@ -12,7 +12,7 @@ NPC = 1834
 
 # Recorded call names the corpus must reach (the generator fails without them): the inventory checks and changes,
 # the new candle, the no-room message and the end's chatbox close.
-NEEDED_EVENTS = ['freeSlots', 'invContains', 'invRemove', 'add', 'newItem', 'dmessage', 'closeChatbox']
+NEEDED_EVENTS = ['freeSlots', 'contains', 'remove', 'add', 'newItem', 'dmessage', 'closeChatbox']
 
 REGISTER = {'op': 'register', 'class': CLASS}
 TALK = {'op': 'openId', 'key': NPC, 'npc': 0}

@@ -41,12 +41,15 @@ fn names(snapshot: &J) -> Vec<String> {
         .collect()
 }
 
+/// A case whose inventory (28 slots) holds coins (a stack) and 25 other
+/// items: two slots free.
 fn world() -> J {
-    json!({
-        "slots": { "inventory": 3, "bankPrimary": 10, "bankSecondary": 10, "equipment": 14 },
-        "stackable": [995],
-        "inventory": { "995": 100 },
-    })
+    let mut inventory = serde_json::Map::new();
+    inventory.insert("995".into(), json!(100));
+    for id in 2000..2025 {
+        inventory.insert(id.to_string(), json!(1));
+    }
+    json!({ "unstackable": [1925, 1931], "inventory": inventory })
 }
 
 #[test]
@@ -60,8 +63,8 @@ fn adds_need_room_and_free_slots_fall() {
         let too_many = m.api_add_item(&p, 1925, 2, ApiContainer::Inventory)?;
         Ok(json!([before, pot, coins, after, too_many]))
     });
-    // 3 slots: coins take one; the pot another; a stack adds no slot; two
-    // buckets need two of the one left.
+    // Two free: the pot takes one; more coins add no slot; two buckets need
+    // two of the one left.
     assert_eq!(s["result"], json!([2, true, true, 1, false]));
     assert_eq!(
         s["events"][1],
@@ -73,7 +76,7 @@ fn adds_need_room_and_free_slots_fall() {
 fn a_missing_case_value_fails() {
     let s = call(json!({}), |m| {
         let p = m.node.clone();
-        Ok(json!(m.api_free_slots(&p)?))
+        Ok(json!(m.api_get_stat_level(&p, 7)?))
     });
     assert_eq!(s["result"], J::Null);
     assert!(s["error"].is_string(), "{s}");
@@ -82,7 +85,7 @@ fn a_missing_case_value_fails() {
 #[test]
 fn remove_item_falls_through_to_the_secondary_bank() {
     let mut w = world();
-    w["bankPrimary"] = json!({ "995": 1 });
+    w["bankItems"] = json!({ "995": 1 });
     w["bankSecondary"] = json!({ "1931": 1 });
     let s = call(w, |m| {
         let p = m.node.clone();
@@ -117,7 +120,7 @@ fn add_item_or_drop_drops_what_does_not_fit() {
 #[test]
 fn bank_and_equipment_reads() {
     let mut w = world();
-    w["bankPrimary"] = json!({ "995": 5 });
+    w["bankItems"] = json!({ "995": 5 });
     w["bankSecondary"] = json!({ "995": 7 });
     w["equipSlots"] = json!({ "1205": 3, "1277": 3 });
     w["worn"] = json!({ "3": [1205, 1] });
@@ -241,7 +244,7 @@ fn interfaces_messages_experience_levels_shops() {
         [
             "ContentAPI.openInterface",
             "ContentAPI.closeInterface",
-            "ContentAPI.sendMessage",
+            "apiMessage",
             "ContentAPI.rewardXP",
             "addExperience"
         ]
@@ -287,8 +290,7 @@ fn roll_is_free_for_one_and_wins_on_a_draw_of_one() {
 
 #[test]
 fn the_probe_records_its_passes_in_order() {
-    let mut row = world();
-    row["slots"]["inventory"] = json!(28);
+    let mut row = json!({ "unstackable": [1925, 1931], "inventory": { "995": 100 } });
     row["npcs"] = json!([2342]);
     row["equipSlots"] = json!({ "1205": 3 });
     row["worn"] = json!({});
@@ -315,7 +317,7 @@ fn the_probe_records_its_passes_in_order() {
     let first = names(&out[1]);
     let expected = [
         "ContentAPI.addItem",
-        "ContentAPI.removeItem",
+        "removeItem",
         "ContentAPI.addItemOrDrop",
         "ContentAPI.inInventory",
         "ContentAPI.setAttribute",
@@ -330,24 +332,25 @@ fn the_probe_records_its_passes_in_order() {
         "ContentAPI.animate",
         "ContentAPI.rewardXP",
         "ContentAPI.freeSlots",
-        "ContentAPI.sendMessage",
+        "apiMessage",
     ];
+    // ContentAPI's calls: its recording stand-ins and the dialogue-dsl
+    // adapter's removeItem(player, Item) and sendMessage.
+    let api = |n: &&String| {
+        n.starts_with("ContentAPI.") || n.as_str() == "removeItem" || n.as_str() == "apiMessage"
+    };
     assert_eq!(
-        first
-            .iter()
-            .filter(|n| n.starts_with("ContentAPI."))
-            .collect::<Vec<_>>(),
+        first.iter().filter(api).collect::<Vec<_>>(),
         expected,
         "the first pass's calls"
     );
     // Coins, the pot and a bucket: 25 of 28 slots free.
     let message = content::probe::summary(true, 3, 77, 1, 25);
     assert!(
-        out[1]["events"].as_array().unwrap().contains(&json!([
-            "ContentAPI.sendMessage",
-            0,
-            message
-        ])),
+        out[1]["events"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(["apiMessage", 0, message])),
         "{}",
         out[1]["events"]
     );
@@ -355,11 +358,10 @@ fn the_probe_records_its_passes_in_order() {
     // coins, then 4; nothing is worn.
     let second = content::probe::second_summary(0, 0, 4, true, false);
     assert!(
-        out[2]["events"].as_array().unwrap().contains(&json!([
-            "ContentAPI.sendMessage",
-            0,
-            second
-        ])),
+        out[2]["events"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(["apiMessage", 0, second])),
         "{}",
         out[2]["events"]
     );

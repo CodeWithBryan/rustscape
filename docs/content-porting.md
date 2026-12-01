@@ -203,19 +203,31 @@ NPC attributes; `RandomFunction.getRandom` (Math.random, a separate generator); 
 (`sendGraphics`); quest state (the quest framework); `lock`, `teleport` and every other ContentAPI function (the
 binding refuses its members by name, "ContentAPI member <name> (not bound live)").
 
-**The recording host decides every answer from the case** (no default answer; a value the case does not give fails
-the call): `slots` (kind -> size), `stackable` (ids), the containers' items (`inventory`, `bankPrimary` or
-`bankItems`, `bankSecondary`, `equipment`), `worn` (slot -> [id, amount]), `equipSlots`, `varps`, `varbits`,
-`levels`, `skills`, `npcShops`, `useSecondaryBank`. Adds need room (free slots fall with every add), removes need
-the amount. The `container_*` members record `add`, `remove`, `contains`, `containsItem`, `freeSlots`,
-`hasSpaceFor`, `getAmount`, `get` with the container's kind; the ContentAPI members record `ContentAPI.<name>`.
+**The kit's stand-ins and the recording host answer alike** (oracle/content-kit: `Container`, `Player`, `NPC`,
+`Skills`, `Animation`, `Animator`, `Graphics`, ContentAPI's `Container` and the ContentAPI functions in
+`ContentAPIContent.kt`, the `kitVar` helper; oracle/content-kit/hosts.rs on the native side). Each container's items
+come from the case (`inventory`, `bankItems` for the primary bank, `bankSecondary`, `equipment`: id -> amount) and
+change with every add and remove. A container's size is the original's (inventory 28, equipment 14, a bank 496); an
+item takes one slot per stack, or one slot per unit when the case lists its id in `unstackable`. An add needs room
+(the case's `room`, successful adds, when given); a remove needs the amount; `freeSlots` is the size less the slots
+taken (the case's `freeSlots` overrides it). `getBank()` is the secondary bank when the case sets `useSecondaryBank`.
+`worn` (slot -> [id, amount]) answers the equipment's `get`, `equipSlots` (id -> slot) the definitions; a skill's
+level without a case value is a new character's (10 Hitpoints, 1 otherwise). The ContentAPI functions answer from
+the case's `varps`, `varbits`, `levels`, `skills`, `npcShops`, `equipSlots`/`worn`, and fail without them.
 
-**The kit's stand-ins.** The oracle's Java/Kotlin stand-ins for these members are not written yet (they wait for the
-kit's per-port provenance, #104). Until then a source compiles over the kit when it calls only what the stand-ins
-have (`Container.add`, `containsItem`, `freeSlots`, `contains`, `remove` on `getInventory()`/`getBank()`/
-`getEquipment()`, `Player.getAttribute/setAttribute`, `sendMessage`, `RandomFunction.random`). The stand-ins must
-record what hosts.rs records: recording stand-ins for the ContentAPI functions (their bodies are content-api-oracle's)
-and the container calls by kind.
+Recorded names: the `container_*` members `add`, `remove`, `contains`, `containsItem`, `freeSlots`, `hasSpaceFor`,
+`getAmount`, `get` with the container's kind (`inventory`, `bank`, `bankSecondary`, `equipment`); the entity calls
+`sendChat`, `animate`, `forceAnimation`, `graphics`, `visualize` with the player's oid or `["npc", oid]`; the
+attributes `getAttribute`, `setAttribute`, `removeAttribute` (keys as given); `addExperience`; the ContentAPI members
+`ContentAPI.<name>`, except the two the dialogue-dsl adapter already defines: `sendMessage` (`apiMessage`, unsplit)
+and `removeItem(player, item)` with an `Item` and no container (`removeItem`, answered by the case's `remove` flag; an
+id, or an explicit container, records `ContentAPI.removeItem`). The entity calls compile on a `Player` or an `NPC`
+receiver; a call through an `Entity`-typed variable does not compile over the kit yet.
+
+The stand-ins replaced the old Container stand-in's `invContains`/`invRemove` (the player's oid, answered from the
+case's `inventory` and always true) with `contains`/`remove` by kind, answered from the container: the candle seller's
+and the Woodsman tutor's corpora changed by that renaming only (every other byte of their rows is the same), and every
+other content corpus is byte-identical.
 
 **Proof.** The content_services suite runs every member over the recording host and a test-only probe dialogue
 (world/content/probe.rs: not original content, no `PORT`) through its passes. live_world's `everyday` scenario

@@ -608,6 +608,12 @@ impl Model {
             }
         }
     }
+    /// The case's bank-and-flags map value `key` (the Oracle's `flag`), for
+    /// the content kit's recording host.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn case_flag(&self, key: &str) -> bool {
+        self.flag(key)
+    }
     fn flag(&self, key: &str) -> bool {
         self.bank.get(key) == Some(&json!(true))
     }

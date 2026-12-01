@@ -15,7 +15,7 @@ NPC = 4906
 WOODCUTTING = '8'
 
 # Recorded call names the corpus must reach (the generator fails without them): every service of the port.
-NEEDED_EVENTS = ['skillLevel', 'masteredSkills', 'freeSlots', 'invContains', 'invRemove', 'add', 'newItem',
+NEEDED_EVENTS = ['skillLevel', 'masteredSkills', 'freeSlots', 'contains', 'remove', 'add', 'newItem',
                  'itemDef', 'closeChatbox']
 
 REGISTER = {'op': 'register', 'class': CLASS}
