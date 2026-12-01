@@ -12,7 +12,7 @@ NPC = 1834
 
 # Recorded call names the corpus must reach (the generator fails without them): the inventory checks and changes,
 # the new candle, the no-room message and the end's chatbox close.
-NEEDED_EVENTS = ['freeSlots', 'invContains', 'invRemove', 'add', 'newItem', 'dmessage', 'closeChatbox']
+NEEDED_EVENTS = ['freeSlots', 'contains', 'remove', 'add', 'newItem', 'dmessage', 'closeChatbox']
 
 REGISTER = {'op': 'register', 'class': CLASS}
 TALK = {'op': 'openId', 'key': NPC, 'npc': 0}
@@ -34,6 +34,10 @@ def case(name, actions, sweep=None, **world):
     out = dict(name=name, actions=actions)
     out.update(world)
     out.setdefault('npcs', [NPC])
+    # The items' stackability, as the item definitions give it (coins stack; a lit candle does not): the kit's Container
+    # stand-in reads it from the case for a size check (oracle/content-kit/stand-ins/core/game/container/Container.java).
+    out.setdefault('stackable', [995])
+    out.setdefault('unstackable', [33])
     return out, sweep
 
 

@@ -18,7 +18,9 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   tests/live_dialogues/<name>.toml. Each port runs `cargo xtask
   <topic>-oracle --check` with Python/JDK 11 and `cargo test -p rs09-server
   --test all -- suite::content_dialogues:: suite::content_registry::`, plus
-  dialogue_dsl, dialogue, plain_dialogue and live_world; a kit or stand-in
+  dialogue_dsl, dialogue, plain_dialogue and live_world (a change to the
+  shared services, world/content/everyday.rs or live/ported/everyday.rs, also
+  runs `suite::content_services::` and live_world's `everyday` scenario); a kit or stand-in
   change also reruns every content oracle (rows byte-identical, provenance
   regenerated where it lists a changed kit file: "Per-port provenance"
   below) and dialogue-dsl-oracle (its 3,600 cases byte-identical).
@@ -88,7 +90,8 @@ that used to be a shared list is discovered from the port's own files.
 | Only for a port with its own `Host`: the recording host's answers and the live world's answers | a block in `oracle/content-kit/hosts.rs`, `crates/server/src/world/live/ported/<module>.rs` (and its `mod` line) | scaffold (recording and refusing blocks), then porter |
 
 A port's calls outside the dialogue library belong on shared services wherever other content will call them too:
-`content::Services`, `lumbridge::tutors::Host` and the dialogue DSLs' host, which the kit's stand-ins, the recording
+`content::Services` (with the everyday calls listed in "Shared services" below), `lumbridge::tutors::Host` and the
+dialogue DSLs' host, which the kit's stand-ins, the recording
 hosts (`oracle/content-kit/dialogue.rs`, `oracle/content-kit/hosts.rs`) and the live world (`world/live/talk.rs`,
 `world/live/ported/`) already answer. The kit's stand-ins cover every member the plain Lumbridge dialogues of
 docs/lumbridge-census.md call, so such a port changes no stand-in and no shared host. A port's own `Host` is the
@@ -189,6 +192,104 @@ there only when their lines land next to each other; take both sides. A port wit
 that has to change a stand-in, an action, a helper or a shared host changes the provenance of every port that uses
 it ("Per-port provenance" below): that belongs in its own PR, not in a wave of parallel ports. A new stand-in, action
 or helper file that no other port uses changes no other port's provenance.
+
+## Shared services (what a port gets for free)
+
+A call on this list needs no `Host` of the port's own: `content::Services` (world/content/mod.rs) has the member, the
+live world answers it (world/live/ported/everyday.rs, never a fabricated success) and the recording host answers it
+from the case (oracle/content-kit/hosts.rs). Counts are files with a dialogue class under `content/` calling the member
+(1,110 such files; a text count, so a rough guide).
+
+There are two kinds, and which one a port uses follows the source:
+
+- **ContentAPI functions** (Kotlin content: `addItem(player, ...)`), the `api_*` members and the varp members. Live,
+  each runs the **ported ContentAPI body** of world/content_api (checked by content-api-oracle, 1,635 cases) over the
+  live binding world/live/ported/content_api.rs; nothing is reimplemented. The recording host records each as one call
+  `ContentAPI.<name>`.
+- **Calls on another class** (Java content: `player.getInventory().add(item)`, `npc.sendChat(...)`,
+  `npc.animate(new Animation(...))`, `player.setAttribute(...)`), the members named after the call. Live, each is the
+  library call itself (`inventory::container`, the update masks, the `Animator`, GameAttributes, `Skills`).
+
+| Original call | Member | Live answer | Files |
+| --- | --- | --- | --- |
+| ContentAPI `addItem`, `removeItem` (an `Item` or an id; the bank falls through to the secondary bank), `addItemOrDrop`, `inInventory`, `amountInInventory`, `inBank`, `amountInBank`, `inEquipment`, `amountInEquipment`, `freeSlots`, `hasSpaceFor` | `api_add_item`, `api_remove_item` (`ItemArg`), ... (`ApiContainer`) | content_api::items over the canonical containers, the item definitions and the ground item manager | addItem 77, removeItem 151, addItemOrDrop 127, inInventory 152, inEquipment 25, freeSlots 28, inBank 8 |
+| `Container.add/remove/contains/containsItem/freeSlots/hasSpaceFor/getAmount/get` on the inventory, the active, primary or secondary bank, or the equipment | `container_*` (`content::Container`) | `inventory::container` on the canonical player, through its listeners | add 152, remove 160, contains 163, freeSlots 32, hasSpaceFor 16; bank 42, equipment 34 |
+| ContentAPI `sendChat(entity, message, delay)`; `npc.sendChat(text)` | `api_send_chat`; `send_chat` | content_api::ui / the NPC's ForceChat mask. **A player's is refused** (the prepared player masks carry no ForceChat text); a delay above -1 queues a script, which the binding refuses | 55 (NPC 12, player 10) |
+| ContentAPI `animate(entity, anim, forced)`, `visualize`; `entity.animate`, `forceAnimation`, `graphics`, `visualize` | `api_animate`, `api_visualize`; `animate`, `force_animation`, `graphics`, `visualize` (`Actor`, `Anim`, `Gfx`) | content_api::visuals / the player's or NPC's `Animator` | animate 51 + 45, Animation 71, Graphics 30, visualize 11 |
+| ContentAPI `getVarp`, `setVarp`, `getVarbit`, `setVarbit` (with `save`) | `get_varp`, `set_varp`, `get_varbit`, `set_varbit` | content_api::vars (player::variables; the varp packet sent) | setVarbit 31, setVarp 17, getVarbit 11, getVarp 6 |
+| ContentAPI `getAttribute(entity, key, default)`, `setAttribute`, `removeAttribute`; `player.getAttribute/setAttribute/removeAttribute` | `api_get_attribute`, `api_set_attribute`, `api_remove_attribute` (`everyday::get_attribute_int/_bool` read typed); `attribute`, `put_attribute`, `remove_attribute_key` (`Attr`: Int, Long, Boolean, String) | content_api::state / the canonical GameAttributes (`"/save:"` saved with the player) | get 203, set 179, remove 57, `/save:` 81 |
+| ContentAPI `openInterface`, `closeInterface` | `api_open_interface`, `api_close_interface` | content_api::ui over the interface manager with the world's interface context | 28 + 8 |
+| ContentAPI `sendMessage` (split at 86) | `api_send_message` | content_api::ui (`Player.sendMessages`) | 201 |
+| ContentAPI `rewardXP`, `getStatLevel`, `getDynLevel`; `skills.addExperience` | `api_reward_xp`, `api_get_stat_level`, `api_get_dyn_level`; `add_experience` | content_api::services / `Skills.addExperience` on the canonical skills | 22, 31, 29 |
+| ContentAPI `openNpcShop(player, npc)` | `api_open_npc_shop` | content_api::services over the live shops (`Shops.shopsByNpc`, `Shop.openFor`) | 26 classes blocked by it alone (the dialogue census) |
+| `RandomFunction.random(a, b)`, `random(max)`, `RANDOM.nextInt`, `roll(chance)` | `content::random_between/random_below`, `Services::random_next_int`, `everyday::roll` | the world's shared generator | 59 |
+
+Already free before these, through the dialogue library and its hosts: `interpreter.sendItemMessage` and
+`sendDoubleItemMessage` (`java_plugin::item/double_item`), `PacketDispatch.sendMessage` (`tutors::dispatch_message`),
+`ServerConstants.SERVER_NAME`, `npc.openShop`. `lumbridge::tutors::Host`'s `add_item`, `contains_item`, `free_slots`,
+`inventory_contains` and `inventory_remove` are the same calls as the `container_*` members (live, the same code):
+they stay for the ports that use them; **new ports use the `container_*` members**.
+
+**Not offered (a port still needs its own service or waits):** a player's `sendChat` (refused live, above);
+ContentAPI `sendChat` with a delay (a queued script: refused by the binding); `Container.BoB` (a familiar's burden);
+NPC attributes; `RandomFunction.getRandom` (Math.random, a separate generator); graphics at a location
+(`sendGraphics`); quest state (the quest framework); `lock`, `teleport` and every other ContentAPI function (the
+binding refuses its members by name, "ContentAPI member <name> (not bound live)").
+
+**The kit's stand-ins and the recording host answer alike** (oracle/content-kit: `Container`, `Player`, `NPC`,
+`Skills`, `Animation`, `Animator`, `Graphics`, ContentAPI's `Container` and the ContentAPI functions in
+`ContentAPIContent.kt` and `ContentAPIShared.kt`, the `kitVar` helper; oracle/content-kit/hosts.rs on the native side). Both answer from a
+**model of the containers kept in the case's state, not from the native containers**: that is what a corpus replay
+needs, and the native containers are checked live instead, by the ContentAPI binding (`LiveApi`,
+world/live/ported/content_api.rs) in live_world's `everyday` scenario and `tests/live_content_api.rs`.
+
+The model: each container's items come from the case (`inventory`, `bankItems` for the primary bank,
+`bankSecondary`, `equipment`: id -> amount) and change with every add and remove. A container's size is the
+original's (inventory 28, equipment 14, a bank 496). A bank always stacks (`Container.ALWAYS_STACK`); in the inventory
+and the equipment an item takes one slot per stack when the case lists its id in `stackable` and one slot per unit
+when it lists it in `unstackable` (the original reads the item definition, which the kit does not have), and a size
+check of an item the case lists in neither fails. Two case keys bypass the size arithmetic altogether: `room` (the
+number of adds that succeed) and `freeSlots` (the answer of every freeSlots). A remove needs the amount, and removing
+an id the container does not hold answers false (the original's slot -1). `getAmount(item)` and `getAmount(id)`
+answer the container's live amount. `getBank()` is the secondary bank when the case sets `useSecondaryBank`. `worn`
+(slot -> [id, amount]) answers the equipment's `get`, `equipSlots` (id -> slot) the definitions (an id it does not
+list fails, as the original's `equipment[-1]` does). A skill's level without a case value is a new character's (10
+Hitpoints, 1 otherwise). The ContentAPI functions answer from the case's `varps`, `varbits`, `levels`, `skills`,
+`npcShops`, `equipSlots`/`worn`, and fail without them.
+
+Recorded names: the `container_*` members `add`, `remove`, `contains`, `containsItem`, `freeSlots`, `hasSpaceFor`,
+`getAmount`, `get` with the container's kind (`inventory`, `bank`, `bankSecondary`, `equipment`); `getAmount(item)`
+keeps `invAmount` (the player's oid, the item's ref); the entity calls `sendChat`, `animate`, `forceAnimation`,
+`graphics`, `visualize` with the player's oid or `["npc", oid]`; the attributes `getAttribute`, `setAttribute`,
+`removeAttribute` (keys as given); `addExperience`; the ContentAPI members `ContentAPI.<name>`, except three the
+quest kit records alike, `setVarp` and `setVarbit` (the player's oid, the index, the value, `save`) and `statLevel`
+(`getStatLevel`, the skill alone), and the two the dialogue-dsl adapter already defines: `sendMessage` (`apiMessage`, unsplit) and `removeItem` of an `Item` from the
+inventory (`removeItem`, answered by the case's `remove` flag). The kit's own `removeItem(player, item, container)`
+records that too for an `Item` and the inventory, so the call records the same whichever overload Kotlin binds (a
+two-argument call binds the adapter's, an explicit container the kit's); an id, or another container, records
+`ContentAPI.removeItem`. The three the quest kit shares are in their own stand-in, `ContentAPIShared.kt`: the quest
+overlay (oracle/quest-kit/stand-ins) defines them in its ContentAPI.kt, where the original Quest and QuestRepository
+(Java) reach them through `ContentAPIKt`, and replaces that file with an empty one. The entity calls compile on a `Player` or an `NPC` receiver; a call through an `Entity`-typed
+variable does not compile over the kit yet.
+
+What the stand-ins changed in the corpora: the old Container stand-in recorded `invContains(oid, id, amount)`,
+answered from the case's `inventory`, and `invRemove(oid, ref)`, always true. The new one records
+`contains(kind, id, amount)` and `remove(kind, id, amount)` (a static constant's ref -1 and a new item's ref became the
+item's id and amount: `invRemove(0, -1)` is now `remove("inventory", 995, 1000)` in the candle seller's corpus,
+`invRemove(0, 0)` is `remove("inventory", 995, 99000)` in the Woodsman tutor's), and the remove takes the items. Those
+two corpora changed by that, and so did Cook's Assistant's, which runs the kit under the quest overlay: its
+`invContains(0, id, 1)` became `contains("inventory", id, 1)` (44 events) and its `invRemove(0, ref)`
+`remove("inventory", id, 1)` (6 events, for the egg, the bucket of milk and the pot of flour), every answer as before; the candle seller's, the Woodsman tutor's, Harlan's, Nemarti's, Mikasi's and the kit
+self-test's cases now declare their items' stackability (`stackable`/`unstackable`), so their rows also carry those
+two keys; no other recorded call or answer of any content corpus changed, and every other corpus is byte-identical.
+
+**Proof.** The content_services suite runs every member over the recording host and a test-only probe dialogue
+(world/content/probe.rs: not original content, no `PORT`) through its passes. live_world's `everyday` scenario
+registers the probe for Fayeth (2342, a farmer whose dialogue waits on farming; the probe replaces it in that test
+world only) through `boot::Options::content_probe` (`rs09-server` never sets it) and checks the give and take, the
+varp packet, the NPC's ForceChat and animation, the player's animation, the experience, the game messages, an
+`addItemOrDrop` that fills the inventory and drops a bucket, the bank, the equipment read, `openNpcShop` opening the
+general store, and the saved attribute.
 
 ## Dead ends
 

@@ -28,8 +28,10 @@ the recording host runs the native framework over the case's registry, the live 
 over its registry of the 66 original classes (The Lost Tribe is a `NotPorted` object answering the save's stage).
 Saved attributes are `Host::cook_saved_attribute` (GameAttributes stores a "/save:" key without its prefix).
 Attributes and items use the shared services: the dialogue DSL host's `attribute_bool`, the dialogue host's
-`new_item`, the Lumbridge tutors' `inventory_contains` and `inventory_remove`. When common-verbs' shared content
-services land, the attribute and inventory calls move to them; the quest calls stay.
+`new_item`, the Lumbridge tutors' `inventory_contains` and `inventory_remove`, which answer through the shared
+container services (`container_contains`, `container_remove`, recorded `contains` and `remove` with the container's
+kind, the id and the amount). Moving the port's own calls to `content::Services` directly is left for a later change;
+the quest calls stay.
 
 Its `PORT` is live: Talk-to on the cook opens it.
 

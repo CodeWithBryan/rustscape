@@ -79,6 +79,7 @@ fn seeded_character_kills_a_lumbridge_goblin_and_gains_experience() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        content_probe: None,
         quest_probe: false,
     })
     .expect("the live world boots");

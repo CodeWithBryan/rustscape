@@ -90,6 +90,8 @@ struct Client {
     messages: Vec<(usize, String)>,
     /// Hit marks in NPC update mask blocks: (NPC index, damage, type).
     npc_hits: Vec<(usize, i32, i32)>,
+    /// Every NPC update mask block: (NPC index, mask).
+    npc_masks: Vec<(usize, npcs::Mask)>,
     /// Projectiles (zone update 16 inside 230): (frame number, projectile).
     projectiles: Vec<(usize, updates::Projectile)>,
     /// Scenery changes in chunk updates (179 and 195 inside 230):
@@ -210,6 +212,7 @@ impl Client {
                 skill_log: Vec::new(),
                 messages: Vec::new(),
                 npc_hits: Vec::new(),
+                npc_masks: Vec::new(),
                 projectiles: Vec::new(),
                 loc_changes: Vec::new(),
                 opened: Vec::new(),
@@ -284,6 +287,9 @@ impl Client {
                             .flatten()
                         {
                             self.npc_hits.push((*index, hit.damage, hit.kind));
+                        }
+                        if npc.last_mask.flags != 0 {
+                            self.npc_masks.push((*index, npc.last_mask.clone()));
                         }
                     }
                 }
@@ -601,7 +607,13 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         cache: cache.clone(),
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
-        event_probe: vec!["probeone".into(), "probebank".into(), "probedark".into()],
+        event_probe: vec![
+            "probeone".into(),
+            "probebank".into(),
+            "probedark".into(),
+            "everyday".into(),
+        ],
+        content_probe: Some(2342),
         quest_probe: true,
     })
     .expect("the live world boots");
@@ -650,7 +662,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
             .await
             .unwrap();
         let address = server.tcp;
-        drive(address, &saves, Some(&accounts)).await;
+        drive(address, &saves, Some(&accounts), Some(&stats.logged)).await;
         server.shutdown().await.unwrap();
     });
     let ticks = stats.ticks.load(Ordering::Relaxed);
@@ -728,6 +740,7 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        content_probe: None,
         quest_probe: false,
     })
     .expect("the live world boots");
@@ -868,6 +881,7 @@ wrap_long_dialogue_lines = false
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        content_probe: None,
         quest_probe: false,
     })
     .expect("the live world boots with the line wrap off");
@@ -1012,6 +1026,7 @@ fn live_world_termination_saves_every_player() {
             saves: saves.clone(),
             verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
             event_probe: Vec::new(),
+            content_probe: None,
             quest_probe: false,
         })
         .expect("the live world boots");
@@ -1340,6 +1355,7 @@ fn live_world_termination_survives_a_panic_in_the_hook() {
             saves: saves.clone(),
             verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
             event_probe: Vec::new(),
+            content_probe: None,
             quest_probe: false,
         },
         rs09_server::world::live::test_hooks::Faults::panic_before_termination_save(1),
@@ -1462,6 +1478,7 @@ async fn drive(
     address: std::net::SocketAddr,
     saves: &std::path::Path,
     accounts: Option<&Arc<dyn rs09_server::auth::storage::AccountStorage>>,
+    logged: Option<&std::sync::Mutex<Vec<String>>>,
 ) {
     // A new character.
     let (code, one) = Client::login(address, "traceone").await;
@@ -1474,6 +1491,14 @@ async fn drive(
         |c| c.base.is_some() && c.updates.len() >= 2,
     )
     .await;
+    // A plain login logs no refusal and prints no stack trace (the world's
+    // refusal and stack-trace lines, tapped per tick: server::Stats::logged).
+    // LoginValidationPlugin's quest point cape check reaches ContentAPI
+    // anyInEquipment, answered by the live ContentAPI binding.
+    if let Some(logged) = logged {
+        let lines = logged.lock().unwrap().clone();
+        assert!(lines.is_empty(), "a plain login logged {lines:?}");
+    }
     let rebuild = one.frames.iter().position(|f| f.opcode == 162).unwrap();
     let first_update = one.frames.iter().position(|f| f.opcode == 225).unwrap();
     eprintln!(
@@ -1879,6 +1904,7 @@ async fn drive(
                 "harlan" => harlan_scenario(address, saves).await,
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
+                "everyday" => everyday_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
                 other if dialogue_scenario_path(other).is_file() => {
                     dialogue_scenario(address, saves, other).await
@@ -1977,6 +2003,7 @@ async fn drive(
     harlan_scenario(address, saves).await;
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
+    everyday_scenario(address, saves).await;
     for name in dialogue_scenarios() {
         dialogue_scenario(address, saves, &name).await;
     }
@@ -10042,7 +10069,7 @@ fn running_server_scenario() {
         .enable_all()
         .build()
         .unwrap()
-        .block_on(drive(address, std::path::Path::new(&saves), None));
+        .block_on(drive(address, std::path::Path::new(&saves), None, None));
     eprintln!("scenario finished in {} ms", started.elapsed().as_millis());
 }
 
@@ -13755,6 +13782,7 @@ fn live_world_bank_booth_refuses_a_pin_holder_outside_development_mode() {
         saves: saves.clone(),
         verbose: std::env::var_os("RS09_LIVE_VERBOSE").is_some(),
         event_probe: Vec::new(),
+        content_probe: None,
         quest_probe: false,
     })
     .expect("the live world boots with dev = false");
@@ -14581,6 +14609,184 @@ async fn mikasi_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         "the claim ends the dialogue: frames {after:?}"
     );
     tutor_logout(two).await;
+}
+
+/// The everyday shared content services live (world/content/everyday.rs):
+/// the test-only probe dialogue (world/content/probe.rs, registered for
+/// Fayeth, 2342, by `Options::content_probe`: a farmer whose own dialogue
+/// waits on farming, so no port registers 2342 first) gives a pot and a
+/// bucket and takes 10 of 100 coins, stores
+/// and reads back an attribute and a varp, makes the NPC say a line and wave,
+/// makes the player nod, rewards Cooking experience and sends a game message
+/// with what it read back, then an item message. Checked: the inventory, the
+/// varp packet, the NPC's ForceChat and animation, the player's animation,
+/// the experience, the message, and the saved attribute after logout.
+async fn everyday_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    use rs09_server::world::content::probe;
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "everyday",
+        [3196, 3229, 0],
+        &[(0, probe::COINS, 100)],
+        |_| {},
+        2342,
+    )
+    .await;
+    converse(&mut one, npc, Press::Talk, "Everyday services probe.", 241).await;
+    let before = one.skills.get(&probe::SKILL).map_or(0, |s| s.1);
+    let (frames, updates, masks, messages) = (
+        one.frames.len(),
+        one.updates.len(),
+        one.npc_masks.len(),
+        one.messages.len(),
+    );
+    converse(&mut one, npc, Press::Next, probe::ITEM_MESSAGE, 241).await;
+    // The masks and the experience arrive with the next updates.
+    let index = npc as usize;
+    one.until_pinging(Duration::from_secs(10), "the probe's masks", |c| {
+        c.npc_masks[masks..]
+            .iter()
+            .any(|(i, m)| *i == index && m.chat.is_some())
+            && c.updates[updates..].iter().any(|(_, u)| {
+                u.extended.iter().any(|e| {
+                    e.fields.iter().any(|f| {
+                        matches!(f, players::Field::Animation { id, .. } if *id == probe::PLAYER_ANIMATION)
+                    })
+                })
+            })
+    })
+    .await;
+    let mut held: Vec<(i32, i32)> = one.containers[&93].values().copied().collect();
+    held.sort_unstable();
+    assert_eq!(
+        held,
+        [(probe::COINS, 90), (probe::BUCKET, 1), (probe::POT, 1)],
+        "everyday: the inventory after the give and take"
+    );
+    let varp = updates::varp(probe::VARP.0, probe::VARP.1);
+    assert!(
+        one.frames[frames..]
+            .iter()
+            .any(|f| f.opcode == varp.opcode && f.payload == varp.payload),
+        "everyday: the varp packet"
+    );
+    let npc_masks: Vec<&npcs::Mask> = one.npc_masks[masks..]
+        .iter()
+        .filter(|(i, _)| *i == index)
+        .map(|(_, m)| m)
+        .collect();
+    assert!(
+        npc_masks
+            .iter()
+            .any(|m| m.chat.as_deref() == Some(probe::CHAT.as_bytes())),
+        "everyday: the NPC's ForceChat in {npc_masks:?}"
+    );
+    assert!(
+        npc_masks
+            .iter()
+            .any(|m| m.animation.is_some_and(|a| a[0] == probe::NPC_ANIMATION)),
+        "everyday: the NPC's animation in {npc_masks:?}"
+    );
+    assert!(
+        npc_masks
+            .iter()
+            .any(|m| m.spot.is_some_and(|g| g[0] == probe::GRAPHICS)),
+        "everyday: the NPC's graphics in {npc_masks:?}"
+    );
+    let after = one.skills.get(&probe::SKILL).map_or(0, |s| s.1);
+    assert!(
+        after > before,
+        "everyday: Cooking experience {before} -> {after}"
+    );
+    let summary = probe::summary(true, 3, probe::VARP.1, probe::VARBIT.1, 25);
+    assert!(
+        one.messages[messages..].iter().any(|(_, m)| *m == summary),
+        "everyday: the message {summary:?} among {:?}",
+        &one.messages[messages..]
+    );
+    // Entity.setAttribute dispatched AttributeSetEvent (the event probe's
+    // message names the class and the key as given).
+    assert!(
+        one.messages[messages..]
+            .iter()
+            .any(|(_, m)| m.starts_with("[event] Attribute")
+                && m.contains("Set")
+                && m.ends_with(probe::ATTRIBUTE)),
+        "everyday: the AttributeSetEvent among {:?}",
+        &one.messages[messages..]
+    );
+    // The second pass: buckets until one more than fits (the last drops
+    // under the player), coins into the bank and one back out, the
+    // equipment read, a second message.
+    let messages = one.messages.len();
+    let at = one.position();
+    converse(&mut one, npc, Press::Next, "Probe complete.", 241).await;
+    one.until_pinging(Duration::from_secs(10), "the dropped bucket", |c| {
+        c.ground_ids(at).contains(&probe::BUCKET)
+    })
+    .await;
+    assert_eq!(
+        one.containers[&93].len(),
+        28,
+        "everyday: the inventory is full after addItemOrDrop"
+    );
+    let second = one.messages[messages..]
+        .iter()
+        .map(|(_, m)| m.clone())
+        .find(|m| m.starts_with("Probe: free slots"))
+        .unwrap_or_else(|| {
+            panic!(
+                "everyday: no second message in {:?}",
+                &one.messages[messages..]
+            )
+        });
+    // "Probe: free slots 0, bank {before} then {banked} ({in_bank}), ...":
+    // five coins in, one out.
+    let numbers: Vec<i32> = second
+        .strip_prefix("Probe: free slots 0, bank ")
+        .unwrap_or_else(|| panic!("everyday: the second message {second:?}"))
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|n| !n.is_empty())
+        .take(2)
+        .map(|n| n.parse().unwrap())
+        .collect();
+    assert_eq!(
+        numbers[1],
+        numbers[0] + probe::BANKED - 1,
+        "everyday: the bank in {second:?}"
+    );
+    assert!(second.contains("(true)"), "everyday: inBank in {second:?}");
+    // The last Continue ends the dialogue; openInterface opens the quest
+    // scroll, closeInterface closes it, then openNpcShop opens the Lumbridge
+    // general store (interface 620).
+    let opened = one.opened.len();
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the shop", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 620)
+    })
+    .await;
+    let order: Vec<i32> = one.opened[opened..].iter().map(|(_, id)| *id).collect();
+    let scroll = order.iter().position(|id| *id == probe::INTERFACE);
+    let shop = order.iter().position(|id| *id == 620);
+    assert!(
+        scroll.is_some() && scroll < shop,
+        "everyday: openInterface before the shop in {order:?}"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    // The "/save:" attribute is saved with the character.
+    let path = saves.join("players").join("everyday.json");
+    let end = Instant::now() + Duration::from_secs(15);
+    loop {
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        if text.contains("probe:everyday") {
+            break;
+        }
+        assert!(Instant::now() < end, "everyday: the saved attribute");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    eprintln!("everyday: the shared content services answered live");
 }
 
 /// The folder of the data-driven dialogue scenarios: one

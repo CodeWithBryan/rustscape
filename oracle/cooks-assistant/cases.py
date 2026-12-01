@@ -14,7 +14,7 @@ LOST_TRIBE = 84       # LostTribe's index (Quest(Quests.THE_LOST_TRIBE, 84, 83, 
 MILK, FLOUR, EGG = 1927, 1933, 1944
 
 # Recorded call names the corpus must reach: the quest's own effects through the original framework.
-NEEDED_EVENTS = ['setVarp', 'openComponent', 'jingle', 'addExperience', 'removeAttribute', 'invRemove']
+NEEDED_EVENTS = ['setVarp', 'openComponent', 'jingle', 'addExperience', 'removeAttribute', 'remove']
 
 REGISTER = {'op': 'register', 'class': CLASS}
 TALK = {'op': 'openId', 'key': NPC, 'npc': 0}

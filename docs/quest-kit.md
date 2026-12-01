@@ -50,13 +50,20 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   recorded as `printStackTrace`), the case's `questDefinitions` as base-only
   quests, `new QuestRepository(player)`, then the case's `questStages`.
   `setAttribute` stores a "/save:" key without its prefix, as GameAttributes
-  does; `removeAttribute` is recorded;
+  does; `removeAttribute` is recorded. Its banks, equipment and recorded
+  entity calls (`sendChat`, `animate`, `graphics`, `visualize`,
+  `getAnimator`) are the content kit's Player's;
 - `Skills.addExperience`, `InterfaceManager.open(Component)` (as
   `openComponent`), `Component.setCloseEvent` returning the component, and a
   ContentAPI with recorded `setVarp`, `setVarbit`, `playJingle` (as `jingle`,
   without the id: `Quest.finish` draws it from an unseeded `new Random()`) and
   `getStatLevel`, and the quest functions (`getQuestStage`, `startQuest`,
-  `finishQuest`, `hasRequirement`, ...) as original text.
+  `finishQuest`, `hasRequirement`, ...) as original text. `setVarp`,
+  `setVarbit` and `getStatLevel` are the content kit's (its
+  `core/api/ContentAPIShared.kt`, recorded and answered alike); they are here
+  because the Java originals reach them through `ContentAPIKt`, and the
+  overlay's empty `ContentAPIShared.kt` replaces the kit's, so each has one
+  definition.
 
 No new kit op was needed: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module

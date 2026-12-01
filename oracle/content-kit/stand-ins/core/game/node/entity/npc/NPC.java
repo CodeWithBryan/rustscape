@@ -1,5 +1,5 @@
 // Replaces the dialogue-dsl NPC stand-in for content ports: the same members, plus openShop(player) (the Lumbridge
-// shopkeepers), recorded as "openShop" with the NPC's and the player's oids and answered from the case world's "shop"
+// shopkeepers) and the Entity calls below, recorded as "openShop" with the NPC's and the player's oids and answered from the case world's "shop"
 // (absent: true). NPC.openShop's own body (the assistant's lookup of the keeper, Shops, the dialogue end) is not
 // compiled here: the native side answers it with content::Services::open_shop.
 package core.game.node.entity.npc;
@@ -17,5 +17,13 @@ public class NPC extends core.game.node.entity.Entity {
  public Queue getWalkingQueue(){Rec.emit("walkingQueue",oid);return new Queue(oid);}
  public Pulses getPulseManager(){Rec.emit("pulseManager",oid);return new Pulses(oid);}
  public boolean openShop(Player p){Rec.emit("openShop",oid,p==null?null:p.oid);return !Boolean.FALSE.equals(oracle.Oracle.worldValue("shop"));}
+ // The Entity calls content makes on an NPC, recorded with ["npc", oid] (Entity.sendChat, animate, graphics,
+ // visualize, getAnimator().forceAnimation); each answers true, as the original's masks accept an update.
+ java.util.List<Object> who(){return java.util.Arrays.asList("npc",oid);}
+ public boolean sendChat(String s){Rec.emit("sendChat",who(),s);return true;}
+ public boolean animate(core.game.world.update.flag.context.Animation a){Rec.emit("animate",who(),a==null?null:a.rec());return true;}
+ public boolean graphics(core.game.world.update.flag.context.Graphics g){Rec.emit("graphics",who(),g==null?null:g.rec());return true;}
+ public boolean visualize(core.game.world.update.flag.context.Animation a,core.game.world.update.flag.context.Graphics g){Rec.emit("visualize",who(),a==null?null:a.rec(),g==null?null:g.rec());return true;}
+ public core.game.node.entity.impl.Animator getAnimator(){return new core.game.node.entity.impl.Animator(who());}
  public NPC getShownNPC(Player p){Rec.emit("shownNpc",oid,p==null?null:p.oid);return rawShown;}
 }

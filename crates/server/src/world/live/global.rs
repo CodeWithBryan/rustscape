@@ -1348,7 +1348,13 @@ impl gh::Host for GHost<'_> {
         refuse("is_unnoted")
     }
     fn any_in_equipment(&mut self, player: &Self::Node, ids: &[i32]) -> Result<bool> {
-        refuse("any_in_equipment")
+        // ContentAPI.anyInEquipment(player, ids...): the ported body over the
+        // live ContentAPI binding (super::ported::content_api), reading the
+        // canonical equipment.
+        let p = self.player(player)?;
+        self.live
+            .content_api_any_in_equipment(&p.0, ids)
+            .map_err(bind)
     }
     fn remove_item(
         &mut self,

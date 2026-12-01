@@ -5,11 +5,7 @@
 //! update), the static level of the canonical skills, the saved
 //! GlobalData.tutorClaim, the wall clock, and the ground item manager.
 //! Skillcape.purchase is refused by name: no skillcape content is ported.
-use super::super::{
-    P,
-    host::Live,
-    items::{Ctx, Node},
-};
+use super::super::{P, host::Live};
 use crate::{
     definitions::item::Shared,
     inventory::item::{Handle as ItemHandle, Item},
@@ -17,7 +13,6 @@ use crate::{
         content::lumbridge::tutors::{self, Container},
         dialogue::{self as d, NodeHandle},
         doors::Location,
-        packet_handlers::Container as Held,
     },
 };
 
@@ -47,15 +42,8 @@ impl Live {
             >,
         ) -> crate::inventory::Result<T>,
     ) -> d::Result<T> {
-        self.tutor_player(player)?;
-        let held = match container {
-            Container::Inventory => Held::Inventory,
-            Container::Bank => Held::Bank,
-            Container::Equipment => Held::Equipment,
-        };
-        Ctx(self)
-            .with_container(&Node::Player(player.clone()), held, f)
-            .map_err(bind)
+        // The shared container access (super::everyday).
+        self.content_container(player, container, f)
     }
 }
 

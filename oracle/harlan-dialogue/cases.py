@@ -32,6 +32,10 @@ def case(name, actions, sweep=None, **world):
     out = dict(name=name, actions=actions)
     out.update(world)
     out.setdefault('npcs', [NPC])
+    # The items' stackability, as the item definitions give it (the training sword and shield do not stack): the kit's Container
+    # stand-in reads it from the case for a size check (oracle/content-kit/stand-ins/core/game/container/Container.java).
+    out.setdefault('stackable', [])
+    out.setdefault('unstackable', [9703, 9704])
     return out, sweep
 
 

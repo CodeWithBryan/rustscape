@@ -53,6 +53,10 @@ pub struct Options {
     /// the tick is told to them as a game message (world/live/events.rs).
     /// `rs09-server` leaves it empty.
     pub event_probe: Vec<String>,
+    /// Test only: the NPC id whose Talk-to opens the everyday-services probe
+    /// dialogue (world/content/probe.rs, not original content).
+    /// `rs09-server` leaves it unset.
+    pub content_probe: Option<i32>,
     /// Test only: `::questprobe start|finish <QUESTS_CONSTANT>` runs
     /// ContentAPI startQuest/finishQuest for the sender
     /// (world/live/quests.rs). `rs09-server` leaves it false.
@@ -435,6 +439,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         timers: Default::default(),
         entity_hooks: Default::default(),
         event_probe: options.event_probe.clone(),
+        content_probe: options.content_probe,
+        max_pathfind_distance: configuration.constants()["MAX_PATHFIND_DISTANCE"]
+            .as_i64()
+            .ok_or("configuration has no MAX_PATHFIND_DISTANCE")?
+            as i32,
         quests,
         quest_probe: options.quest_probe,
         combat: Default::default(),

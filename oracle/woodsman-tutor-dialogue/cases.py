@@ -15,7 +15,7 @@ NPC = 4906
 WOODCUTTING = '8'
 
 # Recorded call names the corpus must reach (the generator fails without them): every service of the port.
-NEEDED_EVENTS = ['skillLevel', 'masteredSkills', 'freeSlots', 'invContains', 'invRemove', 'add', 'newItem',
+NEEDED_EVENTS = ['skillLevel', 'masteredSkills', 'freeSlots', 'contains', 'remove', 'add', 'newItem',
                  'itemDef', 'closeChatbox']
 
 REGISTER = {'op': 'register', 'class': CLASS}
@@ -37,6 +37,10 @@ def case(name, actions, sweep=None, **world):
     out = dict(name=name, actions=actions)
     out.update(world)
     out.setdefault('npcs', [NPC])
+    # The items' stackability, as the item definitions give it (coins stack; the woodcutting cape, trimmed cape and hood do not): the kit's Container
+    # stand-in reads it from the case for a size check (oracle/content-kit/stand-ins/core/game/container/Container.java).
+    out.setdefault('stackable', [995])
+    out.setdefault('unstackable', [9807, 9808, 9809])
     return out, sweep
 
 

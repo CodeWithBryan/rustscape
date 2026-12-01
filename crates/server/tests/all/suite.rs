@@ -103,6 +103,9 @@ pub mod content_listeners;
 #[path = "../content_registry.rs"]
 pub mod content_registry;
 
+#[path = "../content_services.rs"]
+pub mod content_services;
+
 #[path = "../content_timers.rs"]
 pub mod content_timers;
 
@@ -279,6 +282,9 @@ pub mod landscape;
 
 #[path = "../legacy_interaction.rs"]
 pub mod legacy_interaction;
+
+#[path = "../live_content_api.rs"]
+pub mod live_content_api;
 
 #[path = "../live_faults.rs"]
 pub mod live_faults;

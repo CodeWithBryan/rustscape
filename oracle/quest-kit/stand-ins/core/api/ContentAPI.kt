@@ -45,12 +45,14 @@ fun toggleBankAccount(player: Player) { Rec.emit("toggleBank", player.oid); orac
 
 /* ORIGINAL_LINE core/api/ContentAPI.kt :: private class ContentAPI */
 
-// The quest kit: the calls Quest and QuestRepository make, recorded (setVarp/setVarbit under common-verbs' names),
-// and the ContentAPI quest functions, original text.
+// The quest kit: the calls Quest and QuestRepository make, recorded, and the ContentAPI quest functions, original
+// text. setVarp, setVarbit and getStatLevel are the content kit's (oracle/content-kit/stand-ins/core/api/
+// ContentAPIShared.kt, recorded and answered alike), here because the Java originals reach them through ContentAPIKt:
+// this overlay's ContentAPIShared.kt replaces the kit's with nothing.
 @JvmOverloads
-fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) { Rec.emit("setVarp", player.oid, varpIndex, value, save) }
+fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) { Rec.emit("setVarp", player.oid, varpIndex, value, save); oracle.Oracle.setKitVar("varps", varpIndex, value) }
 @JvmOverloads
-fun setVarbit(player: Player, varbitId: Int, value: Int, save: Boolean = false) { Rec.emit("setVarbit", player.oid, varbitId, value, save) }
+fun setVarbit(player: Player, varbitId: Int, value: Int, save: Boolean = false) { Rec.emit("setVarbit", player.oid, varbitId, value, save); oracle.Oracle.setKitVar("varbits", varbitId, value) }
 // Which jingle: Quest.finish draws it from an unseeded `new Random()`, so only the call is recorded (the quests
 // corpus, oracle/quests, pins the draw and the jingle).
 fun playJingle(player: Player, jingleId: Int) { Rec.emit("jingle", player.oid) }

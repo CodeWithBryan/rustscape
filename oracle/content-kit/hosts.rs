@@ -23,6 +23,8 @@ use rs09_server::{
     },
 };
 use serde_json::{Value as J, json};
+// The everyday services' types (world/content/everyday.rs).
+use rs09_server::world::content::{Actor, Anim, ApiContainer, Attr, Gfx, ItemArg};
 
 /// The kit's stand-ins for the shared content services: ServerConstants
 /// (SERVER_NAME, an unrecorded field from the case's "serverName"),
@@ -83,6 +85,587 @@ impl content::Services for Model {
             ],
         )
     }
+
+    // The everyday services, answered as the kit's stand-ins answer them
+    // (Container, Player, Skills, ContentAPIContent.kt): each container's
+    // items come from the case ("inventory", "bankItems" (the primary bank),
+    // "bankSecondary", "equipment": id -> amount) and change with every add
+    // and remove; its size is the original container's (inventory 28,
+    // equipment 14, a bank 496); a bank always stacks, and elsewhere an item
+    // takes one slot per stack ("stackable") or per unit ("unstackable"), a
+    // size check of an item the case lists in neither failing; the case's "freeSlots" and
+    // "room" override the size and the adds that succeed. "worn" (slot ->
+    // [id, amount]) is the equipment's `get`, "equipSlots" (id -> slot) the
+    // definitions', "varps"/"varbits" the variables', "levels"/"skills" the
+    // ContentAPI levels, "npcShops" the NPC ids with a shop: a ContentAPI
+    // answer the case does not give fails.
+    fn container_add(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit("add", vec![json!(kind(self, c)), json!(id), json!(amount)])?;
+        let k = kind(self, c);
+        add(self, k, id, amount)
+    }
+    fn container_remove(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit(
+            "remove",
+            vec![json!(kind(self, c)), json!(id), json!(amount)],
+        )?;
+        let k = kind(self, c);
+        Ok(take(self, k, id, amount))
+    }
+    fn container_contains(
+        &mut self,
+        _: &NodeHandle,
+        c: Container,
+        id: i32,
+        amount: i32,
+    ) -> Result<bool> {
+        self.emit(
+            "contains",
+            vec![json!(kind(self, c)), json!(id), json!(amount)],
+        )?;
+        let k = kind(self, c);
+        Ok(amount_of(self, k, id) >= i64::from(amount))
+    }
+    fn container_contains_item(
+        &mut self,
+        _: &NodeHandle,
+        c: Container,
+        item: &usize,
+    ) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit(
+            "containsItem",
+            vec![json!(kind(self, c)), json!(id), json!(amount)],
+        )?;
+        let k = kind(self, c);
+        Ok(amount_of(self, k, id) >= i64::from(amount))
+    }
+    fn container_free_slots(&mut self, _: &NodeHandle, c: Container) -> Result<i32> {
+        self.emit("freeSlots", vec![json!(kind(self, c))])?;
+        let k = kind(self, c);
+        free(self, k).map(|n| n as i32)
+    }
+    fn container_has_space_for(
+        &mut self,
+        _: &NodeHandle,
+        c: Container,
+        item: &usize,
+    ) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit(
+            "hasSpaceFor",
+            vec![json!(kind(self, c)), json!(id), json!(amount)],
+        )?;
+        let k = kind(self, c);
+        Ok(need(self, k, id, amount)? <= free(self, k)?)
+    }
+    fn container_amount(&mut self, _: &NodeHandle, c: Container, id: i32) -> Result<i32> {
+        self.emit("getAmount", vec![json!(kind(self, c)), json!(id)])?;
+        let k = kind(self, c);
+        Ok(amount_of(self, k, id) as i32)
+    }
+    fn container_get(&mut self, _: &NodeHandle, c: Container, slot: i32) -> Result<Option<usize>> {
+        self.emit("get", vec![json!(kind(self, c)), json!(slot)])?;
+        worn(self, c, slot)
+    }
+    fn send_chat(&mut self, entity: Actor<'_, usize>, text: &str) -> Result<bool> {
+        self.emit("sendChat", vec![actor(entity), json!(text)])?;
+        Ok(true)
+    }
+    fn animate(&mut self, entity: Actor<'_, usize>, animation: Anim) -> Result<bool> {
+        self.emit("animate", vec![actor(entity), anim(animation)])?;
+        Ok(true)
+    }
+    fn force_animation(&mut self, entity: Actor<'_, usize>, animation: Anim) -> Result<()> {
+        self.emit("forceAnimation", vec![actor(entity), anim(animation)])
+    }
+    fn graphics(&mut self, entity: Actor<'_, usize>, graphics: Gfx) -> Result<bool> {
+        self.emit("graphics", vec![actor(entity), gfx(graphics)])?;
+        Ok(true)
+    }
+    fn visualize(
+        &mut self,
+        entity: Actor<'_, usize>,
+        animation: Option<Anim>,
+        graphics: Option<Gfx>,
+    ) -> Result<bool> {
+        let (a, g) = (
+            animation.map_or(J::Null, anim),
+            graphics.map_or(J::Null, gfx),
+        );
+        self.emit("visualize", vec![actor(entity), a, g])?;
+        Ok(true)
+    }
+    fn attribute(&mut self, _: &NodeHandle, key: &str) -> Result<Option<Attr>> {
+        // The Player stand-in's getAttribute(key, fail).
+        self.emit("getAttribute", vec![json!(0), json!(key)])?;
+        stored(self, key)
+    }
+    fn put_attribute(&mut self, _: &NodeHandle, key: &str, value: Attr) -> Result<()> {
+        let value = attr_json(&value);
+        self.emit("setAttribute", vec![json!(0), json!(key), value.clone()])?;
+        self.store_attribute(key, Some(value));
+        Ok(())
+    }
+    fn remove_attribute_key(&mut self, _: &NodeHandle, key: &str) -> Result<()> {
+        self.emit("removeAttribute", vec![json!(0), json!(key)])?;
+        self.store_attribute(key, None);
+        Ok(())
+    }
+    fn add_experience(&mut self, _: &NodeHandle, skill: i32, experience: f64) -> Result<()> {
+        self.emit(
+            "addExperience",
+            vec![json!(0), json!(skill), json!(experience)],
+        )
+    }
+
+    // ContentAPI functions: one recorded call each ("ContentAPI.<name>"),
+    // answered from the same case state (the bodies themselves are
+    // content-api-oracle's).
+    fn api_add_item(
+        &mut self,
+        _: &NodeHandle,
+        id: i32,
+        amount: i32,
+        c: ApiContainer,
+    ) -> Result<bool> {
+        let args = vec![json!(0), json!(id), json!(amount), json!(c.name())];
+        self.emit("ContentAPI.addItem", args)?;
+        let k = api_kind(self, c);
+        add(self, k, id, amount)
+    }
+    fn api_remove_item(
+        &mut self,
+        _: &NodeHandle,
+        item: ItemArg<'_, usize>,
+        c: ApiContainer,
+    ) -> Result<bool> {
+        if let (ItemArg::Item(item), ApiContainer::Inventory) = (&item, c) {
+            // removeItem(player, item): the dialogue-dsl adapter's, answered
+            // by the case's "remove" flag.
+            self.emit("removeItem", vec![json!(0), item_ref(**item)])?;
+            return Ok(self.case_flag("remove"));
+        }
+        let (arg, id, amount) = match item {
+            ItemArg::Item(item) => (
+                item_ref(*item),
+                d::Host::item_id(self, item)?,
+                d::Host::item_amount(self, item)?,
+            ),
+            ItemArg::Id(id) => (json!(id), id, 1),
+        };
+        self.emit(
+            "ContentAPI.removeItem",
+            vec![json!(0), arg, json!(c.name())],
+        )?;
+        // The bank falls through to the secondary bank.
+        let first = api_kind(self, c);
+        Ok(take(self, first, id, amount)
+            || (c == ApiContainer::Bank && take(self, "bankSecondary", id, amount)))
+    }
+    fn api_add_item_or_drop(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<()> {
+        self.emit(
+            "ContentAPI.addItemOrDrop",
+            vec![json!(0), json!(id), json!(amount)],
+        )?;
+        let units = if amount == 1 || stackable(self, id)? {
+            vec![amount]
+        } else {
+            vec![1; amount.max(0) as usize]
+        };
+        for n in units {
+            if !add(self, "inventory", id, n)? {
+                let dropped = self.kit.get("dropped").and_then(J::as_i64).unwrap_or(0);
+                self.kit
+                    .insert("dropped".into(), json!(dropped + i64::from(n)));
+            }
+        }
+        Ok(())
+    }
+    fn api_in_inventory(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        let args = vec![json!(0), json!(id), json!(amount)];
+        self.emit("ContentAPI.inInventory", args)?;
+        Ok(amount_of(self, "inventory", id) >= i64::from(amount))
+    }
+    fn api_amount_in_inventory(&mut self, _: &NodeHandle, id: i32) -> Result<i32> {
+        self.emit("ContentAPI.amountInInventory", vec![json!(0), json!(id)])?;
+        Ok(amount_of(self, "inventory", id) as i32)
+    }
+    fn api_in_bank(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        let args = vec![json!(0), json!(id), json!(amount)];
+        self.emit("ContentAPI.inBank", args)?;
+        let held = amount_of(self, "bank", id) + amount_of(self, "bankSecondary", id);
+        Ok(held >= i64::from(amount))
+    }
+    fn api_amount_in_bank(&mut self, _: &NodeHandle, id: i32, secondary: bool) -> Result<i32> {
+        let args = vec![json!(0), json!(id), json!(secondary)];
+        self.emit("ContentAPI.amountInBank", args)?;
+        let mut held = amount_of(self, "bank", id);
+        if secondary {
+            held += amount_of(self, "bankSecondary", id);
+        }
+        Ok(held as i32)
+    }
+    fn api_in_equipment(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        let args = vec![json!(0), json!(id), json!(amount)];
+        self.emit("ContentAPI.inEquipment", args)?;
+        Ok(i64::from(worn_amount(self, id)?) >= i64::from(amount))
+    }
+    fn api_amount_in_equipment(&mut self, _: &NodeHandle, id: i32) -> Result<i32> {
+        self.emit("ContentAPI.amountInEquipment", vec![json!(0), json!(id)])?;
+        worn_amount(self, id)
+    }
+    fn api_free_slots(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("ContentAPI.freeSlots", vec![json!(0)])?;
+        free(self, "inventory").map(|n| n as i32)
+    }
+    fn api_has_space_for(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit("ContentAPI.hasSpaceFor", vec![json!(0), item_ref(*item)])?;
+        Ok(need(self, "inventory", id, amount)? <= free(self, "inventory")?)
+    }
+    fn api_send_chat(&mut self, entity: Actor<'_, usize>, message: &str, delay: i32) -> Result<()> {
+        let args = vec![actor(entity), json!(message), json!(delay)];
+        self.emit("ContentAPI.sendChat", args)
+    }
+    fn api_animate(
+        &mut self,
+        entity: Actor<'_, usize>,
+        animation: Anim,
+        forced: bool,
+    ) -> Result<()> {
+        let args = vec![actor(entity), anim(animation), json!(forced)];
+        self.emit("ContentAPI.animate", args)
+    }
+    fn api_visualize(
+        &mut self,
+        entity: Actor<'_, usize>,
+        animation: Anim,
+        graphics: Gfx,
+    ) -> Result<()> {
+        let args = vec![actor(entity), anim(animation), gfx(graphics)];
+        self.emit("ContentAPI.visualize", args)
+    }
+    fn api_get_attribute(
+        &mut self,
+        _: &NodeHandle,
+        key: &str,
+        default: Option<Attr>,
+    ) -> Result<Option<Attr>> {
+        let fail = default.as_ref().map_or(J::Null, attr_json);
+        self.emit("ContentAPI.getAttribute", vec![json!(0), json!(key), fail])?;
+        Ok(stored(self, key)?.or(default))
+    }
+    fn api_set_attribute(&mut self, _: &NodeHandle, key: &str, value: Attr) -> Result<()> {
+        let value = attr_json(&value);
+        self.emit(
+            "ContentAPI.setAttribute",
+            vec![json!(0), json!(key), value.clone()],
+        )?;
+        self.store_attribute(key, Some(value));
+        Ok(())
+    }
+    fn api_remove_attribute(&mut self, _: &NodeHandle, key: &str) -> Result<()> {
+        self.emit("ContentAPI.removeAttribute", vec![json!(0), json!(key)])?;
+        self.store_attribute(&key.replace("/save:", ""), None);
+        Ok(())
+    }
+    fn get_varp(&mut self, _: &NodeHandle, index: i32) -> Result<i32> {
+        self.emit("ContentAPI.getVarp", vec![json!(0), json!(index)])?;
+        var(self, "varps", index)
+    }
+    fn set_varp(&mut self, _: &NodeHandle, index: i32, value: i32, save: bool) -> Result<()> {
+        let args = vec![json!(0), json!(index), json!(value), json!(save)];
+        // The quest kit's name (its ContentAPI.kt defines setVarp for Java).
+        self.emit("setVarp", args)?;
+        self.kit.insert(format!("varps:{index}"), json!(value));
+        Ok(())
+    }
+    fn get_varbit(&mut self, _: &NodeHandle, id: i32) -> Result<i32> {
+        self.emit("ContentAPI.getVarbit", vec![json!(0), json!(id)])?;
+        var(self, "varbits", id)
+    }
+    fn set_varbit(&mut self, _: &NodeHandle, id: i32, value: i32, save: bool) -> Result<()> {
+        let args = vec![json!(0), json!(id), json!(value), json!(save)];
+        self.emit("setVarbit", args)?;
+        self.kit.insert(format!("varbits:{id}"), json!(value));
+        Ok(())
+    }
+    fn api_open_interface(&mut self, _: &NodeHandle, id: i32) -> Result<()> {
+        self.emit("ContentAPI.openInterface", vec![json!(0), json!(id)])
+    }
+    fn api_close_interface(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("ContentAPI.closeInterface", vec![json!(0)])
+    }
+    fn api_send_message(&mut self, _: &NodeHandle, message: &str) -> Result<()> {
+        // The dialogue-dsl adapter's sendMessage: "apiMessage", unsplit.
+        self.emit("apiMessage", vec![json!(0), json!(message)])
+    }
+    fn api_reward_xp(&mut self, _: &NodeHandle, skill: i32, amount: f64) -> Result<()> {
+        let args = vec![json!(0), json!(skill), json!(amount)];
+        self.emit("ContentAPI.rewardXP", args)
+    }
+    fn api_get_stat_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
+        // The quest kit's record: "statLevel" with the skill alone.
+        self.emit("statLevel", vec![json!(skill)])?;
+        level(self, "levels", skill)
+    }
+    fn api_get_dyn_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
+        self.emit("ContentAPI.getDynLevel", vec![json!(0), json!(skill)])?;
+        level(self, "skills", skill)
+    }
+    fn api_open_npc_shop(&mut self, _: &NodeHandle, npc: i32) -> Result<bool> {
+        self.emit("ContentAPI.openNpcShop", vec![json!(0), json!(npc)])?;
+        let shops = case(self, "npcShops")?;
+        Ok(shops
+            .as_array()
+            .is_some_and(|ids| ids.contains(&json!(npc))))
+    }
+}
+
+/// A case value the answer needs: missing is an error (no default answer).
+fn case(model: &Model, key: &str) -> Result<J> {
+    match model.source.get(key) {
+        Some(v) if !v.is_null() => Ok(v.clone()),
+        _ => Err(d::Error::Binding(format!(
+            "the case gives no {key:?} for this answer"
+        ))),
+    }
+}
+/// The state kind of a container, as the kit's Player stand-in hands it out:
+/// the primary bank is "bank" (the case's "bankItems"); `getBank()` is the
+/// secondary one when the case sets "useSecondaryBank".
+fn kind(model: &Model, c: Container) -> &'static str {
+    match c {
+        Container::Bank if model.source["useSecondaryBank"] == json!(true) => "bankSecondary",
+        Container::Bank | Container::BankPrimary => "bank",
+        Container::BankSecondary => "bankSecondary",
+        Container::Inventory => "inventory",
+        Container::Equipment => "equipment",
+    }
+}
+fn api_kind(model: &Model, c: ApiContainer) -> &'static str {
+    match c {
+        ApiContainer::Inventory => "inventory",
+        ApiContainer::Bank => kind(model, Container::Bank),
+        ApiContainer::Equipment => "equipment",
+    }
+}
+/// A container's items in the kit's per-case state, from the case ("bank":
+/// "bankItems").
+fn items(model: &mut Model, kind: &str) -> serde_json::Map<String, J> {
+    let key = format!("everyday:{kind}");
+    if !model.kit.contains_key(&key) {
+        let source = if kind == "bank" { "bankItems" } else { kind };
+        let held = model.source[source]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        model.kit.insert(key.clone(), J::Object(held));
+    }
+    model.kit[&key].as_object().unwrap().clone()
+}
+fn amount_of(model: &mut Model, kind: &str, id: i32) -> i64 {
+    items(model, kind)
+        .get(&id.to_string())
+        .and_then(J::as_i64)
+        .unwrap_or(0)
+}
+/// Whether an item stacks, as the case lists it: "stackable" or
+/// "unstackable" (neither fails).
+fn stackable(model: &Model, id: i32) -> Result<bool> {
+    let listed = |key: &str| {
+        model.source[key]
+            .as_array()
+            .is_some_and(|ids| ids.contains(&json!(id)))
+    };
+    if listed("stackable") {
+        return Ok(true);
+    }
+    if listed("unstackable") {
+        return Ok(false);
+    }
+    Err(d::Error::Binding(format!(
+        "the case gives no stackability for item {id}"
+    )))
+}
+/// The slots an add of `amount` of `id` needs.
+fn need(model: &mut Model, kind: &str, id: i32, amount: i32) -> Result<i64> {
+    if kind.starts_with("bank") || stackable(model, id)? {
+        Ok(i64::from(amount_of(model, kind, id) == 0))
+    } else {
+        Ok(i64::from(amount.max(0)))
+    }
+}
+/// The original container's size: inventory 28, equipment 14, a bank 496.
+fn capacity(kind: &str) -> i64 {
+    match kind {
+        "inventory" => 28,
+        "equipment" => 14,
+        _ => 496,
+    }
+}
+/// freeSlots(): the case's "freeSlots" when given, otherwise the size less
+/// the slots the items take.
+fn free(model: &mut Model, kind: &str) -> Result<i64> {
+    if let Some(v) = model.source.get("freeSlots").and_then(J::as_i64) {
+        return Ok(v);
+    }
+    let held = items(model, kind);
+    let mut used = 0;
+    for (id, n) in &held {
+        let id: i32 = id.parse().unwrap();
+        used += if kind.starts_with("bank") || stackable(model, id)? {
+            1
+        } else {
+            n.as_i64().unwrap()
+        };
+    }
+    Ok(capacity(kind) - used)
+}
+/// An add: with the case's "room" (successful adds) used up, or no room for
+/// the item, false with nothing stored; otherwise stored.
+fn add(model: &mut Model, kind: &str, id: i32, amount: i32) -> Result<bool> {
+    if model.source.get("room").is_some() {
+        let room = match model.kit.get("room") {
+            Some(room) => room.as_i64().unwrap(),
+            None => model.source["room"].as_i64().unwrap(),
+        };
+        if room <= 0 {
+            return Ok(false);
+        }
+        model.kit.insert("room".into(), json!(room - 1));
+    } else if need(model, kind, id, amount)? > free(model, kind)? {
+        return Ok(false);
+    }
+    let mut held = items(model, kind);
+    let now = held.get(&id.to_string()).and_then(J::as_i64).unwrap_or(0);
+    held.insert(id.to_string(), json!(now + i64::from(amount)));
+    model
+        .kit
+        .insert(format!("everyday:{kind}"), J::Object(held));
+    Ok(true)
+}
+/// A remove: true and taken when the container holds the amount, else false.
+fn take(model: &mut Model, kind: &str, id: i32, amount: i32) -> bool {
+    let mut held = items(model, kind);
+    let now = held.get(&id.to_string()).and_then(J::as_i64).unwrap_or(0);
+    // None of the id: the original's slot -1, false.
+    if now == 0 || now < i64::from(amount) {
+        return false;
+    }
+    if now == i64::from(amount) {
+        held.remove(&id.to_string());
+    } else {
+        held.insert(id.to_string(), json!(now - i64::from(amount)));
+    }
+    model
+        .kit
+        .insert(format!("everyday:{kind}"), J::Object(held));
+    true
+}
+/// The equipment's `get(slot)`: the case's "worn" slot as a new item.
+fn worn(model: &mut Model, c: Container, slot: i32) -> Result<Option<usize>> {
+    if c != Container::Equipment {
+        return Err(d::Error::Binding(
+            "the case gives get(slot) only for the equipment (\"worn\")".into(),
+        ));
+    }
+    let worn = case(model, "worn")?;
+    match worn[slot.to_string()].as_array() {
+        Some(pair) => {
+            let (id, amount) = (pair[0].as_i64().unwrap(), pair[1].as_i64().unwrap());
+            model.new_item_amount(id as i32, amount as i32).map(Some)
+        }
+        None => Ok(None),
+    }
+}
+/// amountInEquipment's answer: the "worn" item of the id's "equipSlots" slot.
+fn worn_amount(model: &Model, id: i32) -> Result<i32> {
+    // The original reads equipment[-1] for an item without an EQUIP_SLOT,
+    // which fails: so does an id the case's "equipSlots" does not list.
+    let slots = case(model, "equipSlots")?;
+    let Some(slot) = slots[id.to_string()].as_i64() else {
+        return Err(d::Error::Binding(format!(
+            "the case gives no equipSlots.{id}"
+        )));
+    };
+    let worn = case(model, "worn")?;
+    Ok(match worn[slot.to_string()].as_array() {
+        Some(pair) if pair[0].as_i64() == Some(i64::from(id)) => pair[1].as_i64().unwrap() as i32,
+        _ => 0,
+    })
+}
+/// A varp or varbit: what this case set, else the case's value.
+fn var(model: &Model, kind: &str, id: i32) -> Result<i32> {
+    if let Some(v) = model.kit.get(&format!("{kind}:{id}")) {
+        return Ok(v.as_i64().unwrap() as i32);
+    }
+    let values = case(model, kind)?;
+    Ok(values[id.to_string()].as_i64().unwrap_or(0) as i32)
+}
+fn level(model: &Model, key: &str, skill: i32) -> Result<i32> {
+    case(model, key)?[skill.to_string()]
+        .as_i64()
+        .map(|v| v as i32)
+        .ok_or_else(|| d::Error::Binding(format!("the case gives no {key}.{skill}")))
+}
+/// A new character's level (the Skills stand-in's answer without a case
+/// value): Hitpoints (3) starts at 10, every other skill at 1.
+fn fresh(skill: i32) -> i32 {
+    if skill == 3 { 10 } else { 1 }
+}
+fn attr_json(value: &Attr) -> J {
+    match value {
+        Attr::Int(v) => json!(v),
+        Attr::Long(v) => json!(v),
+        Attr::Bool(v) => json!(v),
+        Attr::Text(t) => json!(t),
+    }
+}
+/// A stored attribute as content reads it (a script is `Cast`).
+fn stored(model: &Model, key: &str) -> Result<Option<Attr>> {
+    match model.stored_attribute(key) {
+        None => Ok(None),
+        Some(None) => Err(d::Error::Cast),
+        Some(Some(J::Bool(v))) => Ok(Some(Attr::Bool(v))),
+        Some(Some(J::Number(n))) => Ok(Some(match n.as_i64().unwrap() {
+            v if i32::try_from(v).is_ok() => Attr::Int(v as i32),
+            v => Attr::Long(v),
+        })),
+        Some(Some(J::String(t))) => Ok(Some(Attr::Text(t))),
+        Some(Some(_)) => Err(d::Error::Cast),
+    }
+}
+/// A recorded entity: the player's oid 0, or `["npc", index]`.
+fn actor(entity: Actor<'_, usize>) -> J {
+    match entity {
+        Actor::Player(_) => json!(0),
+        Actor::Npc(n) => json!(["npc", n]),
+    }
+}
+fn anim(a: Anim) -> J {
+    json!([a.id, a.priority.name()])
+}
+fn gfx(g: Gfx) -> J {
+    json!([g.id, g.height, g.delay])
 }
 
 /// An item's recorded ref: the kit's Item stand-in records a content
@@ -169,20 +752,6 @@ impl content::lumbridge::lumbridge_guide_dialogue::Host for Model {
     }
 }
 
-/// The kit's per-case state: a container's items, from the case's
-/// "inventory", "bankItems" or "equipment" (id -> amount), changed by adds.
-fn container(model: &mut Model, kind: &str) -> serde_json::Map<String, J> {
-    let key = format!("container:{kind}");
-    if !model.kit.contains_key(&key) {
-        let source = if kind == "bank" { "bankItems" } else { kind };
-        let items = model.source[source]
-            .as_object()
-            .cloned()
-            .unwrap_or_default();
-        model.kit.insert(key.clone(), J::Object(items));
-    }
-    model.kit[&key].as_object().unwrap().clone()
-}
 /// The case's ground items ([id, x, y, z, uidMatches, dropper]), whose
 /// dropper droppedBy changes.
 fn ground(model: &mut Model) -> &mut Vec<J> {
@@ -200,73 +769,37 @@ impl content::lumbridge::tutors::Host for Model {
     fn constant_item(&mut self, id: i32, amount: i32) -> Result<usize> {
         Ok(Model::constant_item(self, id, amount))
     }
-    fn contains_item(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
-        let (id, amount) = (
-            d::Host::item_id(self, item)?,
-            d::Host::item_amount(self, item)?,
-        );
-        self.emit(
-            "containsItem",
-            vec![json!(c.name()), json!(id), json!(amount)],
-        )?;
-        let held = container(self, c.name())
-            .get(&id.to_string())
-            .and_then(J::as_i64)
-            .unwrap_or(0);
-        Ok(held >= i64::from(amount))
+    fn contains_item(&mut self, p: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        content::Services::container_contains_item(self, p, c, item)
     }
-    fn add_item(&mut self, _: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
-        let (id, amount) = (
-            d::Host::item_id(self, item)?,
-            d::Host::item_amount(self, item)?,
-        );
-        self.emit("add", vec![json!(c.name()), json!(id), json!(amount)])?;
-        let room = match self.kit.get("room") {
-            Some(room) => room.as_i64().unwrap(),
-            None => self.source["room"].as_i64().unwrap_or(i64::MAX),
-        };
-        if room <= 0 {
-            return Ok(false);
-        }
-        self.kit.insert("room".into(), json!(room - 1));
-        let mut items = container(self, c.name());
-        let held = items.get(&id.to_string()).and_then(J::as_i64).unwrap_or(0);
-        items.insert(id.to_string(), json!(held + i64::from(amount)));
-        self.kit
-            .insert(format!("container:{}", c.name()), J::Object(items));
-        Ok(true)
+    fn add_item(&mut self, p: &NodeHandle, c: Container, item: &usize) -> Result<bool> {
+        content::Services::container_add(self, p, c, item)
     }
-    fn free_slots(&mut self, _: &NodeHandle, c: Container) -> Result<i32> {
-        self.emit("freeSlots", vec![json!(c.name())])?;
-        Ok(self.source["freeSlots"].as_i64().unwrap_or(28) as i32)
+    fn free_slots(&mut self, p: &NodeHandle, c: Container) -> Result<i32> {
+        content::Services::container_free_slots(self, p, c)
     }
     // The Woodsman tutor's, from the kit's Skills and Container stand-ins
     // (the player's oid is 0, and so is its inventory's).
     fn skill_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
         self.emit("skillLevel", vec![json!(0), json!(skill)])?;
         let level = &self.source["skills"][skill.to_string()];
-        Ok(level.as_i64().map_or(1, |v| v as i32))
+        Ok(level.as_i64().map_or(fresh(skill), |v| v as i32))
     }
     fn mastered_skills(&mut self, _: &NodeHandle) -> Result<i32> {
         self.emit("masteredSkills", vec![json!(0)])?;
         Ok(self.source["mastered"].as_i64().map_or(0, |v| v as i32))
     }
-    fn inventory_contains(&mut self, _: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
-        self.emit("invContains", vec![json!(0), json!(id), json!(amount)])?;
-        let held = self.source["inventory"][id.to_string()]
-            .as_i64()
-            .unwrap_or(0);
-        Ok(held >= i64::from(amount))
+    fn inventory_contains(&mut self, p: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+        content::Services::container_contains(self, p, Container::Inventory, id, amount)
     }
-    fn inventory_remove(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
-        self.emit("invRemove", vec![json!(0), item_ref(*item)])?;
-        Ok(true)
+    fn inventory_remove(&mut self, p: &NodeHandle, item: &usize) -> Result<bool> {
+        content::Services::container_remove(self, p, Container::Inventory, item)
     }
     fn static_level(&mut self, _: &NodeHandle, skill: i32) -> Result<i32> {
         self.emit("staticLevel", vec![json!(skill)])?;
         Ok(self.source["levels"][skill.to_string()]
             .as_i64()
-            .unwrap_or(1) as i32)
+            .map_or(fresh(skill), |v| v as i32))
     }
     fn skillcape_purchase(&mut self, _: &NodeHandle, skill: i32) -> Result<bool> {
         self.emit("skillcapePurchase", vec![json!(0), json!(skill)])?;

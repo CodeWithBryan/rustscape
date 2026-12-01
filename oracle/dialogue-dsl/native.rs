@@ -606,6 +606,34 @@ impl Model {
         }
         Ok(())
     }
+    /// The player's attribute `key` as the Player stand-in stores it, for
+    /// the content kit's shared services (oracle/content-kit/hosts.rs):
+    /// `Some(None)` for a stored script, which content cannot read as a value.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn stored_attribute(&self, key: &str) -> Option<Option<J>> {
+        self.attrs.get(key).map(|a| match a {
+            Attr::Json(j) => Some(j.clone()),
+            Attr::Script(_) => None,
+        })
+    }
+    /// Stores (or, for `None`, removes) the player's attribute `key`.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn store_attribute(&mut self, key: &str, value: Option<J>) {
+        match value {
+            Some(v) => {
+                self.attrs.insert(key.into(), Attr::Json(v));
+            }
+            None => {
+                self.attrs.remove(key);
+            }
+        }
+    }
+    /// The case's bank-and-flags map value `key` (the Oracle's `flag`), for
+    /// the content kit's recording host.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn case_flag(&self, key: &str) -> bool {
+        self.flag(key)
+    }
     fn flag(&self, key: &str) -> bool {
         self.bank.get(key) == Some(&json!(true))
     }
@@ -1323,9 +1351,14 @@ impl dsl::Host for Model {
     fn inventory_amount(&mut self, _: &NodeHandle, item: &usize) -> Result<i32> {
         self.emit("invAmount", vec![json!(0), json!(item)])?;
         let id = self.item(*item).id;
-        Ok(self.source["inventory"][id.to_string()]
-            .as_i64()
-            .unwrap_or(0) as i32)
+        // The content kit's Container keeps the inventory's live items
+        // (oracle/content-kit/hosts.rs, "everyday:inventory"); the dialogue-dsl
+        // stand-in answers from the case.
+        let held = match self.kit.get("everyday:inventory") {
+            Some(items) => &items[id.to_string()],
+            None => &self.source["inventory"][id.to_string()],
+        };
+        Ok(held.as_i64().unwrap_or(0) as i32)
     }
     fn dispatch_message(&mut self, d: usize, message: Text) -> Result<()> {
         self.emit("dmessage", vec![json!(d), units(&message)])
