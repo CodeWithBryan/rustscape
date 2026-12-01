@@ -1876,6 +1876,7 @@ async fn drive(
                 "booth" => booth_scenario(address, saves).await,
                 "chest" => chest_scenario(address, saves).await,
                 "depositbox" => deposit_box_scenario(address, saves).await,
+                "lumbydeposit" => lumbridge_deposit_box_scenario(address, saves).await,
                 "bankrefusals" => bank_refusals_scenario(address, saves).await,
                 "shop" => shop_scenario(address, saves).await,
                 "trade" => trade_scenario(address, saves).await,
@@ -1979,6 +1980,7 @@ async fn drive(
     booth_scenario(address, saves).await;
     chest_scenario(address, saves).await;
     deposit_box_scenario(address, saves).await;
+    lumbridge_deposit_box_scenario(address, saves).await;
     bank_refusals_scenario(address, saves).await;
     shop_scenario(address, saves).await;
     trade_scenario(address, saves).await;
@@ -10645,6 +10647,68 @@ async fn deposit_box_scenario(address: std::net::SocketAddr, saves: &std::path::
     );
     one.send(close_interface()).await;
     one.pump(Duration::from_secs(1)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The deposit box at the top of Lumbridge castle (36788 at (3210,3216,2)),
+/// where the owner's client was disconnected on Deposit: `lumbydeposit`
+/// stands in the bank room with a bronze dagger and 50 coins. Deposit opens
+/// interface 11 with the inventory rendered, Deposit-1 moves the dagger to
+/// the bank and redraws the box, Close opens the default tabs, and the
+/// session stays open throughout.
+async fn lumbridge_deposit_box_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "lumbydeposit",
+        [3209, 3218, 2],
+        &[(0, 1205, 1), (1, 995, 50)],
+    );
+    let (code, one) = Client::login(address, "lumbydeposit").await;
+    assert_eq!(code, 2, "lumbydeposit's login");
+    let mut one = one.unwrap();
+    one.until(Duration::from_secs(10), "lumbydeposit's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let newest = |c: &Client| {
+        c.containers
+            .iter()
+            .filter(|(k, _)| **k >= 600)
+            .max_by_key(|(k, _)| **k)
+            .map(|(k, slots)| (*k, slots.values().copied().collect::<Vec<_>>()))
+    };
+    let opened = one.opened.len();
+    one.send(scenery_option1(36788, 3210, 3216)).await;
+    one.until_pinging(Duration::from_secs(15), "the Lumbridge deposit box", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 11)
+            && newest(c).is_some_and(|(_, items)| items.contains(&(1205, 1)))
+    })
+    .await;
+    let (first, _) = newest(&one).unwrap();
+    eprintln!("lumbydeposit: the Lumbridge deposit box opened, key {first}");
+    one.send(if_button(155, 11, 15, 0)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the box redrawn without the dagger",
+        |c| {
+            c.slot_of(93, 1205).is_none()
+                && newest(c)
+                    .is_some_and(|(k, items)| k > first && !items.iter().any(|(id, _)| *id == 1205))
+        },
+    )
+    .await;
+    let opened = one.opened.len();
+    one.send(close_interface()).await;
+    one.until_pinging(Duration::from_secs(10), "the default tabs again", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 149)
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert!(!one.closed, "lumbydeposit's session stays open");
+    eprintln!("lumbydeposit: deposited the dagger at Lumbridge's box and closed it");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

@@ -458,7 +458,15 @@ impl Vm {
                 ScriptArg::Int(n) => HookArg::Int(n),
                 ScriptArg::Text(bytes) => HookArg::Text(latin1(&bytes)),
             }));
-            self.run(state, &Hook::new(Key::component(-1), args), 200_000)?;
+            // A failure here logs the player out (Protocol.readPacket's
+            // catch): name the script position, not only the error.
+            self.run(state, &Hook::new(Key::component(-1), args), 200_000)
+                .map_err(|e| {
+                    format!(
+                        "RUN_CS2 {id}: CS2 {}:{} opcode {}: {e}",
+                        self.last_script, self.last_pc, self.last_op
+                    )
+                })?;
             Ok(true)
         } else {
             let mut consumed = state.apply_frame(frame)?;
@@ -1364,8 +1372,11 @@ impl Vm {
                 };
                 let mut args = vec![HookArg::Null; signature.len() + 1];
                 for (i, c) in signature.bytes().enumerate().rev() {
+                    // A null string (a string local the caller never set, as
+                    // script 150's unused options) is kept as the original
+                    // keeps it: a null argument, skipped when the hook runs.
                     args[i + 1] = if c == b's' {
-                        HookArg::Text(s.text()?)
+                        s.string()?.map_or(HookArg::Null, HookArg::Text)
                     } else {
                         HookArg::Int(s.pop()?)
                     };
@@ -1575,14 +1586,16 @@ impl Vm {
                     c.model_id = s.pop()?;
                 }
                 1300 => {
+                    // Component.setOp: a null op is stored as null, and an
+                    // index out of 0..9 only pops the string.
                     let i = s.pop()? - 1;
-                    let text = s.text()?;
+                    let text = s.string()?;
                     if (0..10).contains(&i) {
                         let ops = c.ops.get_or_insert_with(Vec::new);
                         if ops.len() <= i as usize {
                             ops.resize(i as usize + 1, None);
                         }
-                        ops[i as usize] = Some(text);
+                        ops[i as usize] = text;
                     }
                 }
                 1302 => c.drag_render_behavior = s.pop()? == 1,

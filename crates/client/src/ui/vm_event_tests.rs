@@ -477,3 +477,71 @@ fn a_drag_the_title_walk_begins_follows_the_mouse_from_its_click() {
     drag.step(&mut state, &nodes, [130, 55], 22, false, false);
     assert!(!drag.active());
 }
+
+/// RUN_CS2 (115) with fewer strings than the script has string locals, as
+/// `InterfaceContainer.generateItems` sends script 150 (the deposit box's
+/// six options against its nine): the unset locals are null. The original
+/// keeps a null hook argument (ScriptRunner's 1400-1499 hooks store
+/// `stringStack[ssp]` as it is) and `Component.setOp` stores a null op; an
+/// index outside 0..9 only pops the string. A failure here is the
+/// `Protocol.readPacket` catch, which logs the player out.
+#[test]
+fn null_string_locals_reach_hooks_and_ops_as_null() {
+    // Script 1: string locals 0 (the packet's) and 1 (never set).
+    let mut code = vec![0u8];
+    let mut count = 0i32;
+    let mut op = |code: &mut Vec<u8>, opcode: u16, operand: &[u8]| {
+        code.extend(opcode.to_be_bytes());
+        code.extend(operand);
+        count += 1;
+    };
+    let int = |n: i32| n.to_be_bytes();
+    // on_inv_transmit of child 0: script 151 with the null local, "s".
+    op(&mut code, 0, &int(151));
+    op(&mut code, 35, &int(1));
+    op(&mut code, 3, b"s\0");
+    op(&mut code, 0, &int(pointer(0)));
+    op(&mut code, 2414, &[0]);
+    // setOp(op 2) of child 1 to the null local, op 1 to local 0, and an
+    // out-of-range index with the null local.
+    for (local, index) in [(1, 2), (0, 1), (1, 11)] {
+        op(&mut code, 35, &int(local));
+        op(&mut code, 0, &int(index));
+        op(&mut code, 0, &int(pointer(1)));
+        op(&mut code, 2300, &[0]);
+    }
+    op(&mut code, 21, &[0]);
+    code.extend(count.to_be_bytes());
+    // Int locals 0, string locals 2, int args 0, string args 1, no switches.
+    code.extend([0, 0, 0, 2, 0, 0, 0, 1, 0]);
+    code.extend(1u16.to_be_bytes());
+    let manifest = serde_json::to_vec(&serde_json::json!({
+        "source": "Null string locals",
+        "files": {"script/1": [0, code.len()]}
+    }))
+    .unwrap();
+    let mut bytes = b"RS09VIS1".to_vec();
+    bytes.extend((manifest.len() as u32).to_le_bytes());
+    bytes.extend(manifest);
+    bytes.extend(&code);
+    let (mut fresh, _) = setup();
+    let mut state = State::new(Pack::decode(bytes).unwrap());
+    state.loaded = std::mem::take(&mut fresh.loaded);
+    state.components = std::mem::take(&mut fresh.components);
+    let mut vm = Vm::default();
+    let mut w = Writer::new();
+    w.p2(77);
+    w.pjstr(b"s").unwrap();
+    w.pjstr(b"Deposit-1").unwrap();
+    w.p4(1);
+    assert!(send(&mut vm, &mut state, 115, w));
+    assert_eq!(state.verify_id, 78);
+    assert_eq!(
+        component(&state, 0).on_inv_transmit,
+        Some(vec![HookArg::Int(151), HookArg::Null])
+    );
+    assert_eq!(
+        component(&state, 1).ops,
+        Some(vec![Some("Deposit-1".to_owned()), None])
+    );
+}
