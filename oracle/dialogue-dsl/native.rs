@@ -576,6 +576,14 @@ impl Model {
         });
         CONSTANT + self.constants.len() - 1
     }
+    /// `new Component(id)` from content (the listener kit,
+    /// oracle/content-kit/listener.rs): a component of the snapshot's
+    /// `comps`, unrecorded, answered by its ref.
+    #[allow(dead_code)] // only the listener tests call it
+    pub fn new_component(&mut self, id: i32) -> usize {
+        self.comps.push(Comp { id, close: None });
+        self.comps.len() - 1
+    }
     pub fn emit(&mut self, name: &str, args: Vec<J>) -> Result<()> {
         let mut row = vec![json!(name)];
         row.extend(args);

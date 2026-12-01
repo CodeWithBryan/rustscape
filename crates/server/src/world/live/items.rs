@@ -1577,6 +1577,10 @@ impl listeners::Context for Ctx<'_> {
         self.0.run_listener_movement(pulse)
     }
     fn invoke_on(&mut self, f: Function, p: &Node, n: &Node) -> listeners::Result<bool> {
+        // A ported listener's handler (the listener kit, super::ported).
+        if let Some(ported) = f.value::<super::ported::listeners::PortedOn>() {
+            return self.0.ported_on(&ported, p, n);
+        }
         if let Some(interaction) = f.value::<crate::world::npc_classes::listeners::Interaction>() {
             return self.0.npc_listener(*interaction, p, n);
         }
@@ -1688,6 +1692,10 @@ impl listeners::Context for Ctx<'_> {
         used: &Node,
         with: &Node,
     ) -> listeners::Result<bool> {
+        // A ported listener's handler (the listener kit, super::ported).
+        if let Some(ported) = f.value::<super::ported::listeners::PortedUse>() {
+            return self.0.ported_use(&ported, p, used, with);
+        }
         // The installed content use-with lambdas (everyday).
         match self.0.content_use(&f, p, used, with) {
             Some(result) => result.map_err(lerr),

@@ -1,0 +1,20 @@
+# BurthorpeBusySoldierListener (world/content/asgarnia, the listener kit;
+# docs/burthorpe-busy-soldier-listener.md): Talk-to on Burthorpe's sergeant,
+# a training soldier and an eating soldier each sends its one message.
+at = [2897, 3533, 0]
+character = "busysoldier"
+
+[[step]]
+npc = 1061
+option = 1
+message = "The Sergeant is busy training the soldiers."
+
+[[step]]
+npc = 1063
+option = 1
+message = "The soldier is busy training."
+
+[[step]]
+npc = 1066
+option = 1
+message = "The soldier is busy eating."
