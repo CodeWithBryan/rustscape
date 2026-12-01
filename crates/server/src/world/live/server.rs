@@ -667,6 +667,9 @@ fn read_input(live: &mut Live) {
     for id in ids {
         let mut bytes = Vec::new();
         let mut ended = false;
+        // Why the input ended, for the log: a silent disconnect hides
+        // whether the client left or the server dropped it.
+        let mut cause = "";
         {
             let Some(session) = live.inner.sessions.get_mut(&id) else {
                 continue;
@@ -676,6 +679,7 @@ fn read_input(live: &mut Live) {
                 if pending.reply.is_closed() {
                     session.link.pending = None;
                     ended = true;
+                    cause = "the client left while its admission waited";
                 }
             } else if let Some(input) = session.link.input.as_mut() {
                 loop {
@@ -686,12 +690,16 @@ fn read_input(live: &mut Live) {
                                 .is_err()
                             {
                                 ended = true;
+                                cause =
+                                    "a client frame could not be framed again for the read event";
                                 break;
                             }
                         }
                         Err(mpsc::error::TryRecvError::Empty) => break,
                         Err(mpsc::error::TryRecvError::Disconnected) => {
                             ended = true;
+                            cause =
+                                "the client closed the connection (or the transport dropped it)";
                             break;
                         }
                     }
@@ -705,13 +713,28 @@ fn read_input(live: &mut Live) {
         if !bytes.is_empty() {
             match driver.read(live, &id, &bytes) {
                 Ok(_) => {}
-                Err(error) => live.inner.log_line(format!("read event failed: {error:?}")),
+                Err(error) => {
+                    let line = format!("read event failed: {error:?}");
+                    eprintln!("[live] {line}");
+                    live.inner.log_line(line);
+                }
             }
         }
         if ended {
-            let was_active = live.inner.sessions.get(&id).is_some_and(|s| s.active);
+            let session = live.inner.sessions.get(&id);
+            let was_active = session.is_some_and(|s| s.active);
+            let line = format!(
+                "session {id:?} ({}) ended: {cause}",
+                session
+                    .and_then(|s| s.username.as_deref())
+                    .unwrap_or("no player")
+            );
+            eprintln!("[live] {line}");
+            live.inner.log_line(line);
             if was_active && let Err(error) = driver.close(live, &id) {
-                live.inner.log_line(format!("disconnect failed: {error:?}"));
+                let line = format!("disconnect failed: {error:?}");
+                eprintln!("[live] {line}");
+                live.inner.log_line(line);
             }
         }
     }
