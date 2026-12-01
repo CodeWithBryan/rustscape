@@ -14,8 +14,8 @@ cellar 12950 and the swamp caves 12693 and 12949. Tutorial Island is not part of
 | Status | Ids | Classes | What it means |
 | --- | --- | --- | --- |
 | plain | 15 | 9 | Ready for the wave: the classes call nothing outside the dialogue library but shared services the kit and the live world already answer. |
-| ported | 15 | | Ported and live (the 12 earlier dialogues, the bank tutor through BankerNPC, and Gee and the candle seller in this PR). |
-| quest | 8 | | Read or change quest state: wait for the quest framework (`world/quests`, ported in parallel). |
+| ported | 16 | | Ported and live (the 12 earlier dialogues, the bank tutor through BankerNPC, Gee and the candle seller, and the Cook through the quest-content kit, docs/cooks-assistant.md). |
+| quest | 7 | | Read or change quest state: wait for the quest framework (`world/quests`, ported in parallel). |
 | other | 11 | | Wait for another system (below). |
 | monster | 75 | | No dialogue: monsters, animals, fishing spots, dummies, ambient NPCs (their other options are listed). |
 
@@ -47,7 +47,7 @@ byte-identical.
 
 ### Waiting on quests
 
-Hans (0: quest points, also ironman and XP-rate account settings), the Cook (278: Cook's Assistant, The Lost Tribe),
+Hans (0: quest points, also ironman and XP-rate account settings), the Cook (278: ported with Cook's Assistant, docs/cooks-assistant.md),
 Father Aereck (456) and Father Urhney (458: The Restless Ghost), the Warrior (650: Lost City), Duke Horacio (741: Dragon
 Slayer, The Lost Tribe, Rune Mysteries; registered by the DragonSlayer quest class, not the class scan), Fred the Farmer
 (758: Sheep Shearer) and Sigmund (2082: The Lost Tribe, Goblin Diplomacy).
@@ -104,7 +104,7 @@ anyway. The members this PR made shared services are tagged as they are now.
 | 155 | Butterfly | - | 1, (3254,3230,0) | none | n/a | *Note:* No options (ambient). | no | monster |
 | 157 | Butterfly | - | 4, (3143,3210,0) | none | n/a | *Note:* No options (ambient). | no | monster |
 | 175 | Mugger | Attack | 1, (3179,3215,0) | none specific (Attack) | n/a | - | no | monster |
-| 278 | Cook | Talk-to | 1, (3209,3215,0) | content/region/misthalin/lumbridge/quest/cooksassistant/LumbridgeCookDialogue.kt | no | `QuestRepository.getQuest(THE_LOST_TRIBE / COOKS_ASSISTANT).getStage/setStage/start/finish`<br>`Player.getAttribute/setAttribute(cooks_assistant:*)`<br>`Container.contains/remove`<br>`Player.getUsername` | Cook's Assistant, The Lost Tribe | quest |
+| 278 | Cook | Talk-to | 1, (3209,3215,0) | content/region/misthalin/lumbridge/quest/cooksassistant/LumbridgeCookDialogue.kt | yes (live PORT, the quest-content kit: world/content/lumbridge/lumbridge_cook_dialogue.rs) | `QuestRepository.getQuest(THE_LOST_TRIBE / COOKS_ASSISTANT).getStage/setStage/start/finish`<br>`Player.getAttribute/setAttribute(cooks_assistant:*)`<br>`Container.contains/remove`<br>`Player.getUsername` | Cook's Assistant, The Lost Tribe | ported |
 | 310 | Fishing spot | Lure, Bait | 3, (3239,3243,0) | content/global/skill/fishing/FishingSpot.kt (FishingListener) | yes (world/gathering, live items/fishing.rs) | *Note:* Fishing spots. | no | monster |
 | 323 | Fishing spot | Net, Bait | 1, (3248,3161,0) | content/global/skill/fishing/FishingSpot.kt (FishingListener) | yes (world/gathering, live items/fishing.rs) | *Note:* Fishing spots. | no | monster |
 | 326 | Fishing spot | Net, Bait | 3, (3246,3156,0) | content/global/skill/fishing/FishingSpot.kt (FishingListener) | yes (world/gathering, live items/fishing.rs) | *Note:* Fishing spots. | no | monster |
