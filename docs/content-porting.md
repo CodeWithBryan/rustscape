@@ -20,7 +20,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   --test all -- suite::content_dialogues:: suite::content_registry::`, plus
   dialogue_dsl, dialogue, plain_dialogue and live_world; a kit or stand-in
   change also reruns every content oracle (rows byte-identical, provenance
-  regenerated) and dialogue-dsl-oracle (its 3,600 cases byte-identical).
+  regenerated where it lists a changed kit file: "Per-port provenance"
+  below) and dialogue-dsl-oracle (its 3,600 cases byte-identical).
   --check and the replay refuse a corpus with no designed cases or a TODO
   scope. A class enters the live world only when its `PORT` says `live: true`
   (content_registry fails while its module keeps a "not ported yet" stub);
@@ -32,6 +33,24 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
 - Before handing a port over, run the dialogue explorer on it (recipe step 8, docs/dialogue-explorer.md):
   `RS09_EXPLORE=<topic> cargo test -p rs09-headless --test dialogue_explorer`, with its
   `crates/headless/explore/<topic>.toml`. No path may hang, error or leave a refused dialogue open.
+- A listener port (an InteractionListener class: "The listener kit" below) is
+  laid out with `cargo xtask content-scaffold listener <source>` and declares
+  `pub const LISTENER: content::listener::Port` and `listener()`; build.rs
+  generates `content::LISTENERS`, `content::interaction_listener` and its
+  replay `suite::content_listeners::<area>::<module>`. It runs `cargo xtask
+  <topic>-oracle --check`, `cargo test -p rs09-server --test all --
+  suite::content_listeners:: suite::content_registry::`, interaction_listeners
+  and its live_world scenario (tests/live_listeners/<name>.toml). Live classes
+  register in scan.contentInterfaces order (defineListeners, then
+  defineDestinationOverrides) into the world's InteractionListeners registry; a
+  failure is logged ("Error loading content") and the scan goes on. A change to
+  the listener kit (oracle/content-kit/listener.py, listener-ops,
+  listener-helpers, listener-stand-ins, listener.rs, world/content/listener.rs,
+  world/live/ported/listeners.rs) reruns every listener oracle (rows
+  byte-identical) and the listener scenarios; it must not change a dialogue
+  port's provenance (its stand-ins and patches apply to listener builds only).
+  A change to the dialogue kit or the dialogue-dsl stand-ins reruns the listener
+  oracles too: they build on them.
 
 ## Overview
 
@@ -159,12 +178,17 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
 
 ### Files every port edits
 
-One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. Its explorer target
-(`crates/headless/explore/<topic>.toml`) and live scenario are files of its own. Two ports collide
+One: its area's `mod.rs` (`pub mod <module>;`, sorted), plus its row in docs/content-index.md. The area is the
+source's place (the scaffold's `area_of`): `content/region/<kingdom>/<place>/...` is the place (lumbridge), a
+kingdom's own `dialogue`/`quest`/`handlers`/`diary` folder is the kingdom (asgarnia), and outside `region` it is the
+folder under `content/` (global); a path that fits none stops the scaffold until `--area` names one. So ports of
+different places never share a `mod.rs`. Its explorer target (`crates/headless/explore/<topic>.toml`) and live
+scenario are files of its own. Two ports collide
 there only when their lines land next to each other; take both sides. A port with its own `Host` also edits
 `oracle/content-kit/hosts.rs` (its block, at the marker) and `world/live/ported/mod.rs` (`mod <module>;`). A port
-that has to change a stand-in or a shared host changes every port's provenance (below): that belongs in its own PR,
-not in a wave of parallel ports.
+that has to change a stand-in, an action, a helper or a shared host changes the provenance of every port that uses
+it ("Per-port provenance" below): that belongs in its own PR, not in a wave of parallel ports. A new stand-in, action
+or helper file that no other port uses changes no other port's provenance.
 
 ## Dead ends
 
@@ -197,11 +221,21 @@ teleport, `ModeratorZone.teleport`; any quest read through the dialogue host). T
 `oracle/content-kit/dialogue.py` builds a dialogue port's oracle on top of the dialogue-dsl oracle instead of
 repeating it: the dialogue core and DSLs compiled unchanged, the original text the dialogue-dsl generator inserts, and
 its recording stand-ins (Player, NPC, PacketDispatch, InterfaceManager, ...). It adds the topic's sources, its own
-stand-ins (`oracle/content-kit/stand-ins/`, which replace a dialogue-dsl stand-in of the same path) and two harness
-actions (`DialogueOps.java`):
+stand-ins (`oracle/content-kit/stand-ins/`, which replace a dialogue-dsl stand-in of the same path), harness actions
+spliced into the dialogue-dsl `Oracle.act` (`oracle/content-kit/ops/<op>.java`: exactly one `case"<op>":{...}` per
+file, no other label and no `default`; spliced as `case"<op>":if(true){...}throw ...;`, so an action that completes
+without returning fails rather than falling through into the next) and helpers added to the Oracle class
+(`oracle/content-kit/helpers/<name>.java`, named after the method it declares):
 
 - `register` (`class`): ClassScanner's DIALOGUE branch, the no-argument constructor then `init()`;
-- `openId` (`key`, `npc`): `DialogueInterpreter.open(id, npc)`, what NPCTalkListener does on Talk-to.
+- `openId` (`key`, `npc`): `DialogueInterpreter.open(id, npc)`, what NPCTalkListener does on Talk-to;
+- `openArgs` (`key`, `args`): `DialogueInterpreter.open(id, args...)`, what other content does (CowMilkingPlugin's
+  `open(3807, true, true)`). Each argument is a JSON `true`/`false`, integer, string or `null` as itself,
+  `{"npc": i}` the case's NPC i, or `{"item": [id, amount]}` a new Item (recorded `newItem`). Natively the booleans,
+  ints, strings and NPCs are the dialogue library's `Arg`s; an Item is `content::java_plugin::item_value(item)` (an
+  `Arg::Object` named "Item"), which a port casts back with `item_arg`; `bool_arg` and `int_arg` unbox the others
+  as Java's casts do (out of range: Index, null: Null, another type: Cast). An NPC index out of range fails (Index)
+  while the arguments are built, before the open, after any Item before it; the generator refuses a fraction.
 
 Every dialogue-dsl action stays available (`handle` is the Continue packet: `c` the interface, `b` the button;
 options are buttons 2 and up; `close`, `input`, `closeEvent`, ...). The world is dialogue-dsl's (`npcs`, `attrs`,
@@ -225,8 +259,195 @@ touched: the kit builds in `runs/<topic>-oracle`.
 Adding to the kit: a stand-in a content source needs goes in `oracle/content-kit/stand-ins/<path>` (a Kotlin object
 for a Kotlin `object` such as GameWorld, so `GameWorld.settings` compiles as against the original); a recorded call
 it makes must be answered identically by the native recording host (a shared service: `oracle/content-kit/dialogue.rs`;
-a port's own: its block in `oracle/content-kit/hosts.rs`). A changed stand-in changes every dialogue port's provenance: regenerate each and check
+a port's own: its block in `oracle/content-kit/hosts.rs`). A new action is `ops/<op>.java` plus its arm in
+`dialogue.rs`; a new helper is `helpers/<name>.java`. A changed kit file changes the provenance of the ports that use
+it (below): rerun every content oracle, regenerate those whose `--check` reports a provenance difference, and check
 their corpora are byte-identical, or explain why not.
+
+### A port's own stand-ins (overlay)
+
+A port (or a family of ports, such as quests) that needs a stand-in no other port should see passes
+`overlay=<folder>` to `kit.main`: a folder laid out as `oracle/content-kit/stand-ins/<path>` whose files replace the
+kit or dialogue-dsl stand-in of the same path (`ORIGINAL_*` markers work there too); an overlay file that replaces no
+stand-in is refused (a new stand-in belongs in the kit, where it costs no port that does not load it). Every overlay
+file, and the pinned files inserted into them, is hashed into that port's provenance only. A path names one class,
+so there is no choice to make between layers: the kit stand-in of a path already replaces the dialogue-dsl one, and a
+port's file replaces whichever is there. Likewise a pinned source the port lists
+in its `SOURCES` replaces the stand-in of its path: compiling the original `QuestRepository.java` in place of the
+dialogue-dsl stub is listing it. Prefer the shared kit when other content will need the same member.
+
+### The kit's self-test
+
+`oracle/content-kit-selftest` is the kit's own corpus, not a port: the ported magic tutor run through `openArgs`
+with every argument kind (with failure sweeps), an overlay replacing the kit's `System` stand-in and the pinned
+`content/data/Quests.kt` replacing the kit's Quests stand-in. `suite::content_dialogues::kit_selftest` replays it
+natively and checks its provenance lists the replacements, not the kit files they replace;
+`suite::content_dialogues::java_plugin_argument_casts` checks `item_arg`, `bool_arg` and `int_arg`. Its CI entry is
+`oracle/ci.d/content-kit-selftest.toml`; content_registry accepts it without a `PORT`.
+
+### Per-port provenance
+
+A port's `fixtures/<topic>/provenance.json` hashes the kit files its corpus depends on, not the whole kit, so a kit
+change rewrites only the provenance of the ports it can affect and does not collide with ports in flight.
+`oracle/content-kit/dialogue.py` (`used_kit`) records, besides the generator, the dialogue-dsl build and the
+topic's sources:
+
+- the actions its cases call (`ops/<op>.java`);
+- the stand-ins its oracle's JVM initialised: the generator runs the cases with `-Xlog:class+init` and maps each
+  initialised class of the build to its source file by package and `SourceFile` attribute, in exact case (a
+  stand-in's `package` must match its folder, which the generator checks). Initialised, not loaded: the JVM
+  initialises a class exactly when the program first uses it (an instance, a static member, a subclass), so the set
+  follows the corpus on every platform and JDK; the verifier and the compilers load classes they never run, and
+  differently from machine to machine (GroundItem was loaded on Windows and not on Linux for the same corpus);
+- conservatively, the stand-ins another class may have copied at compile time without initialising them: a Java
+  stand-in with a compile-time constant (a `static` and `final` primitive or String field in any modifier order, or an
+  interface) whose class name appears in an initialised class's source or in another stand-in so included (followed
+  to a fixed point), and every Kotlin stand-in with `const` or `inline` anywhere;
+- the pinned files whose text is inserted into those stand-ins (`ORIGINAL_METHOD`/`ORIGINAL_LINE`);
+- every helper: they are members of the Oracle class, which every run loads, so a helper change (an overload, a
+  static initialiser, a shared field) is a change for every port. Helpers are small and change rarely.
+
+Why this keeps the guarantee: the oracle is deterministic, and code that is never run cannot change its output. A
+class the JVM did not initialise ran no code; an action no case calls is a `case` never taken (and cannot be fallen
+into). What compile time copies out of an uninitialised class is covered by the conservative rule. A kit change that
+makes a port use,
+call or copy something new changes that port's recomputed provenance, which `--check` refuses until it is
+regenerated; a change to a file a port's provenance lists does the same. `dialogue.py` itself, the dialogue-dsl
+build and `oracle/login/generate.py` stay in every port's provenance: a change there is a change of the build.
+Every content port's CI entry declares `always`, so each runs on every pull request and no input-based skip can
+hide a newly used file.
+
+## The listener kit
+
+Content written as an `InteractionListener` (`on(id, NPC, "talk-to") { player, node -> ... }`, scenery and item
+options, `onUseWith`, `onEquip`, `setDest`) ports like a dialogue: one command lays it out, the porter writes the cases
+and the handler bodies, and the registry, the replay test and the live registration come from the module's own
+declaration.
+
+```
+cargo xtask content-scaffold listener content/region/misthalin/lumbridge/handlers/FredChestListener.kt
+```
+
+The proof ports: BurthorpeBusySoldierListener (Talk-to sends a message; docs/burthorpe-busy-soldier-listener.md),
+SawmillListener (Talk-to opens a dialogue by key, an interface, a shop, a destination override;
+docs/sawmill-listener.md) and FredChestListener (scenery options replacing the scenery; docs/fred-chest-listener.md).
+
+### What a listener port is made of
+
+| Piece | Where | Made by |
+| --- | --- | --- |
+| The oracle: the class compiled **unchanged** over the listener kit, on JDK 11 | `oracle/<topic>/generate.py` (calls `oracle/content-kit/listener.py`'s `main`) | scaffold |
+| The cases | `oracle/<topic>/cases.py` | porter |
+| The corpus and its provenance (`kit: "listener"`) | `fixtures/<topic>/` | the generator |
+| CI | `oracle/ci.d/<topic>.toml` | scaffold |
+| The native module: `CLASS`, `pub const LISTENER: content::listener::Port` (class, topic, `live`), `listener()`, `define_listeners` (and `define_destination_overrides` when the class has one) and the handlers | `crates/server/src/world/content/<area>/<module>.rs` | scaffold (registrations and refusing stubs), then porter |
+| Its declaration | one sorted `pub mod` line in `world/content/<area>/mod.rs` | scaffold |
+| The registry (`content::LISTENERS`, `content::interaction_listener`) and the replay test `suite::content_listeners::<area>::<module>` | generated by `crates/server/build.rs` from each module's `LISTENER` | nobody |
+| Registration for the live world: `live: true` | the module | porter |
+| A live_world scenario | `crates/server/tests/live_listeners/<name>.toml` (format in that folder's README.md) | porter |
+| The port's document and its row in docs/content-index.md | `docs/<topic>.md` | scaffold (stub), porter |
+
+### The oracle
+
+`oracle/content-kit/listener.py` builds on the dialogue kit (`dialogue.py`, itself on the dialogue-dsl build), so a
+listener that opens a dialogue, sends a message or opens a shop records exactly what a dialogue port records. It
+compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.kt, and adds, for listener topics only:
+
+- the listener stand-ins (`oracle/content-kit/listener-stand-ins/`): a recording `InteractionListeners` object with
+  every member InteractionListener.kt calls (each registration recorded as called, `listen.add`, `listen.addIds`,
+  `listen.addOptions`, `listen.addUse`, `listen.addUses`, `listen.addUseAny`, `listen.addEquip`, `listen.addUnequip`,
+  `listen.dest`, `listen.destOptions`, `listen.destIds`, with its arguments and the handler's label, and the handler
+  kept under the original's key); a `Scenery` node (`sceneryId`, `sceneryLocation` recorded); a `Node` with the
+  original's casts; `Location.create`; the ContentAPI members listener content calls that the dialogue kit lacks
+  (`replaceScenery`); `SpadeDigListener`. Each replaces a dialogue-dsl or kit stand-in of the same path in listener
+  builds only: no dialogue port's provenance changes;
+- two patches applied in listener builds only: Item is a Node, and `InterfaceManager.open(component)` (recorded
+  "openInterface");
+- the listener actions, one per file under the kit's rule (`oracle/content-kit/listener-ops/<op>.java`, each the one
+  action `case"op":{...}`, spliced after the kit's own), and the harness helper `Listen`
+  (`oracle/content-kit/listener-helpers/Listen.java`, a member of the Oracle class). They live outside the kit's `ops/`
+  and `helpers/` so that no dialogue port loads or hashes them:
+  - `define` (class): ClassScanner's InteractionListener branch, the no-argument constructor then `defineListeners()`
+    and `defineDestinationOverrides()`;
+  - `interact` (type, id, option, node): the handler `get(id, type, option) ?: get(option, type)` finds, invoked with
+    the player and the node as the listener's arrival does; "none" when nothing is registered;
+  - `use` (type, usedId, withId, used, with): the use-with handler (for ITEM, the flipped lookup next, the nodes
+    swapped, as `InteractionListeners.run` does);
+  - `equip` (id, node, equip) and `dest` (type, id, option, node: the override's [x, y, z]).
+
+  A node is `["npc", i]` (the case's NPC), `["scenery", i]` (the case world's `scenery` entry `[id, x, y, z]`),
+  `["item", i]` or `["player"]`. Every dialogue kit and dialogue-dsl action and world key stays available.
+
+`ListenerKit` (listener.py) is the dialogue kit's `Kit` with these added, each recorded at its own path: a listener
+port's provenance lists, as a dialogue port's does ("Per-port provenance" above), the kit and listener actions its cases
+call, the kit and listener stand-ins its JVM initialised (or may have copied from) with the original text inserted into
+them, every kit and listener helper, `listener.py` and `dialogue.py`.
+
+The lookups are the harness's (unrecorded): the registry's own lookups, lowercasing, duplicate checks, locks, events
+and movement are ported and checked by interaction-listeners-oracle. The destination lookup is
+`getOverride(type, id, option) ?: (type, id) ?: (type, option lowercased)`, as `InteractionListeners.run` asks. The corpus establishes what the content does:
+which registrations it makes in which order with which function objects, and what each handler does with its node.
+
+**Lambda identity.** Kotlin makes a lambda that captures nothing once, for every instance of the class, and one that
+reads a property of the class (FredChestListener's `OPEN`) again for each instance. The labels show it (a case that
+defines the class twice). Natively a handler is `Handler::new(name, run)` or `Handler::capturing(name, run)`, `name`
+the suffix of the Kotlin lambda's class (`defineListeners$1`, numbered in source order per method, a nested lambda
+taking a number too); the recording host labels them as the JVM does.
+
+### The native side
+
+`world::content::listener`: the registration calls a port makes, one per InteractionListener member (`l::on`,
+`l::on_ids`, `l::on_generic`, `l::on_use_with`, `l::on_use_with_ids`, `l::on_use_any_with`, `l::on_use_with_player`,
+`l::on_equip`, `l::set_dest`, `l::set_dest_options`, `l::set_dest_ids`), the handler types (`On`, `Use`, `Dest`), the
+node a handler receives (`Node::{Npc, Scenery, Item, Player}` with the original's casts) and `ListenerHost`:
+`content::Host` (the shared services and the dialogue host) and `banker::BankHost` (ContentAPI `sendMessage`), plus
+`listen` (one registration), the scenery reads, `replace_scenery`, `open_interface` and `open_dialogue`
+(`dialogueInterpreter.open(key, args...)`; a node passed on as an Object is `Node::arg`, with no cast). Live,
+`open_dialogue` of a key with no ported dialogue plugin is a dead end (below): refused by name, never the silent false
+the empty registry would answer. A call no member answers is a
+new `ListenerHost` member (recorded identically in `oracle/content-kit/listener.rs`, answered live in
+`world/live/ported/listeners.rs` or refused by name), or, when only one port makes it, the port's own `Host`.
+
+The replay (`oracle/content-kit/listener.rs`, `suite::content_listeners`) runs the corpus over the dialogue-dsl
+recording host: `listen` records each registration as the stand-in does and keeps the handler, and the actions fire it.
+
+### Live
+
+`Live::install_ported_listeners` (world/live/ported/listeners.rs, at boot after `install_ported`) walks
+`scan.contentInterfaces` and runs each live class's `define_listeners` and `define_destination_overrides` into the
+world's InteractionListeners registry (`item_actions.listeners`, the registry every live listener uses: the original's
+keys, lowercasing and duplicate checks), each function's value the port's handler and its class the Kotlin lambda's.
+The registry's run paths do the rest (movement, the destination override, arrival, zones, locks, events); at arrival
+`invoke_on`/`invoke_use` (world/live/items.rs) and the listener movement's override (world/live/talk.rs) hand a ported
+function to `Live::ported_on`/`ported_use`/`ported_dest`, which run the handler with the whole world and send the
+frames it queued. As in ClassScanner, a class that fails to register is logged ("Error loading content") and the scan
+goes on. An NPC's own listener comes before NPCTalkListener's generic "talk-to", as in the original.
+
+A destination override is evaluated once, when the walk is made (`listener_movement`); the original evaluates it at
+each path search. That is the same answer for an override that does not depend on where the target stands (a fixed
+tile, as SawmillListener's); an override that reads the target's position (MTAListeners' tile next to a moving NPC)
+needs the per-search evaluation joined first, so such a port is not live until then.
+
+The live scenarios (`tests/live_listeners/<name>.toml`, run by `listener_scenario` in live_world.rs): where the
+character logs in, then steps that click an NPC's or a scenery's option (by its index in the definition) and wait for a
+game message, an interface, an interface text or a scenery change.
+
+### The recipe
+
+As for a dialogue (above), with these differences: scaffold with the `listener` kind (it writes the registrations it
+can read, with each lambda's name and source, and a refusing stub per handler; read the source: ids it cannot resolve
+are TODOs, and a lambda that captures the instance must be made `Handler::capturing`); write cases that cover the
+registration (swept), each handler on its node (swept), the options' case, an unregistered option and node, firing
+before registration, a node of another kind and a second definition; replay with `suite::content_listeners`; set
+`live: true` and add a `tests/live_listeners` scenario.
+
+### Not in the kit yet
+
+`onUseWithWildcard`, `defineInteraction` (interaction metadata and its scripts), `onDig` and `flagInstant` fail the
+generator loudly (their stand-ins throw): a class that uses them needs the kit extended first. The deprecated
+`on(option, type)` has no registration call yet. Live, a ground item node is refused by name. Option handler plugins
+(`OptionHandler.newInstance` writing into definitions) other than the NPC ones the dialogue kit's `registerOption` and
+`option` actions cover have no shared layer yet.
 
 ## Two conventions in the tree
 
@@ -243,12 +464,12 @@ their corpora are byte-identical, or explain why not.
 
 The scaffold's `generic` kind writes the native module (constants and the outside calls as a `Host` trait, not joined
 to `content::Host`), the area registration and the doc stub only: no oracle, test, recording or live answers, or
-registration. There is no shared oracle layer for listeners or option handlers yet: write
-`oracle/<topic>/generate.py` from the closest existing corpus, using the shared compiler
-(`oracle/login/generate.py`: `run`, `read`, `method`, `artifacts`, `SOURCES`) as every generator does. The best
-models: `oracle/global-items2` (InteractionListener and option handler content with HashMap-order and generator
-draws), `oracle/global-handlers` (registrations and option handlers), and the use-with listeners of #16. A shared
-listener layer, built like the dialogue kit on one of those, is the next kit step.
+registration. InteractionListener classes have the listener kit (above). Other option handlers and content the kits
+do not cover have no shared oracle layer yet: write `oracle/<topic>/generate.py` from the closest existing corpus,
+using the shared compiler (`oracle/login/generate.py`: `run`, `read`, `method`, `artifacts`, `SOURCES`) as every
+generator does. The best models: `oracle/global-items2` (InteractionListener and option handler content with
+HashMap-order and generator draws), `oracle/global-handlers` (registrations and option handlers), and the use-with
+listeners of #16.
 
 ## Rules every port keeps (from AGENTS.md)
 

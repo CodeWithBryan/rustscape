@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original Cook's Assistant: CooksAssistant and LumbridgeCookDialogue (cooks-assistant)"
+xtask = ["cooks-assistant-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

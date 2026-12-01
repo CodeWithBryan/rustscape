@@ -1,0 +1,1 @@
+   case"define":{Object l=Class.forName((String)a.get("class")).getDeclaredConstructor().newInstance();((core.game.interaction.InteractionListener)l).defineListeners();((core.game.interaction.InteractionListener)l).defineDestinationOverrides();return null;}

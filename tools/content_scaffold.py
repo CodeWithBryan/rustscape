@@ -4,7 +4,8 @@
     cargo xtask content-scaffold dialogue <source>          (the same, through xtask)
 
 `dialogue` is for a DialoguePlugin / DialogueLabeller / DialogueBuilderFile source. It writes, for topic T (the
-first class's name in kebab case) and module M (snake case) in area A (the source's region folder), only files of
+first class's name in kebab case) and module M (snake case) in area A (the source's place: its city, its kingdom
+for a kingdom's dialogue/quest/handlers/diary folder, or content/<folder> outside region; `area_of`), only files of
 the port's own:
 
     oracle/T/generate.py            the oracle: the source compiled unchanged over the dialogue content kit
@@ -28,6 +29,14 @@ template (crates/server/tests/live_dialogues/) with the NPC's start-up spawn. No
 `generic` (an InteractionListener, an option handler, anything else) writes the native module (its `Host` trait is
 not joined to `content::Host`), the area registration and the docs stub, and lists the outside calls: the kit has no
 shared oracle layer, live answers or registration for those yet (see the recipe).
+
+`quest` takes a registered quest class (its simple name, class name or source; parsed by tools/port_quests.py) and
+lays out a quest port of the quest-content kit (docs/quest-kit.md): it lists every pinned source that names the
+quest's Quests constant (with the lines, the classes and whether the class scan registers them) and the other quests
+its dialogue reads, then writes the scanned DialoguePlugin's native module (as the dialogue kind, its PORT on the
+quest's topic), one oracle oracle/T/ over the quest kit overlay for the quest class and that dialogue together, its
+CI fragment and a scenario stub crates/server/tests/live_quests/M.toml. More than one scanned dialogue, a class the
+scan does not register or a source it cannot parse stops it with the reason. Listeners are listed, not laid out.
 
 Every generated file is UTF-8 with LF line endings.
 """
@@ -84,21 +93,71 @@ def snake(name):
     return kebab(name).replace('-', '_')
 
 
+# Folders directly under a kingdom (content/region/<kingdom>/<folder>) that group by role, not place: their content
+# belongs to the kingdom, not to an area named "dialogue" or "quest" that every kingdom's wave would share.
+KINGDOM_ROLE_FOLDERS = {'dialogue', 'diary', 'handlers', 'quest'}
+
+
 def area_of(relative):
+    """The world/content folder of a source: its place. content/region/<kingdom>/<place>/... is the place
+    (region/misthalin/lumbridge/dialogue/X: lumbridge); content/region/<kingdom>/<role folder>/... the kingdom
+    (region/asgarnia/dialogue/X: asgarnia); content/<top>/... outside region the top folder (global/dialogue/X:
+    global). Anything else stops the scaffold: pass --area."""
     parts = pathlib.PurePosixPath(relative).parts
-    if len(parts) > 3 and parts[:2] == ('content', 'region'):
-        return parts[3]
-    if len(parts) > 2 and parts[0] == 'content':
+    if parts[:2] == ('content', 'region') and len(parts) > 4:
+        return parts[2] if parts[3] in KINGDOM_ROLE_FOLDERS else parts[3]
+    if parts[:1] == ('content',) and len(parts) > 2 and parts[1] != 'region':
         return parts[1]
-    return 'misc'
+    raise SystemExit(f'cannot tell the area of {relative} (expected content/region/<kingdom>/<place or role>/... or '
+                     'content/<folder>/...): pass --area')
+
+
+def blank(text):
+    """The text with every comment and string or char literal replaced by spaces (newlines kept), so offsets and
+    lines stay where they were and no bracket or keyword inside one is read as code."""
+    def spaces(m):
+        return re.sub(r'[^\n]', ' ', m.group(0))
+    return re.sub(r'(?s)/\*.*?\*/|//[^\n]*|"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'', spaces, text)
+
+
+def depth_at(code, offset):
+    """The brace depth at `offset` of blanked code."""
+    return code.count('{', 0, offset) - code.count('}', 0, offset)
+
+
+# A class declaration: annotations and modifiers, the name, a Kotlin primary constructor, then the superclass, which
+# may be qualified (`: core.game.dialogue.DialoguePlugin(player)`); its simple name is kept.
+CLASS = re.compile(r'(?:@\w+(?:\([^)]*\))?\s+)*'
+                   r'(?:(?:public|private|internal|protected|open|final|abstract|sealed|data|inner|static|enum|annotation|value)\s+)*'
+                   r'class\s+(\w+)\s*(?:<[^>{]*>\s*)?(?:(?:@\w+\s+)*(?:public|private|internal|protected)?\s*constructor\s*)?'
+                   r'(?:\((?:[^()]|\([^()]*\))*\))?\s*(?:(:|extends)\s*((?:[a-z_]\w*\s*\.\s*)*[A-Z]\w*))?')
 
 
 def classes(text):
-    """(name, superclass) of each top-level class the source declares."""
-    pattern = (r'(?m)^(?:@\w+\s+)*(?:(?:public|private|internal|protected|open|final|abstract|sealed|data|inner|static)\s+)*'
-               r'class\s+(\w+)\s*'
-               r'(?:\([^)]*\))?\s*(?::\s*(\w+)|extends\s+(\w+))?')
-    return [(m.group(1), m.group(2) or m.group(3)) for m in re.finditer(pattern, text)]
+    """(name, superclass) of each top-level class the source declares, indented or not; the superclass is its simple
+    name (None when it has none). A top-level `class` keyword this cannot read is an error, not a guess: the scaffold
+    would otherwise write stubs for the wrong class."""
+    code = blank(text)
+    out = []
+    for m in re.finditer(r'\bclass\b', code):
+        if depth_at(code, m.start()) != 0 or re.search(r'(::|\.)\s*$', code[:m.start()]):
+            continue  # nested, or `Foo::class` / `x.class`
+        start = code.rfind('\n', 0, m.start()) + 1
+        line = code[start:]
+        found = CLASS.match(code, start + len(line) - len(line.lstrip(' \t')))
+        # Without a superclass read, the header must end there (its body, the line's end, or the interfaces a Java
+        # class implements): anything else (`<T : Comparable<T>>`, constructor parentheses nested deeper than the
+        # pattern reads) is a header this did not read, not a class without a superclass.
+        rest = code[found.end():].lstrip(' \t') if found else ''
+        ended = found and re.search(r'\n[ \t]*$', found.group(0))  # the pattern's whitespace ran past the line's end
+        unread = found and not found.group(3) and not ended and not re.match(r'(?:\{|\n|;|$|implements\b|where\b)', rest)
+        if not found or found.start(1) < m.start() or unread:
+            end = code.find('\n', m.start())
+            raise SystemExit(f'cannot read the class declaration at line {code.count(chr(10), 0, m.start()) + 1}: '
+                             f'{text[start:end if end >= 0 else len(text)].strip()!r}')
+        superclass = re.sub(r'\s+', '', found.group(3)).rsplit('.', 1)[-1] if found.group(3) else None
+        out.append((found.group(1), superclass))
+    return out
 
 
 def balanced(text, start):
@@ -141,6 +200,10 @@ def outside_calls(text, local, skipped=None):
     code = re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
     code = re.sub(r'(?s)/\*.*?\*/|//[^\n]*', '', code)
     code = re.sub(r'(?m)^\s*(?:package|import)\s.*$', '', code)
+    # A fully qualified name is its simple name (`core.game.dialogue.FacialExpression.HAPPY`, `core.ServerConstants`).
+    code = re.sub(r'(?<![\w.])(?:core|content|org|java|javax|kotlin)\s*\.\s*(?:[a-z_]\w*\s*\.\s*)*(?=[A-Z])', '', code)
+    # The arguments `open` receives (`vararg args: Any?`, `Object... args`): `args.size` reads them, not a service.
+    local = set(local) | set(re.findall(r'\bvararg\s+(\w+)', code)) | set(re.findall(r'\.\.\.\s*(\w+)', code))
     found = {}
     # Receiver-qualified: GameWorld.settings?.name, player.questRepository.getStage(...)
     for m in re.finditer(r'(?<![\w.])([A-Za-z_]\w*)((?:\s*[?!]*\.\s*[A-Za-z_]\w*(?:\([^()]*\))?)+)', code):
@@ -406,6 +469,7 @@ def cases_py(topic, plugin_classes, ids, prefix):
              '`cases()` yields (case, sweep). A case is the dialogue-dsl world (npcs, attrs, items, male, ...: see',
              "oracle/dialogue-dsl/Harness.java `world`) plus the kit's (`settings`: null for no settings, `serverName`)",
              'and its `actions`. Actions: `register` (class: the scanned name), `openId` (key, npc: an index into npcs),',
+             '`openArgs` (key, args: open(id, args...); true/false, ints, strings, null, {"npc": i}, {"item": [id, n]}),',
              '`handle` (c: interface, b: button, the Continue packet), `close`, `input` (v), `closeEvent` and the other',
              'dialogue-dsl actions. `sweep` is the index of an action whose recorded calls each fail once in turn, or None.',
              '"""', '']
@@ -485,16 +549,248 @@ def rustfmt(written):
         print(f'rustfmt did not run ({error}): run cargo fmt')
 
 
+# Calls that change a quest's state: `getQuest(Quests.X)` followed by `start`, `finish` or `setStage`, the
+# ContentAPI writers, and `questRepository.setStage(Quests.X, ...)`. Reads (`getQuest(...).getStage`,
+# `getQuestStage`, `isQuestComplete`, `questRepository.getStage`) are not drivers.
+QUEST_DRIVERS = (r'getQuest\(\s*Quests\.\w+\s*\)[?!]*\.(start|finish|setStage)\(|setQuestStage\(|startQuest\(|'
+                 r'finishQuest\(|questRepository\??\.setStage\(\s*Quests\.')
+
+
+def quest_row(name):
+    """The registered quest class named `name` (a simple name, a class name, or its source path), parsed by
+    tools/port_quests.py's `registered()` (ClassScanner's QUEST classes of the class scan, their Quest(...) calls)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('port_quests', ROOT / 'tools/port_quests.py')
+    port_quests = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(port_quests)
+    rows = port_quests.registered()
+    wanted = pathlib.PurePosixPath(name.replace('\\', '/'))
+    simple = wanted.stem if wanted.suffix in ('.kt', '.java') else name.split('.')[-1]
+    matches = [r for r in rows if r['cls'].split('.')[-1] == simple]
+    if len(matches) != 1:
+        sys.exit(f'{name}: {len(matches)} registered quest classes named {simple} (the class scan registers '
+                 f'{len(rows)}; a quest the scan does not register is not a quest port)')
+    return matches[0]
+
+
+def quest_readers(constant, quest_path):
+    """Every pinned source outside the quest class that names Quests.<constant>: (relative, classes, the scanned
+    classes among them, the lines naming it, the other Quests constants it reads)."""
+    scan = (ROOT / 'crates/server/src/startup/scan_order.txt').read_text(encoding='utf-8')
+    initializable = set(scan.split('[scan.initializable]\n', 1)[1].split('\n[', 1)[0].split())
+    token = re.compile(r'\bQuests\.' + re.escape(constant) + r'\b')
+    found = []
+    for path in sorted(list(SERVER.rglob('*.kt')) + list(SERVER.rglob('*.java'))):
+        relative = path.relative_to(SERVER).as_posix()
+        if relative in (quest_path, 'content/data/Quests.kt'):
+            continue
+        text = path.read_text(encoding='utf-8')
+        if not token.search(text):
+            continue
+        lines = [l.strip() for l in text.split('\n') if token.search(l)]
+        package = re.search(r'(?m)^\s*package\s+([\w.]+)', text)
+        prefix = package.group(1) + '.' if package else ''
+        declared = classes(text)
+        scanned = [n for n, _ in declared if prefix + n in initializable]
+        others = sorted(set(re.findall(r'\bQuests\.([A-Z0-9_]+)\b', text)) - {constant})
+        found.append((relative, declared, scanned, lines, others))
+    return found
+
+
+def quest_generate_py(topic, quest_path, dialogues, constant):
+    # The dialogue first: a port's area is read from its first source (tools/test_content_scaffold.py).
+    sources = dialogues + [quest_path, 'content/data/Quests.kt', 'core/game/node/entity/player/link/quest/Quest.java',
+                           'core/game/node/entity/player/link/quest/QuestRepository.java',
+                           'core/game/requirement/Requirement.kt']
+    listed = ''.join(f"    '{s}',\n" for s in sources)
+    return f'''"""Run the original {constant} quest (its Quest class and the dialogues that read its stage) on JDK 11 over the
+dialogue content kit (oracle/content-kit/dialogue.py) with the quest kit's overlay (oracle/quest-kit/stand-ins), and
+record what it does. Laid out by tools/content_scaffold.py's quest kind (docs/quest-kit.md).
+
+The original Quest, QuestRepository, Quests and Requirement.kt are listed among the sources, so they replace the
+dialogue-dsl stand-ins of the same paths. Java/Kotlin are test oracles only; --check never rewrites a fixture.
+"""
+import importlib.util
+import pathlib
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+RUN = 'runs/{topic}-oracle'  # where the kit builds (tools/run_oracles.py reads this name)
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+kit = load('content_kit_dialogue', ROOT / 'oracle/content-kit/dialogue.py')
+cases = load('{snake(topic)}_cases', HERE / 'cases.py')
+
+SOURCES = [
+{listed}]
+SCOPE = (
+    'TODO: the sources compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content '
+    'kit with the quest kit overlay; what the cases cover and what they do not (oracle/cooks-assistant/generate.py '
+    'is the model).'
+)
+
+if __name__ == '__main__':
+    kit.main('{topic}', SOURCES, cases, SCOPE, __doc__, overlay=ROOT / 'oracle/quest-kit/stand-ins')
+'''
+
+
+def quest_cases_py(topic, row, quest_class, dialogue_classes, ids, others):
+    defs = ''.join(f"#   ['{o}', index, button, points, configs...],  # TODO: its Quest(...) values\n" for o in others)
+    first = dialogue_classes[0] if dialogue_classes else 'TODO'
+    npc = ids[0][1] if ids else 0
+    return f'''"""Cases for {topic}: what the original {row['quest']} quest does, recorded by oracle/{topic}/generate.py.
+
+`cases()` yields (case, sweep). A case is the dialogue-dsl world plus the quest kit's `questClasses` (registered
+through ClassScanner's QUEST branch), `questDefinitions` (other registered quests the classes read, by their
+constructor values) and `questStages` (the saved stage of each quest index). oracle/cooks-assistant/cases.py is the
+model.
+"""
+
+QUEST = '{quest_class}'
+CLASS = '{first}'
+NPC = {npc}
+INDEX = {row['index']}
+# The other quests the classes read, for `questDefinitions`:
+{defs}
+
+def case(name, actions, sweep=None, stage=0, **world):
+    out = dict(name=name, actions=actions)
+    out.update(world)
+    out.setdefault('npcs', [NPC])
+    out['questClasses'] = [QUEST]
+    out['questDefinitions'] = []
+    out['questStages'] = {{str(INDEX): stage}}
+    return out, sweep
+
+
+def cases():
+    yield from ()  # TODO: designed cases at every stage band (--check and the replay refuse an empty corpus)
+'''
+
+
+def quest_scenario_stub(module, row, npc, at):
+    return (f'# A live_world quest scenario (tests/live_quests/README.md). TODO: walk every stage as a player does.\n'
+            f'quest = "{row["quest"]}"\n'
+            f'npc = {npc}\n'
+            f'at = {at if at else "[0, 0, 0]  # TODO: near the NPC"}\n'
+            f'character = "{module.replace("_", "")[:12]}"\n\n'
+            '[[step]]\n'
+            'stage = 0\n')
+
+
+def quest_main(args):
+    """`quest <QuestClass>`: lays out a quest port (docs/quest-kit.md, section 1)."""
+    row = quest_row(args.source)
+    quest_class = row['cls']
+    quest_path = next((quest_class.replace('.', '/') + ext for ext in ('.kt', '.java')
+                       if (SERVER / (quest_class.replace('.', '/') + ext)).is_file()), None)
+    if quest_path is None:
+        sys.exit(f'{quest_class}: no source under {SERVER.relative_to(ROOT)}')
+    constant = row['quest']
+    topic = args.topic or kebab(quest_class.split('.')[-1])
+    module = snake(topic)
+    print(f'{quest_class}: Quest(Quests.{constant}, index {row["index"]}, button {row["button"]}, points '
+          f'{row["points"]}, configs {row["configs"]}); overrides {row["overrides"] or "none"}')
+    print(f'\nThe sources that name Quests.{constant}:')
+    dialogues, listeners, readers, files, others = [], [], [], [], set()
+    for relative, declared, scanned, lines, other in quest_readers(constant, quest_path):
+        kinds = ', '.join(f'{n} ({s or "no superclass"}{", scanned" if n in scanned else ""})' for n, s in declared)
+        print(f'  {relative}: {kinds}')
+        for line in lines:
+            print(f'      {line}')
+        plugin = [n for n, s in declared if s in ('DialoguePlugin', 'SimpleDialoguePlugin') and n in scanned]
+        # A dialogue joins the quest's corpus when it changes the quest's state (QUEST_DRIVERS); a dialogue that only
+        # reads it is its own port, answered by the registry.
+        drives = any(re.search(QUEST_DRIVERS, l) for l in lines)
+        if plugin and drives:
+            dialogues.append((relative, plugin))
+            others.update(other)
+        elif plugin:
+            readers.append(relative)
+        elif drives and any(s in ('DialogueLabeller', 'DialogueFile', 'DialogueBuilderFile') for _, s in declared):
+            files.append(relative)
+        elif any(s in ('InteractionListener', 'InterfaceListener') for _, s in declared):
+            listeners.append(relative)
+    if others:
+        print(f'\nOther quests the dialogues read (the live registry answers them as NotPorted objects; the corpus '
+              f'registers them by their constructor values): {", ".join(sorted(others))}')
+    if files:
+        sys.exit('\nDialogue files drive the quest (' + ', '.join(files) + '): the quest kind lays out a scanned '
+                 'DialoguePlugin that drives it, not a file reached from another dialogue; lay this port out by hand')
+    if not dialogues:
+        sys.exit(f'\nNo scanned DialoguePlugin drives Quests.{constant}: nothing for the quest kind to lay out')
+    if len(dialogues) > 1:
+        sys.exit(f'\n{len(dialogues)} scanned DialoguePlugins read the quest: the quest kind lays out one corpus with '
+                 'one dialogue port so far; port the others with the dialogue kind and join them by hand')
+    written = []
+    ids, dialogue_classes = [], []
+    if dialogues:
+        relative, plugin = dialogues[0]
+        text = (SERVER / relative).read_text(encoding='utf-8')
+        found = classes(text)
+        plugin_classes = [(n, s) for n, s in found if s in ('DialoguePlugin', 'SimpleDialoguePlugin')]
+        file_classes = [(n, s) for n, s in found if s in ('DialogueLabeller', 'DialogueFile', 'DialogueBuilderFile')]
+        package = re.search(r'(?m)^\s*package\s+([\w.]+)', text)
+        prefix = package.group(1) + '.' if package else ''
+        dialogue_classes = [prefix + n for n in plugin]
+        dialogue_module = snake(kebab(plugin[0]))
+        area = args.area or area_of(relative)
+        calls, shared = split_shared(outside_calls(text, {n for n, _ in found}, []))
+        ids = ids_of(text)
+        write(f'crates/server/src/world/content/{area}/{dialogue_module}.rs',
+              native_module(relative, topic, plugin_classes, file_classes, ids, calls, shared, prefix), args.force,
+              written)
+        add_mod(f'crates/server/src/world/content/{area}/mod.rs', dialogue_module, written)
+        if calls:
+            write(f'crates/server/src/world/live/ported/{dialogue_module}.rs',
+                  live_rs(dialogue_module, area, calls, relative), args.force, written)
+            add_mod('crates/server/src/world/live/ported/mod.rs', dialogue_module, written, public=False)
+            insert('oracle/content-kit/hosts.rs', '// content-scaffold: recording hosts',
+                   recording_host(dialogue_module, area, calls), written)
+    write(f'oracle/{topic}/generate.py', quest_generate_py(topic, quest_path, [r for r, _ in dialogues], constant),
+          args.force, written)
+    write(f'oracle/{topic}/cases.py', quest_cases_py(topic, row, quest_class, dialogue_classes, ids, sorted(others)),
+          args.force, written)
+    write(f'oracle/ci.d/{topic}.toml',
+          f'[[check]]\nname = "Reproduce original {constant} quest ({topic})"\nxtask = ["{topic}-oracle", "--check"]\n'
+          'always = "runs through xtask\'s <topic>-oracle fallback arm, whose generator the input check cannot resolve"\n',
+          args.force, written)
+    npc = ids[0][1] if ids else 0
+    write(f'crates/server/tests/live_quests/{module}.toml', quest_scenario_stub(module, row, npc, spawn_of(npc)),
+          args.force, written)
+    rustfmt(written)
+    print('\nWrote:\n' + '\n'.join('  ' + w for w in written))
+    if listeners:
+        print('\nListeners that name the quest wait for the listener form (listener-kit); nothing is laid out for '
+              'them:\n' + '\n'.join('  ' + l for l in listeners))
+    content = ''.join(p.read_text(encoding='utf-8') for p in (ROOT / 'crates/server/src/world/content').rglob('*.rs'))
+    if f'"{quest_class}"' not in content:
+        print('\nThe quest class has no native port: write it as a quests::Quest (world/content/lumbridge/'
+              'cooks_assistant.rs is the model) and add it to PORTED in world/live/quests.rs.')
+    print(f'\nNext: fill oracle/{topic}/cases.py and SCOPE, run `cargo xtask {topic}-oracle` (then --check), port the '
+          'dialogue stubs, answer its Host in oracle/content-kit/hosts.rs and live, run the replay, then walk the quest '
+          f'in crates/server/tests/live_quests/{module}.toml (docs/quest-kit.md).')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('kind', choices=['dialogue', 'generic'])
+    parser.add_argument('kind', choices=['dialogue', 'generic', 'quest'])
     parser.add_argument('source', help='the original source, relative to reference/server/Server/src/main (or a full path)')
     parser.add_argument('--topic', help='oracle/fixtures folder name (default: the first class in kebab case)')
-    parser.add_argument('--area', help="world/content folder (default: the source's region folder)")
+    parser.add_argument('--area', help="world/content folder (default: the source's place, see area_of)")
     parser.add_argument('--force', action='store_true', help='overwrite files the scaffold writes')
     parser.add_argument('--no-generate', action='store_true', help='do not run the generator for the empty corpus')
     parser.add_argument('--java-home', help='JDK for the generator (default: RS09_ORACLE_JAVA_HOME, then java on PATH)')
     args = parser.parse_args()
+    if args.kind == 'quest':
+        return quest_main(args)
     source = pathlib.Path(args.source)
     relative = source.resolve().relative_to(SERVER.resolve()).as_posix() if source.is_absolute() else source.as_posix()
     text = (SERVER / relative).read_text(encoding='utf-8')
@@ -505,13 +801,14 @@ def main():
     file_classes = [(n, s) for n, s in found if s in ('DialogueLabeller', 'DialogueFile', 'DialogueBuilderFile')]
     if args.kind == 'dialogue' and not plugin_classes + file_classes:
         sys.exit(f'{relative} declares no dialogue class ({found}); use the generic kind')
-    topic = args.topic or kebab(found[0][0])
+    # Named after the dialogue class, not whichever class the file declares first (an enum or a helper class).
+    topic = args.topic or kebab((plugin_classes + file_classes + found)[0][0])
     module = snake(topic)
     area = args.area or area_of(relative)
     skipped = []
     calls, shared = split_shared(outside_calls(text, {n for n, _ in found}, skipped))
     ids = ids_of(text)
-    package = re.search(r'(?m)^package\s+([\w.]+)', text)
+    package = re.search(r'(?m)^\s*package\s+([\w.]+)', text)
     prefix = package.group(1) + '.' if package else ''
     written = []
     if len(plugin_classes) > 1:

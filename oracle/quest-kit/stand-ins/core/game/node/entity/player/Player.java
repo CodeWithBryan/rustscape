@@ -1,0 +1,77 @@
+// The quest kit's Player (oracle/quest-kit): the content kit's Player (oracle/content-kit/stand-ins) with the
+// original QuestRepository in place of the dialogue-dsl stub. The repository is made at its first use: the case's
+// quest classes (world "questClasses") are registered first through ClassScanner's QUEST branch (original text),
+// as the original registers every quest at start-up before any player exists, then `new QuestRepository(player)`
+// and the case's saved stages (world "questStages": index -> stage). removeAttribute is recorded as
+// "removeAttribute" (common-verbs' name); getName answers the username unrecorded.
+package core.game.node.entity.player;
+import oracle.Rec;import java.util.*;
+import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
+public class Player extends core.game.node.entity.Entity {
+ public final int oid;private PacketDispatch dispatch;private InterfaceManager manager;private DialogueInterpreter interpreter;
+ private String username;private boolean male=true;private final Map<String,Object> attributes=new TreeMap<>();
+ public Location rawLocation=new Location(3222,3218,0);
+ private final core.game.container.Container inventory,bank,equipment;private core.game.node.entity.player.link.quest.QuestRepository quests;private static boolean registered;
+ private final core.game.node.entity.skill.Skills skills;private final SavedData savedData;private final IronmanManager ironman;
+ private final core.game.node.entity.impl.Properties properties;private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries;
+ public Player(int oid){this.oid=oid;this.username="Player"+oid;inventory=new core.game.container.Container(oid,"inventory");bank=new core.game.container.Container(oid,"bank");equipment=new core.game.container.Container(oid,"equipment");registered=false;savedData=new SavedData(oid);
+  skills=new core.game.node.entity.skill.Skills(oid);ironman=new IronmanManager(oid);properties=new core.game.node.entity.impl.Properties(oid);
+  diaries=new core.game.node.entity.player.link.diary.AchievementDiaryManager(oid);}
+ public void raw(PacketDispatch d,InterfaceManager m,DialogueInterpreter i){dispatch=d;manager=m;interpreter=i;}
+ public void rawMale(boolean b){male=b;}
+ public Map<String,Object> rawAttributes(){return attributes;}
+ public int oid(){return oid;}
+ public int getId(){Rec.emit("playerId",oid);return 0;}
+ public PacketDispatch getPacketDispatch(){Rec.emit("dispatch",oid);return dispatch;}
+ public InterfaceManager getInterfaceManager(){Rec.emit("manager",oid);return manager;}
+ public DialogueInterpreter getDialogueInterpreter(){Rec.emit("interpreter",oid);return interpreter;}
+ public String getUsername(){Rec.emit("username",oid);return username;}
+ public boolean isMale(){Rec.emit("male",oid);return male;}
+ public boolean isDebug(){Rec.emit("isDebug",oid);return false;}
+ public Location getLocation(){Rec.emit("location",oid);return rawLocation;}
+ public core.game.container.Container getInventory(){return inventory;}
+ public core.game.node.entity.player.link.quest.QuestRepository getQuestRepository(){
+  if(quests==null){
+   if(!registered){registered=true;((java.util.Map)core.game.node.entity.player.link.quest.QuestRepository.getQuests()).clear();
+    Object classes=oracle.Oracle.worldValue("questClasses");
+    if(classes!=null)for(Object name:(java.util.List)classes){
+     try{core.plugin.Plugin plugin=(core.plugin.Plugin)Class.forName((String)name).getDeclaredConstructor().newInstance();
+      // ClassScanner.kt's QUEST branch: plugin.newInstance(null), then QuestRepository.register(plugin as Quest).
+      plugin.newInstance(null);core.game.node.entity.player.link.quest.QuestRepository.register((core.game.node.entity.player.link.quest.Quest)plugin);
+     }catch(Throwable e){Rec.emit("printStackTrace",String.valueOf(e));}}
+    // A quest the original registers whose class this corpus does not compile: its constructor values only
+    // (world "questDefinitions": [constant, index, buttonId, questPoints, configs...]), every member the base's.
+    Object defs=oracle.Oracle.worldValue("questDefinitions");
+    if(defs!=null)for(Object d:(java.util.List)defs){java.util.List l=(java.util.List)d;int[] configs=new int[l.size()-4];
+     for(int i=0;i<configs.length;i++)configs[i]=Rec.n(l.get(4+i));
+     core.game.node.entity.player.link.quest.QuestRepository.register(new Registered(content.data.Quests.valueOf((String)l.get(0)),Rec.n(l.get(1)),Rec.n(l.get(2)),Rec.n(l.get(3)),configs));}}
+   quests=new core.game.node.entity.player.link.quest.QuestRepository(this);
+   Object stages=oracle.Oracle.worldValue("questStages");
+   if(stages!=null)for(Object e:((java.util.Map)stages).entrySet()){java.util.Map.Entry en=(java.util.Map.Entry)e;quests.getQuestList().put(Integer.parseInt((String)en.getKey()),Rec.n(en.getValue()));}
+  }
+  return quests;}
+ public String getName(){return username;}
+ public void removeAttribute(String key){Rec.emit("removeAttribute",oid,key);attributes.remove(key);}
+ public core.game.container.Container getBank(){return bank;}
+ public core.game.container.Container getEquipment(){return equipment;}
+ public core.game.node.entity.skill.Skills getSkills(){return skills;}
+ public SavedData getSavedData(){return savedData;}
+ public IronmanManager getIronmanManager(){return ironman;}
+ public core.game.node.entity.impl.Properties getProperties(){return properties;}
+ public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager(){return diaries;}
+ /** {@code getDetails().getRights() != Rights.REGULAR_PLAYER}: the world's {@code staff}. */
+ public boolean isStaff(){Rec.emit("isStaff",oid);return oracle.Oracle.worldFlag("staff");}
+ public void sendMessage(String s){Rec.emit("message",oid,Rec.units(s));}
+ public void debug(String s){Rec.emit("debug",oid,Rec.units(s));}
+ /** GameAttributes.setAttribute: a "/save:" key is stored without the prefix (and marked saved). */
+ public void setAttribute(String key,Object value){Rec.emit("setAttribute",oid,key,oracle.Describe.value(value));attributes.put(key.startsWith("/save:")?key.substring(6):key,value);}
+ @SuppressWarnings("unchecked") public <T> T getAttribute(String key,T fail){Rec.emit("getAttribute",oid,key);Object v=attributes.get(key);return v==null?fail:(T)v;}
+ @Override public void dispatch(Event e){Rec.emit("event",oid,oracle.Describe.event(e));super.dispatch(e);}
+ @Override public void hook(Class<?> event,EventHook hook){Rec.emit("hook",oid,event.getSimpleName());super.hook(event,hook);}
+ @Override public void unhook(EventHook hook){Rec.emit("unhook",oid);super.unhook(hook);}
+ /** A registered quest of the case known by its constructor values (see getQuestRepository). */
+ public static final class Registered extends core.game.node.entity.player.link.quest.Quest {
+  public Registered(content.data.Quests quest,int index,int button,int points,int[] configs){super(quest,index,button,points,configs);}
+  @Override public core.game.node.entity.player.link.quest.Quest newInstance(Object o){return this;}
+ }
+}
