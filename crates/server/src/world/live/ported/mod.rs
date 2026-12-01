@@ -17,6 +17,7 @@ pub mod content_api;
 mod everyday;
 mod harlan_dialogue;
 pub mod listeners;
+mod lumbridge_cook_dialogue;
 mod lumbridge_guide_dialogue;
 mod magic_tutor_dialogue;
 mod npc_options;

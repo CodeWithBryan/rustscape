@@ -1,0 +1,118 @@
+# The quest-content kit
+
+Porting a quest as one unit: its `Quest` class, the dialogue that drives its
+stage, one JVM corpus for both, and a data-file scenario that walks its stages
+in the live world. It builds on the quest framework (docs/quests.md) and the
+content kit (docs/content-porting.md). The proof port is Cook's Assistant
+(docs/cooks-assistant.md).
+
+## 1. The scaffold: `cargo xtask content-scaffold quest <QuestClass>`
+
+`tools/content_scaffold.py quest` takes a registered quest class (its simple
+name, class name or source path) and:
+
+- parses its `Quest(Quests.X, index, button, points, configs...)` call with
+  tools/port_quests.py's `registered()` (the class scan's QUEST classes); a
+  class the scan does not register stops it;
+- lists every pinned source that names `Quests.X`, with the lines, the classes
+  it declares and whether the class scan registers them, and the other quests
+  the driving dialogue reads (the registry answers those as `NotPorted`
+  objects; the corpus registers them by their constructor values);
+- joins the scanned DialoguePlugin that changes the quest's state
+  (`getQuest(Quests.X)` then `start`, `finish` or `setStage`; `setQuestStage`,
+  `startQuest`, `finishQuest`; `questRepository.setStage(Quests.X, ...)`). A
+  dialogue that only reads it (`getQuest(...).getStage`, `getQuestStage`,
+  `isQuestComplete`) is listed as its own port. A DialogueFile that drives the quest,
+  more than one driving dialogue, or none, stops it with the reason;
+- writes the dialogue's native module as the dialogue kind does (its `PORT` on
+  the quest's topic; a `Host` of its own, its recording block and live stub when
+  it calls something no shared service answers), one oracle `oracle/<topic>/`
+  over the quest overlay with the framework's sources, the quest class and the
+  dialogue, its CI fragment `oracle/ci.d/<topic>.toml` and a scenario stub
+  `crates/server/tests/live_quests/<module>.toml`;
+- says when the quest class has no native port (a `quests::Quest`, joined to
+  `live::quests::PORTED` by hand). Listeners that name the quest are listed and
+  wait for the listener form.
+
+Nothing is overwritten without `--force`.
+
+## 2. The quest overlay
+
+A quest port's oracle is the dialogue kit's (oracle/content-kit/dialogue.py)
+with `overlay=oracle/quest-kit/stand-ins`, hashed into that port's provenance
+only. The real `Quests.kt`, `Quest.java`, `QuestRepository.java` and
+`Requirement.kt` are listed among the port's sources, so they replace the
+dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
+
+- a `Player` whose `getQuestRepository()` is the original repository, made at
+  its first use: the case's `questClasses` registered through ClassScanner's
+  QUEST branch (`newInstance(null)`, then `QuestRepository.register`, its catch
+  recorded as `printStackTrace`), the case's `questDefinitions` as base-only
+  quests, `new QuestRepository(player)`, then the case's `questStages`.
+  `setAttribute` stores a "/save:" key without its prefix, as GameAttributes
+  does; `removeAttribute` is recorded. Its banks, equipment and recorded
+  entity calls (`sendChat`, `animate`, `graphics`, `visualize`,
+  `getAnimator`) are the content kit's Player's;
+- `Skills.addExperience`, `InterfaceManager.open(Component)` (as
+  `openComponent`), `Component.setCloseEvent` returning the component, and a
+  ContentAPI with recorded `setVarp`, `setVarbit`, `playJingle` (as `jingle`,
+  without the id: `Quest.finish` draws it from an unseeded `new Random()`) and
+  `getStatLevel`, and the quest functions (`getQuestStage`, `startQuest`,
+  `finishQuest`, `hasRequirement`, ...) as original text. `setVarp`,
+  `setVarbit` and `getStatLevel` are the content kit's (its
+  `core/api/ContentAPIShared.kt`, recorded and answered alike); they are here
+  because the Java originals reach them through `ContentAPIKt`, and the
+  overlay's empty `ContentAPIShared.kt` replaces the kit's, so each has one
+  definition.
+
+No new kit op was needed: registration happens in the overlay Player.
+Natively, the recording host (oracle/content-kit/hosts.rs, module
+`quest_kit`) runs the native quest framework over the recording host with the
+same recorded names: the registry built from the case, the repository kept in
+the case's kit state between calls. The dialogue-dsl `Model` gained three
+unrecorded helpers for it (`add_component`, `put_attr`, `remove_attr`).
+Live, every quest call of a ported dialogue goes through `inner.quest_call`
+over the world's registry.
+
+## 3. The scenario format: `crates/server/tests/live_quests/<quest>.toml`
+
+A data-file scenario run by live_world (`RS09_LIVE_SCENARIOS=<name>`; the full
+run runs every file after the `quests` scenario). The format is in
+tests/live_quests/README.md: the quest, the NPC, where the character logs in,
+its inventory and saved stages, then steps: `journal` (the quest-tab entry's
+texts), dialogue steps as in tests/live_dialogues (plus `press = "end"`),
+`press = "next"` with `reward` (the reward screen's texts), `stage` (the tab
+config at that stage), `points`, `set` (`::setqueststage`) and `close`. Every
+scenario ends with a save and reload check (the last stage and points kept).
+
+## 4. The proof: Cook's Assistant
+
+`LumbridgeCookDialogue` is ported (docs/cooks-assistant.md), checked with
+`CooksAssistant` against one 1,083-case corpus, and walked end to end live.
+Gillie Groats and Millie Miller read no quest state; they are plain dialogue
+ports.
+
+## Rules for changes
+
+- For the overlay (oracle/quest-kit/stand-ins), the recording host's
+  `quest_kit` module or the live_quests runner, run every quest port's corpus
+  and replay (`cargo xtask cooks-assistant-oracle --check`,
+  `suite::content_dialogues::lumbridge::lumbridge_cook_dialogue`), the kit
+  self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
+  `cargo xtask quests-oracle --check`, and the live_world quest scenarios
+  (`RS09_LIVE_SCENARIOS=cooks_assistant`; the full live_world once for a runner
+  change). Dialogue ports' builds do not use the overlay: their provenance must
+  not change.
+- The overlay's recorded names are the recording host's: change both together.
+  Keep the overlay Player's order (quest classes, then definitions, then the
+  repository, then the saved stages) and the jingle recorded without its id.
+- A quest scenario advances stages only as a player does; `set` is for starting
+  mid-quest. Never loosen the runner's waits.
+- A quest port's dialogue answers every quest call through the quest framework
+  (its host's `quests::Host`), never from the save.
+
+## Not covered
+
+Listeners that drive a quest (the listener form), quests driven from a
+DialogueFile, varbit tab configs in the scenario runner, and the scaffold
+laying out a quest class's native module.

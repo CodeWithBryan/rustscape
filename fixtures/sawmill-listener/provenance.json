@@ -102,7 +102,7 @@
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/IronmanManager.java": "2badf7cdce6336dce5d6d8280fcda5d748e47f79d3fcd3a81614a960ce601102",
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/SavedData.java": "b61044c83062c71d7650f61bb333400fe85bfaf1fa109cf8fcadc6e4c53ae8ff",
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/diary/AchievementDiaryManager.java": "e00632f6227eb8bfa15a3b5efaffdd5a7b22a8ccd7e27e9f39f34c1997357fea",
-    "oracle/content-kit/stand-ins/core/game/node/entity/skill/Skills.java": "85fb2e356c350035b47d06403f58e011207e2cccf41d21f3bfc763f722bfe15c",
+    "oracle/content-kit/stand-ins/core/game/node/entity/skill/Skills.java": "d42149d0f11384c29c5f6eaa2cd40110a4c597b7ec31805c666afdeba6d897bd",
     "oracle/content-kit/stand-ins/core/game/node/item/Item.java": "9c80c8a8496b93472212e27f6199413de007a68829a660d0a15326c0120fb025",
     "oracle/content-kit/stand-ins/core/tools/RandomFunction.java": "ef7a3c8bba0e3c1ec17d893c82d16f10d9619bdbf57d4c5da0dae1a9d4102c5c",
     "oracle/dialogue-dsl/Adapters.kt": "824c25a62d5d0da1bc21b6eca444c6ec14f96b590fb7d1dd222bd3cec4e4b916",

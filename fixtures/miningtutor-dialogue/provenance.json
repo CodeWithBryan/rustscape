@@ -136,7 +136,7 @@
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/IronmanManager.java": "2badf7cdce6336dce5d6d8280fcda5d748e47f79d3fcd3a81614a960ce601102",
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/SavedData.java": "b61044c83062c71d7650f61bb333400fe85bfaf1fa109cf8fcadc6e4c53ae8ff",
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/diary/AchievementDiaryManager.java": "e00632f6227eb8bfa15a3b5efaffdd5a7b22a8ccd7e27e9f39f34c1997357fea",
-    "oracle/content-kit/stand-ins/core/game/node/entity/skill/Skills.java": "85fb2e356c350035b47d06403f58e011207e2cccf41d21f3bfc763f722bfe15c",
+    "oracle/content-kit/stand-ins/core/game/node/entity/skill/Skills.java": "d42149d0f11384c29c5f6eaa2cd40110a4c597b7ec31805c666afdeba6d897bd",
     "oracle/content-kit/stand-ins/core/game/node/item/Item.java": "9c80c8a8496b93472212e27f6199413de007a68829a660d0a15326c0120fb025",
     "oracle/content-kit/stand-ins/core/game/world/GameWorld.kt": "0d2256fd05f240943f69c1e9b84f3c8c6f159d76bce89b0f643e71f3deaa0cb7",
     "oracle/content-kit/stand-ins/core/game/world/map/Location.java": "0128135858043f9342473b093362897df6bb84cfb15bb9c02612f3586536249d",

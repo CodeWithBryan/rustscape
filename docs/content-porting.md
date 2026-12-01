@@ -223,7 +223,7 @@ binding refuses its members by name, "ContentAPI member <name> (not bound live)"
 
 **The kit's stand-ins and the recording host answer alike** (oracle/content-kit: `Container`, `Player`, `NPC`,
 `Skills`, `Animation`, `Animator`, `Graphics`, ContentAPI's `Container` and the ContentAPI functions in
-`ContentAPIContent.kt`, the `kitVar` helper; oracle/content-kit/hosts.rs on the native side). Both answer from a
+`ContentAPIContent.kt` and `ContentAPIShared.kt`, the `kitVar` helper; oracle/content-kit/hosts.rs on the native side). Both answer from a
 **model of the containers kept in the case's state, not from the native containers**: that is what a corpus replay
 needs, and the native containers are checked live instead, by the ContentAPI binding (`LiveApi`,
 world/live/ported/content_api.rs) in live_world's `everyday` scenario and `tests/live_content_api.rs`.
@@ -246,12 +246,15 @@ Recorded names: the `container_*` members `add`, `remove`, `contains`, `contains
 `getAmount`, `get` with the container's kind (`inventory`, `bank`, `bankSecondary`, `equipment`); `getAmount(item)`
 keeps `invAmount` (the player's oid, the item's ref); the entity calls `sendChat`, `animate`, `forceAnimation`,
 `graphics`, `visualize` with the player's oid or `["npc", oid]`; the attributes `getAttribute`, `setAttribute`,
-`removeAttribute` (keys as given); `addExperience`; the ContentAPI members `ContentAPI.<name>`, except the two the
-dialogue-dsl adapter already defines: `sendMessage` (`apiMessage`, unsplit) and `removeItem` of an `Item` from the
+`removeAttribute` (keys as given); `addExperience`; the ContentAPI members `ContentAPI.<name>`, except three the
+quest kit records alike, `setVarp` and `setVarbit` (the player's oid, the index, the value, `save`) and `statLevel`
+(`getStatLevel`, the skill alone), and the two the dialogue-dsl adapter already defines: `sendMessage` (`apiMessage`, unsplit) and `removeItem` of an `Item` from the
 inventory (`removeItem`, answered by the case's `remove` flag). The kit's own `removeItem(player, item, container)`
 records that too for an `Item` and the inventory, so the call records the same whichever overload Kotlin binds (a
 two-argument call binds the adapter's, an explicit container the kit's); an id, or another container, records
-`ContentAPI.removeItem`. The entity calls compile on a `Player` or an `NPC` receiver; a call through an `Entity`-typed
+`ContentAPI.removeItem`. The three the quest kit shares are in their own stand-in, `ContentAPIShared.kt`: the quest
+overlay (oracle/quest-kit/stand-ins) defines them in its ContentAPI.kt, where the original Quest and QuestRepository
+(Java) reach them through `ContentAPIKt`, and replaces that file with an empty one. The entity calls compile on a `Player` or an `NPC` receiver; a call through an `Entity`-typed
 variable does not compile over the kit yet.
 
 What the stand-ins changed in the corpora: the old Container stand-in recorded `invContains(oid, id, amount)`,
@@ -259,7 +262,9 @@ answered from the case's `inventory`, and `invRemove(oid, ref)`, always true. Th
 `contains(kind, id, amount)` and `remove(kind, id, amount)` (a static constant's ref -1 and a new item's ref became the
 item's id and amount: `invRemove(0, -1)` is now `remove("inventory", 995, 1000)` in the candle seller's corpus,
 `invRemove(0, 0)` is `remove("inventory", 995, 99000)` in the Woodsman tutor's), and the remove takes the items. Those
-two corpora changed by that; the candle seller's, the Woodsman tutor's, Harlan's, Nemarti's, Mikasi's and the kit
+two corpora changed by that, and so did Cook's Assistant's, which runs the kit under the quest overlay: its
+`invContains(0, id, 1)` became `contains("inventory", id, 1)` (44 events) and its `invRemove(0, ref)`
+`remove("inventory", id, 1)` (6 events, for the egg, the bucket of milk and the pot of flour), every answer as before; the candle seller's, the Woodsman tutor's, Harlan's, Nemarti's, Mikasi's and the kit
 self-test's cases now declare their items' stackability (`stackable`/`unstackable`), so their rows also carry those
 two keys; no other recorded call or answer of any content corpus changed, and every other corpus is byte-identical.
 

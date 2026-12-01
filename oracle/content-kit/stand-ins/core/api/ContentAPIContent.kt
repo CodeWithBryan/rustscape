@@ -16,9 +16,10 @@ import core.game.world.update.flag.context.Graphics
 // members and varp members): each records one call "ContentAPI.<name>" with the player's oid (or the entity: the
 // player's oid, ["npc", oid]) and its arguments, and answers from the case's state as the recording host does
 // (oracle/content-kit/hosts.rs): the player's containers (core.game.container.Container's state), the case's
-// "equipSlots"/"worn", "levels"/"skills", "npcShops", the varps and varbits (Oracle.kitVar). Their bodies are
+// "equipSlots"/"worn", "skills", "npcShops", the varps and varbits (Oracle.kitVar). Their bodies are
 // content-api-oracle's; the live world runs the ported bodies. sendMessage and removeItem(player, Item) are the
-// dialogue-dsl adapter's ("apiMessage", "removeItem").
+// dialogue-dsl adapter's ("apiMessage", "removeItem"); setVarp, setVarbit and getStatLevel are in ContentAPIShared.kt
+// (the quest kit's ContentAPI.kt defines them too, and its overlay replaces that file).
 
 private fun who(entity: core.game.node.entity.Entity): Any =
     if (entity is Player) entity.oid else listOf("npc", entity.oid())
@@ -161,19 +162,9 @@ fun getVarp(player: Player, varpIndex: Int): Int {
     return oracle.Oracle.kitVar("varps", varpIndex)
 }
 
-fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) {
-    oracle.Rec.emit("ContentAPI.setVarp", player.oid, varpIndex, value, save)
-    oracle.Oracle.setKitVar("varps", varpIndex, value)
-}
-
 fun getVarbit(player: Player, varbitId: Int): Int {
     oracle.Rec.emit("ContentAPI.getVarbit", player.oid, varbitId)
     return oracle.Oracle.kitVar("varbits", varbitId)
-}
-
-fun setVarbit(player: Player, varbitId: Int, value: Int, save: Boolean = false) {
-    oracle.Rec.emit("ContentAPI.setVarbit", player.oid, varbitId, value, save)
-    oracle.Oracle.setKitVar("varbits", varbitId, value)
 }
 
 fun openInterface(player: Player, id: Int) {
@@ -186,11 +177,6 @@ fun closeInterface(player: Player) {
 
 fun rewardXP(player: Player, skill: Int, amount: Double) {
     oracle.Rec.emit("ContentAPI.rewardXP", player.oid, skill, amount)
-}
-
-fun getStatLevel(entity: core.game.node.entity.Entity, skill: Int): Int {
-    oracle.Rec.emit("ContentAPI.getStatLevel", who(entity), skill)
-    return level("levels", skill)
 }
 
 fun getDynLevel(entity: core.game.node.entity.Entity, skill: Int): Int {

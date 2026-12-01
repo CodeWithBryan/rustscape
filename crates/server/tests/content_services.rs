@@ -219,7 +219,7 @@ fn varps_and_varbits_read_back_what_was_set() {
         ]))
     });
     assert_eq!(s["result"], json!([2, 9, 1, 3]));
-    assert_eq!(s["events"][1], json!(["ContentAPI.setVarp", 0, 5, 9, true]));
+    assert_eq!(s["events"][1], json!(["setVarp", 0, 5, 9, true]));
 }
 
 #[test]
@@ -330,9 +330,9 @@ fn the_probe_records_its_passes_in_order() {
         "ContentAPI.inInventory",
         "ContentAPI.setAttribute",
         "ContentAPI.getAttribute",
-        "ContentAPI.setVarp",
+        "setVarp",
         "ContentAPI.getVarp",
-        "ContentAPI.setVarbit",
+        "setVarbit",
         "ContentAPI.getVarbit",
         "ContentAPI.sendChat",
         "ContentAPI.animate",
@@ -343,9 +343,11 @@ fn the_probe_records_its_passes_in_order() {
         "apiMessage",
     ];
     // ContentAPI's calls: its recording stand-ins and the dialogue-dsl
-    // adapter's removeItem(player, Item) and sendMessage.
+    // adapter's removeItem(player, Item) and sendMessage, and the varp
+    // setters under the quest kit's names.
     let api = |n: &&String| {
-        n.starts_with("ContentAPI.") || n.as_str() == "removeItem" || n.as_str() == "apiMessage"
+        n.starts_with("ContentAPI.")
+            || ["removeItem", "apiMessage", "setVarp", "setVarbit"].contains(&n.as_str())
     };
     assert_eq!(
         first.iter().filter(api).collect::<Vec<_>>(),
