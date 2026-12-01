@@ -14,6 +14,23 @@ impl Attributes {
     pub fn get(&self, key: &str) -> Option<AttributeValue> {
         self.0.0.read().attributes.get(key).cloned()
     }
+    /// Every attribute as (key, saved type, Java string of the value), in
+    /// key order: a read-only snapshot (the dialogue explorer's state digest,
+    /// world/live/log_tap.rs). A null value reads ("null", "").
+    pub fn entries(&self) -> Vec<(String, &'static str, String)> {
+        let player = self.0.0.read();
+        let mut entries: Vec<_> = player
+            .attributes
+            .values
+            .iter()
+            .map(|(key, value)| match value {
+                Some(v) => (key.clone(), v.saved_type(), v.java_string()),
+                None => (key.clone(), "null", String::new()),
+            })
+            .collect();
+        entries.sort();
+        entries
+    }
     /// Raw getAttributes().containsKey, including a key whose value is null.
     pub fn contains_key(&self, key: &str) -> bool {
         self.0.0.read().attributes.values.contains_key(key)

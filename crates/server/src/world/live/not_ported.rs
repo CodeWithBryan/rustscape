@@ -30,6 +30,9 @@ pub struct NotPorted {
     pub verbose: bool,
     /// Print every call (`RS09_NOT_PORTED_LOG=every`), with its count.
     pub every: bool,
+    /// The dialogue explorer's copy of every call, by player (off unless a
+    /// test enables it: super::log_tap).
+    pub tap: super::log_tap::LogTap,
 }
 
 /// The environment variable that logs every call: `RS09_NOT_PORTED_LOG=every`.
@@ -58,11 +61,13 @@ impl NotPorted {
             calls: BTreeMap::new(),
             verbose,
             every: std::env::var(LOG_EVERY_VAR).is_ok_and(|v| v.eq_ignore_ascii_case("every")),
+            tap: Default::default(),
         }
     }
     fn record(&mut self, kind: Kind, what: &'static str) {
         let entry = self.calls.entry(what).or_insert((kind, 0));
         entry.1 += 1;
+        self.tap.push(|| line(kind, what, None));
         if self.every {
             eprintln!("{}", line(kind, what, Some(entry.1)));
         } else if entry.1 == 1 && self.verbose {

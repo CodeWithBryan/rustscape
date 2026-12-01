@@ -1,0 +1,7 @@
+# The Lumbridge general store's keeper and assistant
+# (LumbridgeShopKeeperDialogue): the trade branch opens the shop.
+[[target]]
+npc = 520
+
+[[target]]
+npc = 521

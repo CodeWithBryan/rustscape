@@ -179,10 +179,16 @@ pub struct Running {
     pub accounts: Arc<dyn crate::auth::storage::AccountStorage>,
     terminate: Arc<AtomicBool>,
     ended: Arc<tokio::sync::Notify>,
+    log_tap: super::log_tap::LogTap,
     worker: Option<JoinHandle<Summary>>,
     saver: Option<JoinHandle<()>>,
 }
 impl Running {
+    /// The world's log lines and not-ported answers by player, off until
+    /// enabled (super::log_tap; the dialogue explorer reads it).
+    pub fn log_tap(&self) -> super::log_tap::LogTap {
+        self.log_tap.clone()
+    }
     /// Asks the worker to run the shutdown hook (`SystemShutdownHook.run`,
     /// the termination of `super::system`) after its current tick: what
     /// Ctrl+C does.
@@ -431,6 +437,7 @@ fn start_world(options: Options, prepare: impl FnOnce(&mut Live)) -> Result<Runn
     let worker_stats = stats.clone();
     let mut live = live;
     prepare(&mut live);
+    let log_tap = live.inner.not_ported.tap.clone();
     // MajorUpdateWorker.start(): worker.start().
     live.system.worker_thread_alive = true;
     let worker = std::thread::Builder::new()
@@ -450,6 +457,7 @@ fn start_world(options: Options, prepare: impl FnOnce(&mut Live)) -> Result<Runn
         accounts,
         terminate,
         ended,
+        log_tap,
         worker: Some(worker),
         saver: Some(saver),
     })
@@ -903,7 +911,24 @@ fn worker_checks(live: &mut Live) {
 }
 
 /// `PacketProcessor.process`'s branches bound to native handler libraries.
+/// With the log tap on (super::log_tap), what the packet logs is copied for
+/// its player, and so is the error it answers.
 pub fn handle(
+    live: &mut Live,
+    handler: dispatch::Handler,
+    packet: &dispatch::Packet<P>,
+) -> driver::Result<()> {
+    let tap = live.inner.not_ported.tap.clone();
+    let previous = tap.enter(|| live.inner.slot(packet.player()).name.clone());
+    let result = handle_packet(live, handler, packet);
+    if let Err(error) = &result {
+        tap.push(|| format!("packet error: {error:?}"));
+    }
+    tap.leave(previous);
+    result
+}
+
+fn handle_packet(
     live: &mut Live,
     handler: dispatch::Handler,
     packet: &dispatch::Packet<P>,

@@ -1,0 +1,17 @@
+# Nemarti, the ranged tutor (docs/ranged-tutor-dialogue.md). Talk-to
+# teaches; Claim (option slot 2, GameInstructorPlugin) hands out a training
+# bow and 25 arrows the player lacks.
+[[target]]
+npc = 1861
+
+[[target]]
+npc = 1861
+label = "Claim"
+option = 2
+gains = [[9705, 1], [9706, 25]]
+
+[[target]]
+npc = 1861
+label = "Claim, holds the bow and arrows"
+option = 2
+inventory = [[0, 9705, 1], [1, 9706, 25]]
