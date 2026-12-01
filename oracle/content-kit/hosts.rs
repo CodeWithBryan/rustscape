@@ -571,13 +571,32 @@ mod quest_kit {
             // Recorded without its id: the oracle draws it unseeded.
             self.emit("jingle", vec![json!(0)])
         }
-        fn random(&mut self, _: i32) -> Result<i32> {
-            Ok(0)
+        /// `new Random().nextInt(bound)`: the oracle's generator is
+        /// unseeded and the jingle it picks unrecorded, so the case states
+        /// the draws (`questRandom`, in order); a draw the case does not
+        /// give is a malformed case.
+        fn random(&mut self, bound: i32) -> Result<i32> {
+            let k = self.m.kit.get("questRandomUsed").map_or(0, int) as usize;
+            let draw = self.m.source["questRandom"]
+                .get(k)
+                .map(int)
+                .unwrap_or_else(|| panic!("the case gives no questRandom[{k}] (bound {bound})"));
+            assert!(
+                (0..bound).contains(&draw),
+                "questRandom[{k}] = {draw} outside 0..{bound}"
+            );
+            self.m.kit.insert("questRandomUsed".into(), json!(k + 1));
+            Ok(draw)
         }
+        /// `getStatLevel`: the case's `levels`; a level the case does not
+        /// give is a malformed case (the overlay throws).
         fn stat_level(&mut self, _: Player, skill: i32) -> Result<i32> {
             self.emit("statLevel", vec![json!(skill)])?;
             let levels = &self.m.source["levels"];
-            Ok(levels.get(skill.to_string()).map_or(1, int))
+            Ok(levels
+                .get(skill.to_string())
+                .map(int)
+                .unwrap_or_else(|| panic!("the case gives no levels[{skill}]")))
         }
         fn player_by_name(&mut self, name: &str) -> Result<Option<Player>> {
             Err(Error::Binding(format!(

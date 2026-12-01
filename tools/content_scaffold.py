@@ -549,7 +549,11 @@ def rustfmt(written):
         print(f'rustfmt did not run ({error}): run cargo fmt')
 
 
-QUEST_DRIVERS = r'getQuest\(|setQuestStage\(|startQuest\(|finishQuest\(|setStage\('
+# Calls that change a quest's state: `getQuest(Quests.X)` followed by `start`, `finish` or `setStage`, the
+# ContentAPI writers, and `questRepository.setStage(Quests.X, ...)`. Reads (`getQuest(...).getStage`,
+# `getQuestStage`, `isQuestComplete`, `questRepository.getStage`) are not drivers.
+QUEST_DRIVERS = (r'getQuest\(\s*Quests\.\w+\s*\)[?!]*\.(start|finish|setStage)\(|setQuestStage\(|startQuest\(|'
+                 r'finishQuest\(|questRepository\??\.setStage\(\s*Quests\.')
 
 
 def quest_row(name):
@@ -594,9 +598,10 @@ def quest_readers(constant, quest_path):
 
 
 def quest_generate_py(topic, quest_path, dialogues, constant):
-    sources = ['content/data/Quests.kt', 'core/game/node/entity/player/link/quest/Quest.java',
-               'core/game/node/entity/player/link/quest/QuestRepository.java', 'core/game/requirement/Requirement.kt',
-               quest_path] + dialogues
+    # The dialogue first: a port's area is read from its first source (tools/test_content_scaffold.py).
+    sources = dialogues + [quest_path, 'content/data/Quests.kt', 'core/game/node/entity/player/link/quest/Quest.java',
+                           'core/game/node/entity/player/link/quest/QuestRepository.java',
+                           'core/game/requirement/Requirement.kt']
     listed = ''.join(f"    '{s}',\n" for s in sources)
     return f'''"""Run the original {constant} quest (its Quest class and the dialogues that read its stage) on JDK 11 over the
 dialogue content kit (oracle/content-kit/dialogue.py) with the quest kit's overlay (oracle/quest-kit/stand-ins), and
@@ -701,8 +706,8 @@ def quest_main(args):
         for line in lines:
             print(f'      {line}')
         plugin = [n for n, s in declared if s in ('DialoguePlugin', 'SimpleDialoguePlugin') and n in scanned]
-        # A dialogue joins the quest's corpus when it holds the quest object or changes its stage; a dialogue that
-        # only reads it (isQuestComplete, getStage) is its own port, answered by the registry.
+        # A dialogue joins the quest's corpus when it changes the quest's state (QUEST_DRIVERS); a dialogue that only
+        # reads it is its own port, answered by the registry.
         drives = any(re.search(QUEST_DRIVERS, l) for l in lines)
         if plugin and drives:
             dialogues.append((relative, plugin))

@@ -68,8 +68,10 @@ def cases():
     # All submitted: the end of the quest and the finish (stage 204's end() then finish()).
     done = {'cooks_assistant:all_submitted': True}
     finale = start + [H(1)] * 5
-    yield case('finish', finale, 6, stage=50, attrs=done)
-    yield case('finish then talk', finale + [TALK, H(1), H(2), H(1)], None, stage=50, attrs=done)
+    # questRandom: Quest.finish's jingle draw, which the native host answers from the case (the oracle's draw is
+    # unseeded and the jingle recorded without its id).
+    yield case('finish', finale, 6, stage=50, attrs=done, questRandom=[0])
+    yield case('finish then talk', finale + [TALK, H(1), H(2), H(1)], None, stage=50, attrs=done, questRandom=[0])
     # After the quest: the options and The Lost Tribe's branches.
     after = start + [H(1)]
     yield case('after: options', after, 2, stage=100)
@@ -77,3 +79,9 @@ def cases():
     yield case('after: lost tribe open', start + [H(1)] * 5, 1, stage=100, lost_tribe=10)
     yield case('after: lost tribe stage 300', after, 2, stage=100, lost_tribe=10)
     yield case('close mid-way', start + [{'op': 'close'}], 2, stage=10)
+    # The stage bands' edges: 1 to 9 are neither "not started" (<= 0) nor 10..99, so the cook greets as after the
+    # quest; 99 is still during it.
+    yield case('stage 1: the after-quest greeting', after, 2, stage=1)
+    yield case('stage 9: the after-quest options', after + [H(2), H(1)], 3, stage=9)
+    yield case('stage 99: during, nothing handed in', during + [H(1), H(1), H(1)], 3, stage=99)
+    yield case('stage 99: all submitted', start + [H(1)] * 5, 6, stage=99, attrs=done, questRandom=[0])

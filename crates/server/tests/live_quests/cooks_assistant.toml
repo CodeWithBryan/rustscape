@@ -8,6 +8,14 @@ at = [3208, 3213, 0]
 character = "cookquest"
 inventory = [[0, 1927, 1], [1, 1933, 1], [2, 1944, 1]]
 items = 0
+# Quest.finish's CooksAssistant.finish removes the hand-in attributes the save kept.
+absent = [
+    "cooks_assistant:milk_submitted",
+    "cooks_assistant:flour_submitted",
+    "cooks_assistant:egg_submitted",
+    "cooks_assistant:all_submitted",
+    "cooks_assistant:submitted_some_items",
+]
 
 [[step]]
 journal = ["I can start this quest by speaking to the"]
@@ -93,16 +101,19 @@ chatbox = 241
 press = "next"
 expect = "Here's a bucket of milk."
 chatbox = 64
+holds = [[1933, 1], [1944, 1]]
 
 [[step]]
 press = "next"
 expect = "Here's a pot of flour."
 chatbox = 64
+holds = [[1944, 1]]
 
 [[step]]
 press = "next"
 expect = "Here's a fresh egg."
 chatbox = 64
+holds = []
 
 [[step]]
 press = "next"
@@ -133,6 +144,11 @@ chatbox = 241
 [[step]]
 press = "next"
 reward = ["You have completed the Cook's Assistant Quest!", "1 Quest Point", "300 Cooking XP"]
+
+# Skills.addExperience(COOKING, 300.0): traceone's save has no tutorial:complete,
+# so Skills caps the experience at 175, as the original does.
+[[step]]
+xp = [7, 175]
 
 [[step]]
 stage = 100

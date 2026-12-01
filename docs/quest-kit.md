@@ -18,10 +18,11 @@ name, class name or source path) and:
   it declares and whether the class scan registers them, and the other quests
   the driving dialogue reads (the registry answers those as `NotPorted`
   objects; the corpus registers them by their constructor values);
-- joins the scanned DialoguePlugin that holds the quest object or changes its
-  stage (`getQuest(`, `setQuestStage(`, `startQuest(`, `finishQuest(`,
-  `setStage(`). A dialogue that only reads the quest (`isQuestComplete`,
-  `getStage`) is listed as its own port. A DialogueFile that drives the quest,
+- joins the scanned DialoguePlugin that changes the quest's state
+  (`getQuest(Quests.X)` then `start`, `finish` or `setStage`; `setQuestStage`,
+  `startQuest`, `finishQuest`; `questRepository.setStage(Quests.X, ...)`). A
+  dialogue that only reads it (`getQuest(...).getStage`, `getQuestStage`,
+  `isQuestComplete`) is listed as its own port. A DialogueFile that drives the quest,
   more than one driving dialogue, or none, stops it with the reason;
 - writes the dialogue's native module as the dialogue kind does (its `PORT` on
   the quest's topic; a `Host` of its own, its recording block and live stub when
@@ -80,7 +81,7 @@ scenario ends with a save and reload check (the last stage and points kept).
 ## 4. The proof: Cook's Assistant
 
 `LumbridgeCookDialogue` is ported (docs/cooks-assistant.md), checked with
-`CooksAssistant` against one 917-case corpus, and walked end to end live.
+`CooksAssistant` against one 1,083-case corpus, and walked end to end live.
 Gillie Groats and Millie Miller read no quest state; they are plain dialogue
 ports.
 

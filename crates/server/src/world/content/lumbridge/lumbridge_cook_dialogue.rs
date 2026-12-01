@@ -91,8 +91,12 @@ pub fn quest_call(
     };
     let definition = object.definition().clone();
     match call {
+        // getStage is final in the original's use (no registered class
+        // overrides it: quests::table), so it is the base body.
         QuestCall::Stage => quest::get_stage(h, &definition, me).map(Some),
-        QuestCall::SetStage(stage) => quest::set_stage(h, &definition, me, stage).map(|()| Some(0)),
+        // setStage is virtual: a class's override (or a NotPorted object's
+        // named refusal) runs, not the base body.
+        QuestCall::SetStage(stage) => object.set_stage(h, me, stage).map(|()| Some(0)),
         QuestCall::Start => object.start(h, me).map(|()| Some(0)),
         QuestCall::Finish => object.finish(h, me).map(|()| Some(0)),
     }

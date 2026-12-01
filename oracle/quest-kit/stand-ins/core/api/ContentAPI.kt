@@ -54,7 +54,7 @@ fun setVarbit(player: Player, varbitId: Int, value: Int, save: Boolean = false) 
 // Which jingle: Quest.finish draws it from an unseeded `new Random()`, so only the call is recorded (the quests
 // corpus, oracle/quests, pins the draw and the jingle).
 fun playJingle(player: Player, jingleId: Int) { Rec.emit("jingle", player.oid) }
-fun getStatLevel(entity: Entity, skill: Int): Int { Rec.emit("statLevel", skill); return oracle.Oracle.worldMapInt("levels", skill.toString(), 1) }
+fun getStatLevel(entity: Entity, skill: Int): Int { Rec.emit("statLevel", skill); return core.game.node.entity.skill.Skills.level("levels", skill) }
 
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun getQuestPoints(player: Player): Int */
 

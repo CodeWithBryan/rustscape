@@ -14821,8 +14821,8 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 7] = [
-    "journal", "press", "stage", "points", "set", "close", "reward",
+const QUEST_STEP_KINDS: [&str; 8] = [
+    "journal", "press", "stage", "points", "set", "close", "reward", "xp",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -14853,6 +14853,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "stages",
             "items",
             "holds",
+            "absent",
             "step",
         ],
         "the scenario",
@@ -14880,7 +14881,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["press"] => {
                 known(
                     step,
-                    &["press", "option", "expect", "chatbox", "lines"],
+                    &["press", "option", "expect", "chatbox", "lines", "holds"],
                     &what,
                 );
                 assert_eq!(
@@ -14913,6 +14914,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 staged = true;
             }
             ["points"] => known(step, &["points"], &what),
+            ["xp"] => known(step, &["xp"], &what),
             ["set"] => known(step, &["set"], &what),
             ["close"] => known(step, &["close"], &what),
             other => panic!(
@@ -15103,6 +15105,35 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     "{what}: the lines {lines:?} in order among {said:?}"
                 );
             }
+            if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
+                // Exactly these [id, amount] stacks once the step's container
+                // update arrives (a hand-in's removal).
+                let mut expected: Vec<(i32, i32)> = holds
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                expected.sort_unstable();
+                let held = |c: &Client| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    held
+                };
+                one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
+                    .await;
+            }
+        } else if let Some(xp) = step.get("xp").and_then(|v| v.as_array()) {
+            // The skill's experience as the skill packet last sent it.
+            let (skill, experience) = (int(&xp[0]), int(&xp[1]));
+            one.until(Duration::from_secs(5), &what, |c| {
+                c.skills.get(&skill).is_some_and(|(_, e)| *e == experience)
+            })
+            .await;
         } else if let Some(stage) = step.get("stage") {
             let stage = int(stage);
             let (varp, value) = config(stage);
@@ -15163,7 +15194,15 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
         final_points.to_string(),
         final_stage.to_string(),
     );
-    logout_save(&players, &character, before, "the quest state", None, |s| {
+    let absent: Vec<String> =
+        spec.get("absent")
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |keys| {
+                keys.iter()
+                    .map(|k| k.as_str().unwrap().to_owned())
+                    .collect()
+            });
+    let save = logout_save(&players, &character, before, "the quest state", None, |s| {
         s["quests"]["points"] == points.as_str()
             && s["quests"]["questStages"].as_array().is_some_and(|stages| {
                 stages
@@ -15172,6 +15211,15 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             })
     })
     .await;
+    let saved: Vec<&str> = save["attributes"].as_array().map_or(Vec::new(), |a| {
+        a.iter().filter_map(|e| e["key"].as_str()).collect()
+    });
+    for key in &absent {
+        assert!(
+            !saved.contains(&key.as_str()),
+            "{name}: the saved attribute {key} is still there: {saved:?}"
+        );
+    }
     tokio::time::sleep(Duration::from_secs(2)).await;
     let mut again = enter(address, &character).await;
     let (varp, value) = config(final_stage);

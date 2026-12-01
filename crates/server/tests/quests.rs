@@ -111,6 +111,13 @@ impl Quest for CaseQuest {
         }
         Ok(())
     }
+    fn set_stage(&self, h: &mut dyn Host, player: Player, stage: i32) -> Result<()> {
+        // A test-only override (no corpus case names one): recorded, then nothing.
+        if self.spec.contains_key("setStage") {
+            return self.emit(json!(["set_stage", self.constant, stage]));
+        }
+        quest::set_stage(h, &self.definition, player, stage)
+    }
     fn quest_close_event(&self, _: &mut dyn Host, _: Player, component: i32) -> Result<()> {
         if self.spec.contains_key("questCloseEvent") {
             self.emit(json!(["close_event", self.constant, component]))?;
@@ -636,5 +643,43 @@ fn native_quests_replay_the_original_corpus() {
     assert_eq!(
         steps,
         provenance["coverage"]["actions"].as_u64().unwrap() as usize
+    );
+}
+
+/// A quest port's dialogue dispatches `getQuest(X).setStage(...)` through the
+/// quest object (lumbridge_cook_dialogue::quest_call): a class's override runs
+/// instead of the base body, and the base body still runs without one.
+#[test]
+fn dialogue_quest_calls_dispatch_set_stage_through_the_object() {
+    use rs09_server::world::content::lumbridge::lumbridge_cook_dialogue::{QuestCall, quest_call};
+    let quest = |overrides: Json| {
+        json!({"kind": "case", "quest": "THE_LOST_TRIBE", "index": 84, "button": 83, "points": 1,
+               "configs": [465, 0, 0, 0], "when": "before", "overrides": overrides})
+    };
+    for (overrides, overridden) in [(json!({"setStage": true}), true), (json!({}), false)] {
+        let mut w = world(&json!({
+            "online": [],
+            "quests": [quest(overrides)],
+            "players": [{"name": "one", "stages": [[84, 10]]}],
+        }));
+        let answer = quest_call(&mut w, Player(0), "THE_LOST_TRIBE", QuestCall::SetStage(20));
+        assert_eq!(answer, Ok(Some(0)));
+        let events = w.recorder.lock().unwrap().events.clone();
+        let stage = w.players[0].repository.stages.get(84).copied();
+        if overridden {
+            assert_eq!(events, vec![json!(["set_stage", "THE_LOST_TRIBE", 20])]);
+            assert_eq!(stage, Some(10), "the override replaces the base body");
+        } else {
+            assert!(events.is_empty(), "{events:?}");
+            assert_eq!(stage, Some(20), "the base body stores the increase");
+        }
+    }
+    let mut w =
+        world(&json!({"online": [], "quests": [], "players": [{"name": "one", "stages": []}]}));
+    let missing = quest_call(&mut w, Player(0), "THE_LOST_TRIBE", QuestCall::SetStage(20));
+    assert_eq!(
+        missing,
+        Ok(None),
+        "getQuest answers null: nothing is called"
     );
 }

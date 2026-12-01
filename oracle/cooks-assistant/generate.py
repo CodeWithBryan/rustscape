@@ -24,13 +24,15 @@ def load(name, path):
 kit = load('content_kit_dialogue', ROOT / 'oracle/content-kit/dialogue.py')
 cases = load('cooks_assistant_cases', HERE / 'cases.py')
 
+# The port's own class first (tools/test_content_scaffold.py reads its area from it), then the quest class and the
+# framework sources replacing the dialogue-dsl stand-ins.
 SOURCES = [
+    'content/region/misthalin/lumbridge/quest/cooksassistant/LumbridgeCookDialogue.kt',
+    'content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt',
     'content/data/Quests.kt',
     'core/game/node/entity/player/link/quest/Quest.java',
     'core/game/node/entity/player/link/quest/QuestRepository.java',
     'core/game/requirement/Requirement.kt',
-    'content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt',
-    'content/region/misthalin/lumbridge/quest/cooksassistant/LumbridgeCookDialogue.kt',
 ]
 SCOPE = (
     'Quests, Quest, QuestRepository, Requirement.kt, CooksAssistant and LumbridgeCookDialogue compiled unchanged on '

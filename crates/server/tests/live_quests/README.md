@@ -17,6 +17,7 @@ inventory = [[0, 1927, 1]]   # optional: [slot, id, amount] stacks in the save
 stages = [["COOKS_ASSISTANT", 10]]  # optional: saved [Quests constant, stage]s
 items = 0                    # optional: the inventory's stack count after the steps
 holds = [[33, 1]]            # optional: exactly these [id, amount] stacks after the steps
+absent = ["quest:attr"]      # optional: attribute keys the logout's save must not hold
 
 [[step]]                     # each step is exactly one of:
 journal = ["..."]            # the quest's quest-tab button: each a substring of
@@ -24,11 +25,13 @@ journal = ["..."]            # the quest's quest-tab button: each a substring of
 press = "talk"               # a dialogue step as in tests/live_dialogues
                              # (talk, next, pick with `option`; `expect`,
                              # `chatbox` and optional `lines`), or "end": the
-                             # Continue that closes the chatbox, nothing said
+                             # Continue that closes the chatbox, nothing said;
+                             # optional `holds`: the exact stacks after the step
 press = "next"               # with `reward`: the Continue that finishes the
 reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts
 stage = 10                   # the quest's tab config at this stage (its varp)
 points = 1                   # the quest points varp (101)
+xp = [7, 175]                # a skill's experience as the skill packet last sent it
 set = 20                     # ::setqueststage <index> 20 (the original's command)
 close = true                 # closes the open interface (the reward screen)
 ```
