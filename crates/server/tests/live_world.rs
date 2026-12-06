@@ -1860,6 +1860,7 @@ async fn drive(
                     restore.await.expect("the door restoration scenario");
                 }
                 "combat" => combat_scenario(address, saves).await,
+                "runecrafting" => runecrafting_scenario(address, saves, accounts).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
                 "goblins" => goblins_scenario(address, saves).await,
@@ -2010,6 +2011,7 @@ async fn drive(
         dialogue_scenario(address, saves, &name).await;
     }
     quests_scenario(address, saves).await;
+    runecrafting_scenario(address, saves, accounts).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
     }
@@ -15779,4 +15781,149 @@ async fn listener_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
     eprintln!("{name}: the listener scenario passed");
+}
+
+/// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the
+/// mine's MiningListener). Both characters are regular players (accounts
+/// stored with rights 0; an administrator passes the quest gate, as in the
+/// original). `rcnovice` (Rune Mysteries not finished) uses Aubury's
+/// Teleport and is refused with the plugin's message; `rcman` (Rune
+/// Mysteries at stage 100, a bronze pickaxe) is sent to one of the seven
+/// mine locations, mines rune essence from the nearest rock (5 experience
+/// each) and takes the nearest exit portal back to Aubury.
+async fn runecrafting_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    accounts: Option<&Arc<dyn rs09_server::auth::storage::AccountStorage>>,
+) {
+    let players = saves.join("players");
+    let Some(accounts) = accounts else {
+        eprintln!("SKIPPED: runecrafting's regular players need their accounts in-process");
+        return;
+    };
+    for name in ["rcnovice", "rcman"] {
+        let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
+        account.username = name.into();
+        account.rights = 0;
+        accounts.store(account.shared()).expect("a regular account");
+    }
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let aubury = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 553)
+            .map(|(i, _)| *i as i32)
+    };
+    let shop = [3253, 3401, 0];
+    write_save(&players, "traceone", "rcnovice", shop, &[]);
+    let mut novice = enter(address, "rcnovice").await;
+    novice
+        .until(Duration::from_secs(15), "Aubury in view", |c| {
+            aubury(c).is_some()
+        })
+        .await;
+    let from = novice.messages.len();
+    npc_action_until(
+        &mut novice,
+        "the quest's refusal",
+        aubury,
+        |index| npc_option(4, index),
+        |c| {
+            said(
+                c,
+                from,
+                "You need to finish the Rune Mysteries Quest in order to do this.",
+            )
+        },
+    )
+    .await;
+    assert_eq!(novice.position()[2], 0);
+    assert!(novice.position()[1] < 4000, "rcnovice stays in Varrock");
+    novice.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save_with(
+        &players,
+        "traceone",
+        "rcman",
+        shop,
+        &[(0, 1265, 1)],
+        |save| {
+            save["skills"][20]["experience"] = Value::String("0.0".into());
+            save["skills"][14]["experience"] = Value::String("0.0".into());
+            // Rune Mysteries (quest index 27) complete.
+            save["quests"]["questStages"] =
+                serde_json::json!([{"questId": "27", "questStage": "100"}]);
+        },
+    );
+    let mut man = enter(address, "rcman").await;
+    man.until(Duration::from_secs(15), "Aubury in view", |c| {
+        aubury(c).is_some()
+    })
+    .await;
+    let mine = [
+        [2911, 4832, 0],
+        [2913, 4837, 0],
+        [2930, 4850, 0],
+        [2894, 4811, 0],
+        [2896, 4845, 0],
+        [2922, 4820, 0],
+        [2931, 4813, 0],
+    ];
+    npc_action_until(
+        &mut man,
+        "Aubury's teleport",
+        aubury,
+        |index| npc_option(4, index),
+        |c| mine.contains(&c.position()),
+    )
+    .await;
+    let at = man.position();
+    eprintln!("rcman: Aubury's teleport to {at:?}");
+    let nearest = |tiles: &[[i32; 2]]| {
+        *tiles
+            .iter()
+            .min_by_key(|t| (t[0] - at[0]).abs().max((t[1] - at[1]).abs()))
+            .unwrap()
+    };
+    let rock = nearest(&[[2891, 4847], [2893, 4812], [2925, 4848], [2927, 4814]]);
+    let portal = nearest(&[[2885, 4850], [2889, 4813], [2932, 4854], [2933, 4815]]);
+    let mining = |c: &Client| c.skills.get(&14).map(|s| s.1).unwrap_or(0);
+    // The teleport's lock (four ticks from the cast) outlasts the arrival.
+    let mut ping = Instant::now();
+    for _ in 0..15 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 2491, rock[0], rock[1])).await;
+    man.until_pinging(Duration::from_secs(60), "two rune essence", |c| {
+        amount(c, 1436) >= 2
+    })
+    .await;
+    let mined = amount(&man, 1436);
+    assert!(mining(&man) >= 5 * mined, "5 experience per essence");
+    man.send(scenery_option(1, 2492, portal[0], portal[1]))
+        .await;
+    man.until_pinging(Duration::from_secs(40), "the portal back to Aubury", |c| {
+        c.position() == shop
+    })
+    .await;
+    assert!(amount(&man, 1436) >= mined, "the essence is kept");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    eprintln!("runecrafting: the scenario passed");
 }

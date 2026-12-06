@@ -1,0 +1,7 @@
+[[check]]
+name = "Reproduce original Runecrafting: EssenceTeleport, RunecraftingPlugin and the altars (runecrafting)"
+xtask = ["runecrafting-oracle", "--check"]
+inputs = [
+  "oracle/runecrafting/**",
+  "fixtures/runecrafting/**",
+]

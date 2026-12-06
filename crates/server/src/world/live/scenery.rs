@@ -81,6 +81,8 @@ pub enum SceneryPlugin {
     Loom,
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
     Agility(super::items::agility::CoursePlugin),
+    /// RunecraftingPlugin (super::items::runecrafting).
+    Runecrafting,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -97,6 +99,7 @@ impl SceneryPlugin {
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Agility(course) => course.class(),
+            Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -114,6 +117,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Loom
             | Self::Agility(_) => true,
+            // RunecraftingPlugin.isWalk(): false.
+            Self::Runecrafting => false,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -131,6 +136,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Loom
             | Self::Agility(_) => false,
+            // RunecraftingPlugin.isWalk(player, node): not an item.
+            Self::Runecrafting => true,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -147,7 +154,8 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::Loom
-            | Self::Agility(_) => true,
+            | Self::Agility(_)
+            | Self::Runecrafting => true,
         }
     }
 }
@@ -226,6 +234,12 @@ impl WalkHost<'_> {
         }
         if let Some(course) = handler.value::<super::items::agility::CoursePlugin>() {
             return Ok(SceneryPlugin::Agility(*course));
+        }
+        if handler
+            .value::<super::items::runecrafting::RunecraftingPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Runecrafting);
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

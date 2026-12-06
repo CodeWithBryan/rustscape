@@ -1005,9 +1005,7 @@ the dialogue has ended, no teleport) and its `Graphics.send` at a location
 the mode changes and the dialogue closes; `ported/lumbridge_guide_dialogue.rs`,
 docs/lumbridge-tutors.md); Harlan's `Skillcape.purchase` (`ported/tutors.rs`:
 no skillcape content, the dialogue closes before the cape; Aubury's too);
-Rune Mysteries' `EssenceTeleport.teleport` (Sedridor's and Aubury's essence
-mine teleport after the quest: EssenceTeleport.kt is not ported; Sedridor's
-dialogue has ended first, so his diary task is not reached), Sedridor's
+Sedridor's
 retrieval pulse for a lost research package (`GameWorld.Pulser.submit` at
 stage 806, after the close, the graphic and the 3-tick lock: the package is
 not given back) and Duke Horacio's Dragon Slayer and Lost Tribe files

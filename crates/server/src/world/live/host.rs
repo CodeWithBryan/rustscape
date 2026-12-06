@@ -1744,6 +1744,11 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.stall_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // EssenceTeleport's and RunecraftingPlugin's pulses
+            // (super::items::runecrafting).
+            if let Some(result) = self.runecrafting_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // SmithingPulse (super::items::smithing).
             if let Some(result) = self.smithing_pulse_body(pulse) {
                 return result.map_err(fail);
