@@ -1891,6 +1891,7 @@ async fn drive(
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
+                "alchemy" => alchemy_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -1993,6 +1994,7 @@ async fn drive(
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
+    alchemy_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3077,6 +3079,22 @@ async fn enter_welcomed(address: std::net::SocketAddr, name: &str, items: usize)
     client
 }
 
+/// A spell on an inventory item (253): the spell's component, the item's
+/// slot and id.
+fn spell_on_item(interface: i32, child: i32, slot: i32, item: i32) -> Frame {
+    frame(
+        253,
+        &[
+            &le16(child),
+            &le16(interface),
+            &la16(slot),
+            &li32(0),
+            &sa16(item),
+            &sa16(0),
+        ],
+    )
+}
+
 fn inventory_amount(c: &Client, id: i32) -> i32 {
     c.containers
         .get(&93)
@@ -3204,6 +3222,73 @@ async fn modern_teleports_scenario(address: std::net::SocketAddr, saves: &std::p
     })
     .await;
     two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Low and high level alchemy through `world::spells::modern` (the
+/// spell-on-item packet, 253): `malch` (magic 70) casts low alchemy on an
+/// iron dagger and high alchemy on a steel dagger: each goes for coins (the
+/// definition's alchemy value), with the runes and 31 and 65 experience.
+/// Alchemy on the coins is refused ("already gold") and uses no runes.
+async fn alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "malch",
+        [3222, 3218, 0],
+        &[(0, 554, 11), (1, 561, 3), (2, 1203, 1), (3, 1207, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "malch", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 13, 2, 1203)).await;
+    one.until(Duration::from_secs(5), "the low alchemy", |c| {
+        c.slot_of(93, 1203).is_none()
+            && inventory_amount(c, 995) > 0
+            && inventory_amount(c, 554) == 8
+            && inventory_amount(c, 561) == 2
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31)
+    })
+    .await;
+    let low = inventory_amount(&one, 995);
+    eprintln!("malch: low alchemy gave {low} coins");
+    one.pump(Duration::from_secs(4)).await;
+    one.send(spell_on_item(192, 34, 3, 1207)).await;
+    one.until(Duration::from_secs(5), "the high alchemy", |c| {
+        c.slot_of(93, 1207).is_none()
+            && inventory_amount(c, 995) > low
+            && inventory_amount(c, 554) == 3
+            && inventory_amount(c, 561) == 1
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31 + 65)
+    })
+    .await;
+    eprintln!(
+        "malch: high alchemy gave {} coins",
+        inventory_amount(&one, 995) - low
+    );
+    one.pump(Duration::from_secs(4)).await;
+    let coins_slot = one.slot_of(93, 995).expect("the coins");
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 13, coins_slot, 995)).await;
+    one.until(Duration::from_secs(5), "the coins refused", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can't alchemize something that's already gold!")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        inventory_amount(&one, 554),
+        3,
+        "no fire runes used on coins"
+    );
+    assert_eq!(
+        inventory_amount(&one, 561),
+        1,
+        "no nature rune used on coins"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

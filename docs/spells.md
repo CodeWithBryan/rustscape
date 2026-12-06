@@ -60,8 +60,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   only for a stack) before the visuals and the removal, superheat's ore
   walk from the highest bar down and its smithing level message, and the
   bone conversion's per-slot replacement. The live binding is
-  world/live/modern_spells.rs: run the live_world `teleport`, `magic` and
-  `modernteleports` scenarios after changing it.
+  world/live/modern_spells.rs: run the live_world `teleport`, `magic`,
+  `modernteleports` and `alchemy` scenarios after changing it.
 
 ## Overview
 
@@ -294,6 +294,11 @@ eighteen stages and arrival, Ardougne's dialogue without Plague City's
 attribute, then Ardougne with the attribute and Watchtower with its
 requirements met. Trollheim and Ape Atoll run the same gate and
 `sendTeleport` and are covered by the corpus only.
+
+The `alchemy` scenario casts low and high alchemy with the spell-on-item
+packet (253): an iron dagger for 14 coins and a steel dagger for 75 (the
+definitions' alchemy values), the runes and 31 and 65 experience, and the
+coins refused ("already gold") without using runes.
 
 ## Reference tests
 
