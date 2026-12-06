@@ -194,6 +194,7 @@ list of what else to run.
 | Grand Exchange | `world/grand_exchange` | [docs/grand-exchange.md](docs/grand-exchange.md) | `suite::grand_exchange::`, `grand-exchange-oracle` |
 | Gathering, and the skills listed in its Rules (firemaking, fletching, thieving, herblore, crafting, agility, ...) | `world/gathering`, `world/live/items` | [docs/gathering.md](docs/gathering.md) | `suite::gathering::`, `gathering-oracle` |
 | Cooking | `world/cooking.rs` | [docs/cooking.md](docs/cooking.md) | `suite::cooking::` (no corpus) |
+| Cooking recipes, dough, wine, churns | `world/cooking_recipes.rs`, `world/live/items/cooking_recipes.rs` | [docs/cooking-recipes.md](docs/cooking-recipes.md) | `suite::cooking_recipes::`, `cooking-recipes-oracle`, live_world `cookrecipes` |
 | Smelting | `world/smelting.rs` | [docs/smelting.md](docs/smelting.md) | `suite::smelting::` (no corpus) |
 | Smithing | `world/smithing.rs` | [docs/smithing.md](docs/smithing.md) | `suite::smithing::` (no corpus) |
 | Equipment registers, creatures, cow milking | `world/equipment_registers`, `world/creatures`, `world/live/items/milking.rs` | [docs/equipment-registers.md](docs/equipment-registers.md) | `suite::equipment_registers::`, `equipment-registers-oracle` |

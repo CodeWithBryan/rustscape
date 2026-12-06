@@ -103,10 +103,10 @@ name: the Hasty Cooking perk is off, and cooking before the tutorial is complete
 ## Not ported
 
 The tutorial island branch of the listener (a named service, refused in
-the live world); the rest of the package: CakeListener, ChocolateBarCutter,
-CoconutListener, DoughMakingListener, NettleTeaListener,
-SaucyKebabListener, SkeweredFoodListener, TeaInteraction,
-WatermelonSliceListener, WineFermentListener, FireOptionPotteryPlugin,
-MakeStewPlugin, `dairy/`, `fermenting/` and `recipe/`. Fires lit with a
-tinderbox (firemaking) are not ported either, so in the live world the
-only fires are the scene's own.
+the live world). The rest of the package is docs/cooking-recipes.md (its
+own Not ported section names what is still open there).
+
+Fires lit with a tinderbox are the firemaking port's (docs/gathering.md):
+the live_world `cookrecipes` scenario lights one (the fire 2732) and cooks
+a shrimp on it, and checks that PieCookingPulse refuses a pie there ("This
+can only be cooked on a range.").
