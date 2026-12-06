@@ -36,8 +36,9 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   `hit / 4`, Shadow's truncated tenth and Miasmic's `(spellId - 15) * 20`
   whatever the hit. The live world installs the library for every
   registered combat spell (world/live/magic.rs); the non-combat
-  MagicSpell plugins are refused there by name. Lunar spells are not
-  ported.
+  MagicSpell plugins run there through spells::plugins
+  (world/live/magic_plugins.rs), TeleotherSpells and the ancient
+  teleports stay refused by name. Lunar spells are not ported.
 - For the standard book's listeners (`spells::modern`: SpellListeners.run,
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
@@ -82,8 +83,23 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   (2 + distance * 0.5)`, and the bounty locate's runes kept while in
   combat-free teleport until the teleport is sent. The live binding is
   world/live/modern_spells.rs: run the live_world `teleport`, `magic`,
-  `modernteleports`, `alchemy`, `superheat` and `bonesto` scenarios after
-  changing it.
+  `modernteleports`, `alchemy`, `superheat`, `bonesto` and `chargeorb`
+  scenarios after changing it. The plugins' live binding is
+  world/live/magic_plugins.rs (the same `ModernHost`): run `enchant`,
+  `bolts`, `charge`, `telegrab` and `bountylocate` after changing it or
+  `cast_spell`'s plugin routing in world/live/magic.rs.
+- A listener's movement pulse (charge orbs on an obelisk) runs on the live
+  walk: `SpellListeners.run`'s MovementPulse becomes an option approach
+  with `Pathfinder.SMART`, kept in `walk.spell_motions`; each walk step's
+  `player_walk::Services::movement_update` answers the pulse's `update()`
+  (maxnorm range to the node's centre, then projectile line of sight) and
+  stops the walk, and the arrival or that stop runs `movement_arrive`
+  (face, reset, `movement_pulse`) or `movement_pulse` with the whole
+  world (`Deferred::SpellMotion`). Keep the range check before the line
+  of sight, the override only for an approach whose option is a spell
+  motion's, and `movement_pulse`'s IllegalStateException removing
+  "spell:runes" only. The skill dialogue's "Make All" on 309 is child 3:
+  DialogueInterpreter hands the handler `buttonId - 1`.
 
 ## Overview
 
@@ -93,8 +109,10 @@ pipeline, the spell books with their registered combat spells, spell blocks
 and autocast selection. It is a library. The live world (`--world`)
 installs it for the registered combat spells, cast with the spell-on-entity
 packets and from the combat pulse, with each class's `fireEffect`
-(`spells::effects`, below); the listeners and non-combat plugins are
-refused there by name (docs/live-world.md). Nothing in the controlled
+(`spells::effects`, below), the standard book's listeners
+(`spells::modern`) and its non-combat plugins (`spells::plugins`);
+TeleotherSpells, the ancient teleports and the lunar book are refused
+there by name (docs/live-world.md). Nothing in the controlled
 sessions calls it.
 
 The sources are the pinned `MagicSpell.java`, `CombatSpell.java`,
@@ -304,9 +322,14 @@ canonical player, the teleporter, the quest framework's `hasRequirement`,
 the diaries, the script processor (`Queued::ModernSpell`), the smelting
 pulse and the update masks. The magic tab reaches `run` with no node, the
 spell-on-item packet (253) with the slot's item, the other spell packets
-with their node. MTAListeners and LunarListeners keys are refused by name
-before the lookup, as are the house, the movement pulse of a listener with
-a target node (only the charge orbs register one) and the skill dialogue.
+with their node (the spell-on-scenery packet with the object at the
+tile). MTAListeners and LunarListeners keys are refused by name before the
+lookup, as is the house. The movement pulse of a listener with a target
+node (only the charge orbs register one, on scenery; another node is
+refused by name) runs on the live walk, and the charge-orb skill dialogue
+opens through `dialogue_dsl::skill` (`SkillDialogue.ONE_OPTION`, its
+`getAll` the library's `skill_max_amount`, its `create`
+`skill_create`).
 
 The live_world `modernteleports` scenario plays the teleports from the
 magic tab: the Watchtower teleport refused by the quest framework (an
@@ -331,6 +354,13 @@ The `bonesto` scenario casts bones to bananas from the magic tab: three
 bones become bananas in their slots, with the runes and 25 experience.
 Bones to peaches (the saved Mage Training Arena unlock) and the
 Creature Graveyard's bones are covered by the corpus only.
+
+The `chargeorb` scenario casts Charge Air Orb on the Obelisk of Air (2152
+at 3088,3569) from four tiles south inside its walled yard: the movement
+pulse walks into range (three tiles, in sight), the skill dialogue (309)
+offers the air orb and "Make All" charges both unpowered orbs six ticks
+apart (the runes and 76 experience each). The water, earth and fire orbs
+run the same code and are covered by the corpus only.
 
 ## Non-combat `MagicSpell` plugins (`spells::plugins`)
 
@@ -371,6 +401,37 @@ manager, `PickupHandler.canTake`, `isProjectileClipped`, `SpellBlocks`,
 the timer registry, the interface manager, the MTA zones, the Bounty
 Hunter activity and the teleporter from the case: those subsystems are
 not established here.
+
+The live world (`world/live/magic_plugins.rs`) implements the plugins'
+`Host` on the listeners' `ModernHost`. `magic::cast_spell` routes every
+`registered` spell to it with its target (`PluginTarget`: the caster from
+the magic tab, the slot's item, the ground item, the entity or the
+scenery from the spell packets). The bolt interface is component 432's
+plugin (`BoltPlugin`, installed at boot); the bolt pulse runs in the
+player's pulse manager and the grab pulse on the world pulser, both
+dispatched by identity (`MagicWorld.plugin_pulses`). `SpellCharge` is a
+content timer registered by the class scan (docs/content-timers.md) and
+saved as `magic:spellcharge`. The grab's landing graphic is the positioned
+graphic packet (`updates::positioned_graphic`, opcodes 26 and 17).
+Answered from what the world holds: `SpellBlocks` (BallInteraction's block
+of item 2407 when the class scan names it), Ahab's beer (the ground item
+1917 at 3049,3257) and the Bounty Hunter extension (no port, so no player
+carries it: the locate spell answers "You can only use this spell in the
+Bounty Hunter craters."). Refused by name: `PlayerMonitor.log` (the
+enchant's slot-replacement alert), the Mage Training Arena's Enchantment
+Chamber shapes and points and the Telekinetic Theatre's statue (no MTA
+zone is registered, so the zone checks answer false first), Ahab's
+dialogue, and the bounty services after the extension (never reached).
+
+The live_world scenarios: `enchant` (a sapphire ring to a ring of recoil,
+a dragonstone amulet to an amulet of glory, a dagger refused), `bolts`
+(fifteen opal bolts enchanted through interface 432, ten then five, then
+"You don't have any bolts to enchant."), `charge` (the charge, its timer
+saved and, from a save with five ticks left, the fade message),
+`telegrab` (a dropped item grabbed from three tiles with the positioned
+graphic) and `bountylocate` (the craters message). The other enchant
+levels (emerald, ruby, diamond, onyx) and bolt types run the same code
+and are covered by the corpus only.
 
 ## Reference tests
 
@@ -442,11 +503,16 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 ## Not ported
 
-`TeleotherSpells` and the whole lunar book; the house teleport's player-owned house
-(`HouseManager`: refused by name in the live world); the movement pulse of
-a listener with a target node and the charge-orb skill dialogue (the
-library has both, verified; the live world refuses them by name, so
-charging orbs is not playable); MTAListeners' playground alchemy;
+`TeleotherSpells` (refused by name in the live world: its PvP
+prerequisites, the accept interface and the target's teleport, are not
+ported) and the whole lunar book; the house teleport's player-owned house
+(`HouseManager`: refused by name in the live world); a listener's
+movement pulse to a node other than scenery (only the lunar book
+registers one); the Mage Training Arena's parts of the plugins
+(Enchantment Chamber shapes and points, the Telekinetic Theatre's statue)
+and Ahab's dialogue in the live world (refused by name);
+`BountyHunterActivity` (no player carries its extension, so the locate
+spell never gets past the craters message); MTAListeners' playground alchemy;
 `WeaponInterface` beyond the three autocast members (`openAutocastSelect`,
 `restoreAutocast`, styles, tabs); `PCTorcherNPC`'s spell; the projectile
 engine; a JVM corpus for `fireEffect`. The live world binds `Host` and
