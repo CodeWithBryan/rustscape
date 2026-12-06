@@ -203,7 +203,7 @@ list of what else to run.
 | Special attacks | `world/special_attacks` | [docs/special-attacks.md](docs/special-attacks.md) | `suite::special_attacks::`, `special-attacks-oracle` |
 | Dragonfire and switching attacks | `world/dragonfire` | [docs/dragonfire.md](docs/dragonfire.md) | `suite::dragonfire::`, `dragonfire-oracle` |
 | Prayer | `world/prayer` | [docs/prayer.md](docs/prayer.md) | `suite::prayer::`, `prayer-oracle` |
-| Spells | `world/spells` | [docs/spells.md](docs/spells.md) | `suite::spells::`, `suite::spell_effects::`, `spells-oracle` |
+| Spells | `world/spells` | [docs/spells.md](docs/spells.md) | `suite::spells::`, `suite::spell_effects::`, `suite::modern_spells::`, `spells-oracle`, `modern-spells-oracle` |
 | Projectile paths and line of sight | `world/pathfinding/projectile.rs` | [docs/projectile.md](docs/projectile.md) | `suite::projectile::`, `projectile-oracle` |
 | Projectiles and their chunk flag | `world/projectiles.rs` | [docs/projectiles.md](docs/projectiles.md) | `suite::projectiles::`, `projectiles-oracle` |
 | Familiars | `world/familiars` | [docs/familiars.md](docs/familiars.md) | `suite::familiars::`, `familiars-oracle` |

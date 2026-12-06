@@ -35,9 +35,33 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   `(ordinal - 4) * 8` with frozen marked only for a Barrage, Blood's
   `hit / 4`, Shadow's truncated tenth and Miasmic's `(spellId - 15) * 20`
   whatever the hit. The live world installs the library for every
-  registered combat spell (world/live/magic.rs); the listeners and
-  non-combat plugins are refused there by name. Non-combat and lunar spells
-  are not ported.
+  registered combat spell (world/live/magic.rs); the non-combat
+  MagicSpell plugins are refused there by name. Lunar spells are not
+  ported.
+- For the standard book's listeners (`spells::modern`: SpellListeners.run,
+  SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
+  HomeTeleportHelper), run `cargo test -p rs09-server --test all
+  suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 332 cases. Keep
+  the id-specific key before the generic one (and the charge orbs' stray
+  id 3 registration), removeWeakScripts before the dispatch, the movement
+  pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
+  of sight before the body, the SpellCastEvent only after a NONE/ITEM body
+  that did not throw, IllegalStateException removing "spell:runes" and
+  nothing else, requires' order (magic-delay, tablet-spell, the level
+  message, the rune message through ContentAPI sendMessage with the
+  lowercased name), sendTeleport's runes, experience and five-tick delay
+  only when the teleporter accepts, the quest gates through
+  hasRequirement before the rune check, Ardougne's attribute before the
+  rune check, Camelot's diary task before the teleport, the home
+  teleport's tutorial check and its eighteen stages (globalAudio with -1,
+  graphics, animation, a one-tick delay) before the arrival, alchemy's
+  checks (coins, tradeable or alchemizable, the playground, the coin space
+  only for a stack) before the visuals and the removal, superheat's ore
+  walk from the highest bar down and its smithing level message, and the
+  bone conversion's per-slot replacement. The live binding is
+  world/live/modern_spells.rs: run the live_world `teleport` and `magic`
+  scenarios after changing it.
 
 ## Overview
 
@@ -228,6 +252,40 @@ spells, and no combat host in the repository calls these answers yet.
 (`player::persisted::spells::Registry`) from the table; it holds only the
 combat spells.
 
+## Standard-book listeners (`spells::modern`)
+
+`SpellListeners.run` and every listener `ModernListeners` registers, with
+`SpellListener`'s `requires`, `removeRunes`, `addXP`, `setDelay` and
+`HomeTeleportHelper`, ported from the pinned sources as one library over a
+`Host` of recorded services. `listener(book, button, kind, id)` answers
+the registration (`registrations()` lists all of them, in the original's
+order), `run` is `SpellListeners.run`, `movement_update` the movement
+pulse's update, `script` a queued lambda at a stage (the home teleport,
+the orb charge), `skill_max_amount`/`skill_create` the charge-orb skill
+dialogue's callbacks. The teleports (home, Varrock, Lumbridge, Falador,
+Camelot, Ardougne, Watchtower, Trollheim, Ape Atoll, house), low and high
+alchemy, superheat item, bones to bananas and peaches and the four charge
+orbs are all here.
+
+`runes::rune_cost` is `hasRunes` without the attribute write (its
+`RuneServices` are the staff and the inventory), shared with `has_runes`.
+
+The corpus (`oracle/modern-spells`, 332 cases in `fixtures/modern-spells`)
+compiles the unchanged sources over recording stand-ins; its scope is in
+`fixtures/modern-spells/provenance.json`. Not established there: the
+teleport, smelting, script processor, movement, container, dialogue and
+quest behaviour behind the services (each has its own port), and
+MTAListeners and LunarListeners.
+
+The live world (`world/live/modern_spells.rs`) binds the host to the
+canonical player, the teleporter, the quest framework's `hasRequirement`,
+the diaries, the script processor (`Queued::ModernSpell`), the smelting
+pulse and the update masks. The magic tab reaches `run` with no node, the
+spell-on-item packet (253) with the slot's item, the other spell packets
+with their node. MTAListeners and LunarListeners keys are refused by name
+before the lookup, as are the house, the movement pulse of a listener with
+a target node (only the charge orbs register one) and the skill dialogue.
+
 ## Reference tests
 
 ```powershell
@@ -298,13 +356,16 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 ## Not ported
 
-The non-combat spells of the standard book (teleports,
-alchemy, enchanting, charge, telekinetic grab, bounty locate, teleother) and
-the whole lunar book; `SpellListener`/`SpellListeners` and the modern
-listener-based spells; `SpellUtils.validateSpellbookInterface` and
-`getBookFromInterface`; spell packets; `WeaponInterface` beyond the three
-autocast members (`openAutocastSelect`, `restoreAutocast`, styles, tabs);
-`PCTorcherNPC`'s spell; the projectile engine; a JVM corpus for
-`fireEffect`. The live world binds `Host` and `Effects` to the canonical
-player and the NPC rows (world/live/magic.rs); spell blocks are not
-installed there. All source inventory rows remain `not_replaced`.
+The standard book's non-combat MagicSpell plugins (enchanting jewellery
+and crossbow bolts, Charge, Telekinetic grab, Bounty locate, Teleother)
+and the whole lunar book; the house teleport's player-owned house
+(`HouseManager`: refused by name in the live world); the movement pulse of
+a listener with a target node and the charge-orb skill dialogue (the
+library has both, verified; the live world refuses them by name, so
+charging orbs is not playable); MTAListeners' playground alchemy;
+`WeaponInterface` beyond the three autocast members (`openAutocastSelect`,
+`restoreAutocast`, styles, tabs); `PCTorcherNPC`'s spell; the projectile
+engine; a JVM corpus for `fireEffect`. The live world binds `Host` and
+`Effects` to the canonical player and the NPC rows (world/live/magic.rs);
+spell blocks are not installed there. All source inventory rows remain
+`not_replaced`.

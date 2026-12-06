@@ -10,7 +10,10 @@ use crate::world::{
         Base, Result,
         component::{self, ComponentAction},
     },
-    spells::SpellBook,
+    spells::{
+        SpellBook,
+        modern::{ItemNode, Target},
+    },
 };
 
 impl Ctx<'_> {
@@ -51,8 +54,18 @@ impl component::Context for Ctx<'_> {
         node: &Node,
     ) -> Result<()> {
         let p = self.player_of(player)?;
-        let id = self.id(node)?;
-        magic::spell_listeners(self.0, button, kind, book, &p, id)
+        let target = match node {
+            Node::Item(item) => {
+                let item = item.read();
+                Target::Item(ItemNode {
+                    id: item.id(),
+                    amount: item.amount(),
+                    slot: item.index,
+                })
+            }
+            other => Target::Node(other.clone(), self.id(other)?),
+        };
+        magic::spell_listeners(self.0, button, kind, book, &p, target)
             .map_err(|e| crate::world::packet_handlers::Error::Binding(Some(e)))
     }
     fn cast_spell(

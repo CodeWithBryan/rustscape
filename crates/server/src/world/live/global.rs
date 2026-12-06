@@ -1561,8 +1561,15 @@ impl gh::Host for GHost<'_> {
         if node.is_some() {
             return refuse("SpellListeners.run with a node from the global handlers");
         }
-        super::magic::spell_listeners(self.live, button, kind, book, &p, -1)
-            .map_err(|e| Error::Binding(Some(e)))
+        super::magic::spell_listeners(
+            self.live,
+            button,
+            kind,
+            book,
+            &p,
+            crate::world::spells::modern::Target::None,
+        )
+        .map_err(|e| Error::Binding(Some(e)))
     }
     fn cast_spell(
         &mut self,

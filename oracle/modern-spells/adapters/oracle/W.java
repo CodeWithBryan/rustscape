@@ -1,0 +1,95 @@
+package oracle;
+
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+
+/**
+ * The recording world of one case. Answers come from the case's declared
+ * state; they are service inputs, not ports of the original subsystems.
+ */
+public final class W {
+    public static JSONObject state;
+    public static JSONArray trace;
+    /** The movement pulse SpellListeners.run last gave the pulse manager. */
+    public static core.game.interaction.MovementPulse movement;
+    /** The script the content last queued. */
+    public static kotlin.jvm.functions.Function1<Integer, Boolean> script;
+    /** The skill dialogue's create callback and its max amount callback. */
+    public static kotlin.jvm.functions.Function2<Integer, Integer, kotlin.Unit> create;
+    public static kotlin.jvm.functions.Function1<Integer, Integer> maxAmount;
+
+    @SuppressWarnings("unchecked")
+    public static void emit(String name, Object... args) {
+        JSONArray row = new JSONArray();
+        row.add(name);
+        for (Object a : args) row.add(a);
+        trace.add(row);
+    }
+    public static String bits(double value) { return String.format("d:%016x", Double.doubleToRawLongBits(value)); }
+    public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
+    public static int number(String key) { return ((Number) state.get(key)).intValue(); }
+    public static JSONObject object(String key) { return (JSONObject) state.get(key); }
+    public static JSONArray array(String key) { return (JSONArray) state.get(key); }
+    public static boolean listed(String key, String value) { return array(key).contains(value); }
+
+    /** An item's declared name, or the one the case declares for every item ("*"); otherwise "Item" and its id. */
+    public static String itemName(int id) {
+        Object name = object("names").get(Integer.toString(id));
+        if (name == null) name = object("names").get("*");
+        return name == null ? "Item " + id : (String) name;
+    }
+    /** An item definition's declared field. */
+    public static Object def(int id, String field) {
+        JSONObject d = (JSONObject) object("defs").get(Integer.toString(id));
+        return d == null ? null : d.get(field);
+    }
+
+    // ---- the inventory: a list of 28 slots, each null or [id, amount].
+    public static JSONArray slot(int i) { return (JSONArray) array("inv").get(i); }
+    public static int amountOf(int id) {
+        int total = 0;
+        for (Object o : array("inv")) {
+            if (o == null) continue;
+            JSONArray s = (JSONArray) o;
+            if (((Number) s.get(0)).intValue() == id) total += ((Number) s.get(1)).intValue();
+        }
+        return total;
+    }
+    /** Removes up to the amount from the first slots holding the id; false (and nothing removed) when short. */
+    @SuppressWarnings("unchecked")
+    public static boolean take(int id, int amount) {
+        if (amount <= 0 || amountOf(id) < amount) return false;
+        JSONArray inv = array("inv");
+        for (int i = 0; i < inv.size() && amount > 0; i++) {
+            JSONArray s = (JSONArray) inv.get(i);
+            if (s == null || ((Number) s.get(0)).intValue() != id) continue;
+            int have = ((Number) s.get(1)).intValue();
+            int used = Math.min(have, amount);
+            amount -= used;
+            if (have - used == 0) inv.set(i, null);
+            else s.set(1, have - used);
+        }
+        return true;
+    }
+    /** Adds to the slot holding the id, else to the first empty slot; false when full. */
+    @SuppressWarnings("unchecked")
+    public static boolean put(int id, int amount) {
+        JSONArray inv = array("inv");
+        for (Object o : inv) {
+            JSONArray s = (JSONArray) o;
+            if (s != null && ((Number) s.get(0)).intValue() == id) {
+                s.set(1, ((Number) s.get(1)).intValue() + amount);
+                return true;
+            }
+        }
+        for (int i = 0; i < inv.size(); i++) {
+            if (inv.get(i) == null) {
+                JSONArray s = new JSONArray();
+                s.add(id); s.add(amount);
+                inv.set(i, s);
+                return true;
+            }
+        }
+        return false;
+    }
+}

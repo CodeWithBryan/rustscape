@@ -301,6 +301,9 @@ pub mod map_chunk_render;
 #[path = "../mapscape.rs"]
 pub mod mapscape;
 
+#[path = "../modern_spells.rs"]
+pub mod modern_spells;
+
 #[path = "../movement.rs"]
 pub mod movement;
 

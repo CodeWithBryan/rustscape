@@ -1,0 +1,300 @@
+"""Designed corpus of the standard book's spell listeners: ModernListeners' bodies run through SpellListeners.run,
+SpellListener's helpers, SpellUtils.hasRunes and HomeTeleportHelper, unchanged, over a recording world."""
+
+SCOPE = (
+    "Unchanged ModernListeners, ModernData, Modern, SpellListener, SpellListeners, SpellUtils, HomeTeleportHelper, "
+    "TeleportMethod, Runes, CombinationRune, MagicStaff, ZoneRestriction, Bones, Bar and Quests, compiled with Kotlin "
+    "1.8.20/JDK 11 against the pinned ConstLib 1.4.28. The Skills constants and PlagueCityListeners' "
+    "ARDOUGNE_TELE_ATTRIBUTE are pinned text spliced into adapters. Everything else is a recording adapter answering "
+    "from the case: the player (attributes, levels and experience, messages, the inventory as 28 declared slots with "
+    "getAmount/remove/add/hasSpaceFor/toArray, equipment, zones, the saved bones-to-peaches unlock, weak scripts, the "
+    "pulse manager, the walking queue, the teleporter's send answer, the diary manager's finishTask and level, the "
+    "house manager, the packet dispatch, timers, locks, the teleport location, the viewed tab, visualize, lock, "
+    "dispatch of SpellCastEvent/TeleportEvent/ItemAlchemizationEvent/ResourceProducedEvent), GameWorld.ticks, "
+    "ServerConstants.HOME_LOCATION, item definitions (name, tradeable, alchemizable, alchemy values: plain reads), "
+    "the ContentAPI functions the bodies call (each one recorded call: getAttribute, sendMessage, sendDialogue, "
+    "hasRequirement, inInventory, amountInInventory, addItem, playAudio, playGlobalAudio, queueScript, delayScript, "
+    "stopExecuting, setCurrentScriptState, hasLineOfSight; face and visualize keep their pinned bodies), "
+    "sendSkillDialogue (records the items and keeps the callbacks), MovementPulse (the base update records one walk "
+    "step), the node's centre and face locations, and SmeltingPulse (its construction recorded). The driver calls "
+    "SpellListeners.run with no node, an inventory slot's item or a scenery, then the movement pulse's update, a queued "
+    "script at a stage, and the skill dialogue's callbacks. Not established: the teleport, smelting, script processor, "
+    "movement, container, dialogue or quest behaviour behind those services (each has its own port), MTAListeners, "
+    "LunarListeners, MagicTabInterface and PacketProcessor (read for provenance), and no injected failures."
+)
+
+NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
+FIRE, WATER, AIR, EARTH, NATURE, LAW, COSMIC, ORB, BANANA = 554, 555, 556, 557, 561, 563, 564, 567, 1963
+DUST, LAVA, STEAM, MIST, SMOKE, MUD = 4696, 4699, 4694, 4695, 4697, 4698
+FIRE_STAFF, WATER_STAFF, AIR_STAFF, EARTH_STAFF = 1387, 1383, 1381, 1385
+NAMES = {"554": "Fire rune", "555": "Water rune", "556": "Air rune", "557": "Earth rune", "561": "Nature rune",
+         "563": "Law rune", "564": "Cosmic rune", "567": "Unpowered orb", "1963": "Banana", "995": "Coins",
+         "440": "Iron ore", "453": "Coal", "436": "Copper ore", "438": "Tin ore", "444": "Gold ore",
+         "447": "Mithril ore", "449": "Adamantite ore", "451": "Runite ore", "442": "Silver ore", "668": "Blurite ore",
+         "2892": "Elemental ore", "1511": "Logs", "1704": "Amulet of glory(4)", "526": "Bones", "532": "Big bones",
+         "6904": "Animals' bones", "6905": "Animals' bones", "6906": "Animals' bones", "6907": "Animals' bones",
+         "1333": "Rune scimitar", "11694": "Armadyl godsword", "14631": "Seer's headband 1"}
+
+
+def state(**changes):
+    base = dict(ticks=100, attr={}, levels={"6": 99, "13": 99}, inv=[None] * 28, equip={}, names=NAMES, defs={},
+                quests=[], zones=[], timers=[], diaryLevel=-1, teleBlocked=False, teleportSent=True,
+                teleportLocked=False, restricted=False, home=None, space=True, walking=False, los=True,
+                bonesToPeaches=False, loc=[3222, 3218, 0], target={}, houseExit=None, houseEnter=None)
+    base.update(changes)
+    return base
+
+
+def inv(*slots):
+    out = [None] * 28
+    for i, s in enumerate(slots):
+        out[i] = list(s) if s else None
+    return out
+
+
+def run(button, type=NONE, node=None, book="modern"):
+    return dict(op="run", button=button, type=type, book=book, node=node)
+
+
+def item(slot):
+    return dict(kind="item", slot=slot)
+
+
+def scenery(id, at=(2842, 3424, 0)):
+    return dict(kind="scenery", id=id, at=list(at))
+
+
+def setop(**values):
+    return dict(op="set", state=values)
+
+
+UPDATE = dict(op="update")
+
+
+def script(stage):
+    return dict(op="script", stage=stage)
+
+
+TELEPORTS = {
+    15: [(FIRE, 1), (AIR, 3), (LAW, 1)], 18: [(EARTH, 1), (AIR, 3), (LAW, 1)], 21: [(WATER, 1), (AIR, 3), (LAW, 1)],
+    26: [(AIR, 5), (LAW, 1)], 32: [(WATER, 2), (LAW, 2)], 37: [(EARTH, 2), (LAW, 2)], 44: [(FIRE, 2), (LAW, 2)],
+    47: [(FIRE, 2), (WATER, 2), (LAW, 2), (BANANA, 1)], 23: [(LAW, 1), (AIR, 1), (EARTH, 1)],
+}
+LEVELS = {15: 25, 18: 31, 21: 37, 26: 45, 32: 51, 37: 58, 44: 61, 47: 64, 23: 40}
+QUESTS = ["Watchtower", "Eadgar's Ruse", "Monkey Madness"]
+OPEN = dict(quests=QUESTS, attr={"/save:Ardougne:teleport": True})
+
+
+def plenty(*extra):
+    return inv((FIRE, 100), (WATER, 100), (AIR, 100), (EARTH, 100), (NATURE, 100), (LAW, 100), (COSMIC, 100),
+               (BANANA, 5), *extra)
+
+
+def dispatch_cases():
+    cases = [dict(id="listeners", state=state(), ops=[dict(op="listeners")])]
+    # Keys the original does not register do nothing; the wrong type does nothing.
+    for button, type in [(1, NONE), (15, ITEM), (13, NONE), (60, NONE), (35, NONE), (0, OBJECT), (15, NPC)]:
+        node = item(0) if type == ITEM else (scenery(2151) if type == OBJECT else None)
+        cases.append(dict(id=f"unregistered-{button}-{type}", state=state(inv=plenty()), ops=[run(button, type, node)]))
+    cases.append(dict(id="other-book", state=state(inv=plenty()), ops=[run(15, book="ancient"), run(15, book="lunar")]))
+    # requires: the magic delay, the tablet, the level, each missing rune, staves and combination runes.
+    for ticks, delay in [(100, 101), (100, 100), (100, 99), (-5, 0)]:
+        cases.append(dict(id=f"delay-{ticks}-{delay}", state=state(ticks=ticks, inv=plenty(), attr={"magic-delay": delay, "spell:runes": [[1, 1]]}),
+                          ops=[run(15)]))
+    cases.append(dict(id="tablet", state=state(attr={"tablet-spell": True}, levels={"6": 1}), ops=[run(15)]))
+    cases.append(dict(id="tablet-false", state=state(attr={"tablet-spell": False}, levels={"6": 1}), ops=[run(15)]))
+    for level in [1, 24, 25, 26]:
+        cases.append(dict(id=f"varrock-level-{level}", state=state(levels={"6": level}, inv=plenty()), ops=[run(15)]))
+    for button, runes in TELEPORTS.items():
+        for n, (rune, amount) in enumerate(runes):
+            held = [(r, a - (1 if i == n else 0)) for i, (r, a) in enumerate(runes)]
+            cases.append(dict(id=f"short-{button}-{rune}", state=state(inv=inv(*[h for h in held if h[1] > 0]), **OPEN),
+                              ops=[run(button)]))
+    for staff in [FIRE_STAFF, WATER_STAFF, AIR_STAFF, EARTH_STAFF, 1381, 3053, 6562, 11736]:
+        cases.append(dict(id=f"staff-{staff}", state=state(equip={"3": staff}, inv=inv((LAW, 1), (FIRE, 1), (EARTH, 1))),
+                          ops=[run(15), setop(ticks=200), run(18), setop(ticks=300), run(21)]))
+    for combo in [DUST, LAVA, STEAM, MIST, SMOKE, MUD]:
+        for amount in [0, 1, 2, 3, 5]:
+            cases.append(dict(id=f"combo-{combo}-{amount}", state=state(inv=inv((combo, amount), (LAW, 3), (AIR, 2), (EARTH, 1), (FIRE, 1), (WATER, 1))),
+                              ops=[run(15), setop(ticks=200), run(18), setop(ticks=300), run(21)]))
+    cases.append(dict(id="stale-runes", state=state(inv=inv((LAW, 1)), attr={"spell:runes": [[995, 1]]}), ops=[run(15)]))
+    cases.append(dict(id="runes-cast", state=state(inv=plenty(), attr={"spell:runes": 5}), ops=[run(15)]))
+    return cases
+
+
+def teleport_cases():
+    cases = []
+    for button in TELEPORTS:
+        for flags in [{}, dict(teleBlocked=True), dict(teleportSent=False)]:
+            name = "-".join(f"{k}" for k in flags) or "ok"
+            cases.append(dict(id=f"teleport-{button}-{name}", state=state(inv=plenty(), **OPEN, **flags),
+                              ops=[run(button), run(button), setop(ticks=110), run(button)]))
+        cases.append(dict(id=f"teleport-{button}-level", state=state(inv=plenty(), levels={"6": LEVELS[button] - 1}, **OPEN),
+                          ops=[run(button)]))
+        cases.append(dict(id=f"teleport-{button}-tablet", state=state(attr={"tablet-spell": True, "/save:Ardougne:teleport": True},
+                                                                         quests=QUESTS, levels={"6": 1}), ops=[run(button)]))
+    cases.append(dict(id="varrock-alt", state=state(inv=plenty(), attr={"diaries:varrock:alttele": True}), ops=[run(15)]))
+    cases.append(dict(id="varrock-alt-false", state=state(inv=plenty(), attr={"diaries:varrock:alttele": False}), ops=[run(15)]))
+    for level in [-1, 0, 1, 2]:
+        for head in [None, 14631, 14630]:
+            equip = {} if head is None else {"0": head}
+            cases.append(dict(id=f"camelot-{level}-{head}", state=state(inv=plenty(), diaryLevel=level, equip=equip), ops=[run(26)]))
+    for value in [None, False, True]:
+        attr = {} if value is None else {"/save:Ardougne:teleport": value}
+        cases.append(dict(id=f"ardougne-{value}", state=state(inv=plenty(), attr=attr), ops=[run(32)]))
+    for button, quest in [(37, "Watchtower"), (44, "Eadgar's Ruse"), (47, "Monkey Madness")]:
+        cases.append(dict(id=f"quest-{button}-no", state=state(inv=plenty()), ops=[run(button)]))
+        cases.append(dict(id=f"quest-{button}-yes", state=state(inv=plenty(), quests=[quest]), ops=[run(button)]))
+        cases.append(dict(id=f"quest-{button}-other", state=state(inv=plenty(), quests=[q for q in QUESTS if q != quest]), ops=[run(button)]))
+    cases.append(dict(id="ape-no-banana", state=state(inv=inv((FIRE, 2), (WATER, 2), (LAW, 2)), quests=QUESTS), ops=[run(47)]))
+    # House: no house, a house, teleblocked, no enter location.
+    cases.append(dict(id="house-none", state=state(inv=plenty()), ops=[run(23)]))
+    cases.append(dict(id="house", state=state(inv=plenty(), houseExit=[2954, 3224, 0], houseEnter=[1888, 5000, 0]), ops=[run(23)]))
+    cases.append(dict(id="house-blocked", state=state(inv=plenty(), teleBlocked=True, houseExit=[2954, 3224, 0]), ops=[run(23)]))
+    cases.append(dict(id="house-null-enter", state=state(inv=plenty(), houseExit=[2954, 3224, 0]), ops=[run(23)]))
+    # Home teleport: the tutorial gate, its pulse's gates and every stage.
+    done = {"tutorial:complete": True}
+    cases.append(dict(id="home-tutorial", state=state(), ops=[run(0)]))
+    cases.append(dict(id="home-tutorial-false", state=state(attr={"tutorial:complete": False}), ops=[run(0)]))
+    cases.append(dict(id="home", state=state(attr=done), ops=[run(0)] + [script(s) for s in range(19)]))
+    cases.append(dict(id="home-location", state=state(attr=done, home=[3094, 3491, 0], loc=[3000, 3000, 0]),
+                      ops=[run(0), script(0), script(18)]))
+    cases.append(dict(id="home-past", state=state(attr=done), ops=[run(0), script(19)]))
+    cases.append(dict(id="home-teleblock", state=state(attr=done, timers=["teleblock"]), ops=[run(0)]))
+    cases.append(dict(id="home-locked", state=state(attr=done, teleportLocked=True), ops=[run(0)]))
+    cases.append(dict(id="home-restricted", state=state(attr=done, restricted=True), ops=[run(0)]))
+    cases.append(dict(id="home-delay", state=state(attr=dict(done, **{"magic-delay": 104})), ops=[run(0), setop(ticks=105), run(0)]))
+    cases.append(dict(id="home-tablet", state=state(attr=dict(done, **{"tablet-spell": True})), ops=[run(0)]))
+    cases.append(dict(id="home-level", state=state(attr=done, levels={"6": 0}), ops=[run(0)]))
+    return cases
+
+
+def alch_defs(id, tradeable=True, alchemizable=False, low=40, high=60):
+    return {str(id): dict(tradeable=tradeable, alchemizable=alchemizable, low=low, high=high)}
+
+
+def alchemy_cases():
+    cases = []
+    runes = ((FIRE, 10), (NATURE, 2))
+    for button in [13, 34]:
+        base = dict(defs=alch_defs(1333, low=12800, high=19200))
+        cases.append(dict(id=f"alch-{button}", state=state(inv=inv((1333, 1), *runes), **base),
+                          ops=[run(button, ITEM, item(0)), run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"alch-{button}-twice", state=state(inv=inv((1333, 1), (1333, 1), *runes), **base),
+                          ops=[run(button, ITEM, item(0)), setop(ticks=106), run(button, ITEM, item(1))]))
+        cases.append(dict(id=f"alch-{button}-coins", state=state(inv=inv((995, 50), *runes), defs=alch_defs(995)),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"alch-{button}-coins-stack", state=state(inv=inv((1333, 1), (995, 50), *runes), **base),
+                          ops=[run(button, ITEM, item(0))]))
+        for t, a in [(False, False), (False, True), (True, True)]:
+            cases.append(dict(id=f"alch-{button}-def-{t}-{a}", state=state(inv=inv((11694, 1), *runes), defs=alch_defs(11694, t, a, 100, 200)),
+                              ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"alch-{button}-playground", state=state(inv=inv((1333, 1), *runes), zones=["Alchemists' Playground"], **base),
+                          ops=[run(button, ITEM, item(0))]))
+        for amount in [1, 2]:
+            for space in [True, False]:
+                for value in [0, 5]:
+                    cases.append(dict(id=f"alch-{button}-space-{amount}-{space}-{value}",
+                                      state=state(inv=inv((1511, amount), *runes), space=space, defs=alch_defs(1511, low=value, high=value)),
+                                      ops=[run(button, ITEM, item(0))]))
+        for walking in [True, False]:
+            cases.append(dict(id=f"alch-{button}-walking-{walking}", state=state(inv=inv((1333, 1), *runes), walking=walking, **base),
+                              ops=[run(button, ITEM, item(0))]))
+        for staff in [FIRE_STAFF, 1393, 1401, 3053, 11736, WATER_STAFF, 4675]:
+            cases.append(dict(id=f"alch-{button}-staff-{staff}", state=state(inv=inv((1333, 1), (NATURE, 1)), equip={"3": staff}, **base),
+                              ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"alch-{button}-level", state=state(inv=inv((1333, 1), *runes), levels={"6": 20 if button == 13 else 54}, **base),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"alch-{button}-no-nature", state=state(inv=inv((1333, 1), (FIRE, 10)), **base),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"alch-{button}-tablet", state=state(inv=inv((1333, 1)), attr={"tablet-spell": True}, **base),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"alch-{button}-full", state=state(inv=[[1333, 1]] + [[FIRE, 10]] + [[NATURE, 2]] + [[1511, 1]] * 25, **base),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"alch-{button}-runes-item", state=state(inv=inv((FIRE, 10), (NATURE, 2)), defs=alch_defs(FIRE, low=2, high=3)),
+                          ops=[run(button, ITEM, item(1))]))
+    return cases
+
+
+def superheat_cases():
+    cases = []
+    runes = ((FIRE, 8), (NATURE, 2))
+    ores = {"iron": [(440, 1)], "steel": [(440, 1), (453, 2)], "steel1": [(440, 1), (453, 1)], "bronze": [(436, 1), (438, 1)],
+            "copper": [(436, 1)], "gold": [(444, 1)], "mithril": [(447, 1), (453, 4)], "mithril-short": [(447, 1), (453, 3)],
+            "rune": [(451, 1), (453, 8)], "silver": [(442, 1)], "blurite": [(668, 1)], "coal": [(453, 9)],
+            "adamant": [(449, 1), (453, 6)], "elemental": [(2892, 1)], "logs": [(1511, 1)]}
+    for name, held in ores.items():
+        slots = [(i, 1) for i, n in held for _ in range(n)]
+        cases.append(dict(id=f"superheat-{name}", state=state(inv=inv(*slots, *runes)), ops=[run(25, ITEM, item(0))]))
+        if len(held) > 1:
+            cases.append(dict(id=f"superheat-{name}-second", state=state(inv=inv(*slots, *runes)), ops=[run(25, ITEM, item(len(slots) - 1))]))
+    for level in [14, 15, 29, 30]:
+        cases.append(dict(id=f"superheat-level-{level}", state=state(inv=inv((440, 1), (453, 1), (453, 1), *runes), levels={"6": 99, "13": level}),
+                          ops=[run(25, ITEM, item(0))]))
+    cases.append(dict(id="superheat-magic", state=state(inv=inv((440, 1), *runes), levels={"6": 42, "13": 99}), ops=[run(25, ITEM, item(0))]))
+    cases.append(dict(id="superheat-runes", state=state(inv=inv((440, 1), (FIRE, 3), (NATURE, 1))), ops=[run(25, ITEM, item(0))]))
+    cases.append(dict(id="superheat-staff", state=state(inv=inv((440, 1), (NATURE, 1)), equip={"3": FIRE_STAFF}), ops=[run(25, ITEM, item(0))]))
+    cases.append(dict(id="superheat-names", state=state(inv=inv((1704, 1), *runes), names=dict(NAMES, **{"1704": "COAL"})), ops=[run(25, ITEM, item(0))]))
+    cases.append(dict(id="superheat-names-ore", state=state(inv=inv((1704, 1), *runes), names=dict(NAMES, **{"1704": "Moore"})), ops=[run(25, ITEM, item(0))]))
+    return cases
+
+
+def other_cases():
+    cases = []
+    bones = inv((526, 1), (FIRE, 1), (526, 1), (532, 3), (EARTH, 10), (WATER, 10), (NATURE, 5), (6904, 2), (526, 1))
+    for button in [9, 40]:
+        for zones in [[], ["Creature Graveyard"]]:
+            for unlock in [False, True]:
+                for tablet in [None, False, True]:
+                    attr = {} if tablet is None else {"tablet-spell": tablet}
+                    cases.append(dict(id=f"bones-{button}-{len(zones)}-{unlock}-{tablet}",
+                                      state=state(inv=bones, zones=zones, bonesToPeaches=unlock, attr=attr),
+                                      ops=[run(button)]))
+        cases.append(dict(id=f"bones-{button}-none", state=state(inv=inv((EARTH, 10), (WATER, 10), (NATURE, 5)), bonesToPeaches=True), ops=[run(button)]))
+        cases.append(dict(id=f"bones-{button}-mta", state=state(inv=inv((6904, 1), (6905, 2), (6906, 3), (6907, 4), (526, 2), (EARTH, 10), (WATER, 10), (NATURE, 5)),
+                                                                   zones=["Creature Graveyard"], bonesToPeaches=True), ops=[run(button)]))
+        cases.append(dict(id=f"bones-{button}-level", state=state(inv=bones, levels={"6": 14 if button == 9 else 59}, bonesToPeaches=True), ops=[run(button)]))
+    # Charge orbs: the walk, the arrival, the dialogue and the casting script.
+    for button, obelisk, rune in [(35, 2151, WATER), (39, 29415, EARTH), (46, 2153, FIRE), (49, 2152, AIR)]:
+        held = inv((COSMIC, 9), (rune, 90), (ORB, 1), (ORB, 1), (ORB, 1))
+        target = dict(center=[2842, 3424, 0], face=[2842, 3423, 0])
+        ops = [run(button, OBJECT, scenery(obelisk)), UPDATE, dict(op="maxAmount", item=0), dict(op="create", item=0, amount=2),
+               script(0), script(0), dict(op="maxAmount", item=0)]
+        cases.append(dict(id=f"orb-{button}", state=state(inv=held, target=target, loc=[2842, 3425, 0]), ops=ops))
+        cases.append(dict(id=f"orb-{button}-far", state=state(inv=held, target=target, loc=[2842, 3436, 0]),
+                          ops=[run(button, OBJECT, scenery(obelisk)), UPDATE, setop(loc=[2842, 3434, 0]), UPDATE]))
+        cases.append(dict(id=f"orb-{button}-plane", state=state(inv=held, target=target, loc=[2842, 3424, 1]),
+                          ops=[run(button, OBJECT, scenery(obelisk)), UPDATE]))
+        cases.append(dict(id=f"orb-{button}-sight", state=state(inv=held, target=target, loc=[2842, 3425, 0], los=False),
+                          ops=[run(button, OBJECT, scenery(obelisk)), UPDATE]))
+        cases.append(dict(id=f"orb-{button}-three", state=state(inv=held, target=target, loc=[2842, 3425, 0]),
+                          ops=[run(button, OBJECT, scenery(3)), UPDATE]))
+        cases.append(dict(id=f"orb-{button}-wrong", state=state(inv=held, target=target, loc=[2842, 3425, 0]),
+                          ops=[run(button, OBJECT, scenery(2152 if obelisk != 2152 else 2151)), UPDATE]))
+        cases.append(dict(id=f"orb-{button}-norunes", state=state(inv=inv((ORB, 1)), target=target, loc=[2842, 3425, 0]),
+                          ops=[run(button, OBJECT, scenery(obelisk)), UPDATE]))
+        cases.append(dict(id=f"orb-{button}-script", state=state(inv=held, target=target, loc=[2842, 3425, 0]),
+                          ops=[run(button, OBJECT, scenery(obelisk)), UPDATE, dict(op="create", item=0, amount=5),
+                               script(0), script(0), script(0), script(0)]))
+        cases.append(dict(id=f"orb-{button}-level", state=state(inv=held, target=target, loc=[2842, 3425, 0]),
+                          ops=[run(button, OBJECT, scenery(obelisk)), UPDATE, dict(op="create", item=0, amount=1),
+                               setop(levels={"6": 1}), script(0)]))
+        cases.append(dict(id=f"orb-{button}-full", state=state(inv=[[COSMIC, 9], [rune, 90]] + [[ORB, 1]] * 26, target=target, loc=[2842, 3425, 0]),
+                          ops=[run(button, OBJECT, scenery(obelisk)), UPDATE, dict(op="create", item=0, amount=1), script(0)]))
+    # Five water orbs make the ResourceProducedEvent.
+    held = inv((COSMIC, 30), (WATER, 300), (ORB, 6))
+    cases.append(dict(id="orb-five", state=state(inv=held, target=dict(center=[2842, 3424, 0], face=[2842, 3423, 0]), loc=[2842, 3425, 0]),
+                      ops=[run(35, OBJECT, scenery(2151)), UPDATE, dict(op="create", item=0, amount=6)] + [script(0)] * 6))
+    return cases
+
+
+def requests():
+    return dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
+
+
+def census(out):
+    kinds = {}
+    for case in out:
+        group = case["id"].split("-")[0]
+        kinds[group] = kinds.get(group, 0) + 1
+    return dict(designed=len(out), byGroup=dict(sorted(kinds.items())))

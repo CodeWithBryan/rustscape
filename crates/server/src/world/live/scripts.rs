@@ -91,6 +91,9 @@ pub enum Queued {
     /// A bolt, dart, limb, gem or grapple script of `fletching_ammo` with
     /// its amount.
     Ammo(crate::world::fletching_ammo::Script, i32),
+    /// A queued lambda of the standard book's listeners
+    /// (`world::spells::modern`): home teleport and orb charging.
+    ModernSpell(std::sync::Mutex<crate::world::spells::modern::Script>),
 }
 impl NativeObject for Queued {}
 
@@ -108,6 +111,11 @@ pub enum ScriptCall {
     Clear,
     /// `queueScript(player, delay, strength, persist, script)`.
     Queue(Function, i32, Strength, bool),
+    /// `player.scripts.removeWeakScripts()`.
+    RemoveWeak,
+    /// `setCurrentScriptState(player, state)`: one below on the active
+    /// script; without one, the warning and (in dev mode) the failure.
+    SetState(i32),
 }
 
 fn refused(what: &str) -> scripts::Error {
@@ -440,6 +448,7 @@ impl Live {
                 Some(Queued::Ammo(script, amount)) => {
                     self.fletching_ammo_queued(&p, script, *amount, stage)
                 }
+                Some(Queued::ModernSpell(script)) => self.modern_spell_script(&p, script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),
@@ -451,6 +460,40 @@ impl Live {
     /// A call of a content body into its player's `ScriptProcessor`.
     pub fn script_call(&mut self, p: &P, call: ScriptCall) -> scripts::Result<bool> {
         let owner = p.0.clone();
+        if let ScriptCall::SetState(value) = call {
+            let processor = self
+                .inner
+                .state
+                .scripts(&owner)
+                .map_err(script_runtime::error)?;
+            match processor.active() {
+                Some(script) => {
+                    script.write().state = value.wrapping_sub(1);
+                    return Ok(true);
+                }
+                None => {
+                    self.inner.log_line(
+                        "[WARN] ContentAPI: Tried to set a script state when no script was being ran!"
+                            .into(),
+                    );
+                    if !self.inner.settings.dev_mode {
+                        return Ok(false);
+                    }
+                    return Err(scripts::Error::Binding(
+                        "java.lang.IllegalStateException: Script execution mistake - check stack trace and above warning log!".into(),
+                    ));
+                }
+            }
+        }
+        if let ScriptCall::RemoveWeak = call {
+            let processor = self
+                .inner
+                .state
+                .scripts(&owner)
+                .map_err(script_runtime::error)?;
+            processor.remove_weak();
+            return Ok(true);
+        }
         self.with_walk_host(|state, host| {
             let processor = state.scripts(&owner).map_err(script_runtime::error)?;
             let mut ctx = script_runtime::Context::new(state, host, &processor)?;
@@ -463,6 +506,7 @@ impl Live {
                     processor.reset(state, &mut ctx)?;
                     Ok(true)
                 }
+                ScriptCall::RemoveWeak | ScriptCall::SetState(_) => Ok(true),
                 ScriptCall::Queue(function, delay, strength, persist) => {
                     processor.queue_script(
                         Some(function),

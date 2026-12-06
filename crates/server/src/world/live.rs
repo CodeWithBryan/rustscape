@@ -59,6 +59,7 @@ pub mod interface_container;
 pub mod items;
 pub mod log_tap;
 pub mod magic;
+pub mod modern_spells;
 pub mod not_ported;
 pub mod npc_life;
 pub mod npcs;

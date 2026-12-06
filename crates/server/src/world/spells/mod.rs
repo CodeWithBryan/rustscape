@@ -22,6 +22,7 @@ pub mod book;
 pub mod cast;
 pub mod combat;
 pub mod effects;
+pub mod modern;
 pub mod runes;
 pub mod table;
 
