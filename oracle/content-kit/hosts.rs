@@ -1193,4 +1193,153 @@ impl content::lumbridge::lumbridge_cook_dialogue::Host for Model {
     }
 }
 
+/// The slayer masters: the quest kit's framework for Animal Magnetism; the
+/// kit's Master, SlayerManager and Tasks stand-ins (the manager's state a
+/// copy of the case's "slayer", kept in the kit state); the overlay's
+/// Player.hasItem, Container.remove(Item...) and AchievementDiary statics.
+mod slayer_master {
+    use super::*;
+    use content::global::slayer_master_dialogue::DiaryCall;
+    use rs09_server::world::slayer::Master;
+
+    pub fn state(m: &mut Model) -> &mut J {
+        if !m.kit.contains_key("slayer") {
+            let s = m.source["slayer"].clone();
+            m.kit
+                .insert("slayer".into(), if s.is_object() { s } else { json!({}) });
+        }
+        m.kit.get_mut("slayer").unwrap()
+    }
+    pub fn name(master: Master) -> &'static str {
+        master.row().name
+    }
+    pub fn diary(call: DiaryCall) -> (&'static str, &'static str) {
+        match call {
+            DiaryCall::CanClaim => ("diaryCanClaim", "diaryCanClaim"),
+            DiaryCall::CanReplace => ("diaryCanReplace", "diaryCanReplace"),
+            DiaryCall::GrantReplacement => ("diaryGrantReplacement", "diaryGrant"),
+        }
+    }
+}
+
+impl content::global::slayer_master_dialogue::Host for Model {
+    fn slayer_master_quest(
+        &mut self,
+        _: &NodeHandle,
+        call: content::lumbridge::lumbridge_cook_dialogue::QuestCall,
+    ) -> Result<Option<i32>> {
+        use content::lumbridge::lumbridge_cook_dialogue::{dialogue_error, quest_call};
+        let mut h = quest_kit::QuestModel::load(self).map_err(dialogue_error)?;
+        let answer = quest_call(
+            &mut h,
+            rs09_server::world::quests::Player(0),
+            content::global::slayer_master_dialogue::ANIMAL_MAGNETISM,
+            call,
+        );
+        h.save();
+        answer.map_err(dialogue_error)
+    }
+    fn slayer_has_started(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("slayerHasStarted", vec![json!(0)])?;
+        Ok(slayer_master::state(self)["started"] == json!(true))
+    }
+    fn slayer_has_task(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("slayerHasTask", vec![json!(0)])?;
+        Ok(slayer_master::state(self)["amount"].as_i64().unwrap_or(0) > 0)
+    }
+    fn slayer_generate(
+        &mut self,
+        _: &NodeHandle,
+        master: rs09_server::world::slayer::Master,
+    ) -> Result<()> {
+        self.emit(
+            "slayerGenerate",
+            vec![json!(0), json!(slayer_master::name(master))],
+        )?;
+        let state = slayer_master::state(self);
+        if let Some(next) = state["next"].as_object().cloned() {
+            for (k, v) in next {
+                state[k] = v;
+            }
+        }
+        Ok(())
+    }
+    fn slayer_task_name(&mut self, _: &NodeHandle) -> Result<String> {
+        self.emit("slayerTaskName", vec![json!(0)])?;
+        let name = slayer_master::state(self)["taskName"]
+            .as_str()
+            .map(str::to_owned);
+        name.ok_or(d::Error::Null)
+    }
+    fn slayer_amount(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("slayerAmount", vec![json!(0)])?;
+        Ok(slayer_master::state(self)["amount"].as_i64().unwrap_or(0) as i32)
+    }
+    fn slayer_tip(&mut self, _: &NodeHandle) -> Result<Vec<String>> {
+        self.emit("slayerTask", vec![json!(0)])?;
+        let tip = slayer_master::state(self)["tip"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        Ok(tip.iter().map(|v| v.as_str().unwrap().to_owned()).collect())
+    }
+    fn master_has_requirements(
+        &mut self,
+        _: &NodeHandle,
+        master: rs09_server::world::slayer::Master,
+    ) -> Result<bool> {
+        self.emit(
+            "masterHasRequirements",
+            vec![json!(0), json!(slayer_master::name(master))],
+        )?;
+        Ok(self.source["masterRequirements"] != json!(false))
+    }
+    fn master_has_same_task(
+        &mut self,
+        _: &NodeHandle,
+        master: rs09_server::world::slayer::Master,
+    ) -> Result<bool> {
+        self.emit(
+            "masterHasSameTask",
+            vec![json!(0), json!(slayer_master::name(master))],
+        )?;
+        Ok(self.source["sameTask"] == json!(true))
+    }
+    fn player_has_item(&mut self, _: &NodeHandle, item: &usize) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        self.emit("hasItem", vec![json!(0), json!(id), json!(amount)])?;
+        Ok(self.source["hasItem"] == json!(true))
+    }
+    fn inventory_remove_all(&mut self, _: &NodeHandle, items: &[usize]) -> Result<bool> {
+        let mut all = Vec::new();
+        for item in items {
+            all.push((
+                d::Host::item_id(self, item)?,
+                d::Host::item_amount(self, item)?,
+            ));
+        }
+        let listed: Vec<J> = all.iter().map(|(id, n)| json!([id, n])).collect();
+        self.emit("removeAll", vec![json!("inventory"), json!(listed)])?;
+        let mut ok = true;
+        for (id, n) in all {
+            if !take(self, "inventory", id, n) {
+                ok = false;
+            }
+        }
+        Ok(ok)
+    }
+    fn varrock_diary(
+        &mut self,
+        _: &NodeHandle,
+        call: content::global::slayer_master_dialogue::DiaryCall,
+    ) -> Result<bool> {
+        let (name, flag) = slayer_master::diary(call);
+        self.emit(name, vec![json!(0), json!("VARROCK"), json!(2)])?;
+        Ok(self.source[flag] == json!(true))
+    }
+}
+
 // content-scaffold: recording hosts

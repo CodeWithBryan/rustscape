@@ -45,10 +45,17 @@ manager itself is the caller's argument).
   world's shared generator.
 - What the corpus does not establish: the dialogue, the live world, the
   diaries, quests, experience, varps and equipment (recorded calls here).
-- live_world's `slayer` scenario, part `slayer_save_part`: a saved task,
+- live_world's `slayer` scenario: `slayer_save_part` (a saved task,
   streak, total, reward flags and removed tasks survive a login and logout
   through the native save hooks; a file without a `slayer` section loads
-  with a fresh manager and is saved with one.
+  with a fresh manager and is saved with one); `slayer_kill_part` (a
+  character with Turael's task of 2 birds kills two chickens: each kill
+  sends varp 2502 with the count one lower and 3 Slayer experience, the
+  second sends Turael's two completion messages, and the save holds count
+  0, streak 1, total 1); `slayer_next_task_part` (that character asks
+  Turael for another assignment and gets a drawn task). live_world's
+  `turael` (tests/live_dialogues/turael.toml): the first task and the gem.
+  The masters' dialogue is docs/slayer-master-dialogue.md.
 
 ## Live binding
 
@@ -95,11 +102,8 @@ manager itself is the caller's argument).
 
 ## Not ported
 
-- `SlayerMasterDialogue` and the masters' talk options (task assignment,
-  the rewards shop option, the Animal Magnetism and skillcape branches): a
-  player gets a task only from a save that already holds one.
-- Task completion through a master, the rewards interface
-  (`SlayerRewardsInterface`/`SlayerRewardsPlugin`: buying, learning and
+- The rewards interface
+  (`SlayerRewardPlugin`: buying, learning and
   removing tasks) and the enchanted gem's live answers.
 - Combat: the slayer level requirement of task monsters, `Tasks`' combat
   checks, the black mask/slayer helmet and broad-weapon bonuses, the leaf-

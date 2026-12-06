@@ -41,9 +41,23 @@ fn host(e: impl std::fmt::Debug) -> Error {
     Error::Host(format!("{e:?}"))
 }
 fn refused<T>(what: &str) -> Result<T> {
-    Err(Error::Host(
-        crate::world::content::refused(what).to_string(),
-    ))
+    Err(match crate::world::content::refused(what) {
+        crate::world::dialogue::Error::Binding(text) => Error::Host(text),
+        other => Error::Host(other.to_string()),
+    })
+}
+
+/// A slayer error as the dialogue library's: the Java failures as
+/// themselves, a host failure or refusal as a binding failure with its text.
+pub fn dialogue_error(e: Error) -> crate::world::dialogue::Error {
+    use crate::world::dialogue::Error as D;
+    match e {
+        Error::Null => D::Null,
+        Error::Index => D::Index,
+        Error::Number => D::Number,
+        Error::Cast => D::Cast,
+        Error::Host(text) => D::Binding(text),
+    }
 }
 
 impl LiveSlayer<'_> {
