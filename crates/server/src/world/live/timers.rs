@@ -1198,7 +1198,7 @@ impl Live {
             };
             if first {
                 // A throwaway manager: registration touches no entity.
-                content::register_prototypes(&mut natives, &mut Manager::default())?;
+                register_all(&mut natives)?;
             }
             f(&mut natives, &mut manager)
         })();
@@ -1241,7 +1241,7 @@ impl Live {
                 registry,
             };
             if first {
-                content::register_prototypes(&mut natives, &mut Manager::default())?;
+                register_all(&mut natives)?;
             }
             if join && !content::has(&manager, content::Kind::SkillRestore)? {
                 let restore =
@@ -1399,6 +1399,15 @@ pub fn register_spawned(
         )?;
         manager.register_optional(timer.as_ref(), &mut (), natives)
     })
+}
+
+/// `ClassScanner.loadTimers` for the timers this world binds, in scan
+/// order: the content timers the scan names (SpellCharge), then the
+/// engine's fourteen.
+pub fn register_all<H: content::Host>(natives: &mut Natives<'_, H>) -> Result<()> {
+    let scanned = crate::startup::scan::section("scan.timers");
+    content::register_content(natives, &mut Manager::default(), &scanned)?;
+    content::register_prototypes(natives, &mut Manager::default())
 }
 
 /// `removeTimer(player, identifier)`.

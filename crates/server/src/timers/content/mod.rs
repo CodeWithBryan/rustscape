@@ -51,9 +51,20 @@ pub enum Kind {
     Skulled,
     SpellbookSwap,
     Teleblock,
+    /// `content.global.skill.magic.modern.SpellCharge` (a `PersistTimer`
+    /// of the Charge spell): not one of the engine's fourteen, registered by
+    /// [`register_content`].
+    SpellCharge,
 }
 
 impl Kind {
+    /// The content timers beyond [`Kind::ALL`] these bindings run, by class
+    /// name.
+    pub const CONTENT: [(Self, &'static str); 1] = [(
+        Self::SpellCharge,
+        "content.global.skill.magic.modern.SpellCharge",
+    )];
+
     pub const ALL: [Self; 14] = [
         Self::AntiMacro,
         Self::Disease,
@@ -88,6 +99,7 @@ impl Kind {
             Self::Skulled => "Skulled",
             Self::SpellbookSwap => "SpellbookSwap",
             Self::Teleblock => "Teleblock",
+            Self::SpellCharge => "SpellCharge",
         }
     }
 
@@ -108,6 +120,7 @@ impl Kind {
             Self::Skulled => "skulled",
             Self::SpellbookSwap => "spellbook:swap",
             Self::Teleblock => "teleblock",
+            Self::SpellCharge => "magic:spellcharge",
         }
     }
 
@@ -115,6 +128,7 @@ impl Kind {
     pub fn of(timer: &Timer) -> Option<Self> {
         Self::ALL
             .into_iter()
+            .chain(Self::CONTENT.map(|(kind, _)| kind))
             .find(|kind| kind.class_name() == timer.class_name)
     }
 
@@ -139,6 +153,8 @@ impl Kind {
             Skulled | Teleblock => (1, false, false, true),
             // minutesToTicks(2)
             SpellbookSwap => (200, false, false, false),
+            // PersistTimer(700, "magic:spellcharge").
+            SpellCharge => (700, false, false, false),
         };
         let mut timer = Timer::new(
             interval,
@@ -717,6 +733,23 @@ pub fn register_prototypes<H: Host>(ctx: &mut Natives<'_, H>, manager: &mut Mana
     Ok(())
 }
 
+/// `ClassScanner.loadTimers` for the content timers of [`Kind::CONTENT`]
+/// the class scan names, in scan order (`scanned`: the `scan.timers`
+/// section).
+pub fn register_content<H: Host>(
+    ctx: &mut Natives<'_, H>,
+    manager: &mut Manager,
+    scanned: &[&str],
+) -> Result<()> {
+    let registry = ctx.registry.clone();
+    for class in scanned {
+        if let Some((kind, _)) = Kind::CONTENT.iter().find(|(_, c)| c == class) {
+            registry.register(Some(&kind.instance()), manager, &mut (), ctx)?;
+        }
+    }
+    Ok(())
+}
+
 /// `spawnTimer<T>(*args)`.
 pub fn spawn<H: Host>(
     ctx: &mut Natives<'_, H>,
@@ -890,7 +923,7 @@ fn get_timer<E: Clone + Send + Sync + 'static, R: Send + Sync + 'static>(
             })?;
         }
         // getTimer is not overridden: retrieveInstance.
-        Kind::AntiMacro | Kind::SkillRestore | Kind::SpellbookSwap => {}
+        Kind::AntiMacro | Kind::SkillRestore | Kind::SpellbookSwap | Kind::SpellCharge => {}
     }
     Ok(timer)
 }
@@ -1012,6 +1045,17 @@ impl<S, H: Host> Context<S> for Natives<'_, H> {
             }
             Kind::SpellbookSwap => {
                 swap::revert(self, manager)?;
+                Ok(false)
+            }
+            Kind::SpellCharge => {
+                // `if (entity !is Player) return false`, then
+                // sendMessage and playAudio(CHARGE_GONE_1650).
+                if self.is_player() {
+                    let entity = self.entity.clone();
+                    self.host
+                        .send_message(&entity, "Your magical charge fades away.")?;
+                    self.host.play_audio(&entity, 1650, 0, 1)?;
+                }
                 Ok(false)
             }
         }
