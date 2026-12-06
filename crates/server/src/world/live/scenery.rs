@@ -77,6 +77,8 @@ pub enum SceneryPlugin {
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
     Oven,
+    /// DairyChurnOptionPlugin (super::items::cooking_recipes).
+    Churn,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
     Loom,
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
@@ -95,6 +97,7 @@ impl SceneryPlugin {
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
+            Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Agility(course) => course.class(),
         }
@@ -112,6 +115,7 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::Wheel
             | Self::Oven
+            | Self::Churn
             | Self::Loom
             | Self::Agility(_) => true,
         }
@@ -129,6 +133,7 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::Wheel
             | Self::Oven
+            | Self::Churn
             | Self::Loom
             | Self::Agility(_) => false,
         }
@@ -146,6 +151,7 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::Wheel
             | Self::Oven
+            | Self::Churn
             | Self::Loom
             | Self::Agility(_) => true,
         }
@@ -217,6 +223,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Oven);
+        }
+        if handler
+            .value::<super::items::cooking_recipes::ChurnPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Churn);
         }
         if handler
             .value::<super::items::crafting_weaving::WeavePlugin>()

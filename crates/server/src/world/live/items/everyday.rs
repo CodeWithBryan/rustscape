@@ -922,6 +922,7 @@ impl super::super::host::Live {
         let mut altar = false;
         let mut herb_clean = false;
         let mut potion_mixing = false;
+        let mut recipes: Vec<&str> = Vec::new();
         let mut barbarian_mix = false;
         let mut silver_stringing = false;
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
@@ -996,6 +997,14 @@ impl super::super::host::Live {
             }
             if name == crate::world::herblore::MIXING_CLASS {
                 potion_mixing = true;
+            }
+            if let Some(class) = crate::world::cooking_recipes::Listener::ALL
+                .iter()
+                .map(|l| l.class())
+                .find(|class| *class == name)
+                && !recipes.contains(&class)
+            {
+                recipes.push(class);
             }
             if name == crate::world::prayer_altar::LISTENER_CLASS {
                 altar = true;
@@ -1135,6 +1144,11 @@ impl super::super::host::Live {
             // PotionMixingListener.defineListeners (super::herblore).
             self.define_potion_mixing_listener()?;
         }
+        if !recipes.is_empty() {
+            // The cooking recipe listeners (super::cooking_recipes), in the
+            // scan's order among themselves; their keys are their own.
+            self.define_cooking_recipe_listeners(&recipes)?;
+        }
         if altar {
             // PrayerAltarListener.defineListeners (super::altar).
             self.define_prayer_altar_listener()?;
@@ -1242,6 +1256,12 @@ impl super::super::host::Live {
         if let Some(assembly) = f.value::<super::fletching_assembly::Assembly>() {
             return Some(
                 self.fletching_assembly_use(*assembly, player, used, with)
+                    .map_err(bind),
+            );
+        }
+        if let Some(recipe) = f.value::<super::cooking_recipes::Recipe>() {
+            return Some(
+                self.cooking_recipe_use(*recipe, player, used, with)
                     .map_err(bind),
             );
         }

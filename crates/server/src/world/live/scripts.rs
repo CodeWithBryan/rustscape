@@ -91,6 +91,8 @@ pub enum Queued {
     /// A bolt, dart, limb, gem or grapple script of `fletching_ammo` with
     /// its amount.
     Ammo(crate::world::fletching_ammo::Script, i32),
+    /// MixScript's script (`world::cooking_recipes`): the mix and its sets.
+    CookingMix(crate::world::cooking_recipes::Mix, i32),
 }
 impl NativeObject for Queued {}
 
@@ -439,6 +441,9 @@ impl Live {
                 }
                 Some(Queued::Ammo(script, amount)) => {
                     self.fletching_ammo_queued(&p, script, *amount, stage)
+                }
+                Some(Queued::CookingMix(mix, sets)) => {
+                    self.cooking_mix_queued(&p, mix, *sets, stage)
                 }
                 None => Err(refused("a queued script this world did not queue")),
             },

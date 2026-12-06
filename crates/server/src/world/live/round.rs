@@ -74,6 +74,8 @@ pub struct Round {
     pub pickpocket: super::items::pickpocket::PickpocketWorld,
     /// Firemaking (super::items::firemaking).
     pub firemaking: super::items::firemaking::FiremakingWorld,
+    /// The cooking recipes' pulses (super::items::cooking_recipes).
+    pub cooking_recipes: super::items::cooking_recipes::RecipesWorld,
     /// HerblorePulse (super::items::herblore).
     pub herblore: super::items::herblore::HerbloreWorld,
     /// GrindItemPlugin and HerbTarPlugin with their pulses

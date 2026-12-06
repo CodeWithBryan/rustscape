@@ -1884,6 +1884,7 @@ async fn drive(
                 "eat" => eat_scenario(address, saves).await,
                 "run" => run_toggle_scenario(address, saves).await,
                 "usewith" => use_with_scenario(address, saves).await,
+                "cookrecipes" => cook_recipes_scenario(address, saves).await,
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
@@ -1988,6 +1989,7 @@ async fn drive(
     eat_scenario(address, saves).await;
     run_toggle_scenario(address, saves).await;
     use_with_scenario(address, saves).await;
+    cook_recipes_scenario(address, saves).await;
     gather_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
@@ -9465,6 +9467,335 @@ async fn use_cook_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
 /// Lumbridge castle fountain (WaterSourceListener's fill pulse, one vessel a
 /// tick), a jug at the well west of the castle (only a bucket goes down a
 /// well) and bones fed to a Varrock stray dog (FeedOnStrayDog).
+/// A character that has completed the tutorial (no experience cap), at
+/// Cooking 99: the welcome screen (378) and its play button.
+async fn cook_recipes_login(
+    address: std::net::SocketAddr,
+    players: &std::path::Path,
+    name: &str,
+    start: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+) -> Client {
+    write_save_with(players, "traceone", name, start, inventory, |save| {
+        save["skills"][7]["static"] = Value::String("99".into());
+        save["skills"][7]["dynamic"] = Value::String("99".into());
+        save["skills"][7]["experience"] = Value::String("13034431.0".into());
+        save.as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+    });
+    let (code, client) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "the lobby", |c| {
+            c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+        })
+        .await;
+    client.send(button(378, 140)).await;
+    client
+        .until(Duration::from_secs(10), "the game world", |c| {
+            !c.updates.is_empty()
+        })
+        .await;
+    client
+}
+
+/// The cooking recipes beside CookingRewrite (docs/cooking-recipes.md):
+/// DoughMakingListener's dialogue and runTask, PieShellListener, PieListener
+/// with its skill dialogue and MixScript, PizzaListener, SkeweredFoodListener,
+/// WatermelonSliceListener, ChocolateBarCutter's pulse, WineFermentListener
+/// with WineFermentingPulse, a fire lit with a tinderbox cooking a shrimp
+/// (CookingRewrite on a player-lit fire, which refuses a pie), and
+/// DairyChurnOptionPlugin, DairyChurnDialogue and DairyChurnPulse at the
+/// churn north of Lumbridge, and a berry pie baked on the Range 36973 east of Lumbridge.
+async fn cook_recipes_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let held = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .map(|slots| slots.values().filter(|(item, _)| *item == id).count())
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let count = |c: &Client, from: usize, line: &str| {
+        c.messages[from..].iter().filter(|(_, m)| m == line).count()
+    };
+    let start = [3226, 3146, 0];
+    let inventory = [
+        (0, 1929, 1),
+        (1, 1933, 1),
+        (2, 2313, 1),
+        (3, 2315, 1),
+        (4, 1951, 1),
+        (5, 1951, 1),
+        (6, 1982, 1),
+        (7, 2283, 1),
+        (8, 1985, 1),
+        (9, 1987, 1),
+        (10, 1937, 1),
+        (11, 946, 1),
+        (12, 1973, 1),
+        (13, 1973, 1),
+        (14, 5982, 1),
+        (15, 7225, 1),
+        (16, 3226, 1),
+        (17, 590, 1),
+        (18, 1511, 1),
+        (19, 317, 1),
+    ];
+    let mut cook = cook_recipes_login(address, &players, "cookmix", start, &inventory).await;
+    let from = cook.messages.len();
+
+    // DoughMakingListener: a bucket of water on the flour opens the four
+    // options (232); option 2 (child 3, the file's button 2) is pastry dough,
+    // made by runTask's pulse a tick later.
+    let opened = cook.opened.len();
+    cook.send(use_item_on_item(1929, 0, 1933, 1)).await;
+    cook.until_pinging(Duration::from_secs(20), "the dough options", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 232)
+    })
+    .await;
+    cook.send(continue_option(232, 3)).await;
+    cook.until_pinging(Duration::from_secs(20), "pastry dough", |c| {
+        held(c, 1953) == 1
+            && held(c, 1925) == 1
+            && held(c, 1931) == 1
+            && said(
+                c,
+                from,
+                "You mix the flour and the water to make some pastry dough.",
+            )
+    })
+    .await;
+
+    // PieShellListener: one of each, at once.
+    let (dish, dough) = (
+        cook.slot_of(93, 2313).unwrap(),
+        cook.slot_of(93, 1953).unwrap(),
+    );
+    cook.send(use_item_on_item(2313, dish, 1953, dough)).await;
+    cook.until_pinging(Duration::from_secs(20), "the second pie shell", |c| {
+        held(c, 2315) == 2
+            && said(
+                c,
+                from,
+                "You put the pastry dough into the pie dish to make a pie shell.",
+            )
+    })
+    .await;
+
+    // PieListener: two of each, the ONE_OPTION dialogue (309) and "All"
+    // (child 3): MixScript fills both shells, two ticks apart.
+    let opened = cook.opened.len();
+    let (berries, shell) = (
+        cook.slot_of(93, 1951).unwrap(),
+        cook.slot_of(93, 2315).unwrap(),
+    );
+    cook.send(use_item_on_item(1951, berries, 2315, shell))
+        .await;
+    cook.until_pinging(Duration::from_secs(20), "the pie dialogue", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 309)
+    })
+    .await;
+    cook.send(continue_option(309, 3)).await;
+    cook.until_pinging(Duration::from_secs(30), "two uncooked berry pies", |c| {
+        held(c, 2321) == 2 && count(c, from, "You fill the pie with redberries.") == 2
+    })
+    .await;
+    assert_eq!(
+        (held(&cook, 1951), held(&cook, 2315)),
+        (0, 0),
+        "both pies are filled"
+    );
+
+    // PizzaListener: tomato on the base, cheese on the incomplete pizza.
+    let (tomato, base) = (
+        cook.slot_of(93, 1982).unwrap(),
+        cook.slot_of(93, 2283).unwrap(),
+    );
+    cook.send(use_item_on_item(1982, tomato, 2283, base)).await;
+    cook.until_pinging(Duration::from_secs(20), "an incomplete pizza", |c| {
+        held(c, 2285) == 1 && said(c, from, "You add the tomato to the pizza.")
+    })
+    .await;
+    let (cheese, pizza) = (
+        cook.slot_of(93, 1985).unwrap(),
+        cook.slot_of(93, 2285).unwrap(),
+    );
+    cook.send(use_item_on_item(1985, cheese, 2285, pizza)).await;
+    cook.until_pinging(Duration::from_secs(20), "an uncooked pizza", |c| {
+        held(c, 2287) == 1 && said(c, from, "You add the cheese to the pizza.")
+    })
+    .await;
+
+    // SkeweredFoodListener and WatermelonSliceListener.
+    let (rabbit, spit) = (
+        cook.slot_of(93, 3226).unwrap(),
+        cook.slot_of(93, 7225).unwrap(),
+    );
+    cook.send(use_item_on_item(3226, rabbit, 7225, spit)).await;
+    cook.until_pinging(Duration::from_secs(20), "a skewered rabbit", |c| {
+        held(c, 7224) == 1 && held(c, 7225) == 0
+    })
+    .await;
+    let (melon, knife) = (
+        cook.slot_of(93, 5982).unwrap(),
+        cook.slot_of(93, 946).unwrap(),
+    );
+    cook.send(use_item_on_item(5982, melon, 946, knife)).await;
+    cook.until_pinging(Duration::from_secs(20), "three watermelon slices", |c| {
+        held(c, 5984) == 3 && said(c, from, "You slice the watermelon into three slices.")
+    })
+    .await;
+
+    // ChocolateBarCutter: the knife on a bar cuts both bars, one a pulse.
+    let (knife, bar) = (
+        cook.slot_of(93, 946).unwrap(),
+        cook.slot_of(93, 1973).unwrap(),
+    );
+    cook.send(use_item_on_item(946, knife, 1973, bar)).await;
+    cook.until_pinging(Duration::from_secs(20), "two chocolate dusts", |c| {
+        held(c, 1975) == 2 && held(c, 1973) == 0
+    })
+    .await;
+
+    // WineFermentListener: unfermented wine, then WineFermentingPulse's
+    // ninth run makes it a jug of wine or a jug of bad wine.
+    let (grapes, jug) = (
+        cook.slot_of(93, 1987).unwrap(),
+        cook.slot_of(93, 1937).unwrap(),
+    );
+    let cooking = cook.skills.get(&7).map(|s| s.1);
+    cook.send(use_item_on_item(1987, grapes, 1937, jug)).await;
+    cook.until_pinging(Duration::from_secs(20), "unfermented wine", |c| {
+        held(c, 1995) == 1 && held(c, 1987) == 0
+    })
+    .await;
+    cook.until_pinging(Duration::from_secs(30), "the fermented wine", |c| {
+        held(c, 1995) == 0 && held(c, 1993) + held(c, 1991) == 1
+    })
+    .await;
+    let wine = held(&cook, 1993) == 1;
+    let gained = cook.skills.get(&7).map(|s| s.1);
+    assert_eq!(
+        gained.zip(cooking).map(|(a, b)| a - b),
+        Some(if wine { 200 } else { 0 }),
+        "a jug of wine is 200 experience, bad wine none"
+    );
+
+    // A fire lit with a tinderbox (FireMakingPulse) is a cooking fire 2732:
+    // a raw shrimp is cooked on it, then the two pies are baked there.
+    let fire_from = cook.messages.len();
+    let (tinderbox, logs) = (
+        cook.slot_of(93, 590).unwrap(),
+        cook.slot_of(93, 1511).unwrap(),
+    );
+    cook.send(use_item_on_item(590, tinderbox, 1511, logs))
+        .await;
+    cook.until_pinging(Duration::from_secs(40), "the fire", |c| {
+        said(c, fire_from, "The fire catches and the logs begin to burn.") && c.position() != start
+    })
+    .await;
+    let shrimp = cook.slot_of(93, 317).unwrap();
+    cook.send(use_with_scenery(317, shrimp, 2732, start[0], start[1]))
+        .await;
+    cook.until_pinging(
+        Duration::from_secs(20),
+        "a shrimp cooked on the fire",
+        |c| held(c, 317) == 0 && held(c, 315) + held(c, 323) == 1,
+    )
+    .await;
+    // A pie on the fire: PieCookingPulse wants a range.
+    let from = cook.messages.len();
+    let pie = cook.slot_of(93, 2321).unwrap();
+    let opened = cook.opened.len();
+    cook.send(use_with_scenery(2321, pie, 2732, start[0], start[1]))
+        .await;
+    cook.until(Duration::from_secs(20), "the pie chatbox", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 307)
+    })
+    .await;
+    cook.send(continue_option(307, 3)).await;
+    cook.until_pinging(Duration::from_secs(20), "the range-only refusal", |c| {
+        said(c, from, "This can only be cooked on a range.")
+    })
+    .await;
+    assert_eq!(held(&cook, 2321), 2, "no pie is baked on a fire");
+    eprintln!(
+        "cookmix made pastry dough, a pie shell, two uncooked berry pies, an uncooked pizza, a skewered rabbit, watermelon slices, chocolate dust and {}, and cooked a shrimp on a fire lit with a tinderbox",
+        if wine {
+            "a jug of wine"
+        } else {
+            "a jug of bad wine"
+        }
+    );
+    cook.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // DairyChurnOptionPlugin: the churn 35931 north of Lumbridge opens the
+    // churn chatbox (74); its butter button (child 10, the dialogue's 9)
+    // runs DairyChurnPulse: a pat of butter, the bucket, 40.5 experience.
+    let start = [3191, 3273, 0];
+    let mut churn = cook_recipes_login(
+        address,
+        &players,
+        "cookchurn",
+        start,
+        &[(0, 1927, 1), (1, 1927, 1)],
+    )
+    .await;
+    let from = churn.messages.len();
+    let opened = churn.opened.len();
+    churn.send(scenery_option1(35931, 3190, 3275)).await;
+    churn
+        .until_pinging(Duration::from_secs(20), "the churn chatbox", |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 74)
+        })
+        .await;
+    churn.send(continue_option(74, 10)).await;
+    churn
+        .until_pinging(Duration::from_secs(30), "a pat of butter", |c| {
+            held(c, 6697) == 1 && held(c, 1925) == 1 && said(c, from, "You make a pat of butter.")
+        })
+        .await;
+    churn.pump(Duration::from_secs(6)).await;
+    assert_eq!(held(&churn, 1927), 1, "one pat of butter was asked for");
+    eprintln!("cookchurn churned a pat of butter at the churn 35931");
+    churn.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // CookingRewrite's range path: the Range 36973 in the house east of
+    // Lumbridge's church (36816 by the churn is a "Fireplace", which
+    // PieCookingPulse refuses), so the player starts inside beside it.
+    let start = [3231, 3197, 0];
+    let mut range =
+        cook_recipes_login(address, &players, "cookrange", start, &[(0, 2321, 1)]).await;
+    range
+        .send(use_with_scenery(2321, 0, 36973, 3230, 3196))
+        .await;
+    range
+        .until_pinging(Duration::from_secs(30), "a baked pie", |c| {
+            held(c, 2321) == 0 && held(c, 2325) + held(c, 2329) == 1
+        })
+        .await;
+    eprintln!(
+        "cookrange baked a berry pie on the range 36973 ({})",
+        if held(&range, 2325) == 1 {
+            "baked"
+        } else {
+            "burnt"
+        }
+    );
+    range.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 async fn use_content_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let held = |c: &Client, id: i32| {

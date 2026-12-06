@@ -1767,6 +1767,11 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.herblore_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // The cooking recipes' pulses and WineFermentingPulse
+            // (super::items::cooking_recipes).
+            if let Some(result) = self.cooking_recipe_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // GemCutPulse and ChiselLimestonePulse
             // (super::items::crafting_tools).
             if let Some(result) = self.crafting_tool_pulse_body(pulse) {
