@@ -54,6 +54,9 @@ pub struct Overrides<H: Host> {
     pub adjust_battle_state: Option<Adjust<H>>,
     pub formatted_hit: Option<FormattedHit<H>>,
     pub can_swing: Option<CanSwing<H>>,
+    /// `isAttackable(entity, victim)` (BansheeNPC's handler: the magic
+    /// handler's).
+    pub is_attackable: Option<CanSwing<H>>,
     pub add_experience: Option<AddExperience<H>>,
     pub post_swing: Option<PostSwing<H>>,
     pub armour_set: Option<ArmourSetOf<H>>,
@@ -74,6 +77,7 @@ impl<H: Host> Overrides<H> {
             adjust_battle_state: None,
             formatted_hit: None,
             can_swing: None,
+            is_attackable: None,
             add_experience: None,
             post_swing: None,
             armour_set: None,

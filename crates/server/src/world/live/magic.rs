@@ -895,9 +895,10 @@ impl sp::Host for SpellHost<'_> {
             .ok_or(sp::Error::Cast)
     }
     fn npc_task(&mut self, npc: &P) -> sp::Result<Option<bool>> {
-        // NPC.getTask(): Tasks.forId is not ported, so no NPC has a task.
-        cs::Host::npc_task(self.live, npc).map_err(from_cs)?;
-        Ok(None)
+        // NPC.getTask()'s undead.
+        Ok(cs::Host::npc_task(self.live, npc)
+            .map_err(from_cs)?
+            .map(|task| task.undead))
     }
     fn combat_graphics(&mut self, npc: &P) -> sp::Result<Option<Vec<Option<Graphics>>>> {
         cp::Host::npc_combat_graphics(self.live, npc).map_err(from_cs)

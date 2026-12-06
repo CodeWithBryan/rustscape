@@ -6,6 +6,7 @@
 use rs09_game_core::java_json::{self, Json};
 use rs09_server::world::slayer::{
     Error, Flags, Manager, Master, Result, Task,
+    combat::{self as c, Hits, Protection},
     data::{MASTERS, TASKS},
     manager::{self as m, Host},
 };
@@ -18,6 +19,8 @@ fn bits(v: f64) -> String {
 struct World {
     state: Map<String, Value>,
     trace: Vec<Value>,
+    /// The player's and NPC's attribute map (`W.attributes`).
+    attributes: Map<String, Value>,
 }
 
 impl World {
@@ -240,9 +243,16 @@ fn data() -> Value {
 /// One case: the manager stored by `login` (none before it: getInstance
 /// then answers a fresh manager every time, and no kill hook is held).
 pub fn replay(case: &Value) -> Value {
+    let state = case["state"].as_object().unwrap().clone();
+    let attributes = state
+        .get("attributes")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     let mut world = World {
-        state: case["state"].as_object().unwrap().clone(),
+        state,
         trace: Vec::new(),
+        attributes,
     };
     let mut stored: Option<Manager> = None;
     let mut out = Vec::new();
@@ -397,6 +407,298 @@ fn step(w: &mut World, mgr: &mut Manager, logged_in: bool, op: &Value) -> Result
                 .collect::<Vec<_>>()
         ),
         "data" => data(),
+        other => return combat_step(&mut Combat { w, mgr }, other, op),
+    })
+}
+
+/// The two nodes of a combat case.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Who {
+    Player,
+    Npc,
+}
+
+/// The recording world as `combat::Host`, over the case's manager.
+struct Combat<'a> {
+    w: &'a mut World,
+    mgr: &'a mut Manager,
+}
+
+impl c::Host for Combat<'_> {
+    type Node = Who;
+    fn is_player(&self, node: &Who) -> bool {
+        *node == Who::Player
+    }
+    fn equipment_flags(&mut self, _: &Who) -> Result<i32> {
+        self.w.instance()?;
+        Ok(self.mgr.flags.equipment_flags)
+    }
+    fn set_equipment_flags(&mut self, _: &Who, flags: i32) -> Result<()> {
+        self.w.instance()?;
+        self.mgr.flags.equipment_flags = flags;
+        Ok(())
+    }
+    fn tott_active(&mut self, _: &Who) -> Result<bool> {
+        self.w.emit(json!(["perk", "TRICKS_OF_THE_TRADE"]));
+        Ok(self.w.state.get("tott") == Some(&json!(true)))
+    }
+    fn attribute(&mut self, _: &Who, key: &str, default: bool) -> Result<bool> {
+        self.w.emit(json!(["getAttribute", key]));
+        Ok(self
+            .w
+            .attributes
+            .get(key)
+            .and_then(Value::as_bool)
+            .unwrap_or(default))
+    }
+    fn set_attribute(&mut self, _: &Who, key: &str, value: bool) -> Result<()> {
+        self.w.emit(json!(["setAttribute", key, value]));
+        self.w.attributes.insert(key.into(), json!(value));
+        Ok(())
+    }
+    fn remove_attribute(&mut self, _: &Who, key: &str) -> Result<()> {
+        self.w.emit(json!(["removeAttribute", key]));
+        self.w.attributes.remove(key);
+        Ok(())
+    }
+    fn equipment(&mut self, _: &Who, slot: i32) -> Result<Option<i32>> {
+        self.w.emit(json!(["equipment", slot]));
+        Ok(self
+            .w
+            .state
+            .get("slots")
+            .and_then(|s| s.get(slot.to_string()))
+            .and_then(Value::as_i64)
+            .map(|v| v as i32))
+    }
+    fn spell_book(&mut self, _: &Who) -> Result<i32> {
+        Host::spell_book(self.w)
+    }
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        if bound <= 0 {
+            return Ok(0);
+        }
+        self.w.next_int(bound)
+    }
+    fn ticks(&mut self) -> Result<i32> {
+        self.w.emit(json!(["ticks"]));
+        Ok(self.w.number("ticks"))
+    }
+    fn next_attack(&mut self, _: &Who) -> Result<i32> {
+        self.w.emit(json!(["nextAttack"]));
+        Ok(self.w.number("nextAttack"))
+    }
+    fn set_next_attack(&mut self, _: &Who, ticks: i32) -> Result<()> {
+        self.w.emit(json!(["setNextAttack", ticks]));
+        Ok(())
+    }
+    fn stop_combat(&mut self, _: &Who) -> Result<()> {
+        self.w.emit(json!(["stopCombat"]));
+        Ok(())
+    }
+    fn reset_walking(&mut self, _: &Who) -> Result<()> {
+        self.w.emit(json!(["resetWalking"]));
+        Ok(())
+    }
+    fn lock_movement(&mut self, _: &Who, ticks: i32) -> Result<()> {
+        self.w.emit(json!(["lockMovement", ticks]));
+        Ok(())
+    }
+    fn animate_high(&mut self, _: &Who, id: i32) -> Result<()> {
+        self.w.emit(json!(["animate", id, "HIGH"]));
+        Ok(())
+    }
+    fn static_level(&mut self, _: &Who, skill: i32) -> Result<i32> {
+        self.w.emit(json!(["staticLevel", skill]));
+        Ok(self.level_of(skill))
+    }
+    fn level(&mut self, _: &Who, skill: i32) -> Result<i32> {
+        self.w.emit(json!(["level", skill]));
+        Ok(self.level_of(skill))
+    }
+    fn update_level(&mut self, _: &Who, skill: i32, amount: i32, maximum: i32) -> Result<()> {
+        self.w.emit(json!(["updateLevel", skill, amount, maximum]));
+        Ok(())
+    }
+    fn lifepoints(&mut self, _: &Who) -> Result<i32> {
+        self.w.emit(json!(["lifepoints"]));
+        Ok(self.w.number("lp"))
+    }
+    fn set_lifepoints(&mut self, _: &Who, value: i32) -> Result<()> {
+        self.w.emit(json!(["setLifepoints", value]));
+        self.w.state.insert("lp".into(), json!(value));
+        Ok(())
+    }
+    fn heal(&mut self, _: &Who, amount: i32) -> Result<()> {
+        self.w.emit(json!(["heal", amount]));
+        Ok(())
+    }
+    fn walk_to_spawn(&mut self, _: &Who) -> Result<()> {
+        self.w.emit(json!(["spawnLocation"]));
+        self.w.emit(json!(["forceWalk", "smart"]));
+        Ok(())
+    }
+    fn remove_item(&mut self, _: &Who, id: i32) -> Result<bool> {
+        self.w.emit(json!(["removeItem", id]));
+        Ok(self.w.state.get("removes") == Some(&json!(true)))
+    }
+    fn inventory_remove(&mut self, _: &Who, id: i32) -> Result<bool> {
+        self.w.emit(json!(["inventoryRemove", id]));
+        Ok(self.w.state.get("removes") == Some(&json!(true)))
+    }
+    fn send_message(&mut self, _: &Who, text: &str) -> Result<()> {
+        self.w.emit(json!(["message", text]));
+        Ok(())
+    }
+    fn manual_hit(&mut self, _: &Who, _: &Who, amount: i32) -> Result<()> {
+        self.w.emit(json!(["manualHit", amount, "NORMAL"]));
+        Ok(())
+    }
+}
+
+impl Combat<'_> {
+    fn level_of(&self, skill: i32) -> i32 {
+        self.w.state["levels"]
+            .get(skill.to_string())
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as i32
+    }
+}
+
+/// The oracle's `battle(op)`: the declared hits and weapons, and the attacker.
+fn battle(op: &Value) -> (Hits, Option<Who>) {
+    let id = |key: &str| op.get(key).and_then(Value::as_i64).map(|v| v as i32);
+    let hits = Hits {
+        estimated: id("hit").unwrap_or(-1),
+        secondary: id("secondary").unwrap_or(-1),
+        weapon: id("weapon"),
+        ammunition: id("ammo"),
+        spell: id("spell"),
+    };
+    let attacker = match op.get("attacker").and_then(Value::as_str) {
+        Some("player") => Some(Who::Player),
+        Some("npc") => Some(Who::Npc),
+        _ => None,
+    };
+    (hits, attacker)
+}
+
+fn pair(hits: &Hits) -> Value {
+    json!([hits.estimated, hits.secondary])
+}
+
+fn add_handlers(h: &mut Combat<'_>, class: &str, ids: &[i32], item: i32, outer: bool) {
+    h.w.emit(json!(["definePlugin", class]));
+    for id in ids {
+        h.w.emit(json!(["addHandler", id, 1, item]));
+    }
+    if outer {
+        h.w.emit(json!(["super.newInstance"]));
+    }
+}
+
+fn combat_step(h: &mut Combat<'_>, kind: &str, op: &Value) -> Result<Value> {
+    let protection = |call: &str| match call {
+        "hasNosePeg" => Protection::NosePeg,
+        "hasEarmuffs" => Protection::Earmuffs,
+        "hasFaceMask" => Protection::FaceMask,
+        "hasBlackMask" => Protection::BlackMask,
+        "hasSpinyHelmet" => Protection::SpinyHelmet,
+        "hasWitchwoodIcon" => Protection::WitchwoodIcon,
+        "hasMirrorShield" => Protection::MirrorShield,
+        other => panic!("{other}"),
+    };
+    Ok(match kind {
+        "equip" => {
+            c::update_flags(h, &Who::Player)?;
+            Value::Null
+        }
+        "hasFlag" => json!(c::has_flag(
+            h,
+            &Who::Player,
+            protection(op["call"].as_str().unwrap())
+        )?),
+        "bonus" => json!(bits(c::dam_acc_bonus(h, &Who::Player)?)),
+        "isSlayerEq" => json!(
+            op["ids"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|id| c::is_slayer_equipment(id.as_i64().unwrap() as i32))
+                .collect::<Vec<_>>()
+        ),
+        "banshee" => {
+            let (mut hits, _) = battle(op);
+            let victim = if op.get("victim").and_then(Value::as_str) == Some("npc") {
+                Who::Npc
+            } else {
+                Who::Player
+            };
+            c::banshee_impact(h, Some(&victim), &mut hits)?;
+            h.w.emit(json!(["melee.impact", hits.estimated]));
+            pair(&hits)
+        }
+        "bansheeAttackable" => {
+            h.w.emit(json!(["magic.isAttackable"]));
+            json!("MOVE_INTERACT")
+        }
+        "bansheeOnImpact" => {
+            let (mut hits, attacker) = battle(op);
+            h.w.emit(json!(["super.onImpact"]));
+            c::banshee_on_impact(h, &Who::Npc, attacker.as_ref(), &mut hits)?;
+            pair(&hits)
+        }
+        "checkImpact" => {
+            let (mut hits, attacker) = battle(op);
+            h.w.emit(json!(["super.checkImpact"]));
+            match op["class"].as_str().unwrap() {
+                "gargoyle" => c::gargoyle_check_impact(h, &Who::Npc, &mut hits)?,
+                "kurask" => c::kurask_check_impact(h, attacker.as_ref(), &mut hits)?,
+                _ => c::lizard_check_impact(h, &Who::Npc, &mut hits)?,
+            }
+            pair(&hits)
+        }
+        "turoth" | "rockslugBefore" => {
+            let (mut hits, attacker) = battle(op);
+            // Kotlin's non-null `attacker` parameter.
+            let attacker = attacker.ok_or(Error::Null)?;
+            if kind == "turoth" {
+                c::turoth_before_damage(h, &attacker, &mut hits)?;
+            } else {
+                c::rockslug_before_damage(h, &Who::Npc, &mut hits)?;
+            }
+            pair(&hits)
+        }
+        "rockslugTick" => json!(c::rockslug_tick(h, &Who::Npc)?),
+        "salt" => {
+            let ids = Task::ROCK_SLUGS.row().ids;
+            h.w.emit(json!(["onUseWith", "NPC", c::BAG_OF_SALT, ids]));
+            let with = if op.get("with").and_then(Value::as_str) == Some("player") {
+                None
+            } else {
+                Some(Who::Npc)
+            };
+            let used = op["used"].as_i64().unwrap() as i32;
+            json!(c::salt(h, &Who::Player, used, with.as_ref())?)
+        }
+        "hammerDefine" => {
+            add_handlers(
+                h,
+                "RockHammerHandler",
+                Task::GARGOYLES.row().ids,
+                c::ROCK_HAMMER,
+                true,
+            );
+            Value::Null
+        }
+        "hammer" => json!(c::rock_hammer(h, &Who::Player, &Who::Npc)?),
+        "iceDefine" => {
+            for id in c::DESERT_LIZARDS {
+                h.w.emit(json!(["addHandler", id, 1, c::ICE_COOLER]));
+            }
+            Value::Null
+        }
+        "ice" => json!(c::ice_cooler(h, &Who::Player, &Who::Npc)?),
         other => panic!("op {other}"),
     })
 }

@@ -30,3 +30,34 @@ fun hasRequirement(player: Player, quest: Quests, message: Boolean = true): Bool
     W.emit("hasRequirement", quest.name, message)
     return W.questMet(quest.name)
 }
+
+/** Adapter: the declared equipment by slot ordinal ("slots"). */
+fun getItemFromEquipment(player: Player, slot: EquipmentSlot): core.game.node.item.Item? {
+    W.emit("equipment", slot.ordinal)
+    val id = (W.state["slots"] as org.json.simple.JSONObject?)?.get(slot.ordinal.toString()) as Number?
+    return id?.let { core.game.node.item.Item(it.toInt()) }
+}
+
+/** Adapter: the attribute map of the case. */
+fun <T> setAttribute(entity: Entity, attribute: String, value: T) {
+    W.emit("setAttribute", attribute, value)
+    W.attributes[attribute] = value as Any
+}
+
+/** Adapter: the attribute map of the case. */
+fun removeAttribute(entity: Entity, attribute: String) {
+    W.emit("removeAttribute", attribute)
+    W.attributes.remove(attribute)
+}
+
+/** Adapter: records the walk. */
+fun forceWalk(entity: Entity, dest: core.game.world.map.Location, type: String) { W.emit("forceWalk", type) }
+
+/** Adapter: the declared answer ("removes"). */
+fun <T> removeItem(player: Player, item: T): Boolean {
+    W.emit("removeItem", item)
+    return W.state["removes"] == true
+}
+
+/** Adapter: records the message. */
+fun sendMessage(player: Player, message: String) { W.emit("message", message) }

@@ -4,6 +4,7 @@
 //!
 //! Differential corpus: `fixtures/slayer` (oracle/slayer), replayed by
 //! `tests/slayer.rs`. docs/slayer.md says what is ported and bound live.
+pub mod combat;
 pub mod data;
 pub mod flags;
 pub mod manager;

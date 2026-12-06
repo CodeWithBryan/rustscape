@@ -1,0 +1,460 @@
+//! The slayer package's combat members: `SlayerEquipmentFlags` (the
+//! protective equipment and the black mask/slayer helmet bonus) and the
+//! bodies of the slayer NPC classes the live world binds:
+//!
+//! | original | here |
+//! |---|---|
+//! | `SlayerEquipmentFlags.updateFlags`, `has*`, `getDamAccBonus`, `isSlayerEq` | [`update_flags`], [`has_flag`], [`dam_acc_bonus`], [`is_slayer_equipment`] |
+//! | `BansheeNPC`: the swing handler's `impact` (before the melee body), `onImpact` (after `NPC.onImpact`) | [`banshee_impact`], [`banshee_on_impact`] |
+//! | `GargoyleNPC.checkImpact` (after `NPC.checkImpact`) and `RockHammerHandler.handle` | [`gargoyle_check_impact`], [`rock_hammer`] |
+//! | `KuraskNPC.checkImpact` | [`kurask_check_impact`] |
+//! | `TurothBehavior.beforeDamageReceived` | [`turoth_before_damage`] |
+//! | `RockSlug`: `beforeDamageReceived`, `tick`, `handleSaltUsage` | [`rockslug_before_damage`], [`rockslug_tick`], [`salt`] |
+//! | `DesertLizardPlugin`: `DezertLizardNPC.checkImpact`, `IcecoolerPlugin.handle` | [`lizard_check_impact`], [`ice_cooler`] |
+//!
+//! Every call the original makes outside these bodies is a [`Host`] method
+//! with no default, called in the original's order. The super calls
+//! (`NPC.checkImpact`, `NPC.onImpact`, the melee `impact`) are the caller's:
+//! each function here is the body that follows (or, for the banshee's
+//! `impact`, precedes) it. Differential corpus: `fixtures/slayer`.
+use super::Result;
+
+/// `Items.SLAYER_HELMET_13263`.
+pub const SLAYER_HELMET: i32 = 13263;
+/// `Items.NOSE_PEG_4168`.
+pub const NOSE_PEG: i32 = 4168;
+/// `Items.EARMUFFS_4166`.
+pub const EARMUFFS: i32 = 4166;
+/// `Items.FACE_MASK_4164`.
+pub const FACE_MASK: i32 = 4164;
+/// `Items.SPINY_HELMET_4551`.
+pub const SPINY_HELMET: i32 = 4551;
+/// `Items.WITCHWOOD_ICON_8923`.
+pub const WITCHWOOD_ICON: i32 = 8923;
+/// `Items.MIRROR_SHIELD_4156`.
+pub const MIRROR_SHIELD: i32 = 4156;
+/// `Items.SLAYER_CAPET_9787`, `Items.SLAYER_CAPE_9786`.
+pub const SLAYER_CAPES: [i32; 2] = [9787, 9786];
+/// `Items.BLACK_MASK_10_8901..Items.BLACK_MASK_8921`.
+pub const BLACK_MASKS: std::ops::RangeInclusive<i32> = 8901..=8921;
+/// `Items.ROCK_HAMMER_4162`.
+pub const ROCK_HAMMER: i32 = 4162;
+/// `Items.BAG_OF_SALT_4161`.
+pub const BAG_OF_SALT: i32 = 4161;
+/// `IcecoolerPlugin.ICE_COOLER`.
+pub const ICE_COOLER: i32 = 6696;
+/// `BansheeNPC.getIds()`.
+pub const BANSHEE: i32 = 1612;
+/// `KuraskNPC.getIds()`.
+pub const KURASKS: [i32; 3] = [1608, 1609, 4229];
+/// `DesertLizardPlugin.IDS`.
+pub const DESERT_LIZARDS: [i32; 6] = [2803, 2804, 2805, 2806, 2807, 2808];
+/// `BansheeNPC.SKILLS`: attack, strength, defence, range, magic, prayer, agility.
+pub const BANSHEE_SKILLS: [i32; 7] = [0, 2, 1, 4, 6, 5, 16];
+/// `Skills.SLAYER`.
+pub const SLAYER: i32 = 18;
+
+/// `EquipmentSlot.HEAD`, `NECK` and `SHIELD` ordinals.
+pub const HEAD: i32 = 0;
+pub const NECK: i32 = 2;
+pub const SHIELD: i32 = 5;
+
+/// The equipment flag bits `has*` read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Protection {
+    NosePeg = 0,
+    Earmuffs = 1,
+    FaceMask = 2,
+    BlackMask = 3,
+    SpinyHelmet = 4,
+    WitchwoodIcon = 7,
+    MirrorShield = 8,
+}
+
+/// The battle state's members these bodies read and write.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hits {
+    pub estimated: i32,
+    pub secondary: i32,
+    /// `state.weapon?.id`, `state.ammunition?.itemId`, `state.spell?.spellId`.
+    pub weapon: Option<i32>,
+    pub ammunition: Option<i32>,
+    pub spell: Option<i32>,
+}
+
+impl Hits {
+    /// `BattleState.neutralizeHits()`.
+    pub fn neutralize(&mut self) {
+        if self.estimated > 0 {
+            self.estimated = 0;
+        }
+        if self.secondary > 0 {
+            self.secondary = 0;
+        }
+    }
+}
+
+/// Everything the bodies reach outside themselves.
+pub trait Host {
+    type Node: Clone;
+    /// `instanceof Player`.
+    fn is_player(&self, node: &Self::Node) -> bool;
+    /// `SlayerManager.getInstance(player).flags.equipmentFlags`.
+    fn equipment_flags(&mut self, player: &Self::Node) -> Result<i32>;
+    /// `SlayerManager.getInstance(player).flags.equipmentFlags = flags`.
+    fn set_equipment_flags(&mut self, player: &Self::Node, flags: i32) -> Result<()>;
+    /// `SkillcapePerks.isActive(TRICKS_OF_THE_TRADE, player)`.
+    fn tott_active(&mut self, player: &Self::Node) -> Result<bool>;
+    /// `getAttribute(node, key, default)` of a boolean.
+    fn attribute(&mut self, node: &Self::Node, key: &str, default: bool) -> Result<bool>;
+    /// `setAttribute(node, key, value)`.
+    fn set_attribute(&mut self, node: &Self::Node, key: &str, value: bool) -> Result<()>;
+    /// `removeAttribute(node, key)`.
+    fn remove_attribute(&mut self, node: &Self::Node, key: &str) -> Result<()>;
+    /// `getItemFromEquipment(player, slot)?.id`.
+    fn equipment(&mut self, player: &Self::Node, slot: i32) -> Result<Option<i32>>;
+    /// `player.spellBookManager.spellBook`.
+    fn spell_book(&mut self, player: &Self::Node) -> Result<i32>;
+    /// `RandomFunction.random(bound)`.
+    fn random(&mut self, bound: i32) -> Result<i32>;
+    /// `GameWorld.getTicks()`.
+    fn ticks(&mut self) -> Result<i32>;
+    /// `properties.combatPulse.nextAttack`.
+    fn next_attack(&mut self, entity: &Self::Node) -> Result<i32>;
+    /// `properties.combatPulse.setNextAttack(ticks)`.
+    fn set_next_attack(&mut self, entity: &Self::Node, ticks: i32) -> Result<()>;
+    /// `properties.combatPulse.stop()`.
+    fn stop_combat(&mut self, entity: &Self::Node) -> Result<()>;
+    /// `walkingQueue.reset()`.
+    fn reset_walking(&mut self, entity: &Self::Node) -> Result<()>;
+    /// `locks.lockMovement(ticks)`.
+    fn lock_movement(&mut self, entity: &Self::Node, ticks: i32) -> Result<()>;
+    /// `animate(Animation(id, Priority.HIGH))`.
+    fn animate_high(&mut self, entity: &Self::Node, id: i32) -> Result<()>;
+    /// `skills.getStaticLevel(skill)`.
+    fn static_level(&mut self, entity: &Self::Node, skill: i32) -> Result<i32>;
+    /// `skills.getLevel(skill)`.
+    fn level(&mut self, entity: &Self::Node, skill: i32) -> Result<i32>;
+    /// `skills.updateLevel(skill, amount, maximum)`.
+    fn update_level(
+        &mut self,
+        entity: &Self::Node,
+        skill: i32,
+        amount: i32,
+        maximum: i32,
+    ) -> Result<()>;
+    /// `skills.getLifepoints()`.
+    fn lifepoints(&mut self, entity: &Self::Node) -> Result<i32>;
+    /// `skills.setLifepoints(value)`.
+    fn set_lifepoints(&mut self, entity: &Self::Node, value: i32) -> Result<()>;
+    /// `skills.heal(amount)`.
+    fn heal(&mut self, entity: &Self::Node, amount: i32) -> Result<()>;
+    /// `forceWalk(npc, npc.properties.spawnLocation, "smart")`.
+    fn walk_to_spawn(&mut self, npc: &Self::Node) -> Result<()>;
+    /// ContentAPI `removeItem(player, id)` (the inventory).
+    fn remove_item(&mut self, player: &Self::Node, id: i32) -> Result<bool>;
+    /// `player.getInventory().remove(new Item(id))`.
+    fn inventory_remove(&mut self, player: &Self::Node, id: i32) -> Result<bool>;
+    /// `sendMessage(player, text)` / `getPacketDispatch().sendMessage(text)`.
+    fn send_message(&mut self, player: &Self::Node, text: &str) -> Result<()>;
+    /// `victim.impactHandler.manualHit(source, amount, HitsplatType.NORMAL)`.
+    fn manual_hit(&mut self, source: &Self::Node, victim: &Self::Node, amount: i32) -> Result<()>;
+}
+
+/// `SlayerEquipmentFlags.isSlayerEq(item)`.
+pub fn is_slayer_equipment(id: i32) -> bool {
+    [NOSE_PEG, EARMUFFS, FACE_MASK].contains(&id)
+        || BLACK_MASKS.contains(&id)
+        || [SPINY_HELMET, SLAYER_CAPES[0], SLAYER_CAPES[1]].contains(&id)
+        || [SLAYER_HELMET, WITCHWOOD_ICON, MIRROR_SHIELD].contains(&id)
+}
+
+/// `SlayerEquipmentFlags.hasItem(player, id)`: the head slot's id.
+fn head_is<H: Host + ?Sized>(h: &mut H, player: &H::Node, id: i32) -> Result<bool> {
+    Ok(h.equipment(player, HEAD)?.unwrap_or(0) == id)
+}
+
+/// `SlayerEquipmentFlags.updateFlags(player)`.
+pub fn update_flags<H: Host + ?Sized>(h: &mut H, player: &H::Node) -> Result<()> {
+    let mut flags = 0;
+    if h.tott_active(player)? && h.attribute(player, "cape_perks:tott:helmet-stored", false)? {
+        flags = 0x3F;
+    } else if head_is(h, player, SLAYER_HELMET)? {
+        flags = 0x1F;
+    } else if head_is(h, player, NOSE_PEG)? {
+        flags = 1;
+    } else if head_is(h, player, EARMUFFS)? {
+        flags |= 1 << 1;
+    } else if head_is(h, player, FACE_MASK)? {
+        flags |= 1 << 2;
+    } else if BLACK_MASKS.contains(&h.equipment(player, HEAD)?.unwrap_or(0)) {
+        flags |= 1 << 3;
+    } else if head_is(h, player, SPINY_HELMET)? {
+        flags |= 1 << 4;
+    }
+    if h.equipment(player, NECK)?.unwrap_or(0) == WITCHWOOD_ICON {
+        flags |= 1 << 7;
+    }
+    if h.equipment(player, SHIELD)?.unwrap_or(0) == MIRROR_SHIELD {
+        flags |= 1 << 8;
+    }
+    h.set_equipment_flags(player, flags)
+}
+
+/// `SlayerEquipmentFlags.hasNosePeg` ... `hasMirrorShield`.
+pub fn has_flag<H: Host + ?Sized>(h: &mut H, player: &H::Node, which: Protection) -> Result<bool> {
+    Ok((h.equipment_flags(player)? >> which as i32) & 1 == 1)
+}
+
+/// `SlayerEquipmentFlags.getDamAccBonus(player)`.
+pub fn dam_acc_bonus<H: Host + ?Sized>(h: &mut H, player: &H::Node) -> Result<f64> {
+    let is_cape = h.equipment_flags(player)? == 0x3F;
+    let has_mask = has_flag(h, player, Protection::BlackMask)?;
+    Ok(if has_mask {
+        1.1667
+    } else if is_cape {
+        1.075
+    } else {
+        1.0
+    })
+}
+
+/// `SlayerUtils.hasBroadWeaponEquipped(player, state)`.
+pub fn has_broad_weapon<H: Host + ?Sized>(
+    h: &mut H,
+    player: &H::Node,
+    hits: &Hits,
+) -> Result<bool> {
+    use super::manager::{BROAD_ARROW, BROAD_TIPPED_BOLTS, LEAF_BLADED_SPEAR, LEAF_BLADED_SWORD};
+    Ok(hits.weapon == Some(LEAF_BLADED_SPEAR)
+        || hits.weapon == Some(LEAF_BLADED_SWORD)
+        || hits
+            .ammunition
+            .is_some_and(|id| id == BROAD_ARROW || id == BROAD_TIPPED_BOLTS)
+        || (hits.spell == Some(31) && h.spell_book(player)? == super::manager::MODERN_BOOK))
+}
+
+/// `BansheeNPC.COMBAT_HANDLER.impact(entity, victim, state)` up to
+/// `super.impact`: the scream of a banshee on a player without earmuffs.
+pub fn banshee_impact<H: Host + ?Sized>(
+    h: &mut H,
+    victim: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    let Some(player) = victim.filter(|v| h.is_player(v)) else {
+        return Ok(());
+    };
+    if has_flag(h, player, Protection::Earmuffs)? {
+        return Ok(());
+    }
+    if h.random(10)? < 4 && h.next_attack(player)? <= h.ticks()? {
+        h.reset_walking(player)?;
+        h.lock_movement(player, 3)?;
+        h.set_next_attack(player, 3)?;
+        h.animate_high(player, 1572)?;
+    }
+    for skill in BANSHEE_SKILLS {
+        let drain = (h.static_level(player, skill)? as f64 * 0.5) as i32;
+        h.update_level(player, skill, -drain, 0)?;
+    }
+    hits.estimated = 8;
+    Ok(())
+}
+
+/// `BansheeNPC.onImpact(entity, state)` after `super.onImpact`.
+pub fn banshee_on_impact<H: Host + ?Sized>(
+    h: &mut H,
+    npc: &H::Node,
+    attacker: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    if let Some(player) = attacker.filter(|a| h.is_player(a))
+        && !has_flag(h, player, Protection::Earmuffs)?
+    {
+        hits.neutralize();
+    }
+    if hits.estimated > 0 || hits.secondary > 0 {
+        h.heal(npc, 1)?;
+    }
+    Ok(())
+}
+
+/// `GargoyleNPC.checkImpact(state)` after `super.checkImpact`: no hit
+/// takes the last lifepoint.
+pub fn gargoyle_check_impact<H: Host + ?Sized>(
+    h: &mut H,
+    npc: &H::Node,
+    hits: &mut Hits,
+) -> Result<()> {
+    let lp = h.lifepoints(npc)?;
+    if hits.estimated > -1 && lp.wrapping_sub(hits.estimated) < 1 {
+        hits.estimated = 0;
+        if lp > 1 {
+            hits.estimated = lp - 1;
+        }
+    }
+    if hits.secondary > -1 && lp.wrapping_sub(hits.secondary) < 1 {
+        hits.secondary = 0;
+        if lp > 1 {
+            hits.secondary = lp - 1;
+        }
+    }
+    let total = hits.estimated.wrapping_add(hits.secondary);
+    if lp.wrapping_sub(total) < 1 {
+        hits.estimated = 0;
+        hits.secondary = 0;
+    }
+    Ok(())
+}
+
+/// `GargoyleNPC.RockHammerHandler.handle(event)`.
+pub fn rock_hammer<H: Host + ?Sized>(h: &mut H, player: &H::Node, npc: &H::Node) -> Result<bool> {
+    if h.lifepoints(npc)? > 10 {
+        h.send_message(
+            player,
+            "The gargoyle isn't weak enough to be harmed by the hammer.",
+        )?;
+    } else {
+        h.send_message(player, "The gargoyle cracks apart.")?;
+        let lp = h.lifepoints(npc)?;
+        h.manual_hit(player, npc, lp)?;
+    }
+    Ok(true)
+}
+
+/// `KuraskNPC.checkImpact(state)` after `super.checkImpact`.
+pub fn kurask_check_impact<H: Host + ?Sized>(
+    h: &mut H,
+    attacker: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    let mut effective = false;
+    if let Some(player) = attacker.filter(|a| h.is_player(a)) {
+        effective = has_broad_weapon(h, player, hits)?;
+    }
+    if !effective {
+        hits.estimated = 0;
+        if hits.secondary > 0 {
+            hits.secondary = 0;
+        }
+    }
+    Ok(())
+}
+
+/// `TurothBehavior.beforeDamageReceived(self, attacker, state)`.
+pub fn turoth_before_damage<H: Host + ?Sized>(
+    h: &mut H,
+    attacker: &H::Node,
+    hits: &mut Hits,
+) -> Result<()> {
+    if h.is_player(attacker) && !has_broad_weapon(h, attacker, hits)? {
+        hits.neutralize();
+    }
+    Ok(())
+}
+
+/// `RockSlug.beforeDamageReceived(self, attacker, state)`: a rockslug
+/// keeps its last lifepoint and runs.
+pub fn rockslug_before_damage<H: Host + ?Sized>(
+    h: &mut H,
+    npc: &H::Node,
+    hits: &mut Hits,
+) -> Result<()> {
+    let lifepoints = h.lifepoints(npc)?;
+    if hits.estimated.wrapping_add(hits.secondary.max(0)) > lifepoints.wrapping_sub(1) {
+        hits.estimated = lifepoints.wrapping_sub(1);
+        hits.secondary = -1;
+        h.set_attribute(npc, "shouldRun", true)?;
+    }
+    Ok(())
+}
+
+/// `RockSlug.tick(self)`.
+pub fn rockslug_tick<H: Host + ?Sized>(h: &mut H, npc: &H::Node) -> Result<bool> {
+    if h.attribute(npc, "shouldRun", false)? {
+        h.stop_combat(npc)?;
+        h.walk_to_spawn(npc)?;
+        h.remove_attribute(npc, "shouldRun")?;
+    }
+    Ok(true)
+}
+
+/// `RockSlug.handleSaltUsage(player, used, with)`; `npc` is `None` when
+/// `with` is not an NPC.
+pub fn salt<H: Host + ?Sized>(
+    h: &mut H,
+    player: &H::Node,
+    used: i32,
+    npc: Option<&H::Node>,
+) -> Result<bool> {
+    let Some(npc) = npc else {
+        return Ok(false);
+    };
+    if !h.remove_item(player, used)? {
+        return Ok(false);
+    }
+    if h.lifepoints(npc)? >= 5 {
+        h.send_message(
+            player,
+            "Your bag of salt is ineffective. The Rockslug is not weak enough.",
+        )?;
+    } else {
+        h.send_message(player, "The Rockslug shrivels up and dies.")?;
+        let lp = h.lifepoints(npc)?;
+        h.manual_hit(player, npc, lp)?;
+    }
+    Ok(true)
+}
+
+/// `DezertLizardNPC.checkImpact(state)` after `super.checkImpact`.
+pub fn lizard_check_impact<H: Host + ?Sized>(
+    h: &mut H,
+    npc: &H::Node,
+    hits: &mut Hits,
+) -> Result<()> {
+    let mut lifepoints = h.lifepoints(npc)?;
+    if hits.estimated > -1 {
+        lifepoints = lifepoints.wrapping_sub(hits.estimated);
+        if lifepoints < 1 {
+            hits.estimated = lifepoints.wrapping_sub(1);
+        }
+        if hits.estimated < 0 {
+            hits.estimated = 0;
+            h.set_lifepoints(npc, 2)?;
+        }
+    }
+    if hits.secondary > -1 {
+        lifepoints = lifepoints.wrapping_sub(hits.secondary);
+        if lifepoints < 1 {
+            hits.secondary = lifepoints.wrapping_sub(1);
+        }
+        if hits.secondary < 0 {
+            hits.secondary = 0;
+        }
+    }
+    Ok(())
+}
+
+/// `DesertLizardPlugin.IcecoolerPlugin.handle(event)`.
+pub fn ice_cooler<H: Host + ?Sized>(h: &mut H, player: &H::Node, npc: &H::Node) -> Result<bool> {
+    if h.level(player, SLAYER)? < 22 {
+        h.send_message(player, "You need a Slayer level of at least 22 to do this.")?;
+        return Ok(true);
+    }
+    if h.lifepoints(npc)? > 2 {
+        h.send_message(
+            player,
+            "The lizard isn't weak enough to be affected by the icy water.",
+        )?;
+        return Ok(true);
+    }
+    if h.inventory_remove(player, ICE_COOLER)? {
+        let lp = h.lifepoints(npc)?;
+        h.manual_hit(player, npc, lp)?;
+        h.send_message(
+            player,
+            "The lizard shudders and collapses from the freezing water.",
+        )?;
+    }
+    Ok(true)
+}

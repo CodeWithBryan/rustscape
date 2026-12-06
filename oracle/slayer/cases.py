@@ -207,6 +207,88 @@ def requests():
               dict(ammo=882), dict(spell=31), dict(spell=30), dict(weapon=1277, ammo=4160)]
     add("broad-modern", [op("broad", **b) for b in broads], spellBook=192)
     add("broad-ancient", [op("broad", **b) for b in broads], spellBook=193)
+
+    # SlayerEquipmentFlags: the head slot's chain, the icon and the shield, the cape perk.
+    HAS = ["hasNosePeg", "hasEarmuffs", "hasFaceMask", "hasBlackMask", "hasSpinyHelmet", "hasWitchwoodIcon",
+           "hasMirrorShield"]
+    checks = [op("hasFlag", call=x) for x in HAS] + [op("bonus"), STATE]
+    heads = [None, 13263, 4168, 4166, 4164, 8900, 8901, 8902, 8910, 8920, 8921, 8922, 4551, 1155, 9786]
+    for head in heads:
+        for neck, shield in [(None, None), (8923, 4156), (1704, None), (None, 1540)]:
+            slots = {k: v for k, v in [("0", head), ("2", neck), ("5", shield)] if v is not None}
+            add(f"equip-{head}-{neck}-{shield}", [LOGIN, op("equip")] + checks, slots=slots)
+    for tott, stored in [(True, True), (True, False), (False, True)]:
+        for head in [None, 13263, 8901]:
+            slots = {"2": 8923} if head is None else {"0": head, "2": 8923}
+            add(f"equip-tott-{tott}-{stored}-{head}", [LOGIN, op("equip")] + checks, slots=slots, tott=tott,
+                attributes={"cape_perks:tott:helmet-stored": stored})
+    add("equip-tott-unset", [LOGIN, op("equip")] + checks, slots={"0": 4166}, tott=True)
+    add("equip-without-login", [op("equip")] + checks, slots={"0": 13263})
+    add("is-slayer-eq", [op("isSlayerEq", ids=list(range(4150, 4170)) + list(range(4549, 4553))
+                                     + list(range(8898, 8926)) + list(range(9784, 9790))
+                                     + list(range(13260, 13266)) + [0, -1, 1155])])
+
+    combat = dict(lp=40, ticks=100, nextAttack=100, levels={"0": 70, "1": 41, "2": 99, "4": 1, "6": 3, "5": 52,
+                                                            "16": 9, "18": 60})
+
+    # BansheeNPC: the scream (draws decide the stun), the earmuffs, an NPC victim; onImpact; isAttackable.
+    for muffs in [False, True]:
+        slots = {"0": 4166} if muffs else {"0": 1155}
+        for draw, next_attack in [(0, 100), (3, 99), (4, 100), (9, 50), (2, 101)]:
+            add(f"banshee-{muffs}-{draw}-{next_attack}",
+                [LOGIN, op("equip"), op("banshee", hit=3, secondary=-1), op("banshee", hit=0, secondary=2)],
+                slots=slots, **dict(combat, nextAttack=next_attack, draws=[draw, draw + 1]))
+        add(f"banshee-on-impact-{muffs}",
+            [LOGIN, op("equip")] + [op("bansheeOnImpact", attacker=a, hit=h, secondary=sec)
+                                    for a in ["player", "npc", None] for h, sec in [(5, -1), (0, 0), (-1, 3), (0, -1)]],
+            slots=slots, **combat)
+    add("banshee-npc-victim", [op("banshee", victim="npc", hit=4)], **combat)
+    add("banshee-without-login", [op("banshee", hit=4), op("bansheeOnImpact", attacker="player", hit=4)],
+        **dict(combat, draws=[1]))
+    add("banshee-attackable", [op("bansheeAttackable")])
+    add("banshee-zero-levels", [op("banshee", hit=1)], **dict(combat, levels={}, draws=[7]))
+
+    # Gargoyle, desert lizard and kurask checkImpact.
+    hit_pairs = [(-1, -1), (0, -1), (5, -1), (9, -1), (10, -1), (11, -1), (5, 5), (5, 4), (9, 0), (-1, 10),
+                 (20, 20), (0, 0), (3, 7), (7, 3)]
+    for lp in [10, 2, 1, 0, -3]:
+        add(f"gargoyle-{lp}", [op("checkImpact", **{"class": "gargoyle"}, npc=1610, hit=h, secondary=sec)
+                               for h, sec in hit_pairs], **dict(combat, lp=lp))
+        add(f"lizard-{lp}", [op("checkImpact", **{"class": "lizard"}, npc=2804, hit=h, secondary=sec)
+                             for h, sec in hit_pairs], **dict(combat, lp=lp))
+    kurask = [dict(), dict(weapon=4158), dict(weapon=13290), dict(weapon=1277), dict(ammo=4160), dict(ammo=13280),
+              dict(spell=31), dict(spell=30)]
+    for attacker in ["player", "npc", None]:
+        for book in [192, 193]:
+            add(f"kurask-{attacker}-{book}", [op("checkImpact", **{"class": "kurask"}, npc=1608, attacker=attacker,
+                                                 hit=h, secondary=sec, **b)
+                                              for b in kurask for h, sec in [(5, -1), (5, 6), (0, -1), (-1, 3)]],
+                **dict(combat, spellBook=book))
+            add(f"turoth-{attacker}-{book}", [op("turoth", attacker=attacker, hit=h, secondary=sec, **b)
+                                              for b in kurask for h, sec in [(5, -1), (5, 6), (0, -1), (-1, 3)]],
+                **dict(combat, spellBook=book))
+
+    # RockSlug: the last lifepoint, the run and the salt.
+    for lp in [10, 5, 4, 1, 0]:
+        add(f"rockslug-{lp}", [x for h, sec in [(3, -1), (9, -1), (10, -1), (4, 6), (9, 1), (-1, -1), (0, 20)]
+                               for x in [op("rockslugBefore", attacker="player", hit=h, secondary=sec),
+                                         op("rockslugTick")]], **dict(combat, lp=lp))
+        for removes in [True, False]:
+            add(f"salt-{lp}-{removes}", [op("salt", used=4161), op("salt", used=4161, **{"with": "player"})],
+                **dict(combat, lp=lp, removes=removes))
+    add("rockslug-no-attacker", [op("rockslugBefore", hit=3)], **combat)
+    add("rockslug-tick-set", [op("rockslugTick"), op("rockslugTick")],
+        **dict(combat, attributes={"shouldRun": True}))
+
+    # The rock hammer and the ice cooler.
+    add("hammer-define", [op("hammerDefine")])
+    add("ice-define", [op("iceDefine")])
+    for lp in [11, 10, 3, 1, 0]:
+        add(f"hammer-{lp}", [op("hammer")], **dict(combat, lp=lp))
+        for slayer_level in [21, 22, 80]:
+            for removes in [True, False]:
+                add(f"ice-{lp}-{slayer_level}-{removes}", [op("ice")],
+                    **dict(combat, lp=lp, removes=removes, levels={SLAYER: slayer_level}))
     return cases
 
 

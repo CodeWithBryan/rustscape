@@ -3,7 +3,11 @@
 Scope: the pinned `content/global/skill/slayer` package's manager, flags and
 data: `SlayerFlags`, `SlayerManager` (its login listener, its save and parse
 hooks and its `NPCKilled` hook), `SlayerUtils` (task generation and
-assignment, `pluralise`, `hasBroadWeaponEquipped`), `Master` and `Tasks`.
+assignment, `pluralise`, `hasBroadWeaponEquipped`), `Master` and `Tasks`;
+and its combat members (`combat`): `SlayerEquipmentFlags`, `BansheeNPC`,
+`GargoyleNPC` with its `RockHammerHandler`, `KuraskNPC`,
+`DesertLizardPlugin` (`DezertLizardNPC`, `IcecoolerPlugin`),
+`TurothBehavior` and `RockSlug`.
 
 | original | here |
 |---|---|
@@ -12,6 +16,8 @@ assignment, `pluralise`, `hasBroadWeaponEquipped`), `Master` and `Tasks`.
 | `SlayerFlags` | `flags::Flags` (Java `Int` arithmetic: wrapping, masked shifts) |
 | `SlayerManager` (`savePlayer`, `parsePlayer`, `process`, `generate`, the task accessors) | `manager::Manager` |
 | `SlayerUtils.generate`, `canBeAssigned`, `assign`, `pluralise`, `hasBroadWeaponEquipped` | `manager::generate`, `can_be_assigned`, `assign`, `pluralise`, `has_broad_weapon_equipped` |
+| `SlayerEquipmentFlags` (`updateFlags`, `has*`, `getDamAccBonus`, `isSlayerEq`) | `combat::update_flags`, `has_flag`, `dam_acc_bonus`, `is_slayer_equipment` |
+| the slayer NPC classes' bodies (the table in `combat`'s module comment) | `combat::banshee_impact`, `banshee_on_impact`, `gargoyle_check_impact`, `rock_hammer`, `kurask_check_impact`, `turoth_before_damage`, `rockslug_before_damage`, `rockslug_tick`, `salt`, `lizard_check_impact`, `ice_cooler` |
 
 Every call the original makes outside these classes is a method of
 `slayer::Host` with no default, called in the original's order;
@@ -20,9 +26,12 @@ manager itself is the caller's argument).
 
 ## Evidence, and what it does not show
 
-- `fixtures/slayer/oracle.jsonl` (250 cases, 2,128 operations, 58 of them throws) is
+- `fixtures/slayer/oracle.jsonl` (414 cases, 3,636 operations, 123 of them throws) is
   recorded from the unmodified `SlayerFlags.kt`, `SlayerManager.kt`,
-  `SlayerUtils.kt`, `Master.java`, `Tasks.java` and `Quests.kt`, compiled
+  `SlayerUtils.kt`, `Master.java`, `Tasks.java`, `Quests.kt`,
+  `SlayerEquipmentFlags.kt`, `BansheeNPC.java`, `GargoyleNPC.java`,
+  `KuraskNPC.java`, `DesertLizardPlugin.java`, `RockSlug.kt`,
+  `TurothBehavior.kt` and `core/api/EquipmentSlot.kt`, compiled
   with Kotlin 1.8.20/JDK 11 over recording adapters
   (`oracle/slayer/generate.py`, `cargo xtask slayer-oracle`; CI:
   `oracle/ci.d/slayer.toml`). `cargo test -p rs09-server --test all
@@ -39,6 +48,25 @@ manager itself is the caller's argument).
   combat/slayer/quest profiles (three draws each), with removed tasks, too
   few draws and a re-roll; `assign` of every master's tasks; and the
   queries.
+- The combat cases (the last 164): `updateFlags` for every head-slot
+  branch (the helmet, nose peg, earmuffs, face mask, every black mask id
+  and the ids around them, the spiny helmet, none) with and without the
+  witchwood icon and mirror shield, the cape perk with and without its
+  stored helmet, without a login; every `has*`, `getDamAccBonus` and
+  `isSlayerEq` over the id ranges around the list; the banshee's scream
+  over the stun draws and next-attack ticks with and without earmuffs, an
+  NPC victim, its `onImpact` for player, NPC and no attackers, and its
+  `isAttackable` delegation; the gargoyle's and the lizard's `checkImpact`
+  over 14 hit pairs at five lifepoint values (zero and negative included);
+  the kurask's `checkImpact` and the turoth's hook over every broad weapon,
+  ammunition and spell, both spell books and three attackers (Kotlin's
+  null check on the turoth's attacker); the rockslug's hook and tick, its
+  salt with and without the item, on an NPC and on a player; the rock hammer
+  and ice cooler handlers and their registrations. The super calls
+  (`NPC.checkImpact`, `NPC.onImpact`, the melee `impact`, the magic
+  handler's `isAttackable`, `AbstractNPC.newInstance`) are recorded adapter
+  calls: the corpus checks that each body runs after (or, for the scream,
+  before) them, not their bodies.
 - `RandomFunction.RANDOM` answers the case's declared draws reduced modulo
   the bound, so `generate`'s `MutableList.shuffle(RANDOM)` is
   `Collections.shuffle` over those draws; the live world draws from the
@@ -56,6 +84,17 @@ manager itself is the caller's argument).
   Turael for another assignment and gets a drawn task). live_world's
   `turael` (tests/live_dialogues/turael.toml): the first task and the gem.
   The masters' dialogue is docs/slayer-master-dialogue.md.
+- live_world's `slayercombat` scenario: `slayer_level_part` (a character
+  with Slayer 1 attacks a banshee and is told "You need a higher slayer
+  level to know how to wound this monster."); `banshee_part` twice (with
+  Slayer 15 and no earmuffs the banshee's scream drains attack 60 to 30 or
+  lower; with earmuffs wielded from the inventory, so EquipHandler's
+  `updateFlags` sets the flag, the player's hits land and its attack stays
+  60 for the fight); `gargoyle_hammer_part` (on the Slayer Tower's top
+  floor, the rock hammer on a healthy gargoyle answers "The gargoyle isn't
+  weak enough to be harmed by the hammer."; a whip deals 95 damage and
+  more (the gargoyle's 105 lifepoints, plus what it regains) without
+  killing it, and the hammer then sends "The gargoyle cracks apart.").
 
 ## Live binding
 
@@ -74,6 +113,26 @@ manager itself is the caller's argument).
 - `SlayerFlags.isBroadsUnlocked` (fletching broad arrows and broad bolts)
   and `isRingUnlocked` (the crafted slayer ring) now read the player's
   flags instead of answering false.
+- Combat (`LiveCombat`, the live `combat::Host`): `SlayerEquipmentFlags.updateFlags`
+  runs from EquipHandler's equip and unequip of a slayer item and after a
+  death's `equipment.clear()`; the combat handlers' `getSlayerTask` (the
+  manager's active task) and `getDamAccBonus`; `NPC.getTask()`
+  (`Tasks.forId(id)`) for the combat handlers, the spells (`undead`), the
+  familiars, the NPC classes and the NPC's AI (`NPC.isAttackable`'s
+  message and `checkImpact`'s neutralization below the task's Slayer
+  level). BansheeNPC's swing handler is one handler slot (like MonkNPC's)
+  whose `impact` and `isAttackable` override the melee ones
+  (`combat_pulse::Overrides::is_attackable` is new for it); its `onImpact`
+  follows `NPC.onImpact`. The gargoyle's, kurask's and lizard's
+  `checkImpact` follows `NPC.checkImpact` in the combat host's
+  `check_impact`. TurothBehavior and RockSlug are the live AI's behaviours
+  for their ids; the rockslug's `tick` runs from `Live::npc_tick_of` (as
+  FishingNPC's does). `RockHammerHandler` and `IcecoolerPlugin` are use-with
+  handlers 20 and 21 keyed by the NPC ids (when the scan names
+  `GargoyleNPC`/`DesertLizardPlugin`); the salt is RockSlug's `onUseWith`
+  listener (when the scan names `RockSlug`). The use-with packet's
+  `getFaceLocation` now answers an NPC or player target (its location and
+  size) instead of refusing.
 - Refused by name: `AchievementDiaryManager.finishTask` (an assignment from
   Vannaka or Duradel: the task is already set when the refusal ends the
   call, as a failing original call would leave it) and
@@ -94,6 +153,18 @@ manager itself is the caller's argument).
 
 ## Differences
 
+- The live world picks a slayer NPC class by the NPC's current id (only
+  NPCs no registered class claims) instead of keeping the class
+  `AbstractNPC.forId` chose at construction; none of these NPCs
+  transforms. `NPC.task` is likewise read from the current id. The
+  start-up still counts `NPC.configure`'s `Tasks.forId` as a gap: its own
+  NPC store holds no task, the live AI does.
+- `player.getInventory().remove(new Item(6696))` (the ice cooler) runs as
+  ContentAPI `removeItem` of the id, which is that call.
+- `SkillcapePerks.isActive(TRICKS_OF_THE_TRADE)` answers false (skillcape
+  perks are not ported, as for the combat handlers' perks), so the cape's
+  stored helmet never sets the flags to 0x3F live.
+
 - A save file without a `slayer` section (every file the live world wrote
   before this port) is loaded with a fresh manager instead of failing the
   login as the original's `data["slayer"] as JSONObject` would; the
@@ -105,20 +176,30 @@ manager itself is the caller's argument).
 - The rewards interface
   (`SlayerRewardPlugin`: buying, learning and
   removing tasks) and the enchanted gem's live answers.
-- Combat: the slayer level requirement of task monsters, `Tasks`' combat
-  checks, the black mask/slayer helmet and broad-weapon bonuses, the leaf-
-  bladed weapons on turoths and kurasks, and the equipment flags'
-  `updateFlags` (the hooks in `world/live/combat` still answer their
-  defaults).
+- The other slayer NPC classes and handlers: `AberrantSpectreNPC`,
+  `AbyssalDemonNPC`, `BasiliskNPC`, `BrutalDragonNPC`, `BugSwarmNPC`,
+  `CaveBugNPC`, `CaveHorrorNPC`, `CockatriceNPC`, `DustDevilNPC`,
+  `InfernalMageNPC`, `MithrilDragonNPC`, `MogreNPC`, `NechryaelBehavior`,
+  `SkeletalWyvernBehavior`, `WaterfiendBehavior`, `KillerwattBehavior`,
+  `BuglanternPlugin`, `MirrorShieldHandler`, `SlayerTowerPlugin`,
+  `SlayerTowerZone`, `SlayerPlugin` and the slayer dungeons: their NPCs are
+  plain NPCs (with the task's Slayer level) in the live world.
+- `Tasks`' `combatCheck` outside assignment.
 - The diary tasks of an assignment (refused by name, above) and the Fist of
   Guthix glove charges.
 
 ## Rules for changes
 
 - Run `cargo xtask slayer-oracle --check` (JDK 11) and `cargo test -p
-  rs09-server --test all suite::slayer::`, and live_world's `slayer`
-  scenario (`RS09_LIVE_SCENARIOS=slayer`) for any change to the live
-  binding.
+  rs09-server --test all suite::slayer::`, and live_world's `slayer` and
+  `slayercombat` scenarios (`RS09_LIVE_SCENARIOS=slayer,slayercombat`)
+  for any change to the live binding; a change to the combat hooks also
+  runs `suite::combat_pulse::` and `suite::npc_behaviour::`.
+- Keep the class bodies after (the scream: before) their super calls, as
+  the corpus records them; BansheeNPC's `onImpact` neutralizes the state
+  after the impact handler took its hits (CombatPulse calls `impact`, then
+  `onImpact`), so a player's hits on a banshee land with or without
+  earmuffs: do not "fix" that.
 - Keep the ordinals: the save file stores `Tasks` and `Master` ordinals, so
   the tables keep the pinned declaration order, commented-out entries
   included in `Tasks`.

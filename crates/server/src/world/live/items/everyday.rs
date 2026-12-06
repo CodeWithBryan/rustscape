@@ -926,6 +926,7 @@ impl super::super::host::Live {
         let mut silver_stringing = false;
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
         let mut silver_crafting = false;
+        let mut rockslug = false;
         let mut log_fletching = false;
         let (mut stringing, mut arrows) = (false, false);
         let mut ammo = Vec::new();
@@ -987,6 +988,9 @@ impl super::super::host::Live {
             }
             if name == crate::world::crafting_stations::SILVER_CLASS {
                 silver_crafting = true;
+            }
+            if name == super::super::slayer::ROCKSLUG_CLASS {
+                rockslug = true;
             }
             if name == crate::world::herblore_tools::MIX_CLASS {
                 barbarian_mix = true;
@@ -1115,6 +1119,10 @@ impl super::super::host::Live {
             // after GlassMakeListener.
             self.define_silver_crafting_listener()?;
         }
+        if rockslug {
+            // RockSlug.defineListeners (super::super::slayer).
+            self.define_rockslug_listener()?;
+        }
         if silver_stringing {
             // SilverStringingListener.defineListeners
             // (super::crafting_tools): scanned before the herblore
@@ -1229,6 +1237,24 @@ impl super::super::host::Live {
                 used,
                 Some(with),
             ));
+        }
+        if f.value::<super::super::slayer::SaltUse>().is_some() {
+            // RockSlug.handleSaltUsage (super::super::slayer).
+            let Node::Player(p) = player else {
+                return Some(Err(Error::Cast));
+            };
+            let used = match used {
+                Node::Item(item) => item.read().id(),
+                _ => return Some(Err(Error::Cast)),
+            };
+            let with = match with {
+                Node::Npc(npc) => Some(super::super::P(npc.clone())),
+                _ => None,
+            };
+            return Some(
+                self.salt_use(&super::super::P(p.clone()), used, with.as_ref())
+                    .map_err(bind),
+            );
         }
         if f.value::<crate::world::cooking::Interaction>().is_some() {
             return Some(self.cooking_use(player, used, with));

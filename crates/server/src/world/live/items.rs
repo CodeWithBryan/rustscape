@@ -1331,17 +1331,13 @@ impl equip::Context for Ctx<'_> {
         refused("WeaponInterface.openAutocastSelect (autocast spells are not installed)")
     }
     fn is_slayer_equipment(&mut self, id: i32) -> Result<bool> {
-        // SlayerEquipmentFlags.isSlayerEq: the slayer helm family and the
-        // other slayer items it lists are content; none is ported.
-        let _ = id;
-        self.0
-            .inner
-            .not_ported
-            .default_answer("SlayerEquipmentFlags.isSlayerEq (slayer content not ported: false)");
-        Ok(false)
+        Ok(crate::world::slayer::combat::is_slayer_equipment(id))
     }
-    fn update_slayer_flags(&mut self, _: &Node) -> Result<()> {
-        refused("SlayerEquipmentFlags.updateFlags")
+    fn update_slayer_flags(&mut self, player: &Node) -> Result<()> {
+        let p = self.player_of(player)?;
+        self.0
+            .slayer_update_flags(&p)
+            .map_err(|e| err(format!("SlayerEquipmentFlags.updateFlags: {e:?}")))
     }
     fn dispatch_equip(&mut self, player: &Node, id: i32, slot: i32) -> Result<()> {
         // player.dispatch(ItemEquipEvent(item.id, item.slot)).

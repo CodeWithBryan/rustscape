@@ -37,6 +37,14 @@ UNMODIFIED = [
     "core/api/LoginListener.kt",
     "core/api/PersistPlayer.kt",
     "core/api/ContentInterface.kt",
+    "core/api/EquipmentSlot.kt",
+    "content/global/skill/slayer/SlayerEquipmentFlags.kt",
+    "content/global/skill/slayer/BansheeNPC.java",
+    "content/global/skill/slayer/GargoyleNPC.java",
+    "content/global/skill/slayer/KuraskNPC.java",
+    "content/global/skill/slayer/DesertLizardPlugin.java",
+    "content/global/skill/slayer/RockSlug.kt",
+    "content/global/skill/slayer/TurothBehavior.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -54,6 +62,29 @@ OBSERVED = [
     "core/cache/def/impl/NPCDefinition.java",
     "core/tools/RandomFunction.java",
     "content/global/handlers/item/equipment/fistofguthixgloves/FOGGlovesManager.kt",
+    "content/global/skill/skillcapeperks/SkillcapePerks.kt",
+    "core/game/node/Node.java",
+    "core/game/node/entity/Entity.java",
+    "core/game/node/item/Item.java",
+    "core/game/node/entity/npc/AbstractNPC.java",
+    "core/game/node/entity/npc/NPCBehavior.kt",
+    "core/game/node/entity/combat/ImpactHandler.java",
+    "core/game/node/entity/combat/InteractionType.java",
+    "core/game/node/entity/combat/CombatSwingHandler.kt",
+    "core/game/node/entity/combat/MeleeSwingHandler.kt",
+    "core/game/node/entity/combat/CombatStyle.java",
+    "core/game/node/entity/combat/CombatPulse.kt",
+    "core/game/node/entity/impl/Animator.java",
+    "core/game/world/update/flag/context/Animation.java",
+    "core/game/world/map/Location.kt",
+    "core/game/world/GameWorld.kt",
+    "core/plugin/Plugin.java",
+    "core/plugin/Initializable.java",
+    "core/plugin/ClassScanner.kt",
+    "core/game/interaction/UseWithHandler.java",
+    "core/game/interaction/NodeUsageEvent.java",
+    "core/game/interaction/IntType.kt",
+    "core/game/interaction/InteractionListener.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -69,8 +100,15 @@ SCOPE = (
     "Master.forId, every SlayerFlags member, the manager's login, savePlayer (its text, in JSON-simple's HashMap order), "
     "parsePlayer (legacy and flag keys, the failures of a malformed file), the NPCKilled hook (experience, dragon gloves, "
     "the task count, streaks, points and every completion message), generate/assign/canBeAssigned, hasRequirements, "
-    "hasSameTask, pluralise and hasBroadWeaponEquipped. Not covered: the dialogue, the live world, diaries, quests, "
-    "experience, varps and the equipment, which are recorded calls here."
+    "hasSameTask, pluralise and hasBroadWeaponEquipped. Also complete and unchanged: SlayerEquipmentFlags, BansheeNPC, "
+    "GargoyleNPC, KuraskNPC, DesertLizardPlugin, RockSlug, TurothBehavior and EquipmentSlot, over recording stand-ins for "
+    "AbstractNPC (its super checkImpact/onImpact/newInstance), NPCBehavior, the melee and magic swing handlers, the "
+    "battle state (its neutralizeHits spliced verbatim), the impact handler, the combat pulse, locks, walking queue, "
+    "skills, inventory, attributes, forceWalk, SkillcapePerks, UseWithHandler and InteractionListener registration. "
+    "Covered there: the equipment flags of every head-slot branch with the icon, shield and cape perk, every has*, "
+    "getDamAccBonus and isSlayerEq; the classes' bodies over declared hits, lifepoints, draws, ticks and weapons. "
+    "Not covered: the dialogue, the live world, diaries, quests, experience, varps, the equipment and the super "
+    "bodies, which are recorded calls here."
 )
 
 
@@ -98,6 +136,7 @@ def splices():
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* RANDOM_MAX */": c.method(random, "public static final int random(int maxValue)"),
         "/* RANDOM_BETWEEN */": c.method(random, "public static final int random(int a, int b)"),
+        "/* NEUTRALIZE */": c.method(read(SERVER / "core/game/node/entity/combat/BattleState.java"), "public void neutralizeHits()"),
     }
 
 

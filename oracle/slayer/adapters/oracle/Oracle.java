@@ -1,6 +1,17 @@
 package oracle;
 
+import content.global.skill.slayer.BansheeNPC;
+import content.global.skill.slayer.DesertLizardPlugin;
+import content.global.skill.slayer.GargoyleNPC;
+import content.global.skill.slayer.KuraskNPC;
 import content.global.skill.slayer.Master;
+import content.global.skill.slayer.RockSlug;
+import content.global.skill.slayer.SlayerEquipmentFlags;
+import content.global.skill.slayer.TurothBehavior;
+import core.game.interaction.NodeUsageEvent;
+import core.game.node.Node;
+import core.game.node.entity.npc.AbstractNPC;
+import core.game.node.item.Item;
 import content.global.skill.slayer.SlayerFlags;
 import content.global.skill.slayer.SlayerManager;
 import content.global.skill.slayer.SlayerUtils;
@@ -41,6 +52,8 @@ public final class Oracle {
     private static JSONArray run(JSONObject c) {
         W.state = (JSONObject) copy(c.get("state"));
         W.attributes.clear();
+        if (W.state.get("attributes") != null) W.attributes.putAll((JSONObject) W.state.get("attributes"));
+        W.useWith = null;
         W.hook = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
@@ -178,8 +191,109 @@ public final class Oracle {
             }
             case "data":
                 return data();
+            case "equip":
+                SlayerEquipmentFlags.updateFlags(PLAYER);
+                return null;
+            case "hasFlag":
+                return hasFlag((String) op.get("call"));
+            case "bonus":
+                return W.bits(SlayerEquipmentFlags.getDamAccBonus(PLAYER));
+            case "isSlayerEq": {
+                JSONArray all = new JSONArray();
+                for (Object id : (JSONArray) op.get("ids")) all.add(SlayerEquipmentFlags.INSTANCE.isSlayerEq(((Number) id).intValue()));
+                return all;
+            }
+            case "banshee": {
+                BattleState s = battle(op);
+                new BansheeNPC(1612, null).getSwingHandler(true).impact(npc(op), "npc".equals(op.get("victim")) ? npc(op) : PLAYER, s);
+                return hits(s);
+            }
+            case "bansheeAttackable":
+                return new BansheeNPC(1612, null).getSwingHandler(true).isAttackable(npc(op), PLAYER).name();
+            case "bansheeOnImpact": {
+                BattleState s = battle(op);
+                new BansheeNPC(1612, null).onImpact(s.attacker, s);
+                return hits(s);
+            }
+            case "checkImpact": {
+                BattleState s = battle(op);
+                int id = num(op, "npc");
+                String c = (String) op.get("class");
+                AbstractNPC n = c.equals("gargoyle") ? new GargoyleNPC(id, null)
+                        : c.equals("kurask") ? new KuraskNPC(id, null)
+                        : new DesertLizardPlugin().new DezertLizardNPC(id, null);
+                n.checkImpact(s);
+                return hits(s);
+            }
+            case "turoth": {
+                BattleState s = battle(op);
+                new TurothBehavior().beforeDamageReceived(npc(op), s.attacker, s);
+                return hits(s);
+            }
+            case "rockslugBefore": {
+                BattleState s = battle(op);
+                new RockSlug().beforeDamageReceived(npc(op), s.attacker, s);
+                return hits(s);
+            }
+            case "rockslugTick":
+                return new RockSlug().tick(npc(op));
+            case "salt": {
+                new RockSlug().defineListeners();
+                Node with = "player".equals(op.get("with")) ? PLAYER : npc(op);
+                return W.useWith.invoke(PLAYER, new Item(num(op, "used")), with);
+            }
+            case "hammerDefine":
+                plugin(new GargoyleNPC());
+                return null;
+            case "hammer":
+                return new GargoyleNPC().new RockHammerHandler().handle(new NodeUsageEvent(PLAYER, new Item(4162), npc(op)));
+            case "iceDefine":
+                plugin(new DesertLizardPlugin.IcecoolerPlugin());
+                return null;
+            case "ice":
+                return new DesertLizardPlugin.IcecoolerPlugin().handle(new NodeUsageEvent(PLAYER, new Item(6696), npc(op)));
             default:
                 throw new IllegalArgumentException(kind);
+        }
+    }
+
+    private static NPC npc(JSONObject op) { return new NPC(op.containsKey("npc") ? num(op, "npc") : 1612); }
+
+    private static void plugin(core.plugin.Plugin<Object> p) {
+        try { p.newInstance(null); } catch (RuntimeException e) { throw e; } catch (Throwable t) { throw new IllegalStateException(t); }
+    }
+
+    /** A battle state: the declared hits, attacker ("player", "npc" or none) and weapon, ammunition and spell. */
+    private static BattleState battle(JSONObject op) {
+        BattleState state = new BattleState();
+        if (op.get("hit") != null) state.setEstimatedHit(num(op, "hit"));
+        if (op.get("secondary") != null) state.setSecondaryHit(num(op, "secondary"));
+        if ("player".equals(op.get("attacker"))) state.attacker = PLAYER;
+        if ("npc".equals(op.get("attacker"))) state.attacker = new NPC(1);
+        if (op.get("weapon") != null) state.weapon = new Weapon(num(op, "weapon"));
+        if (op.get("ammo") != null) state.ammunition = new Ammunition(num(op, "ammo"));
+        if (op.get("spell") != null) state.spell = new CombatSpell(num(op, "spell"));
+        return state;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray hits(BattleState s) {
+        JSONArray all = new JSONArray();
+        all.add(s.getEstimatedHit());
+        all.add(s.getSecondaryHit());
+        return all;
+    }
+
+    private static boolean hasFlag(String call) {
+        switch (call) {
+            case "hasNosePeg": return SlayerEquipmentFlags.hasNosePeg(PLAYER);
+            case "hasEarmuffs": return SlayerEquipmentFlags.hasEarmuffs(PLAYER);
+            case "hasFaceMask": return SlayerEquipmentFlags.hasFaceMask(PLAYER);
+            case "hasBlackMask": return SlayerEquipmentFlags.hasBlackMask(PLAYER);
+            case "hasSpinyHelmet": return SlayerEquipmentFlags.hasSpinyHelmet(PLAYER);
+            case "hasWitchwoodIcon": return SlayerEquipmentFlags.hasWitchwoodIcon(PLAYER);
+            case "hasMirrorShield": return SlayerEquipmentFlags.hasMirrorShield(PLAYER);
+            default: throw new IllegalArgumentException(call);
         }
     }
 

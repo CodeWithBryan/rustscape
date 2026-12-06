@@ -31,6 +31,8 @@ public final class W {
     /** The hook the player was last given. */
     @SuppressWarnings("rawtypes")
     public static EventHook hook;
+    /** The use-with handler an InteractionListener last registered. */
+    public static kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> useWith;
 
     @SuppressWarnings("unchecked")
     public static void emit(String name, Object... args) {

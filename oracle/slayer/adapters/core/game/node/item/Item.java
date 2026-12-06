@@ -1,7 +1,6 @@
 package core.game.node.item;
+import core.game.node.Node;
 /** Adapter. */
-public class Item {
-    private final int id;
+public class Item extends Node {
     public Item(int id) { this.id = id; }
-    public int getId() { return id; }
 }

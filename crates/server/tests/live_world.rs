@@ -1907,6 +1907,7 @@ async fn drive(
                 "mikasi" => mikasi_scenario(address, saves).await,
                 "everyday" => everyday_scenario(address, saves).await,
                 "slayer" => slayer_scenario(address, saves).await,
+                "slayercombat" => slayer_combat_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
                 other if dialogue_scenario_path(other).is_file() => {
                     dialogue_scenario(address, saves, other).await
@@ -2008,6 +2009,7 @@ async fn drive(
     mikasi_scenario(address, saves).await;
     everyday_scenario(address, saves).await;
     slayer_scenario(address, saves).await;
+    slayer_combat_scenario(address, saves).await;
     for name in dialogue_scenarios() {
         dialogue_scenario(address, saves, &name).await;
     }
@@ -15759,6 +15761,213 @@ async fn slayer_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     slayer_save_part(address, saves).await;
     slayer_kill_part(address, saves).await;
     slayer_next_task_part(address, saves).await;
+}
+
+/// The slayer package's combat (slayer::combat, live/slayer.rs): the
+/// banshees of the Slayer Tower with and without earmuffs, the Slayer level
+/// a banshee asks, and a gargoyle finished with a rock hammer.
+async fn slayer_combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    slayer_level_part(address, saves).await;
+    banshee_part(address, saves, false).await;
+    banshee_part(address, saves, true).await;
+    gargoyle_hammer_part(address, saves).await;
+}
+
+/// A fighter's save: attack, defence, strength and hitpoints at `level`,
+/// Slayer at `slayer` (levels set by hand, experience low: the tutorial cap).
+fn slayer_fighter(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    level: i32,
+    slayer: i32,
+) {
+    write_save_with(players, "traceone", name, at, inventory, |save| {
+        for (skill, value) in [(0, level), (1, level), (2, level), (3, level), (18, slayer)] {
+            save["skills"][skill]["static"] = Value::String(value.to_string());
+            save["skills"][skill]["dynamic"] = Value::String(value.to_string());
+        }
+    });
+}
+
+/// `NPC.isAttackable`: a character with Slayer 1 attacks a banshee (Slayer
+/// 15) and is told it needs a higher level.
+async fn slayer_level_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    slayer_fighter(&players, "slayerlow", [3436, 3558, 0], &[], 60, 1);
+    let mut one = enter(address, "slayerlow").await;
+    one.until(Duration::from_secs(10), "slayerlow's banshees", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 1612)
+    })
+    .await;
+    let (index, _) = nearest_npcs(&one, &[1612])[0];
+    one.send(frame(3, &[&la16(index as i32)])).await;
+    let line = "You need a higher slayer level to know how to wound this monster.";
+    one.until_pinging(Duration::from_secs(20), line, |c| {
+        c.messages.iter().any(|(_, m)| m == line)
+    })
+    .await;
+    eprintln!("slayerlow: a banshee asks for a higher Slayer level");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// BansheeNPC: a character with Slayer 15 fights a banshee. Without
+/// earmuffs its stats are drained by the scream (attack 60 -> 30 or lower);
+/// with earmuffs (wielded from the inventory: EquipHandler's
+/// SlayerEquipmentFlags.updateFlags) its attack stays 60 through a fight in
+/// which its hits land.
+async fn banshee_part(address: std::net::SocketAddr, saves: &std::path::Path, muffs: bool) {
+    let players = saves.join("players");
+    let name = if muffs { "bansheemuffs" } else { "bansheebare" };
+    let inventory: &[(i32, i32, i32)] = if muffs { &[(0, 4166, 1)] } else { &[] };
+    slayer_fighter(&players, name, [3436, 3558, 0], inventory, 60, 15);
+    let mut one = enter(address, name).await;
+    if muffs {
+        one.send(item_option2(4166, 0)).await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    one.until(Duration::from_secs(10), "the banshees", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 1612)
+    })
+    .await;
+    let attack = |c: &Client| c.skills.get(&0).map(|s| s.0).unwrap_or(-1);
+    let (index, _) = nearest_npcs(&one, &[1612])[0];
+    let hits_from = one.npc_hits.len();
+    let messages_from = one.messages.len();
+    one.send(frame(3, &[&la16(index as i32)])).await;
+    if muffs {
+        // A minute of fighting: the player's hits land, the attack level stays.
+        let end = Instant::now() + Duration::from_secs(60);
+        let mut ping = Instant::now();
+        while Instant::now() < end
+            && !one.npc_hits[hits_from..]
+                .iter()
+                .any(|(i, damage, _)| *i == index && *damage > 0)
+        {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        assert!(
+            one.npc_hits[hits_from..]
+                .iter()
+                .any(|(i, damage, _)| *i == index && *damage > 0),
+            "bansheemuffs: no hit on the banshee landed"
+        );
+        let end = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < end {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        assert_eq!(
+            attack(&one),
+            60,
+            "bansheemuffs: the earmuffs keep the attack level"
+        );
+        eprintln!("bansheemuffs: the hits land and the attack level stays 60");
+    } else {
+        one.until_pinging(Duration::from_secs(60), "the banshee's scream", |c| {
+            attack(c) < 60
+        })
+        .await;
+        let drained = attack(&one);
+        assert!(drained <= 30, "bansheebare: the attack level is {drained}");
+        // BansheeNPC.onImpact neutralizes the state's hits after the
+        // impact handler took them (CombatPulse: impact, then onImpact), so
+        // they land; it only skips the banshee's heal.
+        let landed: Vec<i32> = one.npc_hits[hits_from..]
+            .iter()
+            .filter(|(i, _, _)| *i == index)
+            .map(|(_, damage, _)| *damage)
+            .collect();
+        eprintln!("bansheebare: the scream drains attack 60 -> {drained}; hits {landed:?}");
+    }
+    assert!(
+        !one.messages[messages_from..]
+            .iter()
+            .any(|(_, m)| m.contains("higher slayer level")),
+        "{name}: Slayer 15 is enough for a banshee"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// GargoyleNPC: a character with Slayer 75 and a whip fights a gargoyle on
+/// the Slayer Tower's top floor. The rock hammer on a healthy gargoyle does
+/// nothing; no blow takes its last lifepoint (checkImpact: it is still in
+/// view after 95 damage and more swings); once it is at 10 lifepoints or
+/// fewer the hammer cracks it apart.
+async fn gargoyle_hammer_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    slayer_fighter(
+        &players,
+        "gargoyleone",
+        [3441, 3537, 2],
+        &[(0, 4162, 1), (1, 4151, 1)],
+        99,
+        75,
+    );
+    let mut one = enter(address, "gargoyleone").await;
+    one.send(item_option2(4151, 1)).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    one.until(Duration::from_secs(10), "the gargoyles", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 1610)
+    })
+    .await;
+    let (index, _) = nearest_npcs(&one, &[1610])[0];
+    let weak = "The gargoyle isn't weak enough to be harmed by the hammer.";
+    let cracks = "The gargoyle cracks apart.";
+    let from = one.messages.len();
+    one.send(use_with_npc(4162, 0, index as i32)).await;
+    one.until_pinging(Duration::from_secs(20), weak, |c| {
+        c.messages[from..].iter().any(|(_, m)| m == weak)
+    })
+    .await;
+    eprintln!("gargoyleone: the hammer on a healthy gargoyle: {weak}");
+    // Fight it down: 105 lifepoints, and no hit takes the last one.
+    let hits_from = one.npc_hits.len();
+    one.send(frame(3, &[&la16(index as i32)])).await;
+    let dealt = |c: &Client| -> i32 {
+        c.npc_hits[hits_from..]
+            .iter()
+            .filter(|(i, _, _)| *i == index)
+            .map(|(_, d, _)| *d)
+            .sum()
+    };
+    let mut ping = Instant::now();
+    let end = Instant::now() + Duration::from_secs(240);
+    while dealt(&one) < 95 {
+        assert!(
+            Instant::now() < end,
+            "gargoyleone: dealt only {}",
+            dealt(&one)
+        );
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    // A few more swings: the gargoyle stays alive at 1 lifepoint or more.
+    let end = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < end {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    // The gargoyle regains lifepoints over the fight (its restore timer), so
+    // the damage may pass 105; it is still standing.
+    let total = dealt(&one);
+    assert!(
+        one.npcs.actors.contains_key(&index),
+        "gargoyleone: the gargoyle died of a blow"
+    );
+    let from = one.messages.len();
+    one.send(use_with_npc(4162, 0, index as i32)).await;
+    one.until_pinging(Duration::from_secs(20), cracks, |c| {
+        c.messages[from..].iter().any(|(_, m)| m == cracks)
+    })
+    .await;
+    eprintln!("gargoyleone: {total} damage dealt, then: {cracks}");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The kill hook: a character holding Turael's task of 2 birds (task 7)

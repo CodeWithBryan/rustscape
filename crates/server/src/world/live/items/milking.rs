@@ -100,6 +100,20 @@ impl Live {
             // BucketHandler.handle: `(Scenery) event.getUsedWith()` holds,
             // the handler is keyed by OBJECT_TYPE.
             BUCKET_HANDLER => Some(cow_milking::bucket_handle(self, player)),
+            // RockHammerHandler.handle and IcecoolerPlugin.handle
+            // (super::super::slayer): `(NPC) event.getUsedWith()`.
+            super::super::slayer::ROCK_HAMMER_HANDLER
+            | super::super::slayer::ICE_COOLER_HANDLER => {
+                let Node::Npc(npc) = &event.with else {
+                    return Some(Err(Error::Binding(
+                        "ClassCastException: (NPC) event.getUsedWith()".into(),
+                    )));
+                };
+                Some(
+                    self.slayer_use_handle(handler, player, &P(npc.clone()))
+                        .map_err(bind),
+                )
+            }
             // SmeltUseWithHandler.handle: FurnaceOptionPlugin's handle.
             super::smelting::SMELT_HANDLER => {
                 Some(self.furnace_handle(player, &event.with).map_err(bind))

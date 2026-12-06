@@ -99,6 +99,12 @@ pub fn monk_handler(live: &mut Live) -> usize {
 impl Live {
     /// The overriding members of a handler instance made by this module.
     pub fn content_overrides(&self, handler: &usize) -> Option<Overrides<Live>> {
+        if self.content.banshee_handler == Some(*handler) {
+            let mut o = Overrides::none();
+            o.impact = Some(super::slayer::banshee_impact);
+            o.is_attackable = Some(super::slayer::banshee_is_attackable);
+            return Some(o);
+        }
         if self.content.dragons.monk == Some(*handler) {
             let mut o = Overrides::none();
             o.swing = Some(super::subclasses::monk_swing);
