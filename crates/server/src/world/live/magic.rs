@@ -1116,7 +1116,6 @@ pub fn cast_spell(
 /// super::magic_plugins (`world::spells::plugins`).
 pub fn refused_registration(book: SpellBook, button: i32) -> Option<&'static str> {
     Some(match (book, button) {
-        (SpellBook::Modern, 3) => "EnchantCrossbowSpell",
         (SpellBook::Modern, 19) => "TelekineticGrabSpell",
         (SpellBook::Modern, 54 | 59 | 62) => "TeleotherSpells",
         (SpellBook::Modern, 58) => "ChargeSpell",

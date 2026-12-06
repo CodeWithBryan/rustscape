@@ -1895,6 +1895,7 @@ async fn drive(
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
                 "enchant" => enchant_scenario(address, saves).await,
+                "bolts" => bolts_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -2001,6 +2002,7 @@ async fn drive(
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
     enchant_scenario(address, saves).await;
+    bolts_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3452,6 +3454,62 @@ async fn enchant_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         1,
         "no cosmic rune for the dagger"
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Crossbow bolt enchanting through `world::spells::plugins`:
+/// `mbolts` (magic 70) casts Enchant Crossbow Bolt from the magic tab
+/// (EnchantCrossbowSpell opens 432) and picks the opal bolts (button 14):
+/// BoltEnchantingInterface closes the interface and its pulse turns ten of
+/// the fifteen opal bolts into enchanted opal bolts a tick later, with a
+/// cosmic and two air runes and 9 experience. The second pick enchants the
+/// last five; a third has no bolts left.
+async fn bolts_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbolts",
+        [3222, 3218, 0],
+        &[(0, 564, 3), (1, 556, 6), (2, 879, 15)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbolts", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "ten enchanted opal bolts", |c| {
+        inventory_amount(c, 879) == 5
+            && inventory_amount(c, 9236) == 10
+            && inventory_amount(c, 564) == 2
+            && inventory_amount(c, 556) == 4
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 9)
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "the last five", |c| {
+        inventory_amount(c, 879) == 0
+            && inventory_amount(c, 9236) == 15
+            && inventory_amount(c, 564) == 1
+            && inventory_amount(c, 556) == 2
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let from = one.messages.len();
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "no bolts left", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You don't have any bolts to enchant.")
+    })
+    .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
