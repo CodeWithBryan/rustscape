@@ -97,8 +97,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   through driver::Host::pulse_stop, and SpellListeners.run with every
   ModernListeners listener (world/live/modern_spells.rs over
   spells::modern) from the magic tab and the spell-on-item packet; the
-  live_world magic, effects, teleport, modernteleports, alchemy and
-  superheat scenarios cover them. Content,
+  live_world magic, effects, teleport, modernteleports, alchemy,
+  superheat and bonesto scenarios cover them. Content,
   NPC spells, the house teleport, the charge orbs, the non-combat
   MagicSpell plugins, MTAListeners, the lunar book, ForceMovement,
   quick chat, the Grand Exchange and region unloading remain open; commands

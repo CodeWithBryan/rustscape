@@ -1893,6 +1893,7 @@ async fn drive(
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
+                "bonesto" => bones_to_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -1997,6 +1998,7 @@ async fn drive(
     modern_teleports_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
+    bones_to_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3349,6 +3351,39 @@ async fn superheat_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
     one.pump(Duration::from_secs(1)).await;
     assert!(one.slot_of(93, 444).is_some(), "the gold ore kept");
     assert_eq!(inventory_amount(&one, 554), 4, "no runes for the gold ore");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Bones to bananas through `world::spells::modern` from the magic tab:
+/// `mbones` (magic 70) turns its three bones into bananas in their slots,
+/// with the runes and 25 experience.
+async fn bones_to_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbones",
+        [3222, 3218, 0],
+        &[
+            (0, 557, 2),
+            (1, 555, 2),
+            (2, 561, 1),
+            (3, 526, 1),
+            (4, 526, 1),
+            (5, 526, 1),
+        ],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbones", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 9)).await;
+    one.until(Duration::from_secs(5), "the bananas", |c| {
+        c.containers.get(&93).is_some_and(|slots| {
+            slots.len() == 3 && (3..6).all(|slot| slots.get(&slot) == Some(&(1963, 1)))
+        }) && c.skills.get(&6).is_some_and(|s| s.1 == magic + 25)
+    })
+    .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

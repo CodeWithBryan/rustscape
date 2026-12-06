@@ -61,8 +61,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   walk from the highest bar down and its smithing level message, and the
   bone conversion's per-slot replacement. The live binding is
   world/live/modern_spells.rs: run the live_world `teleport`, `magic`,
-  `modernteleports`, `alchemy` and `superheat` scenarios after changing
-  it.
+  `modernteleports`, `alchemy`, `superheat` and `bonesto` scenarios after
+  changing it.
 
 ## Overview
 
@@ -305,6 +305,11 @@ The `superheat` scenario superheats an iron ore (an iron bar every time:
 the smelting pulse's superheat branch, 12.5 smithing and 53 magic
 experience), a copper ore with a tin ore (a bronze bar) and a gold ore at
 smithing 20 (the level message, no runes used).
+
+The `bonesto` scenario casts bones to bananas from the magic tab: three
+bones become bananas in their slots, with the runes and 25 experience.
+Bones to peaches (the saved Mage Training Arena unlock) and the
+Creature Graveyard's bones are covered by the corpus only.
 
 ## Reference tests
 
