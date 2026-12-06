@@ -507,6 +507,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             stopping_pulses: Vec::new(),
             barbarian_spots: Vec::new(),
             familiar_follows: Vec::new(),
+            spell_motions: Vec::new(),
             npc_option_handlers: BTreeMap::new(),
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,

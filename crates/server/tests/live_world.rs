@@ -1899,6 +1899,7 @@ async fn drive(
                 "charge" => charge_scenario(address, saves).await,
                 "telegrab" => telegrab_scenario(address, saves).await,
                 "bountylocate" => bounty_locate_scenario(address, saves).await,
+                "chargeorb" => charge_orb_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -2009,6 +2010,7 @@ async fn drive(
     charge_scenario(address, saves).await;
     telegrab_scenario(address, saves).await;
     bounty_locate_scenario(address, saves).await;
+    charge_orb_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3675,6 +3677,55 @@ async fn bounty_locate_scenario(address: std::net::SocketAddr, saves: &std::path
     .await;
     one.pump(Duration::from_secs(1)).await;
     assert_eq!(inventory_amount(&one, 563), 1, "the law rune kept");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Charge Air Orb at the Obelisk of Air (2152 at 3088,3569) through
+/// `world::spells::modern`: `morb` (magic 70) casts the spell on the
+/// obelisk from four tiles south, inside its walled yard (the wall at
+/// y 3564 blocks sight from outside). SpellListeners.run's movement pulse
+/// walks until the obelisk's centre is within three tiles and in sight, then
+/// faces it and runs chargeOrb: the skill dialogue (309) offers the air
+/// orb, and "Make All" (child 3, which DialogueInterpreter hands on as
+/// button 2: `calculateMaxAmount`, the two unpowered
+/// orbs) queues the casting script, which charges both orbs six ticks
+/// apart (three cosmic and thirty air runes and 76 experience each).
+async fn charge_orb_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3088, 3565, 0];
+    write_spell_save(
+        &players,
+        "morb",
+        start,
+        &[(0, 564, 6), (1, 556, 60), (2, 567, 1), (3, 567, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "morb", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let texts = one.texts.len();
+    one.send(spell_on_scenery(192, 49, 2152, 3088, 3569)).await;
+    one.until_pinging(Duration::from_secs(20), "the orb dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at == (309 << 16) | 6 && t.contains("Air orb"))
+    })
+    .await;
+    let here = one.position();
+    assert!(
+        here != start && (3569 - here[1]).abs() <= 3,
+        "walked into range: {here:?}"
+    );
+    one.send(continue_option(309, 3)).await;
+    one.until_pinging(Duration::from_secs(30), "two air orbs", |c| {
+        inventory_amount(c, 573) == 2
+            && inventory_amount(c, 567) == 0
+            && inventory_amount(c, 564) == 0
+            && inventory_amount(c, 556) == 0
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 152)
+    })
+    .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
@@ -10776,6 +10827,19 @@ fn button(interface: i32, child: i32) -> Frame {
         opcode: 155,
         payload,
     }
+}
+/// IF_ON_LOC (233): a component (a spell) used on scenery.
+fn spell_on_scenery(interface: i32, child: i32, id: i32, x: i32, y: i32) -> Frame {
+    frame(
+        233,
+        &[
+            &la16(y),
+            &sa16(x),
+            &la16(0),
+            &ia32((interface << 16) | child),
+            &sa16(id),
+        ],
+    )
 }
 /// IF_ON_OBJSTACK (73): a component (a spell) used on a ground item.
 fn spell_on_ground(interface: i32, child: i32, item: i32, x: i32, y: i32) -> Frame {

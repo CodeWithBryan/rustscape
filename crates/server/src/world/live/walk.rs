@@ -76,6 +76,9 @@ pub struct Walk {
     /// The familiars' follow pulses' option handles with their NPC
     /// (super::familiars): their `pulse()` answers false.
     pub familiar_follows: Vec<(crate::world::interaction::OptionHandle, Node)>,
+    /// `SpellListeners.run`'s movement pulses to a spell's target node
+    /// (super::modern_spells): their `update()` override and `pulse()`.
+    pub spell_motions: Vec<super::modern_spells::SpellMotion>,
     /// `NPCDefinition.setOptionHandler`'s global handlers by option name
     /// (FamiliarNPCOptionPlugin's five, super::familiars).
     pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
@@ -213,6 +216,11 @@ pub enum Deferred {
     ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
+    /// `SpellListeners.run`'s movement pulse reached its node
+    /// (super::modern_spells): `true` for the `update()` override's step
+    /// (face, walk reset, `pulse()`), `false` for the base arrival's
+    /// `pulse()`. Run with the whole world right after the runner's call.
+    SpellMotion(crate::world::interaction::OptionHandle, bool),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
     /// `Live::npc_tick_of` right after the walking call returns.
     NpcTimers(Node),
@@ -346,6 +354,50 @@ fn binding_debug(e: impl std::fmt::Debug) -> player_walk::Error {
 }
 
 impl player_walk::Services for WalkHost<'_> {
+    fn movement_update(
+        &mut self,
+        state: &mut State,
+        approach: &crate::world::interaction::Approach,
+    ) -> player_walk::Result<bool> {
+        // SpellListeners.run's `update()`: `player.location
+        // .withinMaxnormDistance(node.centerLocation, range) &&
+        // hasLineOfSight(player, node)`; the step itself runs with the whole
+        // world (Deferred::SpellMotion).
+        let Some(option) = approach.option.as_ref() else {
+            return Ok(false);
+        };
+        let Some(motion) = self
+            .walk
+            .spell_motions
+            .iter()
+            .find(|m| m.option.same(option))
+        else {
+            return Ok(false);
+        };
+        let (target, range) = (motion.target.clone(), motion.pulse.range);
+        let Some(here) = state.node_location(approach.player)? else {
+            return Err(player_walk::Error::Null);
+        };
+        let centre = script_runtime::center_location(state, &target).map_err(binding_debug)?;
+        let [x, y, z] = here.coordinates();
+        let [cx, cy, cz] = centre.coordinates();
+        let near = z == cz && (cx - x).abs().max((cy - y).abs()) <= range;
+        if !near {
+            return Ok(false);
+        }
+        let sight = crate::world::pathfinding::projectile::can_reach(
+            &mut self.walk.scene.context(&mut self.walk.maps),
+            &ActorFootprint(state, approach.player),
+            Some(&ActorFootprint(state, target.node)),
+            false,
+        )
+        .map_err(binding_debug)?;
+        if sight {
+            self.deferred
+                .push(Deferred::SpellMotion(option.clone(), true));
+        }
+        Ok(sight)
+    }
     fn external_stop(
         &mut self,
         _: &mut State,
@@ -689,6 +741,18 @@ impl player_walk::Services for WalkHost<'_> {
                 .any(|a| a.option.same(option))
             {
                 self.deferred.push(Deferred::Listener(option.clone()));
+                return Ok(true);
+            }
+            // SpellListeners.run's movement pulse: `pulse()` runs the body
+            // with the whole world and answers true (super::modern_spells).
+            if self
+                .walk
+                .spell_motions
+                .iter()
+                .any(|m| m.option.same(option))
+            {
+                self.deferred
+                    .push(Deferred::SpellMotion(option.clone(), false));
                 return Ok(true);
             }
             // A familiar's startFollowing pulse: `pulse()` answers false

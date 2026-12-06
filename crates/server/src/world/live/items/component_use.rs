@@ -50,8 +50,14 @@ impl Ctx<'_> {
 }
 
 impl component::Context for Ctx<'_> {
-    fn object_at(&mut self, _: i32, _: i32, _: i32) -> Result<Option<Node>> {
-        refused("a spell on scenery (scenery is not a node of the item handlers here)")
+    fn object_at(&mut self, x: i32, y: i32, z: i32) -> Result<Option<Node>> {
+        // RegionManager.getObject(x, y, z): the cache scene's object.
+        let walk = &mut self.0.walk;
+        walk.scene
+            .context(&mut walk.maps)
+            .object(crate::world::doors::Location::new(x, y, z), -1, -1)
+            .map(|found| found.map(Node::Scenery))
+            .map_err(|e| crate::world::packet_handlers::Error::Binding(Some(e.0)))
     }
     fn attribute_int(&mut self, player: &Node, key: &str, default: i32) -> Result<i32> {
         let canonical = self.canonical(player)?;

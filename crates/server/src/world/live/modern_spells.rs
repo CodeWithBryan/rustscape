@@ -11,9 +11,16 @@
 //! [`Queued::ModernSpell`](super::scripts::Queued) run back through
 //! [`Live::modern_spell_script`].
 //!
-//! Refused by name: the player-owned house (`HouseManager`), the movement
-//! pulse of a spell cast on scenery (the charge-orb walk) and the charge-orb
-//! skill dialogue, until they are bound.
+//! The movement pulse of a listener with a target node (the charge orbs'
+//! obelisks) is `MovementPulse(player, node, Pathfinder.SMART)` on the
+//! player's pulse manager ([`SpellMotion`]): the walk services check the
+//! `update()` override's range and line of sight (super::walk) and its step
+//! and `pulse()` run here with the whole world. The charge-orb skill
+//! dialogue is a `dialogue_dsl::skill` handler ([`OrbHandler`]).
+//!
+//! Refused by name: the player-owned house (`HouseManager`) and a listener
+//! movement pulse to a node other than scenery (only the lunar book, not
+//! ported, registers one).
 use super::{
     P,
     host::Live,
@@ -28,10 +35,13 @@ use crate::{
     world::{
         action_locks,
         animation::{Animation as NativeAnimation, Graphics as NativeGraphics, Priority},
-        combat_pulse as cp, combat_swing as cs,
+        combat_pulse as cp, combat_swing as cs, dialogue,
+        dialogue_dsl::skill::{Handler, HandlerBody, SkillDialogue as SkillKind},
         doors::Location,
+        interaction::{Approach, ApproachKind, OptionData, OptionHandle},
         interaction_listeners::{Function, FunctionKind},
         packet_handlers::Container,
+        player_walk::NodeHandle,
         spells::modern::{
             self as m, Attr, Error, Event, ItemNode, MovementPulse, Result, Script, SkillDialogue,
             Strength, Target,
@@ -87,23 +97,77 @@ impl m::Host for ModernHost<'_> {
     fn remove_weak_scripts(&mut self) -> Result<()> {
         self.script_call(ScriptCall::RemoveWeak).map(|_| ())
     }
-    fn movement_pulse(&mut self, _: MovementPulse<Node>) -> Result<()> {
-        refuse("SpellListeners.run's MovementPulse to a spell's target node (spells on scenery)")
+    fn movement_pulse(&mut self, pulse: MovementPulse<Node>) -> Result<()> {
+        // player.pulseManager.run(MovementPulse(player, node,
+        // Pathfinder.SMART)): its approach's option names it to the walk
+        // services.
+        let Target::Node(Node::Scenery(object), _) = &pulse.node else {
+            return refuse("SpellListeners.run's MovementPulse to a node other than scenery");
+        };
+        let target = self
+            .live
+            .inner
+            .state
+            .scenery_target(object.clone())
+            .map_err(bind)?;
+        let option = Shared::new(OptionData::new(None, -1));
+        let approach = Approach {
+            player: self.p.node(),
+            target: Some(target.node),
+            option: Some(option.clone()),
+            kind: ApproachKind::Option,
+        };
+        let motion = self
+            .live
+            .with_walk(|world| world.follow_motion(approach, crate::world::movement::SMART))
+            .map_err(bind)?;
+        let p = self.p.clone();
+        // A pulse the manager replaced or stopped never arrives.
+        self.live.walk.spell_motions.retain(|m| m.player != p);
+        self.live.walk.spell_motions.push(SpellMotion {
+            option,
+            player: p.clone(),
+            target,
+            pulse,
+        });
+        self.live
+            .with_walk(|world| world.run_motion(p.node(), motion))
+            .map_err(bind)
     }
     fn walk_step(&mut self) -> Result<bool> {
-        refuse("SpellListeners.run's MovementPulse")
+        refuse("the base MovementPulse.update from the spells library (the walk runs it)")
     }
     fn stop_pulse(&mut self) -> Result<()> {
-        refuse("SpellListeners.run's MovementPulse")
+        refuse("MovementPulse.stop from the spells library (the walk runs it)")
     }
     fn center_location(&mut self, _: &Target<Node>) -> Result<Option<[i32; 3]>> {
-        refuse("SpellListeners.run's MovementPulse")
+        refuse("the range check of SpellListeners.run's update (the walk runs it)")
     }
-    fn node_face_location(&mut self, _: &Target<Node>, _: [i32; 3]) -> Result<Option<[i32; 3]>> {
-        refuse("SpellListeners.run's MovementPulse")
+    fn node_face_location(
+        &mut self,
+        node: &Target<Node>,
+        from: [i32; 3],
+    ) -> Result<Option<[i32; 3]>> {
+        // node.getFaceLocation(player.location).
+        let Target::Node(Node::Scenery(object), _) = node else {
+            return refuse("Node.getFaceLocation of a node other than scenery");
+        };
+        let (location, size) = {
+            let object = object.read();
+            (object.location.clone(), object.node_size)
+        };
+        let [x, y, z] = from;
+        Ok(Some(
+            crate::world::legacy_interaction::node_face_location(
+                &location,
+                size,
+                &Location::new(x, y, z),
+            )
+            .coordinates(),
+        ))
     }
     fn line_of_sight(&mut self, _: &Target<Node>) -> Result<bool> {
-        refuse("SpellListeners.run's MovementPulse")
+        refuse("the line of sight of SpellListeners.run's update (the walk runs it)")
     }
     fn face_location(&mut self, location: Option<[i32; 3]>) -> Result<()> {
         // entity.faceLocation(location): the face-coordinates mask.
@@ -535,8 +599,19 @@ impl m::Host for ModernHost<'_> {
         self.live.inner.drain(&self.p);
         ran
     }
-    fn skill_dialogue(&mut self, _: SkillDialogue) -> Result<()> {
-        refuse("sendSkillDialogue of the charge-orb spells")
+    fn skill_dialogue(&mut self, dialogue: SkillDialogue) -> Result<()> {
+        // sendSkillDialogue(player) { withItems(orb) ... }: ONE_OPTION.
+        let orb = m::CHARGE_ORBS[dialogue.orb].orb;
+        let items = vec![self.native(orb, 1)];
+        let handler = Handler::new(
+            self.p.0.clone(),
+            Some(SkillKind::OneOption),
+            items,
+            OrbHandler(dialogue),
+        );
+        let opened = handler.open(self.live);
+        self.live.inner.drain(&self.p);
+        opened.map_err(bind)
     }
     fn location(&mut self) -> Result<Option<[i32; 3]>> {
         Ok(self.live.cloc(&self.p).map(|l| l.coordinates()))
@@ -562,6 +637,62 @@ impl m::Host for ModernHost<'_> {
         let definition = self.definition(id);
         crate::inventory::item::definition_alchemy(&definition, high, &self.live.inner.items)
             .map_err(bind)
+    }
+}
+
+/// `SpellListeners.run`'s `MovementPulse(player, node, Pathfinder.SMART)`:
+/// the approach option naming it to the walk services, the caster, the
+/// target's walk-state node and the library's pulse.
+pub struct SpellMotion {
+    pub option: OptionHandle,
+    pub player: P,
+    pub target: crate::world::player_walk::NodeHandle,
+    pub pulse: MovementPulse<Node>,
+}
+
+/// The charge-orb skill dialogue's anonymous handler: `calculateMaxAmount`
+/// and `create` of `ModernListeners.chargeOrb`.
+struct OrbHandler(SkillDialogue);
+impl OrbHandler {
+    fn host<'a>(live: &'a mut Live, player: &NodeHandle) -> dialogue::Result<ModernHost<'a>> {
+        if !live.inner.players.contains_key(&player.node) {
+            return Err(dialogue::Error::Cast);
+        }
+        Ok(ModernHost {
+            live,
+            p: P(player.clone()),
+        })
+    }
+}
+fn dialogue_error(e: Error) -> dialogue::Error {
+    match e {
+        Error::Null => dialogue::Error::Null,
+        Error::Cast => dialogue::Error::Cast,
+        Error::Binding(text) => dialogue::Error::Binding(text),
+        other => dialogue::Error::Binding(other.class().to_string()),
+    }
+}
+impl HandlerBody<Live> for OrbHandler {
+    fn create(
+        &self,
+        host: &mut Live,
+        handler: &Handler<Live>,
+        amount: i32,
+        _index: i32,
+    ) -> dialogue::Result<()> {
+        let mut h = Self::host(host, handler.player())?;
+        let result = m::skill_create(&mut h, &self.0, amount).map_err(dialogue_error);
+        host.drain_all();
+        result
+    }
+    fn get_all(
+        &self,
+        host: &mut Live,
+        handler: &Handler<Live>,
+        _index: i32,
+    ) -> dialogue::Result<i32> {
+        let mut h = Self::host(host, handler.player())?;
+        m::skill_max_amount(&mut h, &self.0).map_err(dialogue_error)
     }
 }
 
@@ -599,6 +730,43 @@ impl Live {
             p: player.clone(),
         };
         let result = m::run(&mut h, found, button, kind, book, node);
+        self.drain_all();
+        result.map_err(|e| match e {
+            Error::Binding(s) => s,
+            other => other.class().to_string(),
+        })
+    }
+
+    /// `SpellListeners.run`'s movement pulse reached its node (the walk
+    /// services' Deferred::SpellMotion): the `update()` override's step
+    /// (face, walk reset, `pulse()`; the walk has stopped the pulse) or the
+    /// base arrival's `pulse()`.
+    pub fn spell_motion_arrival(
+        &mut self,
+        option: &OptionHandle,
+        overridden: bool,
+    ) -> std::result::Result<(), String> {
+        let Some(at) = self
+            .walk
+            .spell_motions
+            .iter()
+            .position(|m| m.option.same(option))
+        else {
+            return Ok(());
+        };
+        let motion = self.walk.spell_motions.remove(at);
+        if !self.inner.players.contains_key(&motion.player.node()) {
+            return Ok(());
+        }
+        let mut h = ModernHost {
+            live: self,
+            p: motion.player.clone(),
+        };
+        let result = if overridden {
+            m::movement_arrive(&mut h, &motion.pulse)
+        } else {
+            m::movement_pulse(&mut h, &motion.pulse).map(|_| ())
+        };
         self.drain_all();
         result.map_err(|e| match e {
             Error::Binding(s) => s,

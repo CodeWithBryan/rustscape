@@ -617,21 +617,32 @@ pub fn movement_update<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Re
     let near = here[2] == centre[2]
         && (centre[0] - here[0]).abs().max((centre[1] - here[1]).abs()) <= pulse.range;
     if near && h.line_of_sight(&pulse.node)? {
-        let from = h.location()?.ok_or(Error::Null)?;
-        let face = h.node_face_location(&pulse.node, from)?;
-        h.face_location(face)?;
-        h.reset_walk()?;
-        // pulse(): the body; requires' IllegalStateException removes the
-        // runes attribute and ends the pulse.
-        match invoke(h, pulse.listener, &pulse.node) {
-            Ok(()) => {}
-            Err(Error::IllegalState) => h.remove_attribute(SPELL_RUNES)?,
-            Err(e) => return Err(e),
-        }
+        movement_arrive(h, pulse)?;
         h.stop_pulse()?;
         return Ok(true);
     }
     h.walk_step()
+}
+
+/// The override's step in range and in sight, before its `stop()`: faces
+/// the node, resets the walk and runs `pulse()`.
+pub fn movement_arrive<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Result<()> {
+    let from = h.location()?.ok_or(Error::Null)?;
+    let face = h.node_face_location(&pulse.node, from)?;
+    h.face_location(face)?;
+    h.reset_walk()?;
+    movement_pulse(h, pulse).map(|_| ())
+}
+
+/// The movement pulse's `pulse()`: the body; requires'
+/// IllegalStateException removes the runes attribute. Always true.
+pub fn movement_pulse<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Result<bool> {
+    match invoke(h, pulse.listener, &pulse.node) {
+        Ok(()) => {}
+        Err(Error::IllegalState) => h.remove_attribute(SPELL_RUNES)?,
+        Err(e) => return Err(e),
+    }
+    Ok(true)
 }
 
 fn invoke<H: Host>(h: &mut H, listener: Listener, node: &Target<H::Node>) -> Result<()> {
