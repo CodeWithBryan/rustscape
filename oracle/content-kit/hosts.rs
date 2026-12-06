@@ -881,7 +881,7 @@ mod quest_kit {
     use rs09_server::{
         player::persisted::{IntHashMap, quests::Repository},
         world::{
-            content::lumbridge::cooks_assistant::CooksAssistant,
+            content::lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
             dialogue::{self as d, Error as DError, NodeHandle, Text},
             dialogue_dsl::{self as dsl, CloseEvent},
             quests::{
@@ -893,6 +893,7 @@ mod quest_kit {
 
     const COOKS_ASSISTANT: &str =
         "content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant";
+    const RUNE_MYSTERIES: &str = rs09_server::world::content::lumbridge::rune_mysteries::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -947,12 +948,11 @@ mod quest_kit {
             let mut registry = Registry::default();
             let classes = this.m.source["questClasses"].as_array().cloned();
             for name in classes.unwrap_or_default() {
-                assert_eq!(
-                    name.as_str(),
-                    Some(COOKS_ASSISTANT),
-                    "the quest kit ports CooksAssistant only"
-                );
-                let quest = Arc::new(CooksAssistant::default());
+                let quest: Arc<dyn Quest> = match name.as_str() {
+                    Some(COOKS_ASSISTANT) => Arc::new(CooksAssistant::default()),
+                    Some(RUNE_MYSTERIES) => Arc::new(RuneMysteries::default()),
+                    other => panic!("the quest kit ports no quest class {other:?}"),
+                };
                 quests::scan_register(&mut this, &mut registry, quest)?;
             }
             let definitions = this.m.source["questDefinitions"].as_array().cloned();
@@ -1190,6 +1190,44 @@ impl content::lumbridge::lumbridge_cook_dialogue::Host for Model {
         self.emit("setAttribute", vec![json!(0), json!(full), json!(value)])?;
         self.put_attr(key, json!(value));
         Ok(())
+    }
+}
+
+/// The overlay Player's QuestRepository through the quest framework, and
+/// the quest kit's GroundItemManager, Skillcape, EssenceTeleport, Player
+/// `lock` and GameWorld Pulser stand-ins.
+impl content::lumbridge::rune_mysteries::Host for Model {
+    fn rune_quest(
+        &mut self,
+        _: &NodeHandle,
+        quest: &str,
+        call: content::lumbridge::rune_mysteries::QuestCall,
+    ) -> Result<Option<i32>> {
+        use content::lumbridge::{lumbridge_cook_dialogue::dialogue_error, rune_mysteries};
+        let mut h = quest_kit::QuestModel::load(self).map_err(dialogue_error)?;
+        let me = rs09_server::world::quests::Player(0);
+        let answer = rune_mysteries::quest_call(&mut h, me, quest, call);
+        h.save();
+        answer.map_err(dialogue_error)
+    }
+    fn ground_create(&mut self, _: &NodeHandle, item: &usize, l: &(i32, i32, i32)) -> Result<()> {
+        let id = rs09_server::world::dialogue::Host::item_id(self, item)?;
+        let amount = rs09_server::world::dialogue::Host::item_amount(self, item)?;
+        let args = vec![json!(id), json!(amount), json!([l.0, l.1, l.2]), json!(0)];
+        self.emit("groundCreate", args)
+    }
+    fn skillcape_master(&mut self, _: &NodeHandle, skill: i32) -> Result<bool> {
+        self.emit("skillcapeMaster", vec![json!(0), json!(skill)])?;
+        Ok(self.case_flag("master"))
+    }
+    fn essence_teleport(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit("essenceTeleport", vec![json!(npc), json!(0)])
+    }
+    fn lock_player(&mut self, _: &NodeHandle, ticks: i32) -> Result<()> {
+        self.emit("lock", vec![json!(0), json!(ticks)])
+    }
+    fn submit_retrieval_pulse(&mut self, _: &NodeHandle, delay: i32) -> Result<()> {
+        self.emit("submitPulse", vec![json!(delay)])
     }
 }
 

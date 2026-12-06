@@ -4,7 +4,8 @@ Porting a quest as one unit: its `Quest` class, the dialogue that drives its
 stage, one JVM corpus for both, and a data-file scenario that walks its stages
 in the live world. It builds on the quest framework (docs/quests.md) and the
 content kit (docs/content-porting.md). The proof port is Cook's Assistant
-(docs/cooks-assistant.md).
+(docs/cooks-assistant.md); Rune Mysteries (docs/rune-mysteries.md) is the first
+quest whose dialogues are several classes, with a corpus each.
 
 ## 1. The scaffold: `cargo xtask content-scaffold quest <QuestClass>`
 
@@ -63,7 +64,23 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   `core/api/ContentAPIShared.kt`, recorded and answered alike); they are here
   because the Java originals reach them through `ContentAPIKt`, and the
   overlay's empty `ContentAPIShared.kt` replaces the kit's, so each has one
-  definition.
+  definition;
+- for Rune Mysteries: a `Player.lock(ticks)` (recorded `lock`), `Skillcape`
+  with `isMaster` (recorded `skillcapeMaster`, answered from the case's flag
+  `master`), `GroundItemManager.create(item, location, player)` and
+  `create(groundItem)` (recorded `groundCreate`: id, amount, location,
+  dropper) over a `GroundItem` with that constructor, a `GameWorld.Pulser`
+  whose `submit` records `submitPulse` (the pulse's delay; never run),
+  `Properties.setTeleportLocation`, and the members WizardTowerPlugin's
+  compilation needs that no case reaches (`Node.getLocation`, `Location`'s
+  constructors and accessors, `Container.containItems`/`remove(Item...)`,
+  `ContentAPI.handleDoor`, `OptionHandler.getDestination`), which throw.
+  Classes no other stand-in declares (EssenceTeleport, recorded
+  `essenceTeleport`; ClassScanner, recorded `definePlugin`; AbstractNPC, Pulse,
+  Scenery, SceneryDefinition, the climb and door handlers, CombatSpell,
+  CombatStyle, SpellBookManager, DragonSlayer's `SHIELD`) are in the content
+  kit (oracle/content-kit/stand-ins), where a port that does not load them is
+  not affected.
 
 No new kit op was needed: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module
@@ -82,7 +99,8 @@ tests/live_quests/README.md: the quest, the NPC, where the character logs in,
 its inventory and saved stages, then steps: `journal` (the quest-tab entry's
 texts), dialogue steps as in tests/live_dialogues (plus `press = "end"`),
 `press = "next"` with `reward` (the reward screen's texts), `stage` (the tab
-config at that stage), `points`, `set` (`::setqueststage`) and `close`. Every
+config at that stage), `points`, `set` (`::setqueststage`), `close` and `goto`
+(`::tele`, optionally switching the NPC the dialogue steps talk to). Every
 scenario ends with a save and reload check (the last stage and points kept).
 
 ## 4. The proof: Cook's Assistant
@@ -92,16 +110,28 @@ scenario ends with a save and reload check (the last stage and points kept).
 Gillie Groats and Millie Miller read no quest state; they are plain dialogue
 ports.
 
+## 5. Rune Mysteries
+
+Three dialogues (Duke Horacio, Sedridor, Aubury), each its own port with its
+own corpus (`rune-mysteries`, `sedridor-dialogue`, `aubury-dialogue-plugin`;
+901, 894 and 752 cases) over the overlay, and `RuneMysteries` in the quests
+corpus. None of the three classes is scanned: each module names the scanned
+class that defines it (`DEFINED_BY`, docs/content-porting.md). The scenario
+`live_quests/rune_mysteries.toml` plays the quest end to end with `goto`
+between the NPCs (docs/rune-mysteries.md).
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
   `quest_kit` module or the live_quests runner, run every quest port's corpus
   and replay (`cargo xtask cooks-assistant-oracle --check`,
-  `suite::content_dialogues::lumbridge::lumbridge_cook_dialogue`), the kit
+  `suite::content_dialogues::lumbridge::lumbridge_cook_dialogue`, and Rune
+  Mysteries' three: `rune-mysteries`, `sedridor-dialogue`,
+  `aubury-dialogue-plugin`, docs/rune-mysteries.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant`; the full live_world once for a runner
-  change). Dialogue ports' builds do not use the overlay: their provenance must
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,rune_mysteries`; the full live_world
+  once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
   Keep the overlay Player's order (quest classes, then definitions, then the
