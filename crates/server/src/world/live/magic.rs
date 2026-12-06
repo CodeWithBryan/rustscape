@@ -1117,7 +1117,6 @@ pub fn cast_spell(
 pub fn refused_registration(book: SpellBook, button: i32) -> Option<&'static str> {
     Some(match (book, button) {
         (SpellBook::Modern, 54 | 59 | 62) => "TeleotherSpells",
-        (SpellBook::Modern, 60) => "BountyLocateSpell",
         (SpellBook::Ancient, 20..=28) => "AncientTeleportPlugin (the ancient teleports)",
         (SpellBook::Lunar, 13) => "MagicImbueSpell",
         (SpellBook::Lunar, 14 | 19) => "VengeanceSpell",

@@ -1898,6 +1898,7 @@ async fn drive(
                 "bolts" => bolts_scenario(address, saves).await,
                 "charge" => charge_scenario(address, saves).await,
                 "telegrab" => telegrab_scenario(address, saves).await,
+                "bountylocate" => bounty_locate_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -2007,6 +2008,7 @@ async fn drive(
     bolts_scenario(address, saves).await;
     charge_scenario(address, saves).await;
     telegrab_scenario(address, saves).await;
+    bounty_locate_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3645,6 +3647,34 @@ async fn telegrab_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             .any(|f| f.opcode == 17 && f.payload.get(1..3) == Some(&[0, 144][..])),
         "the positioned end graphic"
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Bounty locate through `world::spells::plugins` from the magic tab:
+/// Bounty Hunter is not ported, so no player has the activity's extension
+/// and `mbounty` (magic 70) gets the craters message; the runes stay.
+async fn bounty_locate_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbounty",
+        [3222, 3218, 0],
+        &[(0, 556, 1), (1, 554, 1), (2, 563, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbounty", 3).await;
+    let from = one.messages.len();
+    one.send(button(192, 60)).await;
+    one.until(Duration::from_secs(5), "the craters message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can only use this spell in the Bounty Hunter craters.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(inventory_amount(&one, 563), 1, "the law rune kept");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
