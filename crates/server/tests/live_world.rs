@@ -1890,6 +1890,7 @@ async fn drive(
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
+                "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -1991,6 +1992,7 @@ async fn drive(
     gather_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
+    modern_teleports_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3009,6 +3011,199 @@ async fn teleport_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     let (code, three) = Client::login(address, "teleone").await;
     assert_eq!(code, 2, "a login after the cut-short teleport");
     three.unwrap().writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Experience at a level (the `Skills` table) for the spell scenarios' saves.
+fn experience_at(level: i32) -> f64 {
+    let mut points = 0.0f64;
+    let mut output = 0.0f64;
+    for lvl in 1..level {
+        points += (lvl as f64 + 300.0 * 2f64.powf(lvl as f64 / 7.0)).floor();
+        output = (points / 4.0).floor();
+    }
+    output
+}
+
+/// A spell scenario's character: `traceone` at a tile with an inventory,
+/// skills at levels (static, dynamic and experience), the tutorial complete
+/// (addExperience caps a skill at 175 experience before it) and any other
+/// save edits.
+fn write_spell_save(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    levels: &[(usize, i32)],
+    edit: impl FnOnce(&mut Value),
+) {
+    write_save_with(players, "traceone", name, at, inventory, |save| {
+        for (skill, level) in levels {
+            save["skills"][*skill]["static"] = Value::String(level.to_string());
+            save["skills"][*skill]["dynamic"] = Value::String(level.to_string());
+            save["skills"][*skill]["experience"] =
+                Value::String(format!("{:.1}", experience_at(*level)));
+        }
+        save.as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+        edit(save);
+    });
+}
+
+/// A login of a character with the tutorial complete: the welcome screen
+/// (378), its play button, then the rebuild with the inventory's items.
+async fn enter_welcomed(address: std::net::SocketAddr, name: &str, items: usize) -> Client {
+    let (code, client) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "the lobby", |c| {
+            c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+        })
+        .await;
+    client.send(button(378, 140)).await;
+    client
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some()
+                && !c.updates.is_empty()
+                && c.containers.get(&93).is_some_and(|c| c.len() == items)
+        })
+        .await;
+    client
+}
+
+fn inventory_amount(c: &Client, id: i32) -> i32 {
+    c.containers
+        .get(&93)
+        .map(|slots| {
+            slots
+                .values()
+                .filter(|(i, _)| *i == id)
+                .map(|(_, a)| *a)
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
+/// The standard book's teleports through `world::spells::modern` (the
+/// magic tab's NONE listeners). `mtele` (magic 70, in Lumbridge) is refused
+/// the Watchtower teleport by the quest framework (`hasRequirement`: the
+/// unregistered quest's skill requirements and quest points), teleports to
+/// Camelot (the Seers' diary task, the runes and 55.5 experience), casts the
+/// home teleport (HomeTeleportHelper's queued script: eighteen stages of
+/// animations and graphics, then the arrival at the home location) and gets
+/// the Ardougne teleport's dialogue without Plague City's attribute.
+/// `mteletwo` has the attribute and the Watchtower requirements: Ardougne,
+/// then Watchtower.
+async fn modern_teleports_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "mtele",
+        lumbridge,
+        &[(0, 556, 5), (1, 563, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mtele", 2).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    assert_eq!(magic, experience_at(70) as i32, "mtele's magic experience");
+    let from = one.messages.len();
+    one.send(button(192, 37)).await;
+    one.until(Duration::from_secs(5), "the Watchtower requirement", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need the pre-reqs for Watchtower to access this.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(one.position(), lumbridge, "no Watchtower teleport");
+    assert_eq!(inventory_amount(&one, 563), 1, "the law rune kept");
+    one.send(button(192, 26)).await;
+    one.until(Duration::from_secs(10), "the arrival in Camelot", |c| {
+        c.position() == [2758, 3478, 0]
+    })
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "Camelot's runes and experience",
+        |c| {
+            c.containers.get(&93).is_some_and(|c| c.is_empty())
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 55)
+        },
+    )
+    .await;
+    // The magic delay (five ticks), then the home teleport: eighteen
+    // stages a tick apart, the arrival on the nineteenth.
+    one.pump(Duration::from_secs(4)).await;
+    let started = Instant::now();
+    one.send(button(192, 0)).await;
+    one.until(
+        Duration::from_secs(20),
+        "the home teleport's arrival",
+        |c| c.position() == lumbridge,
+    )
+    .await;
+    let took = started.elapsed().as_secs_f64();
+    eprintln!("mtele: home after {took:.1} s");
+    assert!(took > 8.0, "the home teleport's stages ({took:.1} s)");
+    one.pump(Duration::from_secs(4)).await;
+    let texts = one.texts.len();
+    one.send(button(192, 32)).await;
+    one.until(Duration::from_secs(5), "the Ardougne dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t.contains("You haven't learnt how to cast this spell yet"))
+    })
+    .await;
+    assert_eq!(one.position(), lumbridge, "no Ardougne teleport");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_spell_save(
+        &players,
+        "mteletwo",
+        lumbridge,
+        &[(0, 555, 2), (1, 563, 4), (2, 557, 2)],
+        &[(6, 70), (14, 40), (15, 14), (16, 25), (17, 15)],
+        |save| {
+            save["attributes"].as_array_mut().unwrap().push(
+                serde_json::json!({"key": "Ardougne:teleport", "type": "bool", "value": true}),
+            );
+            // Watchtower is not a registered quest: its skill requirements
+            // and five quest points (Goblin Diplomacy's, recomputed by
+            // syncPoints at the login).
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "20", "questStage": "100"}));
+        },
+    );
+    let mut two = enter_welcomed(address, "mteletwo", 3).await;
+    two.send(button(192, 32)).await;
+    two.until(Duration::from_secs(10), "the arrival in Ardougne", |c| {
+        c.position() == [2662, 3307, 0]
+    })
+    .await;
+    two.pump(Duration::from_secs(4)).await;
+    two.send(button(192, 37)).await;
+    two.until(
+        Duration::from_secs(10),
+        "the arrival at the Watchtower",
+        |c| c.position() == [2549, 3112, 0],
+    )
+    .await;
+    two.until(Duration::from_secs(5), "the runes used", |c| {
+        c.containers.get(&93).is_some_and(|c| c.is_empty())
+    })
+    .await;
+    two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

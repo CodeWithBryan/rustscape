@@ -60,8 +60,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   only for a stack) before the visuals and the removal, superheat's ore
   walk from the highest bar down and its smithing level message, and the
   bone conversion's per-slot replacement. The live binding is
-  world/live/modern_spells.rs: run the live_world `teleport` and `magic`
-  scenarios after changing it.
+  world/live/modern_spells.rs: run the live_world `teleport`, `magic` and
+  `modernteleports` scenarios after changing it.
 
 ## Overview
 
@@ -285,6 +285,15 @@ spell-on-item packet (253) with the slot's item, the other spell packets
 with their node. MTAListeners and LunarListeners keys are refused by name
 before the lookup, as are the house, the movement pulse of a listener with
 a target node (only the charge orbs register one) and the skill dialogue.
+
+The live_world `modernteleports` scenario plays the teleports from the
+magic tab: the Watchtower teleport refused by the quest framework (an
+unregistered quest's skill requirements and quest points), Camelot (the
+Seers' diary task, the runes, 55.5 experience), the home teleport's
+eighteen stages and arrival, Ardougne's dialogue without Plague City's
+attribute, then Ardougne with the attribute and Watchtower with its
+requirements met. Trollheim and Ape Atoll run the same gate and
+`sendTeleport` and are covered by the corpus only.
 
 ## Reference tests
 
