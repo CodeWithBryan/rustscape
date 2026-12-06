@@ -1897,6 +1897,7 @@ async fn drive(
                 "enchant" => enchant_scenario(address, saves).await,
                 "bolts" => bolts_scenario(address, saves).await,
                 "charge" => charge_scenario(address, saves).await,
+                "telegrab" => telegrab_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -2005,6 +2006,7 @@ async fn drive(
     enchant_scenario(address, saves).await;
     bolts_scenario(address, saves).await;
     charge_scenario(address, saves).await;
+    telegrab_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3591,6 +3593,59 @@ async fn charge_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     })
     .await;
     two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Telekinetic grab through `world::spells::plugins` (the spell on a
+/// ground item, packet 73): `mgrab` (magic 70) drops a bronze dagger,
+/// walks three tiles away and grabs it: the projectile, then the grab
+/// pulse (a delay of 2 + distance / 2 ticks) puts the dagger back in the
+/// inventory and destroys the ground item, with an air and a law rune and
+/// 43 experience.
+async fn telegrab_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "mgrab",
+        at,
+        &[(0, 556, 2), (1, 563, 2), (2, 1205, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mgrab", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(item_option5(1205, 2)).await;
+    one.until(Duration::from_secs(5), "the dropped dagger", |c| {
+        c.slot_of(93, 1205).is_none() && c.ground_ids(at).contains(&1205)
+    })
+    .await;
+    let away = [at[0] + 3, at[1], at[2]];
+    one.send(actions::worldspace_walk(away[0], away[1], false))
+        .await;
+    one.until(Duration::from_secs(10), "the walk away", |c| {
+        c.position() == away
+    })
+    .await;
+    let from = one.frames.len();
+    one.send(spell_on_ground(192, 19, 1205, at[0], at[1])).await;
+    one.until(Duration::from_secs(8), "the grabbed dagger", |c| {
+        c.slot_of(93, 1205).is_some()
+            && !c.ground_ids(at).contains(&1205)
+            && inventory_amount(c, 556) == 1
+            && inventory_amount(c, 563) == 1
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 43)
+    })
+    .await;
+    assert_eq!(one.position(), away, "the grab does not walk");
+    // The end graphic (144) at the item's tile: PositionedGraphic's 17.
+    assert!(
+        one.frames[from..]
+            .iter()
+            .any(|f| f.opcode == 17 && f.payload.get(1..3) == Some(&[0, 144][..])),
+        "the positioned end graphic"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
@@ -10691,6 +10746,19 @@ fn button(interface: i32, child: i32) -> Frame {
         opcode: 155,
         payload,
     }
+}
+/// IF_ON_OBJSTACK (73): a component (a spell) used on a ground item.
+fn spell_on_ground(interface: i32, child: i32, item: i32, x: i32, y: i32) -> Frame {
+    frame(
+        73,
+        &[
+            &ia32((interface << 16) | child),
+            &be16(y),
+            &la16(item),
+            &la16(x),
+            &le16(-1),
+        ],
+    )
 }
 /// OBJSTACK_ACTION_1 (66): a ground item's third option, Take.
 fn take(id: i32, x: i32, y: i32) -> Frame {
