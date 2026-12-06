@@ -3,6 +3,7 @@ package oracle;
 import content.global.skill.runecrafting.Altar;
 import content.global.skill.runecrafting.CombinationRunePlugin;
 import content.global.skill.runecrafting.MysteriousRuinListener;
+import content.global.skill.runecrafting.TalismanEnchantingListener;
 import content.global.skill.runecrafting.MysteriousRuins;
 import content.global.skill.runecrafting.RuneCraftPulse;
 import content.global.skill.runecrafting.Rune;
@@ -210,6 +211,12 @@ public final class Oracle {
                 return W.pulses.get(i(op.get("pulse"))).isRunning();
             case "ruinListeners":
                 new MysteriousRuinListener().defineListeners();
+                return null;
+            case "enchantListeners":
+                new TalismanEnchantingListener().defineListeners();
+                return null;
+            case "action":
+                W.actions.get(i(op.get("action"))).handle(PLAYER, i(op.get("button")));
                 return null;
             case "useWith": {
                 Object h = W.handlers.get("use:SCENERY:" + i(op.get("used")) + ":" + i(op.get("with")));

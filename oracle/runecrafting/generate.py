@@ -35,6 +35,7 @@ UNMODIFIED = [
     "content/global/skill/runecrafting/CombinationRunePlugin.java",
     "content/global/skill/runecrafting/MysteriousRuinListener.kt",
     "content/global/skill/runecrafting/RunePouchPlugin.kt",
+    "content/global/skill/runecrafting/TalismanEnchantingListener.kt",
     "content/global/skill/magic/TeleportMethod.kt",
     "core/game/node/entity/combat/spell/Runes.java",
     "core/game/node/entity/skill/SkillPulse.java",
@@ -88,7 +89,7 @@ OBSERVED = [
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged EssenceTeleport, RunecraftingPlugin, RunecraftingData (Staff, Tiara, Talisman, MysteriousRuins, "
-    "Altar), Rune, RuneCraftPulse, CombinationRune, CombinationRunePlugin, MysteriousRuinListener, RunePouchPlugin, "
+    "Altar), Rune, RuneCraftPulse, CombinationRune, CombinationRunePlugin, MysteriousRuinListener, TalismanEnchantingListener, RunePouchPlugin, "
     "TeleportMethod, Runes, SkillPulse, Pulse, StatAttributeKeys, Container, EquipmentSlot, IntType and Quests, compiled "
     "with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. RandomFunction's random members, the Skills "
     "constants, the Great Orb Project altars and the diary task constants are pinned text spliced into adapter shells; "
@@ -100,7 +101,7 @@ SCOPE = (
     "they are service inputs, not ports. PouchManager is a recording stand-in. The driver calls the registered "
     "plugin's handle, EssenceTeleport's teleport and home, the submitted world pulses' bodies (pulse()), "
     "RuneCraftPulse's Pulse.update(), CombinationRunePlugin.handle, RuneCraftPulse.getMultiplier, and the "
-    "MysteriousRuinListener handlers and queued scripts it registers, directly; no pulse runner, option dispatch, "
+    "MysteriousRuinListener and TalismanEnchantingListener handlers, their queued scripts and dialogue actions, directly; no pulse runner, option dispatch, "
     "movement, interface, projectile, audio, teleport, inventory or quest behaviour is established by this corpus."
 )
 

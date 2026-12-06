@@ -16,6 +16,7 @@
 //! (`ClimbActionHandler.climb` from content). The binding has no corpus of
 //! its own: the live_world `runecrafting` scenario walks it.
 use super::{super::host::Live, Ctx, Node, P, everyday::Everyday};
+use crate::world::packet_handlers::use_with::{Event, HandlerData, OBJECT_TYPE};
 use crate::{
     definitions::{item::Shared, option_handler, property::Property},
     pulses,
@@ -25,7 +26,7 @@ use crate::{
         doors::Location,
         interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::Container as Held,
-        runecrafting::{self as rc, Error, Loc, Result, WorldPulse, craft, plugin, ruins},
+        runecrafting::{self as rc, Error, Loc, Result, WorldPulse, craft, enchant, plugin, ruins},
     },
 };
 
@@ -49,6 +50,9 @@ pub struct RunecraftingWorld {
 
 /// MysteriousRuinListener's use-with lambda (a talisman on the ruins).
 pub struct RuinUse;
+/// TalismanEnchantingListener's use-with lambda, with its altar.
+pub struct EnchantUse(pub &'static rc::Altar);
+impl crate::world::component_objects::NativeObject for EnchantUse {}
 impl crate::world::component_objects::NativeObject for RuinUse {}
 /// MysteriousRuinListener's "enter" lambda.
 pub struct RuinEnter;
@@ -64,6 +68,10 @@ const SLOT_WEAPON: i32 = 3;
 fn fail(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
 }
+/// CombinationRunePlugin's handler id in this world (`UseWithHandler.handle`,
+/// super::milking's `use_handler_handle`).
+pub const COMBINATION_HANDLER: usize = 20;
+
 fn refuse<T>(what: &str) -> Result<T> {
     Err(Error::Binding(format!(
         "not ported in the live world: {what}"
@@ -613,6 +621,7 @@ impl rc::Host for Crafter<'_> {
         let lambda = match script {
             ruins::Script::Teleport(_) => SCRIPT_TELEPORT,
             ruins::Script::UpdateVarbits => SCRIPT_VARBITS,
+            ruins::Script::Enchant { .. } => SCRIPT_ENCHANT,
         };
         let function = Function::new(
             FunctionKind::Void,
@@ -630,9 +639,89 @@ impl rc::Host for Crafter<'_> {
             .script_call(&self.p, super::super::scripts::ScriptCall::Stop)
             .map_err(fail)
     }
+    fn in_inventory(&mut self, id: i32, amount: i32) -> Result<bool> {
+        Ok(self.amount_of(id)? >= amount)
+    }
+    fn send_dialogue(&mut self, message: &str) -> Result<()> {
+        let p = self.p.clone();
+        self.live.content_send_dialogue(&p, message).map_err(fail)
+    }
+    fn send_dialogue_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        // player.dialogueInterpreter.sendOptions(title, *options).
+        let lines = crate::world::dialogue::Lines::new(
+            options
+                .iter()
+                .map(|o| Some(o.encode_utf16().collect()))
+                .collect(),
+        );
+        let interpreter = self.live.interpreter_of(&self.p);
+        let sent =
+            interpreter.send_options(self.live, Some(title.encode_utf16().collect()), &lines);
+        self.live.drain_all();
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn add_dialogue_action(&mut self, altar: &'static rc::Altar) -> Result<()> {
+        // player.dialogueInterpreter.addAction(action).
+        let action: crate::world::dialogue::Action<Live> =
+            std::sync::Arc::new(EnchantAction(altar));
+        self.live.interpreter_of(&self.p).add_action(Some(action));
+        Ok(())
+    }
+    fn visualize(&mut self, anim: i32, priority: &str, gfx: i32, height: i32) -> Result<()> {
+        let priority = match priority {
+            "HIGH" => Priority::High,
+            "MID" => Priority::Mid,
+            _ => Priority::Low,
+        };
+        let p = self.p.clone();
+        self.live
+            .entity_visualize(
+                &p,
+                Some(Animation::with(anim, 0, Some(priority))),
+                Some(Graphics::new(gfx, height, 0)),
+            )
+            .map_err(fail)
+    }
+    fn add_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        rc::Host::inventory_add(self, id, amount)
+    }
+    fn delay_script(&mut self, ticks: i32) -> Result<bool> {
+        self.live
+            .script_call(&self.p, super::super::scripts::ScriptCall::Delay(ticks))
+            .map_err(fail)
+    }
+}
+
+/// TalismanEnchantingListener's dialogue action for an altar
+/// (`handleTalismanUse`'s `addDialogueAction` lambda).
+struct EnchantAction(&'static rc::Altar);
+impl crate::world::dialogue::DialogueAction<Live> for EnchantAction {
+    fn handle(
+        &self,
+        live: &mut Live,
+        player: &crate::world::player_walk::NodeHandle,
+        button: i32,
+    ) -> crate::world::dialogue::Result<()> {
+        use crate::world::dialogue::Error as D;
+        let p = P(player.clone());
+        let mut host = Crafter { live, p: p.clone() };
+        let result = enchant::dialogue_action(&mut host, self.0, button);
+        host.live.inner.drain(&p);
+        result.map_err(|e| match e {
+            Error::Null => D::Null,
+            Error::Cast => D::Cast,
+            Error::Index => D::Index,
+            Error::Binding(text) => D::Binding(text),
+        })
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
 }
 
 /// The queued lambdas' classes.
+const SCRIPT_ENCHANT: &str =
+    "content.global.skill.runecrafting.TalismanEnchantingListener$enchantTalisman$1";
 const SCRIPT_TELEPORT: &str =
     "content.global.skill.runecrafting.MysteriousRuinListener$submitTeleportScript$1";
 const SCRIPT_VARBITS: &str =
@@ -659,6 +748,7 @@ impl Live {
             return Ok(());
         }
         let plugin = option_handler::Handler::new(rc::PLUGIN_CLASS, RunecraftingPlugin);
+        let mut combination = None;
         for registration in plugin::registrations() {
             match registration {
                 plugin::Registration::Scenery(id, key) => {
@@ -680,14 +770,57 @@ impl Live {
                         .handlers
                         .insert(key.to_owned(), Property::OptionHandler(plugin.clone()));
                 }
-                // RunePouchPlugin and CombinationRunePlugin.
-                plugin::Registration::Item(..)
-                | plugin::Registration::Define(_)
-                | plugin::Registration::UseWith(_) => {}
+                // CombinationRunePlugin: its constructor's used items, then
+                // `addHandler(altar.getObjectId(), OBJECT_TYPE, this)` for
+                // every altar.
+                plugin::Registration::Define(plugin::COMBINATION_CLASS) => {
+                    combination = Some(Shared::new(HandlerData {
+                        name: "CombinationRunePlugin".into(),
+                        allowed_nodes: Some(craft::COMBINATION_USED.to_vec()),
+                        dynamic: false,
+                        handler: COMBINATION_HANDLER,
+                    }));
+                }
+                plugin::Registration::UseWith(id) => {
+                    let handler = combination
+                        .as_ref()
+                        .ok_or("CombinationRunePlugin's addHandler before its definition")?;
+                    self.item_actions
+                        .use_handlers
+                        .add_handler(id, OBJECT_TYPE, handler);
+                }
+                // RunePouchPlugin.
+                plugin::Registration::Item(..) | plugin::Registration::Define(_) => {}
             }
         }
         self.round.runecrafting.plugin = Some(plugin);
         Ok(())
+    }
+
+    /// `CombinationRunePlugin.handle(event)`: the used item on an altar.
+    pub fn combination_rune_handle(&mut self, player: &P, event: &Event<Node>) -> Result<bool> {
+        // `event.getUsedItem()` and `(Scenery) event.getUsedWith()`.
+        let used = match &event.used {
+            Node::Item(item) => {
+                let item = item.read();
+                craft::Used {
+                    id: item.id(),
+                    amount: item.amount(),
+                }
+            }
+            _ => return Err(Error::Null),
+        };
+        let with = match &event.with {
+            Node::Scenery(object) => object.read().id,
+            _ => return Err(Error::Cast),
+        };
+        let mut host = Crafter {
+            live: self,
+            p: player.clone(),
+        };
+        let handled = craft::combination_handle(&mut host, used, with);
+        self.inner.drain(player);
+        handled
     }
 
     /// RunecraftingPlugin's handler object.
@@ -819,14 +952,63 @@ impl Live {
     }
 
     /// A script MysteriousRuinListener queued.
-    pub fn ruin_script(&mut self, p: &P, script: ruins::Script) -> crate::scripts::Result<bool> {
+    pub fn ruin_script(
+        &mut self,
+        p: &P,
+        script: ruins::Script,
+        stage: i32,
+    ) -> crate::scripts::Result<bool> {
+        let class = match script {
+            ruins::Script::Enchant { .. } => enchant::LISTENER_CLASS,
+            _ => ruins::LISTENER_CLASS,
+        };
         let mut host = Crafter {
             live: self,
             p: p.clone(),
         };
-        script.run(&mut host).map_err(|e| {
-            crate::scripts::Error::Binding(format!("{}: {e:?}", ruins::LISTENER_CLASS))
-        })
+        script
+            .run(&mut host, stage)
+            .map_err(|e| crate::scripts::Error::Binding(format!("{class}: {e:?}")))
+    }
+
+    /// TalismanEnchantingListener's `defineListeners`: for every altar with
+    /// a talisman, `onUseWith(SCENERY, [talisman, TIARA, STAFF], altar)`.
+    pub fn define_enchant_listener(&mut self) -> std::result::Result<(), String> {
+        let registry = self.item_actions.listeners.clone();
+        let scenery = listeners::Kind::Scenery.ordinal();
+        let lambda = format!("{}$defineListeners$1$1", enchant::LISTENER_CLASS);
+        for (altar, used) in enchant::registrations() {
+            registry
+                .add_use_arrays(
+                    scenery,
+                    &used,
+                    &[altar.object],
+                    Function::new(FunctionKind::UseWith, lambda.clone(), EnchantUse(altar)),
+                )
+                .map_err(|e| format!("{}: {e:?}", enchant::LISTENER_CLASS))?;
+        }
+        Ok(())
+    }
+
+    /// A talisman, tiara or staff used on an altar.
+    pub fn enchant_use(
+        &mut self,
+        altar: &'static rc::Altar,
+        player: &Node,
+        used: &Node,
+    ) -> Result<bool> {
+        let (Node::Player(player), Node::Item(item)) = (player, used) else {
+            return Err(Error::Cast);
+        };
+        let used = item.read().id();
+        let p = P(player.clone());
+        let mut host = Crafter {
+            live: self,
+            p: p.clone(),
+        };
+        let result = enchant::handle_use(&mut host, altar, used);
+        self.inner.drain(&p);
+        result
     }
 
     /// A RuneCraftPulse a pulse manager stopped: `SkillPulse.stop()`

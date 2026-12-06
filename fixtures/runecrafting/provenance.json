@@ -1,10 +1,10 @@
 {
-  "caseCount": 534,
+  "caseCount": 609,
   "constants": {
     "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
     "version": "1.4.28"
   },
-  "fixtureSha256": "e708ca5fadc15df1dbaa9d250c2a6b3e2d8052cf132d271e526a677fd4932c18",
+  "fixtureSha256": "69deabe744780a55765e417c58e569a8c6e9c6d4f9ab92056e886006f148330f",
   "format": 1,
   "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
   "jvmFlags": [
@@ -15,11 +15,11 @@
     "-Duser.variant="
   ],
   "kinds": {
-    "cases": 534,
-    "operations": 4606
+    "cases": 609,
+    "operations": 5021
   },
   "kotlinCompiler": "1.8.20",
-  "scope": "Complete unchanged EssenceTeleport, RunecraftingPlugin, RunecraftingData (Staff, Tiara, Talisman, MysteriousRuins, Altar), Rune, RuneCraftPulse, CombinationRune, CombinationRunePlugin, MysteriousRuinListener, RunePouchPlugin, TeleportMethod, Runes, SkillPulse, Pulse, StatAttributeKeys, Container, EquipmentSlot, IntType and Quests, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. RandomFunction's random members, the Skills constants, the Great Orb Project altars and the diary task constants are pinned text spliced into adapter shells; RandomFunction.RANDOM and Math.random return the case's declared draws. The player (location, quest repository, rights, inventory, saved global data, interfaces, pulse manager, equipment, attributes, diaries), the NPC, items, scenery, definitions' handler maps, ClassScanner.definePlugin, UseWithHandler.addHandler, the InteractionListener registrations, Projectile, the world pulser, ClimbActionHandler, the minimap packet, TeleportEvent dispatch and every ContentAPI member the content calls are recording adapters whose answers come from declared case state; they are service inputs, not ports. PouchManager is a recording stand-in. The driver calls the registered plugin's handle, EssenceTeleport's teleport and home, the submitted world pulses' bodies (pulse()), RuneCraftPulse's Pulse.update(), CombinationRunePlugin.handle, RuneCraftPulse.getMultiplier, and the MysteriousRuinListener handlers and queued scripts it registers, directly; no pulse runner, option dispatch, movement, interface, projectile, audio, teleport, inventory or quest behaviour is established by this corpus.",
+  "scope": "Complete unchanged EssenceTeleport, RunecraftingPlugin, RunecraftingData (Staff, Tiara, Talisman, MysteriousRuins, Altar), Rune, RuneCraftPulse, CombinationRune, CombinationRunePlugin, MysteriousRuinListener, TalismanEnchantingListener, RunePouchPlugin, TeleportMethod, Runes, SkillPulse, Pulse, StatAttributeKeys, Container, EquipmentSlot, IntType and Quests, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. RandomFunction's random members, the Skills constants, the Great Orb Project altars and the diary task constants are pinned text spliced into adapter shells; RandomFunction.RANDOM and Math.random return the case's declared draws. The player (location, quest repository, rights, inventory, saved global data, interfaces, pulse manager, equipment, attributes, diaries), the NPC, items, scenery, definitions' handler maps, ClassScanner.definePlugin, UseWithHandler.addHandler, the InteractionListener registrations, Projectile, the world pulser, ClimbActionHandler, the minimap packet, TeleportEvent dispatch and every ContentAPI member the content calls are recording adapters whose answers come from declared case state; they are service inputs, not ports. PouchManager is a recording stand-in. The driver calls the registered plugin's handle, EssenceTeleport's teleport and home, the submitted world pulses' bodies (pulse()), RuneCraftPulse's Pulse.update(), CombinationRunePlugin.handle, RuneCraftPulse.getMultiplier, and the MysteriousRuinListener and TalismanEnchantingListener handlers, their queued scripts and dialogue actions, directly; no pulse runner, option dispatch, movement, interface, projectile, audio, teleport, inventory or quest behaviour is established by this corpus.",
   "sourceHashAlgorithm": "sha256, CR removed",
   "sources": {
     "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
@@ -75,10 +75,10 @@
     "oracle/runecrafting/adapters/core/plugin/Plugin.java": "c426a03b58a782be20bd0164b40bb2b521c73450b1e15067267a6fcf1c0fdcb2",
     "oracle/runecrafting/adapters/core/tools/Globals.kt": "eac776abb1a1818209a34397db272ef55a21ad425bb8aca74cc348cd4315562f",
     "oracle/runecrafting/adapters/core/tools/RandomFunction.java": "95097eb3aa9b498432f3f62c8c6e595945213eb24b3d8e8362bf6eb8bf934415",
-    "oracle/runecrafting/adapters/oracle/Oracle.java": "76227a0a1e468c2a2a633504fc21bba80c30dc052816c0a1e08069793a8148c8",
+    "oracle/runecrafting/adapters/oracle/Oracle.java": "13c3bc45431d8f1d020c17f30c1cdaac5ac3166a346747c9b1c39449f83f235d",
     "oracle/runecrafting/adapters/oracle/W.java": "15bd55e4eb12066a7598a75386f9d09c819c9458700fd14298c4ba335f7d8d75",
-    "oracle/runecrafting/cases.py": "cf13ca3871ec615cd736f77de850768a5a9931b8b0cdaeee407f70a36318c3f3",
-    "oracle/runecrafting/generate.py": "71d2a47f23b09f6535d2bb0b67bc2f330a7729c4f4905e0a0315fd19705b5e48",
+    "oracle/runecrafting/cases.py": "faabb1babaea0495c7a031e62bec5bd95f3a05b737e33d43752b8ce77d79733d",
+    "oracle/runecrafting/generate.py": "f94825928c1b5ce7de3c14ae58cb8fe0b529ccb5071eddc450b3f17a7fee87b6",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/global/handlers/item/equipment/fistofguthixgloves/FOGGlovesManager.kt": "c9a9afa4e8aaacfeeb90f99746262d8562f8dff641b103dc6f1b47427f13234a",
     "reference/server/Server/src/main/content/global/skill/magic/TeleportMethod.kt": "bbeff537e4bc2484643e91b05b673ea73f40329586930290a304a5bc95d9c497",
@@ -91,6 +91,7 @@
     "reference/server/Server/src/main/content/global/skill/runecrafting/RunePouchPlugin.kt": "fd0939d12973a5e7b05170d07d665cfc0aa7dc4ac9fb82ef8ba10fbd9f58a9e3",
     "reference/server/Server/src/main/content/global/skill/runecrafting/RunecraftingData.kt": "5c31216c6f4cf361c4e95786a9660446db6f4860b6825d0334646fe4148893ea",
     "reference/server/Server/src/main/content/global/skill/runecrafting/RunecraftingPlugin.java": "e98a807460e66e838a21b5c9693eebb08338cbc209eadc14c564fafcb3f5ec8f",
+    "reference/server/Server/src/main/content/global/skill/runecrafting/TalismanEnchantingListener.kt": "3cda33f2d09513898dc9ce261a551564f68ce8aecaf4665b338fd1358269b758",
     "reference/server/Server/src/main/content/global/travel/EssenceTeleport.kt": "0b06d504d10784b51d758557721836cc3ed0faf4aa59d6b18080d5b4db8f537a",
     "reference/server/Server/src/main/content/minigame/greatorbproject/OrbProjUtils.kt": "f921ea0b031f5fb97dc91f87ca029897fe339a8a303623dd1e209a2858787a58",
     "reference/server/Server/src/main/content/region/asgarnia/falador/diary/FaladorAchievementDiary.kt": "7fb2110b90f27a945e330ba1078192698d0eb37582b4aee9c6ebd789a03c97d5",

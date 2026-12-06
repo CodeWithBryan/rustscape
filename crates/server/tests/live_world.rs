@@ -15861,9 +15861,27 @@ async fn runecrafting_scenario(
         "traceone",
         "rcman",
         shop,
-        &[(0, 1265, 1), (1, 1438, 1)],
+        // A bronze pickaxe, the air and water talismans, two water runes,
+        // two pure essence and a silver tiara; a binding necklace worn.
+        &[
+            (0, 1265, 1),
+            (1, 1438, 1),
+            (2, 1444, 1),
+            (3, 555, 2),
+            (4, 7936, 1),
+            (5, 7936, 1),
+            (6, 5525, 1),
+        ],
         |save| {
+            // Runecrafting level 6 (mist runes' level). The experience
+            // stays low: before the tutorial is complete addExperience caps
+            // a skill at 175.
             save["skills"][20]["experience"] = Value::String("0.0".into());
+            save["skills"][20]["static"] = Value::String("6".into());
+            save["skills"][20]["dynamic"] = Value::String("6".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "2", "id": "5521", "amount": "1", "charge": "1000"}
+            ]);
             save["skills"][14]["experience"] = Value::String("0.0".into());
             // Rune Mysteries (quest index 27) complete.
             save["quests"]["questStages"] =
@@ -15942,6 +15960,8 @@ async fn runecrafting_scenario(
         .map(|(slot, _)| *slot)
         .expect("the air talisman");
     let runecrafting = |c: &Client| c.skills.get(&20).map(|s| s.1).unwrap_or(0);
+    let base = runecrafting(&man);
+    assert_eq!(base, 0, "the saved Runecrafting experience");
     let mut ping = Instant::now();
     for _ in 0..10 {
         man.pump_pinging(&mut ping, Duration::from_millis(200))
@@ -15976,20 +15996,107 @@ async fn runecrafting_scenario(
     assert_eq!(
         amount(&man, 556),
         mined,
-        "one air rune per essence at level 1"
+        "one air rune per rune essence at level 6"
     );
+    assert_eq!(amount(&man, 7936), 2, "the pure essence is kept for later");
     assert_eq!(amount(&man, 1436), 0, "the essence is bound");
     assert!(said(
         &man,
         from,
         "You bind the temple's power into air runes."
     ));
-    assert!(
-        runecrafting(&man) >= 5 * mined,
-        "5 experience per essence: {}",
-        runecrafting(&man)
+    assert_eq!(
+        runecrafting(&man) - base,
+        5 * mined,
+        "5 experience per essence (skill log {:?}, skills {:?})",
+        man.skill_log
+            .iter()
+            .filter(|e| e.1 == 20)
+            .collect::<Vec<_>>(),
+        man.skills.get(&20)
     );
+    let slot_of = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .and_then(|slots| slots.iter().find(|(_, (item, _))| *item == id))
+            .map(|(slot, _)| *slot)
+            .unwrap_or_else(|| panic!("item {id} in the inventory"))
+    };
     // The craft's lock (four ticks) outlasts the runes.
+    for _ in 0..15 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+
+    // CombinationRunePlugin: the water talisman on the air altar binds the
+    // pure essence and the water runes into mist runes; the binding
+    // necklace makes every one succeed (8 experience each).
+    let before = runecrafting(&man);
+    let from = man.messages.len();
+    man.send(use_with_scenery(
+        1444,
+        slot_of(&man, 1444),
+        2478,
+        2843,
+        4833,
+    ))
+    .await;
+    man.until_pinging(Duration::from_secs(30), "mist runes", |c| {
+        amount(c, 4695) >= 2
+    })
+    .await;
+    assert_eq!(amount(&man, 4695), 2, "two mist runes");
+    assert_eq!(amount(&man, 1444), 0, "the water talisman is used up");
+    assert_eq!(amount(&man, 555), 0, "the water runes are bound");
+    assert_eq!(amount(&man, 7936), 0, "the pure essence is bound");
+    assert_eq!(amount(&man, 556), mined, "the air runes are kept");
+    assert_eq!(
+        runecrafting(&man) - before,
+        16,
+        "8 experience per mist rune"
+    );
+    // RuneCraftPulse.combine sends no message.
+    assert!(
+        !said(&man, from, "You bind the temple's power into air runes."),
+        "the combination is not a craft"
+    );
+    for _ in 0..15 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+
+    // TalismanEnchantingListener: the silver tiara on the air altar binds
+    // the air talisman into an air tiara (25 experience).
+    let before = runecrafting(&man);
+    let from = man.messages.len();
+    man.send(use_with_scenery(
+        5525,
+        slot_of(&man, 5525),
+        2478,
+        2843,
+        4833,
+    ))
+    .await;
+    man.until_pinging(Duration::from_secs(30), "the air tiara", |c| {
+        amount(c, 5527) == 1
+    })
+    .await;
+    assert_eq!(amount(&man, 5525), 0, "the silver tiara is used up");
+    assert_eq!(amount(&man, 1438), 0, "the air talisman is used up");
+    assert_eq!(
+        runecrafting(&man) - before,
+        25,
+        "the air tiara's experience"
+    );
+    assert!(
+        said(
+            &man,
+            from,
+            "You bind the power of the talisman into your tiara."
+        ),
+        "the enchanting message: {:?}",
+        &man.messages[from..]
+    );
     for _ in 0..15 {
         man.pump_pinging(&mut ping, Duration::from_millis(200))
             .await;

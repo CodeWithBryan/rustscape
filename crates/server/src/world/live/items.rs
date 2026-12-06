@@ -1723,6 +1723,11 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<runecrafting::RuinUse>().is_some() {
             return self.0.ruin_use(p, used, with).map_err(lerr);
         }
+        // TalismanEnchantingListener's talisman, tiara or staff on an altar.
+        if let Some(enchant) = f.value::<runecrafting::EnchantUse>() {
+            let altar = enchant.0;
+            return self.0.enchant_use(altar, p, used).map_err(lerr);
+        }
         // The installed content use-with lambdas (everyday).
         match self.0.content_use(&f, p, used, with) {
             Some(result) => result.map_err(lerr),

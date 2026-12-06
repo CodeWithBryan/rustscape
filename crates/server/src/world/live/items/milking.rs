@@ -153,6 +153,10 @@ impl Live {
                 self.herblore_tool_handle(handler, player, event)
                     .map_err(bind),
             ),
+            // CombinationRunePlugin.handle.
+            super::runecrafting::COMBINATION_HANDLER => {
+                Some(self.combination_rune_handle(player, event).map_err(bind))
+            }
             _ => None,
         }
     }

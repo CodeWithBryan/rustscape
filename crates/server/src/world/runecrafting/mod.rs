@@ -14,9 +14,11 @@
 //! - [`plugin`]: `RunecraftingPlugin` (its registrations and `handle`);
 //! - [`craft`]: `RuneCraftPulse`, `CombinationRune.forAltar` and
 //!   `CombinationRunePlugin`;
-//! - [`ruins`]: the `MysteriousRuinListener` port.
+//! - [`ruins`]: the `MysteriousRuinListener` port;
+//! - [`enchant`]: the `TalismanEnchantingListener` port.
 pub mod craft;
 pub mod data;
+pub mod enchant;
 pub mod essence;
 pub mod plugin;
 pub mod ruins;
@@ -228,6 +230,21 @@ pub trait Host {
     fn queue_script(&mut self, delay: i32, strength: &str, script: ruins::Script) -> Result<()>;
     /// ContentAPI `stopExecuting(player)`.
     fn stop_executing(&mut self) -> Result<bool>;
+    /// `inInventory(player, id, amount)`.
+    fn in_inventory(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `sendDialogue(player, message)`.
+    fn send_dialogue(&mut self, message: &str) -> Result<()>;
+    /// `sendDialogueOptions(player, title, options...)`.
+    fn send_dialogue_options(&mut self, title: &str, options: &[&str]) -> Result<()>;
+    /// `addDialogueAction(player, action)`: TalismanEnchantingListener's
+    /// action for `altar` ([`enchant::dialogue_action`]).
+    fn add_dialogue_action(&mut self, altar: &'static Altar) -> Result<()>;
+    /// `visualize(player, Animation(anim, priority), Graphics(gfx, height))`.
+    fn visualize(&mut self, anim: i32, priority: &str, gfx: i32, height: i32) -> Result<()>;
+    /// `addItem(player, id, amount)` to the inventory.
+    fn add_item(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `delayScript(player, ticks)`.
+    fn delay_script(&mut self, ticks: i32) -> Result<bool>;
 }
 
 /// A pulse the ported classes submit to the world's pulser.

@@ -107,6 +107,7 @@ def requests():
     cases += crafting()
     cases += combining()
     cases += ruins()
+    cases += enchanting()
     return cases
 
 
@@ -275,6 +276,45 @@ def ruins():
         ops = [listen, dict(op="equip", id=5527, equip=True), dict(op="equip", id=13631, equip=False),
                dict(op="equip", id=1265, equip=True), dict(op="script", script=0, stage=0), dict(op="script", script=1, stage=0)]
         cases.append(dict(state=craft_state(equipment=equipment), ops=ops))
+    return cases
+
+
+TALISMAN_ITEMS = {"AIR": 1438, "MIND": 1448, "WATER": 1444, "EARTH": 1440, "FIRE": 1442, "BODY": 1446,
+                  "COSMIC": 1454, "CHAOS": 1452, "NATURE": 1462,
+                  "LAW": 1458, "DEATH": 1456, "BLOOD": 1450}
+
+
+def enchanting():
+    """TalismanEnchantingListener: its registrations, each altar with the tiara, the staff and the talisman (both
+    buttons and a third), the requirements and the queued script's stages."""
+    cases = []
+    listen = dict(op="enchantListeners")
+    cases.append(dict(state=craft_state(), ops=[listen]))
+    stages = [dict(op="script", script=0, stage=n) for n in (0, 1, 2)]
+    for name, altar in ALTARS.items():
+        talisman = TALISMAN_ITEMS.get(name)
+        if not talisman:
+            # Astral and Ourania have no talisman and register nothing: the air talisman finds no handler.
+            talisman = 1438
+        full = stacks((talisman, 1), (5525, 1), (13629, 1))
+        for used in [5525, 13629]:
+            cases.append(dict(state=craft_state(inventory=full),
+                              ops=[listen, dict(op="useWith", used=used, **{"with": altar})] + stages))
+        cases.append(dict(state=craft_state(inventory=full),
+                          ops=[listen, dict(op="useWith", used=talisman, **{"with": altar}),
+                               dict(op="action", action=0, button=2)] + stages))
+        cases.append(dict(state=craft_state(inventory=full),
+                          ops=[listen, dict(op="useWith", used=talisman, **{"with": altar}),
+                               dict(op="action", action=0, button=3), dict(op="action", action=0, button=4)] + stages))
+    # The requirements: no talisman, no tiara, no staff; an item that is not registered; the items gone between stages.
+    for inv in [stacks((5525, 1), (13629, 1)), stacks((1438, 1)), stacks((1438, 1), (5525, 1)), stacks((1438, 1), (13629, 1))]:
+        for used in [5525, 13629, 1438, 1436]:
+            cases.append(dict(state=craft_state(inventory=inv),
+                              ops=[listen, dict(op="useWith", used=used, **{"with": ALTARS["AIR"]})] + stages))
+    for name in ["AIR", "EARTH"]:
+        cases.append(dict(state=craft_state(inventory=stacks((TALISMAN_ITEMS[name], 1), (5525, 1))),
+                          ops=[listen, dict(op="useWith", used=5525, **{"with": ALTARS[name]}), stages[0],
+                               dict(op="set", state=dict(inventory=stacks((5525, 1)))), stages[1], stages[2]]))
     return cases
 
 

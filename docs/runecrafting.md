@@ -5,8 +5,9 @@ essence mine teleport and the mine's exit portal),
 `content/global/skill/runecrafting/RunecraftingPlugin.java` (its option
 registrations and `handle`), `RuneCraftPulse.java` (crafting at the altars),
 `MysteriousRuinListener.kt` (entering the ruins and the equipment varbits),
-`CombinationRunePlugin.java` with `CombinationRune.java` (library and corpus
-only, see Live world) and the data enums of `RunecraftingData.kt` (`Staff`,
+`CombinationRunePlugin.java` with `CombinationRune.java` (combination runes),
+`TalismanEnchantingListener.kt` (binding talismans into tiaras and talisman
+staves at the altars) and the data enums of `RunecraftingData.kt` (`Staff`,
 `Tiara`, `Talisman`, `MysteriousRuins`, `Altar`) with `Rune.java`.
 
 | original | here |
@@ -19,6 +20,7 @@ only, see Live world) and the data enums of `RunecraftingData.kt` (`Staff`,
 | `RuneCraftPulse` (`Pulse.update`, `checkRequirements`, `animate`, `reward`, `craft`, `combine`, `getMultiplier`) | `craft::RuneCraftPulse`, `craft::multiplier` |
 | `CombinationRunePlugin.handle`, `CombinationRune` | `craft::combination_handle`, `data::COMBINATION_RUNES` |
 | `MysteriousRuinListener` (`defineListeners`, `handleTalisman`, `handleTiaraOrStaff`, the teleport and varbit scripts) | `ruins::registrations`, `ruins::handle_talisman`, `ruins::handle_tiara_or_staff`, `ruins::Script`, `ruins::equip_changed` |
+| `TalismanEnchantingListener` (`defineListeners`, `handleTalismanUse` and its dialogue action, `checkRequirements`, `enchantTalisman` and its queued script) | `enchant::registrations`, `enchant::handle_use`, `enchant::dialogue_action`, `enchant::script` (`ruins::Script::Enchant`) |
 | `Rune`, `Staff`, `Tiara`, `Talisman`, `MysteriousRuins`, `Altar` and their `forX` lookups | `data::RUNES`, `STAFFS`, `TIARAS`, `TALISMANS`, `RUINS`, `ALTARS`, `rune_for_item`, `talisman_for_item`, `ruins_for_object`, `altar_for_object`, ... |
 
 Every call outside these classes is a required method of
@@ -31,7 +33,7 @@ Every call outside these classes is a required method of
   xtask runecrafting-oracle --check` (JDK 11) and the live_world
   `runecrafting` scenario (`RS09_LIVE_SCENARIOS=runecrafting`); also the
   `rune_mysteries` quest scenario when the essence teleport changes. Preserve
-  the 534 cases.
+  the 609 cases.
 - Keep the quirks the corpus pins:
   - `handle` asks `QuestRepository.isComplete(RUNE_MYSTERIES)` (stage >= 100)
     first; an administrator passes without it, anyone else gets "You need to
@@ -64,6 +66,19 @@ Every call outside these classes is a required method of
     elemental talisman enters only the air, water, earth and fire ruins;
     the teleport is a queued `WEAK` script after the message, the varbit
     update a `SOFT` script one tick after an equip or unequip.
+  - `TalismanEnchantingListener` registers only the altars with a talisman
+    (not Astral or Ourania), each for its own talisman, the silver tiara
+    and the runecrafting staff; the talisman asks "Do you want to enchant a
+    tiara or staff?" and its dialogue action takes button 2 (tiara) and 3
+    (staff) only. The enchant is a `SOFT` script that locks 3 ticks at
+    every stage: stage 0 the animation, graphic and message, stage 1
+    removes the base then the talisman (the second removal is not tried if
+    the first fails) and only then gives the result and experience (the
+    staff gives none), stage 2 stops. The requirements are checked when
+    the script is queued, not again at stage 1.
+  - `CombinationRunePlugin` is a `UseWithHandler` on every altar (handler
+    id 20, `live/items/milking.rs`); it has no `getDestination`, so the
+    player walks to the altar itself (`live/items/use_with.rs` `movement`).
 - The ruins are varbit morphs: the live world resolves
   `Scenery.getChild(player)` through the player's varbits and varps
   (`live/scenery.rs` `Morphs`), so a listener on a child id (7103, 7104,
@@ -77,7 +92,7 @@ Every call outside these classes is a required method of
 
 ## Evidence, and what it does not show
 
-- `fixtures/runecrafting/oracle.jsonl` (534 cases, 4,606 operations, 12,436
+- `fixtures/runecrafting/oracle.jsonl` (609 cases, 5,021 operations, 14,189
   recorded calls) is recorded from the unmodified Kotlin/Java sources
   compiled with Kotlin 1.8.20/JDK 11 (`oracle/runecrafting/generate.py`,
   `cargo xtask runecrafting-oracle`), and `suite::runecrafting::` replays
@@ -97,7 +112,11 @@ Every call outside these classes is a required method of
   elemental rune and talisman (and two items that are neither) on the four
   elemental altars and the mind altar, and its checks (level, pure
   essence, the talisman, Magic Imbue, the binding necklace and its last
-  charges); and `MysteriousRuinListener`'s registrations, every talisman
+  charges); `TalismanEnchantingListener`'s registrations, every altar with
+  the tiara, the staff and its talisman (both options and an unused
+  button), each requirement missing, an item that is not registered, and
+  the items taken away between the script's stages; and
+  `MysteriousRuinListener`'s registrations, every talisman
   on every ruin id, the quest, Entrana and Lost City requirements, entry
   with tiaras, staves and omni pieces worn, the teleport scripts and the
   equip and unequip varbit scripts.
@@ -107,8 +126,7 @@ Every call outside these classes is a required method of
   ContentAPI member are recording adapters answered from declared case
   state. The driver calls `handle`, `teleport`, `home` and the pulses'
   bodies directly; no option dispatch, movement or pulse runner is run.
-  `RunePouchPlugin` and the TalismanEnchantingListener are compiled but no
-  case runs them.
+  `RunePouchPlugin` is compiled but no case runs it.
 - The live world's `runecrafting` scenario: `rcnovice` (a regular player,
   Rune Mysteries at stage 0) uses Aubury's Teleport and gets the plugin's
   refusal without moving; `rcman` (a regular player, stage 100, a bronze
@@ -122,7 +140,15 @@ Every call outside these classes is a required method of
   on the air altar (2478) and gets one air rune per essence, no essence
   left, "You bind the temple's power into air runes." and 5 Runecrafting
   experience per essence, then takes the altar's portal (2465) back to
-  [2983, 3292, 0]. No live check asserts the
+  [2983, 3292, 0]. Before the portal (Runecrafting level 6, a binding
+  necklace worn) it uses the water talisman on the air altar with two
+  water runes and two pure essence: two mist runes, the talisman, runes and
+  essence gone, 8 experience each and no craft message; then the silver
+  tiara on the air altar: an air tiara, the tiara and air talisman gone,
+  "You bind the power of the talisman into your tiara." and 25
+  experience. No live check asserts the talisman's tiara-or-staff options
+  (bound, through the dialogue interpreter's action), the talisman staff,
+  the 50% failure without a binding necklace (the corpus does), the
   graphics, the projectile, the audio, the scrying orb, Sedridor's,
   Distentor's or Cromperty's teleport, or the Wizards' Tower and Yanille
   returns. The `rune_mysteries` quest scenario stops before Sedridor's
@@ -146,6 +172,14 @@ Every call outside these classes is a required method of
   piece worn, and the equip and unequip of every tiara, staff and omni
   piece (the ruins' varbits, varp 491). Its teleport and varbit scripts are
   queued scripts (`Queued::Ruin`).
+- `CombinationRunePlugin` is installed with RunecraftingPlugin (handler
+  id 20 on every altar): an elemental rune or talisman on an altar runs
+  `RuneCraftPulse` in combination mode.
+- `TalismanEnchantingListener` is installed when the class scan reaches
+  it: the talisman, the silver tiara and the runecrafting staff on each
+  altar; the tiara-or-staff options go through the dialogue interpreter
+  and its action; the enchant is a queued script (`Queued::Ruin` with
+  `ruins::Script::Enchant`).
 - Refused by name: the abyss squeeze's overlay and minimap state,
   `ClimbActionHandler` for the Ourania ladders,
   `FOGGlovesManager.updateCharges` (crafting at an altar wearing its Fist
@@ -153,15 +187,12 @@ Every call outside these classes is a required method of
   given, before the experience), the Great Orb Project team (a player with
   the `gop_team` attribute), `ItemDefinition.canEnterEntrana` (the law
   ruins), and `getItemFromEquipment` of any slot but the hat and weapon.
-- Not installed: `RunePouchPlugin` (the pouches' fill, empty, check, drop),
-  `CombinationRunePlugin` (runes and talismans used on altars; ported and
-  in the corpus, not bound live), `TalismanEnchantingListener` and the
-  abyss.
+- Not installed: `RunePouchPlugin` (the pouches' fill, empty, check, drop)
+  and the abyss.
 
 ## Not ported
 
-The live binding of combination runes (`CombinationRunePlugin`), tiara and
-talisman binding (`TalismanEnchantingListener`), the Fist of Guthix gloves'
+The Fist of Guthix gloves'
 charges, the Great Orb Project, Entrana's item check for the law ruins, the
 essence pouches (`PouchManager`), the abyss and its mage, and the scrying
 orb's dialogue.

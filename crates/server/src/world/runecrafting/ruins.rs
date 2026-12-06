@@ -61,18 +61,21 @@ pub fn registrations() -> Vec<Registration> {
     ]
 }
 
-/// A script the listener queues (`queueScript`).
+/// A script the runecrafting listeners queue (`queueScript`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Script {
     /// `submitTeleportScript`'s lambda.
     Teleport(&'static Ruins),
     /// The equip and unequip lambdas' `updateVarbits`.
     UpdateVarbits,
+    /// TalismanEnchantingListener's `enchantTalisman` lambda.
+    Enchant { altar: &'static Altar, tiara: bool },
 }
 impl Script {
-    /// The script's body.
-    pub fn run<H: Host + ?Sized>(&self, h: &mut H) -> Result<bool> {
+    /// The script's body at `stage`.
+    pub fn run<H: Host + ?Sized>(&self, h: &mut H, stage: i32) -> Result<bool> {
         match self {
+            Self::Enchant { altar, tiara } => super::enchant::script(h, altar, *tiara, stage),
             Self::Teleport(ruin) => {
                 h.teleport(ruin.end)?;
                 if ruin.name == "EARTH" {

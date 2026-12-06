@@ -921,6 +921,7 @@ impl super::super::host::Live {
         let mut bones = false;
         let mut altar = false;
         let mut ruins = false;
+        let mut enchanting = false;
         let mut herb_clean = false;
         let mut potion_mixing = false;
         let mut barbarian_mix = false;
@@ -1000,6 +1001,9 @@ impl super::super::host::Live {
             }
             if name == crate::world::prayer_altar::LISTENER_CLASS {
                 altar = true;
+            }
+            if name == crate::world::runecrafting::enchant::LISTENER_CLASS {
+                enchanting = true;
             }
             if name == crate::world::runecrafting::ruins::LISTENER_CLASS {
                 ruins = true;
@@ -1146,6 +1150,10 @@ impl super::super::host::Live {
         if ruins {
             // MysteriousRuinListener.defineListeners (super::runecrafting).
             self.define_ruin_listener()?;
+        }
+        if enchanting {
+            // TalismanEnchantingListener.defineListeners (super::runecrafting).
+            self.define_enchant_listener()?;
         }
         if bones {
             // BoneBuryListener.defineListeners (super::bones).

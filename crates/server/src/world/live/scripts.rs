@@ -445,7 +445,7 @@ impl Live {
                 Some(Queued::Ammo(script, amount)) => {
                     self.fletching_ammo_queued(&p, script, *amount, stage)
                 }
-                Some(Queued::Ruin(script)) => self.ruin_script(&p, *script),
+                Some(Queued::Ruin(script)) => self.ruin_script(&p, *script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

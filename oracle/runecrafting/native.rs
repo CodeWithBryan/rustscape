@@ -5,7 +5,7 @@
 //! each operation's result and log must equal the original's.
 use rs09_server::world::runecrafting::{
     self as rc, ALTARS, Error, Kind, Loc, Node, RUINS, RUNES, Result, STAFFS, TALISMANS, TIARAS,
-    WorldPulse, craft, essence, plugin, ruins,
+    WorldPulse, craft, enchant, essence, plugin, ruins,
 };
 use serde_json::{Map, Value, json};
 
@@ -23,6 +23,10 @@ pub struct World {
     scripts: Vec<ruins::Script>,
     /// Whether the case defined MysteriousRuinListener's listeners.
     listening: bool,
+    /// TalismanEnchantingListener's registrations, once defined.
+    enchanting: bool,
+    /// The dialogue actions added, by their altar.
+    actions: Vec<&'static rc::Altar>,
 }
 
 #[derive(Clone)]
@@ -463,6 +467,35 @@ impl rc::Host for World {
         self.emit(json!(["stopExecuting"]));
         Ok(true)
     }
+    fn in_inventory(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inInventory", id, amount]));
+        Ok(self.amount_of(id) >= amount)
+    }
+    fn send_dialogue(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["dialogue", message]));
+        Ok(())
+    }
+    fn send_dialogue_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        self.emit(json!(["dialogueOptions", title, options]));
+        Ok(())
+    }
+    fn add_dialogue_action(&mut self, altar: &'static rc::Altar) -> Result<()> {
+        self.emit(json!(["addDialogueAction"]));
+        self.actions.push(altar);
+        Ok(())
+    }
+    fn visualize(&mut self, anim: i32, priority: &str, gfx: i32, height: i32) -> Result<()> {
+        self.emit(json!(["visualize", anim, priority, gfx, height]));
+        Ok(())
+    }
+    fn add_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["addItem", id, amount, "INVENTORY"]));
+        Ok(self.store(id, amount))
+    }
+    fn delay_script(&mut self, ticks: i32) -> Result<bool> {
+        self.emit(json!(["delayScript", ticks]));
+        Ok(false)
+    }
 }
 
 impl World {
@@ -484,7 +517,7 @@ impl World {
         self.state["equipment"].get(key).map(int)
     }
     /// ContentAPI's store: a stackable stack grows, otherwise free slots.
-    fn store(&mut self, id: i32, amount: i32) {
+    fn store(&mut self, id: i32, amount: i32) -> bool {
         let stack = self.state["stackable"]
             .as_array()
             .unwrap()
@@ -492,7 +525,7 @@ impl World {
         let slots = self.slots();
         if stack && let Some(s) = slots.iter_mut().find(|s| !s.is_null() && s[0] == json!(id)) {
             s[1] = json!(s[1].as_i64().unwrap() as i32 + amount);
-            return;
+            return true;
         }
         let mut left = if stack { 1 } else { amount };
         for s in slots.iter_mut() {
@@ -504,6 +537,7 @@ impl World {
                 left -= 1;
             }
         }
+        left <= 0
     }
 }
 
@@ -633,6 +667,8 @@ pub fn replay(case: &Value) -> Value {
         pulses: Vec::new(),
         scripts: Vec::new(),
         listening: false,
+        enchanting: false,
+        actions: Vec::new(),
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {
@@ -692,9 +728,29 @@ pub fn replay(case: &Value) -> Value {
                 w.listening = true;
                 Ok(Value::Null)
             }
+            "enchantListeners" => {
+                for (altar, used) in enchant::registrations() {
+                    w.emit(json!(["listen.useWith", "SCENERY", used, [altar.object]]));
+                }
+                w.enchanting = true;
+                Ok(Value::Null)
+            }
+            "action" => match w.actions.get(int(&op["action"]) as usize).copied() {
+                None => Err(Error::Index),
+                Some(altar) => {
+                    enchant::dialogue_action(&mut w, altar, int(&op["button"])).map(|_| Value::Null)
+                }
+            },
             "useWith" => {
                 let (used, with) = (int(&op["used"]), int(&op["with"]));
-                if w.listening
+                let altar = enchant::registrations()
+                    .into_iter()
+                    .find(|(a, u)| a.object == with && u.contains(&used));
+                if w.enchanting
+                    && let Some((altar, _)) = altar
+                {
+                    enchant::handle_use(&mut w, altar, used).map(|b| json!(b))
+                } else if w.listening
                     && ruins::allowed_used().contains(&used)
                     && ruins::allowed_with().contains(&with)
                 {
@@ -720,7 +776,7 @@ pub fn replay(case: &Value) -> Value {
             }
             "script" => match w.scripts.get(int(&op["script"]) as usize).copied() {
                 None => Err(Error::Index),
-                Some(script) => script.run(&mut w).map(|b| json!(b)),
+                Some(script) => script.run(&mut w, int(&op["stage"])).map(|b| json!(b)),
             },
             "combine" => {
                 let used = craft::Used {
