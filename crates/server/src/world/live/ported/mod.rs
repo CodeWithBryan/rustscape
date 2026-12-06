@@ -340,18 +340,22 @@ impl Live {
                 }
                 continue;
             }
-            if !content::live_dialogues().any(|class| class == name) {
-                continue;
-            }
-            let Some(plugin) = content::dialogue_plugin::<Live>(name) else {
-                return Err(format!(
-                    "{name} is a live content::PORTS class without a dialogue_plugin"
-                ));
-            };
-            if let Err(e) = plugin.init(self, &registry) {
-                // definePlugin's catch: e.printStackTrace(), no log line.
-                self.inner
-                    .log_line(format!("printStackTrace {name}.init: {e:?}"));
+            // A scanned class that is not ported itself but whose
+            // `newInstance` registers ported classes (ClassScanner.definePlugin):
+            // only those registrations run (content::DEFINED_BY).
+            let defined: Vec<&str> = content::live_defined_by(name).collect();
+            let scanned = content::live_dialogues().any(|class| class == name);
+            for class in scanned.then_some(name).into_iter().chain(defined) {
+                let Some(plugin) = content::dialogue_plugin::<Live>(class) else {
+                    return Err(format!(
+                        "{class} is a live content::PORTS class without a dialogue_plugin"
+                    ));
+                };
+                if let Err(e) = plugin.init(self, &registry) {
+                    // definePlugin's catch: e.printStackTrace(), no log line.
+                    self.inner
+                        .log_line(format!("printStackTrace {class}.init: {e:?}"));
+                }
             }
         }
         // A test's probe of the everyday services (not original content;

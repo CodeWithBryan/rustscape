@@ -482,6 +482,16 @@ pub fn live_dialogues() -> impl Iterator<Item = &'static str> {
     PORTS.iter().filter(|p| p.live).map(|p| p.class)
 }
 
+/// The live dialogue classes that the scanned class `scanned` registers from
+/// its `newInstance` (`ClassScanner.definePlugin`, [`DEFINED_BY`]), in
+/// module path order.
+pub fn live_defined_by(scanned: &str) -> impl Iterator<Item = &'static str> + '_ {
+    DEFINED_BY
+        .iter()
+        .filter(move |(class, by)| *by == scanned && live_dialogues().any(|c| c == *class))
+        .map(|(class, _)| *class)
+}
+
 /// The InteractionListener classes the live world registers (the listener
 /// kit): the classes of the [`LISTENERS`] marked `live`.
 pub fn live_listeners() -> impl Iterator<Item = &'static str> {

@@ -10,6 +10,11 @@
 //!   `content::dialogue_plugin` (its `prototype()`) and, in the test crate,
 //!   one replay test at the module's path
 //!   (`suite::content_dialogues::<area>::<module>`);
+//! - a file with a `PORT` and a line starting `pub const DEFINED_BY: `
+//!   declares a class that is not scanned itself but registered by a scanned
+//!   class's `newInstance` (`ClassScanner.definePlugin(...)`): it enters
+//!   `content::DEFINED_BY` as (its class, the scanned class), and the live
+//!   world registers it when the scan reaches that class;
 //! - a file with a line starting `pub trait Host` adds that trait to
 //!   `content::Host`, the union every content test and the live world
 //!   implement;
@@ -39,6 +44,7 @@ struct Module {
     /// `["lumbridge", "donie_dialogue"]`.
     parts: Vec<String>,
     port: bool,
+    defined_by: bool,
     host: bool,
     listener: bool,
 }
@@ -115,10 +121,13 @@ fn modules(root: &Path, dir: &Path, out: &mut Vec<Module>) {
             .map(|c| c.as_os_str().to_string_lossy().into_owned())
             .collect();
         let (mut port, mut host, mut listener) = (false, false, false);
+        let mut defined_by = false;
         for (n, line) in text.lines().enumerate() {
             let declared = declaration(line);
             if line.starts_with("pub const PORT: ") {
                 port = true;
+            } else if line.starts_with("pub const DEFINED_BY: ") {
+                defined_by = true;
             } else if line.starts_with("pub const LISTENER: ") {
                 listener = true;
             } else if line.starts_with("pub trait Host") && declared == Some("trait Host") {
@@ -134,10 +143,16 @@ fn modules(root: &Path, dir: &Path, out: &mut Vec<Module>) {
                 );
             }
         }
+        assert!(
+            port || !defined_by,
+            "{}: `DEFINED_BY` without a `PORT` (crates/server/build.rs)",
+            path.display()
+        );
         out.push(Module {
             path: parts.join("::"),
             parts,
             port,
+            defined_by,
             host,
             listener,
         });
@@ -164,6 +179,22 @@ fn main() {
     );
     for m in found.iter().filter(|m| m.port) {
         writeln!(registry, "    {}::PORT,", m.path).unwrap();
+    }
+    registry.push_str("];\n\n");
+    registry.push_str(
+        "/// The ported classes that are not scanned themselves: (the class, the\n\
+         /// scanned class whose `newInstance` registers it with\n\
+         /// `ClassScanner.definePlugin`), from each module's `DEFINED_BY`\n\
+         /// (generated).\n\
+         pub const DEFINED_BY: &[(&str, &str)] = &[\n",
+    );
+    for m in found.iter().filter(|m| m.defined_by) {
+        writeln!(
+            registry,
+            "    ({p}::PORT.class, {p}::DEFINED_BY),",
+            p = m.path
+        )
+        .unwrap();
     }
     registry.push_str("];\n\n");
     registry.push_str(
