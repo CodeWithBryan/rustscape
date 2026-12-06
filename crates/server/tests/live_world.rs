@@ -1896,6 +1896,7 @@ async fn drive(
                 "bonesto" => bones_to_scenario(address, saves).await,
                 "enchant" => enchant_scenario(address, saves).await,
                 "bolts" => bolts_scenario(address, saves).await,
+                "charge" => charge_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -2003,6 +2004,7 @@ async fn drive(
     bones_to_scenario(address, saves).await;
     enchant_scenario(address, saves).await;
     bolts_scenario(address, saves).await;
+    charge_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3511,6 +3513,84 @@ async fn bolts_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     })
     .await;
     one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Charge through `world::spells::plugins` and the SpellCharge timer:
+/// `mcharge` (magic 80) casts Charge from the magic tab ("You feel charged
+/// with magic power.", three fire, blood and air runes, 180 experience);
+/// a second cast meets the `charge_cast` lock and keeps its runes. The
+/// logout saves the timer (`core_data.timers["magic:spellcharge"]`).
+/// `mfade` logs in with five ticks of charge left: the parsed timer runs
+/// and the charge fades with its message.
+async fn charge_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mcharge",
+        [3222, 3218, 0],
+        &[(0, 554, 6), (1, 565, 6), (2, 556, 6)],
+        &[(6, 80)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mcharge", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let from = one.messages.len();
+    one.send(button(192, 58)).await;
+    one.until(Duration::from_secs(5), "the charge", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You feel charged with magic power.")
+            && inventory_amount(c, 554) == 3
+            && inventory_amount(c, 565) == 3
+            && inventory_amount(c, 556) == 3
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 180)
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    let from = one.messages.len();
+    one.send(button(192, 58)).await;
+    one.until(Duration::from_secs(5), "the recharge wait", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need to wait for the spell to recharge.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        inventory_amount(&one, 565),
+        3,
+        "no runes for the second cast"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let text = std::fs::read_to_string(players.join("mcharge.json")).expect("mcharge's save");
+    let save: Value = serde_json::from_str(&text).expect("mcharge's save as JSON");
+    assert!(
+        save["core_data"]["timers"]["magic:spellcharge"]["ticksLeft"].is_string(),
+        "the saved charge timer: {}",
+        save["core_data"]["timers"]
+    );
+
+    write_spell_save(
+        &players,
+        "mfade",
+        [3222, 3218, 0],
+        &[],
+        &[(6, 80)],
+        |save| {
+            save["core_data"]["timers"]["magic:spellcharge"] =
+                serde_json::json!({"ticksLeft": "5"});
+        },
+    );
+    let mut two = enter_welcomed(address, "mfade", 0).await;
+    two.until(Duration::from_secs(10), "the charge fading", |c| {
+        c.messages
+            .iter()
+            .any(|(_, m)| m == "Your magical charge fades away.")
+    })
+    .await;
+    two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
