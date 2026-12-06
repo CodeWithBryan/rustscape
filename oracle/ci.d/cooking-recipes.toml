@@ -1,0 +1,11 @@
+[[check]]
+name = "Reproduce original cooking recipes: dough, recipe mixes, tea, churns, wine (cooking-recipes)"
+xtask = ["cooking-recipes-oracle", "--check"]
+inputs = [
+  "oracle/cooking-recipes/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/cooking-recipes/**",
+]

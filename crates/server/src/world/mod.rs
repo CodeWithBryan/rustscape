@@ -24,6 +24,7 @@ pub mod consumables;
 pub mod content;
 pub mod content_api;
 pub mod cooking;
+pub mod cooking_recipes;
 pub mod crafting_armour;
 pub mod crafting_jewellery;
 pub mod crafting_leather;
