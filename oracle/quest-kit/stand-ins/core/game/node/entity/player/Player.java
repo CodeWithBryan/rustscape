@@ -5,7 +5,8 @@
 // and the case's saved stages (world "questStages": index -> stage). removeAttribute is recorded as
 // "removeAttribute" (common-verbs' name); getName answers the username unrecorded. The banks, equipment and the
 // recorded Entity calls are the content kit's Player's (getBank the active bank, getBankPrimary, getBankSecondary;
-// sendChat, animate, graphics, visualize, getAnimator).
+// sendChat, animate, graphics, visualize, getAnimator). lock(ticks) is recorded as "lock" (Sedridor's teleport
+// of the lost package).
 package core.game.node.entity.player;
 import oracle.Rec;import java.util.*;
 import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
@@ -65,6 +66,8 @@ public class Player extends core.game.node.entity.Entity {
  public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager(){return diaries;}
  /** {@code getDetails().getRights() != Rights.REGULAR_PLAYER}: the world's {@code staff}. */
  public boolean isStaff(){Rec.emit("isStaff",oid);return oracle.Oracle.worldFlag("staff");}
+ /** Entity.lock(ticks): recorded as "lock" with the ticks. */
+ public void lock(int ticks){Rec.emit("lock",oid,ticks);}
  public void sendMessage(String s){Rec.emit("message",oid,Rec.units(s));}
  public void debug(String s){Rec.emit("debug",oid,Rec.units(s));}
  /** GameAttributes.setAttribute: a "/save:" key is stored without the prefix (and marked saved). */
