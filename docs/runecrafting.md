@@ -7,7 +7,8 @@ registrations and `handle`), `RuneCraftPulse.java` (crafting at the altars),
 `MysteriousRuinListener.kt` (entering the ruins and the equipment varbits),
 `CombinationRunePlugin.java` with `CombinationRune.java` (combination runes),
 `TalismanEnchantingListener.kt` (binding talismans into tiaras and talisman
-staves at the altars) and the data enums of `RunecraftingData.kt` (`Staff`,
+staves at the altars), `RunePouchPlugin.kt` with `PouchManager.kt` (the
+essence pouches) and the data enums of `RunecraftingData.kt` (`Staff`,
 `Tiara`, `Talisman`, `MysteriousRuins`, `Altar`) with `Rune.java`.
 
 | original | here |
@@ -21,6 +22,7 @@ staves at the altars) and the data enums of `RunecraftingData.kt` (`Staff`,
 | `CombinationRunePlugin.handle`, `CombinationRune` | `craft::combination_handle`, `data::COMBINATION_RUNES` |
 | `MysteriousRuinListener` (`defineListeners`, `handleTalisman`, `handleTiaraOrStaff`, the teleport and varbit scripts) | `ruins::registrations`, `ruins::handle_talisman`, `ruins::handle_tiara_or_staff`, `ruins::Script`, `ruins::equip_changed` |
 | `TalismanEnchantingListener` (`defineListeners`, `handleTalismanUse` and its dialogue action, `checkRequirements`, `enchantTalisman` and its queued script) | `enchant::registrations`, `enchant::handle_use`, `enchant::dialogue_action`, `enchant::script` (`ruins::Script::Enchant`) |
+| `RunePouchPlugin.handle`, `PouchManager` (`addToPouch`, `withdrawFromPouch`, `checkAmount`, `checkRequirement`, `isDecayedPouch`, `repair`) | `pouch::handle`, `pouch::add_to_pouch`, `pouch::withdraw_from_pouch`, `pouch::check_amount`, `pouch::check_requirement`, `pouch::is_decayed`, `pouch::repair`; the state, `save` and `parse` are `player::persisted::pouches` |
 | `Rune`, `Staff`, `Tiara`, `Talisman`, `MysteriousRuins`, `Altar` and their `forX` lookups | `data::RUNES`, `STAFFS`, `TIARAS`, `TALISMANS`, `RUINS`, `ALTARS`, `rune_for_item`, `talisman_for_item`, `ruins_for_object`, `altar_for_object`, ... |
 
 Every call outside these classes is a required method of
@@ -33,7 +35,7 @@ Every call outside these classes is a required method of
   xtask runecrafting-oracle --check` (JDK 11) and the live_world
   `runecrafting` scenario (`RS09_LIVE_SCENARIOS=runecrafting`); also the
   `rune_mysteries` quest scenario when the essence teleport changes. Preserve
-  the 609 cases.
+  the 962 cases.
 - Keep the quirks the corpus pins:
   - `handle` asks `QuestRepository.isComplete(RUNE_MYSTERIES)` (stage >= 100)
     first; an administrator passes without it, anyone else gets "You need to
@@ -76,6 +78,25 @@ Every call outside these classes is a required method of
     the first fails) and only then gives the result and experience (the
     staff gives none), stage 2 stops. The requirements are checked when
     the script is queued, not again at stage 1.
+  - The pouches (`RunePouchPlugin`, `PouchManager`): "fill" does nothing
+    when the inventory holds as many rune as pure essence (none of either
+    included) and otherwise takes all of the kind there is more of.
+    "Your pouch is full." is sent
+    whenever the amount taken equals the free places, before the
+    one-kind check; every fill of a pouch but the small one's own id
+    costs that many charges, even a fill of nothing. When the charges run
+    out the pouch loses capacity (medium 1, large 2, giant 3), its
+    container is remade empty (the essence in it is lost), its charges
+    become 9 times the new capacity and the undecayed id is renamed to
+    the decayed one in the inventory, equipment and banks
+    (`replaceAllItems`); at no capacity it is removed and "degraded
+    completely" (if it is not in the inventory the fill goes on into the
+    old container). The small pouch with no charges (only from a save) is
+    renamed to the medium pouch's id. "empty" sends "Your pouch has no
+    essence left in it." whenever the inventory has room for all of it,
+    and gives what fits otherwise. "drop" opens dialogue 9878, which no
+    dialogue has: dropping a pouch does nothing. `repair` restores the
+    capacity and charges and keeps the stored essence.
   - `CombinationRunePlugin` is a `UseWithHandler` on every altar (handler
     id 20, `live/items/milking.rs`); it has no `getDestination`, so the
     player walks to the altar itself (`live/items/use_with.rs` `movement`).
@@ -92,7 +113,7 @@ Every call outside these classes is a required method of
 
 ## Evidence, and what it does not show
 
-- `fixtures/runecrafting/oracle.jsonl` (609 cases, 5,021 operations, 14,189
+- `fixtures/runecrafting/oracle.jsonl` (962 cases, 7,272 operations, 19,565
   recorded calls) is recorded from the unmodified Kotlin/Java sources
   compiled with Kotlin 1.8.20/JDK 11 (`oracle/runecrafting/generate.py`,
   `cargo xtask runecrafting-oracle`), and `suite::runecrafting::` replays
@@ -115,7 +136,13 @@ Every call outside these classes is a required method of
   charges); `TalismanEnchantingListener`'s registrations, every altar with
   the tiara, the staff and its talisman (both options and an unused
   button), each requirement missing, an item that is not registered, and
-  the items taken away between the script's stages; and
+  the items taken away between the script's stages; the pouches (every
+  pouch id and two neighbours at each level boundary with every essence
+  mix, mixing kinds, a full pouch, decay of each pouch with and without
+  stored essence, degrading completely with and without the pouch held,
+  the small pouch's zero charges, emptying into a full or nearly full
+  inventory, "drop", an unknown option and `repair` of one or every
+  pouch, each followed by the pouches' `save`); and
   `MysteriousRuinListener`'s registrations, every talisman
   on every ruin id, the quest, Entrana and Lost City requirements, entry
   with tiaras, staves and omni pieces worn, the teleport scripts and the
@@ -126,7 +153,9 @@ Every call outside these classes is a required method of
   ContentAPI member are recording adapters answered from declared case
   state. The driver calls `handle`, `teleport`, `home` and the pulses'
   bodies directly; no option dispatch, movement or pulse runner is run.
-  `RunePouchPlugin` is compiled but no case runs it.
+  The pouches' `Container` is an adapter modelling the original's
+  members for non-stackable items (the real class is pinned by
+  inventory-oracle); the native side runs the real native container.
 - The live world's `runecrafting` scenario: `rcnovice` (a regular player,
   Rune Mysteries at stage 0) uses Aubury's Teleport and gets the plugin's
   refusal without moving; `rcman` (a regular player, stage 100, a bronze
@@ -146,7 +175,12 @@ Every call outside these classes is a required method of
   essence gone, 8 experience each and no craft message; then the silver
   tiara on the air altar: an air tiara, the tiara and air talisman gone,
   "You bind the power of the talisman into your tiara." and 25
-  experience. No live check asserts the talisman's tiara-or-staff options
+  experience. Between the two, with three more pure essence and a small
+  pouch, "Fill" puts three in the pouch ("Your pouch is full."), "Check"
+  says "This pouch has space for 0 more essence.", and after the tiara
+  "Empty" gives the three back ("Your pouch has no essence left in it.")
+  and "Check" says 3. No live check asserts decay, repair, the other
+  pouches, the talisman's tiara-or-staff options
   (bound, through the dialogue interpreter's action), the talisman staff,
   the 50% failure without a binding necklace (the corpus does), the
   graphics, the projectile, the audio, the scrying orb, Sedridor's,
@@ -180,6 +214,12 @@ Every call outside these classes is a required method of
   altar; the tiara-or-staff options go through the dialogue interpreter
   and its action; the enchant is a queued script (`Queued::Ruin` with
   `ruins::Script::Enchant`).
+- `RunePouchPlugin` is installed with RunecraftingPlugin ("fill", "empty",
+  "check" and "drop" on 5509 to 5515) over the profile's persisted pouches
+  (`player::persisted::pouches`, saved and parsed with the character).
+  `replaceAllItems` renames in the inventory, equipment and both banks;
+  with a beast of burden summoned it is refused by name (its container is
+  the original's fifth).
 - Refused by name: the abyss squeeze's overlay and minimap state,
   `ClimbActionHandler` for the Ourania ladders,
   `FOGGlovesManager.updateCharges` (crafting at an altar wearing its Fist
@@ -187,12 +227,11 @@ Every call outside these classes is a required method of
   given, before the experience), the Great Orb Project team (a player with
   the `gop_team` attribute), `ItemDefinition.canEnterEntrana` (the law
   ruins), and `getItemFromEquipment` of any slot but the hat and weapon.
-- Not installed: `RunePouchPlugin` (the pouches' fill, empty, check, drop)
-  and the abyss.
+- Not installed: the abyss.
 
 ## Not ported
 
 The Fist of Guthix gloves'
 charges, the Great Orb Project, Entrana's item check for the law ruins, the
-essence pouches (`PouchManager`), the abyss and its mage, and the scrying
+pouch repair's callers (the Dark Mage, Wizard Korvak), the abyss and its mage, and the scrying
 orb's dialogue.

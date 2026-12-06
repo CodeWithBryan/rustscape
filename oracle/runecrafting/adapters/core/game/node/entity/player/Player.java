@@ -31,7 +31,10 @@ public final class Player extends Entity {
     public SavedData getSavedData() { return new SavedData(); }
     public AchievementDiaryManager getAchievementDiaryManager() { return new AchievementDiaryManager(); }
     public Equipment getEquipment() { return new Equipment(); }
-    public content.global.skill.runecrafting.PouchManager getPouchManager() { return new content.global.skill.runecrafting.PouchManager(this); }
+    /** The unmodified PouchManager; the driver makes a new one for each case. */
+    public content.global.skill.runecrafting.PouchManager pouchManager;
+    public content.global.skill.runecrafting.PouchManager getPouchManager() { return pouchManager; }
+    public core.game.node.entity.skill.Skills getSkills() { return new core.game.node.entity.skill.Skills(); }
     public DialogueInterpreter getDialogueInterpreter() { return new DialogueInterpreter(); }
     public void incrementAttribute(String key, int amount) { W.emit("incrementAttribute", key, amount); }
     @SuppressWarnings("unchecked")

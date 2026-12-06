@@ -26,7 +26,9 @@ use crate::{
         doors::Location,
         interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::Container as Held,
-        runecrafting::{self as rc, Error, Loc, Result, WorldPulse, craft, enchant, plugin, ruins},
+        runecrafting::{
+            self as rc, Error, Loc, Result, WorldPulse, craft, enchant, plugin, pouch, ruins,
+        },
     },
 };
 
@@ -34,6 +36,9 @@ use crate::{
 #[derive(Clone, Copy, Debug)]
 pub struct RunecraftingPlugin;
 impl option_handler::NativeOptionHandler for RunecraftingPlugin {}
+/// RunePouchPlugin's handler object.
+pub struct RunePouchPlugin;
+impl option_handler::NativeOptionHandler for RunePouchPlugin {}
 
 /// The plugin and the world pulses it submitted.
 #[derive(Default)]
@@ -690,6 +695,94 @@ impl rc::Host for Crafter<'_> {
             .script_call(&self.p, super::super::scripts::ScriptCall::Delay(ticks))
             .map_err(fail)
     }
+    fn skill_level(&mut self, skill: i32) -> Result<i32> {
+        // Skills.getLevel: the dynamic level.
+        rc::Host::dyn_level(self, skill)
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        self.with_inventory(|c| c.free_slots())
+    }
+    fn replace_all_items(&mut self, id: i32, replace: i32) -> Result<()> {
+        // A summoned beast of burden's container is one of the containers.
+        let burden = self
+            .live
+            .inner
+            .familiars
+            .managers
+            .get(&self.p.node())
+            .and_then(|m| m.familiar())
+            .is_some_and(|f| f.is_burden_beast());
+        if burden {
+            return refuse("replaceAllItems with a beast of burden summoned (its container)");
+        }
+        let stackable = self.live.inner.items.for_id(id).read().is_stackable();
+        for which in 0..4 {
+            self.replace_in(which, id, replace, stackable)?;
+        }
+        Ok(())
+    }
+    fn open_dialogue(&mut self, key: i32, _item: i32) -> Result<()> {
+        // player.dialogueInterpreter.open(key, Item(item)): no dialogue has
+        // RunePouchPlugin's key, so the interpreter only records it.
+        let interpreter = self.live.interpreter_of(&self.p);
+        let opened = interpreter.open(
+            self.live,
+            key,
+            &[crate::world::dialogue::Arg::Other("Item")],
+        );
+        self.live.drain_all();
+        opened.map(|_| ()).map_err(fail)
+    }
+}
+
+impl Crafter<'_> {
+    /// One container of `replaceAllItems`: 0 the inventory, 1 the
+    /// equipment, 2 and 3 the primary and secondary banks.
+    fn replace_in(&mut self, which: u8, id: i32, replace: i32, stackable: bool) -> Result<()> {
+        use crate::inventory::item::Item as NativeItem;
+        let player = self.live.inner.canonical(&self.p).player.clone();
+        let mut target = match which {
+            0 => player.inventory(),
+            1 => player.equipment(),
+            2 => player.bank_primary().container(),
+            _ => player.bank_secondary().container(),
+        };
+        let bank = which >= 2;
+        let inner = &mut self.live.inner;
+        let result = player.apply(
+            &mut inner.state,
+            &mut inner.frames,
+            super::super::now_millis,
+            |_, defs, ctx| -> crate::inventory::Result<()> {
+                let probe = Shared::new(NativeItem::new(id, 1, 1000, defs));
+                let found = target.get_all(Some(&probe))?;
+                let at = |h: &crate::inventory::item::Handle| {
+                    let h = h.read();
+                    (h.amount(), h.index)
+                };
+                if !stackable && !bank {
+                    for found in &found {
+                        let (amount, slot) = at(found);
+                        let new = Shared::new(NativeItem::new(replace, amount, 1000, defs));
+                        target.replace(Some(&new), slot, true, defs, ctx)?;
+                    }
+                } else if let Some(first) = found.first() {
+                    let count = found
+                        .iter()
+                        .fold(0i32, |n, h| n.wrapping_add(h.read().amount()));
+                    let new = Shared::new(NativeItem::new(replace, count, 1000, defs));
+                    target.replace(Some(&new), at(first).1, true, defs, ctx)?;
+                    for extra in found.iter().skip(1) {
+                        let slot = at(extra).1;
+                        target.remove(Some(extra), Some(slot), true, defs, ctx)?;
+                    }
+                }
+                Ok(())
+            },
+        );
+        inner.drain(&self.p);
+        result.map_err(fail)
+    }
 }
 
 /// TalismanEnchantingListener's dialogue action for an altar
@@ -740,14 +833,15 @@ fn diary_kind(name: &str) -> Result<usize> {
 
 impl Live {
     /// `RunecraftingPlugin.newInstance(null)`, if the class scan names it:
-    /// its scenery, NPC and item options. RunePouchPlugin's and
-    /// CombinationRunePlugin's registrations wait for their ports.
+    /// its scenery, NPC and item options, RunePouchPlugin's item options and
+    /// CombinationRunePlugin's use-with handlers.
     pub fn install_runecrafting(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
         if !scanned.contains(&rc::PLUGIN_CLASS) {
             return Ok(());
         }
         let plugin = option_handler::Handler::new(rc::PLUGIN_CLASS, RunecraftingPlugin);
+        let pouches = option_handler::Handler::new(pouch::PLUGIN_CLASS, RunePouchPlugin);
         let mut combination = None;
         for registration in plugin::registrations() {
             match registration {
@@ -789,8 +883,15 @@ impl Live {
                         .use_handlers
                         .add_handler(id, OBJECT_TYPE, handler);
                 }
-                // RunePouchPlugin.
-                plugin::Registration::Item(..) | plugin::Registration::Define(_) => {}
+                // RunePouchPlugin's "fill", "empty", "check" and "drop".
+                plugin::Registration::Item(id, key) => {
+                    let definition = self.inner.items.for_id(id);
+                    definition
+                        .write()
+                        .handlers
+                        .insert(key.to_owned(), Property::OptionHandler(pouches.clone()));
+                }
+                plugin::Registration::Define(_) => {}
             }
         }
         self.round.runecrafting.plugin = Some(plugin);
@@ -819,6 +920,44 @@ impl Live {
             p: player.clone(),
         };
         let handled = craft::combination_handle(&mut host, used, with);
+        self.inner.drain(player);
+        handled
+    }
+
+    /// RunePouchPlugin's handler object.
+    pub fn is_rune_pouch_plugin(handle: &option_handler::Handle) -> bool {
+        handle.read().value::<RunePouchPlugin>().is_some()
+    }
+
+    /// `RunePouchPlugin.handle(player, item, option)` over the player's
+    /// persisted pouches (taken out of the profile for the call).
+    pub fn rune_pouch_handle(&mut self, player: &P, id: i32, option: &str) -> Result<bool> {
+        let empty = crate::player::persisted::pouches::Manager {
+            pouches: Vec::new(),
+        };
+        let mut manager = self
+            .inner
+            .with_profile(player, |profile| {
+                std::mem::replace(&mut profile.persisted.pouches, empty)
+            })
+            .map_err(fail)?;
+        let items = self.inner.items.clone();
+        let factory = crate::inventory::container::Factory {
+            null_item: self.inner.factory.null_item.clone(),
+        };
+        let mut host = Crafter {
+            live: self,
+            p: player.clone(),
+        };
+        let mut pouches = pouch::Pouches {
+            manager: &mut manager,
+            factory: &factory,
+            items: &items,
+        };
+        let handled = pouch::handle(&mut host, &mut pouches, id, option);
+        self.inner
+            .with_profile(player, |profile| profile.persisted.pouches = manager)
+            .map_err(fail)?;
         self.inner.drain(player);
         handled
     }

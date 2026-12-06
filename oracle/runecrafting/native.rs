@@ -5,7 +5,12 @@
 //! each operation's result and log must equal the original's.
 use rs09_server::world::runecrafting::{
     self as rc, ALTARS, Error, Kind, Loc, Node, RUINS, RUNES, Result, STAFFS, TALISMANS, TIARAS,
-    WorldPulse, craft, enchant, essence, plugin, ruins,
+    WorldPulse, craft, enchant, essence, plugin, pouch, ruins,
+};
+use rs09_server::{
+    definitions::item::{ItemDefinition, Registry, Shared},
+    inventory::container::Factory,
+    player::persisted::pouches::Manager,
 };
 use serde_json::{Map, Value, json};
 
@@ -496,6 +501,57 @@ impl rc::Host for World {
         self.emit(json!(["delayScript", ticks]));
         Ok(false)
     }
+    fn skill_level(&mut self, skill: i32) -> Result<i32> {
+        self.emit(json!(["level", skill]));
+        Ok(self.number("level"))
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        self.emit(json!(["freeSlots"]));
+        Ok(self.slots().iter().filter(|s| s.is_null()).count() as i32)
+    }
+    fn replace_all_items(&mut self, id: i32, replace: i32) -> Result<()> {
+        self.emit(json!(["replaceAllItems", id, replace]));
+        for s in self.slots().iter_mut() {
+            if !s.is_null() && s[0] == json!(id) {
+                s[0] = json!(replace);
+            }
+        }
+        Ok(())
+    }
+    fn open_dialogue(&mut self, key: i32, item: i32) -> Result<()> {
+        self.emit(json!(["openDialogue", key, item]));
+        Ok(())
+    }
+}
+
+/// The item definitions the pouches' containers read: every id the cases
+/// use, none stackable.
+fn pouch_definitions() -> Registry {
+    let mut definitions = Registry::default();
+    for id in [0, 1436, 7936, 1438] {
+        definitions.insert(
+            id,
+            Shared::new(ItemDefinition {
+                id,
+                ..Default::default()
+            }),
+        );
+    }
+    definitions
+}
+
+/// The case's pouches: a new PouchManager, then `parse` of the declared
+/// rows.
+fn pouch_manager(state: &Map<String, Value>, factory: &Factory, items: &Registry) -> Manager {
+    let mut manager = Manager::new(factory).unwrap();
+    if let Some(saved) = state.get("pouches") {
+        let saved = rs09_game_core::java_json::parse(&saved.to_string()).unwrap();
+        let rs09_game_core::java_json::Json::Array(rows) = saved else {
+            panic!("pouches is not an array")
+        };
+        manager.parse(&rows, factory, items).unwrap();
+    }
+    manager
 }
 
 impl World {
@@ -670,6 +726,9 @@ pub fn replay(case: &Value) -> Value {
         enchanting: false,
         actions: Vec::new(),
     };
+    let items = pouch_definitions();
+    let factory = Factory::new(&items);
+    let mut manager = pouch_manager(&w.state, &factory, &items);
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {
         w.trace.clear();
@@ -690,6 +749,34 @@ pub fn replay(case: &Value) -> Value {
                 let (n, npc) = node(&op["node"]);
                 plugin::handle(&mut w, &n, npc.as_ref(), op["option"].as_str().unwrap())
                     .map(|b| json!(b))
+            }
+            "pouch" => {
+                let mut pouches = pouch::Pouches {
+                    manager: &mut manager,
+                    factory: &factory,
+                    items: &items,
+                };
+                pouch::handle(
+                    &mut w,
+                    &mut pouches,
+                    int(&op["id"]),
+                    op["option"].as_str().unwrap(),
+                )
+                .map(|b| json!(b))
+            }
+            "repair" => {
+                let mut pouches = pouch::Pouches {
+                    manager: &mut manager,
+                    factory: &factory,
+                    items: &items,
+                };
+                let target = op.get("target").filter(|t| !t.is_null()).map(int);
+                pouch::repair(&mut w, &mut pouches, target).map(|b| json!(b))
+            }
+            "pouches" => {
+                let mut root = rs09_game_core::java_json::Json::object();
+                manager.save(&mut root).unwrap();
+                Ok(serde_json::from_str(&root.get("pouches").unwrap().text()).unwrap())
             }
             "teleport" => essence::teleport(&mut w, &int(&op["npc"])).map(|_| Value::Null),
             "home" => {

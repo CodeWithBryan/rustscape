@@ -13054,6 +13054,10 @@ async fn follow_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+/// ITEM_ACTION_3 (153): an inventory item's third option.
+fn item_option3(id: i32, slot: i32) -> Frame {
+    frame(153, &[&li32(149 << 16), &le16(slot), &le16(id)])
+}
 /// ITEM_ACTION_4 (161): an inventory item's fourth option (Empty).
 fn item_option4(id: i32, slot: i32) -> Frame {
     frame(161, &[&li32(149 << 16), &la16(id), &la16(slot)])
@@ -15862,7 +15866,8 @@ async fn runecrafting_scenario(
         "rcman",
         shop,
         // A bronze pickaxe, the air and water talismans, two water runes,
-        // two pure essence and a silver tiara; a binding necklace worn.
+        // two pure essence, a silver tiara, a small pouch and three more
+        // pure essence; a binding necklace worn.
         &[
             (0, 1265, 1),
             (1, 1438, 1),
@@ -15871,6 +15876,10 @@ async fn runecrafting_scenario(
             (4, 7936, 1),
             (5, 7936, 1),
             (6, 5525, 1),
+            (7, 5509, 1),
+            (8, 7936, 1),
+            (9, 7936, 1),
+            (10, 7936, 1),
         ],
         |save| {
             // Runecrafting level 6 (mist runes' level). The experience
@@ -15998,7 +16007,7 @@ async fn runecrafting_scenario(
         mined,
         "one air rune per rune essence at level 6"
     );
-    assert_eq!(amount(&man, 7936), 2, "the pure essence is kept for later");
+    assert_eq!(amount(&man, 7936), 5, "the pure essence is kept for later");
     assert_eq!(amount(&man, 1436), 0, "the essence is bound");
     assert!(said(
         &man,
@@ -16027,6 +16036,25 @@ async fn runecrafting_scenario(
         man.pump_pinging(&mut ping, Duration::from_millis(200))
             .await;
     }
+
+    // RunePouchPlugin: "Fill" puts three of the five pure essence in the
+    // small pouch ("full" once its three places are taken); "Check".
+    let from = man.messages.len();
+    man.send(item_option1(5509, slot_of(&man, 5509))).await;
+    man.until_pinging(Duration::from_secs(10), "the pouch filled", |c| {
+        amount(c, 7936) == 2
+    })
+    .await;
+    assert!(
+        said(&man, from, "Your pouch is full."),
+        "{:?}",
+        &man.messages[from..]
+    );
+    man.send(item_option3(5509, slot_of(&man, 5509))).await;
+    man.until_pinging(Duration::from_secs(10), "the pouch checked", |c| {
+        said(c, from, "This pouch has space for 0 more essence.")
+    })
+    .await;
 
     // CombinationRunePlugin: the water talisman on the air altar binds the
     // pure essence and the water runes into mist runes; the binding
@@ -16101,6 +16129,20 @@ async fn runecrafting_scenario(
         man.pump_pinging(&mut ping, Duration::from_millis(200))
             .await;
     }
+    // "Empty" gives the three back (with the original's "no essence left"
+    // message, sent whenever the inventory has room for all of them).
+    let from = man.messages.len();
+    man.send(item_option2(5509, slot_of(&man, 5509))).await;
+    man.until_pinging(Duration::from_secs(10), "the pouch emptied", |c| {
+        amount(c, 7936) == 3
+    })
+    .await;
+    assert!(said(&man, from, "Your pouch has no essence left in it."));
+    man.send(item_option3(5509, slot_of(&man, 5509))).await;
+    man.until_pinging(Duration::from_secs(10), "the empty pouch checked", |c| {
+        said(c, from, "This pouch has space for 3 more essence.")
+    })
+    .await;
     man.send(scenery_option(1, 2465, 2841, 4828)).await;
     man.until_pinging(Duration::from_secs(30), "the portal out", |c| {
         c.position() == [2983, 3292, 0]

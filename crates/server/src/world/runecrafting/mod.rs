@@ -15,12 +15,14 @@
 //! - [`craft`]: `RuneCraftPulse`, `CombinationRune.forAltar` and
 //!   `CombinationRunePlugin`;
 //! - [`ruins`]: the `MysteriousRuinListener` port;
-//! - [`enchant`]: the `TalismanEnchantingListener` port.
+//! - [`enchant`]: the `TalismanEnchantingListener` port;
+//! - [`pouch`]: `RunePouchPlugin` and `PouchManager`.
 pub mod craft;
 pub mod data;
 pub mod enchant;
 pub mod essence;
 pub mod plugin;
+pub mod pouch;
 pub mod ruins;
 
 pub use data::*;
@@ -245,6 +247,14 @@ pub trait Host {
     fn add_item(&mut self, id: i32, amount: i32) -> Result<bool>;
     /// `delayScript(player, ticks)`.
     fn delay_script(&mut self, ticks: i32) -> Result<bool>;
+    /// `player.skills.getLevel(skill)`.
+    fn skill_level(&mut self, skill: i32) -> Result<i32>;
+    /// ContentAPI `freeSlots(player)`.
+    fn free_slots(&mut self) -> Result<i32>;
+    /// ContentAPI `replaceAllItems(player, itemId, replaceId)`.
+    fn replace_all_items(&mut self, id: i32, replace: i32) -> Result<()>;
+    /// `player.dialogueInterpreter.open(key, Item(item))`.
+    fn open_dialogue(&mut self, key: i32, item: i32) -> Result<()>;
 }
 
 /// A pulse the ported classes submit to the world's pulser.

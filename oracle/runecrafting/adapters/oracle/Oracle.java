@@ -4,6 +4,8 @@ import content.global.skill.runecrafting.Altar;
 import content.global.skill.runecrafting.CombinationRunePlugin;
 import content.global.skill.runecrafting.MysteriousRuinListener;
 import content.global.skill.runecrafting.TalismanEnchantingListener;
+import content.global.skill.runecrafting.PouchManager;
+import content.global.skill.runecrafting.RunePouchPlugin;
 import content.global.skill.runecrafting.MysteriousRuins;
 import content.global.skill.runecrafting.RuneCraftPulse;
 import content.global.skill.runecrafting.Rune;
@@ -31,6 +33,7 @@ public final class Oracle {
     private static final Player PLAYER = new Player();
     private static RunecraftingPlugin plugin;
     private static final CombinationRunePlugin COMBINATION = new CombinationRunePlugin();
+    private static final RunePouchPlugin POUCHES = new RunePouchPlugin();
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -57,6 +60,9 @@ public final class Oracle {
         W.scripts.clear();
         W.handlers.clear();
         W.actions.clear();
+        PLAYER.pouchManager = new PouchManager(PLAYER);
+        Object saved = W.state.get("pouches");
+        if (saved != null) PLAYER.pouchManager.parse((JSONArray) saved);
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -240,6 +246,15 @@ public final class Oracle {
             case "combine":
                 return COMBINATION.handle(new core.game.interaction.NodeUsageEvent(PLAYER, new Item(i(op.get("used"))),
                         new Scenery(i(op.get("with")), new Location(2841, 4830, 0))));
+            case "pouch":
+                return POUCHES.handle(PLAYER, new Item(i(op.get("id"))), (String) op.get("option"));
+            case "pouches": {
+                JSONObject root = new JSONObject();
+                PLAYER.pouchManager.save(root);
+                return root.get("pouches");
+            }
+            case "repair":
+                return PLAYER.pouchManager.repair(op.get("target") == null ? null : i(op.get("target")));
             case "multiplier":
                 return RuneCraftPulse.getMultiplier(i(op.get("level")), Rune.valueOf((String) op.get("rune")), i(op.get("revision")),
                         Boolean.TRUE.equals(op.get("diary")));

@@ -1061,6 +1061,15 @@ impl item_option::Context for Ctx<'_> {
                 .runecrafting_handle(&p, &node, None, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_rune_pouch_plugin(&h) {
+            // RunePouchPlugin's "fill", "empty", "check" and "drop".
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .rune_pouch_handle(&p, id, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         let extinguish = Live::is_extinguish_plugin(&h);
         if !Live::is_summon_plugin(&h) && !extinguish {
             return refused(&format!(

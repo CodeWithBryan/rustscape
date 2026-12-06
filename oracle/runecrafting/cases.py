@@ -108,6 +108,7 @@ def requests():
     cases += combining()
     cases += ruins()
     cases += enchanting()
+    cases += pouches()
     return cases
 
 
@@ -315,6 +316,78 @@ def enchanting():
         cases.append(dict(state=craft_state(inventory=stacks((TALISMAN_ITEMS[name], 1), (5525, 1))),
                           ops=[listen, dict(op="useWith", used=5525, **{"with": ALTARS[name]}), stages[0],
                                dict(op="set", state=dict(inventory=stacks((5525, 1)))), stages[1], stages[2]]))
+    return cases
+
+
+def saved_pouches(*rows):
+    """PouchManager.save rows: (id, charges, currentCap, [(item, amount), ...])."""
+    return [dict(id=str(i), charges=str(c), currentCap=str(cap),
+                 container=[dict(itemId=str(x), amount=str(n)) for x, n in items]) for i, c, cap, items in rows]
+
+
+def essence(rune=0, pure=0, other=()):
+    return stacks(*([(1436, 1)] * rune + [(7936, 1)] * pure + list(other)))
+
+
+def pouch(i, option):
+    return dict(op="pouch", id=i, option=option)
+
+
+DUMP = dict(op="pouches")
+
+
+def pouches():
+    """RunePouchPlugin over the unmodified PouchManager: every pouch id at each level boundary with every essence mix,
+    mixing kinds, a full pouch, decay of each pouch (a decayed pouch's essence is lost), degrading completely (with
+    and without the pouch in the inventory), the small pouch's zero charges, emptying into a full or nearly full
+    inventory, drop and an unknown option, and repair of one or every pouch."""
+    cases = []
+    mixes = [dict(rune=10), dict(pure=10), dict(rune=4, pure=6), dict(rune=3, pure=3), dict()]
+    for i in range(5508, 5517):
+        for level in [1, 25, 49, 50, 74, 75]:
+            for mix in mixes:
+                cases.append(dict(state=craft_state(level=level, inventory=essence(**mix)),
+                                  ops=[pouch(i, "fill"), DUMP, pouch(i, "check"), pouch(i, "fill"), pouch(i, "empty"), DUMP,
+                                       pouch(i, "empty")]))
+    # A pouch of pure essence filled with rune essence; a full pouch filled again.
+    for i in [5509, 5510, 5512, 5514]:
+        cases.append(dict(state=craft_state(level=99, inventory=essence(rune=5),
+                                            pouches=saved_pouches((i, 50, {5509: 3, 5510: 6, 5512: 9, 5514: 12}[i], [(7936, 2)]))),
+                          ops=[pouch(i, "fill"), DUMP, pouch(i, "empty"), DUMP]))
+    cases.append(dict(state=craft_state(level=99, inventory=essence(rune=5), pouches=saved_pouches((5509, 3, 3, [(1436, 3)]))),
+                      ops=[pouch(5509, "fill"), DUMP, pouch(5509, "check")]))
+    # Decay: the charges run out during the fill.
+    for i, cap in [(5510, 6), (5512, 9), (5514, 12), (5511, 5), (5513, 7), (5515, 9)]:
+        for charges in [1, 3, 6, 40]:
+            for stored in [[], [(1436, 2)]]:
+                cases.append(dict(state=craft_state(level=99, inventory=essence(rune=8, other=[(i, 1)]),
+                                                    pouches=saved_pouches((i - (i % 2 == 1), charges, cap, stored))),
+                                  ops=[pouch(i, "fill"), DUMP, pouch(i, "check"), pouch(i + (i % 2 == 0), "fill"), DUMP]))
+    # Degrading completely: the last capacity of each decayed pouch, the pouch held or not.
+    for i, base, cap in [(5511, 5510, 1), (5513, 5512, 2), (5515, 5514, 3), (5510, 5510, 1)]:
+        for held in [True, False]:
+            cases.append(dict(state=craft_state(level=99, inventory=essence(pure=4, other=[(i, 1)] if held else []),
+                                                pouches=saved_pouches((base, 1, cap, [(7936, 1)]))),
+                              ops=[pouch(i, "fill"), DUMP, pouch(i - 1 if i != 5510 else i, "fill"), DUMP]))
+    # The small pouch with no charges left (parsed): it never loses capacity but is renamed.
+    cases.append(dict(state=craft_state(level=99, inventory=essence(rune=2, other=[(5509, 1)]), pouches=saved_pouches((5509, 0, 3, []))),
+                      ops=[pouch(5509, "fill"), DUMP]))
+    # Emptying into a full or nearly full inventory.
+    for free in [0, 1, 2, 5]:
+        inv = essence(rune=28 - free)
+        cases.append(dict(state=craft_state(level=99, inventory=inv, pouches=saved_pouches((5514, 100, 12, [(7936, 4)]))),
+                          ops=[pouch(5514, "empty"), DUMP, pouch(5515, "empty"), DUMP, pouch(5514, "check")]))
+    # Drop and an option the plugin does not know; the stored essence decides nothing there.
+    for option in ["drop", "use", "check"]:
+        for i in [5509, 5511, 5515]:
+            cases.append(dict(state=craft_state(level=99, inventory=essence(rune=1, pure=2)), ops=[pouch(i, option), DUMP]))
+    # Repair: nothing to repair, one pouch by either id, an unknown id and every pouch, keeping the stored essence.
+    damaged = saved_pouches((5509, 3, 3, [(1436, 1)]), (5510, 20, 4, [(1436, 3)]), (5512, 186, 9, []),
+                            (5514, 9, 1, [(7936, 1)]))
+    for target in [None, 5509, 5510, 5511, 5512, 5515, 5508]:
+        cases.append(dict(state=craft_state(level=99, inventory=essence(other=[(5511, 1), (5515, 1)]), pouches=damaged),
+                          ops=[dict(op="repair", target=target), DUMP, dict(op="repair", target=target), pouch(5510, "check")]))
+    cases.append(dict(state=craft_state(level=99, inventory=essence()), ops=[dict(op="repair", target=None), DUMP]))
     return cases
 
 

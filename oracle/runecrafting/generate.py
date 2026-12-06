@@ -36,6 +36,7 @@ UNMODIFIED = [
     "content/global/skill/runecrafting/MysteriousRuinListener.kt",
     "content/global/skill/runecrafting/RunePouchPlugin.kt",
     "content/global/skill/runecrafting/TalismanEnchantingListener.kt",
+    "content/global/skill/runecrafting/PouchManager.kt",
     "content/global/skill/magic/TeleportMethod.kt",
     "core/game/node/entity/combat/spell/Runes.java",
     "core/game/node/entity/skill/SkillPulse.java",
@@ -78,7 +79,7 @@ OBSERVED = [
     "core/ServerConstants.kt",
     "core/tools/RandomFunction.java",
     "core/tools/Globals.kt",
-    "content/global/skill/runecrafting/PouchManager.kt",
+    "core/game/container/Container.java",
     "content/global/handlers/item/equipment/fistofguthixgloves/FOGGlovesManager.kt",
     "content/minigame/greatorbproject/OrbProjUtils.kt",
     "content/region/asgarnia/falador/diary/FaladorAchievementDiary.kt",
@@ -89,7 +90,7 @@ OBSERVED = [
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged EssenceTeleport, RunecraftingPlugin, RunecraftingData (Staff, Tiara, Talisman, MysteriousRuins, "
-    "Altar), Rune, RuneCraftPulse, CombinationRune, CombinationRunePlugin, MysteriousRuinListener, TalismanEnchantingListener, RunePouchPlugin, "
+    "Altar), Rune, RuneCraftPulse, CombinationRune, CombinationRunePlugin, MysteriousRuinListener, TalismanEnchantingListener, RunePouchPlugin, PouchManager, "
     "TeleportMethod, Runes, SkillPulse, Pulse, StatAttributeKeys, Container, EquipmentSlot, IntType and Quests, compiled "
     "with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. RandomFunction's random members, the Skills "
     "constants, the Great Orb Project altars and the diary task constants are pinned text spliced into adapter shells; "
@@ -98,10 +99,10 @@ SCOPE = (
     "scenery, definitions' handler maps, ClassScanner.definePlugin, UseWithHandler.addHandler, the InteractionListener "
     "registrations, Projectile, the world pulser, ClimbActionHandler, the minimap packet, TeleportEvent dispatch and "
     "every ContentAPI member the content calls are recording adapters whose answers come from declared case state; "
-    "they are service inputs, not ports. PouchManager is a recording stand-in. The driver calls the registered "
+    "they are service inputs, not ports. The pouches' Container is an adapter modelling the original's add, remove, contains, getAmount, freeSlots, get, shift, isEmpty and toArray for non-stackable items (a service input; the real class is pinned by inventory-oracle). The driver calls the registered "
     "plugin's handle, EssenceTeleport's teleport and home, the submitted world pulses' bodies (pulse()), "
     "RuneCraftPulse's Pulse.update(), CombinationRunePlugin.handle, RuneCraftPulse.getMultiplier, and the "
-    "MysteriousRuinListener and TalismanEnchantingListener handlers, their queued scripts and dialogue actions, directly; no pulse runner, option dispatch, "
+    "MysteriousRuinListener and TalismanEnchantingListener handlers, their queued scripts and dialogue actions, RunePouchPlugin's handle and PouchManager's repair, parse and save, directly; no pulse runner, option dispatch, "
     "movement, interface, projectile, audio, teleport, inventory or quest behaviour is established by this corpus."
 )
 

@@ -208,3 +208,18 @@ fun teleport(entity: Entity, loc: Location, type: TeleportManager.TeleportType =
 fun lock(entity: Entity, duration: Int) { entity.lock(duration) }
 
 fun unlock(entity: Entity) { entity.unlock() }
+
+fun freeSlots(player: Player): Int {
+    W.emit("freeSlots")
+    return W.list("inventory").count { it == null }
+}
+
+/** The inventory's items of the id are renamed in place (the declared equipment and banks hold no pouches). */
+@Suppress("UNCHECKED_CAST")
+fun replaceAllItems(player: Player, itemId: Int, replaceId: Int) {
+    W.emit("replaceAllItems", itemId, replaceId)
+    for (o in W.list("inventory")) {
+        val s = o as JSONArray? ?: continue
+        if ((s[0] as Number).toInt() == itemId) s[0] = replaceId
+    }
+}
