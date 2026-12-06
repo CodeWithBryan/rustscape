@@ -15757,6 +15757,173 @@ async fn listener_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
 /// player plays it. Each part is a fresh character from traceone's save.
 async fn slayer_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     slayer_save_part(address, saves).await;
+    slayer_kill_part(address, saves).await;
+    slayer_next_task_part(address, saves).await;
+}
+
+/// The kill hook: a character holding Turael's task of 2 birds (task 7)
+/// kills two chickens by Lumbridge; each kill sends the task varp (2502,
+/// the task flags above bit 4: the task, and the count at bit 7) with the
+/// count one lower and Slayer experience; the second completes the task
+/// with Turael's two messages, and the save holds the count 0, a streak and
+/// a total of 1.
+async fn slayer_kill_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    // Master TURAEL (0), task BIRDS (7), 2 left.
+    let task_flags = (7 << 4) | (2 << 11);
+    write_save_with(
+        &players,
+        "traceone",
+        "slayerkill",
+        [3232, 3294, 0],
+        &[],
+        |save| {
+            for skill in [0, 2] {
+                save["skills"][skill]["static"] = Value::String("40".into());
+                save["skills"][skill]["dynamic"] = Value::String("40".into());
+                save["skills"][skill]["experience"] = Value::String("37224.0".into());
+            }
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "0", "totalTasks": "0", "equipmentFlags": 0,
+                "taskFlags": task_flags, "rewardFlags": 0,
+            });
+        },
+    );
+    let mut one = enter(address, "slayerkill").await;
+    one.until(Duration::from_secs(10), "slayerkill's NPCs", |c| {
+        !c.npcs.actors.is_empty()
+    })
+    .await;
+    let wire = |f: &Frame| {
+        let mut wire = vec![];
+        f.write(Direction::ServerToClient, None, &mut wire).unwrap();
+        wire
+    };
+    let slayer_xp = |c: &Client| c.skills.get(&18).map(|s| s.1).unwrap_or(0);
+    for left in [1, 0] {
+        let varp = {
+            let mut w = vec![];
+            updates::varp(2502, 7 | (left << 7))
+                .write(Direction::ServerToClient, None, &mut w)
+                .unwrap();
+            w
+        };
+        let xp_before = slayer_xp(&one);
+        let from = one.frames.len();
+        attack_nearest(&mut one, &[41, 1017], "chicken").await;
+        let end = Instant::now() + Duration::from_secs(90);
+        let mut ping = Instant::now();
+        while !one.frames[from..].iter().any(|f| wire(f) == varp) {
+            assert!(
+                Instant::now() < end,
+                "slayerkill: no task varp with {left} left"
+            );
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        one.until(Duration::from_secs(10), "the Slayer experience", |c| {
+            slayer_xp(c) > xp_before
+        })
+        .await;
+        eprintln!(
+            "slayerkill: a chicken died; varp 2502 = {}, {left} left; Slayer experience {xp_before} -> {}",
+            7 | (left << 7),
+            slayer_xp(&one)
+        );
+    }
+    for line in [
+        "You've completed your task; Tasks from Turael do not award points.",
+        "Return to a Slayer master.",
+    ] {
+        one.until(Duration::from_secs(10), line, |c| {
+            c.messages.iter().any(|(_, m)| m == line)
+        })
+        .await;
+    }
+    eprintln!("slayerkill: the task is complete with Turael's messages");
+    let before = save_stamp(&players, "slayerkill");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayerkill",
+        before,
+        "the slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    let section = &save["slayer"];
+    assert_eq!(section["taskFlags"], serde_json::json!(7 << 4), "{section}");
+    assert_eq!(section["taskStreak"], serde_json::json!("1"), "{section}");
+    assert_eq!(section["totalTasks"], serde_json::json!("1"), "{section}");
+    eprintln!("slayerkill's saved slayer section: {section}");
+}
+
+/// Another assignment: the character who completed Turael's task asks him
+/// for another and is given one (the world's generator draws it), then
+/// answers "Okay, great!" to the offer of tips.
+async fn slayer_next_task_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "slayernext",
+        [2931, 3533, 0],
+        &[],
+        |save| {
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "1", "totalTasks": "1", "equipmentFlags": 0,
+                "taskFlags": 7 << 4, "rewardFlags": 0,
+            });
+        },
+    );
+    let mut one = enter(address, "slayernext").await;
+    let turael = 8273;
+    talk_to_any(
+        &mut one,
+        &[turael],
+        "'Ello, and what are you after, then?",
+        241,
+    )
+    .await;
+    converse(
+        &mut one,
+        turael,
+        Press::Next,
+        "I need another assignment.",
+        230,
+    )
+    .await;
+    let pick = Press::Pick("I need another assignment.");
+    converse(&mut one, turael, pick, "I need another assignment.", 64).await;
+    let from = one.texts.len();
+    // The first line is wider than the chatbox: the live world's line wrap
+    // (the owner's difference) moves its last word to the second line.
+    let new_task = "Excellent, you're doing great. Your new task is to";
+    converse(&mut one, turael, Press::Next, new_task, 242).await;
+    let said: Vec<String> = one.texts[from..].iter().map(|t| t.2.clone()).collect();
+    eprintln!("slayernext: Turael says {said:?}");
+    converse(&mut one, turael, Press::Next, "Got any tips for me?", 228).await;
+    let pick = Press::Pick("Okay, great!");
+    converse(&mut one, turael, pick, "Okay, great!", 64).await;
+    let before = save_stamp(&players, "slayernext");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayernext",
+        before,
+        "the slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    let flags = save["slayer"]["taskFlags"].as_i64().unwrap();
+    let amount = (flags >> 11) & 0xff;
+    assert!(amount > 0, "a new task with a count: {flags}");
+    eprintln!(
+        "slayernext: the new task {} x {amount}",
+        (flags >> 4) & 0x7f
+    );
 }
 
 /// The `slayer` section of the save: a character whose file holds a task
