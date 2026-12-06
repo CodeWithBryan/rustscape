@@ -7,6 +7,7 @@
 use rs09_server::world::spells::modern::{
     self as m, Attr, Error, Event, Host, ItemNode, MovementPulse, Result, Script, Strength, Target,
 };
+use rs09_server::world::spells::plugins::{self as p, CastTarget, GroundInfo};
 use serde_json::{Map, Value, json};
 
 fn bits(v: f64) -> String {
@@ -26,6 +27,28 @@ pub struct World {
     movement: Option<MovementPulse<Scenery>>,
     script: Option<Script>,
     orb: Option<m::SkillDialogue>,
+    pulse: Option<p::Pulse<Ground>>,
+    timer: bool,
+}
+
+/// A ground item of a case (the target, or the manager's answer), with the
+/// Ahab beer marked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ground {
+    pub info: GroundInfo,
+    pub ahab: bool,
+}
+
+fn ground_of(v: &Value) -> Ground {
+    Ground {
+        info: GroundInfo {
+            id: v["id"].as_i64().unwrap() as i32,
+            amount: v["amount"].as_i64().unwrap() as i32,
+            charge: v["charge"].as_i64().unwrap() as i32,
+            at: loc(&v["at"]).unwrap(),
+        },
+        ahab: false,
+    }
 }
 
 fn loc(v: &Value) -> Option<[i32; 3]> {
@@ -42,7 +65,7 @@ impl World {
         self.trace.push(row);
     }
     fn flag(&self, key: &str) -> bool {
-        self.state[key] == Value::Bool(true)
+        self.state.get(key) == Some(&Value::Bool(true))
     }
     fn number(&self, key: &str) -> i32 {
         self.state[key].as_i64().unwrap() as i32
@@ -477,6 +500,297 @@ impl Host for World {
     }
 }
 
+impl p::Host for World {
+    type Ground = Ground;
+
+    fn ground_info(&mut self, ground: &Ground) -> Result<GroundInfo> {
+        Ok(ground.info)
+    }
+    fn node_location(&mut self, node: &Scenery) -> Result<Option<[i32; 3]>> {
+        Ok(Some(node.at))
+    }
+    fn is_ahab_beer(&mut self, ground: &Ground) -> bool {
+        ground.ahab
+    }
+    fn spell_book(&mut self) -> Result<i32> {
+        self.emit(json!(["spellBook"]));
+        Ok(self
+            .state
+            .get("book")
+            .and_then(|b| b.as_i64())
+            .map_or(192, |b| b as i32))
+    }
+    fn face_temporary(&mut self, target: i32, ticks: i32) -> Result<()> {
+        self.emit(json!(["faceTemporary", target, ticks]));
+        Ok(())
+    }
+    fn level_assist(&mut self, skill: i32, discard: bool) -> Result<i32> {
+        self.emit(json!(["levelAssist", skill, discard]));
+        Ok(self.state["levels"]
+            .get(skill.to_string())
+            .map_or(1, |v| v.as_i64().unwrap() as i32))
+    }
+    fn autocast(&mut self) -> Result<Option<i32>> {
+        self.emit(json!(["autocast"]));
+        Ok(self
+            .state
+            .get("autocast")
+            .and_then(|v| v.as_i64())
+            .map(|v| v as i32))
+    }
+    fn random(&mut self, max: i32) -> Result<i32> {
+        self.emit(json!(["random", max]));
+        let draws = self.state.get_mut("draws").unwrap().as_array_mut().unwrap();
+        Ok(draws.remove(0).as_i64().unwrap() as i32)
+    }
+    fn graphics(&mut self, g: Option<m::Graphics>) -> Result<()> {
+        self.emit(json!([
+            "graphics",
+            g.map(|g| json!([g.id, g.height, g.delay]))
+        ]));
+        Ok(())
+    }
+    fn animate(&mut self, a: Option<m::Animation>) -> Result<()> {
+        self.emit(json!(["animate", a.map(|a| json!([a.id, a.priority]))]));
+        Ok(())
+    }
+    fn add_experience_mod(&mut self, skill: i32, amount: f64, player_mod: bool) -> Result<()> {
+        self.emit(json!(["xpMod", skill, bits(amount), player_mod]));
+        Ok(())
+    }
+    fn inventory_add_charged(&mut self, id: i32, amount: i32, charge: i32) -> Result<bool> {
+        self.emit(json!(["add", id, amount, charge]));
+        Ok(self.put(id, amount))
+    }
+    fn replace_slot(&mut self, slot: i32, id: i32, amount: i32) -> Result<Option<ItemNode>> {
+        self.emit(json!(["replaceSlot", slot, id, amount, "INVENTORY"]));
+        let old = self.inv()[slot as usize].clone();
+        self.inv()[slot as usize] = json!([id, amount]);
+        Ok(old.as_array().map(|s| ItemNode {
+            id: s[0].as_i64().unwrap() as i32,
+            amount: s[1].as_i64().unwrap() as i32,
+            slot,
+        }))
+    }
+    fn monitor(&mut self, kind: &str, message: &str) -> Result<()> {
+        self.emit(json!(["monitor", kind, message]));
+        Ok(())
+    }
+    fn shape_for(&mut self, item: i32) -> Result<Option<p::Shape>> {
+        self.emit(json!(["shapeFor", item]));
+        Ok(match self.state.get("shape").and_then(|v| v.as_str()) {
+            None => None,
+            Some("BONUS") => Some(p::Shape::Bonus),
+            Some(_) => Some(p::Shape::Shape),
+        })
+    }
+    fn mta_points(&mut self, index: i32, points: i32) -> Result<()> {
+        self.emit(json!(["mtaPoints", index, points]));
+        Ok(())
+    }
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["openInterface", id]));
+        Ok(())
+    }
+    fn close_interface(&mut self) -> Result<bool> {
+        self.emit(json!(["closeInterface"]));
+        Ok(true)
+    }
+    fn item_zoom(
+        &mut self,
+        item: i32,
+        amount: i32,
+        zoom: i32,
+        iface: i32,
+        child: i32,
+    ) -> Result<()> {
+        self.emit(json!(["itemZoom", item, amount, zoom, iface, child]));
+        Ok(())
+    }
+    fn contains_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["containsItem", id, amount]));
+        Ok(self.amount_of(id) >= amount)
+    }
+    fn run_pulse(&mut self, pulse: p::Pulse<Ground>) -> Result<()> {
+        self.emit(json!(["run", pulse.describe()]));
+        self.pulse = Some(pulse);
+        Ok(())
+    }
+    fn submit_pulse(&mut self, pulse: p::Pulse<Ground>) -> Result<()> {
+        self.emit(json!(["submit", pulse.describe()]));
+        self.pulse = Some(pulse);
+        Ok(())
+    }
+    fn is_locked(&mut self, key: &str) -> Result<bool> {
+        self.emit(json!(["isLocked", key]));
+        Ok(self.listed("locks", key))
+    }
+    fn lock_named(&mut self, key: &str, ticks: i32) -> Result<()> {
+        self.emit(json!(["lockNamed", key, ticks]));
+        Ok(())
+    }
+    fn remove_timer(&mut self, identifier: &str) -> Result<()> {
+        self.emit(json!(["removeTimer", identifier]));
+        Ok(())
+    }
+    fn spawn_timer(&mut self, identifier: &str) -> Result<bool> {
+        self.emit(json!(["spawnTimer", identifier]));
+        Ok(identifier == p::SPELL_CHARGE && !self.flag("noSpellCharge"))
+    }
+    fn register_timer(&mut self, identifier: &str, interval: i32) -> Result<()> {
+        self.emit(json!(["registerTimer", identifier, interval]));
+        self.timer = true;
+        Ok(())
+    }
+    fn interaction_locked(&mut self) -> Result<bool> {
+        self.emit(json!(["interactionLocked"]));
+        Ok(self.flag("interactionLocked"))
+    }
+    fn component_locked(&mut self) -> Result<bool> {
+        self.emit(json!(["componentLocked"]));
+        Ok(self.flag("componentLocked"))
+    }
+    fn projectile_clipped(&mut self, ground: &Ground, check_close: bool) -> Result<bool> {
+        self.emit(json!(["projectileClipped", ground.info.id, check_close]));
+        Ok(self
+            .state
+            .get("clipped")
+            .is_none_or(|v| v == &Value::Bool(true)))
+    }
+    fn can_take(&mut self, ground: &Ground, kind: i32) -> Result<bool> {
+        self.emit(json!(["canTake", ground.info.id, kind]));
+        Ok(self
+            .state
+            .get("canTake")
+            .is_none_or(|v| v == &Value::Bool(true)))
+    }
+    fn spell_blocked(&mut self, spell_id: i32, ground: &Ground) -> Result<bool> {
+        self.emit(json!(["spellBlocked", spell_id, ground.info.id]));
+        Ok(self.flag("blocked"))
+    }
+    fn interpreter_dialogue(&mut self, text: &str) -> Result<()> {
+        self.emit(json!(["interpreterDialogue", text]));
+        Ok(())
+    }
+    fn open_dialogue(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["openDialogue", id]));
+        Ok(())
+    }
+    fn send_projectile(
+        &mut self,
+        start: [i32; 3],
+        end: [i32; 3],
+        id: i32,
+        start_height: i32,
+        end_height: i32,
+        start_delay: i32,
+        speed: i32,
+        angle: i32,
+        distance: i32,
+    ) -> Result<()> {
+        self.emit(json!([
+            "projectile",
+            start,
+            end,
+            id,
+            start_height,
+            end_height,
+            start_delay,
+            speed,
+            angle,
+            distance
+        ]));
+        Ok(())
+    }
+    fn ground_item(&mut self, id: i32, at: [i32; 3]) -> Result<Option<Ground>> {
+        self.emit(json!(["groundItem", id, at]));
+        Ok(match self.state.get("groundNow") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) if s == "ahab" => Some(Ground {
+                info: GroundInfo {
+                    id: 1917,
+                    amount: 1,
+                    charge: 1000,
+                    at: [3049, 3257, 0],
+                },
+                ahab: true,
+            }),
+            Some(v) => Some(ground_of(v)),
+        })
+    }
+    fn ground_active(&mut self, _: &Ground) -> Result<bool> {
+        self.emit(json!(["groundActive"]));
+        Ok(self.flag("groundActive"))
+    }
+    fn destroy_ground(&mut self, ground: &Ground) -> Result<()> {
+        self.emit(json!(["destroyGround", ground.info.id]));
+        Ok(())
+    }
+    fn positioned_graphics(&mut self, g: m::Graphics, at: [i32; 3]) -> Result<()> {
+        self.emit(json!(["positionedGraphics", g.id, g.height, g.delay, at]));
+        Ok(())
+    }
+    fn move_statue(&mut self) -> Result<()> {
+        self.emit(json!(["moveStatue"]));
+        Ok(())
+    }
+    fn bounty(&mut self) -> Result<Option<p::Bounty>> {
+        self.emit(json!(["extension", "BountyHunterActivity"]));
+        let Some(spec) = self.state.get("bounty").and_then(|v| v.as_object()) else {
+            return Ok(None);
+        };
+        if spec.get("entry") == Some(&Value::Bool(false)) {
+            return Ok(Some(p::Bounty { target: None }));
+        }
+        Ok(Some(p::Bounty {
+            target: Some(spec.get("target").and_then(loc)),
+        }))
+    }
+    fn stunned(&mut self) -> Result<bool> {
+        self.emit(json!(["stunned"]));
+        Ok(self.flag("stunned"))
+    }
+    fn in_combat(&mut self) -> Result<bool> {
+        self.emit(json!(["inCombat"]));
+        Ok(self.flag("inCombat"))
+    }
+    fn bounty_chase(&mut self, to: p::Chase) -> Result<()> {
+        let to = match to {
+            p::Chase::Target => json!(7),
+            p::Chase::Tile(at) => json!(at),
+        };
+        self.emit(json!(["movementTo", to]));
+        self.emit(json!(["runTyped", "STANDARD"]));
+        self.emit(json!(["movementPulse"]));
+        Ok(())
+    }
+    fn teleport_location_near(&mut self, at: [i32; 3], radius: i32) -> Result<Option<[i32; 3]>> {
+        self.emit(json!(["teleportLocationNear", at, radius]));
+        Ok(self.state.get("teleportNear").and_then(loc))
+    }
+    fn teleport_with_audio(&mut self, at: Option<[i32; 3]>, audio: i32) -> Result<bool> {
+        let at = at.ok_or(Error::Null)?;
+        self.emit(json!(["teleportAudio", at, "NORMAL", audio]));
+        Ok(self.flag("teleportSent"))
+    }
+    fn stop_teleport(&mut self) -> Result<()> {
+        self.emit(json!(["stopTeleport"]));
+        Ok(())
+    }
+}
+
+fn cast_target(world: &World, spec: &Value) -> CastTarget<Scenery, Ground> {
+    match spec["kind"].as_str().unwrap() {
+        "self" => CastTarget::Caster,
+        "ground" => CastTarget::Ground(ground_of(spec)),
+        _ => match node(world, spec) {
+            Target::Item(item) => CastTarget::Item(item),
+            Target::Node(n, id) => CastTarget::Scenery(n, id),
+            Target::None => panic!("cast without a node"),
+        },
+    }
+}
+
 fn node(world: &World, spec: &Value) -> Target<Scenery> {
     if spec.is_null() {
         return Target::None;
@@ -544,6 +858,42 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             m::skill_create(world, &dialogue, int("amount"))?;
             Ok(Value::Null)
         }
+        "spells" => Ok(Value::Array(
+            p::registrations()
+                .iter()
+                .map(|s| {
+                    json!([
+                        s.book.name(),
+                        s.spell_id,
+                        s.class.name(),
+                        s.spell_id,
+                        s.level,
+                        bits(s.experience),
+                        p::delay(s),
+                        s.runes
+                            .map(|r| r.iter().map(|(i, a)| json!([i, a])).collect::<Vec<_>>())
+                    ])
+                })
+                .collect(),
+        )),
+        "cast" => {
+            let book =
+                rs09_server::world::spells::SpellBook::from_name(op["book"].as_str().unwrap())
+                    .unwrap();
+            let target = cast_target(world, &op["node"]);
+            Ok(json!(p::cast_spell(world, book, int("spell"), &target)?))
+        }
+        "pulse" => {
+            let pulse = world.pulse.clone().ok_or(Error::Null)?;
+            Ok(json!(p::pulse(world, &pulse)?))
+        }
+        "bolt" => Ok(json!(p::bolt_interface(world, int("button"))?)),
+        "timer" => {
+            if !world.timer {
+                return Err(Error::Null);
+            }
+            Ok(json!(p::spell_charge_run(world)?))
+        }
         other => panic!("op {other}"),
     }
 }
@@ -555,6 +905,8 @@ pub fn replay(case: &Value) -> Value {
         movement: None,
         script: None,
         orb: None,
+        pulse: None,
+        timer: false,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

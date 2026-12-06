@@ -8,5 +8,6 @@ import oracle.W;
 public abstract class MovementPulse extends Pulse {
     public static final MovementPulse WALKING = new MovementPulse(null, null, null) { @Override public boolean pulse() { return true; } };
     public MovementPulse(Entity mover, Node destination, Pathfinder finder) { }
+    public MovementPulse(Entity mover, Node destination) { W.emit("movementTo", destination instanceof core.game.world.map.Location ? ((core.game.world.map.Location) destination).json() : (Object) destination.getId()); }
     @Override public boolean update() { W.emit("walkStep"); return false; }
 }

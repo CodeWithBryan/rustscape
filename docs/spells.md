@@ -42,7 +42,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
   suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
-  with Python/JDK 11, plus `suite::spells::`. Preserve the 332 cases. Keep
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 610 cases. Keep
   the id-specific key before the generic one (and the charge orbs' stray
   id 3 registration), removeWeakScripts before the dispatch, the movement
   pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
@@ -59,7 +59,28 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   checks (coins, tradeable or alchemizable, the playground, the coin space
   only for a stack) before the visuals and the removal, superheat's ore
   walk from the highest bar down and its smithing level message, and the
-  bone conversion's per-slot replacement. The live binding is
+  bone conversion's per-slot replacement. For the non-combat `MagicSpell`
+  plugins (`spells::plugins`: `MagicSpell.castSpell`'s non-combat branch,
+  `meetsRequirements`, `EnchantSpell`, `EnchantCrossbowSpell` with
+  `BoltEnchantingInterface`, `ChargeSpell` with `SpellCharge.run`,
+  `TelekineticGrabSpell`, `BountyLocateSpell`) the same suite and oracle
+  apply. Keep castSpell's order (the magic delay, the registry, the book
+  read, the 15-tile Euclidean check and facing for a node with a location
+  other than the caster, `faceTemporary(target, 1)` for an entity, the
+  body, experience with `playerMod` true through `getExperience(player)`,
+  the delay only when not already later, the event with the target's id),
+  the assisted level read (`getLevel(MAGIC, false)`) and the capital
+  "Magic" level message, the autocast staff check reading the weapon's
+  name twice, the staff of light's draw before the runes, the rune message
+  with the unlowered item name, `visualize`'s global audio with delay 20,
+  the enchant's viewed tab before the lookup and its MTA shapes in every
+  level's map, the Enchantment Chamber's three-quarter experience (the zone
+  read twice), the bolt interface's own staff check (no combination runes)
+  and its second rune check in the pulse after the bolts are swapped, the
+  charge's named lock before the runes and its timer removed before the
+  new one, the grab's checks before the runes and the pulse delay `(int)
+  (2 + distance * 0.5)`, and the bounty locate's runes kept while in
+  combat-free teleport until the teleport is sent. The live binding is
   world/live/modern_spells.rs: run the live_world `teleport`, `magic`,
   `modernteleports`, `alchemy`, `superheat` and `bonesto` scenarios after
   changing it.
@@ -311,6 +332,46 @@ bones become bananas in their slots, with the runes and 25 experience.
 Bones to peaches (the saved Mage Training Arena unlock) and the
 Creature Graveyard's bones are covered by the corpus only.
 
+## Non-combat `MagicSpell` plugins (`spells::plugins`)
+
+`spells::plugins` ports the standard book's non-combat `MagicSpell`
+plugins with the cast path they run on: `MagicSpell.castSpell`'s
+non-combat branch (`cast_spell`), `meetsRequirements` and
+`checkLevelRequirement` of a non-combat spell, `visualize`, and the
+classes `EnchantSpell` (buttons 5, 16, 28, 36, 51, 61: sapphire to onyx
+jewellery and the MTA shapes), `EnchantCrossbowSpell` (button 3, which
+opens interface 432) with `BoltEnchantingInterface` (`bolt_interface`
+and its pulse), `ChargeSpell` (58) with the `SpellCharge` timer's `run`
+(`spell_charge_run`), `TelekineticGrabSpell` (19, with its grab pulse)
+and `BountyLocateSpell` (60). Its `Host` extends `spells::modern::Host`
+with the services these classes call (each one recorded call, as in
+`spells::modern`); the pulses are values the host keeps and hands back
+(`pulse`). The registrations are `registered(book, button)` (the
+original's plugin scan registers them by `newInstance`;
+`BountyLocateSpell` only once the low-level Bounty Hunter activity
+registers, which the pinned start-up does).
+
+The modern-spells corpus covers them (278 of its 610 cases): the
+registration table; every enchant level on each of its jewellery and the
+five shapes, other items, the caster as target, the level boundary, each
+rune short, exact runes, staves, the staff of light's draws, the autocast
+staff checks, a combination rune, a stale `spell:runes`, the magic delay,
+the other books, and the Enchantment Chamber's experience and points
+(shapes, the conversion counter, the bonus shape, the dragonstone); the
+crossbow spell and every bolt type at 1, 10 and 25 bolts, the level, each
+rune short, no bolts, the space check, runes gone before the pulse and
+staves; Charge with its lock, level, runes, staff and the timer's run;
+Telekinetic grab at distances and planes, each refusal (locks, the clip,
+space, `canTake`, the spell block, level, runes) and the pulse (the item
+gone, inactive, Ahab's beer, the Telekinetic Theatre's statue, a charged
+item); Bounty locate without an activity, entry or target, frozen and
+stunned, in combat (the chase and its clamped tile) and out of combat
+(the teleport sent or refused). The stand-ins answer the ground item
+manager, `PickupHandler.canTake`, `isProjectileClipped`, `SpellBlocks`,
+the timer registry, the interface manager, the MTA zones, the Bounty
+Hunter activity and the teleporter from the case: those subsystems are
+not established here.
+
 ## Reference tests
 
 ```powershell
@@ -381,9 +442,7 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 ## Not ported
 
-The standard book's non-combat MagicSpell plugins (enchanting jewellery
-and crossbow bolts, Charge, Telekinetic grab, Bounty locate, Teleother)
-and the whole lunar book; the house teleport's player-owned house
+`TeleotherSpells` and the whole lunar book; the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); the movement pulse of
 a listener with a target node and the charge-orb skill dialogue (the
 library has both, verified; the live world refuses them by name, so

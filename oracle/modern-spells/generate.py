@@ -41,6 +41,14 @@ UNMODIFIED = [
     "content/global/skill/prayer/Bones.kt",
     "content/global/skill/smithing/smelting/Bar.java",
     "content/data/Quests.kt",
+    "core/game/node/entity/combat/spell/MagicSpell.java",
+    "content/minigame/mta/EnchantSpell.kt",
+    "content/global/skill/magic/modern/EnchantCrossbowSpell.java",
+    "content/global/handlers/iface/BoltEnchantingInterface.java",
+    "content/global/skill/magic/modern/ChargeSpell.java",
+    "content/global/skill/magic/modern/SpellCharge.kt",
+    "content/minigame/mta/TelekineticGrabSpell.java",
+    "content/minigame/bountyhunter/BountyLocateSpell.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -67,6 +75,21 @@ OBSERVED = [
     "content/minigame/mta/impl/GraveyardZone.java",
     "content/global/handlers/iface/tabs/MagicTabInterface.kt",
     "core/net/packet/PacketProcessor.kt",
+    "core/game/node/entity/player/link/SpellBookManager.java",
+    "core/game/node/entity/combat/spell/SpellBlocks.java",
+    "core/game/node/entity/combat/CombatSwingHandler.kt",
+    "core/game/node/entity/impl/Projectile.java",
+    "core/game/node/item/GroundItem.java",
+    "core/game/node/item/GroundItemManager.java",
+    "core/game/interaction/SpecialGroundItems.java",
+    "core/game/global/action/PickupHandler.kt",
+    "core/game/system/timer/PersistTimer.kt",
+    "core/tools/RandomFunction.java",
+    "content/minigame/mta/impl/EnchantingZone.java",
+    "content/minigame/mta/impl/TelekineticZone.java",
+    "content/minigame/mta/MageTrainingArenaPlugin.java",
+    "content/minigame/bountyhunter/BountyHunterActivity.java",
+    "content/minigame/bountyhunter/BountyEntry.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = corpus.SCOPE

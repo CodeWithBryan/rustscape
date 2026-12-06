@@ -88,3 +88,29 @@ fun sendSkillDialogue(player: Player, init: SkillDialogueBuilder.() -> Unit) {
     builder.init()
     W.emit("skillDialogue", *builder.items.toTypedArray())
 }
+
+/** replaceSlot(player, slot, item): the inventory slot's item becomes the given one (recorded); the old item is answered. */
+fun replaceSlot(player: Player, slot: Int, item: Item, currentItem: Item? = null, container: Container = Container.INVENTORY): Item? {
+    W.emit("replaceSlot", slot, item.id, item.amount, container.name)
+    val inv = W.array("inv")
+    val old = inv[slot] as org.json.simple.JSONArray?
+    val row = org.json.simple.JSONArray(); row.add(item.id); row.add(item.amount)
+    val previous = if (old == null) null else Item.inSlot((old[0] as Number).toInt(), (old[1] as Number).toInt(), slot)
+    @Suppress("UNCHECKED_CAST") (inv as java.util.ArrayList<Any?>)[slot] = row
+    W.slots.remove(slot)
+    return previous
+}
+fun hasSpaceFor(player: Player, item: Item): Boolean = player.inventory.hasSpaceFor(item)
+fun removeTimer(entity: Entity, identifier: String) { W.emit("removeTimer", identifier) }
+fun registerTimer(entity: Entity, timer: core.game.system.timer.RSTimer?) {
+    if (timer == null) return
+    W.emit("registerTimer", timer.identifier, timer.runInterval)
+    W.timer = timer
+}
+/** spawnTimer(identifier): the registry's instance (SpellCharge is the only one the sources spawn), recorded. */
+fun spawnTimer(identifier: String, vararg args: Any): core.game.system.timer.RSTimer? {
+    W.emit("spawnTimer", identifier)
+    return if (identifier == "magic:spellcharge" && !W.flag("noSpellCharge")) content.global.skill.magic.modern.SpellCharge() else null
+}
+fun hasTimerActive(entity: Entity, identifier: String): Boolean = (entity as Player).timers.getTimer(identifier) != null
+fun isStunned(entity: Entity): Boolean { W.emit("stunned"); return W.flag("stunned") }

@@ -1,5 +1,10 @@
 package core.game.node.entity;
 import core.game.node.Node;
+import core.game.node.entity.impl.Properties;
+import core.game.node.entity.lock.ActionLocks;
+import core.game.node.entity.player.Player;
+import core.game.node.entity.player.link.TeleportManager;
+import core.game.node.entity.skill.Skills;
 import core.game.node.item.Item;
 import core.game.world.update.flag.context.Animation;
 import core.game.world.update.flag.context.Graphics;
@@ -48,4 +53,30 @@ public abstract class Entity extends Node {
     public void lock(int ticks) { W.emit("lock", ticks); }
     public void faceLocation(core.game.world.map.Location location) { W.emit("faceLocation", location == null ? null : location.json()); }
     public void face(Entity entity) { W.emit("faceEntity", entity.getId()); }
+    /** faceTemporary(entity, ticks): the target's id. */
+    public boolean faceTemporary(Entity entity, int ticks) { W.emit("faceTemporary", entity.getId(), ticks); return true; }
+    /** graphics(graphics): null is recorded as null. */
+    public boolean graphics(Graphics graphics) {
+        W.emit("graphics", graphics == null ? null : row(graphics.getId(), graphics.getHeight(), graphics.getDelay()));
+        return true;
+    }
+    /** animate(animation): null is recorded as null. */
+    public boolean animate(Animation animation) {
+        W.emit("animate", animation == null ? null : row(animation.getId(), animation.getPriority().name()));
+        return true;
+    }
+    @SuppressWarnings("unchecked")
+    private static JSONArray row(Object... values) { JSONArray a = new JSONArray(); for (Object v : values) a.add(v); return a; }
+    public Skills getSkills() { return new Skills(); }
+    public ActionLocks getLocks() { return new ActionLocks(); }
+    public TeleportManager getTeleporter() { return new TeleportManager(); }
+    public Properties getProperties() { return new Properties(); }
+    public Player asPlayer() { return (Player) this; }
+    /** getExtension(clazz): the case's bounty hunter activity, the only extension the sources ask for. */
+    @SuppressWarnings("unchecked")
+    public <T> T getExtension(Class<T> clazz) {
+        W.emit("extension", clazz.getSimpleName());
+        if (!(W.state.get("bounty") instanceof JSONObject)) return null;
+        return (T) new content.minigame.bountyhunter.BountyHunterActivity((JSONObject) W.state.get("bounty"));
+    }
 }

@@ -12,6 +12,14 @@ public final class W {
     public static JSONArray trace;
     /** The movement pulse SpellListeners.run last gave the pulse manager. */
     public static core.game.interaction.MovementPulse movement;
+    /** The pulse the content last ran on the pulse manager or submitted to the world's pulser. */
+    public static core.game.system.task.Pulse pulse;
+    /** The component plugin ComponentDefinition.put last registered. */
+    public static core.game.component.ComponentPlugin component;
+    /** The inventory items handed out (a slot's node, toArray), by slot: the container's own objects. */
+    public static java.util.Map<Integer, core.game.node.item.Item> slots = new java.util.HashMap<>();
+    /** The timer the content last registered. */
+    public static core.game.system.timer.RSTimer timer;
     /** The script the content last queued. */
     public static kotlin.jvm.functions.Function1<Integer, Boolean> script;
     /** The skill dialogue's create callback and its max amount callback. */

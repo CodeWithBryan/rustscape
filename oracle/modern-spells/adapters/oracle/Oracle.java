@@ -22,10 +22,19 @@ import org.json.simple.parser.JSONParser;
 /** Drives the unchanged spell listener sources over the recording world, one JSON case per line. */
 public final class Oracle {
     private static final Player PLAYER = new Player();
+    public static Player player() { return PLAYER; }
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
         new ModernListeners().defineListeners();
+        // The standard book's MagicSpell plugins register themselves (each class's newInstance), and
+        // BoltEnchantingInterface its component (ComponentDefinition.put).
+        new content.minigame.mta.EnchantSpell().newInstance(null);
+        new content.global.skill.magic.modern.EnchantCrossbowSpell().newInstance(null);
+        new content.global.skill.magic.modern.ChargeSpell().newInstance(null);
+        new content.minigame.mta.TelekineticGrabSpell().newInstance(null);
+        new content.minigame.bountyhunter.BountyLocateSpell().newInstance(null);
+        new content.global.handlers.iface.BoltEnchantingInterface().newInstance(null);
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
         for (String line; (line = in.readLine()) != null; ) {
@@ -44,6 +53,9 @@ public final class Oracle {
         W.script = null;
         W.create = null;
         W.maxAmount = null;
+        W.pulse = null;
+        W.timer = null;
+        W.slots.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -77,10 +89,17 @@ public final class Oracle {
             case "item": {
                 int slot = ((Number) n.get("slot")).intValue();
                 JSONArray s = W.slot(slot);
-                return new Item(((Number) s.get(0)).intValue(), ((Number) s.get(1)).intValue(), slot);
+                return Item.inSlot(((Number) s.get(0)).intValue(), ((Number) s.get(1)).intValue(), slot);
             }
             case "scenery":
                 return new Scenery(((Number) n.get("id")).intValue(), Location.of(n.get("at")));
+            case "self":
+                return PLAYER;
+            case "ground":
+                return new core.game.node.item.GroundItem(((Number) n.get("id")).intValue(), ((Number) n.get("amount")).intValue(),
+                        ((Number) n.get("charge")).intValue(), Location.of(n.get("at")));
+            case "npc":
+                return new core.game.node.entity.npc.NPC(((Number) n.get("id")).intValue());
             default:
                 throw new IllegalArgumentException((String) n.get("kind"));
         }
@@ -105,6 +124,34 @@ public final class Oracle {
             case "run":
                 SpellListeners.run(((Number) op.get("button")).intValue(), ((Number) op.get("type")).intValue(), (String) op.get("book"), PLAYER, node(op.get("node")));
                 return null;
+            case "spells": {
+                // Every registered MagicSpell plugin: book, button, class, level, experience, runes and delay.
+                JSONArray all = new JSONArray();
+                for (core.game.node.entity.player.link.SpellBookManager.SpellBook book : core.game.node.entity.player.link.SpellBookManager.SpellBook.values()) {
+                    List<Integer> ids = new ArrayList<>(book.getSpells().keySet());
+                    Collections.sort(ids);
+                    for (int id : ids) {
+                        core.game.node.entity.combat.spell.MagicSpell spell = book.getSpell(id);
+                        JSONArray row = new JSONArray();
+                        row.add(book.name()); row.add(id); row.add(spell.getClass().getSimpleName()); row.add(spell.getSpellId());
+                        row.add(spell.levelRequirement()); row.add(W.bits(spell.getExperience())); row.add(spell.getDelay());
+                        if (spell.getCastRunes() == null) row.add(null);
+                        else { JSONArray runes = new JSONArray(); for (Item i : spell.getCastRunes()) runes.add(i.json()); row.add(runes); }
+                        all.add(row);
+                    }
+                }
+                return all;
+            }
+            case "cast":
+                return core.game.node.entity.combat.spell.MagicSpell.castSpell(PLAYER,
+                        core.game.node.entity.player.link.SpellBookManager.SpellBook.valueOf((String) op.get("book")),
+                        ((Number) op.get("spell")).intValue(), node(op.get("node")));
+            case "pulse":
+                return W.pulse.pulse();
+            case "bolt":
+                return W.component.handle(PLAYER, new core.game.component.Component(432), 0, ((Number) op.get("button")).intValue(), -1, -1);
+            case "timer":
+                return W.timer.run(PLAYER);
             case "update":
                 return W.movement.update();
             case "script":

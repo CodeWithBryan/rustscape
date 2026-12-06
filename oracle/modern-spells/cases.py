@@ -288,8 +288,185 @@ def other_cases():
     return cases
 
 
+SELF = dict(kind="self")
+MIND, BLOOD, DEATH, SOUL = 558, 565, 560, 566
+
+
+def cast(spell, node=SELF, book="MODERN"):
+    return dict(op="cast", book=book, spell=spell, node=node)
+
+
+def ground(id, at=(3222, 3220, 0), amount=1, charge=1000):
+    return dict(kind="ground", id=id, amount=amount, charge=charge, at=list(at))
+
+
+PULSE = dict(op="pulse")
+ALL_RUNES = ((FIRE, 1000), (WATER, 1000), (AIR, 1000), (EARTH, 1000), (COSMIC, 1000), (LAW, 1000), (NATURE, 1000),
+             (BLOOD, 1000), (MIND, 1000), (DEATH, 1000), (SOUL, 1000))
+ENCHANTS = {
+    5: (7, [(1637, 2550), (1656, 3853), (1694, 1727), (11072, 11074)], [(COSMIC, 1), (WATER, 1)]),
+    16: (27, [(1639, 2552), (1658, 5521), (1696, 1729), (11076, 11079)], [(COSMIC, 1), (AIR, 3)]),
+    28: (49, [(1641, 2568), (1660, 11194), (1698, 1725), (11085, 11088)], [(COSMIC, 1), (FIRE, 5)]),
+    36: (57, [(1643, 2570), (1662, 11090), (1700, 1731), (11092, 11095)], [(COSMIC, 1), (EARTH, 10)]),
+    51: (68, [(1645, 2572), (1664, 11113), (1702, 1704), (11115, 11126)], [(COSMIC, 1), (WATER, 15), (EARTH, 15)]),
+    61: (87, [(6575, 6583), (6577, 11128), (6581, 6585), (11130, 11133)], [(COSMIC, 1), (FIRE, 20), (EARTH, 20)]),
+}
+SHAPES = [6899, 6898, 6900, 6901, 6903]
+PLUGIN_NAMES = dict(NAMES, **{"558": "Mind rune", "565": "Blood rune", "560": "Death rune", "566": "Soul rune",
+                              "1637": "Sapphire ring", "879": "Opal bolts", "9236": "Opal bolts (e)", "1381": "Staff of air",
+                              "14726": "Staff of light", "4170": "Slayer's staff", "8841": "Void knight mace"})
+
+
+def pstate(**changes):
+    base = dict(names=PLUGIN_NAMES, locks=[])
+    base.update(changes)
+    return state(**base)
+
+
+def enchant_cases():
+    cases = [dict(id="plugins-spells", state=pstate(), ops=[dict(op="spells")])]
+    for spell, (level, pairs, runes) in ENCHANTS.items():
+        held = inv(*[(i, 1) for i, _ in pairs], *ALL_RUNES)
+        ops = []
+        for n in range(len(pairs)):
+            ops += [cast(spell, item(n)), setop(ticks=100 + 2 * (n + 1))]
+        cases.append(dict(id=f"enchant-{spell}", state=pstate(inv=held), ops=ops))
+        for n in range(len(SHAPES)):
+            cases.append(dict(id=f"enchant-{spell}-shape-{SHAPES[n]}", state=pstate(inv=inv((SHAPES[n], 1), *ALL_RUNES)), ops=[cast(spell, item(0))]))
+        cases.append(dict(id=f"enchant-{spell}-other", state=pstate(inv=inv((1333, 1), *ALL_RUNES)), ops=[cast(spell, item(0))]))
+        cases.append(dict(id=f"enchant-{spell}-self", state=pstate(inv=inv(*ALL_RUNES)), ops=[cast(spell)]))
+        for at in [level - 1, level]:
+            cases.append(dict(id=f"enchant-{spell}-level-{at}", state=pstate(inv=inv((pairs[0][0], 1), *ALL_RUNES), levels={"6": at}),
+                              ops=[cast(spell, item(0))]))
+        for n, (rune, amount) in enumerate(runes):
+            held = [(r, a - (1 if i == n else 0)) for i, (r, a) in enumerate(runes)]
+            cases.append(dict(id=f"enchant-{spell}-short-{rune}", state=pstate(inv=inv((pairs[0][0], 1), *[h for h in held if h[1] > 0])),
+                              ops=[cast(spell, item(0))]))
+        cases.append(dict(id=f"enchant-{spell}-exact", state=pstate(inv=inv((pairs[1][0], 1), *runes)), ops=[cast(spell, item(0))]))
+        cases.append(dict(id=f"enchant-{spell}-chamber", state=pstate(inv=inv((pairs[0][0], 1), *ALL_RUNES), zones=["Enchantment Chamber"]),
+                          ops=[cast(spell, item(0))]))
+        for shape, convert in [(None, 0), ("CUBE", 0), ("CUBE", 9), ("BONUS", 9), ("BONUS", 0), ("PENTAMID", 12)]:
+            cases.append(dict(id=f"enchant-{spell}-mta-{shape}-{convert}", state=pstate(inv=inv((6899, 1), *ALL_RUNES), zones=["Enchantment Chamber"],
+                                                                                     shape=shape, attr={"mta-convert": convert}),
+                              ops=[cast(spell, item(0))]))
+        cases.append(dict(id=f"enchant-{spell}-mta-dragonstone", state=pstate(inv=inv((6903, 1), *ALL_RUNES), zones=["Enchantment Chamber"]),
+                          ops=[cast(spell, item(0))]))
+    sapphire = inv((1637, 1), (1637, 1), (COSMIC, 5), (WATER, 5))
+    cases.append(dict(id="enchant-delay", state=pstate(inv=sapphire), ops=[cast(5, item(0)), cast(5, item(1)), setop(ticks=101), cast(5, item(1))]))
+    cases.append(dict(id="enchant-magic-delay", state=pstate(inv=sapphire, attr={"magic-delay": 101}), ops=[cast(5, item(0))]))
+    cases.append(dict(id="enchant-book", state=pstate(inv=sapphire, book=193), ops=[cast(5, item(0)), cast(5, item(0), "ANCIENT")]))
+    for staff in [WATER_STAFF, 1395, 6562, AIR_STAFF]:
+        cases.append(dict(id=f"enchant-staff-{staff}", state=pstate(inv=inv((1637, 1), (COSMIC, 1)), equip={"3": staff}), ops=[cast(5, item(0))]))
+    for draw in [12, 13]:
+        cases.append(dict(id=f"enchant-light-{draw}", state=pstate(inv=inv((1637, 1)), equip={"3": 14726}, draws=[draw]), ops=[cast(5, item(0))]))
+    for spell_id, weapon in [(31, None), (31, 4170), (42, 1381), (42, 8841), (5, 1381)]:
+        equip = {} if weapon is None else {"3": weapon}
+        cases.append(dict(id=f"enchant-autocast-{spell_id}-{weapon}", state=pstate(inv=sapphire, autocast=spell_id, equip=equip), ops=[cast(5, item(0))]))
+    cases.append(dict(id="enchant-mist", state=pstate(inv=inv((1637, 1), (COSMIC, 1), (MIST, 1))), ops=[cast(5, item(0))]))
+    cases.append(dict(id="enchant-stale", state=pstate(inv=inv((1637, 1), (COSMIC, 1)), attr={"spell:runes": [[COSMIC, 1]]}), ops=[cast(5, item(0))]))
+    cases.append(dict(id="unregistered-cast", state=pstate(inv=sapphire), ops=[cast(4, item(0)), cast(1), cast(5, item(0), "LUNAR")]))
+    return cases
+
+
+BOLTS = {14: (879, 4, [(COSMIC, 1), (AIR, 2)]), 29: (9337, 7, [(COSMIC, 1), (MIND, 1), (WATER, 1)]),
+         18: (9335, 14, [(COSMIC, 1), (EARTH, 2)]), 22: (880, 24, [(COSMIC, 1), (WATER, 2)]),
+         32: (9338, 27, [(NATURE, 1), (COSMIC, 1), (AIR, 3)]), 26: (9336, 29, [(COSMIC, 1), (FIRE, 2)]),
+         35: (9339, 49, [(BLOOD, 1), (COSMIC, 1), (FIRE, 5)]), 38: (9340, 57, [(LAW, 2), (COSMIC, 1), (EARTH, 10)]),
+         41: (9341, 68, [(SOUL, 1), (COSMIC, 1), (EARTH, 15)]), 44: (9342, 87, [(DEATH, 1), (COSMIC, 1), (FIRE, 20)])}
+
+
+def bolt_cases():
+    cases = [dict(id="bolts-open", state=pstate(inv=inv(*ALL_RUNES)), ops=[cast(3), cast(3), setop(ticks=103), cast(3)])]
+    for button, (bolt, level, runes) in BOLTS.items():
+        for amount in [1, 10, 25]:
+            cases.append(dict(id=f"bolts-{button}-{amount}", state=pstate(inv=inv((bolt, amount), *runes)),
+                              ops=[dict(op="bolt", button=button), PULSE]))
+        cases.append(dict(id=f"bolts-{button}-level", state=pstate(inv=inv((bolt, 5), *runes), levels={"6": level - 1}),
+                          ops=[dict(op="bolt", button=button)]))
+        for n, (rune, amount) in enumerate(runes):
+            held = [(r, a - (1 if i == n else 0)) for i, (r, a) in enumerate(runes)]
+            cases.append(dict(id=f"bolts-{button}-short-{rune}", state=pstate(inv=inv((bolt, 5), *[h for h in held if h[1] > 0])),
+                              ops=[dict(op="bolt", button=button)]))
+        cases.append(dict(id=f"bolts-{button}-none", state=pstate(inv=inv(*runes)), ops=[dict(op="bolt", button=button)]))
+    for space in [True, False]:
+        for amount in [10, 11]:
+            cases.append(dict(id=f"bolts-space-{space}-{amount}", state=pstate(inv=inv((879, amount), (COSMIC, 1), (AIR, 2)), space=space),
+                              ops=[dict(op="bolt", button=14), PULSE]))
+    cases.append(dict(id="bolts-runes-gone", state=pstate(inv=inv((879, 5), (COSMIC, 1), (AIR, 2))),
+                      ops=[dict(op="bolt", button=14), setop(inv=inv((879, 5), (AIR, 2))), PULSE]))
+    cases.append(dict(id="bolts-staff", state=pstate(inv=inv((879, 5), (COSMIC, 1)), equip={"3": AIR_STAFF}),
+                      ops=[dict(op="bolt", button=14), PULSE]))
+    cases.append(dict(id="bolts-staff-water", state=pstate(inv=inv((9337, 5), (COSMIC, 1), (MIND, 1)), equip={"3": 6562}),
+                      ops=[dict(op="bolt", button=29), PULSE]))
+    for button in [0, 15, 47]:
+        cases.append(dict(id=f"bolts-button-{button}", state=pstate(inv=inv((879, 5), *ALL_RUNES)), ops=[dict(op="bolt", button=button)]))
+    cases.append(dict(id="bolts-level-cast", state=pstate(inv=inv(*ALL_RUNES), levels={"6": 3}), ops=[cast(3)]))
+    return cases
+
+
+def charge_cases():
+    runes = inv((FIRE, 3), (BLOOD, 3), (AIR, 3))
+    cases = [dict(id="charge", state=pstate(inv=runes), ops=[cast(58), dict(op="timer")])]
+    cases.append(dict(id="charge-locked", state=pstate(inv=runes, locks=["charge_cast"]), ops=[cast(58)]))
+    cases.append(dict(id="charge-level", state=pstate(inv=runes, levels={"6": 79}), ops=[cast(58)]))
+    cases.append(dict(id="charge-runes", state=pstate(inv=inv((FIRE, 3), (BLOOD, 2), (AIR, 3))), ops=[cast(58)]))
+    cases.append(dict(id="charge-staff", state=pstate(inv=inv((BLOOD, 3)), equip={"3": 1387}), ops=[cast(58)]))
+    cases.append(dict(id="charge-unregistered", state=pstate(inv=runes, noSpellCharge=True), ops=[cast(58)]))
+    cases.append(dict(id="charge-item", state=pstate(inv=inv((FIRE, 3), (BLOOD, 3), (AIR, 3))), ops=[cast(58, item(0))]))
+    return cases
+
+
+def grab_cases():
+    runes = ((AIR, 1), (LAW, 1))
+    here = [3222, 3218, 0]
+    cases = []
+    for at in [(3222, 3220, 0), (3222, 3233, 0), (3222, 3234, 0), (3233, 3229, 0), (3222, 3220, 1), (3222, 3218, 0)]:
+        g = ground(1511, at)
+        now = dict(id=1511, amount=1, charge=1000, at=list(at))
+        cases.append(dict(id=f"grab-{at[0]}-{at[1]}-{at[2]}", state=pstate(inv=inv(*runes), loc=here, groundNow=now, groundActive=True),
+                          ops=[cast(19, g), PULSE]))
+    g = ground(995, amount=25, charge=7)
+    now = dict(id=995, amount=25, charge=7, at=[3222, 3220, 0])
+    for name, extra in [("interaction", dict(interactionLocked=True)), ("component", dict(componentLocked=True)),
+                        ("clipped", dict(clipped=False)), ("space", dict(space=False)), ("take", dict(canTake=False)),
+                        ("blocked", dict(blocked=True)), ("level", dict(levels={"6": 32})), ("runes", dict(inv=inv((AIR, 1))))]:
+        st = dict(inv=inv(*runes), loc=here, groundNow=now, groundActive=True)
+        st.update(extra)
+        cases.append(dict(id=f"grab-{name}", state=pstate(**st), ops=[cast(19, g)]))
+    for name, extra in [("gone", dict(groundNow=None)), ("ahab", dict(groundNow="ahab")), ("inactive", dict(groundActive=False)),
+                        ("theatre", dict(zones=["Telekinetic Theatre"])), ("charged", dict())]:
+        st = dict(inv=inv(*runes), loc=here, groundNow=now, groundActive=True)
+        st.update(extra)
+        cases.append(dict(id=f"grab-pulse-{name}", state=pstate(**st), ops=[cast(19, g), PULSE]))
+    statue = dict(id=6888, amount=1, charge=1000, at=[3222, 3220, 0])
+    cases.append(dict(id="grab-statue", state=pstate(inv=inv(*runes), loc=here, groundNow=statue, groundActive=True, zones=["Telekinetic Theatre"]),
+                      ops=[cast(19, ground(6888)), PULSE]))
+    cases.append(dict(id="grab-item", state=pstate(inv=inv((1511, 1), *runes)), ops=[cast(19, item(0)), cast(19)]))
+    return cases
+
+
+def bounty_cases():
+    runes = inv((AIR, 1), (FIRE, 1), (LAW, 1))
+    cases = [dict(id="bounty-none", state=pstate(inv=runes), ops=[cast(60)])]
+    target = [3170, 3690, 0]
+    for name, extra in [("no-entry", dict(bounty=dict(entry=False))), ("no-target", dict(bounty=dict(target=None))),
+                        ("frozen", dict(timers=["frozen"])), ("stunned", dict(stunned=True)), ("frozen-stunned", dict(timers=["frozen"], stunned=True)),
+                        ("teleport", dict(teleportNear=[3171, 3689, 0])), ("refused", dict(teleportNear=[3171, 3689, 0], teleportSent=False)),
+                        ("level", dict(levels={"6": 31})), ("runes", dict(inv=inv((AIR, 1), (FIRE, 1))))]:
+        st = dict(inv=runes, loc=[3160, 3680, 0], bounty=dict(target=target), teleportNear=[3171, 3689, 0])
+        st.update(extra)
+        cases.append(dict(id=f"bounty-{name}", state=pstate(**st), ops=[cast(60)]))
+    for loc in [[3160, 3680, 0], [3100, 3600, 0], [3200, 3750, 0], [3170, 3690, 1], [3140, 3720, 0]]:
+        cases.append(dict(id=f"bounty-combat-{loc[0]}-{loc[1]}-{loc[2]}", state=pstate(inv=runes, loc=loc, bounty=dict(target=target), inCombat=True),
+                          ops=[cast(60)]))
+    cases.append(dict(id="bounty-combat-runes", state=pstate(inv=inv((AIR, 1)), loc=[3160, 3680, 0], bounty=dict(target=target), inCombat=True),
+                      ops=[cast(60)]))
+    return cases
+
+
 def requests():
-    return dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
+    return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
+            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases())
 
 
 def census(out):

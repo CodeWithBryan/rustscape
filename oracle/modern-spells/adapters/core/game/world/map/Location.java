@@ -1,6 +1,6 @@
 package core.game.world.map;
 import org.json.simple.JSONArray;
-/** Adapter: a tile; withinMaxnormDistance is the original's formula (Location.kt). */
+/** Adapter: a tile; withinMaxnormDistance, withinDistance, getDistance and transform are the original's formulas (Location.kt). */
 public final class Location extends core.game.node.Node {
     private final int x, y, z;
     public Location(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
@@ -18,6 +18,17 @@ public final class Location extends core.game.node.Node {
     public boolean withinMaxnormDistance(Location other, int dist) {
         return other.z != z ? false : Math.max(Math.abs(other.x - x), Math.abs(other.y - y)) <= dist;
     }
+    public static double getDistance(Location first, Location second) {
+        int xDiff = first.x - second.x;
+        int yDiff = first.y - second.y;
+        return Math.sqrt((double) (xDiff * xDiff + yDiff * yDiff));
+    }
+    public double getDistance(Location other) { return getDistance(this, other); }
+    public boolean withinDistance(Location other, int dist) {
+        if (other.z != z) return false;
+        return getDistance(this, other) <= dist;
+    }
+    public Location transform(int diffX, int diffY, int z) { return new Location(x + diffX, y + diffY, (this.z + z) % 4); }
     @SuppressWarnings("unchecked")
     public JSONArray json() { JSONArray a = new JSONArray(); a.add(x); a.add(y); a.add(z); return a; }
 }

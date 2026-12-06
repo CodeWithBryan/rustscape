@@ -14,8 +14,13 @@ import org.json.simple.JSONArray;
 /** Adapter: the one player of a case; every member the sources reach is recorded and answered from the case. */
 public final class Player extends Entity {
     private final Skills skills = new Skills();
-    @Override public int getId() { return 0; }
-    @Override public Location getLocation() { return Location.of(W.state.get("loc")); }
+    private final int id; private final Object at;
+    /** The player of the case. */
+    public Player() { this(0, null); }
+    /** Another player (a bounty target): its id and tile. */
+    public Player(int id, Object at) { this.id = id; this.at = at; }
+    @Override public int getId() { return id; }
+    @Override public Location getLocation() { return Location.of(at != null ? at : W.state.get("loc")); }
     public void sendMessage(String message) { W.emit("message", message); }
     public Skills getSkills() { return skills; }
     public Inventory getInventory() { return new Inventory(); }
@@ -25,21 +30,28 @@ public final class Player extends Entity {
     public Scripts getScripts() { return new Scripts(); }
     public PulseManager getPulseManager() { return new PulseManager(); }
     public WalkingQueue getWalkingQueue() { return new WalkingQueue(); }
-    public TeleportManager getTeleporter() { return new TeleportManager(); }
     public DiaryManager getAchievementDiaryManager() { return new DiaryManager(); }
     public HouseManager getHouseManager() { return new HouseManager(); }
     public PacketDispatch getPacketDispatch() { return new PacketDispatch(); }
     public Timers getTimers() { return new Timers(); }
-    public Locks getLocks() { return new Locks(); }
-    public Properties getProperties() { return new Properties(); }
     public InterfaceManager getInterfaceManager() { return new InterfaceManager(); }
     public SpellBookState getSpellBookManager() { return new SpellBookState(); }
-    public static final class SpellBookState { public int getSpellBook() { W.emit("spellBook"); return 192; } }
+    public static final class SpellBookState {
+        public int getSpellBook() { W.emit("spellBook"); Object book = W.state.get("book"); return book == null ? 192 : ((Number) book).intValue(); }
+    }
+    public DialogueInterpreter getDialogueInterpreter() { return new DialogueInterpreter(); }
+    public boolean inCombat() { W.emit("inCombat"); return W.flag("inCombat"); }
+    public static final class DialogueInterpreter {
+        public boolean open(int id, Object... args) { W.emit("openDialogue", id); return true; }
+        public void sendDialogue(String... messages) { W.emit("interpreterDialogue", String.join("|", messages)); }
+    }
     public boolean isTeleBlocked() { W.emit("teleBlocked"); return W.flag("teleBlocked"); }
     public void dispatch(Event event) { W.emit("dispatch", event.describe()); }
 
     public static final class Inventory {
         public int getAmount(int id) { W.emit("amount", id); return W.amountOf(id); }
+        public int getAmount(Item item) { W.emit("amount", item.getId()); return W.amountOf(item.getId()); }
+        public boolean containsItem(Item item) { W.emit("containsItem", item.getId(), item.getAmount()); return W.amountOf(item.getId()) >= item.getAmount(); }
         @SuppressWarnings("unchecked")
         public boolean remove(Item... items) {
             JSONArray all = new JSONArray();
@@ -49,7 +61,11 @@ public final class Player extends Entity {
             for (Item i : items) if (!W.take(i.getId(), i.getAmount())) removedAll = false;
             return removedAll;
         }
-        public boolean add(Item item) { W.emit("add", item.getId(), item.getAmount()); return W.put(item.getId(), item.getAmount()); }
+        public boolean add(Item item) {
+            if (item.getCharge() == 1000) W.emit("add", item.getId(), item.getAmount());
+            else W.emit("add", item.getId(), item.getAmount(), item.getCharge());
+            return W.put(item.getId(), item.getAmount());
+        }
         public boolean hasSpaceFor(Item item) { W.emit("hasSpaceFor", item.getId(), item.getAmount()); return W.flag("space"); }
         public Item[] toArray() {
             W.emit("toArray");
@@ -57,7 +73,7 @@ public final class Player extends Entity {
             Item[] out = new Item[inv.size()];
             for (int i = 0; i < out.length; i++) {
                 JSONArray s = (JSONArray) inv.get(i);
-                if (s != null) out[i] = new Item(((Number) s.get(0)).intValue(), ((Number) s.get(1)).intValue(), i);
+                if (s != null) out[i] = Item.inSlot(((Number) s.get(0)).intValue(), ((Number) s.get(1)).intValue(), i);
             }
             return out;
         }
@@ -84,12 +100,14 @@ public final class Player extends Entity {
         public void removeWeakScripts() { W.emit("removeWeakScripts"); }
     }
     public static final class PulseManager {
+        public void run(Pulse pulse, core.game.node.entity.impl.PulseType type) { W.emit("runTyped", type.name()); run(pulse); }
         public void run(Pulse pulse) {
             if (pulse instanceof MovementPulse) {
                 W.emit("movementPulse");
                 W.movement = (MovementPulse) pulse;
             } else {
                 W.emit("run", pulse.toString());
+                W.pulse = pulse;
             }
         }
         public void clear() { W.emit("clearPulses"); }
@@ -121,18 +139,15 @@ public final class Player extends Entity {
         public void sendMessage(String message) { W.emit("packetMessage", message); }
         public void sendGraphic(int id) { W.emit("sendGraphic", id); }
         public void sendAnimation(int id) { W.emit("sendAnimation", id); }
+        public void sendItemZoomOnInterface(int item, int amount, int zoom, int iface, int child) { W.emit("itemZoom", item, amount, zoom, iface, child); }
+        public void sendPositionedGraphics(core.game.world.update.flag.context.Graphics g, Location at) { W.emit("positionedGraphics", g.getId(), g.getHeight(), g.getDelay(), at.json()); }
     }
     public static final class Timers {
         public Object getTimer(String name) { W.emit("getTimer", name); return W.listed("timers", name) ? name : null; }
     }
-    public static final class Locks {
-        public boolean isTeleportLocked() { W.emit("teleportLocked"); return W.flag("teleportLocked"); }
-    }
-    public static final class Properties {
-        public Location getTeleportLocation() { return null; }
-        public void setTeleportLocation(Location location) { W.emit("teleportLocation", location.json()); }
-    }
     public static final class InterfaceManager {
         public void setViewedTab(int tab) { W.emit("viewedTab", tab); }
+        public void open(core.game.component.Component component) { W.emit("openInterface", component.getId()); }
+        public boolean close() { W.emit("closeInterface"); return true; }
     }
 }
