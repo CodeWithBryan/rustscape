@@ -61,7 +61,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   walk from the highest bar down and its smithing level message, and the
   bone conversion's per-slot replacement. The live binding is
   world/live/modern_spells.rs: run the live_world `teleport`, `magic`,
-  `modernteleports` and `alchemy` scenarios after changing it.
+  `modernteleports`, `alchemy` and `superheat` scenarios after changing
+  it.
 
 ## Overview
 
@@ -299,6 +300,11 @@ The `alchemy` scenario casts low and high alchemy with the spell-on-item
 packet (253): an iron dagger for 14 coins and a steel dagger for 75 (the
 definitions' alchemy values), the runes and 31 and 65 experience, and the
 coins refused ("already gold") without using runes.
+
+The `superheat` scenario superheats an iron ore (an iron bar every time:
+the smelting pulse's superheat branch, 12.5 smithing and 53 magic
+experience), a copper ore with a tin ore (a bronze bar) and a gold ore at
+smithing 20 (the level message, no runes used).
 
 ## Reference tests
 

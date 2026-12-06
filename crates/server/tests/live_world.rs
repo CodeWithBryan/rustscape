@@ -1892,6 +1892,7 @@ async fn drive(
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
+                "superheat" => superheat_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -1995,6 +1996,7 @@ async fn drive(
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
+    superheat_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3288,6 +3290,65 @@ async fn alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         1,
         "no nature rune used on coins"
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Superheat item through `world::spells::modern` and the smelting pulse:
+/// `mheat` (magic 70, smithing 20) superheats an iron ore (an iron bar
+/// every time, 12.5 smithing and 53 magic experience) and a copper ore with
+/// a tin ore (a bronze bar); a gold ore at smithing 20 gets the level
+/// message and keeps its runes.
+async fn superheat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mheat",
+        [3222, 3218, 0],
+        &[
+            (0, 554, 12),
+            (1, 561, 3),
+            (2, 440, 1),
+            (3, 436, 1),
+            (4, 438, 1),
+            (5, 444, 1),
+        ],
+        &[(6, 70), (13, 20)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mheat", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let smithing = one.skills.get(&13).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 25, 2, 440)).await;
+    one.until(Duration::from_secs(5), "the iron bar", |c| {
+        c.slot_of(93, 440).is_none()
+            && c.slot_of(93, 2351).is_some()
+            && inventory_amount(c, 554) == 8
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 53)
+            && c.skills.get(&13).is_some_and(|s| s.1 == smithing + 12)
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(spell_on_item(192, 25, 3, 436)).await;
+    one.until(Duration::from_secs(5), "the bronze bar", |c| {
+        c.slot_of(93, 436).is_none()
+            && c.slot_of(93, 438).is_none()
+            && c.slot_of(93, 2349).is_some()
+            && inventory_amount(c, 554) == 4
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 25, 5, 444)).await;
+    one.until(Duration::from_secs(5), "the smithing level message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need a smithing level of 40 to superheat that ore.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert!(one.slot_of(93, 444).is_some(), "the gold ore kept");
+    assert_eq!(inventory_amount(&one, 554), 4, "no runes for the gold ore");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
