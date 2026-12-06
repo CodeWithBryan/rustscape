@@ -189,6 +189,10 @@ impl Live {
             if let Some(result) = self.stall_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // RuneCraftPulse: SkillPulse.stop() (no animation reset).
+            if self.rune_craft_stopped(pulse) {
+                return Ok(());
+            }
             // BarbFishingPulse: SkillPulse.stop().
             if let Some(result) = self.barbarian_pulse_stopped(pulse) {
                 return result.map_err(bind);

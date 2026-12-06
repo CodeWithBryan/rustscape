@@ -98,9 +98,10 @@ SCOPE = (
     "registrations, Projectile, the world pulser, ClimbActionHandler, the minimap packet, TeleportEvent dispatch and "
     "every ContentAPI member the content calls are recording adapters whose answers come from declared case state; "
     "they are service inputs, not ports. PouchManager is a recording stand-in. The driver calls the registered "
-    "plugin's handle, EssenceTeleport's teleport and home, and the submitted pulses' bodies (pulse()) directly; no "
-    "pulse runner, option dispatch, movement, interface, projectile, audio, teleport, inventory or quest behaviour is "
-    "established by this corpus."
+    "plugin's handle, EssenceTeleport's teleport and home, the submitted world pulses' bodies (pulse()), "
+    "RuneCraftPulse's Pulse.update(), CombinationRunePlugin.handle, RuneCraftPulse.getMultiplier, and the "
+    "MysteriousRuinListener handlers and queued scripts it registers, directly; no pulse runner, option dispatch, "
+    "movement, interface, projectile, audio, teleport, inventory or quest behaviour is established by this corpus."
 )
 
 

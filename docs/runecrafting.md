@@ -3,8 +3,11 @@
 Scope: the pinned `content/global/travel/EssenceTeleport.kt` (the wizards'
 essence mine teleport and the mine's exit portal),
 `content/global/skill/runecrafting/RunecraftingPlugin.java` (its option
-registrations and `handle`) and the data enums of `RunecraftingData.kt`
-(`Staff`, `Tiara`, `Talisman`, `MysteriousRuins`, `Altar`) with `Rune.java`.
+registrations and `handle`), `RuneCraftPulse.java` (crafting at the altars),
+`MysteriousRuinListener.kt` (entering the ruins and the equipment varbits),
+`CombinationRunePlugin.java` with `CombinationRune.java` (library and corpus
+only, see Live world) and the data enums of `RunecraftingData.kt` (`Staff`,
+`Tiara`, `Talisman`, `MysteriousRuins`, `Altar`) with `Rune.java`.
 
 | original | here |
 |---|---|
@@ -13,6 +16,9 @@ registrations and `handle`) and the data enums of `RunecraftingData.kt`
 | `EssenceTeleport.home` and its pulse | `essence::home`, `essence::home_step` (`WorldPulse::Home`) |
 | `RunecraftingPlugin.newInstance` | `plugin::registrations` |
 | `RunecraftingPlugin.handle`, `locate`, the squeeze pulse | `plugin::handle`, `plugin::locate`, `plugin::squeeze_step` (`WorldPulse::Squeeze`) |
+| `RuneCraftPulse` (`Pulse.update`, `checkRequirements`, `animate`, `reward`, `craft`, `combine`, `getMultiplier`) | `craft::RuneCraftPulse`, `craft::multiplier` |
+| `CombinationRunePlugin.handle`, `CombinationRune` | `craft::combination_handle`, `data::COMBINATION_RUNES` |
+| `MysteriousRuinListener` (`defineListeners`, `handleTalisman`, `handleTiaraOrStaff`, the teleport and varbit scripts) | `ruins::registrations`, `ruins::handle_talisman`, `ruins::handle_tiara_or_staff`, `ruins::Script`, `ruins::equip_changed` |
 | `Rune`, `Staff`, `Tiara`, `Talisman`, `MysteriousRuins`, `Altar` and their `forX` lookups | `data::RUNES`, `STAFFS`, `TIARAS`, `TALISMANS`, `RUINS`, `ALTARS`, `rune_for_item`, `talisman_for_item`, `ruins_for_object`, `altar_for_object`, ... |
 
 Every call outside these classes is a required method of
@@ -25,7 +31,7 @@ Every call outside these classes is a required method of
   xtask runecrafting-oracle --check` (JDK 11) and the live_world
   `runecrafting` scenario (`RS09_LIVE_SCENARIOS=runecrafting`); also the
   `rune_mysteries` quest scenario when the essence teleport changes. Preserve
-  the 113 cases.
+  the 534 cases.
 - Keep the quirks the corpus pins:
   - `handle` asks `QuestRepository.isComplete(RUNE_MYSTERIES)` (stage >= 100)
     first; an administrator passes without it, anyone else gets "You need to
@@ -42,6 +48,27 @@ Every call outside these classes is a required method of
     "You can only craft Astral runes on Lunar Isle."; ASTRAL asks
     `hasRequirement(LUNAR_DIPLOMACY)`.
   - "locate" works out the direction with Java's wrapping `int` arithmetic.
+  - `RuneCraftPulse.update` is `Pulse.update`: a Java exception in the body
+    (an `OuraniaTable` index past 10 at a boosted level of 110 or more, a
+    null rune) is printed, stops the pulse and finishes it (`Ok(true)`); a
+    binding refusal (`Error::Binding`) is not a Java exception and
+    propagates.
+  - The craft's multiple rolls `getMultiplier` once per essence and adds;
+    the multiplier honours `RUNECRAFTING_FORMULA_REVISION` (the live world
+    reads it from the server constants) and the Lumbridge diary's elite
+    air-rune bonus. Ourania rolls `RandomFunction.random(10000)` per
+    essence over `OuraniaTable[level / 10]` (row 10 at exactly 99) and
+    rewards twice the rune's experience.
+  - `MysteriousRuinListener` registers its use-with on the ruins' ids
+    including the varbit ids 607 to 619, as the original does; the
+    elemental talisman enters only the air, water, earth and fire ruins;
+    the teleport is a queued `WEAK` script after the message, the varbit
+    update a `SOFT` script one tick after an equip or unequip.
+- The ruins are varbit morphs: the live world resolves
+  `Scenery.getChild(player)` through the player's varbits and varps
+  (`live/scenery.rs` `Morphs`), so a listener on a child id (7103, 7104,
+  ...) is found from the parent on the map. Keep morphs read through the
+  canonical player's variables, never a cached value.
 - Pulses are `WorldPulse` values submitted to the live world's pulser; their
   classes are the original's (`EssenceTeleport$teleport$1`, `$home$1`,
   `RunecraftingPlugin$1`). A new pulse adds a variant there, not a closure.
@@ -50,7 +77,7 @@ Every call outside these classes is a required method of
 
 ## Evidence, and what it does not show
 
-- `fixtures/runecrafting/oracle.jsonl` (113 cases, 1,144 operations, 3,391
+- `fixtures/runecrafting/oracle.jsonl` (534 cases, 4,606 operations, 12,436
   recorded calls) is recorded from the unmodified Kotlin/Java sources
   compiled with Kotlin 1.8.20/JDK 11 (`oracle/runecrafting/generate.py`,
   `cargo xtask runecrafting-oracle`), and `suite::runecrafting::` replays
@@ -61,14 +88,25 @@ Every call outside these classes is a required method of
   charge grid, `home` from each teleporter, the portals' options, the abyss
   squeeze, an altar portal's use, the Astral location and requirement,
   `locate` over a grid of locations, the Ourania ladders and the casts that
-  throw.
+  throw; `RuneCraftPulse` at every altar over levels and essence
+  inventories, its requirements (levels, essence kinds, the Astral, Death
+  and Blood quest requirements), Ourania at each level row with low and
+  high rolls (the throwing rows included), the diaries' tasks, every
+  formula revision, the Fist of Guthix gloves, inventories changed between
+  ticks and the multiplier grid; `CombinationRunePlugin` with every
+  elemental rune and talisman (and two items that are neither) on the four
+  elemental altars and the mind altar, and its checks (level, pure
+  essence, the talisman, Magic Imbue, the binding necklace and its last
+  charges); and `MysteriousRuinListener`'s registrations, every talisman
+  on every ruin id, the quest, Entrana and Lost City requirements, entry
+  with tiaras, staves and omni pieces worn, the teleport scripts and the
+  equip and unequip varbit scripts.
 - What the corpus does not establish (`scope` in
   `fixtures/runecrafting/provenance.json`): the player, NPC, items,
   scenery, definitions, projectiles, the pulser, teleports and every
   ContentAPI member are recording adapters answered from declared case
   state. The driver calls `handle`, `teleport`, `home` and the pulses'
   bodies directly; no option dispatch, movement or pulse runner is run.
-  `RuneCraftPulse`, `MysteriousRuinListener`, `CombinationRunePlugin`,
   `RunePouchPlugin` and the TalismanEnchantingListener are compiled but no
   case runs them.
 - The live world's `runecrafting` scenario: `rcnovice` (a regular player,
@@ -77,7 +115,14 @@ Every call outside these classes is a required method of
   pickaxe) uses Aubury's Teleport, lands on one of the seven mine
   locations, mines two rune essence from the nearest rock (5 Mining
   experience each, the gathering port's MiningListener) and takes the
-  nearest exit portal back to Aubury's shop. No live check asserts the
+  nearest exit portal back to Aubury's shop. Its save is then moved beside
+  the air ruins south of Falador; it uses the air talisman on the ruins
+  (scenery 2452, a varbit-607 morph), arrives at [2841, 4829, 0] with "You
+  hold the Air talisman towards the mysterious ruins.", uses "Craft-rune"
+  on the air altar (2478) and gets one air rune per essence, no essence
+  left, "You bind the temple's power into air runes." and 5 Runecrafting
+  experience per essence, then takes the altar's portal (2465) back to
+  [2983, 3292, 0]. No live check asserts the
   graphics, the projectile, the audio, the scrying orb, Sedridor's,
   Distentor's or Cromperty's teleport, or the Wizards' Tower and Yanille
   returns. The `rune_mysteries` quest scenario stops before Sedridor's
@@ -93,19 +138,30 @@ Every call outside these classes is a required method of
   plugin walks to scenery and NPCs with the default destination.
 - Sedridor's and Aubury's dialogues call `essence::teleport`
   (`ported/rune_mysteries.rs`).
-- Refused by name: `RuneCraftPulse` (an altar's craft-rune), the abyss
-  squeeze's overlay and minimap state, and `ClimbActionHandler` for the
-  Ourania ladders.
+- "craft-rune" submits `RuneCraftPulse` to the player's pulse manager (a
+  content pulse, stopped by movement and logout like the other skill
+  pulses); its body runs `update` each tick.
+- `MysteriousRuinListener` is installed when the class scan reaches it: the
+  use-with of talismans on the ruins, "enter" with a tiara, staff or omni
+  piece worn, and the equip and unequip of every tiara, staff and omni
+  piece (the ruins' varbits, varp 491). Its teleport and varbit scripts are
+  queued scripts (`Queued::Ruin`).
+- Refused by name: the abyss squeeze's overlay and minimap state,
+  `ClimbActionHandler` for the Ourania ladders,
+  `FOGGlovesManager.updateCharges` (crafting at an altar wearing its Fist
+  of Guthix gloves: refused after the essence is removed and the runes
+  given, before the experience), the Great Orb Project team (a player with
+  the `gop_team` attribute), `ItemDefinition.canEnterEntrana` (the law
+  ruins), and `getItemFromEquipment` of any slot but the hat and weapon.
 - Not installed: `RunePouchPlugin` (the pouches' fill, empty, check, drop),
-  `CombinationRunePlugin` (runes and talismans used on altars),
-  `MysteriousRuinListener` (entering the ruins; the ruins are varbit
-  morphs, and the live world refuses varbit-configured scenery),
-  `TalismanEnchantingListener` and the abyss.
+  `CombinationRunePlugin` (runes and talismans used on altars; ported and
+  in the corpus, not bound live), `TalismanEnchantingListener` and the
+  abyss.
 
 ## Not ported
 
-Rune crafting at the altars (`RuneCraftPulse`, the multiples, the Ourania
-table, the diaries' tasks), the mysterious ruins' entry and the equipment
-varbits, tiara and talisman binding, combination runes, the essence
-pouches (`PouchManager`), the abyss and its mage, the Great Orb Project,
-and the scrying orb's dialogue.
+The live binding of combination runes (`CombinationRunePlugin`), tiara and
+talisman binding (`TalismanEnchantingListener`), the Fist of Guthix gloves'
+charges, the Great Orb Project, Entrana's item check for the law ruins, the
+essence pouches (`PouchManager`), the abyss and its mage, and the scrying
+orb's dialogue.

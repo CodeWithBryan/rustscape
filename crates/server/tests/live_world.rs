@@ -15861,7 +15861,7 @@ async fn runecrafting_scenario(
         "traceone",
         "rcman",
         shop,
-        &[(0, 1265, 1)],
+        &[(0, 1265, 1), (1, 1438, 1)],
         |save| {
             save["skills"][20]["experience"] = Value::String("0.0".into());
             save["skills"][14]["experience"] = Value::String("0.0".into());
@@ -15923,6 +15923,82 @@ async fn runecrafting_scenario(
     })
     .await;
     assert!(amount(&man, 1436) >= mined, "the essence is kept");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The air ruins south of Falador: the talisman used on the ruins (a
+    // varbit-607 morph of scenery 2452), then craft-rune at the altar.
+    let ruins = [2984, 3291];
+    let saved = players.join("rcman.json");
+    let mut save: Value = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+    save["core_data"]["location"] = Value::String("2983,3289,0".into());
+    std::fs::write(&saved, serde_json::to_string(&save).unwrap()).unwrap();
+    let mut man = enter(address, "rcman").await;
+    assert_eq!(amount(&man, 1436), mined, "the essence survives the logout");
+    let talisman = man
+        .containers
+        .get(&93)
+        .and_then(|slots| slots.iter().find(|(_, (item, _))| *item == 1438))
+        .map(|(slot, _)| *slot)
+        .expect("the air talisman");
+    let runecrafting = |c: &Client| c.skills.get(&20).map(|s| s.1).unwrap_or(0);
+    let mut ping = Instant::now();
+    for _ in 0..10 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = man.messages.len();
+    man.send(use_with_scenery(1438, talisman, 2452, ruins[0], ruins[1]))
+        .await;
+    man.until_pinging(Duration::from_secs(30), "the air altar", |c| {
+        c.position() == [2841, 4829, 0]
+    })
+    .await;
+    assert!(
+        said(
+            &man,
+            from,
+            "You hold the Air talisman towards the mysterious ruins."
+        ),
+        "the ruins' message: {:?}",
+        &man.messages[from..]
+    );
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = man.messages.len();
+    man.send(scenery_option(1, 2478, 2843, 4833)).await;
+    man.until_pinging(Duration::from_secs(30), "air runes", |c| {
+        amount(c, 556) >= mined
+    })
+    .await;
+    assert_eq!(
+        amount(&man, 556),
+        mined,
+        "one air rune per essence at level 1"
+    );
+    assert_eq!(amount(&man, 1436), 0, "the essence is bound");
+    assert!(said(
+        &man,
+        from,
+        "You bind the temple's power into air runes."
+    ));
+    assert!(
+        runecrafting(&man) >= 5 * mined,
+        "5 experience per essence: {}",
+        runecrafting(&man)
+    );
+    // The craft's lock (four ticks) outlasts the runes.
+    for _ in 0..15 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 2465, 2841, 4828)).await;
+    man.until_pinging(Duration::from_secs(30), "the portal out", |c| {
+        c.position() == [2983, 3292, 0]
+    })
+    .await;
     man.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
     eprintln!("runecrafting: the scenario passed");

@@ -21,10 +21,11 @@ use crate::{
     pulses,
     world::{
         action_locks,
-        animation::{Animation, Graphics},
+        animation::{Animation, Graphics, Priority},
         doors::Location,
+        interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::Container as Held,
-        runecrafting::{self as rc, Error, Loc, Result, WorldPulse, plugin},
+        runecrafting::{self as rc, Error, Loc, Result, WorldPulse, craft, plugin, ruins},
     },
 };
 
@@ -39,7 +40,26 @@ pub struct RunecraftingWorld {
     pub plugin: Option<option_handler::Handle>,
     /// The pulses, by their pulse object, with the player's node.
     pub pulses: Vec<(pulses::Handle, usize, WorldPulse<P>)>,
+    /// The RuneCraftPulses the players' pulse managers run.
+    pub crafts: Vec<(pulses::Handle, usize, craft::RuneCraftPulse)>,
+    /// `ServerConstants.RUNECRAFTING_FORMULA_REVISION`
+    /// (`world.runecrafting_formula_revision`).
+    pub formula_revision: i32,
 }
+
+/// MysteriousRuinListener's use-with lambda (a talisman on the ruins).
+pub struct RuinUse;
+impl crate::world::component_objects::NativeObject for RuinUse {}
+/// MysteriousRuinListener's "enter" lambda.
+pub struct RuinEnter;
+impl crate::world::component_objects::NativeObject for RuinEnter {}
+/// MysteriousRuinListener's equip and unequip lambdas.
+pub struct RuinEquip;
+impl crate::world::component_objects::NativeObject for RuinEquip {}
+
+/// `EquipmentContainer.SLOT_HAT` and `SLOT_WEAPON`.
+const SLOT_HAT: i32 = 0;
+const SLOT_WEAPON: i32 = 3;
 
 fn fail(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
@@ -81,6 +101,32 @@ impl Crafter<'_> {
             .container(&node, Held::Inventory)
             .map_err(fail)?;
         Ok(f(&inventory))
+    }
+    fn with_equipment<T>(
+        &mut self,
+        f: impl FnOnce(&crate::inventory::container::Container) -> T,
+    ) -> Result<T> {
+        let node = self.player();
+        let equipment = Ctx(self.live)
+            .container(&node, Held::Equipment)
+            .map_err(fail)?;
+        Ok(f(&equipment))
+    }
+    fn amount_of(&mut self, id: i32) -> Result<i32> {
+        let items = self.live.inner.items.clone();
+        self.with_inventory(|c| c.amount_id(id, &items))
+    }
+    fn diaries<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut super::super::subclasses::Diaries<'_>,
+            &P,
+        ) -> crate::world::player_managers::Result<T>,
+    ) -> Result<T> {
+        let p = self.p.clone();
+        let result = super::super::subclasses::with_diaries(self.live, &p, f);
+        self.live.inner.drain(&p);
+        result.map_err(fail)
     }
 }
 
@@ -344,8 +390,262 @@ impl rc::Host for Crafter<'_> {
     fn climb(&mut self, _: Loc) -> Result<()> {
         refuse("RunecraftingPlugin's climb (the Ourania ladders: ClimbActionHandler.climb)")
     }
-    fn run_craft_pulse(&mut self, _: &'static rc::Altar) -> Result<()> {
-        refuse("RuneCraftPulse (the altars' craft-rune)")
+    fn run_rune_craft(&mut self, mut pulse: craft::RuneCraftPulse) -> Result<()> {
+        // `SkillPulse(player, node)`: `Pulse(1, player, node)`. The player
+        // leaving stops the pulse (super::super::round).
+        let handle = Shared::new(pulses::Pulse::new(
+            1,
+            Some(Shared::new(Vec::new())),
+            pulses::Class::Other,
+            craft::PULSE_CLASS.into(),
+        ));
+        let p = self.p.clone();
+        let mut started = Ok(());
+        let submitted = self
+            .live
+            .run_content_pulse(&p, handle.clone(), |live| {
+                let mut host = Crafter { live, p: p.clone() };
+                started = pulse.start(&mut host);
+                started.is_ok() && pulse.running
+            })
+            .map_err(fail)?;
+        if let Err(error) = started {
+            pulses::stop_base(&handle);
+            return Err(error);
+        }
+        if submitted {
+            self.live.walk.stopping_pulses.push(handle.clone());
+            let owner = p.node();
+            self.live
+                .round
+                .runecrafting
+                .crafts
+                .push((handle, owner, pulse));
+        }
+        Ok(())
+    }
+    fn dyn_level(&mut self, skill: i32) -> Result<i32> {
+        crate::world::combat_swing::Host::level(self.live, &self.p, skill).map_err(fail)
+    }
+    fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
+        self.amount_of(id)
+    }
+    fn inventory_amount(&mut self, id: i32) -> Result<i32> {
+        self.amount_of(id)
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        let name = self.live.inner.items.for_id(id).read().name.clone();
+        name.ok_or(Error::Null)
+    }
+    fn attribute_int(&mut self, key: &str, default: i32) -> Result<i32> {
+        let attributes = self.live.inner.canonical(&self.p).player.attributes();
+        attributes.integer(key, default).map_err(|_| Error::Cast)
+    }
+    fn world_ticks(&mut self) -> Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn player_animate(&mut self, id: i32, priority: &str) -> Result<()> {
+        let priority = match priority {
+            "HIGH" => Priority::High,
+            "MID" => Priority::Mid,
+            _ => Priority::Low,
+        };
+        let p = self.p.clone();
+        self.live
+            .entity_visualize(&p, Some(Animation::with(id, 0, Some(priority))), None)
+            .map_err(fail)
+    }
+    fn animate_api(&mut self, id: i32, _forced: bool) -> Result<()> {
+        // ContentAPI animate(entity, id, false): `entity.animate(Animation(id))`.
+        let p = self.p.clone();
+        self.live
+            .entity_visualize(&p, Some(Animation::new(id)), None)
+            .map_err(fail)
+    }
+    fn play_audio(&mut self, id: i32) -> Result<()> {
+        // `playAudio(player, id)`: the synth sound, once, no delay.
+        self.live
+            .inner
+            .queue_native(&self.p, rs09_protocol::game::updates::synth_sound(id, 1, 0));
+        Ok(())
+    }
+    fn remove_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI removeItem(player, Item(id, amount), INVENTORY).
+        let node = self.player();
+        let mut everyday = Everyday(Ctx(self.live));
+        let item = everyday.native(id, amount);
+        everyday.remove_from_inventory(&node, &item).map_err(fail)
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        let node = self.player();
+        crate::world::global_items2::Host::add_item_or_drop(
+            &mut Everyday(Ctx(self.live)),
+            &node,
+            id,
+            amount,
+        )
+        .map_err(fail)
+    }
+    fn increment_attribute(&mut self, key: &str, amount: i32) -> Result<()> {
+        // attributes.setAttribute(key, attributes.getAttribute(key, 0) + amount).
+        let attributes = self.live.inner.canonical(&self.p).player.attributes();
+        let read = key.strip_prefix("/save:").unwrap_or(key);
+        let current = attributes.integer(read, 0).map_err(|_| Error::Cast)?;
+        attributes.set_value(
+            key,
+            Some(crate::player::attributes::AttributeValue::Int(
+                current.wrapping_add(amount),
+            )),
+        );
+        Ok(())
+    }
+    fn next_double(&mut self) -> Result<f64> {
+        Ok(self.live.inner.generators.shared_next_double())
+    }
+    fn math_random(&mut self) -> Result<f64> {
+        Ok(self.live.inner.generators.math_random())
+    }
+    fn reward_xp(&mut self, skill: i32, xp: f64) -> Result<()> {
+        crate::world::combat_pulse::Host::add_experience(self.live, &self.p, skill, xp, true)
+            .map_err(fail)
+    }
+    fn in_equipment(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.with_equipment(|c| c.contains(id, amount))
+    }
+    fn fog_charges(&mut self, _: i32) -> Result<i32> {
+        refuse("FOGGlovesManager.updateCharges (the Fist of Guthix gloves)")
+    }
+    fn gop_team(&mut self) -> Result<bool> {
+        let attributes = self.live.inner.canonical(&self.p).player.attributes();
+        if attributes.contains_key(craft::GOP_TEAM) {
+            return refuse("the Great Orb Project's team (OrbProjUtils)");
+        }
+        Ok(false)
+    }
+    fn finish_task(&mut self, diary: &str, level: i32, task: i32) -> Result<()> {
+        let kind = diary_kind(diary)?;
+        self.diaries(|h, owner| {
+            crate::world::player_managers::diary::finish_task(
+                h,
+                owner,
+                owner,
+                Some(kind),
+                level,
+                task,
+            )
+        })
+    }
+    fn diary_complete(&mut self, diary: &str, level: i32) -> Result<bool> {
+        let kind = diary_kind(diary)?;
+        self.diaries(|h, owner| {
+            use crate::world::player_managers::diary;
+            let manager = diary::Host::diaries(h, owner)?;
+            let found = manager.diaries.iter().find(|d| d.kind == kind);
+            diary::level_complete(
+                found.ok_or(crate::world::player_managers::Error::Null)?,
+                level,
+            )
+        })
+    }
+    fn formula_revision(&mut self) -> Result<i32> {
+        Ok(self.live.round.runecrafting.formula_revision)
+    }
+    fn equipment_contains(&mut self, id: i32) -> Result<bool> {
+        self.with_equipment(|c| c.contains(id, 1))
+    }
+    fn equipment_item(&mut self, slot: i32) -> Result<Option<i32>> {
+        self.with_equipment(|c| c.get(slot).map(|i| i.read().id()))
+    }
+    fn equipment_charge(&mut self, slot: i32) -> Result<i32> {
+        self.with_equipment(|c| c.get(slot).map(|i| i.read().charge()))?
+            .ok_or(Error::Null)
+    }
+    fn set_equipment_charge(&mut self, slot: i32, charge: i32) -> Result<()> {
+        let item = self.with_equipment(|c| c.get(slot))?.ok_or(Error::Null)?;
+        item.write().set_charge(charge);
+        Ok(())
+    }
+    fn equipment_remove(&mut self, id: i32, _fire: bool) -> Result<bool> {
+        let item = Everyday(Ctx(self.live)).native(id, 1);
+        let p = self.p.clone();
+        super::super::equipment::remove(self.live, &p, &item).map_err(fail)
+    }
+    fn quest_complete(&mut self, quest: &str) -> Result<bool> {
+        let ordinal = crate::world::live::quests::ordinal(quest).map_err(fail)?;
+        self.quest(|h, me| crate::world::quests::api::is_quest_complete(h, me, ordinal))
+    }
+    fn can_enter_entrana(&mut self) -> Result<bool> {
+        refuse("ItemDefinition.canEnterEntrana (the law altar's ruins)")
+    }
+    fn item_from_equipment(&mut self, slot: &str) -> Result<Option<i32>> {
+        let slot = match slot {
+            "HEAD" => SLOT_HAT,
+            "WEAPON" => SLOT_WEAPON,
+            other => return refuse(&format!("getItemFromEquipment of {other}")),
+        };
+        self.equipment_item(slot)
+    }
+    fn set_varp(&mut self, index: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.p.clone();
+        self.live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::world::content_api::vars::set_varp(ctx, owner, index, value, save)
+            })
+            .map_err(fail)
+    }
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.p.clone();
+        self.live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::world::content_api::vars::set_varbit(ctx, owner, id, value, save)
+            })
+            .map_err(fail)
+    }
+    fn queue_script(&mut self, delay: i32, strength: &str, script: ruins::Script) -> Result<()> {
+        use crate::scripts::Strength;
+        let strength = match strength {
+            "SOFT" => Strength::Soft,
+            "STRONG" => Strength::Strong,
+            _ => Strength::Weak,
+        };
+        let lambda = match script {
+            ruins::Script::Teleport(_) => SCRIPT_TELEPORT,
+            ruins::Script::UpdateVarbits => SCRIPT_VARBITS,
+        };
+        let function = Function::new(
+            FunctionKind::Void,
+            lambda,
+            super::super::scripts::Queued::Ruin(script),
+        );
+        let call = super::super::scripts::ScriptCall::Queue(function, delay, strength, false);
+        self.live
+            .script_call(&self.p, call)
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn stop_executing(&mut self) -> Result<bool> {
+        self.live
+            .script_call(&self.p, super::super::scripts::ScriptCall::Stop)
+            .map_err(fail)
+    }
+}
+
+/// The queued lambdas' classes.
+const SCRIPT_TELEPORT: &str =
+    "content.global.skill.runecrafting.MysteriousRuinListener$submitTeleportScript$1";
+const SCRIPT_VARBITS: &str =
+    "content.global.skill.runecrafting.MysteriousRuinListener$defineListeners$3$1";
+
+/// `DiaryType`'s ordinal of a name the content uses.
+fn diary_kind(name: &str) -> Result<usize> {
+    match name {
+        "KARAMJA" => Ok(0),
+        "VARROCK" => Ok(1),
+        "LUMBRIDGE" => Ok(2),
+        "FALADOR" => Ok(3),
+        other => Err(Error::Binding(format!("DiaryType {other}"))),
     }
 }
 
@@ -423,9 +723,154 @@ impl Live {
         sent
     }
 
+    /// `MysteriousRuinListener.defineListeners`.
+    pub fn define_ruin_listener(&mut self) -> std::result::Result<(), String> {
+        let casing = super::super::global::RootCasing;
+        let class = |e: &dyn std::fmt::Debug| format!("{}: {e:?}", ruins::LISTENER_CLASS);
+        let lambda = |n: i32| format!("{}$defineListeners${n}", ruins::LISTENER_CLASS);
+        let registry = self.item_actions.listeners.clone();
+        let scenery = listeners::Kind::Scenery.ordinal();
+        for registration in ruins::registrations() {
+            match registration {
+                ruins::Registration::UseWith { used, with } => registry
+                    .add_use_arrays(
+                        scenery,
+                        &used,
+                        &with,
+                        Function::new(FunctionKind::UseWith, lambda(1), RuinUse),
+                    )
+                    .map_err(|e| class(&e))?,
+                ruins::Registration::On { ids, option } => registry
+                    .add_ids(
+                        &casing,
+                        &ids,
+                        scenery,
+                        &[option.encode_utf16().collect()],
+                        Function::new(FunctionKind::On, lambda(2), RuinEnter),
+                    )
+                    .map_err(|e| class(&e))?,
+                ruins::Registration::Equip(ids) => {
+                    let f = Function::new(FunctionKind::On, lambda(3), RuinEquip);
+                    for id in ids {
+                        registry
+                            .add_equip(id, f.clone(), true)
+                            .map_err(|e| class(&e))?;
+                    }
+                }
+                ruins::Registration::Unequip(ids) => {
+                    let f = Function::new(FunctionKind::On, lambda(4), RuinEquip);
+                    for id in ids {
+                        registry
+                            .add_equip(id, f.clone(), false)
+                            .map_err(|e| class(&e))?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The talisman used on the ruins.
+    pub fn ruin_use(&mut self, player: &Node, used: &Node, with: &Node) -> Result<bool> {
+        let (Node::Player(player), Node::Item(item), Node::Scenery(scenery)) = (player, used, with)
+        else {
+            return Err(Error::Cast);
+        };
+        let (used, with) = (item.read().id(), scenery.read().id);
+        let p = P(player.clone());
+        let mut host = Crafter {
+            live: self,
+            p: p.clone(),
+        };
+        let result = ruins::handle_talisman(&mut host, used, with);
+        self.inner.drain(&p);
+        result
+    }
+
+    /// "enter" on the ruins.
+    pub fn ruin_enter(&mut self, player: &Node, node: &Node) -> Result<bool> {
+        let (Node::Player(player), Node::Scenery(scenery)) = (player, node) else {
+            return Err(Error::Cast);
+        };
+        let id = scenery.read().id;
+        let p = P(player.clone());
+        let mut host = Crafter {
+            live: self,
+            p: p.clone(),
+        };
+        let result = ruins::handle_tiara_or_staff(&mut host, id);
+        self.inner.drain(&p);
+        result
+    }
+
+    /// A tiara or talisman staff equipped or unequipped.
+    pub fn ruin_equip(&mut self, player: &Node) -> Result<bool> {
+        let Node::Player(player) = player else {
+            return Err(Error::Cast);
+        };
+        let p = P(player.clone());
+        let mut host = Crafter {
+            live: self,
+            p: p.clone(),
+        };
+        let result = ruins::equip_changed(&mut host);
+        self.inner.drain(&p);
+        result
+    }
+
+    /// A script MysteriousRuinListener queued.
+    pub fn ruin_script(&mut self, p: &P, script: ruins::Script) -> crate::scripts::Result<bool> {
+        let mut host = Crafter {
+            live: self,
+            p: p.clone(),
+        };
+        script.run(&mut host).map_err(|e| {
+            crate::scripts::Error::Binding(format!("{}: {e:?}", ruins::LISTENER_CLASS))
+        })
+    }
+
+    /// A RuneCraftPulse a pulse manager stopped: `SkillPulse.stop()`
+    /// (`resetAnimation` is false, `message(1)` says nothing).
+    pub fn rune_craft_stopped(&mut self, pulse: &pulses::Handle) -> bool {
+        let crafts = &mut self.round.runecrafting.crafts;
+        let Some(at) = crafts.iter().position(|(h, ..)| h.same(pulse)) else {
+            return false;
+        };
+        crafts.remove(at);
+        true
+    }
+
     /// A pulse of this binding by identity: `Some` with whether the runner
     /// drops it.
     pub fn runecrafting_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Result<bool>> {
+        if let Some(at) = self
+            .round
+            .runecrafting
+            .crafts
+            .iter()
+            .position(|(h, ..)| h.same(pulse))
+        {
+            let (handle, owner, mut task) = self.round.runecrafting.crafts.remove(at);
+            if !self.inner.players.contains_key(&owner) {
+                return Some(Ok(true));
+            }
+            let p = match self.inner.state.retain_node(owner) {
+                Ok(h) => P(h),
+                Err(e) => return Some(Err(fail(e))),
+            };
+            let mut host = Crafter {
+                live: self,
+                p: p.clone(),
+            };
+            // Pulse.update itself stops and finishes on what the body threw.
+            let result = task.update(&mut host);
+            self.inner.drain(&p);
+            match result {
+                Ok(false) => self.round.runecrafting.crafts.push((handle, owner, task)),
+                _ => pulses::stop_base(&handle),
+            }
+            return Some(result);
+        }
         let pulses = &mut self.round.runecrafting.pulses;
         let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
         let (handle, owner, mut task) = pulses.remove(at);
@@ -451,6 +896,12 @@ impl Live {
 
     /// The player's pulses end with the player.
     pub fn runecrafting_logout(&mut self, node: usize) {
+        self.round.runecrafting.crafts.retain(|(handle, owner, _)| {
+            if *owner == node {
+                pulses::stop_base(handle);
+            }
+            *owner != node
+        });
         self.round.runecrafting.pulses.retain(|(handle, owner, _)| {
             if *owner == node {
                 pulses::stop_base(handle);

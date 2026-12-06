@@ -1,7 +1,10 @@
 package oracle;
 
 import content.global.skill.runecrafting.Altar;
+import content.global.skill.runecrafting.CombinationRunePlugin;
+import content.global.skill.runecrafting.MysteriousRuinListener;
 import content.global.skill.runecrafting.MysteriousRuins;
+import content.global.skill.runecrafting.RuneCraftPulse;
 import content.global.skill.runecrafting.Rune;
 import content.global.skill.runecrafting.RunecraftingPlugin;
 import content.global.skill.runecrafting.Staff;
@@ -26,6 +29,7 @@ import org.json.simple.parser.JSONParser;
 public final class Oracle {
     private static final Player PLAYER = new Player();
     private static RunecraftingPlugin plugin;
+    private static final CombinationRunePlugin COMBINATION = new CombinationRunePlugin();
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -50,11 +54,14 @@ public final class Oracle {
         W.state = (JSONObject) copy(c.get("state"));
         W.pulses.clear();
         W.scripts.clear();
+        W.handlers.clear();
         W.actions.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
             W.trace = new JSONArray();
+            Object revision = W.state.get("revision");
+            core.ServerConstants.RUNECRAFTING_FORMULA_REVISION = revision == null ? 530 : i(revision);
             JSONObject result = new JSONObject();
             try {
                 result.put("result", step(op));
@@ -197,6 +204,38 @@ public final class Oracle {
                 return null;
             case "pulse":
                 return W.pulses.get(i(op.get("pulse"))).pulse();
+            case "update":
+                return W.pulses.get(i(op.get("pulse"))).update();
+            case "running":
+                return W.pulses.get(i(op.get("pulse"))).isRunning();
+            case "ruinListeners":
+                new MysteriousRuinListener().defineListeners();
+                return null;
+            case "useWith": {
+                Object h = W.handlers.get("use:SCENERY:" + i(op.get("used")) + ":" + i(op.get("with")));
+                if (h == null) return "none";
+                return ((kotlin.jvm.functions.Function3<Object, Object, Object, Object>) h)
+                        .invoke(PLAYER, new Item(i(op.get("used"))), new Scenery(i(op.get("with")), new Location(2984, 3291, 0)));
+            }
+            case "on": {
+                Object h = W.handlers.get("on:SCENERY:" + i(op.get("id")) + ":" + op.get("option"));
+                if (h == null) return "none";
+                return ((kotlin.jvm.functions.Function2<Object, Object, Object>) h)
+                        .invoke(PLAYER, new Scenery(i(op.get("id")), new Location(2984, 3291, 0)));
+            }
+            case "equip": {
+                Object h = W.handlers.get((Boolean.TRUE.equals(op.get("equip")) ? "equip:" : "unequip:") + i(op.get("id")));
+                if (h == null) return "none";
+                return ((kotlin.jvm.functions.Function2<Object, Object, Object>) h).invoke(PLAYER, new Item(i(op.get("id"))));
+            }
+            case "script":
+                return W.scripts.get(i(op.get("script"))).invoke(i(op.get("stage")));
+            case "combine":
+                return COMBINATION.handle(new core.game.interaction.NodeUsageEvent(PLAYER, new Item(i(op.get("used"))),
+                        new Scenery(i(op.get("with")), new Location(2841, 4830, 0))));
+            case "multiplier":
+                return RuneCraftPulse.getMultiplier(i(op.get("level")), Rune.valueOf((String) op.get("rune")), i(op.get("revision")),
+                        Boolean.TRUE.equals(op.get("diary")));
             default:
                 throw new IllegalArgumentException(kind);
         }

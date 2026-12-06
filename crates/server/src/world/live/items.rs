@@ -1661,6 +1661,14 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<barbarian::UseRod>().is_some() {
             return self.0.barbarian_use_rod(p, n).map_err(lerr);
         }
+        // MysteriousRuinListener's "enter" and its equip and unequip
+        // lambdas (super::runecrafting).
+        if f.value::<runecrafting::RuinEnter>().is_some() {
+            return self.0.ruin_enter(p, n).map_err(lerr);
+        }
+        if f.value::<runecrafting::RuinEquip>().is_some() {
+            return self.0.ruin_equip(p).map_err(lerr);
+        }
         // PrayerAltarListener's "pray" and "pray-at" (super::altar).
         if f.value::<altar::Pray>().is_some() {
             return self.0.altar_pray(p, n).map_err(lerr);
@@ -1710,6 +1718,10 @@ impl listeners::Context for Ctx<'_> {
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedUse>() {
             return self.0.ported_use(&ported, p, used, with);
+        }
+        // MysteriousRuinListener's talisman on the ruins (super::runecrafting).
+        if f.value::<runecrafting::RuinUse>().is_some() {
+            return self.0.ruin_use(p, used, with).map_err(lerr);
         }
         // The installed content use-with lambdas (everyday).
         match self.0.content_use(&f, p, used, with) {

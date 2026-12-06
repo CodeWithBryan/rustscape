@@ -173,6 +173,7 @@ impl Live {
             generators,
             combat,
             entity_hooks,
+            varbits,
             ..
         } = &mut self.inner;
         let mut lines = Vec::new();
@@ -188,6 +189,7 @@ impl Live {
             npc_views: Some(&self.npc_views),
             combat,
             entity_hooks,
+            varbits,
         };
         let result = f(state, &mut host);
         self.after_walk(lines);

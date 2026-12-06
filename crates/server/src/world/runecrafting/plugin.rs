@@ -127,7 +127,7 @@ pub fn handle<H: Host + ?Sized>(
                 if altar.name == "ASTRAL" && !h.has_requirement(super::LUNAR_DIPLOMACY)? {
                     return Ok(true);
                 }
-                h.run_craft_pulse(altar)?;
+                h.run_rune_craft(super::craft::RuneCraftPulse::new(altar, None, false, None))?;
             }
         }
         "locate" => {

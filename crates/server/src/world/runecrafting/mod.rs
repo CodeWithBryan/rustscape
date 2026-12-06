@@ -11,10 +11,15 @@
 //!   `Talisman.locate`;
 //! - [`essence`]: `EssenceTeleport.teleport` and `home` with their pulses
 //!   and `EssenceTeleport.Wizard`;
-//! - [`plugin`]: `RunecraftingPlugin` (its registrations and `handle`).
+//! - [`plugin`]: `RunecraftingPlugin` (its registrations and `handle`);
+//! - [`craft`]: `RuneCraftPulse`, `CombinationRune.forAltar` and
+//!   `CombinationRunePlugin`;
+//! - [`ruins`]: the `MysteriousRuinListener` port.
+pub mod craft;
 pub mod data;
 pub mod essence;
 pub mod plugin;
+pub mod ruins;
 
 pub use data::*;
 
@@ -150,9 +155,79 @@ pub trait Host {
     fn minimap_state(&mut self, state: i32) -> Result<()>;
     /// `ClimbActionHandler.climb(player, null, to)`.
     fn climb(&mut self, to: Loc) -> Result<()>;
-    /// `player.getPulseManager().run(new RuneCraftPulse(player, null,
-    /// altar, false, null))`.
-    fn run_craft_pulse(&mut self, altar: &'static Altar) -> Result<()>;
+    /// `player.getPulseManager().run(pulse)` of a `RuneCraftPulse`: the
+    /// manager starts it (`pulse.start(h)`) and keeps it while it runs.
+    fn run_rune_craft(&mut self, pulse: craft::RuneCraftPulse) -> Result<()>;
+
+    /// ContentAPI `getDynLevel(player, skill)`.
+    fn dyn_level(&mut self, skill: i32) -> Result<i32>;
+    /// ContentAPI `amountInInventory(player, id)`.
+    fn amount_in_inventory(&mut self, id: i32) -> Result<i32>;
+    /// `player.getInventory().getAmount(id)`.
+    fn inventory_amount(&mut self, id: i32) -> Result<i32>;
+    /// `item.getName()` (the definition's name).
+    fn item_name(&mut self, id: i32) -> Result<String>;
+    /// `player.getAttribute(key, default)` of an int attribute.
+    fn attribute_int(&mut self, key: &str, default: i32) -> Result<i32>;
+    /// `GameWorld.getTicks()`.
+    fn world_ticks(&mut self) -> Result<i32>;
+    /// `player.animate(new Animation(id, priority))`.
+    fn player_animate(&mut self, id: i32, priority: &str) -> Result<()>;
+    /// ContentAPI `animate(player, id, forced)`.
+    fn animate_api(&mut self, id: i32, forced: bool) -> Result<()>;
+    /// ContentAPI `playAudio(player, id)`.
+    fn play_audio(&mut self, id: i32) -> Result<()>;
+    /// ContentAPI `removeItem(player, new Item(id, amount), INVENTORY)`.
+    fn remove_item(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// ContentAPI `addItemOrDrop(player, id, amount)`.
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()>;
+    /// `player.incrementAttribute(key, amount)`.
+    fn increment_attribute(&mut self, key: &str, amount: i32) -> Result<()>;
+    /// `RandomFunction.RANDOM.nextDouble()`.
+    fn next_double(&mut self) -> Result<f64>;
+    /// `Math.random()`.
+    fn math_random(&mut self) -> Result<f64>;
+    /// ContentAPI `rewardXP(player, skill, xp)`.
+    fn reward_xp(&mut self, skill: i32, xp: f64) -> Result<()>;
+    /// ContentAPI `inEquipment(player, id, amount)`.
+    fn in_equipment(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `FOGGlovesManager.updateCharges(player, charges)`.
+    fn fog_charges(&mut self, charges: i32) -> Result<i32>;
+    /// ContentAPI `getAttribute(player, ATTR_GOP_TEAM, Team.NONE) !=
+    /// Team.NONE`.
+    fn gop_team(&mut self) -> Result<bool>;
+    /// `achievementDiaryManager.finishTask(player, type, level, task)`.
+    fn finish_task(&mut self, diary: &str, level: i32, task: i32) -> Result<()>;
+    /// `achievementDiaryManager.getDiary(type).isComplete(level)`.
+    fn diary_complete(&mut self, diary: &str, level: i32) -> Result<bool>;
+    /// `ServerConstants.RUNECRAFTING_FORMULA_REVISION`.
+    fn formula_revision(&mut self) -> Result<i32>;
+    /// `player.getEquipment().containsItem(new Item(id))`.
+    fn equipment_contains(&mut self, id: i32) -> Result<bool>;
+    /// `player.getEquipment().get(slot)`: the item's id.
+    fn equipment_item(&mut self, slot: i32) -> Result<Option<i32>>;
+    /// `getCharge()` of that item.
+    fn equipment_charge(&mut self, slot: i32) -> Result<i32>;
+    /// `setCharge(charge)` of that item.
+    fn set_equipment_charge(&mut self, slot: i32, charge: i32) -> Result<()>;
+    /// `player.getEquipment().remove(new Item(id), fire)`.
+    fn equipment_remove(&mut self, id: i32, fire: bool) -> Result<bool>;
+
+    /// ContentAPI `isQuestComplete(player, quest)`.
+    fn quest_complete(&mut self, quest: &str) -> Result<bool>;
+    /// `ItemDefinition.canEnterEntrana(player)`.
+    fn can_enter_entrana(&mut self) -> Result<bool>;
+    /// ContentAPI `getItemFromEquipment(player, slot)`: the item's id.
+    fn item_from_equipment(&mut self, slot: &str) -> Result<Option<i32>>;
+    /// ContentAPI `setVarp(player, index, value, save)`.
+    fn set_varp(&mut self, index: i32, value: i32, save: bool) -> Result<()>;
+    /// ContentAPI `setVarbit(player, id, value, save)`.
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()>;
+    /// ContentAPI `queueScript(player, delay, strength)` of a listener
+    /// script.
+    fn queue_script(&mut self, delay: i32, strength: &str, script: ruins::Script) -> Result<()>;
+    /// ContentAPI `stopExecuting(player)`.
+    fn stop_executing(&mut self) -> Result<bool>;
 }
 
 /// A pulse the ported classes submit to the world's pulser.

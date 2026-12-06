@@ -4,8 +4,8 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::runecrafting::{
-    self as rc, ALTARS, Altar, Error, Kind, Loc, Node, RUINS, RUNES, Result, STAFFS, TALISMANS,
-    TIARAS, WorldPulse, essence, plugin,
+    self as rc, ALTARS, Error, Kind, Loc, Node, RUINS, RUNES, Result, STAFFS, TALISMANS, TIARAS,
+    WorldPulse, craft, essence, plugin, ruins,
 };
 use serde_json::{Map, Value, json};
 
@@ -16,8 +16,19 @@ fn bits(v: f64) -> String {
 pub struct World {
     state: Map<String, Value>,
     trace: Vec<Value>,
-    /// The pulses submitted, in order.
-    pulses: Vec<WorldPulse<i32>>,
+    /// The pulses submitted to the pulser or run by the pulse manager, in
+    /// order.
+    pulses: Vec<Pulse>,
+    /// The scripts queued, in order.
+    scripts: Vec<ruins::Script>,
+    /// Whether the case defined MysteriousRuinListener's listeners.
+    listening: bool,
+}
+
+#[derive(Clone)]
+enum Pulse {
+    World(WorldPulse<i32>),
+    Craft(craft::RuneCraftPulse),
 }
 impl World {
     fn flag(&self, key: &str) -> bool {
@@ -228,7 +239,7 @@ impl rc::Host for World {
     }
     fn submit(&mut self, pulse: WorldPulse<i32>) -> Result<()> {
         self.emit(json!(["submit", pulse.class(), pulse.delay()]));
-        self.pulses.push(pulse);
+        self.pulses.push(Pulse::World(pulse));
         Ok(())
     }
     fn npc_id(&mut self, npc: &i32) -> Result<i32> {
@@ -271,10 +282,228 @@ impl rc::Host for World {
         self.emit(json!(["climb", null, to]));
         Ok(())
     }
-    fn run_craft_pulse(&mut self, _: &'static Altar) -> Result<()> {
-        Err(Error::Binding(
-            "the corpus has no craft-rune pulse yet".into(),
-        ))
+    fn run_rune_craft(&mut self, mut pulse: craft::RuneCraftPulse) -> Result<()> {
+        self.emit(json!(["run", craft::PULSE_CLASS]));
+        let at = self.pulses.len();
+        self.pulses.push(Pulse::Craft(pulse.clone()));
+        let started = pulse.start(self);
+        self.pulses[at] = Pulse::Craft(pulse);
+        started
+    }
+    fn dyn_level(&mut self, skill: i32) -> Result<i32> {
+        self.emit(json!(["dynLevel", skill]));
+        Ok(self.number("level"))
+    }
+    fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["amountInInventory", id]));
+        Ok(self.amount_of(id))
+    }
+    fn inventory_amount(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["amount", id]));
+        Ok(self.amount_of(id))
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        let names = &self.state["names"];
+        let name = names
+            .get(id.to_string())
+            .or_else(|| names.get("*"))
+            .and_then(|v| v.as_str());
+        Ok(name.map_or_else(|| format!("Item {id}"), str::to_owned))
+    }
+    fn attribute_int(&mut self, key: &str, default: i32) -> Result<i32> {
+        self.emit(json!(["getAttribute", key]));
+        Ok(self.state["attr"].get(key).map_or(default, int))
+    }
+    fn world_ticks(&mut self) -> Result<i32> {
+        self.emit(json!(["ticks"]));
+        Ok(self.number("ticks"))
+    }
+    fn player_animate(&mut self, id: i32, priority: &str) -> Result<()> {
+        self.emit(json!(["animate", "player", id, priority]));
+        Ok(())
+    }
+    fn animate_api(&mut self, id: i32, forced: bool) -> Result<()> {
+        self.emit(json!(["animateApi", id, forced]));
+        Ok(())
+    }
+    fn play_audio(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["playAudio", id, 0, 1]));
+        Ok(())
+    }
+    fn remove_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["removeItem", id, amount, "INVENTORY"]));
+        if self.amount_of(id) < amount {
+            return Ok(false);
+        }
+        let mut left = amount;
+        for s in self.slots().iter_mut() {
+            if left <= 0 {
+                break;
+            }
+            if s.is_null() || s[0] != json!(id) {
+                continue;
+            }
+            let have = s[1].as_i64().unwrap() as i32;
+            let take = have.min(left);
+            left -= take;
+            if have == take {
+                *s = Value::Null;
+            } else {
+                s[1] = json!(have - take);
+            }
+        }
+        Ok(true)
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["addItemOrDrop", id, amount]));
+        self.store(id, amount);
+        Ok(())
+    }
+    fn increment_attribute(&mut self, key: &str, amount: i32) -> Result<()> {
+        self.emit(json!(["incrementAttribute", key, amount]));
+        Ok(())
+    }
+    fn next_double(&mut self) -> Result<f64> {
+        let v = self.state["doubles"].as_array_mut().unwrap().remove(0);
+        let v = v.as_f64().unwrap();
+        self.emit(json!(["randomDouble", bits(v)]));
+        Ok(v)
+    }
+    fn math_random(&mut self) -> Result<f64> {
+        let v = self.state["mathRandom"].as_array_mut().unwrap().remove(0);
+        let v = v.as_f64().unwrap();
+        self.emit(json!(["mathRandom", bits(v)]));
+        Ok(v)
+    }
+    fn reward_xp(&mut self, skill: i32, xp: f64) -> Result<()> {
+        self.emit(json!(["rewardXP", skill, bits(xp)]));
+        Ok(())
+    }
+    fn in_equipment(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inEquipment", id, amount]));
+        Ok(self.equipment_values().contains(&id))
+    }
+    fn fog_charges(&mut self, charges: i32) -> Result<i32> {
+        self.emit(json!(["fogCharges", charges]));
+        Ok(self.number("fogBonus"))
+    }
+    fn gop_team(&mut self) -> Result<bool> {
+        self.emit(json!(["getAttribute", craft::GOP_TEAM]));
+        // A declared team is a string the generic getAttribute cannot cast.
+        match self.state["attr"].get(craft::GOP_TEAM) {
+            None => Ok(false),
+            Some(_) => Err(Error::Cast),
+        }
+    }
+    fn finish_task(&mut self, diary: &str, level: i32, task: i32) -> Result<()> {
+        self.emit(json!(["finishTask", diary, level, task]));
+        Ok(())
+    }
+    fn diary_complete(&mut self, diary: &str, level: i32) -> Result<bool> {
+        self.emit(json!(["diaryComplete", diary, level]));
+        Ok(self.flag("diary"))
+    }
+    fn formula_revision(&mut self) -> Result<i32> {
+        Ok(self.state.get("revision").map_or(530, int))
+    }
+    fn equipment_contains(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["equipmentContains", id]));
+        Ok(self.equipment_values().contains(&id))
+    }
+    fn equipment_item(&mut self, slot: i32) -> Result<Option<i32>> {
+        self.emit(json!(["equipmentGet", slot]));
+        Ok(self.equipment_at(slot))
+    }
+    fn equipment_charge(&mut self, slot: i32) -> Result<i32> {
+        let id = self.equipment_at(slot).ok_or(Error::Null)?;
+        self.emit(json!(["getCharge", id]));
+        Ok(self.number("amuletCharge"))
+    }
+    fn set_equipment_charge(&mut self, slot: i32, charge: i32) -> Result<()> {
+        let id = self.equipment_at(slot).ok_or(Error::Null)?;
+        self.emit(json!(["setCharge", id, charge]));
+        self.state.insert("amuletCharge".into(), json!(charge));
+        Ok(())
+    }
+    fn equipment_remove(&mut self, id: i32, fire: bool) -> Result<bool> {
+        self.emit(json!(["equipmentRemove", id, fire]));
+        let map = self.state["equipment"].as_object_mut().unwrap();
+        let key = map
+            .iter()
+            .find(|(_, v)| **v == json!(id))
+            .map(|(k, _)| k.clone());
+        Ok(key.map(|k| map.remove(&k)).is_some())
+    }
+    fn quest_complete(&mut self, quest: &str) -> Result<bool> {
+        self.emit(json!(["questComplete", quest]));
+        Ok(self.state["complete"].get(quest) == Some(&Value::Bool(true)))
+    }
+    fn can_enter_entrana(&mut self) -> Result<bool> {
+        self.emit(json!(["canEnterEntrana"]));
+        Ok(self.flag("entrana"))
+    }
+    fn item_from_equipment(&mut self, slot: &str) -> Result<Option<i32>> {
+        self.emit(json!(["getItemFromEquipment", slot]));
+        Ok(self.state["equipment"].get(slot).map(int))
+    }
+    fn set_varp(&mut self, index: i32, value: i32, save: bool) -> Result<()> {
+        self.emit(json!(["setVarp", index, value, save]));
+        Ok(())
+    }
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
+        self.emit(json!(["setVarbit", id, value, save]));
+        Ok(())
+    }
+    fn queue_script(&mut self, delay: i32, strength: &str, script: ruins::Script) -> Result<()> {
+        self.emit(json!(["queueScript", delay, strength, false]));
+        self.scripts.push(script);
+        Ok(())
+    }
+    fn stop_executing(&mut self) -> Result<bool> {
+        self.emit(json!(["stopExecuting"]));
+        Ok(true)
+    }
+}
+
+impl World {
+    fn equipment_values(&self) -> Vec<i32> {
+        self.state["equipment"]
+            .as_object()
+            .unwrap()
+            .values()
+            .map(int)
+            .collect()
+    }
+    /// `Equipment.get(slot)` of the adapter: the amulet slot is "NECK".
+    fn equipment_at(&self, slot: i32) -> Option<i32> {
+        let key = if slot == 2 {
+            "NECK".to_owned()
+        } else {
+            slot.to_string()
+        };
+        self.state["equipment"].get(key).map(int)
+    }
+    /// ContentAPI's store: a stackable stack grows, otherwise free slots.
+    fn store(&mut self, id: i32, amount: i32) {
+        let stack = self.state["stackable"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(id));
+        let slots = self.slots();
+        if stack && let Some(s) = slots.iter_mut().find(|s| !s.is_null() && s[0] == json!(id)) {
+            s[1] = json!(s[1].as_i64().unwrap() as i32 + amount);
+            return;
+        }
+        let mut left = if stack { 1 } else { amount };
+        for s in slots.iter_mut() {
+            if left <= 0 {
+                break;
+            }
+            if s.is_null() {
+                *s = json!([id, if stack { amount } else { 1 }, 1000]);
+                left -= 1;
+            }
+        }
     }
 }
 
@@ -339,6 +568,22 @@ fn registrations(w: &mut World) {
     }
 }
 
+fn ruin_registrations(w: &mut World) {
+    for r in ruins::registrations() {
+        let row = match r {
+            ruins::Registration::UseWith { used, with } => {
+                json!(["listen.useWith", "SCENERY", used, with])
+            }
+            ruins::Registration::On { ids, option } => {
+                json!(["listen.on", ids, "SCENERY", [option]])
+            }
+            ruins::Registration::Equip(ids) => json!(["listen.equip", ids]),
+            ruins::Registration::Unequip(ids) => json!(["listen.unequip", ids]),
+        };
+        w.emit(row);
+    }
+}
+
 fn lookups(op: &Value) -> Value {
     let ids = |k: &str| -> Vec<i32> { op[k].as_array().unwrap().iter().map(int).collect() };
     let objects = ids("objects");
@@ -386,6 +631,8 @@ pub fn replay(case: &Value) -> Value {
         state: case["state"].as_object().unwrap().clone(),
         trace: Vec::new(),
         pulses: Vec::new(),
+        scripts: Vec::new(),
+        listening: false,
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {
@@ -415,10 +662,83 @@ pub fn replay(case: &Value) -> Value {
             }
             "pulse" => {
                 let at = int(&op["pulse"]) as usize;
-                let mut pulse = w.pulses[at].clone();
+                let Pulse::World(mut pulse) = w.pulses[at].clone() else {
+                    panic!("pulse() of a craft pulse")
+                };
                 let done = pulse.pulse(&mut w);
-                w.pulses[at] = pulse;
+                w.pulses[at] = Pulse::World(pulse);
                 done.map(|b| json!(b))
+            }
+            "update" => {
+                let at = int(&op["pulse"]) as usize;
+                // The harness's `pulses.get(i)`: no pulse is an Index.
+                match w.pulses.get(at).cloned() {
+                    None => Err(Error::Index),
+                    Some(Pulse::World(_)) => panic!("update() of a world pulse"),
+                    Some(Pulse::Craft(mut pulse)) => {
+                        let done = pulse.update(&mut w);
+                        w.pulses[at] = Pulse::Craft(pulse);
+                        done.map(|b| json!(b))
+                    }
+                }
+            }
+            "running" => match w.pulses.get(int(&op["pulse"]) as usize) {
+                None => Err(Error::Index),
+                Some(Pulse::Craft(p)) => Ok(json!(p.running)),
+                Some(Pulse::World(_)) => panic!("running of a world pulse"),
+            },
+            "ruinListeners" => {
+                ruin_registrations(&mut w);
+                w.listening = true;
+                Ok(Value::Null)
+            }
+            "useWith" => {
+                let (used, with) = (int(&op["used"]), int(&op["with"]));
+                if w.listening
+                    && ruins::allowed_used().contains(&used)
+                    && ruins::allowed_with().contains(&with)
+                {
+                    ruins::handle_talisman(&mut w, used, with).map(|b| json!(b))
+                } else {
+                    Ok(json!("none"))
+                }
+            }
+            "on" => {
+                let id = int(&op["id"]);
+                if w.listening && op["option"] == "enter" && ruins::allowed_with().contains(&id) {
+                    ruins::handle_tiara_or_staff(&mut w, id).map(|b| json!(b))
+                } else {
+                    Ok(json!("none"))
+                }
+            }
+            "equip" => {
+                if w.listening && ruins::rc_items().contains(&int(&op["id"])) {
+                    ruins::equip_changed(&mut w).map(|b| json!(b))
+                } else {
+                    Ok(json!("none"))
+                }
+            }
+            "script" => match w.scripts.get(int(&op["script"]) as usize).copied() {
+                None => Err(Error::Index),
+                Some(script) => script.run(&mut w).map(|b| json!(b)),
+            },
+            "combine" => {
+                let used = craft::Used {
+                    id: int(&op["used"]),
+                    amount: 1,
+                };
+                craft::combination_handle(&mut w, used, int(&op["with"])).map(|b| json!(b))
+            }
+            "multiplier" => {
+                let rune = rc::rune_for_name(op["rune"].as_str().unwrap()).unwrap();
+                craft::multiplier(
+                    &mut w,
+                    int(&op["level"]),
+                    rune,
+                    int(&op["revision"]),
+                    op["diary"] == Value::Bool(true),
+                )
+                .map(|i| json!(i))
             }
             other => panic!("unknown op {other}"),
         };

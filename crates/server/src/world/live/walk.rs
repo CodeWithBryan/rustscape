@@ -251,6 +251,8 @@ pub struct WalkHost<'a> {
     pub combat: &'a mut super::combat::CombatWorld,
     /// `Entity.hooks` of every entity ([`super::events`]).
     pub entity_hooks: &'a mut super::events::EntityHooks,
+    /// The cache's varbit definitions (a morphing scenery's child).
+    pub varbits: &'a std::sync::Arc<rs09_cache::archive::Archive>,
 }
 
 impl WalkHost<'_> {

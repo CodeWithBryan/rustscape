@@ -434,3 +434,40 @@ pub fn locate_direction(talisman: &Talisman, at: Loc) -> Option<&'static str> {
     })
 }
 pub const LOCATE_UNKNOWN: &str = "You cannot tell which direction the talisman is pulling...";
+
+/// A `CombinationRune` constant: the rune, the level, the experience, the
+/// altars it is made at and the two runes it combines.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CombinationRune {
+    pub name: &'static str,
+    pub item: i32,
+    pub level: i32,
+    pub experience: f64,
+    pub altars: [&'static str; 2],
+    pub runes: [&'static str; 2],
+}
+pub const COMBINATION_RUNES: [CombinationRune; 6] = [
+    combination("MIST", 4695, 6, 8.0, ["WATER", "AIR"], ["AIR", "WATER"]),
+    combination("DUST", 4696, 10, 8.3, ["EARTH", "AIR"], ["AIR", "EARTH"]),
+    combination("MUD", 4698, 13, 9.3, ["EARTH", "WATER"], ["WATER", "EARTH"]),
+    combination("SMOKE", 4697, 15, 8.5, ["FIRE", "AIR"], ["AIR", "FIRE"]),
+    combination("STEAM", 4694, 19, 9.3, ["WATER", "FIRE"], ["WATER", "FIRE"]),
+    combination("LAVA", 4699, 23, 10.0, ["FIRE", "EARTH"], ["EARTH", "FIRE"]),
+];
+const fn combination(
+    name: &'static str,
+    item: i32,
+    level: i32,
+    experience: f64,
+    altars: [&'static str; 2],
+    runes: [&'static str; 2],
+) -> CombinationRune {
+    CombinationRune {
+        name,
+        item,
+        level,
+        experience,
+        altars,
+        runes,
+    }
+}

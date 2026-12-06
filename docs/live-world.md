@@ -1123,14 +1123,12 @@ and the other interface paths that close through the plain context);
 shops: content item views, tanning; trade: `AssistSession.open`, the money-doubling bots;
 consumables: `Player.sendChat`, the Trouble Brewing rum's pulses and
 teleport, diary tasks, queued scripts other than the dose message; scenery:
-the hardcoded constructed scenery of `processSceneryAction`, varbit- and
-varp-configured scenery (morphs) and their debug lookup, scenery option handlers that are not global handlers or DoorManagingPlugin (other
+the hardcoded constructed scenery of `processSceneryAction`, scenery option handlers that are not global handlers or DoorManagingPlugin (other
 content, CowMilkingPlugin, FurnaceOptionPlugin and SmithingPlugin's aside); the use-with MovementPulse to a ground item, a UseWithHandler's
 MovementPulse with a `getDestination` override (no such handler class is installed),
 the dialogue plugin CowMilkingPlugin opens for "steal-cowbell" (70099; its 3807 without a bucket or a pail is the ported GillieGroatsDialogue),
 the dialogue plugins SmithingPlugin opens (82127843 for the dragon square and dragonfire shields, 62362 for the godsword),
 every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, chinchompas, salamanders, the hasta listener),
-use-with on morphing scenery;
 the slot switch's bank calls; content NPC clipping suppliers;
 special attack handlers (`instant_spec`), `DialogueInterpreter.sendDialogue`
 from the tab libraries and prayer (a locked emote), the SALUTE, GOBLIN_BOW and GIVE_THANKS emotes,
