@@ -72,6 +72,7 @@ pub mod scenery;
 pub mod scripts;
 pub mod server;
 pub mod shopping;
+pub mod slayer;
 pub mod subclasses;
 pub mod system;
 pub mod tabs;

@@ -449,6 +449,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),
+        slayer: Default::default(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
         shops: super::shopping::ShopState {

@@ -6,7 +6,8 @@
 //! DialogueLabeller.afterClose's close hook (world/dialogue_dsl), the
 //! SkillRestore and SpellbookSwap timers' hooks (timers::content) and
 //! DarkZone's UsedWith hook (world/dark_zone). Content registers its hooks
-//! from login listeners (the diaries, slayer, hunter, jobs), quests,
+//! from login listeners (the diaries, hunter, jobs; slayer's is bound in
+//! super::slayer), quests,
 //! cutscenes and random events, none of which is ported: those
 //! registrations are refused or skipped by name where they would happen
 //! (`GameWorld.loginListeners` in host.rs), so a dispatch reaches exactly
@@ -44,6 +45,8 @@ pub enum LiveHook {
     Timer(TimerHook),
     /// DarkZone itself (`entity.hook(Event.getUsedWith(), this)`).
     DarkZone(Zone<Live>),
+    /// SlayerManager's `EventHook<NPCKillEvent>` (super::slayer).
+    Slayer,
     /// A test probe (`boot::Options::event_probe`, never set by
     /// `rs09-server`): one per class, telling the player each dispatch it
     /// reaches as a game message, so a test sees where a site dispatches.
@@ -57,6 +60,7 @@ impl ev::Hook for LiveHook {
             (Self::Timer(a), Self::Timer(b)) => a.same(b),
             (Self::DarkZone(a), Self::DarkZone(b)) => a.same(b),
             (Self::Probe(a), Self::Probe(b)) => a == b,
+            (Self::Slayer, Self::Slayer) => true,
             _ => false,
         }
     }
@@ -72,6 +76,7 @@ impl LiveHook {
             Self::Timer(_) => "SpellbookSwap's hook",
             Self::DarkZone(_) => "DarkZone's UsedWith hook",
             Self::Probe(_) => "the test probe",
+            Self::Slayer => "SlayerManager's NPCKilled hook",
         }
     }
 }
@@ -472,6 +477,9 @@ impl ev::Host for LiveEvents<'_> {
                     .message(&p, &event.describe())
                     .map_err(|e| EventError::Message(format!("{e:?}")))
             }
+            (LiveHook::Slayer, LiveEvent::NpcKill { npc }) => live
+                .slayer_kill(&P(entity.clone()), *npc)
+                .map_err(|e| EventError::Message(format!("SlayerManager.process: {e:?}"))),
             (LiveHook::DarkZone(_), LiveEvent::UseWith { used, with }) => {
                 dark_zone::process_use_with(live, entity, *used, *with)
                     .map_err(|e| EventError::Message(format!("{e:?}")))

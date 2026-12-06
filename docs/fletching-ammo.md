@@ -66,9 +66,11 @@ Not ported: the Zogre Flesh Eaters fletching listeners
 
 `world/live/items/fletching_ammo.rs` registers the seven listeners at boot
 for each of the five classes in the scan, over the same host as the logs
-(`items/fletching.rs`). `SlayerFlags` is not ported: `isBroadsUnlocked()`
-answers false and is counted by name (`SlayerFlags.isBroadsUnlocked`), so
-broad bolts are always refused with the original's dialogue. The Tourist
+(`items/fletching.rs`). `isBroadsUnlocked()` reads the
+player's slayer flags (`world::slayer`, docs/slayer.md): broad bolts are
+refused with the original's dialogue until the reward flag is set (the
+rewards interface that sets it is not ported, so only a save that holds
+the flag unlocks them). The Tourist
 Trap stage is the one the save holds (quest index 123); nothing in this
 world advances it, so darts are refused unless a save already holds stage
 100. The binding has no JVM corpus.

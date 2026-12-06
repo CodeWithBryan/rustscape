@@ -1,0 +1,10 @@
+[[check]]
+name = "Reproduce original slayer manager, flags, tasks and masters (slayer)"
+xtask = ["slayer-oracle", "--check"]
+inputs = [
+  "oracle/slayer/**",
+  "oracle/login/**",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/slayer/**",
+]

@@ -109,8 +109,10 @@ corpus.
   plugin has no `getDestination`).
 - The item names are the item definitions' of the loaded cache, the
   inventory is the canonical one and the level is the dynamic level.
-- `SlayerFlags.isRingUnlocked()` answers false by name: slayer is not
-  ported, so the Slayer ring is refused for one, five and all. Its "Make
+- `SlayerFlags.isRingUnlocked()` reads the player's slayer flags
+  (`world::slayer`, docs/slayer.md); the rewards interface that unlocks the
+  ring is not ported, so the Slayer ring is refused for one, five and all
+  unless a save already holds the reward flag. Its "Make
   X" still casts it, as it does in the original for a player who has not
   unlocked it: the prompt opens before the flag is read and its handler
   does not read it.

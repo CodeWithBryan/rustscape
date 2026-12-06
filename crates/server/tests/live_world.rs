@@ -1906,6 +1906,7 @@ async fn drive(
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
                 "everyday" => everyday_scenario(address, saves).await,
+                "slayer" => slayer_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
                 other if dialogue_scenario_path(other).is_file() => {
                     dialogue_scenario(address, saves, other).await
@@ -2006,6 +2007,7 @@ async fn drive(
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
     everyday_scenario(address, saves).await;
+    slayer_scenario(address, saves).await;
     for name in dialogue_scenarios() {
         dialogue_scenario(address, saves, &name).await;
     }
@@ -15749,4 +15751,90 @@ async fn listener_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
     eprintln!("{name}: the listener scenario passed");
+}
+
+/// The slayer skill (world/slayer, live/slayer.rs; docs/slayer.md), as a
+/// player plays it. Each part is a fresh character from traceone's save.
+async fn slayer_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    slayer_save_part(address, saves).await;
+}
+
+/// The `slayer` section of the save: a character whose file holds a task
+/// (12 goblins from Turael), a streak, a total, reward flags and removed
+/// tasks logs in and out, and SlayerManager.savePlayer writes the section
+/// back as parsePlayer read it (the flag words as numbers, the counters as
+/// texts). A file without the section (written before the port) loads
+/// with a fresh manager and is saved with one.
+async fn slayer_save_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    // Master TURAEL (0), task GOBLINS (37), 12 left, can earn points.
+    let task_flags = (37 << 4) | (12 << 11) | (1 << 20);
+    let reward_flags = (321 << 15) | 0b101;
+    write_save_with(
+        &players,
+        "traceone",
+        "slayersave",
+        [2931, 3533, 0],
+        &[],
+        |save| {
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "7", "totalTasks": "9", "equipmentFlags": 0,
+                "taskFlags": task_flags, "rewardFlags": reward_flags,
+                "removedTasks": ["3", "11"],
+            });
+        },
+    );
+    let mut one = enter(address, "slayersave").await;
+    let before = save_stamp(&players, "slayersave");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayersave",
+        before,
+        "the slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    let slayer = &save["slayer"];
+    assert_eq!(slayer["taskFlags"], task_flags, "the task flags: {slayer}");
+    assert_eq!(
+        slayer["rewardFlags"], reward_flags,
+        "the reward flags: {slayer}"
+    );
+    assert_eq!(slayer["equipmentFlags"], 0, "the equipment flags: {slayer}");
+    assert_eq!(slayer["taskStreak"], "7", "the streak: {slayer}");
+    assert_eq!(slayer["totalTasks"], "9", "the total: {slayer}");
+    assert_eq!(slayer["removedTasks"], serde_json::json!(["3", "11"]));
+    eprintln!("slayersave's slayer section survived a login and logout: {slayer}");
+
+    write_save_with(
+        &players,
+        "traceone",
+        "slayerold",
+        [2931, 3533, 0],
+        &[],
+        |save| {
+            save.as_object_mut().unwrap().remove("slayer");
+        },
+    );
+    let mut old = enter(address, "slayerold").await;
+    let before = save_stamp(&players, "slayerold");
+    old.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayerold",
+        before,
+        "a new slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    assert_eq!(
+        save["slayer"],
+        serde_json::json!({"taskStreak": "0", "totalTasks": "0", "equipmentFlags": 0,
+            "taskFlags": 0, "rewardFlags": 0}),
+        "a file without the section gets a fresh manager's"
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }

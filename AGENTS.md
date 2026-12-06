@@ -193,6 +193,7 @@ list of what else to run.
 | Shops | `world/shops` | [docs/shops.md](docs/shops.md) | `suite::shops::`, `shops-oracle` |
 | Grand Exchange | `world/grand_exchange` | [docs/grand-exchange.md](docs/grand-exchange.md) | `suite::grand_exchange::`, `grand-exchange-oracle` |
 | Gathering, and the skills listed in its Rules (firemaking, fletching, thieving, herblore, crafting, agility, ...) | `world/gathering`, `world/live/items` | [docs/gathering.md](docs/gathering.md) | `suite::gathering::`, `gathering-oracle` |
+| Slayer (manager, flags, tasks, masters, kill hook) | `world/slayer`, `world/live/slayer.rs` | [docs/slayer.md](docs/slayer.md) | `suite::slayer::`, `slayer-oracle` |
 | Cooking | `world/cooking.rs` | [docs/cooking.md](docs/cooking.md) | `suite::cooking::` (no corpus) |
 | Smelting | `world/smelting.rs` | [docs/smelting.md](docs/smelting.md) | `suite::smelting::` (no corpus) |
 | Smithing | `world/smithing.rs` | [docs/smithing.md](docs/smithing.md) | `suite::smithing::` (no corpus) |

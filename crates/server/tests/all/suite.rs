@@ -460,6 +460,9 @@ pub mod shops;
 #[path = "../skills.rs"]
 pub mod skills;
 
+#[path = "../slayer.rs"]
+pub mod slayer;
+
 #[path = "../smelting.rs"]
 pub mod smelting;
 
