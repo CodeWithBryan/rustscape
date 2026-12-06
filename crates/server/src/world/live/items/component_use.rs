@@ -19,6 +19,28 @@ use crate::world::{
 impl Ctx<'_> {
     /// An entity node as the world's entity handle; `None` for an item, a
     /// ground item or scenery.
+    /// The node as `world::spells::plugins` takes it.
+    fn plugin_target(
+        &mut self,
+        player: &Node,
+        node: &Node,
+    ) -> Result<super::super::magic_plugins::PluginTarget> {
+        use crate::world::spells::plugins::CastTarget;
+        Ok(match node {
+            _ if node == player => CastTarget::Caster,
+            Node::Item(item) => {
+                let item = item.read();
+                CastTarget::Item(ItemNode {
+                    id: item.id(),
+                    amount: item.amount(),
+                    slot: item.index,
+                })
+            }
+            Node::Ground(g) => CastTarget::Ground(g.clone()),
+            Node::Player(_) | Node::Npc(_) => CastTarget::Entity(node.clone(), self.id(node)?),
+            Node::Scenery(_) => CastTarget::Scenery(node.clone(), self.id(node)?),
+        })
+    }
     fn entity(node: &Node) -> Option<P> {
         match node {
             Node::Player(h) | Node::Npc(h) => Some(P(h.clone())),
@@ -76,8 +98,9 @@ impl component::Context for Ctx<'_> {
         target: &Node,
     ) -> Result<()> {
         let p = self.player_of(player)?;
+        let plugin_target = self.plugin_target(player, target)?;
         let target = Self::entity(target);
-        magic::cast_spell(self.0, &p, book, spell, target.as_ref())
+        magic::cast_spell(self.0, &p, book, spell, target.as_ref(), plugin_target)
             .map_err(|e| crate::world::packet_handlers::Error::Binding(Some(e)))?;
         self.0.drain_all();
         Ok(())

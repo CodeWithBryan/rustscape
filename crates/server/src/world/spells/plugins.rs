@@ -302,8 +302,9 @@ pub trait Host: m::Host {
 
     /// `player.spellBookManager.spellBook` ("spellBook").
     fn spell_book(&mut self) -> Result<i32>;
-    /// `player.faceTemporary(target, ticks)` ("faceTemporary").
-    fn face_temporary(&mut self, target: i32, ticks: i32) -> Result<()>;
+    /// `player.faceTemporary(target, ticks)` ("faceTemporary"): the target
+    /// node (`None`: the caster itself) and its id.
+    fn face_temporary(&mut self, target: Option<&Self::Node>, id: i32, ticks: i32) -> Result<()>;
     /// `skills.getLevel(skill, discardAssist)` ("levelAssist").
     fn level_assist(&mut self, skill: i32, discard_assist: bool) -> Result<i32>;
     /// `properties.autocastSpell`'s spell id ("autocast").
@@ -473,10 +474,7 @@ pub fn meets_requirements<H: Host>(
         }
     }
     // The binding spells' delay (12, 30, 56) is not one of these.
-    if h.equipment(3)?.is_some()
-        && h.equipment(3)? == Some(STAFF_OF_LIGHT)
-        && h.random(100)? < 13
-    {
+    if h.equipment(3)?.is_some() && h.equipment(3)? == Some(STAFF_OF_LIGHT) && h.random(100)? < 13 {
         h.message("Your staff negates the rune requirement of the spell.")?;
         return Ok(true);
     }
@@ -537,12 +535,6 @@ fn within_distance(this: [i32; 3], other: [i32; 3], dist: i32) -> bool {
     other[2] == this[2] && distance(this, other) <= f64::from(dist)
 }
 
-impl<N, G> CastTarget<N, G> {
-    fn is_entity(&self) -> bool {
-        matches!(self, Self::Caster | Self::Entity(..))
-    }
-}
-
 /// `MagicSpell.castSpell(p, book, spellId, target)` for these plugins: the
 /// cast of a spell no plugin registers is `false` after the delay check.
 pub fn cast_spell<H: Host>(
@@ -576,8 +568,10 @@ pub fn cast_spell<H: Host>(
         }
         h.face_location(Some(there))?;
     }
-    if target.is_entity() {
-        h.face_temporary(target_id, 1)?;
+    match target {
+        CastTarget::Caster => h.face_temporary(None, target_id, 1)?,
+        CastTarget::Entity(n, _) => h.face_temporary(Some(n), target_id, 1)?,
+        _ => {}
     }
     if cast(h, &spell, target)? {
         let xp = experience(h, &spell)?;

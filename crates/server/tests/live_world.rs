@@ -1894,6 +1894,7 @@ async fn drive(
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
+                "enchant" => enchant_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -1999,6 +2000,7 @@ async fn drive(
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
+    enchant_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3384,6 +3386,72 @@ async fn bones_to_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         }) && c.skills.get(&6).is_some_and(|s| s.1 == magic + 25)
     })
     .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Jewellery enchanting through `world::spells::plugins` (EnchantSpell, the
+/// spell-on-item packet, 253): `mench` (magic 70) enchants a sapphire ring
+/// into a ring of recoil in its slot (a cosmic and a water rune, 17.5
+/// experience) and a dragonstone amulet into an amulet of glory (level 68:
+/// a cosmic, fifteen water and fifteen earth runes, 78 experience). The
+/// sapphire spell on a bronze dagger is refused and uses no runes.
+async fn enchant_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mench",
+        [3222, 3218, 0],
+        &[
+            (0, 564, 3),
+            (1, 555, 17),
+            (2, 557, 15),
+            (3, 1637, 1),
+            (4, 1702, 1),
+            (5, 1205, 1),
+        ],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mench", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 5, 3, 1637)).await;
+    one.until(Duration::from_secs(5), "the ring of recoil", |c| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.get(&3) == Some(&(2550, 1)))
+            && inventory_amount(c, 564) == 2
+            && inventory_amount(c, 555) == 16
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 17)
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(spell_on_item(192, 51, 4, 1702)).await;
+    one.until(Duration::from_secs(5), "the amulet of glory", |c| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.get(&4) == Some(&(1704, 1)))
+            && inventory_amount(c, 564) == 1
+            && inventory_amount(c, 555) == 1
+            && inventory_amount(c, 557) == 0
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 5, 5, 1205)).await;
+    one.until(Duration::from_secs(5), "the dagger refused", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can't use this spell on this item.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert!(one.slot_of(93, 1205).is_some(), "the dagger kept");
+    assert_eq!(
+        inventory_amount(&one, 564),
+        1,
+        "no cosmic rune for the dagger"
+    );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

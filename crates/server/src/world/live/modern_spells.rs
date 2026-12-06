@@ -105,8 +105,17 @@ impl m::Host for ModernHost<'_> {
     fn line_of_sight(&mut self, _: &Target<Node>) -> Result<bool> {
         refuse("SpellListeners.run's MovementPulse")
     }
-    fn face_location(&mut self, _: Option<[i32; 3]>) -> Result<()> {
-        refuse("SpellListeners.run's MovementPulse")
+    fn face_location(&mut self, location: Option<[i32; 3]>) -> Result<()> {
+        // entity.faceLocation(location): the face-coordinates mask.
+        let location = location.map(|[x, y, z]| Location::new(x, y, z));
+        self.live
+            .inner
+            .canonical(&self.p)
+            .player
+            .masks()
+            .face_location(location)
+            .map(|_| ())
+            .map_err(bind)
     }
 
     fn attribute(&mut self, key: &str) -> Result<Option<Attr>> {

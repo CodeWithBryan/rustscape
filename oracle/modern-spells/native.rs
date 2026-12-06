@@ -520,7 +520,7 @@ impl p::Host for World {
             .and_then(|b| b.as_i64())
             .map_or(192, |b| b as i32))
     }
-    fn face_temporary(&mut self, target: i32, ticks: i32) -> Result<()> {
+    fn face_temporary(&mut self, _: Option<&Self::Node>, target: i32, ticks: i32) -> Result<()> {
         self.emit(json!(["faceTemporary", target, ticks]));
         Ok(())
     }

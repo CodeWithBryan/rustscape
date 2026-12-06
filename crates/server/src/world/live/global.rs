@@ -1583,7 +1583,18 @@ impl gh::Host for GHost<'_> {
             GNode::Entity(e) => Some(e.clone()),
             _ => None,
         };
-        super::magic::cast_spell(self.live, &p, book, spell, target.as_ref())
+        // The magic tab casts on the player itself.
+        let plugin_target = match &target {
+            Some(e) if *e == p => crate::world::spells::plugins::CastTarget::Caster,
+            _ if crate::world::spells::plugins::registered(book, spell).is_some() => {
+                return refuse(
+                    "a non-combat MagicSpell plugin cast from the global handlers on another node",
+                );
+            }
+            // Read only for a plugin's spell.
+            _ => crate::world::spells::plugins::CastTarget::Caster,
+        };
+        super::magic::cast_spell(self.live, &p, book, spell, target.as_ref(), plugin_target)
             .map_err(|e| Error::Binding(Some(e)))
     }
     fn attack_animation(&mut self, player: &Self::Node) -> Result<i32> {

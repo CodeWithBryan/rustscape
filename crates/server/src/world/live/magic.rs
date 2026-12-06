@@ -65,6 +65,13 @@ pub struct MagicWorld {
     pub teleporters: HashMap<usize, Manager<P>>,
     /// The teleport pulses submitted to the world runner.
     pub teleports: Vec<TeleportPulse<P>>,
+    /// The non-combat plugins' pulses (super::magic_plugins), by their
+    /// pulse object, with the caster.
+    pub plugin_pulses: Vec<(
+        pulses::Handle,
+        P,
+        crate::world::spells::plugins::Pulse<crate::world::ground_item::Handle>,
+    )>,
 }
 
 impl Default for MagicWorld {
@@ -76,6 +83,7 @@ impl Default for MagicWorld {
                 .collect(),
             teleporters: HashMap::new(),
             teleports: Vec::new(),
+            plugin_pulses: Vec::new(),
         }
     }
 }
@@ -176,11 +184,15 @@ pub fn autocast_lookup(
             spell_id: id,
         }));
     }
-    Ok(if refused_registration(book, id).is_some() {
-        Lookup::Other
-    } else {
-        Lookup::None
-    })
+    Ok(
+        if refused_registration(book, id).is_some()
+            || crate::world::spells::plugins::registered(book, id).is_some()
+        {
+            Lookup::Other
+        } else {
+            Lookup::None
+        },
+    )
 }
 
 impl Live {
@@ -306,6 +318,10 @@ impl Live {
     /// A world pulse this module submitted (a teleport), by identity: its
     /// body.
     pub fn magic_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Result<bool, String>> {
+        // The non-combat plugins' pulses (super::magic_plugins).
+        if let Some(result) = self.plugin_pulse_body(pulse) {
+            return Some(result);
+        }
         let teleport = self
             .round
             .magic
@@ -1053,6 +1069,7 @@ pub fn cast_spell(
     book: SpellBook,
     spell_id: i32,
     target: Option<&P>,
+    plugin_target: super::magic_plugins::PluginTarget,
 ) -> Result<bool, String> {
     // The checks before the spell runs (magic delay, registration, book),
     // so a spell that is not ported is refused only where the original
@@ -1074,6 +1091,9 @@ pub fn cast_spell(
     if let Some(refused) = refused_registration(book, spell_id) {
         return Err(format!("not ported in the live world: {refused}"));
     }
+    if crate::world::spells::plugins::registered(book, spell_id).is_some() {
+        return live.cast_plugin(player, book, spell_id, &plugin_target);
+    }
     match target {
         Some(target) => live
             .with_spells(|h| sp::cast::cast_spell(h, player, book, spell_id, Some(target)))
@@ -1091,11 +1111,12 @@ pub fn cast_spell(
 }
 
 /// The non-combat `MagicSpell` plugins the original registers in the spell
-/// books (by plugin scan), by book and button: not ported here.
+/// books (by plugin scan), by book and button, that are not ported here.
+/// The standard book's other plugins are cast through
+/// super::magic_plugins (`world::spells::plugins`).
 pub fn refused_registration(book: SpellBook, button: i32) -> Option<&'static str> {
     Some(match (book, button) {
         (SpellBook::Modern, 3) => "EnchantCrossbowSpell",
-        (SpellBook::Modern, 5 | 16 | 28 | 36 | 51 | 61) => "EnchantSpell",
         (SpellBook::Modern, 19) => "TelekineticGrabSpell",
         (SpellBook::Modern, 54 | 59 | 62) => "TeleotherSpells",
         (SpellBook::Modern, 58) => "ChargeSpell",
