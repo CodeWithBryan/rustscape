@@ -61,7 +61,7 @@ def defs():
 # The item names and animation durations the handlers read (declared case state, as the definitions answer).
 ITEM_NAMES = {"5341": "Rake", "5343": "Seed dibber", "952": "Spade", "6032": "Compost", "6034": "Supercompost",
               "5325": "Gardening trowel"}
-DURATIONS = {"830": 3, "2272": 2, "2288": 5, "2291": 1}
+DURATIONS = {"830": 3, "2272": 2, "2288": 5, "2291": 1, "2281": 2, "879": 4}
 
 
 def seed_items():
@@ -256,6 +256,45 @@ def action_cases():
             ops.append(op("inspect", object=node_of(n)))
             cases.append(dict(state=act_state(), ops=ops))
     cases.append(dict(state=act_state(), ops=start("S_FALADOR_ALLOTMENT_NW", 3) + [op("inspect", object=1000)]))
+    # HealthChecker: every plantable grown on its first live patch, with and without the check-health flag, and the
+    # Brimhaven fruit tree's diary task.
+    for plant in pl:
+        patch = next((p for p in live if p["type"] == plant["type"]), None)
+        if patch is None:
+            continue
+        extra = "BRIMHAVEN_FRUIT_TREE" if plant["type"] == "FRUIT_TREE_PATCH" else patch["name"]
+        for p_name in dict.fromkeys([patch["name"], extra]):
+            for flag in [True, False]:
+                ops = start(p_name, 3) + [call(p_name, "plant", arg=plant["name"]),
+                                          put(p_name, stage=max(plant["stages"], 0), checkHealth=flag),
+                                          op("check", object=node_of(p_name)), op("check", object=node_of(p_name))]
+                cases.append(dict(state=act_state(draws=[NO_DISEASE] * 4), ops=ops))
+    cases.append(dict(state=act_state(), ops=start("S_FALADOR_ALLOTMENT_NW", 3) + [op("check", object=1000)]))
+    # FruitAndBerryPicker: every bush, fruit tree and cactus plant grown with fruit, picked until empty, with a Giant
+    # entity, a wolpertinger, no space, and the Champions' Guild poison ivy.
+    for plant in [x for x in pl if x["type"] in ("BUSH_PATCH", "FRUIT_TREE_PATCH", "CACTUS_PATCH", "ALLOTMENT")]:
+        patches_of = [p for p in live if p["type"] == plant["type"]][:1]
+        if plant["name"] == "POISON_IVY_SEED":
+            patches_of.append(next(p for p in live if p["name"] == "CHAMPIONS_GUILD_BUSH"))
+        for patch in patches_of:
+            n = patch["name"]
+            for variant in ["plain", "ent", "wolp", "nospace", "late"]:
+                ops = start(n, 3) + [call(n, "plant", arg=plant["name"]), put(n, stage=max(plant["stages"], 0)),
+                                     call(n, "setCurrentState", arg=plant["value"] + max(plant["stages"], 0))]
+                ops += [call(n, "update")] * 4
+                if variant == "late":
+                    ops.append(op("clock", value=1_000_000_000 + 50 * 60 * 1000))
+                ops += [op("pick", object=node_of(n))] + [op("pulse", index=0)] * 7
+                cases.append(dict(state=act_state(draws=[NO_DISEASE, 1, 0] * 8, space=variant != "nospace",
+                                                  ent=variant == "ent", wolp=variant == "wolp"), ops=ops))
+    # FruitTreeChopper: every fruit tree and tree plant, with and without a hatchet.
+    for plant in [x for x in pl if x["type"] in ("FRUIT_TREE_PATCH", "TREE_PATCH")]:
+        n = next(p["name"] for p in live if p["type"] == plant["type"])
+        for hatchet in [879, None]:
+            ops = start(n, 3) + [call(n, "plant", arg=plant["name"]), put(n, stage=max(plant["stages"], 0)),
+                                 op("chop", object=node_of(n)), op("pulse", index=0)]
+            cases.append(dict(state=act_state(draws=[3, 0], hatchet=hatchet), ops=ops))
+    cases.append(dict(state=act_state(hatchet=879), ops=start("S_FALADOR_ALLOTMENT_NW", 3) + [op("chop", object=8550)]))
     return cases
 
 

@@ -57,6 +57,30 @@ pub const DIG_UP_DIALOGUE: i32 = 67984003;
 /// Every class a patch item's use reaches.
 pub const USE_CLASS: &str = "content.global.skill.farming.UseWithPatchHandler";
 pub const HARVEST_CLASS: &str = "content.global.skill.farming.CropHarvester";
+pub const HEALTH_CLASS: &str = "content.global.skill.farming.HealthChecker";
+pub const PICK_CLASS: &str = "content.global.skill.farming.FruitAndBerryPicker";
+pub const CHOP_CLASS: &str = "content.global.skill.farming.FruitTreeChopper";
+/// The options `FruitAndBerryPicker.newInstance` sets.
+pub const PICK_OPTIONS: [&str; 10] = [
+    "pick-coconut",
+    "pick-banana",
+    "pick-apple",
+    "pick-orange",
+    "pick-pineapple",
+    "pick-papaya",
+    "pick-leaf",
+    "pick-from",
+    "pick-fruit",
+    "pick-spine",
+];
+/// The options `FruitTreeChopper.newInstance` sets.
+pub const CHOP_OPTIONS: [&str; 2] = ["chop-down", "chop down"];
+/// `FruitTreeChopper.woodcuttingSounds`.
+const WOODCUTTING_SOUNDS: [i32; 5] = [3038, 3039, 3040, 3041, 3042];
+/// `FruitAndBerryPicker`'s `Animation(2281)`.
+const PICK_ANIM: i32 = 2281;
+/// `TimeUnit.MINUTES.toMillis(45)`.
+const FORTY_FIVE_MINUTES: i64 = 45 * 60 * 1000;
 pub const INSPECT_CLASS: &str = "content.global.skill.farming.InspectionHandler";
 /// The options `CropHarvester.newInstance` sets.
 pub const HARVEST_OPTIONS: [&str; 2] = ["harvest", "pick"];
@@ -103,10 +127,16 @@ pub trait Actions: Host {
     fn object_varbit(&mut self, id: i32) -> Result<i32>;
     /// `achievementDiaryManager.hasCompletedTask(SEERS_VILLAGE, level, task)`.
     fn seers_task_done(&mut self, level: i32, task: i32) -> Result<bool>;
-    /// `achievementDiaryManager.finishTask(player, SEERS_VILLAGE, level, task)`.
-    fn finish_seers_task(&mut self, level: i32, task: i32) -> Result<()>;
+    /// `achievementDiaryManager.finishTask(player, diary, level, task)`
+    /// (`diary` the DiaryType constant's name).
+    fn finish_task(&mut self, diary: &str, level: i32, task: i32) -> Result<()>;
     /// `familiarManager.familiar is GiantEntNPC`.
     fn giant_ent(&mut self) -> Result<bool>;
+    /// `familiarManager.familiar is WolpertingerNPC`.
+    fn wolpertinger(&mut self) -> Result<bool>;
+    /// `SkillingTool.getHatchet(player)`: the hatchet's animation id, if
+    /// the player has one.
+    fn hatchet_animation(&mut self) -> Result<Option<i32>>;
     /// `openDialogue(player, 67984003, patch)` (DigUpPatchDialogue).
     fn dig_up_dialogue(&mut self, patch: FarmingPatch) -> Result<()>;
     /// `queueScript(player, 0, QueueStrength.WEAK, script)`.
@@ -264,6 +294,17 @@ pub enum PulseKind {
         item: (i32, i32),
         cycles: i32,
     },
+    /// FruitAndBerryPicker's pulse.
+    Pick {
+        patch: FarmingPatch,
+        plantable: Plantable,
+    },
+    /// FruitTreeChopper's pulse (the hatchet's animation).
+    Chop {
+        patch: FarmingPatch,
+        plantable: Plantable,
+        animation: i32,
+    },
     /// `CropHarvester.harvestPulse`.
     Harvest {
         patch: FarmingPatch,
@@ -298,6 +339,8 @@ impl FarmPulse {
             PulseKind::Harvest { .. } => {
                 "content.global.skill.farming.CropHarvester$Companion$harvestPulse$1"
             }
+            PulseKind::Pick { .. } => "content.global.skill.farming.FruitAndBerryPicker$handle$1",
+            PulseKind::Chop { .. } => "content.global.skill.farming.FruitTreeChopper$handle$1",
         }
     }
 
@@ -390,6 +433,68 @@ impl FarmPulse {
                 *cycles = cycles.wrapping_sub(1);
                 Ok(*cycles <= 0)
             }
+            PulseKind::Pick { patch, plantable } => {
+                let (fp, plantable) = (*patch, *plantable);
+                let item = plantable.row().harvest_item;
+                let mut amount = 1;
+                if !h.has_space_for(item, amount)? {
+                    h.message("You have run out of inventory space.")?;
+                    return Ok(true);
+                }
+                let ent = h.giant_ent()?;
+                if ent {
+                    amount = giant_ent_reward(h, fp, amount)?;
+                }
+                h.animate(PICK_ANIM)?;
+                h.audio(FARMING_PICK)?;
+                let i = patch_for(crops, fp);
+                let t = crops.patches[i].1.patch.patch_type();
+                let xp = plantable.row().harvest_xp;
+                if !ent && h.wolpertinger()? && t == PatchType::BushPatch {
+                    h.add_item_or_drop(item, amount.wrapping_mul(2))?;
+                    h.reward_xp(xp * 2.0)?;
+                } else {
+                    h.add_item_or_drop(item, amount)?;
+                    h.reward_xp(xp)?;
+                }
+                let p = &mut crops.patches[i].1;
+                let state = p.current_state(h)?;
+                p.set_current_state(h, state.wrapping_sub(1))?;
+                if t == PatchType::CactusPatch {
+                    h.message("You carefully pick a spine from the cactus.")?;
+                } else {
+                    let determiner = if t == PatchType::BushPatch {
+                        "some"
+                    } else {
+                        "a"
+                    };
+                    let name = h.item_name(item)?.to_lowercase();
+                    h.message(&format!("You pick {determiner} {name}."))?;
+                }
+                if plantable == Plantable::POISON_IVY_SEED
+                    && fp == FarmingPatch::CHAMPIONS_GUILD_BUSH
+                {
+                    h.finish_task("VARROCK", 2, 0)?;
+                }
+                Ok(crops.patches[i].1.fruit_or_berry_count(h)? == 0)
+            }
+            PulseKind::Chop {
+                patch,
+                plantable,
+                animation,
+            } => {
+                h.animate(*animation)?;
+                let index = super::random(h, WOODCUTTING_SOUNDS.len() as i32)?;
+                h.audio(WOODCUTTING_SOUNDS[index as usize])?;
+                let i = patch_for(crops, *patch);
+                let p = &mut crops.patches[i].1;
+                let state = p.current_state(h)?;
+                p.set_current_state(h, state.wrapping_add(19))?;
+                let lower = plantable.row().display_name.to_lowercase();
+                let name = lower.strip_suffix(" sapling").unwrap_or(&lower);
+                h.message(&format!("You chop down the {name}."))?;
+                Ok(true)
+            }
             PulseKind::Harvest {
                 patch,
                 plantable,
@@ -403,17 +508,7 @@ impl FarmPulse {
                     return Ok(true);
                 }
                 if h.giant_ent()? {
-                    // GiantEntNPC.modifyFarmingReward(fPatch, reward).
-                    if matches!(
-                        fp.patch_type(),
-                        PatchType::FruitTreePatch
-                            | PatchType::BushPatch
-                            | PatchType::BelladonnaPatch
-                            | PatchType::CactusPatch
-                    ) && super::roll(h, 2)?
-                    {
-                        amount = amount.wrapping_mul(2);
-                    }
+                    amount = giant_ent_reward(h, fp, amount)?;
                 }
                 let t = fp.patch_type();
                 let mut required = if t == PatchType::TreePatch {
@@ -496,6 +591,151 @@ impl FarmPulse {
             }
         }
     }
+}
+
+/// `GiantEntNPC.modifyFarmingReward(fPatch, reward)`: the reward's amount.
+fn giant_ent_reward(h: &mut impl Actions, fp: FarmingPatch, amount: i32) -> Result<i32> {
+    if matches!(
+        fp.patch_type(),
+        PatchType::FruitTreePatch
+            | PatchType::BushPatch
+            | PatchType::BelladonnaPatch
+            | PatchType::CactusPatch
+    ) && super::roll(h, 2)?
+    {
+        return Ok(amount.wrapping_mul(2));
+    }
+    Ok(amount)
+}
+
+/// `HealthChecker.handle(player, node, option)`.
+pub fn check_health(h: &mut impl Actions, crops: &mut Crops, object: i32) -> Result<bool> {
+    let Some(fp) = for_object(h, object)? else {
+        return Ok(false);
+    };
+    let i = patch_for(crops, fp);
+    let t = crops.patches[i].1.patch.patch_type();
+    if !crops.patches[i].1.is_checkable() {
+        h.message("This shouldn't be happening. Please report this.")?;
+        return Ok(true);
+    }
+    if !crops.patches[i].1.is_check_health {
+        return Ok(true);
+    }
+    let plantable = crops.patches[i].1.plantable;
+    h.reward_xp(plantable.map_or(0.0, |p| p.row().check_health_xp))?;
+    crops.patches[i].1.is_check_health = false;
+    let tree = "You examine the tree for signs of disease and find that it is in perfect health.";
+    let p = &mut crops.patches[i].1;
+    let row = || plantable.map(|p| p.row()).ok_or(Error::Null);
+    match t {
+        PatchType::TreePatch => {
+            let state = p.current_state(h)?;
+            p.set_current_state(h, state.wrapping_add(1))?;
+            h.message(tree)?;
+        }
+        PatchType::FruitTreePatch => {
+            let state = p.current_state(h)?;
+            p.set_current_state(h, state.wrapping_sub(14))?;
+            if fp == FarmingPatch::BRIMHAVEN_FRUIT_TREE {
+                h.finish_task("KARAMJA", 1, 12)?;
+            }
+            h.message(tree)?;
+        }
+        PatchType::SpiritTreePatch => {
+            let state = p.current_state(h)?;
+            p.set_current_state(h, state.wrapping_sub(24))?;
+            h.message(tree)?;
+        }
+        PatchType::BushPatch => {
+            let r = row()?;
+            p.set_current_state(h, r.value.wrapping_add(r.stages).wrapping_add(4))?;
+            h.message(
+                "You examine the bush for signs of disease and find that it's in perfect health.",
+            )?;
+        }
+        PatchType::CactusPatch => {
+            let r = row()?;
+            p.set_current_state(h, r.value.wrapping_add(r.stages).wrapping_add(3))?;
+            h.message("You examine the cactus for signs of disease and find that it is in perfect health.")?;
+        }
+        PatchType::CalquatTreePatch => {
+            let r = row()?;
+            p.set_current_state(h, r.value.wrapping_add(r.stages).wrapping_add(6))?;
+            h.message("You examine the calquat tree for signs of disease and find that it is in perfect health.")?;
+        }
+        _ => h.log(
+            "HealthChecker",
+            super::Level::Err,
+            "Unreachable patch type from when(type) switch in HealthChecker.kt",
+        )?,
+    }
+    if t == PatchType::FruitTreePatch {
+        // `nextGrowth = TimeUnit.MINUTES.toMillis(45)`: 45 minutes after
+        // the epoch, so the next cycle grows the tree.
+        crops.patches[i].1.next_growth = FORTY_FIVE_MINUTES;
+    }
+    crops.update(h, i)?;
+    Ok(true)
+}
+
+/// `FruitAndBerryPicker.handle(player, node, option)`.
+pub fn pick(h: &mut impl Actions, crops: &mut Crops, object: i32) -> Result<bool> {
+    let Some(fp) = for_object(h, object)? else {
+        return Ok(false);
+    };
+    let i = patch_for(crops, fp);
+    let Some(plantable) = crops.patches[i].1.plantable else {
+        return Ok(false);
+    };
+    if crops.patches[i].1.fruit_or_berry_count(h)? <= 0 {
+        h.message("This shouldn't be happening. Please report this.")?;
+        return Ok(true);
+    }
+    if !h.has_space_for(plantable.row().harvest_item, 1)? {
+        h.message("You don't have enough inventory space to do that.")?;
+        return Ok(true);
+    }
+    let now = h.now()?;
+    if now.wrapping_sub(crops.patches[i].1.next_growth) > FORTY_FIVE_MINUTES {
+        let now = h.now()?;
+        crops.patches[i].1.next_growth = now.wrapping_add(FORTY_FIVE_MINUTES);
+    }
+    let delay = h.animation_duration(PICK_ANIM)?;
+    h.submit(FarmPulse {
+        kind: PulseKind::Pick {
+            patch: fp,
+            plantable,
+        },
+        delay,
+    })?;
+    Ok(true)
+}
+
+/// `FruitTreeChopper.handle(player, node, option)`.
+pub fn chop(h: &mut impl Actions, crops: &mut Crops, object: i32) -> Result<bool> {
+    let Some(fp) = for_object(h, object)? else {
+        return Ok(false);
+    };
+    let i = patch_for(crops, fp);
+    let Some(plantable) = crops.patches[i].1.plantable else {
+        return Ok(false);
+    };
+    if h.hatchet_animation()?.is_none() {
+        h.message("You do not have an axe to use.")?;
+        return Ok(true);
+    }
+    let animation = h.hatchet_animation()?.ok_or(Error::Null)?;
+    let delay = h.animation_duration(animation)?;
+    h.submit(FarmPulse {
+        kind: PulseKind::Chop {
+            patch: fp,
+            plantable,
+            animation,
+        },
+        delay,
+    })?;
+    Ok(true)
 }
 
 /// `runTask`'s body of compost on a patch.
@@ -969,7 +1209,7 @@ pub fn script(
                             && fp == FarmingPatch::MCGRUBOR_HOPS
                             && !h.seers_task_done(0, 7)?
                         {
-                            h.finish_seers_task(0, 7)?;
+                            h.finish_task("SEERS_VILLAGE", 0, 7)?;
                         }
                         let i = patch_for(crops, fp);
                         crops.patches[i].1.plant(h, *plantable)?;

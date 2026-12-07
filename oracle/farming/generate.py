@@ -37,6 +37,9 @@ UNMODIFIED = [
     "content/global/skill/farming/PatchRaker.kt",
     "content/global/skill/farming/CropHarvester.kt",
     "content/global/skill/farming/InspectionHandler.kt",
+    "content/global/skill/farming/HealthChecker.kt",
+    "content/global/skill/farming/FruitAndBerryPicker.kt",
+    "content/global/skill/farming/FruitTreeChopper.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -58,6 +61,8 @@ OBSERVED = [
     "content/data/Quests.kt",
     "core/game/node/entity/player/link/diary/AchievementDiaryManager.java",
     "core/game/world/update/flag/context/Animation.java",
+    "content/data/skill/SkillingTool.java",
+    "content/global/skill/summoning/familiar/WolpertingerNPC.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -71,8 +76,9 @@ SCOPE = (
     "and java.time.LocalTime.now are shadowed by same-package adapter objects that answer the case's clock. RSTimer and "
     "PersistTimer are adapter shells without the timer manager: registration order, the manager's process loop, soft "
     "timers and the save file around the timer's own JSON are not covered. The HashMap order of the patch map is the "
-    "original's and is recorded; the native replay iterates in that order. UseWithPatchHandler, PatchRaker, CropHarvester "
-    "and InspectionHandler are unchanged too; prependArticle, StringUtils.plusS, Int.asItem, submitIndividualPulse, "
+    "original's and is recorded; the native replay iterates in that order. UseWithPatchHandler, PatchRaker, CropHarvester, "
+    "InspectionHandler, HealthChecker, FruitAndBerryPicker and FruitTreeChopper are unchanged too (SkillingTool.getHatchet "
+    "answers a declared hatchet animation; RandomFunction.random(int, int) is spliced); prependArticle, StringUtils.plusS, Int.asItem, submitIndividualPulse, "
     "runTask and GiantEntNPC.modifyFarmingReward are pinned text spliced into adapter shells. Their services are "
     "recording adapters: messages, dialogue, animation (durations declared), audio, faceLocation, the inventory (held "
     "amounts; hasSpaceFor a declared flag), experience, the level, hasRequirement (a declared flag, its messages not "
@@ -106,6 +112,7 @@ def splices():
     return {
         "/* RANDOM_MAX */": c.method(random, "public static final int random(int maxValue)"),
         "/* ROLL */": c.method(random, "public static boolean roll(int chance)"),
+        "/* RANDOM_RANGE */": c.method(random, "public static final int random(int a, int b)"),
         "/* MODIFY_FARMING_REWARD */": c.method(read(SERVER / "content/global/skill/summoning/familiar/GiantEntNPC.java"), "public void modifyFarmingReward(FarmingPatch fPatch, Item reward)"),
         "/* PLUS_S */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static String plusS(String word)"),
         "/* PREPEND_ARTICLE */": c.method(read(SERVER / "core/tools/Globals.kt"), "fun prependArticle(noun : String) : String"),

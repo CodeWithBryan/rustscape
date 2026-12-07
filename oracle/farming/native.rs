@@ -251,9 +251,19 @@ impl Actions for World<'_> {
     fn seers_task_done(&mut self, _: i32, _: i32) -> Result<bool> {
         Ok(self.flag("taskDone"))
     }
-    fn finish_seers_task(&mut self, level: i32, task: i32) -> Result<()> {
-        self.emit(json!(["finishTask", "SEERS_VILLAGE", level, task]));
+    fn finish_task(&mut self, diary: &str, level: i32, task: i32) -> Result<()> {
+        self.emit(json!(["finishTask", diary, level, task]));
         Ok(())
+    }
+    fn wolpertinger(&mut self) -> Result<bool> {
+        Ok(!self.flag("ent") && self.flag("wolp"))
+    }
+    fn hatchet_animation(&mut self) -> Result<Option<i32>> {
+        Ok(self
+            .state
+            .get("hatchet")
+            .and_then(Value::as_i64)
+            .map(|v| v as i32))
     }
     fn giant_ent(&mut self) -> Result<bool> {
         Ok(self.flag("ent"))
@@ -544,6 +554,10 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
                 w.emit(json!(["setOptionHandler", option]));
             }
             w.emit(json!(["setOptionHandler", "inspect"]));
+            w.emit(json!(["setOptionHandler", "check-health"]));
+            for option in actions::PICK_OPTIONS.iter().chain(&actions::CHOP_OPTIONS) {
+                w.emit(json!(["setOptionHandler", option]));
+            }
             Ok(json!([used, with]))
         }
         "use" => {
@@ -554,6 +568,18 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
         "harvest" => {
             let c = crops(slot, w)?;
             Ok(json!(actions::harvest(w, c, num("object") as i32)?))
+        }
+        "check" => {
+            let c = crops(slot, w)?;
+            Ok(json!(actions::check_health(w, c, num("object") as i32)?))
+        }
+        "pick" => {
+            let c = crops(slot, w)?;
+            Ok(json!(actions::pick(w, c, num("object") as i32)?))
+        }
+        "chop" => {
+            let c = crops(slot, w)?;
+            Ok(json!(actions::chop(w, c, num("object") as i32)?))
         }
         "inspect" => {
             let c = crops(slot, w)?;

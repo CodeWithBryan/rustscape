@@ -15873,6 +15873,11 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     // shared random generator cannot make the crop sick.
     let said =
         |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    // A long message reaches the client split over two lines.
+    let said_long = |c: &Client, from: usize, text: &str| {
+        let lines: Vec<&str> = c.messages[from..].iter().map(|(_, m)| m.as_str()).collect();
+        lines.join(" ").contains(text)
+    };
     let amount = |c: &Client, id: i32| -> i32 {
         c.containers
             .get(&93)
@@ -15927,8 +15932,13 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     let from = hand.messages.len();
     hand.send(scenery_option(HARVEST_OPTION, 8550, patch[0], patch[1]))
         .await;
+    // The harvest ends when the crop's lives run out (the patch is cleared)
+    // or, as the lives roll, when the inventory fills first; both are the
+    // original's ends.
     hand.until_pinging(Duration::from_secs(60), "the potatoes harvested", |c| {
-        said(c, from, "The allotment is now empty.") && client_varbit(c, allotment) == Some(3)
+        (said(c, from, "The allotment is now empty.") && client_varbit(c, allotment) == Some(3))
+            || (said(c, from, "You have run out of inventory space.")
+                && client_varbit(c, allotment) == Some(10))
     })
     .await;
     let potatoes = amount(&hand, 1942);
@@ -15938,6 +15948,90 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         "farming: farmhand raked the Falador allotment, planted potatoes, grew them with ::grow and harvested {potatoes}"
     );
     hand.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Disease and its cure: potatoes planted on the raked allotment (no
+    // flower protection this time), the original's ::diseasecrops, then
+    // ::grow once; "Inspect"
+    // reports the disease, plant cure restores the crop (a vial back) and
+    // "Inspect" reports it growing again.
+    write_save_with(
+        &players,
+        "traceone",
+        "farmcure",
+        [patch[0], patch[1] - 2, 0],
+        &[(0, 5341, 1), (1, 5343, 1), (2, 5318, 3), (3, 6036, 1)],
+        |_| {},
+    );
+    let mut cure = enter(address, "farmcure").await;
+    cure.send(use_with_scenery(5341, 0, 8550, patch[0], patch[1]))
+        .await;
+    cure.until_pinging(
+        Duration::from_secs(40),
+        "farmcure's allotment raked clear",
+        |c| client_varbit(c, allotment) == Some(3) && amount(c, 6055) == 3,
+    )
+    .await;
+    cure.pump(Duration::from_secs(2)).await;
+    let from = cure.messages.len();
+    cure.send(use_with_scenery(5318, 2, 8550, patch[0], patch[1]))
+        .await;
+    cure.until_pinging(
+        Duration::from_secs(20),
+        "farmcure's potatoes planted",
+        |c| {
+            client_varbit(c, allotment) == Some(6)
+                && said(c, from, "You plant 3 potato seeds in the allotment.")
+        },
+    )
+    .await;
+    // ::diseasecrops sets the disease modifier and a growth time 1 ms ahead,
+    // inside the timer's four-minute window, so its own run grows the crop
+    // a stage (stage 0 cannot catch disease); the next ::grow diseases it (a
+    // second would kill it).
+    cure.send(command("diseasecrops")).await;
+    cure.until(Duration::from_secs(10), "a stage grown", |c| {
+        client_varbit(c, allotment) == Some(7)
+    })
+    .await;
+    cure.send(command("grow")).await;
+    cure.until(Duration::from_secs(10), "the crop diseased", |c| {
+        !matches!(client_varbit(c, allotment), Some(7) | None)
+    })
+    .await;
+    let from = cure.messages.len();
+    cure.send(scenery_option(2, 8550, patch[0], patch[1])).await;
+    let diseased = "This is an allotment. The soil has not been treated. The patch is diseased and needs attending to before it dies.";
+    cure.until_pinging(
+        Duration::from_secs(20),
+        "the diseased patch inspected",
+        |c| said_long(c, from, diseased),
+    )
+    .await;
+    let from = cure.messages.len();
+    cure.send(use_with_scenery(6036, 3, 8550, patch[0], patch[1]))
+        .await;
+    cure.until_pinging(Duration::from_secs(20), "the plant cure", |c| {
+        said(c, from, "You treat the allotment with the plant cure.")
+            && said(c, from, "It is restored to health.")
+            && amount(c, 229) == 1
+            && amount(c, 6036) == 0
+    })
+    .await;
+    let from = cure.messages.len();
+    cure.send(scenery_option(2, 8550, patch[0], patch[1])).await;
+    cure.until_pinging(Duration::from_secs(20), "the cured patch inspected", |c| {
+        said_long(
+            c,
+            from,
+            "This is an allotment. The soil has not been treated. The patch has something growing in it.",
+        )
+    })
+    .await;
+    eprintln!(
+        "farming: farmcure's potatoes caught disease after ::diseasecrops and plant cure restored them"
+    );
+    cure.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

@@ -1,8 +1,10 @@
 //! The farming handlers in the live world (`world::farming::actions`,
 //! corpus `fixtures/farming`): UseWithPatchHandler's `onUseWith` lambda
 //! (registered at boot in the class scan's order, super::everyday),
-//! CropHarvester on the scenery options "harvest" and "pick" and
-//! InspectionHandler on "inspect" (option handlers set on the scenery
+//! CropHarvester on the scenery options "harvest" and "pick",
+//! InspectionHandler on "inspect", HealthChecker on "check-health",
+//! FruitAndBerryPicker on its ten "pick-..." options and FruitTreeChopper on
+//! "chop-down" and "chop down" (option handlers set on the scenery
 //! definitions when `scan.initializable` names them), their pulses as
 //! STANDARD pulses of the player's pulse manager (dispatched by identity,
 //! [`FarmWorld`]) and their scripts as WEAK scripts of the player's
@@ -14,9 +16,11 @@
 //! inventory with its listeners, the synth sound), the skills, the face
 //! mask, the persisted Seers' Village diary and the quest requirement.
 //!
-//! Answered by name: `familiarManager.familiar is GiantEntNPC` is false
-//! (the live world summons no Giant entity: super::super::familiars ports
-//! the spirit wolf, the thorny snail and pets). Refused by name:
+//! Answered by name: `familiarManager.familiar is GiantEntNPC` and `is
+//! WolpertingerNPC` are false (the live world summons neither:
+//! super::super::familiars ports the spirit wolf, the thorny snail and
+//! pets). `SkillingTool.getHatchet` is the gathering library's over the
+//! gathering host (super::woodcutting). Refused by name:
 //! DigUpPatchDialogue (the spade on a living patch).
 use super::{
     super::{
@@ -26,6 +30,7 @@ use super::{
     },
     Ctx, Node, P,
     everyday::Everyday,
+    woodcutting::{PLAYER, Target},
 };
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -47,8 +52,15 @@ use crate::{
 };
 use rs09_protocol::game::updates;
 
-/// `DiaryType.SEERS_VILLAGE`'s ordinal.
-const SEERS_VILLAGE: usize = 5;
+/// `DiaryType`'s constants, by ordinal.
+const DIARIES: [&str; 6] = [
+    "KARAMJA",
+    "VARROCK",
+    "LUMBRIDGE",
+    "FALADOR",
+    "FREMENNIK",
+    "SEERS_VILLAGE",
+];
 
 /// UseWithPatchHandler's `onUseWith` lambda.
 #[derive(Clone, Copy, Debug)]
@@ -60,6 +72,9 @@ impl crate::world::component_objects::NativeObject for PatchUse {}
 pub enum PatchPlugin {
     Harvest,
     Inspect,
+    Health,
+    Pick,
+    Chop,
 }
 impl option_handler::NativeOptionHandler for PatchPlugin {}
 impl PatchPlugin {
@@ -67,6 +82,9 @@ impl PatchPlugin {
         match self {
             Self::Harvest => actions::HARVEST_CLASS,
             Self::Inspect => actions::INSPECT_CLASS,
+            Self::Health => actions::HEALTH_CLASS,
+            Self::Pick => actions::PICK_CLASS,
+            Self::Chop => actions::CHOP_CLASS,
         }
     }
 }
@@ -274,14 +292,18 @@ impl Actions for Farm<'_, '_> {
     fn seers_task_done(&mut self, level: i32, task: i32) -> Result<bool> {
         let p = self.farm.p.clone();
         super::super::subclasses::with_diaries(self.farm.live, &p, |h, owner| {
-            diary::has_completed_task(h, owner, Some(SEERS_VILLAGE), level, task)
+            diary::has_completed_task(h, owner, Some(5), level, task)
         })
         .map_err(fail)
     }
-    fn finish_seers_task(&mut self, level: i32, task: i32) -> Result<()> {
+    fn finish_task(&mut self, name: &str, level: i32, task: i32) -> Result<()> {
+        let diary = DIARIES
+            .iter()
+            .position(|d| *d == name)
+            .ok_or_else(|| Error::Binding(format!("DiaryType {name}")))?;
         let p = self.farm.p.clone();
         let finished = super::super::subclasses::with_diaries(self.farm.live, &p, |h, owner| {
-            diary::finish_task(h, owner, owner, Some(SEERS_VILLAGE), level, task)
+            diary::finish_task(h, owner, owner, Some(diary), level, task)
         });
         self.drain();
         finished.map_err(fail)
@@ -289,6 +311,22 @@ impl Actions for Farm<'_, '_> {
     fn giant_ent(&mut self) -> Result<bool> {
         // No Giant entity can be summoned in this world (see the module).
         Ok(false)
+    }
+    fn wolpertinger(&mut self) -> Result<bool> {
+        // No wolpertinger can be summoned in this world either.
+        Ok(false)
+    }
+    fn hatchet_animation(&mut self) -> Result<Option<i32>> {
+        // SkillingTool.getHatchet over the gathering host.
+        let p = self.farm.p.clone();
+        let tool = self
+            .farm
+            .live
+            .gather_at(&p, Target::None, "farming", |g| {
+                crate::world::gathering::tools::get_hatchet(g, PLAYER)
+            })
+            .map_err(fail)?;
+        Ok(tool.map(|t| t.animation))
     }
     fn dig_up_dialogue(&mut self, _: FarmingPatch) -> Result<()> {
         Err(Error::Binding(
@@ -326,14 +364,20 @@ impl Actions for Farm<'_, '_> {
 }
 
 impl Live {
-    /// CropHarvester.newInstance and InspectionHandler.newInstance, each
-    /// when `scan.initializable` names it.
+    /// CropHarvester, InspectionHandler, HealthChecker,
+    /// FruitAndBerryPicker and FruitTreeChopper's `newInstance`, each when
+    /// `scan.initializable` names it, in the scan's order.
     pub fn install_patch_options(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
-        for (plugin, options) in [
+        let mut plugins = [
             (PatchPlugin::Harvest, &actions::HARVEST_OPTIONS[..]),
             (PatchPlugin::Inspect, &["inspect"][..]),
-        ] {
+            (PatchPlugin::Health, &["check-health"][..]),
+            (PatchPlugin::Pick, &actions::PICK_OPTIONS[..]),
+            (PatchPlugin::Chop, &actions::CHOP_OPTIONS[..]),
+        ];
+        plugins.sort_by_key(|(plugin, _)| scanned.iter().position(|c| *c == plugin.class()));
+        for (plugin, options) in plugins {
             if !scanned.contains(&plugin.class()) {
                 continue;
             }
@@ -392,6 +436,9 @@ impl Live {
         self.with_farm(p, None, |h, crops| match plugin {
             PatchPlugin::Harvest => actions::harvest(h, crops, object),
             PatchPlugin::Inspect => actions::inspect(h, crops, object),
+            PatchPlugin::Health => actions::check_health(h, crops, object),
+            PatchPlugin::Pick => actions::pick(h, crops, object),
+            PatchPlugin::Chop => actions::chop(h, crops, object),
         })
     }
 

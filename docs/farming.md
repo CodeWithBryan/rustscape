@@ -11,7 +11,7 @@ what must be preserved.
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
   change to `world/live/farming.rs`, `world/live/items/farming.rs`, the
   CropGrowth arms of the command host or the timers' `Farmed` wrapper.
-  Preserve the 3,385 cases.
+  Preserve the 3,653 cases.
 - `world/farming/data.rs` is generated from the pinned Kotlin enums by
   hand-checked script output: keep every constant's order (the ordinals are
   saved in the player file and are the patch map's keys), and keep
@@ -32,7 +32,8 @@ what must be preserved.
 ## Scope
 
 The data, the patch state, the growth timer, and the handlers that work on
-a patch with an item or the "harvest", "pick" and "inspect" options.
+a patch with an item or the "harvest", "pick", "inspect", "check-health",
+"chop-down" and "chop down" options.
 
 | original (`content/global/skill/farming`) | here |
 |---|---|
@@ -47,6 +48,9 @@ a patch with an item or the "harvest", "pick" and "inspect" options.
 | `PatchRaker` | `actions::rake`, `PulseKind::Rake` |
 | `CropHarvester` (`handle`, `harvestPulse`, with `GiantEntNPC.modifyFarmingReward`) | `actions::harvest`, `actions::harvest_pulse`, `PulseKind::Harvest` |
 | `InspectionHandler` | `actions::inspect` |
+| `HealthChecker` ("check-health") | `actions::check_health` |
+| `FruitAndBerryPicker` (its picking options, with its pulse) | `actions::pick`, `PulseKind::Pick` |
+| `FruitTreeChopper` ("chop-down", "chop down", with its pulse) | `actions::chop`, `PulseKind::Chop` |
 | `core.tools.prependArticle`, `StringUtils.plusS` | `actions::prepend_article`, `actions::plus_s` |
 
 The bodies are functions over `farming::Host` (the player's varbits, the
@@ -56,7 +60,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (3,385 cases, 24,348 operations) is
+- `fixtures/farming/oracle.jsonl` (3,653 cases, 27,182 operations) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -73,8 +77,11 @@ call outside these classes is a required method with no default.
   watering cans in every patch state, compost on every state, the spade on
   a dead and a living patch, secateurs on every trimmable type, the trowel
   and pots, plant cure, harvest of every plantable on its patch type to the
-  end (with magic secateurs, a Giant entity, no space, no tool) and inspect
-  of every patch in every state.
+  end (with magic secateurs, a Giant entity, no space, no tool), inspect
+  of every patch in every state, check-health on every patch type in its
+  checkable and other states, picking every fruit and berry patch from
+  full to empty (and with no space), and chopping every fruit tree (with and
+  without a hatchet, at each stump state).
 - What the corpus does not establish (`scope` in
   `fixtures/farming/provenance.json`): the varbit masks of the variables
   library (a plain store per varbit there; the live world uses the cache's
@@ -104,11 +111,20 @@ call outside these classes is a required method with no default.
   weeds to 3 and three weeds are in the inventory; uses three potato seeds
   on it ("You plant 3 potato seeds in the allotment.", varbit 6); `::grow`
   four times (varbit 7 to 10); then the grown patch's "Harvest" option: "You
-  begin to harvest the allotment.", potatoes in the inventory and "The
-  allotment is now empty." with the varbit back at 3. Grown marigolds in
+  begin to harvest the allotment.", potatoes in the inventory and either "The
+  allotment is now empty." with the varbit back at 3 or, when the rolled
+  lives outlast the free slots, "You have run out of inventory space." with
+  the crop still grown. Grown marigolds in
   the Falador flower patch (from the save) keep the disease roll from
-  making the crop sick. No live check covers the other tools, other patch
-  types, inspect or the refusals.
+  making the crop sick. A third player (`farmcure`, no flower protection)
+  rakes the allotment and plants potatoes, sends `::diseasecrops` (whose
+  own timer run grows the crop a stage; a crop at stage 0 cannot catch
+  disease) and `::grow` once; "Inspect" reports "The patch is diseased and needs
+  attending to before it dies.", plant cure gives "You treat the allotment
+  with the plant cure." and "It is restored to health." with an empty vial
+  back, and "Inspect" then reports the patch growing. No live check covers
+  check-health, picking, chopping, the other tools, the other patch types or
+  the refusals; the corpus does.
 
 ## Live world
 
@@ -125,11 +141,12 @@ call outside these classes is a required method with no default.
   is a whole number of hours.
 - `items/farming.rs` installs UseWithPatchHandler's use-with lambda in the
   class scan's order (super::everyday), CropHarvester and
-  InspectionHandler on the scenery definitions' "harvest", "pick" and
-  "inspect" options, runs the pulses as STANDARD pulses of the player's
+  InspectionHandler, HealthChecker, FruitAndBerryPicker and FruitTreeChopper
+  on the scenery definitions' options (in the original's registration order), runs the pulses as STANDARD pulses of the player's
   pulse manager and the scripts as WEAK scripts of the ScriptProcessor.
-  `familiarManager.familiar is GiantEntNPC` answers false (no Giant entity
-  can be summoned in the live world); DigUpPatchDialogue is refused by
+  `familiarManager.familiar is GiantEntNPC` and `is WolpertingerNPC` answer
+  false (neither familiar can be summoned in the live world); the hatchet is
+  `SkillingTool.getHatchet` of the gathering port; DigUpPatchDialogue is refused by
   name; `hasRequirement` is the live quest framework's.
 - `FarmingPatch.forObjectID` reads the cache definition's varbit
   (`configFileId`).
@@ -140,8 +157,7 @@ call outside these classes is a required method with no default.
 ## Not ported
 
 Everything of `content/global/skill/farming` outside the table above:
-`DigUpPatchDialogue` (refused by name), `HealthChecker` ("check-health"),
-`FruitAndBerryPicker`, `FruitTreeChopper`, `FarmingPatchZone` (Githan),
+`DigUpPatchDialogue` (refused by name), `FarmingPatchZone` (Githan),
 the tool leprechaun and its store (`ToolLeprechaunInterface`,
 `ToolLeprechaunHandler`, `LeprechaunNoter`, the leprechaun dialogues), the
 farmers' protection (`Farmers`, `FarmerPayOptionHandler`,
@@ -149,6 +165,5 @@ farmers' protection (`Farmers`, `FarmerPayOptionHandler`,
 `CompostBinOptionHandler`, `UseWithBinHandler`, the `Compost` timer, the
 sacks and baskets (`BasketsAndSacks`, `SackBasketOptionHandler`) and the
 seedlings and saplings (`SeedOnPlantPot`, `SeedlingListener`, the
-`SeedlingGrowth` and `StumpGrowth` timers). The other options of a patch
-("Guide", "Check-health", "Pick" of a fruit tree's berries, "Chop down")
-do what the live world does for an option without a handler.
+`SeedlingGrowth` and `StumpGrowth` timers). A patch's "Guide" option does
+what the live world does for an option without a handler.

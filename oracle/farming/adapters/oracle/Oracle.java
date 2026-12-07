@@ -146,6 +146,9 @@ public final class Oracle {
                 new content.global.skill.farming.UseWithPatchHandler().defineListeners();
                 new content.global.skill.farming.CropHarvester().newInstance(null);
                 new content.global.skill.farming.InspectionHandler().newInstance(null);
+                new content.global.skill.farming.HealthChecker().newInstance(null);
+                new content.global.skill.farming.FruitAndBerryPicker().newInstance(null);
+                new content.global.skill.farming.FruitTreeChopper().newInstance(null);
                 JSONArray r = new JSONArray();
                 JSONArray used = new JSONArray();
                 for (int i : W.useWithUsed) used.add(i);
@@ -157,6 +160,9 @@ public final class Oracle {
             case "use": return W.useWith.invoke(PLAYER, new core.game.node.item.Item(num(op, "item"), num(op, "amount")),
                     new core.game.node.scenery.Scenery(num(op, "object")));
             case "harvest": return new content.global.skill.farming.CropHarvester().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), (String) op.get("option"));
+            case "check": return new content.global.skill.farming.HealthChecker().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), "check-health");
+            case "pick": return new content.global.skill.farming.FruitAndBerryPicker().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), "pick-from");
+            case "chop": return new content.global.skill.farming.FruitTreeChopper().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), "chop-down");
             case "inspect": return new content.global.skill.farming.InspectionHandler().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), "inspect");
             case "pulse": {
                 core.game.system.task.Pulse pulse = W.pulses.get(num(op, "index"));

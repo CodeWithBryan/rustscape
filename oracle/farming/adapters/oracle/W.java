@@ -106,7 +106,10 @@ public final class W {
     }
     /** player.familiarManager: a Giant entity when the case says so. */
     public static final class Familiars {
-        public Object getFamiliar() { return flag("ent") ? new content.global.skill.summoning.familiar.GiantEntNPC() : null; }
+        public Object getFamiliar() {
+            if (flag("ent")) return new content.global.skill.summoning.familiar.GiantEntNPC();
+            return flag("wolp") ? new content.global.skill.summoning.familiar.WolpertingerNPC() : null;
+        }
     }
     public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
     public static int amount(int id) {
