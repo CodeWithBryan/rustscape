@@ -68,8 +68,21 @@ pub struct World {
     shortcut_statics: sc::Statics,
     /// WildernessCourse's companion `ropeDelay`, 0 in each case.
     wild_rope: i32,
-    /// The scripts queued this case: the stepping stones' captured `fail`.
-    scripts: Vec<bool>,
+    /// The scripts queued this case, with what each captured.
+    scripts: Vec<Script>,
+    /// The TunnelShortcut objects' `offset` fields, made by each configure.
+    tunnel_offsets: [i32; 3],
+    /// The ids UseWithHandler.addHandler was given.
+    uses: Vec<i32>,
+}
+
+/// A queued script's lambda.
+#[derive(Clone, Copy)]
+enum Script {
+    /// WildernessCourse's stepping stones: `fail`.
+    Wild(bool),
+    /// SteppingStoneShortcut's: the destination and the offset.
+    Stepping(Location, (i32, i32)),
 }
 
 impl World {
@@ -81,6 +94,13 @@ impl World {
     }
     fn at(&self) -> Location {
         place(&self.state["at"]).unwrap()
+    }
+    /// Whether the case's "quests" lists the quest as complete.
+    fn quest(&self, name: &str) -> bool {
+        self.state
+            .get("quests")
+            .and_then(Value::as_array)
+            .is_some_and(|q| q.iter().any(|v| v == name))
     }
     fn label(&self, node: Node) -> Value {
         assert_eq!(node, PLAYER, "only the player is an entity here");
@@ -540,7 +560,7 @@ impl Host for World {
         Ok(())
     }
     fn queue_stones(&mut self, delay: i32, fail: bool) -> Result<()> {
-        self.scripts.push(fail);
+        self.scripts.push(Script::Wild(fail));
         let s = format!("s{}", self.scripts.len() - 1);
         self.emit(json!(["queue_script", "p", delay, "SOFT", false, s]));
         Ok(())
@@ -614,11 +634,17 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             w.course = Some(Shared::new(AgilityCourse::wilderness()));
             Value::Null
         }
-        "script" => {
-            let Some(&fail) = w.scripts.get(n(op, "k") as usize) else {
-                return Ok(json!("no script"));
-            };
-            json!(ag::wild_stones(w, n(op, "stage"), fail)?)
+        "script" => match w.scripts.get(n(op, "k") as usize).copied() {
+            None => json!("no script"),
+            Some(Script::Wild(fail)) => json!(ag::wild_stones(w, n(op, "stage"), fail)?),
+            Some(Script::Stepping(dest, offset)) => json!(sc::stepping_script(w, dest, offset)?),
+        },
+        "shortcut_use" => {
+            if !w.uses.contains(&n(op, "id")) {
+                return Ok(json!("no handler"));
+            }
+            let with = (op["with"] != "npc").then(|| scenery(op));
+            json!(sc::rope_swing_use(w, with, n(op, "item"))?)
         }
         "set" => {
             for (k, v) in op["state"].as_object().unwrap() {
@@ -782,7 +808,11 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             Value::Null
         }
         "shortcut_configure" => {
-            sc::configure(w, &text(op, "class").unwrap())?;
+            let class = text(op, "class").unwrap();
+            if class == sc::CLASSES[8] {
+                w.tunnel_offsets = sc::TUNNELS.map(|t| t.2);
+            }
+            sc::configure(w, &class)?;
             Value::Null
         }
         "shortcut_handle" | "shortcut_destination" => {
@@ -794,7 +824,8 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 let rotation = op["rot"].as_i64().unwrap_or(0) as i32;
                 json!(sc::handle(w, s, scenery(op), rotation)?)
             } else {
-                loc(sc::destination(w, s, scenery(op))?)
+                let rotation = op["rot"].as_i64().unwrap_or(0) as i32;
+                loc(sc::destination(w, s, scenery(op), rotation)?)
             }
         }
         "logout" => {
@@ -846,6 +877,48 @@ impl ShortcutHost for World {
             (a.id, a.priority)
         };
         self.emit(json!(["animate_after", "p", [id, priority.name()], delay]));
+        Ok(())
+    }
+    fn has_requirement(&mut self, quest: &str, message: bool) -> Result<bool> {
+        self.emit(json!(["has_requirement", quest, message]));
+        Ok(self.quest(quest))
+    }
+    fn quest_complete(&mut self, quest: &str) -> Result<bool> {
+        self.emit(json!(["quest_complete", quest]));
+        Ok(self.quest(quest))
+    }
+    fn has_level(&mut self, skill: i32, level: i32) -> Result<bool> {
+        self.emit(json!(["has_level", skill, level]));
+        Ok(self.number("level") >= level)
+    }
+    fn tunnel_offset(&mut self, index: usize) -> Result<i32> {
+        Ok(self.tunnel_offsets[index])
+    }
+    fn set_tunnel_offset(&mut self, index: usize, value: i32) -> Result<()> {
+        self.tunnel_offsets[index] = value;
+        Ok(())
+    }
+    fn debug(&mut self, text: &str) -> Result<()> {
+        self.emit(json!(["debug", text]));
+        Ok(())
+    }
+    fn close_all_interfaces(&mut self) -> Result<()> {
+        self.emit(json!(["close_all_interfaces", "p"]));
+        Ok(())
+    }
+    fn lock_teleport(&mut self, ticks: i32) -> Result<()> {
+        self.emit(json!(["lock_teleport", "p", ticks]));
+        Ok(())
+    }
+    fn queue_stepping(&mut self, delay: i32, dest: Location, offset: (i32, i32)) -> Result<()> {
+        self.scripts.push(Script::Stepping(dest, offset));
+        let s = format!("s{}", self.scripts.len() - 1);
+        self.emit(json!(["queue_script", "p", delay, "SOFT", false, s]));
+        Ok(())
+    }
+    fn register_use_with(&mut self, shortcut: Shortcut, id: i32, kind: i32) -> Result<()> {
+        self.emit(json!(["use_with_handler", id, kind, shortcut.class()]));
+        self.uses.push(id);
         Ok(())
     }
     fn random_range(&mut self, a: i32, b: i32) -> Result<i32> {
@@ -924,6 +997,8 @@ pub fn replay(case: &Value) -> Value {
         shortcut_statics: sc::Statics::default(),
         wild_rope: 0,
         scripts: Vec::new(),
+        tunnel_offsets: [0; 3],
+        uses: Vec::new(),
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {

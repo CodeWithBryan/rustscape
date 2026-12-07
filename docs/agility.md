@@ -1,16 +1,18 @@
-# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses and the first shortcuts (`world::agility`, `world::agility_shortcuts`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses and the shortcuts (`world::agility`, `world::agility_shortcuts`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
-`BarbarianOutpostCourse.kt` and `WildernessCourse.kt`, `AgilityShortcut.java` and eight of its
+`BarbarianOutpostCourse.kt` and `WildernessCourse.kt`, `AgilityShortcut.java` and thirteen of its
 subclasses in `shortcuts/` (CrumblingWallShortcut, LogBalanceShortcut,
 FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut,
-StrangeFloorShortcut, PipeShortcut and MonkeyBarShortcut), over the ported ForceMovement
+StrangeFloorShortcut, PipeShortcut, MonkeyBarShortcut, TunnelShortcut,
+RockClimbShortcut, BarSqueezeShortcut, BasaltRockShortcut and
+SteppingStoneShortcut; the last is a plain OptionHandler) and the RopeSwing
+UseWithHandler, over the ported ForceMovement
 (`world::force_movement`, docs/force-movement.md). The other courses
 (the Brimhaven arena, the Agility Pyramid, the Werewolf course and
-skullball; the pinned source has no Ape Atoll course), BarbarianGuardDialogue and the other shortcuts (the bar squeeze,
-tunnels, stepping stones, rock climbs, basalt rocks, the stile, the rope
-swing and the grapples) are not ported.
+skullball; the pinned source has no Ape Atoll course), BarbarianGuardDialogue, the stile (StileShortcut, an
+InteractionListener) and the grapples (`shortcuts/grapple`) are not ported.
 
 | original | here |
 |---|---|
@@ -24,7 +26,10 @@ swing and the grapples) are not ported.
 | `WildernessCourse.handle` (and its `handleEntrance`, `handleEntranceObstacle`, `handlePipe`, `handleRopeSwing`, `handleSteppingStones`, `handleLogBalance`, `handleRockClimb`), `getDestination`, `configure`, the companion `ropeDelay` | `wild_handle`, `wild_destination`, `wild_configure`, `AgilityPulse::{WildEntrance, WildPipe, WildLogFail, WildRockReset}`, `wild_stones` (the queued script), `Host::wild_rope_delay` (`WILD_OPTIONS`) |
 | the "forcewalk" and "agility" logout listeners | `Logout`, `logout` |
 | `AgilityShortcut.handle`, `checkRequirements`, each subclass's `run`, `getDestination` and `newInstance`/`configure` | `agility_shortcuts::handle`, `configure`, `destination` (`Shortcut`, `LOG_BALANCES`, `CLASSES`) |
-| FenceJumpShortcut's, StrangeFloorShortcut's, PipeShortcut's and MonkeyBarShortcut's anonymous Pulses | `ShortcutPulse`, `agility_shortcuts::pulse` (`PIPES`, `MONKEY_BARS`) |
+| FenceJumpShortcut's, StrangeFloorShortcut's, PipeShortcut's, MonkeyBarShortcut's, TunnelShortcut's and BasaltRockShortcut's anonymous Pulses | `ShortcutPulse`, `agility_shortcuts::pulse` (`PIPES`, `MONKEY_BARS`, `TUNNELS`, `BASALT_ROCKS`) |
+| RockClimbShortcut's and BarSqueezeShortcut's `run` (and the bar squeeze's `checkRequirements`) | `agility_shortcuts::run` (`ROCK_CLIMBS`, `BAR_SQUEEZES`) |
+| SteppingStoneShortcut's `handle` and its queued script | `agility_shortcuts::handle`, `stepping_script` (`STEPPING_STONES`) |
+| RopeSwing's `handle(event)` | `rope_swing_use` |
 
 The bodies are functions over `agility::Host`, which extends
 `force_movement::Host`; every call the original makes outside these
@@ -32,7 +37,7 @@ classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (3307 cases) is recorded from the
+- `fixtures/agility/oracle.jsonl` (5609 cases) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -154,6 +159,29 @@ classes is a required method with no default.
 - `getDestination`: the rope (3005, 3953), the stones (3002, 3960), the
   log (3002, 3945) and the tile north of a rock; otherwise none.
 
+- TunnelShortcut (9309/9310 Falador, 26; 9302/9301 Yanille, 16; 14922,
+  1): a six-tick pulse that crawls in, teleports `2 + offset` tiles
+  along the object's direction and climbs out `4 + offset` tiles from the
+  start; the offset is the static the class keeps per instance, written
+  by `configure`. Falador's tunnel finishes the Falador diary task (1, 1).
+- RockClimbShortcut (level 1 in the handler) checks its own levels in
+  `run`: 60 for the Trollheim rocks, 25 for 19849, and for 9296/9297 the
+  level of the spot the player stands on (59, 85 or 68; anywhere else
+  the dialogue reads "at least 0").
+- BarSqueezeShortcut: 9334/9337 (66, 1 experience) and 2186 (1) refuse a
+  player without Priest in Peril unless the player stands at y 3159 to
+  3161 ("You need to have completed Priest in Peril in order to do
+  this."), before the level check.
+- SteppingStoneShortcut answers false for a player on neither end tile;
+  below its level it is a message (not a dialogue), then a script queued
+  two ticks later hops one tile a time to the far end.
+- RopeSwing: the rope (954) on the swing (2327) within two tiles swings to
+  (2505, 3087) for 22 experience; farther away "I can't reach that.". The
+  class has no constructor, so its `allowedNodes` is UseWithHandler's
+  empty array and `nodeAllowed(954)` is false: in the running server the
+  handler is never asked and the rope gives "Nothing interesting
+  happens." The corpus calls `handle` directly.
+
 ## Live world
 
 `world/live/items/agility.rs` runs `newInstance` for each course the class
@@ -243,6 +271,25 @@ option handler of its ids.
   the update masks were not. The other pipes and the Yanille bars
   (and their fall) are not run live. `Entity.animate(animation, delay)`
   is a pulse of its own on the world pulser.
+
+- The second shortcut batch is installed in the same scan: the tunnels'
+  offsets live in the shortcut world, the stepping stones' script is
+  `Queued::SteppingStones` on the player's ScriptProcessor, RopeSwing is a
+  UseWithHandler on 2327 (dispatched with the other use-with handlers,
+  after the walk to the swing), `hasRequirement` and the quest
+  repository's `isComplete` are the quest framework's. `shortcuts_more_part`
+  (`RS09_LIVE_SCENARIOS=agilitymore`) jumps the basalt rocks 4550 at
+  (2522, 3595) and back over 4551, crosses the river Lum stones 9315 from
+  (3149, 3363) to (3154, 3363) at Agility 31 (refused with the message at
+  30), climbs the Trollheim rocks 26327 at (2949, 3767) to (2942, 3768) at
+  60 (the dialogue at 59), crawls through Falador's tunnel 9309 at
+  (2948, 3310) from (2948, 3309) to (2948, 3313), is refused Morytania's
+  bars 9334 at (3424, 3476) at Agility 99 without Priest in Peril, and
+  uses a rope on the rope swing 2327 at (2512, 3092): no handler allows
+  the rope, so "Nothing interesting happens." as in the original. The bar squeeze 2186 has no scenery at
+  the tile its code names in this cache (none in the region of
+  (3245, 3160)), so it is not run live; nor are the other tunnels, rock
+  climbs and stones.
 
 ## Rules for changes
 

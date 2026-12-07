@@ -2,10 +2,11 @@
 //! `content/global/skill/agility/AgilityShortcut.java` and the shortcut
 //! classes `CrumblingWallShortcut`, `LogBalanceShortcut`,
 //! `FenceJumpShortcut`, `AlKharidPitShortcut`, `ZanarisSqueezeShortcut`,
-//! `StrangeFloorShortcut`, `PipeShortcut` and `MonkeyBarShortcut`. The other
-//! shortcuts of the package (bar squeeze, tunnels, stepping stones, rock
-//! climbs, basalt rocks, stiles, the rope swing and the grapples) are not
-//! ported.
+//! `StrangeFloorShortcut`, `PipeShortcut`, `MonkeyBarShortcut`,
+//! `TunnelShortcut`, `RockClimbShortcut`, `BarSqueezeShortcut`,
+//! `BasaltRockShortcut`, `SteppingStoneShortcut` (an OptionHandler of its
+//! own) and `RopeSwing` (a UseWithHandler). The stiles and the grapples
+//! (InteractionListeners) are not ported.
 //!
 //! The bodies are functions over [`ShortcutHost`], which extends
 //! `agility::Host`; every call the original makes outside these classes is
@@ -22,6 +23,10 @@ use crate::world::prayer::{distance, location, transform};
 pub const VARROCK: usize = 1;
 /// `DiaryType.SEERS_VILLAGE`.
 pub const SEERS_VILLAGE: usize = 5;
+/// `DiaryType.FALADOR`.
+pub const FALADOR: usize = 3;
+/// `UseWithHandler.OBJECT_TYPE`.
+pub const OBJECT_TYPE: i32 = 2;
 
 /// One shortcut object (an `AgilityShortcut` instance).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +42,57 @@ pub enum Shortcut {
     Pipe(usize),
     /// The `MonkeyBarShortcut` of [`MONKEY_BARS`] at this index.
     MonkeyBar(usize),
+    /// The `TunnelShortcut` of [`TUNNELS`] at this index.
+    Tunnel(usize),
+    RockClimb,
+    /// The `BarSqueezeShortcut` of [`BAR_SQUEEZES`] at this index.
+    BarSqueeze(usize),
+    /// The `BasaltRockShortcut` of [`BASALT_ROCKS`] at this index.
+    BasaltRock(usize),
+    /// SteppingStoneShortcut (an OptionHandler, not an AgilityShortcut).
+    SteppingStone,
+    /// RopeSwing (a UseWithHandler on 2327).
+    RopeSwing,
 }
+
+/// `TunnelShortcut.newInstance`'s tunnels: ids, level, `offset` and
+/// options.
+pub const TUNNELS: [(&[i32], i32, i32, &[&str]); 3] = [
+    (&[9309, 9310], 26, 0, &["climb-into"]),
+    (&[9302, 9301], 16, 1, &["climb-into", "climb-under"]),
+    (&[14922], 1, 1, &["enter"]),
+];
+
+/// `RockClimbShortcut`'s ids.
+pub const ROCK_CLIMBS: [i32; 10] = [
+    9335, 9336, 2231, 26327, 26328, 26324, 26323, 19849, 9296, 9297,
+];
+
+/// `BarSqueezeShortcut.newInstance`'s shortcuts in the order it configures
+/// them: the one it makes, then itself.
+pub const BAR_SQUEEZES: [(&[i32], i32, f64); 2] = [(&[2186], 1, 0.0), (&[9334, 9337], 66, 1.0)];
+
+/// `BasaltRockShortcut.newInstance`'s rocks: id, option and
+/// `getDestination`.
+pub const BASALT_ROCKS: [(i32, &str, Location); 10] = [
+    (4550, "jump-to", [2522, 3597, 0]),
+    (4551, "jump-across", [2522, 3595, 0]),
+    (4552, "jump-across", [2522, 3602, 0]),
+    (4553, "jump-across", [2522, 3600, 0]),
+    (4554, "jump-across", [2516, 3611, 0]),
+    (4555, "jump-across", [2518, 3611, 0]),
+    (4556, "jump-across", [2514, 3615, 0]),
+    (4557, "jump-across", [2514, 3613, 0]),
+    (4558, "jump-across", [2514, 3619, 0]),
+    (4559, "jump-to", [2514, 3617, 0]),
+];
+
+/// `SteppingStoneShortcut.newInstance`'s stones: ids, point A, point B,
+/// option and level.
+pub const STEPPING_STONES: [(&[i32], Location, Location, &str, i32); 2] = [
+    (&[2335, 2333], [2925, 2947, 0], [2925, 2951, 0], "cross", 30),
+    (&[9315], [3149, 3363, 0], [3154, 3363, 0], "jump-onto", 31),
+];
 
 /// `PipeShortcut.newInstance`'s pipes, in order: id, level and experience
 /// (the experience is never paid: each pipe's forceWalk pays 0).
@@ -138,7 +193,7 @@ pub const LOG_BALANCES: [LogBalance; 7] = [
 ];
 
 /// The plugin classes in the order this port installs them.
-pub const CLASSES: [&str; 8] = [
+pub const CLASSES: [&str; 14] = [
     "content.global.skill.agility.shortcuts.CrumblingWallShortcut",
     "content.global.skill.agility.shortcuts.LogBalanceShortcut",
     "content.global.skill.agility.shortcuts.FenceJumpShortcut",
@@ -147,6 +202,12 @@ pub const CLASSES: [&str; 8] = [
     "content.global.skill.agility.shortcuts.StrangeFloorShortcut",
     "content.global.skill.agility.shortcuts.PipeShortcut",
     "content.global.skill.agility.shortcuts.MonkeyBarShortcut",
+    "content.global.skill.agility.shortcuts.TunnelShortcut",
+    "content.global.skill.agility.shortcuts.RockClimbShortcut",
+    "content.global.skill.agility.shortcuts.BarSqueezeShortcut",
+    "content.global.skill.agility.shortcuts.BasaltRockShortcut",
+    "content.global.skill.agility.shortcuts.SteppingStoneShortcut",
+    "content.global.skill.agility.shortcuts.RopeSwing",
 ];
 
 impl Shortcut {
@@ -161,6 +222,12 @@ impl Shortcut {
             Self::StrangeFloor => CLASSES[5],
             Self::Pipe(_) => CLASSES[6],
             Self::MonkeyBar(_) => CLASSES[7],
+            Self::Tunnel(_) => CLASSES[8],
+            Self::RockClimb => CLASSES[9],
+            Self::BarSqueeze(_) => CLASSES[10],
+            Self::BasaltRock(_) => CLASSES[11],
+            Self::SteppingStone => CLASSES[12],
+            Self::RopeSwing => CLASSES[13],
         }
     }
     /// The constructor's `ids`, `level`, `experience` and `options`.
@@ -187,6 +254,24 @@ impl Shortcut {
                 let (id, level, xp) = &MONKEY_BARS[i];
                 (std::slice::from_ref(id), *level, *xp, &["swing across"])
             }
+            Self::Tunnel(i) => (TUNNELS[i].0, TUNNELS[i].1, 0.0, TUNNELS[i].3),
+            Self::RockClimb => (&ROCK_CLIMBS, 1, 0.0, &["climb"]),
+            Self::BarSqueeze(i) => (
+                BAR_SQUEEZES[i].0,
+                BAR_SQUEEZES[i].1,
+                BAR_SQUEEZES[i].2,
+                &["squeeze-through"],
+            ),
+            Self::BasaltRock(i) => {
+                let (id, option, _) = &BASALT_ROCKS[i];
+                let option: &'static [&'static str] = match *option {
+                    "jump-to" => &["jump-to"],
+                    _ => &["jump-across"],
+                };
+                (std::slice::from_ref(id), 1, 0.0, option)
+            }
+            // Not AgilityShortcuts: their own configure.
+            Self::SteppingStone | Self::RopeSwing => (&[], 0, 0.0, &[]),
         }
     }
     pub fn level(self) -> i32 {
@@ -207,6 +292,12 @@ impl Shortcut {
             c if c == CLASSES[5] => vec![Self::StrangeFloor],
             c if c == CLASSES[6] => (0..PIPES.len()).map(Self::Pipe).collect(),
             c if c == CLASSES[7] => (0..MONKEY_BARS.len()).map(Self::MonkeyBar).collect(),
+            c if c == CLASSES[8] => (0..TUNNELS.len()).map(Self::Tunnel).collect(),
+            c if c == CLASSES[9] => vec![Self::RockClimb],
+            c if c == CLASSES[10] => (0..BAR_SQUEEZES.len()).map(Self::BarSqueeze).collect(),
+            c if c == CLASSES[11] => (0..BASALT_ROCKS.len()).map(Self::BasaltRock).collect(),
+            c if c == CLASSES[12] => vec![Self::SteppingStone],
+            c if c == CLASSES[13] => vec![Self::RopeSwing],
             _ => Vec::new(),
         }
     }
@@ -231,6 +322,13 @@ pub struct Statics {
     pub zanaris: AnimationHandle,
     /// `Animation.RESET`: -1 at VERY_HIGH.
     pub reset: AnimationHandle,
+    /// TunnelShortcut's `CLIMB_DOWN` (2589), `CRAWL_THROUGH` (2590) and
+    /// `CLIMB_UP` (2591).
+    pub tunnel_down: AnimationHandle,
+    pub tunnel_crawl: AnimationHandle,
+    pub tunnel_up: AnimationHandle,
+    /// SteppingStoneShortcut's `ANIMATION` (741).
+    pub stepping: AnimationHandle,
 }
 impl Default for Statics {
     fn default() -> Self {
@@ -245,6 +343,10 @@ impl Default for Statics {
             pit_scale: ag::animation(740),
             zanaris: ag::animation(2240),
             reset,
+            tunnel_down: ag::animation(2589),
+            tunnel_crawl: ag::animation(2590),
+            tunnel_up: ag::animation(2591),
+            stepping: ag::animation(741),
         }
     }
 }
@@ -274,6 +376,17 @@ pub enum ShortcutPulse {
         count: i32,
         failed: bool,
     },
+    /// TunnelShortcut$1: `Pulse(1, player)` with its `count`, over the
+    /// tunnel object of [`TUNNELS`] at `index` (whose `offset` it reads).
+    Tunnel {
+        index: usize,
+        id: i32,
+        start: Location,
+        dir: Direction,
+        count: i32,
+    },
+    /// BasaltRockShortcut's `object : Pulse(1, player)`.
+    Basalt { id: i32 },
 }
 impl ShortcutPulse {
     pub fn class(&self) -> String {
@@ -284,6 +397,8 @@ impl ShortcutPulse {
             }
             Self::Pipe { .. } => format!("{}$run$1", CLASSES[6]),
             Self::MonkeyBar { .. } => format!("{}$1", CLASSES[7]),
+            Self::Tunnel { .. } => format!("{}$1", CLASSES[8]),
+            Self::Basalt { .. } => format!("{}$run$1", CLASSES[11]),
         }
     }
     pub fn delay(&self) -> i32 {
@@ -292,6 +407,7 @@ impl ShortcutPulse {
             Self::ForceAnimate { delay, .. } => *delay,
             Self::Pipe { .. } => 1,
             Self::MonkeyBar { delay, .. } => *delay,
+            Self::Tunnel { .. } | Self::Basalt { .. } => 1,
         }
     }
 }
@@ -316,11 +432,44 @@ pub trait ShortcutHost: Host {
     fn animate_after(&mut self, animation: &AnimationHandle, delay: i32) -> Result<()>;
     /// `RandomFunction.random(a, b)`.
     fn random_range(&mut self, a: i32, b: i32) -> Result<i32>;
+    /// ContentAPI `hasRequirement(player, Quests.X, message)`.
+    fn has_requirement(&mut self, quest: &str, message: bool) -> Result<bool>;
+    /// `player.getQuestRepository().isComplete(Quests.X)`.
+    fn quest_complete(&mut self, quest: &str) -> Result<bool>;
+    /// `player.skills.hasLevel(skill, level)`: the static level.
+    fn has_level(&mut self, skill: i32, level: i32) -> Result<bool>;
+    /// A TunnelShortcut object's `offset` field.
+    fn tunnel_offset(&mut self, index: usize) -> Result<i32>;
+    fn set_tunnel_offset(&mut self, index: usize, value: i32) -> Result<()>;
+    /// `player.debug(text)`.
+    fn debug(&mut self, text: &str) -> Result<()>;
+    /// ContentAPI `closeAllInterfaces(player)`.
+    fn close_all_interfaces(&mut self) -> Result<()>;
+    /// `player.locks.lockTeleport(ticks)`.
+    fn lock_teleport(&mut self, ticks: i32) -> Result<()>;
+    /// `queueScript(player, delay, QueueStrength.SOFT) { ... }` of
+    /// SteppingStoneShortcut with what it captured.
+    fn queue_stepping(&mut self, delay: i32, dest: Location, offset: (i32, i32)) -> Result<()>;
+    /// `UseWithHandler.addHandler(id, type, handler)`.
+    fn register_use_with(&mut self, shortcut: Shortcut, id: i32, kind: i32) -> Result<()>;
 }
 
 /// The class's `newInstance(null)`: `configure` of each shortcut it makes.
 pub fn configure<H: ShortcutHost + ?Sized>(h: &mut H, class: &str) -> Result<()> {
     for shortcut in Shortcut::instances(class) {
+        if shortcut == Shortcut::SteppingStone {
+            // Its own `configure(objects, a, b, option, level)`.
+            for (ids, _, _, option, _) in STEPPING_STONES {
+                for &id in ids {
+                    h.register_shortcut(shortcut, id, option)?;
+                }
+            }
+            continue;
+        }
+        if shortcut == Shortcut::RopeSwing {
+            h.register_use_with(shortcut, 2327, OBJECT_TYPE)?;
+            continue;
+        }
         let (ids, _, _, options) = shortcut.fields();
         if shortcut == Shortcut::StrangeFloor {
             // Its own `configure`: the first id's "jump-over" only.
@@ -348,15 +497,36 @@ fn check_requirements<H: ShortcutHost + ?Sized>(h: &mut H, s: Shortcut) -> Resul
     Ok(true)
 }
 
+/// BarSqueezeShortcut's `checkRequirements`: Priest in Peril, except
+/// between y 3159 and 3161.
+fn bar_squeeze_requirements<H: ShortcutHost + ?Sized>(h: &mut H, s: Shortcut) -> Result<bool> {
+    if !h.quest_complete("PRIEST_IN_PERIL")?
+        && !{ player_location(h)?[1] >= 3159 && player_location(h)?[1] <= 3161 }
+    {
+        h.send_dialogue("You need to have completed Priest in Peril in order to do this.")?;
+        return Ok(false);
+    }
+    check_requirements(h, s)
+}
+
 /// `AgilityShortcut.handle(player, node, option)`: always true.
 /// `rotation` is the scenery's (`getDirection()` is `Direction.get(rotation)`).
+/// SteppingStoneShortcut's own `handle` may answer false.
 pub fn handle<H: ShortcutHost + ?Sized>(
     h: &mut H,
     s: Shortcut,
     object: Scenery,
     rotation: i32,
 ) -> Result<bool> {
-    if !check_requirements(h, s)? {
+    if s == Shortcut::SteppingStone {
+        return stepping_handle(h);
+    }
+    let met = if matches!(s, Shortcut::BarSqueeze(_)) {
+        bar_squeeze_requirements(h, s)?
+    } else {
+        check_requirements(h, s)?
+    };
+    if !met {
         return Ok(true);
     }
     // checkFail: no ported shortcut sets canFail.
@@ -575,6 +745,67 @@ fn run<H: ShortcutHost + ?Sized>(
             )?;
         }
         Shortcut::Pipe(_) => h.submit_shortcut_pulse(ShortcutPulse::Pipe { object })?,
+        Shortcut::Tunnel(index) => {
+            if object.id == 14922 && !h.has_requirement("SWAN_SONG", true)? {
+                return Ok(());
+            }
+            h.lock_for(6)?;
+            let start = player_location(h)?;
+            let dir = Direction::get(
+                object.location[0].wrapping_sub(start[0]),
+                object.location[1].wrapping_sub(start[1]),
+            );
+            if object.location[0] == 2575 {
+                h.set_tunnel_offset(index, 1)?;
+            }
+            force_run(
+                h,
+                start,
+                object.location,
+                RunForm::AnimationSpeed(Some(statics.tunnel_down.clone()), 8),
+            )?;
+            h.submit_shortcut_pulse(ShortcutPulse::Tunnel {
+                index,
+                id: object.id,
+                start,
+                dir,
+                count: 0,
+            })?;
+        }
+        Shortcut::RockClimb => rock_climb(h, object, &statics)?,
+        Shortcut::BarSqueeze(_) => {
+            let at = player_location(h)?;
+            let mut dir = logical_direction(at, object.location);
+            let mut start = player_location(h)?;
+            if object.id == 9334 && dir == Direction::North {
+                dir = Direction::West;
+                start = [3424, 3476, 0];
+            } else if object.id == 9337 && dir == Direction::North {
+                dir = Direction::South;
+                if player_location(h)?[1] < object.location[1] {
+                    dir = Direction::North;
+                }
+            } else if object.id == 2186 && player_location(h)?[1] >= 3161 {
+                dir = Direction::South;
+            }
+            let end = toward(player_location(h)?, dir);
+            ag::force_walk(
+                h,
+                -1,
+                Some(start),
+                Some(end),
+                Some(ag::animation(2240)),
+                10,
+                0.0,
+                None,
+                None,
+            )?;
+        }
+        Shortcut::BasaltRock(_) => {
+            h.submit_shortcut_pulse(ShortcutPulse::Basalt { id: object.id })?;
+        }
+        // Not reached: their own handlers.
+        Shortcut::SteppingStone | Shortcut::RopeSwing => {}
         Shortcut::MonkeyBar(_) => {
             h.lock_for(5)?;
             let mut direct = direction_of((direction_of(rotation)?.to_integer() + 2) % 4)?;
@@ -621,8 +852,26 @@ pub fn destination_with(
     mut player_location: impl FnMut() -> Result<Location>,
     s: Shortcut,
     object: Scenery,
+    rotation: i32,
 ) -> Result<Option<Location>> {
     Ok(match s {
+        Shortcut::Tunnel(_) => {
+            let dir = direction_of(rotation)?;
+            if object.id == 14922 {
+                Some(toward(object.location, object_direction(dir)))
+            } else {
+                Some(tunnel_start(object.location, dir))
+            }
+        }
+        // OptionHandler's null.
+        Shortcut::RockClimb
+        | Shortcut::BarSqueeze(_)
+        | Shortcut::SteppingStone
+        | Shortcut::RopeSwing => None,
+        Shortcut::BasaltRock(_) => BASALT_ROCKS
+            .iter()
+            .find(|(id, ..)| *id == object.id)
+            .map(|(.., at)| *at),
         Shortcut::CrumblingWall | Shortcut::Zanaris => None,
         Shortcut::LogBalance(i) => {
             let l = LOG_BALANCES[i];
@@ -672,8 +921,276 @@ pub fn destination<H: Host + ?Sized>(
     h: &mut H,
     s: Shortcut,
     object: Scenery,
+    rotation: i32,
 ) -> Result<Option<Location>> {
-    destination_with(|| h.player_location(), s, object)
+    destination_with(|| h.player_location(), s, object, rotation)
+}
+
+/// `AgilityShortcut.getObjectDirection(direction)`.
+fn object_direction(d: Direction) -> Direction {
+    match d {
+        Direction::North => Direction::East,
+        Direction::South => Direction::West,
+        Direction::East => Direction::North,
+        _ => Direction::South,
+    }
+}
+
+/// `TunnelShortcut.getStart(location, dir)`.
+fn tunnel_start(l: Location, d: Direction) -> Location {
+    match d {
+        Direction::East => transform(l, 0, if l[1] == 3111 { 1 } else { -1 }, 0),
+        Direction::West => transform(l, 0, 1, 0),
+        _ => l,
+    }
+}
+
+/// `Direction.getLogicalDirection(location, l)`.
+fn logical_direction(from: Location, to: Location) -> Direction {
+    let dx = to[0].wrapping_sub(from[0]).wrapping_abs();
+    let dy = to[1].wrapping_sub(from[1]).wrapping_abs();
+    if dx > dy {
+        if to[0] > from[0] {
+            Direction::East
+        } else {
+            Direction::West
+        }
+    } else if to[1] < from[1] {
+        Direction::South
+    } else {
+        Direction::North
+    }
+}
+
+/// `Location.transform(direction, steps)`.
+fn toward_steps(l: Location, d: Direction, steps: i32) -> Location {
+    let (x, y) = step(d);
+    transform(l, x.wrapping_mul(steps), y.wrapping_mul(steps), 0)
+}
+
+/// RockClimbShortcut's `run`.
+fn rock_climb<H: ShortcutHost + ?Sized>(h: &mut H, object: Scenery, st: &Statics) -> Result<()> {
+    // Made in each run: `Animation(1148)` and `Animation(740)`.
+    let down = ag::animation(1148);
+    let up = ag::animation(740);
+    let at = |h: &mut H, x: i32, y: i32| -> Result<bool> { Ok(player_location(h)? == [x, y, 0]) };
+    let req = if at(h, 2346, 3300)? || at(h, 2344, 3294)? {
+        59
+    } else if at(h, 2338, 3281)? || at(h, 2338, 3286)? {
+        85
+    } else if at(h, 2332, 3252)? || at(h, 2338, 3253)? {
+        68
+    } else {
+        0
+    };
+    let climb = |h: &mut H, start: Location, to: Location, a: &AnimationHandle, d: Direction| {
+        let m = force_run(
+            h,
+            start,
+            to,
+            RunForm::PathSpeed(Some(a.clone()), Some(a.clone()), Some(d), 13),
+        )?;
+        m.write().end_animation = Some(st.reset.clone());
+        Ok::<(), ag::Error>(())
+    };
+    let (n, w, s) = (Direction::North, Direction::West, Direction::South);
+    match object.id {
+        2231 => {
+            let l = object.location;
+            if player_location(h)?[0] <= 2791 {
+                climb(h, l, transform(l, 3, 0, 0), &up, w)?;
+            } else {
+                climb(h, l, transform(l, -3, 0, 0), &down, w)?;
+            }
+        }
+        19849 => {
+            let (to, a) = if player_location(h)?[0] <= 2322 {
+                ([2324, 3497, 0], &up)
+            } else {
+                ([2322, 3502, 0], &down)
+            };
+            if h.has_level(AGILITY, 25)? {
+                let start = player_location(h)?;
+                climb(h, start, to, a, s)?;
+            } else {
+                h.send_dialogue("You need an Agility level of at least 25 to do this.")?;
+            }
+        }
+        9335 | 9336 => {
+            let (to, a) = if object.id == 9335 {
+                ([3427, 3478, 0], &up)
+            } else {
+                ([3424, 3476, 0], &down)
+            };
+            let start = player_location(h)?;
+            climb(h, start, to, a, w)?;
+        }
+        26327 | 26328 | 26324 | 26323 => {
+            let (to, a, d) = match object.id {
+                26327 => ([2942, 3768, 0], &up, w),
+                26328 => ([2950, 3767, 0], &down, w),
+                26324 => ([2928, 3757, 0], &up, n),
+                _ => ([2927, 3761, 0], &down, n),
+            };
+            if h.has_level(AGILITY, 60)? {
+                let start = player_location(h)?;
+                climb(h, start, to, a, d)?;
+            } else {
+                h.send_dialogue("You need an Agility level of at least 60 to do this.")?;
+            }
+        }
+        9297 | 9296 => {
+            let a = if object.id == 9297 { &up } else { &down };
+            let spots: [(i32, Location, Direction); 3] = if object.id == 9297 {
+                [
+                    (59, [2346, 3300, 0], n),
+                    (85, [2338, 3281, 0], s),
+                    (68, [2332, 3252, 0], w),
+                ]
+            } else {
+                [
+                    (59, [2344, 3294, 0], n),
+                    (85, [2338, 3286, 0], s),
+                    (68, [2338, 3253, 0], w),
+                ]
+            };
+            for (level, to, d) in spots {
+                if h.has_level(AGILITY, level)? && req == level {
+                    let start = player_location(h)?;
+                    return climb(h, start, to, a, d);
+                }
+            }
+            h.send_dialogue(&format!(
+                "You need an Agility level of at least {req} to do this."
+            ))?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// SteppingStoneShortcut's `handle(player, node, option)`.
+fn stepping_handle<H: ShortcutHost + ?Sized>(h: &mut H) -> Result<bool> {
+    let at = player_location(h)?;
+    let Some(&(_, a, b, _, level)) = STEPPING_STONES
+        .iter()
+        .find(|(_, a, b, ..)| *a == at || *b == at)
+    else {
+        return Ok(false);
+    };
+    if h.level(AGILITY)? < level {
+        h.message(&format!(
+            "You need an agility level of {level} for this shortcut."
+        ))?;
+        return Ok(true);
+    }
+    let here = player_location(h)?;
+    let dest = if here == a {
+        b
+    } else if here == b {
+        a
+    } else {
+        player_location(h)?
+    };
+    let dx = dest[0].wrapping_sub(player_location(h)?[0]).clamp(-1, 1);
+    let dy = dest[1].wrapping_sub(player_location(h)?[1]).clamp(-1, 1);
+    h.debug(&format!("Offset: {dx},{dy}"))?;
+    h.close_all_interfaces()?;
+    h.lock_for(3)?;
+    h.lock_teleport(3)?;
+    h.queue_stepping(2, dest, (dx, dy))?;
+    Ok(true)
+}
+
+/// SteppingStoneShortcut's queued script: its answer.
+pub fn stepping_script<H: ShortcutHost + ?Sized>(
+    h: &mut H,
+    dest: Location,
+    (dx, dy): (i32, i32),
+) -> Result<bool> {
+    if player_location(h)? != dest {
+        h.lock_for(3)?;
+        h.lock_teleport(3)?;
+        let start = player_location(h)?;
+        let to = transform(player_location(h)?, dx, dy, 0);
+        let animation = h.shortcut_statics().stepping;
+        force_run(h, start, to, RunForm::AnimationSpeed(Some(animation), 10))?;
+        return h.delay_script(2);
+    }
+    h.stop_executing()
+}
+
+/// RopeSwing's `handle(event)`: the rope (954) on the swing (2327).
+/// `with` is the used-with node when it is a scenery.
+pub fn rope_swing_use<H: ShortcutHost + ?Sized>(
+    h: &mut H,
+    with: Option<Scenery>,
+    used: i32,
+) -> Result<bool> {
+    let Some(object) = with else {
+        return Ok(false);
+    };
+    if object.id == 2327 && used == 954 {
+        let at = player_location(h)?;
+        if !(at[2] == object.location[2] && distance(at, object.location) <= 2.0) {
+            h.message("I can't reach that.")?;
+            return Ok(true);
+        }
+        h.scenery_animation(object, 497)?;
+        let at = player_location(h)?;
+        ag::force_walk_delayed(
+            h,
+            0,
+            Some(at),
+            Some([2505, 3087, 0]),
+            Some(ag::animation(751)),
+            50,
+            22.0,
+            Some("You skillfully swing across."),
+            1,
+        )?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// BasaltRockShortcut's pulse: (`from`, `to`, the side check, delayed).
+fn basalt_pulse<H: ShortcutHost + ?Sized>(h: &mut H, id: i32) -> Result<bool> {
+    const NO_JUMP: &str = "I can't jump from here.";
+    let (from, to, delayed, face): (Location, Location, bool, bool) = match id {
+        4550 => ([2522, 3597, 0], [2522, 3595, 0], true, false),
+        4551 => ([2522, 3595, 0], [2522, 3597, 0], true, false),
+        4552 => ([2522, 3602, 0], [2522, 3600, 0], false, false),
+        4553 => ([2522, 3600, 0], [2522, 3602, 0], false, false),
+        4554 => ([2516, 3611, 0], [2518, 3611, 0], true, true),
+        4555 => ([2518, 3611, 0], [2516, 3611, 0], true, true),
+        4556 => ([2514, 3615, 0], [2514, 3613, 0], false, false),
+        4557 => ([2514, 3613, 0], [2514, 3615, 0], false, false),
+        4558 => ([2514, 3619, 0], [2514, 3617, 0], false, false),
+        4559 => ([2514, 3617, 0], [2514, 3619, 0], true, false),
+        _ => return Ok(false),
+    };
+    let refused = match id {
+        4550 => player_location(h)?[1] <= 3596,
+        4559 => player_location(h)?[1] >= 3618,
+        // The other side's tile: where the jump lands.
+        _ => player_location(h)? == to,
+    };
+    if refused {
+        h.message(NO_JUMP)?;
+        return Ok(true);
+    }
+    h.lock_for(3)?;
+    if face {
+        h.face_location(to)?;
+    }
+    let anim = Some(ag::animation(769));
+    if delayed {
+        ag::force_walk_delayed(h, -1, Some(from), Some(to), anim, 20, 0.0, None, 1)?;
+    } else {
+        ag::force_walk(h, -1, Some(from), Some(to), anim, 20, 0.0, None, None)?;
+    }
+    Ok(true)
 }
 
 /// PipeShortcut's pulse: false (and again next tick) for an id it does not
@@ -789,6 +1306,44 @@ pub fn pulse<H: ShortcutHost + ?Sized>(h: &mut H, p: &mut ShortcutPulse) -> Resu
             h.animate(player, Some(jump))?;
             h.diary_finish(VARROCK, 0, 5)?;
         }
+        ShortcutPulse::Tunnel {
+            index,
+            id,
+            start,
+            dir,
+            count,
+        } => {
+            *count = count.wrapping_add(1);
+            match *count {
+                2 => {
+                    let player = h.player();
+                    let crawl = h.shortcut_statics().tunnel_crawl;
+                    h.animate(player, Some(&crawl))?;
+                    let offset = h.tunnel_offset(*index)?;
+                    let to = toward_steps(*start, *dir, 2i32.wrapping_add(offset));
+                    h.set_teleport_location(player, Some(to))?;
+                }
+                5 => {
+                    let at = player_location(h)?;
+                    let offset = h.tunnel_offset(*index)?;
+                    let to = toward_steps(*start, *dir, 4i32.wrapping_add(offset));
+                    let up = h.shortcut_statics().tunnel_up;
+                    force_run(h, at, to, RunForm::AnimationSpeed(Some(up), 19))?;
+                }
+                6 => {
+                    let player = h.player();
+                    let walk = h.statics().walk_animation.clone();
+                    h.animate(player, Some(&walk))?;
+                    if (*id == 9309 || *id == 9310) && !h.diary_complete(FALADOR, 1, 1)? {
+                        h.diary_update(FALADOR, 1, 1, true)?;
+                    }
+                    return Ok(true);
+                }
+                _ => {}
+            }
+            return Ok(false);
+        }
+        ShortcutPulse::Basalt { id } => return basalt_pulse(h, *id),
         ShortcutPulse::ForceAnimate { animation, .. } => {
             let (id, priority) = {
                 let a = animation.read();

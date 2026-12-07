@@ -153,6 +153,11 @@ impl Live {
                 self.herblore_tool_handle(handler, player, event)
                     .map_err(bind),
             ),
+            // RopeSwing.handle.
+            super::agility::ROPE_SWING_HANDLER => Some(
+                self.agility_rope_use(player, event)
+                    .map_err(|e| Error::Binding(format!("{e:?}"))),
+            ),
             _ => None,
         }
     }

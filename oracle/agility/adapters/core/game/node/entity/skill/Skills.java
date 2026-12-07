@@ -6,6 +6,10 @@ public final class Skills {
         oracle.W.emit("level", skill);
         return oracle.W.number("level");
     }
+    public boolean hasLevel(int skill, int level) {
+        oracle.W.emit("has_level", skill, level);
+        return oracle.W.number("level") >= level;
+    }
     public int getLifepoints() {
         oracle.W.emit("lifepoints");
         return oracle.W.number("lifepoints");

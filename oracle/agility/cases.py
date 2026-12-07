@@ -58,6 +58,26 @@ SHORTCUTS = [
      [[2578, 9506, 0], [2576, 9506, 0], [2577, 9508, 0], [2698, 9500, 0], [2552, 3558, 0], [2553, 3558, 0], [3148, 9906, 0],
       [3152, 9905, 0], [2887, 9797, 0], [2655, 9565, 0]]),
 ]
+SHORTCUTS2 = [
+    (SC + "TunnelShortcut", [(9309, "climb-into", [2948, 3310, 0]), (9310, "climb-into", [2948, 3313, 0]),
+                             (9302, "climb-into", [2575, 3108, 0]), (9301, "climb-under", [2575, 3111, 0]),
+                             (14922, "enter", [2343, 3651, 0]), (9309, "x", [1, 1, 0])],
+     [[2948, 3309, 0], [2948, 3314, 0], [2575, 3107, 0], [2575, 3112, 0], [2344, 3651, 0]], [1, 16, 26], True),
+    (SC + "RockClimbShortcut", [(id, "climb", [2343, 3297, 0]) for id in [9335, 9336, 26327, 26328, 26324, 26323, 9296, 9297]]
+     + [(2231, "climb", [2790, 3319, 0]), (19849, "climb", [2323, 3500, 0])],
+     [[2346, 3300, 0], [2344, 3294, 0], [2338, 3281, 0], [2338, 3286, 0], [2332, 3252, 0], [2338, 3253, 0],
+      [2791, 3319, 0], [2794, 3319, 0], [2322, 3500, 0], [2324, 3500, 0]], [1, 25, 59, 60, 68, 85], False),
+    (SC + "BarSqueezeShortcut", [(9334, "squeeze-through", [3424, 3477, 0]), (9337, "squeeze-through", [3425, 3484, 0]),
+                                 (2186, "squeeze-through", [3245, 3160, 0])],
+     [[3424, 3476, 0], [3425, 3483, 0], [3425, 3485, 0], [3423, 3477, 0], [3245, 3161, 0], [3245, 3159, 0], [3245, 3158, 0]],
+     [1, 66], True),
+    (SC + "BasaltRockShortcut", [(id, "jump-to" if id in (4550, 4559) else "jump-across", [2520, 3600, 0]) for id in range(4550, 4561)],
+     [[2522, 3597, 0], [2522, 3595, 0], [2522, 3602, 0], [2522, 3600, 0], [2516, 3611, 0], [2518, 3611, 0], [2514, 3615, 0],
+      [2514, 3613, 0], [2514, 3619, 0], [2514, 3617, 0], [2522, 3596, 0], [2514, 3618, 0]], [1], False),
+    (SC + "SteppingStoneShortcut", [(2335, "cross", [2925, 2949, 0]), (2333, "cross", [2925, 2950, 0]),
+                                    (9315, "jump-onto", [3151, 3363, 0]), (2335, "jump-onto", [2925, 2949, 0])],
+     [[2925, 2947, 0], [2925, 2951, 0], [3149, 3363, 0], [3154, 3363, 0], [3150, 3363, 0]], [1, 30, 31], False),
+]
 # The monkey bars: id, where each is, its rotation, and where a player stands.
 MONKEY = [(29375, [3120, 9964, 0], r, at) for r in range(4) for at in ([3120, 9963, 0], [3120, 9969, 0], [3121, 9969, 0])] + \
          [(2321, [2598, 9489, 0], r, at) for r in (0, 1) for at in ([2597, 9488, 0], [2598, 9495, 0], [2600, 9495, 0])] + \
@@ -291,6 +311,47 @@ def requests():
     # A lap of flags: the pipe's 0, the rope's 1, the stones' 2, the log's 3 and the rock's 4 pay the lap.
     add(state(), [op("extension", wild=True)] + [op("setObstacleFlag", index=i) for i in range(5)]
         + [op("getCourse", wild=True), op("getCourse"), op("getCourse", wild=True)])
+    # The second shortcuts: each class's handlers, then every object from each place, at each level, with and
+    # without the quests, at each rotation, with its pulses and queued scripts run out.
+    for cls, objects, stands, levels, quested in SHORTCUTS2:
+        add(state(), [op("shortcut_configure", **{"class": cls})])
+        for id, option, loc in objects:
+            for at in stands:
+                for level in levels:
+                    for quests in ([], ["PRIEST_IN_PERIL", "SWAN_SONG"]) if quested else ([],):
+                        st = state(at=at, level=level)
+                        st["quests"] = quests
+                        ops = [op("shortcut_configure", **{"class": cls}),
+                               op("shortcut_handle", id=id, loc=loc, option=option, rot=level % 4)]
+                        ops += pulses(0, 1, 0, 1, 0, 1, 0, 2, 3) + [op("stop", k=k) for k in range(4)]
+                        ops += [op("script", k=0, stage=0), set_(at=loc), op("script", k=0, stage=1)]
+                        ops += [op("logout", key="forcewalk")]
+                        add(st, ops)
+                for rot in range(4):
+                    add(state(at=at), [op("shortcut_configure", **{"class": cls}),
+                                       op("shortcut_destination", id=id, loc=loc, option=option, rot=rot)])
+    # A tunnel at x 2575 sets its object's offset for the next use of the same object.
+    add(state(at=[2575, 3107, 0], level=99), [op("shortcut_configure", **{"class": SC + "TunnelShortcut"}),
+        op("shortcut_handle", id=9309, loc=[2575, 3110, 0], option="climb-into"),
+        op("shortcut_handle", id=9310, loc=[2580, 3110, 0], option="climb-into")] + pulses(*([1] * 6)) + [
+        op("shortcut_configure", **{"class": SC + "TunnelShortcut"}),
+        op("shortcut_handle", id=9310, loc=[2580, 3110, 0], option="climb-into")] + pulses(*([2] * 6)))
+    for diary in [False, True]:
+        st = state(at=[2948, 3309, 0], level=99)
+        st["diary"] = diary
+        add(st, [op("shortcut_configure", **{"class": SC + "TunnelShortcut"}),
+                 op("shortcut_handle", id=9309, loc=[2948, 3310, 0], option="climb-into")] + pulses(*([1] * 6)))
+    # The rope swing: the rope on the swing near and far, another item, another node.
+    add(state(), [op("shortcut_configure", **{"class": SC + "RopeSwing"})])
+    for at in [[2511, 3092, 0], [2511, 3093, 0], [2513, 3092, 0], [2514, 3093, 0], [2511, 3092, 1]]:
+        for item in [954, 955]:
+            for extension in [False, True]:
+                ops = [op("shortcut_configure", **{"class": SC + "RopeSwing"})]
+                ops += [op("extension", gnome=True)] if extension else []
+                ops += [op("shortcut_use", id=2327, loc=[2511, 3090, 0], item=item)] + pulses(0, 1, 0) + [op("stop", k=1)]
+                add(state(at=at), ops)
+        add(state(at=at), [op("shortcut_configure", **{"class": SC + "RopeSwing"}),
+                           op("shortcut_use", id=2327, item=954, **{"with": "npc"}), op("shortcut_use", id=2328, loc=[0, 0, 0], item=954)])
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

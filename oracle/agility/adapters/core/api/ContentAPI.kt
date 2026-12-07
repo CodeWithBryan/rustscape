@@ -29,6 +29,11 @@ fun handleAutowalkDoor(entity: Entity?, door: core.game.node.scenery.Scenery?): 
 }
 fun lock(entity: Entity, duration: Int) { entity.lock(duration) }
 fun unlock(entity: Entity) { entity.unlock() }
+fun closeAllInterfaces(player: Player) { oracle.W.emit("close_all_interfaces", oracle.W.label(player)) }
+@JvmOverloads fun hasRequirement(player: Player, quest: content.data.Quests, message: Boolean = true): Boolean {
+    oracle.W.emit("has_requirement", quest.name, message)
+    return oracle.W.quest(quest.name)
+}
 // The queued scripts are kept for the driver's "script" operation; the processor is not driven.
 fun queueScript(entity: Entity, delay: Int = 1, strength: core.game.interaction.QueueStrength = core.game.interaction.QueueStrength.WEAK, persist: Boolean = false, script: (stage: Int) -> Boolean) {
     oracle.W.emit("queue_script", oracle.W.label(entity), delay, strength.name, persist, oracle.W.script(script))

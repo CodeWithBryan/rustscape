@@ -862,8 +862,9 @@ impl player_walk::Services for WalkHost<'_> {
                             .map(|l| l.coordinates())
                             .ok_or(crate::world::agility::Error::Null)
                     };
+                    let rotation = object.read().rotation;
                     return crate::world::agility_shortcuts::destination_with(
-                        player, shortcut, scenery,
+                        player, shortcut, scenery, rotation,
                     )
                     .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));

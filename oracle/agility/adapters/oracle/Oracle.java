@@ -99,6 +99,8 @@ public final class Oracle {
         "content.global.skill.agility.shortcuts.StrangeFloorShortcut",
         "content.global.skill.agility.shortcuts.AlKharidPitShortcut",
         "content.global.skill.agility.shortcuts.ZanarisSqueezeShortcut",
+        "content.global.skill.agility.shortcuts.TunnelShortcut",
+        "content.global.skill.agility.shortcuts.SteppingStoneShortcut",
     };
     private static final java.util.Map<java.lang.reflect.Field, Priority> PRISTINE = new java.util.HashMap<>();
     /** Each case starts with the static animations' priorities as the classes made them. */
@@ -186,6 +188,13 @@ public final class Oracle {
                 core.game.interaction.OptionHandler h = (core.game.interaction.OptionHandler) handler;
                 Scenery object = new Scenery(n(op, "id"), at(op, "loc"), op.containsKey("rot") ? n(op, "rot") : 0);
                 return kind.equals("shortcut_handle") ? h.handle(p, object, text(op, "option")) : W.loc(h.getDestination(p, object));
+            }
+            case "shortcut_use": {
+                Object handler = W.handlers.get(n(op, "id") + ":use:2");
+                if (handler == null) return "no handler";
+                core.game.node.Node with = "npc".equals(op.get("with")) ? new W.Thing(n(op, "id")) : new Scenery(n(op, "id"), at(op, "loc"));
+                return ((core.game.interaction.UseWithHandler) handler).handle(
+                        new core.game.interaction.NodeUsageEvent(p, new core.game.node.item.Item(n(op, "item")), with));
             }
             case "extension":
                 W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p)

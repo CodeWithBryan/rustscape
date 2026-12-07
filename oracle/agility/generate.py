@@ -53,6 +53,14 @@ UNMODIFIED = [
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
     "core/game/interaction/Script.kt",
+    AGILITY + "shortcuts/TunnelShortcut.java",
+    AGILITY + "shortcuts/RockClimbShortcut.kt",
+    AGILITY + "shortcuts/BarSqueezeShortcut.java",
+    AGILITY + "shortcuts/BasaltRockShortcut.kt",
+    AGILITY + "shortcuts/SteppingStoneShortcut.kt",
+    AGILITY + "shortcuts/RopeSwing.java",
+    "content/data/Quests.kt",
+    "core/game/world/map/MapDistance.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -91,11 +99,12 @@ SCOPE = (
     "Complete unchanged AgilityHandler, AgilityCourse, GnomeStrongholdCourse, BarbarianOutpostCourse (its "
     "BarbarianGuardDialogue compiled, registered and never run), WildernessCourse, AgilityShortcut, CrumblingWallShortcut, "
     "LogBalanceShortcut, FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut, StrangeFloorShortcut, "
-    "PipeShortcut, MonkeyBarShortcut, ForceMovement, Pulse, Direction, Point, "
+    "PipeShortcut, MonkeyBarShortcut, TunnelShortcut, RockClimbShortcut, BarSqueezeShortcut, BasaltRockShortcut, "
+    "SteppingStoneShortcut, RopeSwing, Quests.kt, MapDistance, ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin, Initializable and Script.kt (QueueStrength), "
     "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP, TeleportManager.WILDY_TELEPORT, "
     "Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
-    "hashCode and transform(x, y, z), Animator.Priority and the Skills constants are pinned text spliced into adapter "
+    "hashCode, transform(x, y, z), equals(x, y, z) and withinDistance(other, dist), UseWithHandler's type constants, Animator.Priority and the Skills constants are pinned text spliced into adapter "
     "shells. Math.random is the JDK's own, its generator seeded per case by reflection. The player (location, setLocation, "
     "animate, the animator's forceAnimation, the impact handler's setDisabledTicks, the update masks, the walking queue's "
     "updateRegion, reset, addPath and queue size, the properties' teleport location, lock, unlock, faceLocation, the "
@@ -107,7 +116,7 @@ SCOPE = (
     "the dialogue interpreter's sendDialogue, Entity.animate(animation, delay) (its Pulse recorded, not run), "
     "RandomFunction.random(a, b) (the case's \"rf\"), the scenery's rotation, the teleporter's send, "
     "RegionManager.getObject (the case's \"objects\"), the animator's reset, ContentAPI's queueScript (the script kept for "
-    "the driver's \"script\" operation, the processor not driven), delayScript, stopExecuting and unlock, ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
+    "the driver's \"script\" operation, the processor not driven), delayScript, stopExecuting and unlock, ContentAPI's hasRequirement and closeAllInterfaces, the quest repository's isComplete (the case's \"quests\"), the skills' hasLevel, the player's debug and sendMessage, the locks' lockTeleport, UseWithHandler's addHandler, NodeUsageEvent and Item (shells), ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
     "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
@@ -168,6 +177,9 @@ def splices():
         "/* LOCATION_TRANSFORM_DIRECTION */": line(location, "@JvmOverloads fun transform(dir: Direction, steps: Int = 1): Location"),
         "/* LOCATION_HASH */": c.method(location[hash_start:], "@JvmInline\n    value class LocationHash(val hash: Int) {"),
         "/* PRIORITY */": c.method(animator, "public static enum Priority"),
+        "/* LOCATION_EQUALS_XYZ */": line(location, "fun equals(x: Int, y: Int, z: Int): Boolean"),
+        "/* LOCATION_WITHIN_DISTANCE */": c.method(location, "@JvmOverloads fun withinDistance(other: Location, dist: Int = MapDistance.RENDERING.distance): Boolean"),
+        "/* USE_WITH_TYPES */": "\n".join(line(read(SERVER / "core/game/interaction/UseWithHandler.java"), f"public static final int {t}_TYPE") for t in ["ITEM", "NPC", "OBJECT", "PLAYER"]),
         "/* WILDY_TELEPORT */": line(read(SERVER / "core/game/node/entity/player/link/TeleportManager.java"), "public static final int WILDY_TELEPORT"),
         "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
     }

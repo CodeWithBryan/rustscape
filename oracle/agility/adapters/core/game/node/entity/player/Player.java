@@ -60,6 +60,18 @@ public class Player extends core.game.node.entity.Entity {
         }
     };
     public Skills getSkills() { return skills; }
+    // Player.sendMessage is sendMessages(message): the packet dispatch's, recorded.
+    public void sendMessage(String message) { dispatch.sendMessage(message); }
+    public void debug(String text) { oracle.W.emit("debug", text); }
+    /** The quest repository's isComplete, answered from the case's "quests". */
+    public final class Quests {
+        public boolean isComplete(content.data.Quests quest) {
+            oracle.W.emit("quest_complete", quest.name());
+            return oracle.W.quest(quest.name());
+        }
+    }
+    private final Quests quests = new Quests();
+    public Quests getQuestRepository() { return quests; }
     public Dispatch getPacketDispatch() { return dispatch; }
     public Manager getPulseManager() { return manager; }
     public Looks getAppearance() { return looks; }

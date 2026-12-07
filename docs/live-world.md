@@ -239,7 +239,7 @@ than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
 other than the Gnome Stronghold, Barbarian Outpost and Wilderness courses'
-and the first eight agility shortcuts' (docs/agility.md),
+and the agility shortcuts' other than the stile and the grapples (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.

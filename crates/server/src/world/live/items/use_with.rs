@@ -164,6 +164,8 @@ impl use_with::Context for Ctx<'_> {
                 // Neither PotteryPlugin nor FireUseHandler has one.
                 super::crafting_pottery::WHEEL_HANDLER,
                 super::crafting_pottery::FIRE_HANDLER,
+                // RopeSwing has no `getDestination` either.
+                super::agility::ROPE_SWING_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

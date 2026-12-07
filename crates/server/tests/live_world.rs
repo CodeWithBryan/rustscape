@@ -8720,6 +8720,142 @@ async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path
 /// (`RS09_LIVE_SCENARIOS=agilitymore` runs them alone).
 async fn agility_more_parts(address: std::net::SocketAddr, players: &std::path::Path) {
     wilderness_course_part(address, players).await;
+    shortcuts_more_part(address, players).await;
+}
+
+/// The tunnels, rock climbs, bar squeezes, basalt rocks, stepping stones and
+/// rope swing part of the agilitymore scenario.
+async fn shortcuts_more_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let shown = |c: &Client, from: usize, line: &str| {
+        let joined: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        joined.join(" ").contains(line)
+    };
+
+    // The Fremennik basalt rocks: across and back.
+    let mut basalt = agile_login(address, players, "basaltman", [2522, 3597, 0], "1", &[]).await;
+    basalt.send(scenery_option1(4550, 2522, 3595)).await;
+    basalt
+        .until_pinging(
+            Duration::from_secs(30),
+            "the jump to the basalt rock",
+            |c| stands(c, [2522, 3595, 0]),
+        )
+        .await;
+    basalt.pump(Duration::from_millis(4500)).await;
+    basalt.send(scenery_option1(4551, 2522, 3597)).await;
+    basalt
+        .until_pinging(Duration::from_secs(30), "the jump back", |c| {
+            stands(c, [2522, 3597, 0])
+        })
+        .await;
+    eprintln!("basaltman jumped the basalt rocks there and back");
+    basalt.writer.close(1000, "logout").await.unwrap();
+
+    // The river Lum stepping stones (Agility 31).
+    let mut stones = agile_login(address, players, "stoneman", [3149, 3363, 0], "31", &[]).await;
+    stones.send(scenery_option1(9315, 3150, 3363)).await;
+    stones
+        .until_pinging(Duration::from_secs(40), "over the stepping stones", |c| {
+            stands(c, [3154, 3363, 0])
+        })
+        .await;
+    eprintln!("stoneman crossed the stepping stones");
+    stones.writer.close(1000, "logout").await.unwrap();
+    let mut low = agile_login(address, players, "stonelow", [3149, 3363, 0], "30", &[]).await;
+    let from = low.messages.len();
+    low.send(scenery_option1(9315, 3150, 3363)).await;
+    low.until_pinging(Duration::from_secs(20), "the stones' level message", |c| {
+        said(
+            c,
+            from,
+            "You need an agility level of 31 for this shortcut.",
+        )
+    })
+    .await;
+    low.pump(Duration::from_millis(1500)).await;
+    assert!(stands(&low, [3149, 3363, 0]), "stonelow stays on the bank");
+    eprintln!("stonelow was refused the stepping stones below Agility 31");
+    low.writer.close(1000, "logout").await.unwrap();
+
+    // The Trollheim rocks (Agility 60).
+    let mut climb = agile_login(address, players, "climbman", [2950, 3767, 0], "60", &[]).await;
+    climb.send(scenery_option1(26327, 2949, 3767)).await;
+    climb
+        .until_pinging(Duration::from_secs(40), "up the rocks", |c| {
+            stands(c, [2942, 3768, 0])
+        })
+        .await;
+    eprintln!("climbman climbed the rocks");
+    climb.writer.close(1000, "logout").await.unwrap();
+    let mut low = agile_login(address, players, "climblow", [2950, 3767, 0], "59", &[]).await;
+    let from = low.texts.len();
+    low.send(scenery_option1(26327, 2949, 3767)).await;
+    low.until_pinging(Duration::from_secs(20), "the rocks' level dialogue", |c| {
+        shown(
+            c,
+            from,
+            "You need an Agility level of at least 60 to do this.",
+        )
+    })
+    .await;
+    eprintln!("climblow was refused the rocks below Agility 60");
+    low.writer.close(1000, "logout").await.unwrap();
+
+    // The Falador wall tunnel (Agility 26).
+    let mut tunnel = agile_login(address, players, "tunnelman", [2948, 3309, 0], "26", &[]).await;
+    tunnel.send(scenery_option1(9309, 2948, 3310)).await;
+    tunnel
+        .until_pinging(Duration::from_secs(40), "through the tunnel", |c| {
+            stands(c, [2948, 3313, 0])
+        })
+        .await;
+    tunnel.pump(Duration::from_millis(1500)).await;
+    eprintln!(
+        "tunnelman crawled through the tunnel to {:?}",
+        tunnel.position()
+    );
+    tunnel.writer.close(1000, "logout").await.unwrap();
+
+    // Morytania's bars need Priest in Peril.
+    let mut low = agile_login(address, players, "squeezelow", [3424, 3476, 0], "99", &[]).await;
+    let from = low.texts.len();
+    low.send(scenery_option1(9334, 3424, 3476)).await;
+    low.until_pinging(Duration::from_secs(20), "the bars' quest dialogue", |c| {
+        shown(
+            c,
+            from,
+            "You need to have completed Priest in Peril in order to do this.",
+        )
+    })
+    .await;
+    eprintln!("squeezelow was refused the Morytania bars without Priest in Peril");
+    low.writer.close(1000, "logout").await.unwrap();
+
+    // The rope swing by the Yanille watchtower: RopeSwing's allowed nodes
+    // are the empty array of its no-argument constructor, so the rope never
+    // passes `nodeAllowed` and no handler takes it.
+    let mut rope = agile_login(
+        address,
+        players,
+        "ropeman",
+        [2513, 3093, 0],
+        "1",
+        &[(0, 954, 1)],
+    )
+    .await;
+    let from = rope.messages.len();
+    rope.send(use_with_scenery(954, 0, 2327, 2512, 3092)).await;
+    rope.until_pinging(Duration::from_secs(20), "the rope's unhandled use", |c| {
+        said(c, from, "Nothing interesting happens.")
+    })
+    .await;
+    rope.pump(Duration::from_millis(1500)).await;
+    assert!(stands(&rope, [2513, 3093, 0]), "ropeman does not swing");
+    eprintln!("ropeman's rope on the rope swing found no handler");
+    rope.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// A saved character at Agility `level` with the tutorial complete (so the

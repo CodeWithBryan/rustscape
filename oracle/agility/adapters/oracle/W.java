@@ -31,6 +31,11 @@ public final class W {
         scripts.add(s);
         return "s" + (scripts.size() - 1);
     }
+    /** Whether the case's "quests" lists the quest as complete. */
+    public static boolean quest(String name) {
+        Object all = state.get("quests");
+        return all != null && ((JSONArray) all).contains(name);
+    }
     /** RegionManager.getObject: the case's declared "objects" ("x,y,z" to an id). */
     public static Integer objectAt(Location l) {
         Object all = state.get("objects");

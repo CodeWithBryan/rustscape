@@ -16,6 +16,8 @@ class Location(var hash: LocationHash) : core.game.node.Node(null, null) {
     /* LOCATION_INSTANCE_DISTANCE */
 
     /* LOCATION_EQUALS */
+    /* LOCATION_EQUALS_XYZ */
+    /* LOCATION_WITHIN_DISTANCE */
     /* LOCATION_HASHCODE */
 
     /* LOCATION_TRANSFORM */

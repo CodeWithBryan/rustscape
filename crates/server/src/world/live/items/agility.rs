@@ -63,6 +63,12 @@ use std::collections::{BTreeMap, HashMap};
 /// The anonymous classes' names (`getClass().getName()`), for the pulse
 /// runner's metrics.
 const HANDLER: &str = "content.global.skill.agility.AgilityHandler";
+/// RopeSwing's id among this world's UseWithHandlers
+/// (`super::milking::use_handler_handle`).
+pub const ROPE_SWING_HANDLER: usize = 20;
+/// SteppingStoneShortcut's queued lambda.
+const STEPPING_LAMBDA: &str =
+    "content.global.skill.agility.shortcuts.SteppingStoneShortcut$handle$1";
 /// The stepping stones' queued lambda.
 const WILD_STONES_LAMBDA: &str =
     "content.global.skill.agility.WildernessCourse$handleSteppingStones$1";
@@ -121,6 +127,8 @@ pub struct AgilityWorld {
     rope_delay: i32,
     /// WildernessCourse's companion `ropeDelay`.
     wild_rope_delay: i32,
+    /// The TunnelShortcut objects' `offset` fields.
+    tunnel_offsets: [i32; 3],
     /// The scenery animations flagged on chunks this tick
     /// (`AnimateObjectUpdateFlag`): the object's location, type and
     /// rotation and the animation id.
@@ -952,6 +960,124 @@ impl ShortcutHost for Agile<'_> {
             b,
         ))
     }
+    fn has_requirement(&mut self, quest: &str, message: bool) -> Result<bool> {
+        // ContentAPI hasRequirement(player, quest, message) over the world's
+        // quest registry (super::super::quests).
+        let p = self.p()?;
+        let met = crate::world::login::Host::has_requirement(self.live, &p, quest, message);
+        self.live.inner.drain(&p);
+        met.map_err(fail)
+    }
+    fn quest_complete(&mut self, quest: &str) -> Result<bool> {
+        // QuestRepository.isComplete(Quests.X).
+        let p = self.p()?;
+        let ordinal = super::super::quests::ordinal(quest).map_err(fail)?;
+        self.live
+            .inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::repository::is_complete(h, me, ordinal)
+            })
+            .map_err(fail)
+    }
+    fn has_level(&mut self, skill: i32, level: i32) -> Result<bool> {
+        // Skills.hasLevel: the static level.
+        let p = self.p()?;
+        let levels = self
+            .live
+            .inner
+            .with_profile(&p, |profile| profile.skills.static_levels)
+            .map_err(fail)?;
+        let at = levels.get(skill as usize).copied().ok_or(Error::Index)?;
+        Ok(at >= level)
+    }
+    fn tunnel_offset(&mut self, index: usize) -> Result<i32> {
+        let offsets = &self.live.round.agility.tunnel_offsets;
+        offsets.get(index).copied().ok_or(Error::Index)
+    }
+    fn set_tunnel_offset(&mut self, index: usize, value: i32) -> Result<()> {
+        let offsets = &mut self.live.round.agility.tunnel_offsets;
+        *offsets.get_mut(index).ok_or(Error::Index)? = value;
+        Ok(())
+    }
+    fn debug(&mut self, text: &str) -> Result<()> {
+        // Player.debug: the message only with the "debug" attribute.
+        let p = self.p()?;
+        let on = self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .attributes()
+            .boolean("debug", false)
+            .map_err(|_| Error::Cast)?;
+        if on {
+            self.live.inner.message(&p, text).map_err(fail)?;
+        }
+        Ok(())
+    }
+    fn close_all_interfaces(&mut self) -> Result<()> {
+        // ContentAPI closeAllInterfaces: interfaceManager.close() with the
+        // world's interface context, closeChatbox() and the dialogue
+        // interpreter's close().
+        let p = self.p()?;
+        self.live
+            .with_world_ui(&p, |ui, m| {
+                crate::world::interfaces::close(ui, m).map(|_| ())
+            })
+            .map_err(fail)?;
+        self.live.inner.current = Some(p.clone());
+        let manager = self.live.inner.canonical(&p).player.manager();
+        crate::world::interfaces::close_chatbox(&mut self.live.inner, &manager).map_err(fail)?;
+        let interpreter = self.live.interpreter_of(&p);
+        let closed = interpreter.close(self.live);
+        self.live.inner.drain(&p);
+        closed.map(|_| ()).map_err(fail)
+    }
+    fn lock_teleport(&mut self, ticks: i32) -> Result<()> {
+        let p = self.p()?;
+        let state = &mut self.live.inner.state;
+        state
+            .locks(&p.0)
+            .map_err(fail)?
+            .lock_kind(
+                action_locks::Kind::Teleport,
+                ticks,
+                state,
+                &mut action_locks::Clock,
+            )
+            .map_err(fail)
+    }
+    fn queue_stepping(&mut self, delay: i32, dest: fm::Location, offset: (i32, i32)) -> Result<()> {
+        // `queueScript(player, delay, QueueStrength.SOFT) { ... }`.
+        let p = self.p()?;
+        let function = crate::world::interaction_listeners::Function::new(
+            crate::world::interaction_listeners::FunctionKind::Void,
+            STEPPING_LAMBDA,
+            super::super::scripts::Queued::SteppingStones(dest, offset),
+        );
+        let call = super::super::scripts::ScriptCall::Queue(
+            function,
+            delay,
+            crate::scripts::Strength::Soft,
+            false,
+        );
+        self.live.script_call(&p, call).map(|_| ()).map_err(fail)
+    }
+    fn register_use_with(&mut self, _: Shortcut, id: i32, kind: i32) -> Result<()> {
+        // RopeSwing: `UseWithHandler.addHandler(id, type, this)`; its
+        // `allowedNodes` is the empty array of its no-argument constructor.
+        let rope = Shared::new(crate::world::packet_handlers::use_with::HandlerData {
+            name: "RopeSwing".into(),
+            allowed_nodes: Some(Vec::new()),
+            dynamic: false,
+            handler: ROPE_SWING_HANDLER,
+        });
+        self.live
+            .item_actions
+            .use_handlers
+            .add_handler(id, kind, &rope);
+        Ok(())
+    }
     fn shortcut_statics(&self) -> sc::Statics {
         self.live
             .round
@@ -975,6 +1101,10 @@ impl Live {
                 ag::BARB_CLASS => CoursePlugin::Barbarian,
                 ag::WILD_CLASS => CoursePlugin::Wilderness,
                 c if sc::CLASSES.contains(&c) => {
+                    if c == sc::CLASSES[8] {
+                        // The tunnel objects' `offset` fields.
+                        self.round.agility.tunnel_offsets = sc::TUNNELS.map(|t| t.2);
+                    }
                     // The shortcut class's `newInstance(null)`.
                     let mut host = Agile::new(self, None);
                     sc::configure(&mut host, c).map_err(|e| format!("{c}.newInstance: {e:?}"))?;
@@ -1099,6 +1229,48 @@ impl Live {
         };
         self.inner.drain(&p);
         Some(result.map_err(bind))
+    }
+
+    /// SteppingStoneShortcut's queued script.
+    pub fn agility_stepping_queued(
+        &mut self,
+        p: &P,
+        dest: fm::Location,
+        offset: (i32, i32),
+    ) -> crate::scripts::Result<bool> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = sc::stepping_script(&mut host, dest, offset);
+        self.inner.drain(p);
+        result.map_err(|e| crate::scripts::Error::Binding(format!("SteppingStoneShortcut: {e:?}")))
+    }
+
+    /// RopeSwing's `handle(event)`: the used item and the scenery it is
+    /// used with.
+    pub fn agility_rope_use(
+        &mut self,
+        player: &P,
+        event: &crate::world::packet_handlers::use_with::Event<super::Node>,
+    ) -> Bound<bool> {
+        let super::Node::Item(used) = &event.used else {
+            return Err(bind("RopeSwing: a used node that is not an item"));
+        };
+        let used = used.read().id();
+        let object = match &event.with {
+            super::Node::Scenery(o) => Some(o.clone()),
+            _ => None,
+        };
+        let with = object.as_ref().map(|o| {
+            let o = o.read();
+            Scenery {
+                id: o.id,
+                location: o.location.coordinates(),
+            }
+        });
+        let mut host = Agile::new(self, Some(player.clone()));
+        host.object = object;
+        let result = sc::rope_swing_use(&mut host, with, used);
+        self.inner.drain(player);
+        result.map_err(bind)
     }
 
     /// WildernessCourse's stepping stones' queued script at `stage`.

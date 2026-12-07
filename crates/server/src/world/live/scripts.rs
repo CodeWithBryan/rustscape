@@ -93,6 +93,8 @@ pub enum Queued {
     Ammo(crate::world::fletching_ammo::Script, i32),
     /// WildernessCourse's stepping stones: the `fail` the script captured.
     WildStones(bool),
+    /// SteppingStoneShortcut's: the destination and the offset.
+    SteppingStones([i32; 3], (i32, i32)),
 }
 impl NativeObject for Queued {}
 
@@ -434,6 +436,9 @@ impl Live {
                 Some(Queued::BoneBury(id, item)) => self.bone_bury_queued(&p, *id, item),
                 Some(Queued::AltarTrap) => self.altar_trap_queued(&p),
                 Some(Queued::WildStones(fail)) => self.agility_stones_queued(&p, *fail, stage),
+                Some(Queued::SteppingStones(dest, offset)) => {
+                    self.agility_stepping_queued(&p, *dest, *offset)
+                }
                 Some(Queued::LogCraft(craft, amount)) => {
                     self.log_fletching_queued(&p, *craft, *amount, stage)
                 }

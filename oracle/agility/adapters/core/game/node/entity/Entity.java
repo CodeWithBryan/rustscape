@@ -39,6 +39,11 @@ public abstract class Entity extends Node {
     public UpdateMasks getUpdateMasks() { return updateMasks; }
     public WalkingQueue getWalkingQueue() { return walkingQueue; }
     public Properties getProperties() { return properties; }
+    public final class Locks {
+        public void lockTeleport(int ticks) { oracle.W.emit("lock_teleport", oracle.W.label(Entity.this), ticks); }
+    }
+    private final Locks locks = new Locks();
+    public Locks getLocks() { return locks; }
     public void lock() { oracle.W.emit("lock", oracle.W.label(this)); }
     public void lock(int ticks) { oracle.W.emit("lock_for", oracle.W.label(this), ticks); }
     public void unlock() { oracle.W.emit("unlock", oracle.W.label(this)); }
