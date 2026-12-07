@@ -16,5 +16,9 @@ interface InteractionListener {
         W.emit("registerAny", type.name, with.size)
         W.useAny = handler
     }
+    fun on(type: IntType, vararg option: String, handler: (player: Player, node: Node) -> Boolean) {
+        W.emit("on", type.name, option.joinToString("|"))
+        for (o in option) W.onHandlers[o] = handler
+    }
     fun defineListeners()
 }

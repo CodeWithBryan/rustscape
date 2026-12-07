@@ -49,6 +49,11 @@ UNMODIFIED = [
     "content/global/skill/farming/ToolLeprechaunInterface.kt",
     "content/global/skill/farming/LeprechaunNoter.kt",
     "content/global/skill/farming/ToolLeprechaunHandler.kt",
+    "core/tools/DialogueConst.kt",
+    "core/game/dialogue/DialogueTopic.kt",
+    "content/global/skill/farming/Farmers.kt",
+    "content/global/skill/farming/FarmerPayOptionHandler.kt",
+    "content/global/skill/farming/FarmerPayOptionDialogue.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -77,6 +82,7 @@ OBSERVED = [
     "core/cache/def/impl/NPCDefinition.java",
     "core/game/dialogue/DialogueInterpreter.java",
     "core/cache/def/impl/ItemDefinition.java",
+    "core/game/dialogue/DialogueFile.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -107,7 +113,12 @@ SCOPE = (
     "the input handler itself), inventory.toArray answers declared slots, the item definitions declared names, noted flags "
     "and notes, freeSlots a declared number; openSingleTab, closeTabInterface, openInterface, sendDialogues, "
     "sendItemDialogue and Vinesweeper.VinesweeperTeleport.teleport record their calls. The three leprechaun dialogues are "
-    "content-kit oracles of their own."
+    "content-kit oracles of their own. Farmers, FarmerPayOptionHandler and FarmerPayOptionDialogue are unchanged too, with "
+    "core.tools.DialogueConst and core.game.dialogue.DialogueTopic: DialogueFile is an adapter that records npc, player, "
+    "dialogue, end and showTopics (the topics it shows; the interpreter's option interface and the topic choice are not "
+    "covered: the driver sets the stage the choice would and calls handle), InteractionListener.on records its options and "
+    "keeps the handler, openDialogue of a DialogueFile records its class and NPC, ContentAPI note is spliced, "
+    "getQuestStage answers a declared stage and Player.isMale a declared flag."
 )
 
 
@@ -143,6 +154,7 @@ def splices():
         "/* INT_PROGRESSION_TO_INT_ARRAY */": c.method(read(SERVER / "core/api/ApiExtensions.kt"), "fun IntProgression.toIntArray(): IntArray"),
         "/* SUBMIT_INDIVIDUAL_PULSE */": c.method(api, "fun submitIndividualPulse(entity: Entity, pulse: Pulse)"),
         "/* RUN_TASK */": c.method(api, "fun runTask(entity: Entity, delay: Int = 0, repeatTimes: Int = 1, task: () -> Unit)"),
+        "/* NOTE */": c.method(api, "fun note(item: Item): Item"),
         "/* CHILD_AT_INDEX */": c.method(read(SERVER / "core/cache/def/impl/SceneryDefinition.java"), "public SceneryDefinition getChildObjectAtIndex (int index)"),
     }
 

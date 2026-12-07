@@ -536,6 +536,7 @@ def requests():
     cases += action_cases()
     cases += compost_cases()
     cases += leprechaun_cases()
+    cases += farmer_cases()
     return cases
 
 
@@ -755,6 +756,125 @@ def leprechaun_cases():
         for option in ["exchange", "teleport", "talk-to"]:
             cases.append(dict(state=lstate(), ops=[listen, op("leprechaun", npc=npc, option=option)]))
     cases.append(dict(state=lstate(), ops=[op("leprechaun", npc=None, option="exchange")]))
+    return cases
+
+
+def protection_items():
+    """Each plantable's protection items (primary, secondary, tertiary) as [id, amount] or None, from the pinned enum."""
+    body = text("Plantable.kt").split("enum class Plantable", 1)[1].split(";\n", 1)[0]
+    out = {}
+    for line in body.splitlines():
+        m = re.match(r"^\s*([A-Z_]+)\(", line)
+        if not m:
+            continue
+        rest = line.split("PatchType.", 1)[1]
+        items = [None, None, None]
+        slots = [a.strip() for a in re.split(r",(?![^()]*\))", rest)][2:]
+        def item(a):
+            g = re.match(r"Item\(Items\.\w+?_(\d+)\s*(?:,\s*(\d+))?\)", a or "")
+            return [int(g.group(1)), int(g.group(2) or 1)] if g else None
+        items[0] = item(slots[0] if slots else None)
+        items[1] = item(slots[2] if len(slots) > 2 else None)
+        items[2] = item(slots[3] if len(slots) > 3 else None)
+        out[m.group(1)] = items
+    if len(out) != 61:
+        raise RuntimeError(f"Plantable protection items differ from the 61 constants this corpus expects ({len(out)})")
+    return out
+
+
+def farmers():
+    """Each Farmers constant's NPC id and patch names, from the pinned enum."""
+    out = [(int(i), re.findall(r"FarmingPatch\.([A-Z_]+)", ps)) for i, ps in
+           re.findall(r"^\s*[A-Z_]+\((\d+),\s*arrayOf\(([^)]*)\)\)", text("Farmers.kt"), re.M)]
+    if len(out) != 25:
+        raise RuntimeError("Farmers differs from the 25 constants this corpus expects")
+    return out
+
+
+PROTECTION_NAMES = {"2114": "Pineapple", "4012": "Monkey nuts", "4014": "Monkey bar", "9082": "Ground tooth",
+                    "5970": "Curry leaf", "5972": "Papaya fruit", "5982": "Watermelon", "5986": "Sweetcorn",
+                    "6004": "Bittercap mushroom", "6008": "Barley malt", "6012": "Nasturtiums", "6018": "Poison ivy berries",
+                    "995": "Coins"}
+
+
+def farmer_cases():
+    """Farmers, FarmerPayOptionHandler and FarmerPayOptionDialogue."""
+    cases = []
+    ps = {p["name"]: p for p in patches()}
+    pl = plantables()
+    prot = protection_items()
+    ids = sorted({i[0] for items in prot.values() for i in items if i})
+    notes = {str(i): i + 1 for i in ids}
+    noted = [i + 1 for i in ids]
+
+    def fstate(held=None, **changes):
+        base = dict(itemNames=PROTECTION_NAMES, notes=notes, noted=noted, male=True, questStage=100)
+        base.update(changes)
+        return state(held={str(k): v for k, v in (held or {}).items()}, **base)
+    listen = op("payListen")
+
+    def grow(name, plant, stage):
+        return [op("varbit", id=ps[name]["varbit"], value=3), call(name, "plant", arg=plant), put(name, stage=stage)]
+
+    def handle(stage=None):
+        return op("fileHandle", button=1, **({} if stage is None else dict(stage=stage)))
+    # Every farmer's options: the patch each pays for (an index past one patch throws), another NPC.
+    for npc, names in farmers():
+        for option in ["pay", "pay (north)", "pay (north-west)", "pay (south)", "pay (south-east)"]:
+            cases.append(dict(state=fstate(), ops=[listen, op("pay", npc=npc, option=option), handle()]))
+    cases.append(dict(state=fstate(), ops=[listen, op("pay", npc=3021, option="pay"), handle()]))
+    cases.append(dict(state=fstate(), ops=[op("pay", npc=2323, option="pay")]))
+    # Every plantable of a farmer's patch type, growing on that farmer's first patch of the type.
+    first = {}
+    for npc, names in farmers():
+        for n in names:
+            first.setdefault(ps[n]["type"], (npc, n))
+    for p in pl:
+        if p["type"] not in first:
+            continue
+        npc, name = first[p["type"]]
+        items = prot[p["name"]]
+        full = {i[0]: i[1] for i in items if i}
+        notes_held = {i[0] + 1: i[1] for i in items if i}
+        part = {i[0]: i[1] for i in items[:1] if i}
+        for held in [full, {}, notes_held, part, {k: v - 1 for k, v in full.items()}]:
+            # Quick pay: the right-click option, then "Yes" (stage 20) or the refusal's line.
+            ops = [listen] + grow(name, p["name"], 1) + [op("pay", npc=npc, option="pay"), handle(), handle(20), op("pay", npc=npc, option="pay"), handle(), handle()]
+            cases.append(dict(state=fstate(held=held), ops=ops))
+            # The full dialogue (GardenerDialoguePlugin's): the offer, the answer, the deal or the refusal.
+            ops = grow(name, p["name"], 1) + [op("payFile", patch=name, quick=False, npc=npc), handle(), handle(), handle(), handle(20), handle(10)]
+            cases.append(dict(state=fstate(held=held, male=False), ops=ops))
+    # The patch states before the offer: weeds, weeded, dead, diseased, protected, grown; with and without an NPC.
+    for npc, name, plant, grown in [(2323, "S_FALADOR_ALLOTMENT_NW", "POTATO_SEED", 4), (2340, "N_FALADOR_TREE", "OAK_SAPLING", 4),
+                                    (2331, "CATHERBY_FRUIT_TREE", "APPLE_SAPLING", 6), (4560, "PORT_SARIM_SPIRIT_TREE", "SPIRIT_SAPLING", 12),
+                                    (8041, "CALQUAT_TREE", "CALQUAT_SAPLING", 8), (2335, "CHAMPIONS_GUILD_BUSH", "REDBERRY_SEED", 5)]:
+        v = ps[name]["varbit"]
+        variants = [[op("varbit", id=v, value=0)], [op("varbit", id=v, value=3)],
+                    grow(name, plant, 1) + [put(name, dead=True)], grow(name, plant, 1) + [put(name, diseased=True)],
+                    grow(name, plant, 1) + [put(name, protectionPaid=True)], grow(name, plant, grown),
+                    grow(name, plant, grown) + [put(name, diseased=True)]]
+        for ops in variants:
+            for quick in [True, False]:
+                for coins in [0, 200]:
+                    cases.append(dict(state=fstate(held={995: coins}), ops=ops + [op("payFile", patch=name, quick=quick, npc=npc), handle(), handle(), handle(300)]))
+            cases.append(dict(state=fstate(), ops=ops + [op("payFile", patch=name, quick=True), handle(), handle()]))
+    # The grown tree's removal through the right-click option, with and without the coins.
+    for coins in [0, 199, 200, 500]:
+        cases.append(dict(state=fstate(held={995: coins}), ops=[listen] + grow("N_FALADOR_TREE", "WILLOW_SAPLING", 6)
+                          + [op("pay", npc=2340, option="pay"), handle(300), handle()]))
+    # The calquat before and after Jungle Potion, quick and not.
+    for quest in [0, 99, 100]:
+        for quick in [True, False]:
+            cases.append(dict(state=fstate(held={6018: 8}, questStage=quest), ops=grow("CALQUAT_TREE", "CALQUAT_SAPLING", 1)
+                              + [op("payFile", patch="CALQUAT_TREE", quick=quick, npc=8041), handle(), handle(), handle(20)]))
+    # Stages without their fields: the deal before an offer, an unknown stage, no file.
+    cases.append(dict(state=fstate(held={6032: 2}), ops=grow("S_FALADOR_ALLOTMENT_NW", "POTATO_SEED", 1)
+                      + [op("payFile", patch="S_FALADOR_ALLOTMENT_NW", quick=True, npc=2323), handle(20), handle(1), handle(7), handle(200), handle(100)]))
+    cases.append(dict(state=fstate(), ops=[handle()]))
+    # A spirit tree paid with notes of each item and with a missing tertiary.
+    for held in [{4013: 5, 4015: 1, 9083: 1}, {4012: 5, 4014: 1}, {4012: 10, 4014: 2, 9082: 2}]:
+        cases.append(dict(state=fstate(held=held), ops=grow("KARAMJA_SPIRIT_TREE", "SPIRIT_SAPLING", 2)
+                          + [op("payFile", patch="KARAMJA_SPIRIT_TREE", quick=True, npc=4562), handle(), handle(20), handle(1)]))
     return cases
 
 

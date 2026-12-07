@@ -14,6 +14,7 @@ use rs09_server::{
         actions::{self, Actions, FarmPulse, Script},
         compost::{self, BinPulse, Compost, CompostBins},
         data,
+        farmers::{self, Expression, PayDialogue, Talk, Topic},
         leprechaun::{self, Held, Input, InputKind, Noting, Pending, Store},
     },
 };
@@ -103,6 +104,12 @@ pub struct World<'d> {
     compost: Option<Compost>,
     /// The input dialogue's handler (`sendInputDialogue`), kept after a run.
     pending: Option<Pending>,
+    /// The DialogueFile opened (or made by the driver), its NPC and stage.
+    file: Option<PayDialogue>,
+    file_npc: Option<i32>,
+    file_stage: i32,
+    /// The `on` options registered (FarmerPayOptionHandler).
+    pay_listened: bool,
 }
 impl World<'_> {
     fn emit(&mut self, row: Value) {
@@ -257,6 +264,15 @@ impl Actions for World<'_> {
         Ok(self.flag("myArms"))
     }
     fn item_name(&mut self, id: i32) -> Result<String> {
+        // `W.itemName`: the case's own names first.
+        if let Some(name) = self
+            .state
+            .get("itemNames")
+            .and_then(|n| n.get(id.to_string()))
+            .and_then(Value::as_str)
+        {
+            return Ok(name.into());
+        }
         Ok(self
             .defs
             .items
@@ -427,6 +443,128 @@ impl Store for World<'_> {
         self.emit(json!(["vinesweeperTeleport", npc]));
         Ok(())
     }
+}
+
+impl Talk for World<'_> {
+    fn stage(&mut self) -> Result<i32> {
+        Ok(self.file_stage)
+    }
+    fn set_stage(&mut self, stage: i32) -> Result<()> {
+        self.file_stage = stage;
+        Ok(())
+    }
+    fn npc(&mut self, expression: Option<Expression>, lines: &[&str]) -> Result<()> {
+        let text = lines.join("|");
+        match expression {
+            None => {
+                if let Some(id) = self.file_npc {
+                    let e = if id > 8591 { 594 } else { 9844 };
+                    self.emit(json!(["npc", id, e, text]));
+                }
+            }
+            Some(e) => {
+                let id = self.file_npc.unwrap_or(0);
+                self.emit(json!(["npc", id, e.animation_id(), text]));
+            }
+        }
+        Ok(())
+    }
+    fn player(&mut self, expression: Option<Expression>, lines: &[&str]) -> Result<()> {
+        let e = expression.map_or(-1, Expression::animation_id);
+        self.emit(json!(["player", e, lines.join("|")]));
+        Ok(())
+    }
+    fn show_topics(&mut self, topics: &[Topic], title: &str) -> Result<bool> {
+        let rows: Vec<Value> = topics
+            .iter()
+            .map(|t| json!([t.expression.animation_id(), t.text, t.stage, t.skip_player]))
+            .collect();
+        self.emit(json!(["topics", title, rows]));
+        if topics.is_empty() {
+            return Ok(true);
+        }
+        if topics.len() == 1 {
+            self.file_stage = topics[0].stage;
+            self.player(None, &[topics[0].text])?;
+        }
+        Ok(false)
+    }
+    fn plain_dialogue(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["plainDialogue", lines.join("|")]));
+        Ok(())
+    }
+    fn noting(&mut self, id: i32) -> Result<Noting> {
+        Store::noting(self, id)
+    }
+    fn jungle_potion_stage(&mut self) -> Result<i32> {
+        Ok(self
+            .state
+            .get("questStage")
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32)
+    }
+    fn is_male(&mut self) -> Result<bool> {
+        Ok(self.flag("male"))
+    }
+    fn open_pay_dialogue(&mut self, dialogue: PayDialogue, npc: i32) -> Result<()> {
+        self.emit(json!(["openDialogue", farmers::DIALOGUE_SIMPLE_NAME, npc]));
+        self.file = Some(dialogue);
+        self.file_npc = Some(npc);
+        self.file_stage = 0;
+        Ok(())
+    }
+}
+
+/// The farmers' ops (`payListen`, `pay`, `payFile`, `fileHandle`).
+fn pay_step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
+    let num = |k: &str| op[k].as_i64().unwrap() as i32;
+    Ok(match op["op"].as_str().unwrap() {
+        "payListen" => {
+            for (options, _) in farmers::PAY_OPTIONS {
+                w.emit(json!(["on", "NPC", options.join("|")]));
+            }
+            w.pay_listened = true;
+            Value::Null
+        }
+        "pay" => {
+            let option = op["option"].as_str().unwrap();
+            let index = farmers::PAY_OPTIONS
+                .iter()
+                .find(|(o, _)| o.contains(&option))
+                .filter(|_| w.pay_listened)
+                .ok_or(Error::Null)?
+                .1;
+            let npc = num("npc");
+            match farmers::pay_target(npc, index)? {
+                None => json!(false),
+                Some(fp) => {
+                    let c = crops(slot, w)?;
+                    json!(farmers::attempt_pay(w, c, fp, npc)?)
+                }
+            }
+        }
+        "payFile" => {
+            let fp = farming_patch(op["patch"].as_str().unwrap());
+            let c = crops(slot, w)?;
+            c.get_patch(fp, true);
+            w.file = Some(PayDialogue::new(fp, op["quick"].as_bool() == Some(true)));
+            w.file_npc = op["npc"].as_i64().map(|n| n as i32);
+            w.file_stage = 0;
+            Value::Null
+        }
+        "fileHandle" => {
+            if op["stage"].is_i64() {
+                w.file_stage = num("stage");
+            }
+            let mut file = w.file.ok_or(Error::Null)?;
+            let c = crops(slot, w)?;
+            let done = file.handle(w, c);
+            w.file = Some(file);
+            done?;
+            json!(w.file_stage)
+        }
+        other => panic!("unknown op {other}"),
+    })
 }
 
 /// The tool leprechaun ops (`leprechaunListen`, `storeButton`, `note`, ...).
@@ -916,6 +1054,7 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
             Ok(json!(actions::script(w, c, &script, num("stage") as i32)?))
         }
         other if other.starts_with("bin") => bin_step(op, w),
+        "payListen" | "pay" | "payFile" | "fileHandle" => pay_step(op, w, slot),
         "leprechaunListen" | "storeOpen" | "storeClose" | "storeButton" | "storeInput" | "note"
         | "leprechaun" => leprechaun_step(op, w),
         other => panic!("unknown op {other}"),
@@ -957,6 +1096,10 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
         bin_pulses: Vec::new(),
         compost: None,
         pending: None,
+        file: None,
+        file_npc: None,
+        file_stage: 0,
+        pay_listened: false,
     };
     let mut bin_order: Vec<i64> = Vec::new();
     let mut slot: Option<Crops> = None;

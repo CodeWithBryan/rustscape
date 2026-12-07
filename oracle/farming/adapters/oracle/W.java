@@ -158,6 +158,10 @@ public final class W {
     public static kotlin.jvm.functions.Function1<Object, kotlin.Unit> input;
     /** The use-any-with handler LeprechaunNoter registered. */
     public static kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> useAny;
+    /** The `on` listeners registered by option (InteractionListener.on(type, *options)). */
+    public static final Map<String, kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean>> onHandlers = new HashMap<>();
+    /** The DialogueFile the last openDialogue opened (or the driver made). */
+    public static core.game.dialogue.DialogueFile file;
     public static boolean listed(String key, int id) {
         Object v = state.get(key);
         return v != null && ((JSONArray) v).contains((long) id);

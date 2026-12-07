@@ -16165,6 +16165,7 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     rot.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
     farming_shed_part(address, saves).await;
+    farming_pay_part(address, saves).await;
 }
 
 /// The tool leprechaun at Falador (3021 at 3053, 3304): potatoes used on
@@ -16283,6 +16284,87 @@ async fn farming_shed_part(address: std::net::SocketAddr, saves: &std::path::Pat
 
 /// "Exchange" in the tool leprechaun's (3021) options.
 const LEPRECHAUN_EXCHANGE_OPTION: i32 = 3;
+/// Elstan's (2323) "Pay (north-west)" in its definition.
+const ELSTAN_PAY_NW_OPTION: i32 = 3;
+
+/// The farmers' protection: Elstan's "Pay (north-west)" on growing
+/// potatoes (FarmerPayOptionHandler, FarmerPayOptionDialogue's quick pay),
+/// "Yes" takes the two buckets of compost and protects the patch; paying
+/// again is refused, and the save holds the paid protection.
+async fn farming_pay_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let far = 4_000_000_000_000i64;
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let shown = |c: &Client, from: usize, text: &str| {
+        let lines: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        lines.join(" ").contains(text)
+    };
+    let (mut pay, elstan) = near_npc(
+        address,
+        saves,
+        "farmpay",
+        [3052, 3304, 0],
+        &[(0, 6032, 1), (1, 6032, 1)],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
+            "patch-diseased": false, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
+            "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+        2323,
+    )
+    .await;
+    let from = pay.texts.len();
+    pay.send(npc_option(ELSTAN_PAY_NW_OPTION, elstan)).await;
+    pay.until_pinging(Duration::from_secs(30), "the payment offered", |c| {
+        shown(c, from, "Pay 2 buckets of compost?")
+    })
+    .await;
+    let from = pay.texts.len();
+    pay.send(continue_option(228, 2)).await;
+    pay.until_pinging(Duration::from_secs(20), "the protection paid", |c| {
+        amount(c, 6032) == 0 && shown(c, from, "those crops grow for you.")
+    })
+    .await;
+    pay.send(close_interface()).await;
+    pay.pump(Duration::from_secs(1)).await;
+    let from = pay.texts.len();
+    pay.send(npc_option(ELSTAN_PAY_NW_OPTION, elstan)).await;
+    pay.until_pinging(Duration::from_secs(30), "the second payment refused", |c| {
+        shown(c, from, "I'm already looking after that patch for you.")
+    })
+    .await;
+    pay.send(close_interface()).await;
+    pay.pump(Duration::from_secs(1)).await;
+    let before = save_stamp(&players, "farmpay");
+    pay.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "farmpay",
+        before,
+        "the paid protection",
+        None,
+        |s| s["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-paidprot"] == true,
+    )
+    .await;
+    assert_eq!(
+        save["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-ordinal"],
+        0
+    );
+    eprintln!("farming: farmpay paid Elstan two buckets of compost to protect the potatoes");
+}
 
 /// The Falador compost bin (7836).
 const FALADOR_BIN_X: i32 = 3056;

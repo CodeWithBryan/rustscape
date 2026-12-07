@@ -71,7 +71,20 @@ fun rewardXP(player: Player, skill: Int, amount: Double) { W.emit("xp", skill, W
 fun hasLevelDyn(player: Player, skill: Int, level: Int): Boolean = W.number("level") >= level
 fun getDynLevel(entity: Entity, skill: Int): Int = W.number("level")
 fun hasRequirement(player: Player, quest: Quests, message: Boolean = true): Boolean = W.flag("myArms")
-fun openDialogue(player: Player, dialogue: Any, vararg args: Any) { W.emit("openDialogue", dialogue) }
+fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
+    if (dialogue is core.game.dialogue.DialogueFile) {
+        val npc = args.getOrNull(0) as? core.game.node.entity.npc.NPC
+        W.emit("openDialogue", dialogue.javaClass.simpleName, npc?.id)
+        dialogue.player = player
+        dialogue.npc = npc
+        W.file = dialogue
+        return
+    }
+    W.emit("openDialogue", dialogue)
+}
+fun getQuestStage(player: Player, quest: Quests): Int = (W.state["questStage"] as Number?)?.toInt() ?: 0
+
+/* NOTE */
 fun queueScript(entity: Entity, delay: Int = 1, strength: QueueStrength = QueueStrength.WEAK, persist: Boolean = false, script: (stage: Int) -> Boolean) {
     W.queue(delay, strength.name, persist, script)
 }

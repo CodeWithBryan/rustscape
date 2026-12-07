@@ -59,6 +59,7 @@ pub mod crafting_wares;
 pub mod crafting_weaving;
 pub mod doors;
 pub mod everyday;
+pub mod farmers;
 pub mod farming;
 pub mod firemaking;
 pub mod fishing;
@@ -1625,6 +1626,16 @@ impl listeners::Context for Ctx<'_> {
             return self
                 .0
                 .shop_listener(shop.0, &P(player.clone()), &P(npc.clone()))
+                .map_err(lerr);
+        }
+        // FarmerPayOptionHandler's "pay" options (super::farmers).
+        if let Some(pay) = f.value::<farmers::FarmerPay>() {
+            let (Node::Player(player), Node::Npc(npc)) = (p, n) else {
+                return Err(listeners::Error::Type);
+            };
+            return self
+                .0
+                .farmer_pay(&P(player.clone()), &P(npc.clone()), pay.0)
                 .map_err(lerr);
         }
         if f.value::<AttackListener>().is_some() {

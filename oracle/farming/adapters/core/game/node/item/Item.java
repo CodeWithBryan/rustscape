@@ -5,7 +5,10 @@ public class Item extends core.game.node.Node {
     private final int id;
     private int amount;
     public Item(int id) { this(id, 1); }
-    public Item(int id, int amount) { this.id = id; this.amount = amount; }
+    private final int charge;
+    public Item(int id, int amount) { this(id, amount, 1000); }
+    public Item(int id, int amount, int charge) { this.id = id; this.amount = amount; this.charge = charge; }
+    public int getCharge() { return charge; }
     @Override public int getId() { return id; }
     public int getAmount() { return amount; }
     public void setAmount(int amount) { this.amount = amount; }

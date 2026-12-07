@@ -50,6 +50,8 @@ public final class Oracle {
         W.pulses.clear();
         W.scripts.clear();
         W.input = null;
+        W.file = null;
+        W.onHandlers.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -280,6 +282,24 @@ public final class Oracle {
             case "note": return W.useAny.invoke(PLAYER, new core.game.node.item.Item(num(op, "item"), 1), new core.game.node.entity.npc.NPC(num(op, "npc")));
             case "leprechaun": return new content.global.skill.farming.ToolLeprechaunHandler().handle(PLAYER,
                     op.get("npc") == null ? null : new core.game.node.entity.npc.NPC(num(op, "npc")), (String) op.get("option"));
+            case "payListen": new content.global.skill.farming.FarmerPayOptionHandler().defineListeners(); return null;
+            case "pay": {
+                kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean> h = W.onHandlers.get((String) op.get("option"));
+                return h.invoke(PLAYER, new core.game.node.entity.npc.NPC(num(op, "npc")));
+            }
+            case "payFile": {
+                Patch p = FarmingPatch.valueOf((String) op.get("patch")).getPatchFor(PLAYER, true);
+                content.global.skill.farming.FarmerPayOptionDialogue f = new content.global.skill.farming.FarmerPayOptionDialogue(p, Boolean.TRUE.equals(op.get("quick")));
+                f.setPlayer(PLAYER);
+                if (op.get("npc") != null) f.setNpc(new core.game.node.entity.npc.NPC(num(op, "npc")));
+                W.file = f;
+                return null;
+            }
+            case "fileHandle": {
+                if (op.get("stage") != null) W.file.setStage(num(op, "stage"));
+                W.file.handle(0, num(op, "button"));
+                return W.file.getStage();
+            }
             case "script": return W.scripts.get(num(op, "index")).invoke(num(op, "stage"));
             default: throw new RuntimeException("unknown op " + kind);
         }

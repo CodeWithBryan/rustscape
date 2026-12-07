@@ -11,7 +11,7 @@ what must be preserved.
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
   change to `world/live/farming.rs`, `world/live/items/farming.rs`, the
   CropGrowth arms of the command host or the timers' `Farmed` wrapper.
-  Preserve the 4,622 cases. The leprechaun dialogues are content-kit ports
+  Preserve the 5,314 cases. The leprechaun dialogues are content-kit ports
   (`world/content/global/tool_leprechaun*_dialogue.rs`): after a change
   there run `cargo xtask tool-leprechaun-dialogue-oracle --check`,
   `tool-leprechaun-goth-dialogue-oracle` and
@@ -41,6 +41,11 @@ what must be preserved.
   pulses capture the `CompostBin` object, which the `Compost` timer may
   drop from its map (a bin in its default state) while a pulse still holds
   it. Never look a bin up again from a pulse body.
+- FarmerPayOptionDialogue holds its patch's `FarmingPatch` and looks the
+  patch up again (the original holds the `Patch`; the map never drops one).
+  Live, `attemptPay` opens the file only after its patch map is put back
+  into the timer (`FarmWorld::opened`): the file's first `handle` reads
+  that map, so never open it from inside `with_crops`.
 - A farming call this port does not bind is refused by name
   (`farming::Error::Binding`), never answered with a default.
 - The handlers' pulses and scripts are values (`actions::FarmPulse`,
@@ -55,7 +60,8 @@ a patch with an item or the "harvest", "pick", "inspect", "check-health",
 "chop-down" and "chop down" options, the compost bins (their state,
 the `Compost` timer, their options and an item used on them) and the tool
 leprechauns (the tool store, the noter, their NPC options and their three
-dialogues).
+dialogues) and the farmers' protection (their "pay" options and the payment
+dialogue).
 
 | original (`content/global/skill/farming`) | here |
 |---|---|
@@ -84,6 +90,9 @@ dialogues).
 | `ToolLeprechaunHandler` ("exchange", "teleport") | `leprechaun::handle` |
 | `ToolLeprechaunDialogue`, `ToolLeprechaunGothDialogue` (content kit) | `content::global::tool_leprechaun_dialogue` (`Leprechaun`, `Kind`), `tool_leprechaun_goth_dialogue` |
 | `ToolLeprechaunOnVacationDialogue` (content kit) | `content::global::tool_leprechaun_on_vacation_dialogue` |
+| `Farmers` (25 constants, `forId`) | `farmers::FARMERS`, `farmers::farmer_patches` |
+| `FarmerPayOptionHandler` (both `on(IntType.NPC, ...)`, `attemptPay`) | `farmers::PAY_OPTIONS`, `farmers::pay_target`, `farmers::attempt_pay` |
+| `FarmerPayOptionDialogue` (every stage, quick pay and the full offer, the spirit tree's three items, the calquat's quest check, the tree removal) | `farmers::PayDialogue` over `farmers::Talk` |
 
 The bodies are functions over `farming::Host` (the player's varbits, the
 clock, `LocalTime.now().minute`, `RandomFunction.random`, `log`, the
@@ -92,7 +101,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (4,622 cases) is
+- `fixtures/farming/oracle.jsonl` (5,314 cases) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -132,7 +141,17 @@ call outside these classes is a required method with no default.
   and secateurs' deposits, the highest watering can of the inventory,
   buttons no branch names; the noter with each leprechaun on a crop with a
   note, a banknote, coins, a crop without a note and an item held 0 times;
-  the handler's options and a null node.
+  the handler's options and a null node. The farmers' protection (692
+  cases): every farmer with every "pay" option (an index past a single
+  patch throws) and a non-farmer; every plantable of a farmer's patch type
+  growing on that patch, with the payment held, none, as notes, the first
+  item only and one short, through the quick pay (offer, "Yes", the refused
+  second payment) and the full dialogue (offer, answer, deal, refusal);
+  every early state (weeds, weeded, dead, diseased, protected, grown,
+  grown and diseased) on six patch types, quick and not, with and without
+  the 200 coins and an NPC; the grown tree's removal; the calquat before
+  and after Jungle Potion; stages without their fields and no file; the
+  spirit tree paid with notes and with a missing item.
 - The three leprechaun dialogues have their own content-kit corpora
   (`fixtures/tool-leprechaun-dialogue`, 560 cases;
   `fixtures/tool-leprechaun-goth-dialogue`, 560;
@@ -251,14 +270,24 @@ call outside these classes is a required method with no default.
   compost message, and a save without the store. The `toolleprechaun`
   dialogue scenario walks the greeting, "What tools can you store?" and
   "No thanks".
+- `items/farmers.rs`: FarmerPayOptionHandler's two `on(IntType.NPC, ...)`
+  are registered in the class scan's order (super::everyday) as generic NPC
+  option listeners; FarmerPayOptionDialogue is a native DialogueFile of the
+  player's interpreter (super::farming's `Farm` answers `Talk`: the file's
+  lines and topics, the item definitions' notes, the quest repository's
+  Jungle Potion stage, the appearance's gender). The full offer (the
+  dialogue without quick pay) is reached only from GardenerDialoguePlugin,
+  which is not ported. live_world `farming` ends with the pay part:
+  `farmpay` pays Elstan's "Pay (north-west)" (option 3) two buckets of
+  compost for growing potatoes ("Yes" in "Pay 2 buckets of compost?"), is
+  refused a second payment, and the save holds `patch-paidprot` true.
 
 ## Not ported
 
 Everything of `content/global/skill/farming` outside the table above:
 `DigUpPatchDialogue` (refused by name), `FarmingPatchZone` (Githan), the
-farmers' protection (`Farmers`, `FarmerPayOptionHandler`,
-`FarmerPayOptionDialogue`: the "pay" options do what the live world does
-for an NPC option without a handler), the sacks and baskets
+gardeners' own dialogue (`content/global/dialogue/GardenerDialoguePlugin`,
+which opens the full payment offer), the sacks and baskets
 (`BasketsAndSacks`, `SackBasketOptionHandler`) and the seedlings and
 saplings (`SeedOnPlantPot`, `SeedlingListener`, the `SeedlingGrowth` and
 `StumpGrowth` timers). A patch's "Guide" option does what the live world

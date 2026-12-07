@@ -1295,7 +1295,7 @@ inputs = [
 ]
 
 [[check]]
-name = "Reproduce original farming (patches, CropGrowth, the patch handlers, compost bins, the tool leprechauns)"
+name = "Reproduce original farming (patches, CropGrowth, the patch handlers, compost bins, the tool leprechauns, the farmers)"
 xtask = ["farming-oracle", "--check"]
 inputs = [
   "oracle/farming/**",

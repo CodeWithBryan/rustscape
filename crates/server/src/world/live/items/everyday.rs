@@ -1071,6 +1071,26 @@ impl super::super::host::Live {
                     )
                     .map_err(|e| format!("{name}: {e:?}"))?;
             }
+            if name == crate::world::farming::farmers::HANDLER_CLASS {
+                // FarmerPayOptionHandler.defineListeners (super::farmers):
+                // on(IntType.NPC, ...) twice.
+                for (options, index) in crate::world::farming::farmers::PAY_OPTIONS {
+                    let options: Vec<Vec<u16>> =
+                        options.iter().map(|o| o.encode_utf16().collect()).collect();
+                    registry
+                        .add_generics(
+                            &casing,
+                            &options,
+                            listeners::Kind::Npc.ordinal(),
+                            listeners::Function::new(
+                                listeners::FunctionKind::On,
+                                name,
+                                super::farmers::FarmerPay(index),
+                            ),
+                        )
+                        .map_err(|e| format!("{name}: {e:?}"))?;
+                }
+            }
             if name == crate::world::farming::leprechaun::INTERFACE_CLASS {
                 // ToolLeprechaunInterface.defineInterfaceListeners: keyed
                 // by component, so its place is not observable.

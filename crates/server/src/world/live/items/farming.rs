@@ -103,6 +103,10 @@ impl PatchPlugin {
 #[derive(Default)]
 pub struct FarmWorld {
     pub pulses: Vec<(pulses::Handle, usize, Task)>,
+    /// The FarmerPayOptionDialogue file being handled (super::farmers).
+    pub file: Option<crate::world::dialogue::File<Live>>,
+    /// The dialogue `attemptPay` opened, opened once the patch map is back.
+    pub opened: Option<crate::world::farming::farmers::PayDialogue>,
 }
 
 /// A running farming pulse: a patch's or a compost bin's.
@@ -507,7 +511,7 @@ impl Live {
     }
 
     /// `f` over the player's CropGrowth patch map and the actions' host.
-    fn with_farm<T>(
+    pub(super) fn with_farm<T>(
         &mut self,
         p: &P,
         at: Option<[i32; 3]>,
