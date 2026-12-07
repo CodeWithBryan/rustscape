@@ -1295,6 +1295,17 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original standard-book spell listeners (modern-spells)"
+xtask = ["modern-spells-oracle", "--check"]
+inputs = [
+  "oracle/modern-spells/**",
+  "oracle/login/**",
+  "oracle/auth/**",
+  "oracle/bank/**",
+  "fixtures/modern-spells/**",
+]
+
+[[check]]
 name = "Reproduce original Runecrafting: EssenceTeleport, RunecraftingPlugin and the altars (runecrafting)"
 xtask = ["runecrafting-oracle", "--check"]
 inputs = [

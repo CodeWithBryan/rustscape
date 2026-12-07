@@ -1892,6 +1892,16 @@ async fn drive(
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
+                "modernteleports" => modern_teleports_scenario(address, saves).await,
+                "alchemy" => alchemy_scenario(address, saves).await,
+                "superheat" => superheat_scenario(address, saves).await,
+                "bonesto" => bones_to_scenario(address, saves).await,
+                "enchant" => enchant_scenario(address, saves).await,
+                "bolts" => bolts_scenario(address, saves).await,
+                "charge" => charge_scenario(address, saves).await,
+                "telegrab" => telegrab_scenario(address, saves).await,
+                "bountylocate" => bounty_locate_scenario(address, saves).await,
+                "chargeorb" => charge_orb_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -1994,6 +2004,16 @@ async fn drive(
     gather_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
+    modern_teleports_scenario(address, saves).await;
+    alchemy_scenario(address, saves).await;
+    superheat_scenario(address, saves).await;
+    bones_to_scenario(address, saves).await;
+    enchant_scenario(address, saves).await;
+    bolts_scenario(address, saves).await;
+    charge_scenario(address, saves).await;
+    telegrab_scenario(address, saves).await;
+    bounty_locate_scenario(address, saves).await;
+    charge_orb_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -3013,6 +3033,704 @@ async fn teleport_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     let (code, three) = Client::login(address, "teleone").await;
     assert_eq!(code, 2, "a login after the cut-short teleport");
     three.unwrap().writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Experience at a level (the `Skills` table) for the spell scenarios' saves.
+fn experience_at(level: i32) -> f64 {
+    let mut points = 0.0f64;
+    let mut output = 0.0f64;
+    for lvl in 1..level {
+        points += (lvl as f64 + 300.0 * 2f64.powf(lvl as f64 / 7.0)).floor();
+        output = (points / 4.0).floor();
+    }
+    output
+}
+
+/// A spell scenario's character: `traceone` at a tile with an inventory,
+/// skills at levels (static, dynamic and experience), the tutorial complete
+/// (addExperience caps a skill at 175 experience before it) and any other
+/// save edits.
+fn write_spell_save(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    levels: &[(usize, i32)],
+    edit: impl FnOnce(&mut Value),
+) {
+    write_save_with(players, "traceone", name, at, inventory, |save| {
+        for (skill, level) in levels {
+            save["skills"][*skill]["static"] = Value::String(level.to_string());
+            save["skills"][*skill]["dynamic"] = Value::String(level.to_string());
+            save["skills"][*skill]["experience"] =
+                Value::String(format!("{:.1}", experience_at(*level)));
+        }
+        save.as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+        edit(save);
+    });
+}
+
+/// A login of a character with the tutorial complete: the welcome screen
+/// (378), its play button, then the rebuild with the inventory's items.
+async fn enter_welcomed(address: std::net::SocketAddr, name: &str, items: usize) -> Client {
+    let (code, client) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "the lobby", |c| {
+            c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+        })
+        .await;
+    client.send(button(378, 140)).await;
+    client
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some()
+                && !c.updates.is_empty()
+                && c.containers.get(&93).is_some_and(|c| c.len() == items)
+        })
+        .await;
+    client
+}
+
+/// A spell on an inventory item (253): the spell's component, the item's
+/// slot and id.
+fn spell_on_item(interface: i32, child: i32, slot: i32, item: i32) -> Frame {
+    frame(
+        253,
+        &[
+            &le16(child),
+            &le16(interface),
+            &la16(slot),
+            &li32(0),
+            &sa16(item),
+            &sa16(0),
+        ],
+    )
+}
+
+fn inventory_amount(c: &Client, id: i32) -> i32 {
+    c.containers
+        .get(&93)
+        .map(|slots| {
+            slots
+                .values()
+                .filter(|(i, _)| *i == id)
+                .map(|(_, a)| *a)
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
+/// The standard book's teleports through `world::spells::modern` (the
+/// magic tab's NONE listeners). `mtele` (magic 70, in Lumbridge) is refused
+/// the Watchtower teleport by the quest framework (`hasRequirement`: the
+/// unregistered quest's skill requirements and quest points), teleports to
+/// Camelot (the Seers' diary task, the runes and 55.5 experience), casts the
+/// home teleport (HomeTeleportHelper's queued script: eighteen stages of
+/// animations and graphics, then the arrival at the home location) and gets
+/// the Ardougne teleport's dialogue without Plague City's attribute.
+/// `mteletwo` has the attribute and the Watchtower requirements: Ardougne,
+/// then Watchtower.
+async fn modern_teleports_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "mtele",
+        lumbridge,
+        &[(0, 556, 5), (1, 563, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mtele", 2).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    assert_eq!(magic, experience_at(70) as i32, "mtele's magic experience");
+    let from = one.messages.len();
+    one.send(button(192, 37)).await;
+    one.until(Duration::from_secs(5), "the Watchtower requirement", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need the pre-reqs for Watchtower to access this.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(one.position(), lumbridge, "no Watchtower teleport");
+    assert_eq!(inventory_amount(&one, 563), 1, "the law rune kept");
+    one.send(button(192, 26)).await;
+    one.until(Duration::from_secs(10), "the arrival in Camelot", |c| {
+        c.position() == [2758, 3478, 0]
+    })
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "Camelot's runes and experience",
+        |c| {
+            c.containers.get(&93).is_some_and(|c| c.is_empty())
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 55)
+        },
+    )
+    .await;
+    // The magic delay (five ticks), then the home teleport: eighteen
+    // stages a tick apart, the arrival on the nineteenth.
+    one.pump(Duration::from_secs(4)).await;
+    let started = Instant::now();
+    one.send(button(192, 0)).await;
+    one.until(
+        Duration::from_secs(20),
+        "the home teleport's arrival",
+        |c| c.position() == lumbridge,
+    )
+    .await;
+    let took = started.elapsed().as_secs_f64();
+    eprintln!("mtele: home after {took:.1} s");
+    assert!(took > 8.0, "the home teleport's stages ({took:.1} s)");
+    one.pump(Duration::from_secs(4)).await;
+    let texts = one.texts.len();
+    one.send(button(192, 32)).await;
+    one.until(Duration::from_secs(5), "the Ardougne dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t.contains("You haven't learnt how to cast this spell yet"))
+    })
+    .await;
+    assert_eq!(one.position(), lumbridge, "no Ardougne teleport");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_spell_save(
+        &players,
+        "mteletwo",
+        lumbridge,
+        &[(0, 555, 2), (1, 563, 4), (2, 557, 2)],
+        &[(6, 70), (14, 40), (15, 14), (16, 25), (17, 15)],
+        |save| {
+            save["attributes"].as_array_mut().unwrap().push(
+                serde_json::json!({"key": "Ardougne:teleport", "type": "bool", "value": true}),
+            );
+            // Watchtower is not a registered quest: its skill requirements
+            // and five quest points (Goblin Diplomacy's, recomputed by
+            // syncPoints at the login).
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "20", "questStage": "100"}));
+        },
+    );
+    let mut two = enter_welcomed(address, "mteletwo", 3).await;
+    two.send(button(192, 32)).await;
+    two.until(Duration::from_secs(10), "the arrival in Ardougne", |c| {
+        c.position() == [2662, 3307, 0]
+    })
+    .await;
+    two.pump(Duration::from_secs(4)).await;
+    two.send(button(192, 37)).await;
+    two.until(
+        Duration::from_secs(10),
+        "the arrival at the Watchtower",
+        |c| c.position() == [2549, 3112, 0],
+    )
+    .await;
+    two.until(Duration::from_secs(5), "the runes used", |c| {
+        c.containers.get(&93).is_some_and(|c| c.is_empty())
+    })
+    .await;
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Low and high level alchemy through `world::spells::modern` (the
+/// spell-on-item packet, 253): `malch` (magic 70) casts low alchemy on an
+/// iron dagger and high alchemy on a steel dagger: each goes for coins (the
+/// definition's alchemy value), with the runes and 31 and 65 experience.
+/// Alchemy on the coins is refused ("already gold") and uses no runes.
+async fn alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "malch",
+        [3222, 3218, 0],
+        &[(0, 554, 11), (1, 561, 3), (2, 1203, 1), (3, 1207, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "malch", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 13, 2, 1203)).await;
+    one.until(Duration::from_secs(5), "the low alchemy", |c| {
+        c.slot_of(93, 1203).is_none()
+            && inventory_amount(c, 995) > 0
+            && inventory_amount(c, 554) == 8
+            && inventory_amount(c, 561) == 2
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31)
+    })
+    .await;
+    let low = inventory_amount(&one, 995);
+    eprintln!("malch: low alchemy gave {low} coins");
+    one.pump(Duration::from_secs(4)).await;
+    one.send(spell_on_item(192, 34, 3, 1207)).await;
+    one.until(Duration::from_secs(5), "the high alchemy", |c| {
+        c.slot_of(93, 1207).is_none()
+            && inventory_amount(c, 995) > low
+            && inventory_amount(c, 554) == 3
+            && inventory_amount(c, 561) == 1
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31 + 65)
+    })
+    .await;
+    eprintln!(
+        "malch: high alchemy gave {} coins",
+        inventory_amount(&one, 995) - low
+    );
+    one.pump(Duration::from_secs(4)).await;
+    let coins_slot = one.slot_of(93, 995).expect("the coins");
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 13, coins_slot, 995)).await;
+    one.until(Duration::from_secs(5), "the coins refused", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can't alchemize something that's already gold!")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        inventory_amount(&one, 554),
+        3,
+        "no fire runes used on coins"
+    );
+    assert_eq!(
+        inventory_amount(&one, 561),
+        1,
+        "no nature rune used on coins"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Superheat item through `world::spells::modern` and the smelting pulse:
+/// `mheat` (magic 70, smithing 20) superheats an iron ore (an iron bar
+/// every time, 12.5 smithing and 53 magic experience) and a copper ore with
+/// a tin ore (a bronze bar); a gold ore at smithing 20 gets the level
+/// message and keeps its runes.
+async fn superheat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mheat",
+        [3222, 3218, 0],
+        &[
+            (0, 554, 12),
+            (1, 561, 3),
+            (2, 440, 1),
+            (3, 436, 1),
+            (4, 438, 1),
+            (5, 444, 1),
+        ],
+        &[(6, 70), (13, 20)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mheat", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let smithing = one.skills.get(&13).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 25, 2, 440)).await;
+    one.until(Duration::from_secs(5), "the iron bar", |c| {
+        c.slot_of(93, 440).is_none()
+            && c.slot_of(93, 2351).is_some()
+            && inventory_amount(c, 554) == 8
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 53)
+            && c.skills.get(&13).is_some_and(|s| s.1 == smithing + 12)
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(spell_on_item(192, 25, 3, 436)).await;
+    one.until(Duration::from_secs(5), "the bronze bar", |c| {
+        c.slot_of(93, 436).is_none()
+            && c.slot_of(93, 438).is_none()
+            && c.slot_of(93, 2349).is_some()
+            && inventory_amount(c, 554) == 4
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 25, 5, 444)).await;
+    one.until(Duration::from_secs(5), "the smithing level message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need a smithing level of 40 to superheat that ore.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert!(one.slot_of(93, 444).is_some(), "the gold ore kept");
+    assert_eq!(inventory_amount(&one, 554), 4, "no runes for the gold ore");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Bones to bananas through `world::spells::modern` from the magic tab:
+/// `mbones` (magic 70) turns its three bones into bananas in their slots,
+/// with the runes and 25 experience.
+async fn bones_to_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbones",
+        [3222, 3218, 0],
+        &[
+            (0, 557, 2),
+            (1, 555, 2),
+            (2, 561, 1),
+            (3, 526, 1),
+            (4, 526, 1),
+            (5, 526, 1),
+        ],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbones", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 9)).await;
+    one.until(Duration::from_secs(5), "the bananas", |c| {
+        c.containers.get(&93).is_some_and(|slots| {
+            slots.len() == 3 && (3..6).all(|slot| slots.get(&slot) == Some(&(1963, 1)))
+        }) && c.skills.get(&6).is_some_and(|s| s.1 == magic + 25)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Jewellery enchanting through `world::spells::plugins` (EnchantSpell, the
+/// spell-on-item packet, 253): `mench` (magic 70) enchants a sapphire ring
+/// into a ring of recoil in its slot (a cosmic and a water rune, 17.5
+/// experience) and a dragonstone amulet into an amulet of glory (level 68:
+/// a cosmic, fifteen water and fifteen earth runes, 78 experience). The
+/// sapphire spell on a bronze dagger is refused and uses no runes.
+async fn enchant_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mench",
+        [3222, 3218, 0],
+        &[
+            (0, 564, 3),
+            (1, 555, 17),
+            (2, 557, 15),
+            (3, 1637, 1),
+            (4, 1702, 1),
+            (5, 1205, 1),
+        ],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mench", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 5, 3, 1637)).await;
+    one.until(Duration::from_secs(5), "the ring of recoil", |c| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.get(&3) == Some(&(2550, 1)))
+            && inventory_amount(c, 564) == 2
+            && inventory_amount(c, 555) == 16
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 17)
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(spell_on_item(192, 51, 4, 1702)).await;
+    one.until(Duration::from_secs(5), "the amulet of glory", |c| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.get(&4) == Some(&(1704, 1)))
+            && inventory_amount(c, 564) == 1
+            && inventory_amount(c, 555) == 1
+            && inventory_amount(c, 557) == 0
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 5, 5, 1205)).await;
+    one.until(Duration::from_secs(5), "the dagger refused", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can't use this spell on this item.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert!(one.slot_of(93, 1205).is_some(), "the dagger kept");
+    assert_eq!(
+        inventory_amount(&one, 564),
+        1,
+        "no cosmic rune for the dagger"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Crossbow bolt enchanting through `world::spells::plugins`:
+/// `mbolts` (magic 70) casts Enchant Crossbow Bolt from the magic tab
+/// (EnchantCrossbowSpell opens 432) and picks the opal bolts (button 14):
+/// BoltEnchantingInterface closes the interface and its pulse turns ten of
+/// the fifteen opal bolts into enchanted opal bolts a tick later, with a
+/// cosmic and two air runes and 9 experience. The second pick enchants the
+/// last five; a third has no bolts left.
+async fn bolts_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbolts",
+        [3222, 3218, 0],
+        &[(0, 564, 3), (1, 556, 6), (2, 879, 15)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbolts", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "ten enchanted opal bolts", |c| {
+        inventory_amount(c, 879) == 5
+            && inventory_amount(c, 9236) == 10
+            && inventory_amount(c, 564) == 2
+            && inventory_amount(c, 556) == 4
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 9)
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "the last five", |c| {
+        inventory_amount(c, 879) == 0
+            && inventory_amount(c, 9236) == 15
+            && inventory_amount(c, 564) == 1
+            && inventory_amount(c, 556) == 2
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let from = one.messages.len();
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "no bolts left", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You don't have any bolts to enchant.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Charge through `world::spells::plugins` and the SpellCharge timer:
+/// `mcharge` (magic 80) casts Charge from the magic tab ("You feel charged
+/// with magic power.", three fire, blood and air runes, 180 experience);
+/// a second cast meets the `charge_cast` lock and keeps its runes. The
+/// logout saves the timer (`core_data.timers["magic:spellcharge"]`).
+/// `mfade` logs in with five ticks of charge left: the parsed timer runs
+/// and the charge fades with its message.
+async fn charge_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mcharge",
+        [3222, 3218, 0],
+        &[(0, 554, 6), (1, 565, 6), (2, 556, 6)],
+        &[(6, 80)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mcharge", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let from = one.messages.len();
+    one.send(button(192, 58)).await;
+    one.until(Duration::from_secs(5), "the charge", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You feel charged with magic power.")
+            && inventory_amount(c, 554) == 3
+            && inventory_amount(c, 565) == 3
+            && inventory_amount(c, 556) == 3
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 180)
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    let from = one.messages.len();
+    one.send(button(192, 58)).await;
+    one.until(Duration::from_secs(5), "the recharge wait", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need to wait for the spell to recharge.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        inventory_amount(&one, 565),
+        3,
+        "no runes for the second cast"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let text = std::fs::read_to_string(players.join("mcharge.json")).expect("mcharge's save");
+    let save: Value = serde_json::from_str(&text).expect("mcharge's save as JSON");
+    assert!(
+        save["core_data"]["timers"]["magic:spellcharge"]["ticksLeft"].is_string(),
+        "the saved charge timer: {}",
+        save["core_data"]["timers"]
+    );
+
+    write_spell_save(
+        &players,
+        "mfade",
+        [3222, 3218, 0],
+        &[],
+        &[(6, 80)],
+        |save| {
+            save["core_data"]["timers"]["magic:spellcharge"] =
+                serde_json::json!({"ticksLeft": "5"});
+        },
+    );
+    let mut two = enter_welcomed(address, "mfade", 0).await;
+    two.until(Duration::from_secs(10), "the charge fading", |c| {
+        c.messages
+            .iter()
+            .any(|(_, m)| m == "Your magical charge fades away.")
+    })
+    .await;
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Telekinetic grab through `world::spells::plugins` (the spell on a
+/// ground item, packet 73): `mgrab` (magic 70) drops a bronze dagger,
+/// walks three tiles away and grabs it: the projectile, then the grab
+/// pulse (a delay of 2 + distance / 2 ticks) puts the dagger back in the
+/// inventory and destroys the ground item, with an air and a law rune and
+/// 43 experience.
+async fn telegrab_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "mgrab",
+        at,
+        &[(0, 556, 2), (1, 563, 2), (2, 1205, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mgrab", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(item_option5(1205, 2)).await;
+    one.until(Duration::from_secs(5), "the dropped dagger", |c| {
+        c.slot_of(93, 1205).is_none() && c.ground_ids(at).contains(&1205)
+    })
+    .await;
+    let away = [at[0] + 3, at[1], at[2]];
+    one.send(actions::worldspace_walk(away[0], away[1], false))
+        .await;
+    one.until(Duration::from_secs(10), "the walk away", |c| {
+        c.position() == away
+    })
+    .await;
+    let from = one.frames.len();
+    one.send(spell_on_ground(192, 19, 1205, at[0], at[1])).await;
+    one.until(Duration::from_secs(8), "the grabbed dagger", |c| {
+        c.slot_of(93, 1205).is_some()
+            && !c.ground_ids(at).contains(&1205)
+            && inventory_amount(c, 556) == 1
+            && inventory_amount(c, 563) == 1
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 43)
+    })
+    .await;
+    assert_eq!(one.position(), away, "the grab does not walk");
+    // The end graphic (144) at the item's tile: PositionedGraphic's 17.
+    assert!(
+        one.frames[from..]
+            .iter()
+            .any(|f| f.opcode == 17 && f.payload.get(1..3) == Some(&[0, 144][..])),
+        "the positioned end graphic"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Bounty locate through `world::spells::plugins` from the magic tab:
+/// Bounty Hunter is not ported, so no player has the activity's extension
+/// and `mbounty` (magic 70) gets the craters message; the runes stay.
+async fn bounty_locate_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbounty",
+        [3222, 3218, 0],
+        &[(0, 556, 1), (1, 554, 1), (2, 563, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbounty", 3).await;
+    let from = one.messages.len();
+    one.send(button(192, 60)).await;
+    one.until(Duration::from_secs(5), "the craters message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can only use this spell in the Bounty Hunter craters.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(inventory_amount(&one, 563), 1, "the law rune kept");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Charge Air Orb at the Obelisk of Air (2152 at 3088,3569) through
+/// `world::spells::modern`: `morb` (magic 70) casts the spell on the
+/// obelisk from four tiles south, inside its walled yard (the wall at
+/// y 3564 blocks sight from outside). SpellListeners.run's movement pulse
+/// walks until the obelisk's centre is within three tiles and in sight, then
+/// faces it and runs chargeOrb: the skill dialogue (309) offers the air
+/// orb, and "Make All" (child 3, which DialogueInterpreter hands on as
+/// button 2: `calculateMaxAmount`, the two unpowered
+/// orbs) queues the casting script, which charges both orbs six ticks
+/// apart (three cosmic and thirty air runes and 76 experience each).
+async fn charge_orb_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3088, 3565, 0];
+    write_spell_save(
+        &players,
+        "morb",
+        start,
+        &[(0, 564, 6), (1, 556, 60), (2, 567, 1), (3, 567, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "morb", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let texts = one.texts.len();
+    one.send(spell_on_scenery(192, 49, 2152, 3088, 3569)).await;
+    one.until_pinging(Duration::from_secs(20), "the orb dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at == (309 << 16) | 6 && t.contains("Air orb"))
+    })
+    .await;
+    let here = one.position();
+    assert!(
+        here != start && (3569 - here[1]).abs() <= 3,
+        "walked into range: {here:?}"
+    );
+    one.send(continue_option(309, 3)).await;
+    one.until_pinging(Duration::from_secs(30), "two air orbs", |c| {
+        inventory_amount(c, 573) == 2
+            && inventory_amount(c, 567) == 0
+            && inventory_amount(c, 564) == 0
+            && inventory_amount(c, 556) == 0
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 152)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
@@ -10442,6 +11160,32 @@ fn button(interface: i32, child: i32) -> Frame {
         opcode: 155,
         payload,
     }
+}
+/// IF_ON_LOC (233): a component (a spell) used on scenery.
+fn spell_on_scenery(interface: i32, child: i32, id: i32, x: i32, y: i32) -> Frame {
+    frame(
+        233,
+        &[
+            &la16(y),
+            &sa16(x),
+            &la16(0),
+            &ia32((interface << 16) | child),
+            &sa16(id),
+        ],
+    )
+}
+/// IF_ON_OBJSTACK (73): a component (a spell) used on a ground item.
+fn spell_on_ground(interface: i32, child: i32, item: i32, x: i32, y: i32) -> Frame {
+    frame(
+        73,
+        &[
+            &ia32((interface << 16) | child),
+            &be16(y),
+            &la16(item),
+            &la16(x),
+            &le16(-1),
+        ],
+    )
 }
 /// OBJSTACK_ACTION_1 (66): a ground item's third option, Take.
 fn take(id: i32, x: i32, y: i32) -> Frame {

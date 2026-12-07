@@ -584,6 +584,27 @@ pub fn interface_object(pointer: i32, item: i32, value: i32, counter: i32) -> Fr
     w.ip2(counter);
     frame(50, w)
 }
+/// Original PositionedGraphic writer: one raw buffer holding the scene
+/// position update (26: `putC(sceneX)`, `put(sceneY)`) and the graphic (17:
+/// the offset hash, the id, the height, the delay), as two frames.
+pub fn positioned_graphic(
+    scene_x: i32,
+    scene_y: i32,
+    offset_hash: i32,
+    id: i32,
+    height: i32,
+    delay: i32,
+) -> [Frame; 2] {
+    let mut position = Writer::new();
+    position.p1neg(scene_x);
+    position.p1(scene_y);
+    let mut graphic = Writer::new();
+    graphic.p1(offset_hash);
+    graphic.p2(id);
+    graphic.p1(height);
+    graphic.p2(delay);
+    [frame(26, position), frame(17, graphic)]
+}
 /// Original RepositionChild writer; RT4 reads both positions as signed shorts.
 pub fn interface_position(pointer: i32, x: i32, y: i32, counter: i32) -> Frame {
     let mut w = Writer::new();

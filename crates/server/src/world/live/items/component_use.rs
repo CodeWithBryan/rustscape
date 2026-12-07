@@ -10,12 +10,37 @@ use crate::world::{
         Base, Result,
         component::{self, ComponentAction},
     },
-    spells::SpellBook,
+    spells::{
+        SpellBook,
+        modern::{ItemNode, Target},
+    },
 };
 
 impl Ctx<'_> {
     /// An entity node as the world's entity handle; `None` for an item, a
     /// ground item or scenery.
+    /// The node as `world::spells::plugins` takes it.
+    fn plugin_target(
+        &mut self,
+        player: &Node,
+        node: &Node,
+    ) -> Result<super::super::magic_plugins::PluginTarget> {
+        use crate::world::spells::plugins::CastTarget;
+        Ok(match node {
+            _ if node == player => CastTarget::Caster,
+            Node::Item(item) => {
+                let item = item.read();
+                CastTarget::Item(ItemNode {
+                    id: item.id(),
+                    amount: item.amount(),
+                    slot: item.index,
+                })
+            }
+            Node::Ground(g) => CastTarget::Ground(g.clone()),
+            Node::Player(_) | Node::Npc(_) => CastTarget::Entity(node.clone(), self.id(node)?),
+            Node::Scenery(_) => CastTarget::Scenery(node.clone(), self.id(node)?),
+        })
+    }
     fn entity(node: &Node) -> Option<P> {
         match node {
             Node::Player(h) | Node::Npc(h) => Some(P(h.clone())),
@@ -25,8 +50,14 @@ impl Ctx<'_> {
 }
 
 impl component::Context for Ctx<'_> {
-    fn object_at(&mut self, _: i32, _: i32, _: i32) -> Result<Option<Node>> {
-        refused("a spell on scenery (scenery is not a node of the item handlers here)")
+    fn object_at(&mut self, x: i32, y: i32, z: i32) -> Result<Option<Node>> {
+        // RegionManager.getObject(x, y, z): the cache scene's object.
+        let walk = &mut self.0.walk;
+        walk.scene
+            .context(&mut walk.maps)
+            .object(crate::world::doors::Location::new(x, y, z), -1, -1)
+            .map(|found| found.map(Node::Scenery))
+            .map_err(|e| crate::world::packet_handlers::Error::Binding(Some(e.0)))
     }
     fn attribute_int(&mut self, player: &Node, key: &str, default: i32) -> Result<i32> {
         let canonical = self.canonical(player)?;
@@ -51,8 +82,18 @@ impl component::Context for Ctx<'_> {
         node: &Node,
     ) -> Result<()> {
         let p = self.player_of(player)?;
-        let id = self.id(node)?;
-        magic::spell_listeners(self.0, button, kind, book, &p, id)
+        let target = match node {
+            Node::Item(item) => {
+                let item = item.read();
+                Target::Item(ItemNode {
+                    id: item.id(),
+                    amount: item.amount(),
+                    slot: item.index,
+                })
+            }
+            other => Target::Node(other.clone(), self.id(other)?),
+        };
+        magic::spell_listeners(self.0, button, kind, book, &p, target)
             .map_err(|e| crate::world::packet_handlers::Error::Binding(Some(e)))
     }
     fn cast_spell(
@@ -63,8 +104,9 @@ impl component::Context for Ctx<'_> {
         target: &Node,
     ) -> Result<()> {
         let p = self.player_of(player)?;
+        let plugin_target = self.plugin_target(player, target)?;
         let target = Self::entity(target);
-        magic::cast_spell(self.0, &p, book, spell, target.as_ref())
+        magic::cast_spell(self.0, &p, book, spell, target.as_ref(), plugin_target)
             .map_err(|e| crate::world::packet_handlers::Error::Binding(Some(e)))?;
         self.0.drain_all();
         Ok(())

@@ -23,6 +23,15 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   listeners and every other outside call are required Host services with no
   default; skills and special energy are native. The command and random event
   content are not ported; the live world installs the timers (docs/live-world.md).
+- `Kind::SpellCharge` (the Charge spell's `PersistTimer(700,
+  "magic:spellcharge")`) is content, not one of the fourteen: it stays out
+  of `Kind::ALL` and is listed in `Kind::CONTENT`, which `register_content`
+  registers in the class scan's order before `register_prototypes` (the
+  live world's `timers::register_all`). Its `run` (players only: "Your
+  magical charge fades away." and audio 1650, then false) and the Charge
+  spell's use of it are covered by the modern-spells corpus
+  (docs/spells.md), not by the 2,311 cases here; run `suite::modern_spells::`
+  and the live_world `charge` scenario after changing it.
 
 ## Overview
 
@@ -45,6 +54,7 @@ session, the tick driver or the start-up installs it yet.
 | The classes' own fields (severity and source, hits left, ticks remaining, immunity flag, heal amounts, restore counters, pause and forced event) | `State`, kept on the timer (`Timer::content`), created with the class's initialisers on first use |
 | `SkillRestore.PrayerActivatedHook`/`PrayerDeactivatedHook`, SpellbookSwap's three hooks and its logout listener | `process_hook`, `logout` |
 | `ClassScanner.loadTimers` for these classes (scan order) | `register_prototypes` |
+| `ClassScanner.loadTimers` for `SpellCharge` (content, scan order) and its `run` | `register_content`, `Kind::SpellCharge` |
 | `ContentAPI`: `spawnTimer<T>`, `getOrStartTimer<T>`, `hasTimerActive<T>`, `getTimer<T>`, `removeTimer<T>`, `hasTimerActive(entity, id)`, `applyPoison`, `isPoisoned`, `curePoison` | `spawn`, `get_or_start`, `has`, `get`, the manager's `remove_where`, `has_identifier`, `apply_poison`, `is_poisoned`, `cure_poison` |
 | `AntiMacro.pause`, `unpause`, `forceEvent`, `getEventNpc`, `terminateEventNpc`, `rollEventLoot`, `parseCommandArgs` | `antimacro::*` |
 | `core.tools.colorize`, `RandomFunction.random(a, b)`/`random(max)` | `colorize`, `random_between`, `random` |

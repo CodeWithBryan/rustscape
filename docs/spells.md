@@ -35,9 +35,71 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   `(ordinal - 4) * 8` with frozen marked only for a Barrage, Blood's
   `hit / 4`, Shadow's truncated tenth and Miasmic's `(spellId - 15) * 20`
   whatever the hit. The live world installs the library for every
-  registered combat spell (world/live/magic.rs); the listeners and
-  non-combat plugins are refused there by name. Non-combat and lunar spells
-  are not ported.
+  registered combat spell (world/live/magic.rs); the non-combat
+  MagicSpell plugins run there through spells::plugins
+  (world/live/magic_plugins.rs), TeleotherSpells and the ancient
+  teleports stay refused by name. Lunar spells are not ported.
+- For the standard book's listeners (`spells::modern`: SpellListeners.run,
+  SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
+  HomeTeleportHelper), run `cargo test -p rs09-server --test all
+  suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 610 cases. Keep
+  the id-specific key before the generic one (and the charge orbs' stray
+  id 3 registration), removeWeakScripts before the dispatch, the movement
+  pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
+  of sight before the body, the SpellCastEvent only after a NONE/ITEM body
+  that did not throw, IllegalStateException removing "spell:runes" and
+  nothing else, requires' order (magic-delay, tablet-spell, the level
+  message, the rune message through ContentAPI sendMessage with the
+  lowercased name), sendTeleport's runes, experience and five-tick delay
+  only when the teleporter accepts, the quest gates through
+  hasRequirement before the rune check, Ardougne's attribute before the
+  rune check, Camelot's diary task before the teleport, the home
+  teleport's tutorial check and its eighteen stages (globalAudio with -1,
+  graphics, animation, a one-tick delay) before the arrival, alchemy's
+  checks (coins, tradeable or alchemizable, the playground, the coin space
+  only for a stack) before the visuals and the removal, superheat's ore
+  walk from the highest bar down and its smithing level message, and the
+  bone conversion's per-slot replacement. For the non-combat `MagicSpell`
+  plugins (`spells::plugins`: `MagicSpell.castSpell`'s non-combat branch,
+  `meetsRequirements`, `EnchantSpell`, `EnchantCrossbowSpell` with
+  `BoltEnchantingInterface`, `ChargeSpell` with `SpellCharge.run`,
+  `TelekineticGrabSpell`, `BountyLocateSpell`) the same suite and oracle
+  apply. Keep castSpell's order (the magic delay, the registry, the book
+  read, the 15-tile Euclidean check and facing for a node with a location
+  other than the caster, `faceTemporary(target, 1)` for an entity, the
+  body, experience with `playerMod` true through `getExperience(player)`,
+  the delay only when not already later, the event with the target's id),
+  the assisted level read (`getLevel(MAGIC, false)`) and the capital
+  "Magic" level message, the autocast staff check reading the weapon's
+  name twice, the staff of light's draw before the runes, the rune message
+  with the unlowered item name, `visualize`'s global audio with delay 20,
+  the enchant's viewed tab before the lookup and its MTA shapes in every
+  level's map, the Enchantment Chamber's three-quarter experience (the zone
+  read twice), the bolt interface's own staff check (no combination runes)
+  and its second rune check in the pulse after the bolts are swapped, the
+  charge's named lock before the runes and its timer removed before the
+  new one, the grab's checks before the runes and the pulse delay `(int)
+  (2 + distance * 0.5)`, and the bounty locate's runes kept while in
+  combat-free teleport until the teleport is sent. The live binding is
+  world/live/modern_spells.rs: run the live_world `teleport`, `magic`,
+  `modernteleports`, `alchemy`, `superheat`, `bonesto` and `chargeorb`
+  scenarios after changing it. The plugins' live binding is
+  world/live/magic_plugins.rs (the same `ModernHost`): run `enchant`,
+  `bolts`, `charge`, `telegrab` and `bountylocate` after changing it or
+  `cast_spell`'s plugin routing in world/live/magic.rs.
+- A listener's movement pulse (charge orbs on an obelisk) runs on the live
+  walk: `SpellListeners.run`'s MovementPulse becomes an option approach
+  with `Pathfinder.SMART`, kept in `walk.spell_motions`; each walk step's
+  `player_walk::Services::movement_update` answers the pulse's `update()`
+  (maxnorm range to the node's centre, then projectile line of sight) and
+  stops the walk, and the arrival or that stop runs `movement_arrive`
+  (face, reset, `movement_pulse`) or `movement_pulse` with the whole
+  world (`Deferred::SpellMotion`). Keep the range check before the line
+  of sight, the override only for an approach whose option is a spell
+  motion's, and `movement_pulse`'s IllegalStateException removing
+  "spell:runes" only. The skill dialogue's "Make All" on 309 is child 3:
+  DialogueInterpreter hands the handler `buttonId - 1`.
 
 ## Overview
 
@@ -47,8 +109,10 @@ pipeline, the spell books with their registered combat spells, spell blocks
 and autocast selection. It is a library. The live world (`--world`)
 installs it for the registered combat spells, cast with the spell-on-entity
 packets and from the combat pulse, with each class's `fireEffect`
-(`spells::effects`, below); the listeners and non-combat plugins are
-refused there by name (docs/live-world.md). Nothing in the controlled
+(`spells::effects`, below), the standard book's listeners
+(`spells::modern`) and its non-combat plugins (`spells::plugins`);
+TeleotherSpells, the ancient teleports and the lunar book are refused
+there by name (docs/live-world.md). Nothing in the controlled
 sessions calls it.
 
 The sources are the pinned `MagicSpell.java`, `CombatSpell.java`,
@@ -228,6 +292,147 @@ spells, and no combat host in the repository calls these answers yet.
 (`player::persisted::spells::Registry`) from the table; it holds only the
 combat spells.
 
+## Standard-book listeners (`spells::modern`)
+
+`SpellListeners.run` and every listener `ModernListeners` registers, with
+`SpellListener`'s `requires`, `removeRunes`, `addXP`, `setDelay` and
+`HomeTeleportHelper`, ported from the pinned sources as one library over a
+`Host` of recorded services. `listener(book, button, kind, id)` answers
+the registration (`registrations()` lists all of them, in the original's
+order), `run` is `SpellListeners.run`, `movement_update` the movement
+pulse's update, `script` a queued lambda at a stage (the home teleport,
+the orb charge), `skill_max_amount`/`skill_create` the charge-orb skill
+dialogue's callbacks. The teleports (home, Varrock, Lumbridge, Falador,
+Camelot, Ardougne, Watchtower, Trollheim, Ape Atoll, house), low and high
+alchemy, superheat item, bones to bananas and peaches and the four charge
+orbs are all here.
+
+`runes::rune_cost` is `hasRunes` without the attribute write (its
+`RuneServices` are the staff and the inventory), shared with `has_runes`.
+
+The corpus (`oracle/modern-spells`, 332 cases in `fixtures/modern-spells`)
+compiles the unchanged sources over recording stand-ins; its scope is in
+`fixtures/modern-spells/provenance.json`. Not established there: the
+teleport, smelting, script processor, movement, container, dialogue and
+quest behaviour behind the services (each has its own port), and
+MTAListeners and LunarListeners.
+
+The live world (`world/live/modern_spells.rs`) binds the host to the
+canonical player, the teleporter, the quest framework's `hasRequirement`,
+the diaries, the script processor (`Queued::ModernSpell`), the smelting
+pulse and the update masks. The magic tab reaches `run` with no node, the
+spell-on-item packet (253) with the slot's item, the other spell packets
+with their node (the spell-on-scenery packet with the object at the
+tile). MTAListeners and LunarListeners keys are refused by name before the
+lookup, as is the house. The movement pulse of a listener with a target
+node (only the charge orbs register one, on scenery; another node is
+refused by name) runs on the live walk, and the charge-orb skill dialogue
+opens through `dialogue_dsl::skill` (`SkillDialogue.ONE_OPTION`, its
+`getAll` the library's `skill_max_amount`, its `create`
+`skill_create`).
+
+The live_world `modernteleports` scenario plays the teleports from the
+magic tab: the Watchtower teleport refused by the quest framework (an
+unregistered quest's skill requirements and quest points), Camelot (the
+Seers' diary task, the runes, 55.5 experience), the home teleport's
+eighteen stages and arrival, Ardougne's dialogue without Plague City's
+attribute, then Ardougne with the attribute and Watchtower with its
+requirements met. Trollheim and Ape Atoll run the same gate and
+`sendTeleport` and are covered by the corpus only.
+
+The `alchemy` scenario casts low and high alchemy with the spell-on-item
+packet (253): an iron dagger for 14 coins and a steel dagger for 75 (the
+definitions' alchemy values), the runes and 31 and 65 experience, and the
+coins refused ("already gold") without using runes.
+
+The `superheat` scenario superheats an iron ore (an iron bar every time:
+the smelting pulse's superheat branch, 12.5 smithing and 53 magic
+experience), a copper ore with a tin ore (a bronze bar) and a gold ore at
+smithing 20 (the level message, no runes used).
+
+The `bonesto` scenario casts bones to bananas from the magic tab: three
+bones become bananas in their slots, with the runes and 25 experience.
+Bones to peaches (the saved Mage Training Arena unlock) and the
+Creature Graveyard's bones are covered by the corpus only.
+
+The `chargeorb` scenario casts Charge Air Orb on the Obelisk of Air (2152
+at 3088,3569) from four tiles south inside its walled yard: the movement
+pulse walks into range (three tiles, in sight), the skill dialogue (309)
+offers the air orb and "Make All" charges both unpowered orbs six ticks
+apart (the runes and 76 experience each). The water, earth and fire orbs
+run the same code and are covered by the corpus only.
+
+## Non-combat `MagicSpell` plugins (`spells::plugins`)
+
+`spells::plugins` ports the standard book's non-combat `MagicSpell`
+plugins with the cast path they run on: `MagicSpell.castSpell`'s
+non-combat branch (`cast_spell`), `meetsRequirements` and
+`checkLevelRequirement` of a non-combat spell, `visualize`, and the
+classes `EnchantSpell` (buttons 5, 16, 28, 36, 51, 61: sapphire to onyx
+jewellery and the MTA shapes), `EnchantCrossbowSpell` (button 3, which
+opens interface 432) with `BoltEnchantingInterface` (`bolt_interface`
+and its pulse), `ChargeSpell` (58) with the `SpellCharge` timer's `run`
+(`spell_charge_run`), `TelekineticGrabSpell` (19, with its grab pulse)
+and `BountyLocateSpell` (60). Its `Host` extends `spells::modern::Host`
+with the services these classes call (each one recorded call, as in
+`spells::modern`); the pulses are values the host keeps and hands back
+(`pulse`). The registrations are `registered(book, button)` (the
+original's plugin scan registers them by `newInstance`;
+`BountyLocateSpell` only once the low-level Bounty Hunter activity
+registers, which the pinned start-up does).
+
+The modern-spells corpus covers them (278 of its 610 cases): the
+registration table; every enchant level on each of its jewellery and the
+five shapes, other items, the caster as target, the level boundary, each
+rune short, exact runes, staves, the staff of light's draws, the autocast
+staff checks, a combination rune, a stale `spell:runes`, the magic delay,
+the other books, and the Enchantment Chamber's experience and points
+(shapes, the conversion counter, the bonus shape, the dragonstone); the
+crossbow spell and every bolt type at 1, 10 and 25 bolts, the level, each
+rune short, no bolts, the space check, runes gone before the pulse and
+staves; Charge with its lock, level, runes, staff and the timer's run;
+Telekinetic grab at distances and planes, each refusal (locks, the clip,
+space, `canTake`, the spell block, level, runes) and the pulse (the item
+gone, inactive, Ahab's beer, the Telekinetic Theatre's statue, a charged
+item); Bounty locate without an activity, entry or target, frozen and
+stunned, in combat (the chase and its clamped tile) and out of combat
+(the teleport sent or refused). The stand-ins answer the ground item
+manager, `PickupHandler.canTake`, `isProjectileClipped`, `SpellBlocks`,
+the timer registry, the interface manager, the MTA zones, the Bounty
+Hunter activity and the teleporter from the case: those subsystems are
+not established here.
+
+The live world (`world/live/magic_plugins.rs`) implements the plugins'
+`Host` on the listeners' `ModernHost`. `magic::cast_spell` routes every
+`registered` spell to it with its target (`PluginTarget`: the caster from
+the magic tab, the slot's item, the ground item, the entity or the
+scenery from the spell packets). The bolt interface is component 432's
+plugin (`BoltPlugin`, installed at boot); the bolt pulse runs in the
+player's pulse manager and the grab pulse on the world pulser, both
+dispatched by identity (`MagicWorld.plugin_pulses`). `SpellCharge` is a
+content timer registered by the class scan (docs/content-timers.md) and
+saved as `magic:spellcharge`. The grab's landing graphic is the positioned
+graphic packet (`updates::positioned_graphic`, opcodes 26 and 17).
+Answered from what the world holds: `SpellBlocks` (BallInteraction's block
+of item 2407 when the class scan names it), Ahab's beer (the ground item
+1917 at 3049,3257) and the Bounty Hunter extension (no port, so no player
+carries it: the locate spell answers "You can only use this spell in the
+Bounty Hunter craters."). Refused by name: `PlayerMonitor.log` (the
+enchant's slot-replacement alert), the Mage Training Arena's Enchantment
+Chamber shapes and points and the Telekinetic Theatre's statue (no MTA
+zone is registered, so the zone checks answer false first), Ahab's
+dialogue, and the bounty services after the extension (never reached).
+
+The live_world scenarios: `enchant` (a sapphire ring to a ring of recoil,
+a dragonstone amulet to an amulet of glory, a dagger refused), `bolts`
+(fifteen opal bolts enchanted through interface 432, ten then five, then
+"You don't have any bolts to enchant."), `charge` (the charge, its timer
+saved and, from a save with five ticks left, the fade message),
+`telegrab` (a dropped item grabbed from three tiles with the positioned
+graphic) and `bountylocate` (the craters message). The other enchant
+levels (emerald, ruby, diamond, onyx) and bolt types run the same code
+and are covered by the corpus only.
+
 ## Reference tests
 
 ```powershell
@@ -298,13 +503,19 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 ## Not ported
 
-The non-combat spells of the standard book (teleports,
-alchemy, enchanting, charge, telekinetic grab, bounty locate, teleother) and
-the whole lunar book; `SpellListener`/`SpellListeners` and the modern
-listener-based spells; `SpellUtils.validateSpellbookInterface` and
-`getBookFromInterface`; spell packets; `WeaponInterface` beyond the three
-autocast members (`openAutocastSelect`, `restoreAutocast`, styles, tabs);
-`PCTorcherNPC`'s spell; the projectile engine; a JVM corpus for
-`fireEffect`. The live world binds `Host` and `Effects` to the canonical
-player and the NPC rows (world/live/magic.rs); spell blocks are not
-installed there. All source inventory rows remain `not_replaced`.
+`TeleotherSpells` (refused by name in the live world: its PvP
+prerequisites, the accept interface and the target's teleport, are not
+ported) and the whole lunar book; the house teleport's player-owned house
+(`HouseManager`: refused by name in the live world); a listener's
+movement pulse to a node other than scenery (only the lunar book
+registers one); the Mage Training Arena's parts of the plugins
+(Enchantment Chamber shapes and points, the Telekinetic Theatre's statue)
+and Ahab's dialogue in the live world (refused by name);
+`BountyHunterActivity` (no player carries its extension, so the locate
+spell never gets past the craters message); MTAListeners' playground alchemy;
+`WeaponInterface` beyond the three autocast members (`openAutocastSelect`,
+`restoreAutocast`, styles, tabs); `PCTorcherNPC`'s spell; the projectile
+engine; a JVM corpus for `fireEffect`. The live world binds `Host` and
+`Effects` to the canonical player and the NPC rows (world/live/magic.rs);
+spell blocks are not installed there. All source inventory rows remain
+`not_replaced`.

@@ -122,6 +122,14 @@ pub trait Services {
     fn interaction_arrival(&mut self, _: &mut State, _: &Approach) -> Result<bool> {
         Err(Error::Unsupported("interaction arrival"))
     }
+    /// An `update()` override of an interaction's movement pulse that runs
+    /// before the base update (`SpellListeners.run`'s pulse: in range and in
+    /// sight of its node, it faces it, resets the walk, runs `pulse()` and
+    /// stops). True when the override took the step: the bridge then stops
+    /// the pulse and the update answers true. The default has none.
+    fn movement_update(&mut self, _: &mut State, _: &Approach) -> Result<bool> {
+        Ok(false)
+    }
     fn delayed_interaction(&mut self, _: &mut State, _: &legacy_interaction::Task) -> Result<bool> {
         Err(Error::Unsupported("delayed interaction arrival"))
     }
@@ -1857,6 +1865,21 @@ impl<S: Services> pulses::Context<State> for PulseBridge<'_, S> {
             return pulses::update_base(p, state, self);
         }
         let mut m = state.motion(p).map_err(perror)?;
+        let arrival = state
+            .bases
+            .get(&p.identity())
+            .and_then(|id| state.motions.get(id))
+            .map(|record| record.arrival.clone());
+        if let Some(Arrival::Interaction(approach)) = arrival
+            && self
+                .services
+                .movement_update(state, &approach)
+                .map_err(perror)?
+        {
+            m.stop(&mut state.context(self.services))
+                .map_err(|e| perror(Error::Movement(e)))?;
+            return Ok(true);
+        }
         m.update(&mut state.context(self.services))
             .map_err(|e| perror(Error::Movement(e)))
     }

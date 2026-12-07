@@ -235,6 +235,10 @@ impl Live {
                     self.follow_arrival(&option);
                     None
                 }
+                Deferred::SpellMotion(option, overridden) => Some(
+                    self.spell_motion_arrival(&option, overridden)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::CloseChatbox(node) => self.player_of(node).map(|p| {
                     let (ui, manager) = self.ui_of(&p);
                     interfaces::close_chatbox(ui, &manager)
