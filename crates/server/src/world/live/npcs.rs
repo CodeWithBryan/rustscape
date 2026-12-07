@@ -346,6 +346,23 @@ impl Live {
         if reaches_entity_tick && self.is_fishing_spot(node) {
             self.fishing_spot_tick(p)?;
         }
+        // RockSlug.tick (its behaviour, super::slayer) needs the whole world
+        // too; it answers true, so the kernel's behaviour query (the
+        // start-up's default) goes on as the original does.
+        let rockslug = self.inner.npcs.rows.get(&node).is_some_and(|row| {
+            row.class.is_none()
+                && crate::world::slayer::Task::ROCK_SLUGS
+                    .row()
+                    .ids
+                    .contains(&row.id)
+        });
+        if reaches_entity_tick && rockslug {
+            crate::world::slayer::combat::rockslug_tick(
+                &mut super::slayer::LiveCombat { live: self },
+                p,
+            )
+            .map_err(|e| npc::Error::Binding(format!("RockSlug.tick: {e:?}")))?;
+        }
         // BarbFishingSpot.handleTickActions (super::items::barbarian).
         if reaches_entity_tick && self.walk.barbarian_spots.contains(&node) {
             self.barbarian_spot_tick(p)?;

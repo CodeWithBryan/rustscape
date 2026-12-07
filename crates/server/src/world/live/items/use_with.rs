@@ -174,6 +174,9 @@ impl use_with::Context for Ctx<'_> {
                 // HuntingItemUseWithHandler has none; it is the only handler
                 // of the set traps.
                 super::hunter::USE_HANDLER,
+                // Neither RockHammerHandler nor IcecoolerPlugin has one.
+                super::super::slayer::ROCK_HAMMER_HANDLER,
+                super::super::slayer::ICE_COOLER_HANDLER,
                 // MakeStewPlugin has none either.
                 super::cooking_recipes::STEW_HANDLER,
                 // CombinationRunePlugin has none; it is the only handler of
@@ -259,14 +262,26 @@ impl use_with::Context for Ctx<'_> {
         }
     }
     fn face_location(&mut self, node: &Node, from: Option<[i32; 3]>) -> Result<Option<[i32; 3]>> {
-        // Node.getFaceLocation(fromLoc) of a scene object.
-        let Node::Scenery(object) = node else {
-            return refused("Node.getFaceLocation of a use-with target that is not scenery");
-        };
+        // Node.getFaceLocation(fromLoc) of a scene object, an NPC or a
+        // player: its location and size.
         let [x, y, z] = from.ok_or(Error::Null)?;
-        let (location, size) = {
-            let object = object.read();
-            (object.location.clone(), object.node_size)
+        let (location, size) = match node {
+            Node::Scenery(object) => {
+                let object = object.read();
+                (object.location.clone(), object.node_size)
+            }
+            Node::Npc(h) | Node::Player(h) => {
+                let state = &self.0.inner.state;
+                let location = state
+                    .node_location(h.node)
+                    .map_err(err)?
+                    .ok_or(Error::Null)?;
+                let size = state.actor(h.node).map_err(err)?.view.size;
+                (location, size)
+            }
+            _ => {
+                return refused("Node.getFaceLocation of a use-with target that is an item");
+            }
         };
         Ok(Some(
             crate::world::legacy_interaction::node_face_location(

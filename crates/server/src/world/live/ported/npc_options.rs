@@ -50,6 +50,14 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        if class == super::super::slayer::REWARDS_MASTER_CLASS {
+            // SlayerMasterPlugin (super::super::slayer): always true.
+            if let Err(e) = self.slayer_master_rewards(&p) {
+                self.inner
+                    .log_line(format!("SlayerMasterPlugin failed: {e:?}"));
+            }
+            return;
+        }
         if class == crate::world::runecrafting::PLUGIN_CLASS {
             // RunecraftingPlugin's "teleport" (super::super::items::runecrafting).
             let npc = P(call.npc.clone());

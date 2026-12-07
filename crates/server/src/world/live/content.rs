@@ -26,6 +26,8 @@ pub struct ContentWorld {
     pub hint_icons: BTreeMap<Node, HintIconManager<P>>,
     /// The dragons' and MonkNPC's swing handler instances.
     pub dragons: super::dragons::Dragons,
+    /// `BansheeNPC.COMBAT_HANDLER` (super::slayer).
+    pub banshee_handler: Option<usize>,
 }
 
 impl ContentWorld {
@@ -35,6 +37,7 @@ impl ContentWorld {
             graves: BTreeMap::new(),
             hint_icons: BTreeMap::new(),
             dragons: Default::default(),
+            banshee_handler: None,
         }
     }
 }
