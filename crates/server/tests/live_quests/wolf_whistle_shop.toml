@@ -1,0 +1,48 @@
+# Pikkupstix after Wolf Whistle (docs/wolf-whistle.md): with the quest done (stage 100 in the save),
+# Talk-to greets the player, "Can I buy some Summoning supplies?" ends the dialogue and opens his
+# shop (NPC.openShop: the shop's title on interface 620), and closing the shop leaves the quest
+# done (and its point). WolfWhistle.getConfig sends varp 1178 as 32989 for a finished quest whose varp is 0.
+quest = "WOLF_WHISTLE"
+npc = 6971
+at = [2925, 3443, 0]
+character = "pikkushop"
+stages = [["WOLF_WHISTLE", 100]]
+configs = [[100, 1178, 32989]]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+press = "talk"
+expect = "Welcome to my humble abode. How can I help"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Can I buy some Summoning supplies?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can I buy some Summoning supplies?"
+expect = "Can I buy some summoning supplies, please?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "If you like! It's good to see you training."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Pikkupstix's Summoning Shop"
+chatbox = 620
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100

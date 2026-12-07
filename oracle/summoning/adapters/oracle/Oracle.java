@@ -4,6 +4,7 @@ import content.global.skill.summoning.ObeliskOptionPlugin;
 import content.global.skill.summoning.SummoningCreationPlugin;
 import content.global.skill.summoning.SummoningPouch;
 import content.global.skill.summoning.SummoningScroll;
+import content.global.skill.summoning.SummoningTrainingRoom;
 import content.global.skill.summoning.familiar.BurdenInterfacePlugin;
 import core.game.component.Component;
 import core.game.interaction.NodeUsageEvent;
@@ -23,6 +24,7 @@ public final class Oracle {
     private static SummoningCreationPlugin creation;
     private static ObeliskOptionPlugin obelisk;
     private static BurdenInterfacePlugin burden;
+    private static SummoningTrainingRoom room;
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -33,6 +35,8 @@ public final class Oracle {
         obelisk.newInstance(null);
         burden = new BurdenInterfacePlugin();
         burden.newInstance(null);
+        room = new SummoningTrainingRoom();
+        room.newInstance(null);
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
         for (String line; (line = in.readLine()) != null; ) {
@@ -125,6 +129,10 @@ public final class Oracle {
                                      number(op, "slot"), 0);
             case "option":
                 return obelisk.handle(W.player, new Scenery(number(op, "id"), new Location(2209, 5344, 0)), (String) op.get("option"));
+            case "room":
+                // SummoningTrainingRoom.handle with the scenery and option the case names.
+                return room.handle(W.player, new Scenery(number(op, "id"), Location.create(number(op, "x"), number(op, "y"), number(op, "z"))),
+                                   (String) op.get("option"));
             case "use": {
                 // ObeliskHandler.handle with a pouch used on an obelisk, not UseWithHandler.run.
                 W.Handler h = W.handlers.get(0);

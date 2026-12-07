@@ -131,7 +131,6 @@ def requests():
     for items in [[(12158, 5), (12155, 5), (2859, 5), (12183, 20)], [(12158, 2), (12155, 9), (2859, 9), (12183, 99)]]:
         cases.append(dict(state=state(held=held(*items)), ops=[button(POUCH, FIVE, 0), PULSE, PULSE, STOP]))
 
-    # Infuse-X and Transform-X: the prompt, then the answer.
     stocked = held(*[(i, a * 4) for i, a in wolf["items"]], (howl["items"][0], 4))
     for value in [0, -1, 1, 3, 28, "2", "abc", ""]:
         for component in [POUCH, SCROLL]:
@@ -172,6 +171,25 @@ def requests():
     cases.append(dict(state=bob(), ops=[burden(665, X, 0), change(familiar=None), enter(2)]))
     cases.append(dict(state=bob(), ops=[button(POUCH, X, 0), burden(665, X, 2), enter(9)]))
     cases.append(dict(state=bob(beast=[]), ops=[burden(671, ONE, 0), burden(671, ONE, 0, 29), burden(671, 199, 0, 29)]))
+    # SummoningTrainingRoom: the trapdoor (28675 open, 28676 close and climb-down), the cellar ladders (28653 down,
+    # 28714 climb), the stairs up to the wolpertinger (28572) and the dead body (28586), at every quest stage band.
+    def room(option, id, x=2927, y=3444, z=0):
+        return dict(op="room", option=option, id=id, x=x, y=y, z=z)
+    trapdoor = [room("open", 28675), room("close", 28676), room("open", 28675), room("climb-down", 28676)]
+    for stage in [0, 10, 39, 40, 41, 50, 99, 100]:
+        for extra in [{}, dict(held={"12528": 1}), dict(attrs={"has-key": True})]:
+            cases.append(dict(state=state(stage=stage, **extra), ops=trapdoor))
+    cases.append(dict(state=state(stage=40, held={"12528": 1}), ops=[room("climb-down", 28676, x=2926), room("climb-down", 28675),
+                                                                    room("climb", 28714, x=2209, y=5349), room("climb", 28714),
+                                                                    room("pray", 28675)]))
+    for stage in [0, 10, 20, 30, 40, 50, 60, 99, 100]:
+        for extra in [{}, dict(familiar="plain"), dict(held={"12047": 1, "12425": 3}), dict(held={"12047": 1}),
+                      dict(held={"12425": 1}, inCutscene=True), dict(held={"12047": 1, "12425": 1}, inCutscene=True)]:
+            cases.append(dict(state=state(stage=stage, **extra), ops=[room("climb-up", 28572), room("climb-down", 28653),
+                                                                     room("search", 28586)]))
+    cases.append(dict(state=state(stage=50, held={"12047": 1, "12425": 1}, activityStarts=False), ops=[room("climb-up", 28572)]))
+    for extra in [{}, dict(held={"2859": 2}), dict(held={"2859": 1}), dict(space=False), dict(attrs={"searched-body": True})]:
+        cases.append(dict(state=state(stage=30, **extra), ops=[room("search", 28586), room("search", 28586)]))
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

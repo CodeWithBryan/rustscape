@@ -2078,6 +2078,13 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // SummoningTrainingRoom.handle(player, node, option).
+                super::scenery::SceneryPlugin::TrainingRoom => match call.target.as_ref() {
+                    Some(object) => self
+                        .training_room_option(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // WeaveOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Loom => self
                     .weave_handle(&p, call.target.as_ref().map(|loom| loom.read().id))

@@ -6,6 +6,8 @@ import oracle.W
 // Adapters: each records its call. The Boolean sendInputDialogue is the pinned text, spliced verbatim.
 
 @JvmOverloads
+fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) { W.emit("setVarp", varpIndex, value, save) }
+@JvmOverloads
 fun playAudio(player: Player, id: Int, delay: Int = 0, loops: Int = 1) { W.emit("audio", id, delay, loops) }
 fun sendInputDialogue(player: Player, type: InputType, prompt: String, handler: (value: Any) -> Unit) {
     W.emit("input", type.name, prompt)

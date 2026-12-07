@@ -586,8 +586,8 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 ];
 /// The quest tab's entries the native login writes: the points varp, then
 /// a varp or varbit for each registered quest whose class does not override
-/// getConfig.
-const QUEST_TAB_NATIVE: usize = 60;
+/// getConfig, and the ported overrides' (WolfWhistle's varp 1178).
+const QUEST_TAB_NATIVE: usize = 61;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
@@ -1907,7 +1907,7 @@ async fn drive(
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
                 "familiar" => familiar_scenario(address, saves).await,
-                "summoning" => summoning_scenario(address, saves).await,
+                "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 "events" => events_scenario(address, saves).await,
@@ -2023,7 +2023,7 @@ async fn drive(
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
     familiar_scenario(address, saves).await;
-    summoning_scenario(address, saves).await;
+    summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
@@ -15736,7 +15736,8 @@ async fn eat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
-/// Summoning creation at the obelisk 28731 at [2716, 3211, 0]
+/// Summoning creation, then the training room ([`training_room_part`]).
+/// Creation at the obelisk 28731 at [2716, 3211, 0]
 /// (ObeliskOptionPlugin, SummoningCreationPlugin, ObeliskHandler and
 /// CreatePulse), played as a player would:
 /// - "Renew-points" (option 2) at Summoning 5 of 10 restores the points; a
@@ -15752,7 +15753,138 @@ async fn eat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
 ///   amount and, at level 10 with no gold charm left, refuses.
 /// - "Infuse" of the thorny snail pouch (slot 3, level 13) refuses the
 ///   level.
-async fn summoning_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+async fn summoning_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    logged: Option<&std::sync::Mutex<Vec<String>>>,
+) {
+    summoning_creation_part(address, saves).await;
+    training_room_part(address, saves, logged).await;
+}
+
+/// SummoningTrainingRoom (summoning::training_room, live/items/summoning.rs)
+/// in Pikkupstix's house in Taverley, played by a character on Wolf Whistle
+/// with the trapdoor key:
+/// - at stage 10 "Open" on the trapdoor (4039 at 2927, 3444, whose varp 1178
+///   child is 28675) answers "The trapdoor is locked."; "Climb-up" on the
+///   stairs (28572) starts FluffyCutscene, which the live world refuses by
+///   name (the activity framework is not installed): the player stays put;
+/// - at stage 40 (`::setqueststage`) "Open" takes the key and sets varp 1178
+///   to 4101 (open, saved), "Climb-down" (28676) climbs to the obelisk
+///   cellar at 2209, 5348, the cellar ladder (28714) climbs back to 2926,
+///   3444, and "Close" sets 1178 to 2053.
+async fn training_room_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    logged: Option<&std::sync::Mutex<Vec<String>>>,
+) {
+    const TRAPDOOR: (i32, i32, i32) = (4039, 2927, 3444);
+    const STAIRS: (i32, i32, i32) = (28572, 2925, 3442);
+    const LADDER: (i32, i32, i32) = (28714, 2209, 5349);
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "trainee",
+        [2926, 3444, 0],
+        &[(0, 12528, 1)],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "10"}));
+        },
+    );
+    let mut one = enter(address, "trainee").await;
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let last_varp = |c: &Client, id: i32| {
+        varps(c)
+            .iter()
+            .rev()
+            .find(|(_, v, _)| *v == id)
+            .map(|(_, _, value)| *value)
+    };
+    let key = |c: &Client| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.values().any(|(id, _)| *id == 12528))
+    };
+
+    // Stage 10: locked; the stairs start the cutscene, refused by name.
+    let from = one.messages.len();
+    one.send(scenery_option(1, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the trapdoor locked", |c| {
+        said(c, from, "The trapdoor is locked.")
+    })
+    .await;
+    assert!(key(&one), "the key stays before stage 40");
+    let before = logged.map_or(0, |l| l.lock().unwrap().len());
+    one.send(scenery_option(1, STAIRS.0, STAIRS.1, STAIRS.2))
+        .await;
+    if let Some(logged) = logged {
+        one.until_pinging(Duration::from_secs(20), "the cutscene refused", |_| {
+            logged.lock().unwrap()[before..]
+                .iter()
+                .any(|l| l.contains("ActivityManager.start(") && l.contains("fluffy cutscene"))
+        })
+        .await;
+    } else {
+        one.pump(Duration::from_secs(4)).await;
+    }
+    assert_eq!(
+        one.position()[2],
+        0,
+        "the refused climb leaves the player downstairs"
+    );
+    eprintln!("trainee: the trapdoor is locked at stage 10 and the stairs' cutscene is refused");
+
+    // Stage 40: the key opens it; down to the obelisk and back; closed.
+    let said_to = one.messages.len();
+    one.send(command("setqueststage 146 40")).await;
+    one.until_pinging(Duration::from_secs(5), "::setqueststage", |c| {
+        c.messages[said_to..]
+            .iter()
+            .any(|(_, m)| m.contains("to stage 40"))
+    })
+    .await;
+    one.send(scenery_option(1, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the trapdoor opened", |c| {
+        last_varp(c, 1178) == Some(4101) && !key(c)
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(scenery_option(1, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "down to the obelisk", |c| {
+        c.position() == [2209, 5348, 0]
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(scenery_option(1, LADDER.0, LADDER.1, LADDER.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "back up the ladder", |c| {
+        c.position() == [2926, 3444, 0]
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(scenery_option(2, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the trapdoor closed", |c| {
+        last_varp(c, 1178) == Some(2053)
+    })
+    .await;
+    eprintln!(
+        "trainee: opened the trapdoor with the key, climbed to the obelisk and back, closed it"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Pouch and scroll creation (see [`summoning_scenario`]'s list above).
+async fn summoning_creation_part(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let obelisk = (28731, 2716, 3211);
     let inventory = [
@@ -17926,6 +18058,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "items",
             "holds",
             "absent",
+            "configs",
             "step",
         ],
         "the scenario",
@@ -18110,8 +18243,17 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             .find(|(_, v, _)| *v == id)
             .map(|(_, _, value)| *value)
     };
-    // The quest's tab config at a stage (Quest.getConfig's base body).
+    // The quest's tab config at a stage: the scenario's `configs` row for a
+    // class that overrides getConfig, else Quest.getConfig's base body.
+    let overrides: Vec<Vec<i32>> = stacks("configs");
     let config = |stage: i32| -> (i32, i32) {
+        if !overrides.is_empty() {
+            let row = overrides
+                .iter()
+                .find(|c| c[0] == stage)
+                .unwrap_or_else(|| panic!("{name}: no `configs` row for stage {stage}"));
+            return (row[1], row[2]);
+        }
         let c = rs09_server::world::player_tabs::quests::base_config(row.configs, stage)
             .unwrap_or_else(|e| panic!("{name}: the config of stage {stage}: {e:?}"));
         assert_eq!(c.len(), 2, "{name}: a varbit config is not checked yet");

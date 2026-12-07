@@ -39,6 +39,34 @@ public final class Player extends Entity {
     public PacketDispatch getPacketDispatch() { return packets; }
     public InterfaceManager getInterfaceManager() { return interfaces; }
     public FamiliarManager getFamiliarManager() { return familiars; }
+    private final core.game.node.entity.player.link.quest.QuestRepository quests = new core.game.node.entity.player.link.quest.QuestRepository();
+    private final core.game.dialogue.DialogueInterpreter interpreter = new core.game.dialogue.DialogueInterpreter();
+    public core.game.node.entity.player.link.quest.QuestRepository getQuestRepository() { return quests; }
+    public core.game.dialogue.DialogueInterpreter getDialogueInterpreter() { return interpreter; }
+    /** The case's "attrs" (recorded); "in-cutscene" is the case's "inCutscene" cutscene when it is true. */
+    @SuppressWarnings("unchecked")
+    public <T> T getAttribute(String key, T fail) {
+        W.emit("getAttribute", key);
+        if ("in-cutscene".equals(key)) return Boolean.TRUE.equals(W.state.get("inCutscene")) ? (T) new oracle.Cutscene() : fail;
+        org.json.simple.JSONObject attrs = (org.json.simple.JSONObject) W.state.get("attrs");
+        Object v = attrs == null ? null : attrs.get(key);
+        return v == null ? fail : (T) v;
+    }
+    /** Recorded and kept in the case's "attrs" (a "/save:" key without its prefix, as GameAttributes stores it). */
+    @SuppressWarnings("unchecked")
+    public void setAttribute(String key, Object value) {
+        W.emit("setAttribute", key, value);
+        org.json.simple.JSONObject attrs = (org.json.simple.JSONObject) W.state.get("attrs");
+        if (attrs == null) { attrs = new org.json.simple.JSONObject(); W.state.put("attrs", attrs); }
+        attrs.put(key.startsWith("/save:") ? key.substring(6) : key, value);
+    }
+    // Compile-only (FluffyCutscene and FluffyDialogue): each throws.
+    public void lock() { throw new UnsupportedOperationException("not modelled"); }
+    public void unlock() { throw new UnsupportedOperationException("not modelled"); }
+    public void removeAttribute(String key) { throw new UnsupportedOperationException("not modelled"); }
+    public core.game.world.map.Location getLocation() { throw new UnsupportedOperationException("not modelled"); }
+    public Locks getLocks() { throw new UnsupportedOperationException("not modelled"); }
+    public static final class Locks { public void lockMovement(int ticks) { throw new UnsupportedOperationException("not modelled"); } }
     /** Adapter: the declared inventory, a map of amounts ("held"); as a Container, the declared slots ("inventory"). */
     public static final class Inventory extends core.game.container.Container {
         public Inventory() { super("inventory"); }
@@ -55,6 +83,8 @@ public final class Player extends Entity {
             W.emit("remove", ids, all);
             return all;
         }
+        /** Recorded; true when the case's "space" (absent: true) says so. */
+        public boolean hasSpaceFor(Item item) { W.emit("hasSpaceFor", item.getId(), item.getAmount()); return !Boolean.FALSE.equals(W.state.get("space")); }
         /** An addition always succeeds. */
         public boolean add(Item item) { W.give(item.getId(), item.getAmount()); W.emit("add", item.getId(), item.getAmount()); return true; }
     }
@@ -79,5 +109,7 @@ public final class Player extends Entity {
     public static final class InterfaceManager {
         public Component open(Component component) { W.emit("open", component.getId()); return component; }
         public boolean close() { W.emit("close"); return true; }
+        /** Compile-only (FluffyDialogue). */
+        public void openTab(Component component) { throw new UnsupportedOperationException("not modelled"); }
     }
 }

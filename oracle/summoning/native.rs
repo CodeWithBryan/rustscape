@@ -9,7 +9,7 @@ use rs09_server::world::summoning::{
         self as creation, Arg, Base, CreatePulse, Error, Host, Input, Object, Prompt, Registration,
         Result,
     },
-    data,
+    data, training_room,
 };
 use serde_json::{Map, Value, json};
 
@@ -281,6 +281,82 @@ impl burden::Host for World {
     }
 }
 
+/// The training room's queries, answered from the case like the oracle's adapters.
+impl training_room::Host for World {
+    type Error = Error;
+    fn quest_stage(&mut self) -> Result<i32> {
+        self.emit(json!(["questStage"]));
+        Ok(self.number("stage"))
+    }
+    fn set_varp(&mut self, idx: i32, value: i32, save: bool) -> Result<()> {
+        self.emit(json!(["setVarp", idx, value, save]));
+        Ok(())
+    }
+    fn message(&mut self, text: &str) -> Result<()> {
+        self.emit(json!(["message", text]));
+        Ok(())
+    }
+    fn attribute(&mut self, key: &str) -> Result<bool> {
+        self.emit(json!(["getAttribute", key]));
+        Ok(self
+            .state
+            .get("attrs")
+            .and_then(|a| a[key].as_bool())
+            .unwrap_or(false))
+    }
+    fn set_attribute(&mut self, key: &str) -> Result<()> {
+        self.emit(json!(["setAttribute", key, true]));
+        let stored = key.strip_prefix("/save:").unwrap_or(key);
+        let attrs = self.state.entry("attrs").or_insert_with(|| json!({}));
+        attrs[stored] = json!(true);
+        Ok(())
+    }
+    fn in_cutscene(&mut self) -> Result<bool> {
+        self.emit(json!(["getAttribute", "in-cutscene"]));
+        Ok(self.state.get("inCutscene") == Some(&json!(true)))
+    }
+    fn cutscene_stop(&mut self) -> Result<()> {
+        self.emit(json!(["cutsceneStop", true]));
+        Ok(())
+    }
+    fn remove(&mut self, item: (i32, i32)) -> Result<bool> {
+        Host::remove_all(self, &[item])
+    }
+    fn contains(&mut self, (id, amount): (i32, i32)) -> Result<bool> {
+        Host::contains(self, id, amount)
+    }
+    fn has_space_for(&mut self, (id, amount): (i32, i32)) -> Result<bool> {
+        self.emit(json!(["hasSpaceFor", id, amount]));
+        Ok(self.state.get("space") != Some(&json!(false)))
+    }
+    fn add(&mut self, (id, amount): (i32, i32)) -> Result<bool> {
+        Host::add(self, id, amount).map(|()| true)
+    }
+    fn has_familiar(&mut self) -> Result<bool> {
+        Ok(!self.state.get("familiar").is_none_or(Value::is_null))
+    }
+    fn climb_ladder(&mut self, object: i32, option: &str) -> Result<()> {
+        self.emit(json!(["climbLadder", object, option]));
+        Ok(())
+    }
+    fn climb(&mut self, animation: i32, [x, y, z]: [i32; 3]) -> Result<()> {
+        self.emit(json!(["climb", animation, x, y, z, 0]));
+        Ok(())
+    }
+    fn send_dialogue(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["sendDialogue", lines]));
+        Ok(())
+    }
+    fn send_player_dialogue(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["sendDialogues", 0, null, lines]));
+        Ok(())
+    }
+    fn activity_start(&mut self, name: &str) -> Result<()> {
+        self.emit(json!(["activityStart", name, false, 0]));
+        Ok(())
+    }
+}
+
 fn registrations() -> Value {
     let mut defined = Vec::new();
     let mut handlers = Vec::new();
@@ -302,6 +378,13 @@ fn registrations() -> Value {
     }
     for id in [burden::STORE_INTERFACE, burden::WITHDRAW_INTERFACE] {
         components.push(json!(["component", id, burden::CLASS]));
+    }
+    for (id, key) in training_room::OPTIONS {
+        options.push(json!([
+            "option",
+            format!("{id}:{key}"),
+            training_room::CLASS
+        ]));
     }
     Value::Array([defined, handlers, components, options].concat())
 }
@@ -382,6 +465,13 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
         .map(Value::Bool),
         "option" => creation::obelisk_option(w, int(op, "id"), op["option"].as_str().unwrap())
             .map(Value::Bool),
+        "room" => training_room::handle(
+            w,
+            int(op, "id"),
+            [int(op, "x"), int(op, "y"), int(op, "z")],
+            op["option"].as_str().unwrap(),
+        )
+        .map(Value::Bool),
         // The first registered handler: ObeliskHandler on the first obelisk.
         "use" => creation::obelisk_use(w).map(Value::Bool),
         "input" => {

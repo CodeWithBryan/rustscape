@@ -21,7 +21,7 @@ fn the_fixture_is_the_one_its_provenance_names() {
 }
 
 /// Every original summoning creation case (the obelisk options, the pouch and
-/// scroll interfaces, CreatePulse) replayed over the native library with the
+/// scroll interfaces, CreatePulse, the training room) replayed over the native library with the
 /// same declared state.
 #[test]
 fn native_summoning_creation_matches_the_original_cases() {
@@ -39,5 +39,5 @@ fn native_summoning_creation_matches_the_original_cases() {
             operations += 1;
         }
     }
-    assert!(operations > 6100, "{operations} operations compared");
+    assert!(operations >= 6387, "{operations} operations compared");
 }

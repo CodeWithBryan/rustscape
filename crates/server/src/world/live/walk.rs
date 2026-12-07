@@ -968,6 +968,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Loom => return Ok(None),
                 // ObeliskOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Obelisk => return Ok(None),
+                // SummoningTrainingRoom has no getDestination override.
+                super::scenery::SceneryPlugin::TrainingRoom => return Ok(None),
                 // BarbarianOutpostCourse.getDestination(node, n).
                 super::scenery::SceneryPlugin::Agility(
                     super::items::agility::CoursePlugin::Barbarian,

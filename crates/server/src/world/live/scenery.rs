@@ -128,6 +128,8 @@ pub enum SceneryPlugin {
     Runecrafting,
     /// ObeliskOptionPlugin (super::items::summoning).
     Obelisk,
+    /// SummoningTrainingRoom (super::items::summoning).
+    TrainingRoom,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -148,6 +150,7 @@ impl SceneryPlugin {
             Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
+            Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -166,6 +169,7 @@ impl SceneryPlugin {
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
+            | Self::TrainingRoom
             | Self::Agility(_) => true,
             // HunterPlugin.isWalk(): false.
             Self::Hunter => false,
@@ -189,6 +193,7 @@ impl SceneryPlugin {
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
+            | Self::TrainingRoom
             | Self::Agility(_) => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
             Self::Hunter => true,
@@ -213,7 +218,8 @@ impl SceneryPlugin {
             | Self::Loom
             | Self::Agility(_)
             | Self::Hunter
-            | Self::Obelisk => true,
+            | Self::Obelisk
+            | Self::TrainingRoom => true,
             Self::Runecrafting => true,
         }
     }
@@ -317,6 +323,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Obelisk);
+        }
+        if handler
+            .value::<super::items::summoning::RoomPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::TrainingRoom);
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

@@ -33,6 +33,7 @@ UNMODIFIED = [
     SUMMONING + "SummoningPouch.java",
     SUMMONING + "SummoningScroll.java",
     SUMMONING + "familiar/BurdenInterfacePlugin.java",
+    SUMMONING + "SummoningTrainingRoom.java",
     "core/api/InputType.kt",
     "core/game/event/Event.kt",
     "core/game/system/task/Pulse.java",

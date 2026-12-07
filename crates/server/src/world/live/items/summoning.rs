@@ -35,6 +35,7 @@ use crate::{
             self as creation, Arg, CreatePulse, Error, Host, Input, Object, Prompt, Registration,
             Result,
         },
+        summoning::training_room,
     },
 };
 use rs09_protocol::game::updates;
@@ -65,6 +66,9 @@ pub struct SummoningWorld {
     /// `CS2Mapping.forId(1186)`'s map: `None` when the cache has no such
     /// enum or it holds no map.
     pub list_mapping: Option<HashMap<i32, String>>,
+    /// The training room scenery a running `SummoningTrainingRoom.handle`
+    /// was given (its `climbLadder` start).
+    pub room_object: Option<crate::world::doors::Handle>,
 }
 
 fn fail(e: impl std::fmt::Debug) -> Error {
@@ -542,6 +546,204 @@ impl Live {
         };
         let mut host = Summoner { live: self, p };
         Some(task.stop(&mut host).map_err(bind))
+    }
+}
+
+/// SummoningTrainingRoom, the per-id scenery option handler of the
+/// training room (`world::summoning::training_room`).
+pub struct RoomPlugin;
+impl option_handler::NativeOptionHandler for RoomPlugin {}
+
+/// `training_room::Host` over the live world, for one player.
+struct Room<'a>(Summoner<'a>);
+impl training_room::Host for Room<'_> {
+    type Error = Error;
+    fn quest_stage(&mut self) -> Result<i32> {
+        // QuestRepository.getStage: the stage the save holds for Wolf
+        // Whistle's index, 0 without one.
+        let index = WOLF_WHISTLE_INDEX;
+        let stage = self
+            .0
+            .live
+            .inner
+            .with_profile(&self.0.p, |profile| {
+                profile.persisted.quests.stages.get(index).copied()
+            })
+            .map_err(fail)?;
+        Ok(stage.unwrap_or(0))
+    }
+    fn set_varp(&mut self, idx: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.0.p.clone();
+        let set = self.0.live.inner.variables(&p, |ctx, owner| {
+            crate::player::variables::set_varp(ctx, Some(owner), idx, value, save)
+        });
+        self.0.live.inner.drain(&p);
+        set.map_err(fail)
+    }
+    fn message(&mut self, text: &str) -> Result<()> {
+        self.0.send_message(text)
+    }
+    fn attribute(&mut self, key: &str) -> Result<bool> {
+        self.0
+            .live
+            .inner
+            .canonical(&self.0.p)
+            .player
+            .attributes()
+            .boolean(key, false)
+            .map_err(fail)
+    }
+    fn set_attribute(&mut self, key: &str) -> Result<()> {
+        // GameAttributes.setAttribute: a "/save:" key is stored without
+        // its prefix and saved.
+        self.0
+            .live
+            .inner
+            .canonical(&self.0.p)
+            .player
+            .attributes()
+            .set_boolean(key, true);
+        Ok(())
+    }
+    fn in_cutscene(&mut self) -> Result<bool> {
+        // Only FluffyCutscene.open sets "in-cutscene" here, and the
+        // activity framework is not installed: never set.
+        Ok(false)
+    }
+    fn cutscene_stop(&mut self) -> Result<()> {
+        Err(Error::Binding(format!(
+            "{}CutscenePlugin.stop (the activity framework is not installed)",
+            crate::world::content::REFUSED
+        )))
+    }
+    fn remove(&mut self, item: (i32, i32)) -> Result<bool> {
+        self.0.remove_all(&[item])
+    }
+    fn contains(&mut self, (id, amount): (i32, i32)) -> Result<bool> {
+        Host::contains(&mut self.0, id, amount)
+    }
+    fn has_space_for(&mut self, (id, amount): (i32, i32)) -> Result<bool> {
+        let item = Everyday(Ctx(self.0.live)).native(id, amount);
+        let inventory = self.0.live.inner.canonical(&self.0.p).player.inventory();
+        inventory.has_space_for(Some(&item)).map_err(fail)
+    }
+    fn add(&mut self, (id, amount): (i32, i32)) -> Result<bool> {
+        let node = self.0.node();
+        let added = Everyday(Ctx(self.0.live)).add_to_inventory(&node, id, amount);
+        self.0.live.inner.drain(&self.0.p);
+        added.map_err(fail)
+    }
+    fn has_familiar(&mut self) -> Result<bool> {
+        Ok(self.0.live.has_familiar_of(self.0.p.node()))
+    }
+    fn climb_ladder(&mut self, _: i32, option: &str) -> Result<()> {
+        let object = self
+            .0
+            .live
+            .round
+            .summoning
+            .room_object
+            .clone()
+            .ok_or(Error::Null)?;
+        let p = self.0.p.clone();
+        let climbed = crate::world::global_handlers::climb::climb_ladder(
+            &mut super::super::global::GHost { live: self.0.live },
+            &super::super::global::GNode::Entity(p.clone()),
+            Some(&super::super::global::GNode::Scenery(object)),
+            Some(option),
+        );
+        self.0.live.inner.drain(&p);
+        climbed.map(|_| ()).map_err(fail)
+    }
+    fn climb(&mut self, animation: i32, destination: [i32; 3]) -> Result<()> {
+        let p = self.0.p.clone();
+        let climbed = crate::world::global_handlers::climb::climb(
+            &mut super::super::global::GHost { live: self.0.live },
+            &super::super::global::GNode::Entity(p.clone()),
+            Some(animation),
+            destination,
+            &[],
+        );
+        self.0.live.inner.drain(&p);
+        climbed.map_err(fail)
+    }
+    fn send_dialogue(&mut self, lines: &[&str]) -> Result<()> {
+        let p = self.0.p.clone();
+        let live = &mut *self.0.live;
+        let interpreter = live.interpreter_of(&p);
+        let sent = interpreter.send_dialogue(live, Some(&super::super::talk::lines(lines)));
+        live.inner.drain(&p);
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn send_player_dialogue(&mut self, lines: &[&str]) -> Result<()> {
+        // sendDialogues(player, null, lines...): the player speaks (-1)
+        // with no expression.
+        let p = self.0.p.clone();
+        let live = &mut *self.0.live;
+        let interpreter = live.interpreter_of(&p);
+        let sent = interpreter.send_dialogues_for(
+            live,
+            Some(&crate::world::dialogue::Entity::Player(p.0.clone())),
+            crate::world::dialogue::FacialExpression::or_unset(None),
+            &super::super::talk::lines(lines),
+        );
+        live.inner.drain(&p);
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn activity_start(&mut self, name: &str) -> Result<()> {
+        // ActivityManager.start(player, "fluffy cutscene", false): the
+        // activity framework is not installed in --world (docs/activities.md).
+        Err(Error::Binding(format!(
+            "{}ActivityManager.start(\"{name}\") (FluffyCutscene: the activity framework is not installed)",
+            crate::world::content::REFUSED
+        )))
+    }
+}
+
+/// Wolf Whistle's quest index (`Quests.WOLF_WHISTLE`).
+const WOLF_WHISTLE_INDEX: i32 = 146;
+
+impl Live {
+    /// `SummoningTrainingRoom.newInstance(null)`, if the class scan names
+    /// it: the handler on its seven "option:" keys.
+    /// `ActivityManager.register(new FluffyCutscene())` is not installed.
+    pub fn install_training_room(&mut self) -> std::result::Result<(), String> {
+        let scanned = crate::startup::scan::section("scan.initializable");
+        if !scanned.contains(&training_room::CLASS) {
+            return Ok(());
+        }
+        let plugin = option_handler::Handler::new(training_room::CLASS, RoomPlugin);
+        for (id, key) in training_room::OPTIONS {
+            let definition = self.walk.scene.definitions.for_id(id);
+            let handlers = definition.read().handlers.clone();
+            handlers.write().insert(
+                key.to_owned(),
+                crate::definitions::property::Property::OptionHandler(plugin.clone()),
+            );
+        }
+        Ok(())
+    }
+
+    /// `SummoningTrainingRoom.handle(player, node, option)`.
+    pub fn training_room_option(
+        &mut self,
+        player: &P,
+        object: &crate::world::doors::Handle,
+        option: &str,
+    ) -> Bound<bool> {
+        let (id, location) = {
+            let o = object.read();
+            (o.id, o.location.coordinates())
+        };
+        self.round.summoning.room_object = Some(object.clone());
+        let mut host = Room(Summoner {
+            live: self,
+            p: player.clone(),
+        });
+        let result = training_room::handle(&mut host, id, location, option);
+        self.round.summoning.room_object = None;
+        self.inner.drain(player);
+        result.map_err(bind)
     }
 }
 

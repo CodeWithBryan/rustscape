@@ -1,4 +1,4 @@
-# Summoning: creation at the obelisks and the beast of burden interface
+# Summoning: creation at the obelisks, the beast of burden interface and the training room
 
 ## Rules for changes
 
@@ -8,7 +8,8 @@
   suite::summoning::`, `cargo xtask summoning-oracle --check` (JDK 11) and the
   live_world `summoning` scenario (`RS09_LIVE_SCENARIOS=summoning`); after
   touching the familiar side also the rules of docs/familiars.md. Preserve the
-  1,904 cases. For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
+  1,989 cases (the first 1,904 unchanged from before the training room but
+  for the registrations case; the 85 room cases are last). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
   live binding in `world/live/familiars.rs`) run the same, plus the live_world
   `familiar` scenario.
 - Keep the quirks the corpus pins:
@@ -39,6 +40,18 @@
   196/124/199/234 transfer a null item, 168 throws); 199 transfers the
   container's whole amount of the id; 234 (X) prompts and answers false, a
   text answer is a ClassCastException; any other opcode answers false.
+- `SummoningTrainingRoom.handle` (`world/summoning/training_room.rs`): each
+  `quest.getStage(player)` is its own `Host::quest_stage` call in the
+  original's order (the `questVal` ternary reads it once at stage 0, three
+  times otherwise), so the recorded reads match; "close" sets 1178 to 32989
+  or `2048 + questVal`; "open" below 40 is locked, at 40 takes the key unless
+  "has-key" is set (then saves `4096 + questVal`) and sets 1178 again
+  unsaved; 28653's "climb-down" at stage 50 stops a running cutscene
+  instead of climbing; "climb-down" and "climb" answer false away from
+  2927, 3444 and 2209, 5349; the search reads `hasSpaceFor` before
+  `containsItem` and adds the bones only when none are held. Keep the
+  refusals of `ActivityManager.start("fluffy cutscene")` and
+  `CutscenePlugin.stop` by name until the activity framework is installed.
 - The live world installs the classes the class scan names: the component
   plugin of 669 and 673, ObeliskHandler as `UseWithHandler` 28 on the seven
   ids, ObeliskOptionPlugin through `SceneryDefinition.setOptionHandler`, and
@@ -57,6 +70,7 @@
 | `SummoningPouch` (slot, pouch, level, create experience, items; `forSlot`, `get`) and `SummoningScroll` (`forId`, `forItemId`, `forPouch`) | `data` (the familiar members of `SummoningPouch.get` stay in `live/familiars/pouches.rs`) |
 | `familiar/BurdenInterfacePlugin` (665 and 671) | `burden::handle`, `burden::input` |
 | `CS2Mapping.load` | `live::items::summoning::decode_cs2` (no corpus) |
+| `SummoningTrainingRoom` (`newInstance`'s seven handler keys, `handle`) | `training_room::OPTIONS`, `training_room::handle` (`FluffyCutscene` not ported) |
 
 Every outside call is a `creation::Host` method: interfaces, run scripts,
 access masks, messages, the Summoning levels, the inventory, experience,
@@ -68,10 +82,11 @@ amount prompt and the pulse manager.
 
 `cargo xtask summoning-oracle --check` (oracle/summoning, JDK 11) compiles
 SummoningCreator, SummoningCreationPlugin, ObeliskOptionPlugin,
-SummoningPouch, SummoningScroll, BurdenInterfacePlugin, InputType, Event, Pulse, SkillPulse,
+SummoningPouch, SummoningScroll, BurdenInterfacePlugin, SummoningTrainingRoom, InputType, Event, Pulse, SkillPulse,
 NodeUsageEvent, Plugin and Initializable unchanged over recording adapters
 (the scope string in fixtures/summoning/provenance.json lists them). The
-fixture holds 1,904 cases: the registrations and both enums constant by
+fixture holds 1,989 cases: the registrations (with the training room's
+seven handler keys) and both enums constant by
 constant with every slot lookup and `SummoningScroll.forPouch` of every
 pouch; renew and infuse over levels; every opcode
 on both interfaces around the slots; every pouch and scroll made, below its
@@ -83,7 +98,15 @@ BurdenInterfacePlugin with no familiar, a plain one and a beast of burden,
 every opcode on 665, 671 and others with buttons 0, 28 and 29 around the
 slots, and Store-X / Withdraw-X with numbers and strings (the familiar,
 the containers and BurdenBeast's `transfer` and `withdrawAll` are
-adapters; world/familiars' own corpus covers those).
+adapters; world/familiars' own corpus covers those); and 85 training room
+cases: the trapdoor opened, closed, reopened and climbed at every stage band
+with and without the key or "has-key", the climbs away from their tiles and
+an unknown option, the stairs, the ladder down and the body at every band
+with and without a familiar, the pouch and scroll, and a running cutscene,
+the cutscene's start answering false, and the search with the bones held,
+one bone, no space and already searched. The cutscene classes are compiled
+over adapters (ActivityManager records `activityStart`, a cutscene's `stop`
+`cutsceneStop`, ClimbActionHandler `climbLadder` and `climb`) and never run.
 `tests/summoning.rs` replays every operation's result, failure class and
 recorded calls.
 
@@ -110,6 +133,19 @@ a Summoning level of 13 to summon this familiar."), the made spirit wolf
 pouch summons NPC 6829 and spends one point (10 to 9), and Renew-points
 refills it.
 
+The training room is live (`SceneryPlugin::TrainingRoom`, installed by
+`install_training_room` on the seven per-id keys of the definitions; the
+trapdoor at 2927, 3444 is object 4039, whose varp 1178 child is 28675 or
+28676): the quest stage is the save's Wolf Whistle stage, the climbs are the
+global handlers' `climbLadder` and `climb`. `ActivityManager.start("fluffy
+cutscene")` (the stairs at stages 10 and 50) is refused by name; nothing sets
+"in-cutscene" here, so the ladder's `stop` is unreachable. The live_world
+`summoning` scenario's training room part: at stage 10 the trapdoor is
+locked and the stairs' cutscene is refused (the player stays downstairs); at
+stage 40 "Open" takes the key and sets 1178 to 4101, "Climb-down" reaches the
+obelisk cellar at 2209, 5348, the cellar ladder climbs back to 2926, 3444 and
+"Close" sets 1178 to 2053. Pikkupstix and the quest are docs/wolf-whistle.md.
+
 Charm drops are not part of this area: the drop tables' charm sections
 (`NPCDropTable` charm drops, 183 of the 444 tables in `drop_tables.json`) are
 ported and live with the drop tables (docs/drop-tables.md) and NPC death
@@ -130,9 +166,10 @@ dismisses the snail with the interface open.
 
 ## Not ported
 
-Here: the summoning training room (`SummoningTrainingRoom`), the carved evil
-turnip listener, Pikkupstix and the Wolf Whistle quest, and the
-familiar classes' special move bodies (`SpiritWolfNPC` and `ThornySnailNPC`
+Here: `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
+of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
+not installed in the live world, docs/activities.md), the carved evil turnip
+listener, familiar combat and the familiar classes' special move bodies (`SpiritWolfNPC` and `ThornySnailNPC`
 are the only classes installed; docs/familiars.md lists what of the
 familiars runs). A Java exception inside
 `CreatePulse.pulse` stops the pulse as `Pulse.update` does; the exception the

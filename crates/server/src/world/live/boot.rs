@@ -601,6 +601,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // from the enum archive (super::items::summoning).
     let enums = Archive::open(store.clone(), 17, None, Limits::default()).ok();
     live.install_summoning(enums.as_ref())?;
+    live.install_training_room()?;
     live.install_crafting_leather()?;
     live.install_crafting_pottery()?;
     live.install_cooking_recipes()?;
