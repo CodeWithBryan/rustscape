@@ -1,4 +1,5 @@
 package core.game.node.entity.player;
+import content.global.skill.summoning.familiar.FamiliarManager;
 import core.game.component.Component;
 import core.game.event.Event;
 import core.game.event.SummoningPointsRechargeEvent;
@@ -15,6 +16,7 @@ public final class Player extends Entity {
     private final Inventory inventory = new Inventory();
     private final PacketDispatch packets = new PacketDispatch();
     private final InterfaceManager interfaces = new InterfaceManager();
+    private final FamiliarManager familiars = new FamiliarManager();
     @Override public int getId() { return 0; }
     public boolean animate(Animation animation) {
         W.emit("playerAnimate", animation.getId(), animation.getDelay(), animation.getPriority() == null ? null : animation.getPriority().name());
@@ -36,8 +38,10 @@ public final class Player extends Entity {
     public Inventory getInventory() { return inventory; }
     public PacketDispatch getPacketDispatch() { return packets; }
     public InterfaceManager getInterfaceManager() { return interfaces; }
-    /** Adapter: the declared inventory, a map of amounts. */
-    public static final class Inventory {
+    public FamiliarManager getFamiliarManager() { return familiars; }
+    /** Adapter: the declared inventory, a map of amounts ("held"); as a Container, the declared slots ("inventory"). */
+    public static final class Inventory extends core.game.container.Container {
+        public Inventory() { super("inventory"); }
         /** At least the amount is held (also for an amount of zero or less). */
         public boolean containsItem(Item item) { W.emit("contains", item.getId(), item.getAmount()); return W.amount(item.getId()) >= item.getAmount(); }
         /** Each item is removed when at least its amount is held; the answer is whether every one was. */

@@ -1,4 +1,4 @@
-"""Designed corpus for summoning creation. Table rows are read from the pinned sources, not typed here."""
+"""Designed corpus for summoning creation and the beast of burden interface plugin. Table rows are read from the pinned sources, not typed here."""
 import pathlib
 import re
 
@@ -45,6 +45,10 @@ def held(*pairs):
 
 def button(component, opcode, slot, id=0):
     return dict(op="button", component=component, opcode=opcode, button=id, slot=slot)
+
+
+def burden(component, opcode, slot, id=0):
+    return dict(op="burden", component=component, opcode=opcode, button=id, slot=slot)
 
 
 def option(name, id=OBELISK):
@@ -148,6 +152,26 @@ def requests():
     # List: the mapping, a missing key, a null mapping, a null map.
     for cs2 in [lists, {}, None, False]:
         cases.append(dict(state=state(cs2=cs2), ops=[button(POUCH, LIST, s) for s in [0, 1, 51, 100]] + [button(SCROLL, LIST, 3)]))
+    # BurdenInterfacePlugin: the familiar, every opcode on both grids and around the slots, Withdraw-all, Store-X / Withdraw-X.
+    inventory = [[12158, 2], None, [995, 1000], [12158, 3]] + [None] * 24
+    beast = [[1511, 1], [995, 50], None]
+    def bob(**changes):
+        return state(**dict(dict(familiar="burden", inventory=inventory, beast=beast), **changes))
+    for familiar in [None, "plain"]:
+        cases.append(dict(state=state(familiar=familiar, inventory=inventory, beast=beast),
+                          ops=[burden(665, ONE, 0), burden(671, ONE, 0, 29), burden(671, 168, 0)]))
+    for component in [665, 671, 669, 1]:
+        for opcode in OPCODES:
+            for id in [0, 29, 28]:
+                for slot in [-1, 0, 1, 2, 3, 27, 28, 65535]:
+                    cases.append(dict(state=bob(examine={"12158": "A pouch.", "995": "Lovely money!"}),
+                                      ops=[burden(component, opcode, slot, id), enter(4)]))
+    for value in [0, -3, 7, 2147483647, "5", ""]:
+        for component in [665, 671]:
+            cases.append(dict(state=bob(), ops=[burden(component, X, 0), enter(value), enter(1)]))
+    cases.append(dict(state=bob(), ops=[burden(665, X, 0), change(familiar=None), enter(2)]))
+    cases.append(dict(state=bob(), ops=[button(POUCH, X, 0), burden(665, X, 2), enter(9)]))
+    cases.append(dict(state=bob(beast=[]), ops=[burden(671, ONE, 0), burden(671, ONE, 0, 29), burden(671, 199, 0, 29)]))
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

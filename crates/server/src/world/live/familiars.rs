@@ -12,8 +12,9 @@
 //!   `SpiritWolfNPC` (a plain combat familiar) and `ThornySnailNPC` (a beast
 //!   of burden of 3). Their `construct`, `getIds`, and the base `getText`,
 //!   `configureFamiliar`, `handleFamiliarTick` and `adjustPlayerBattle` are
-//!   answered natively ([`Class`]). Their `specialMove` bodies, every other
-//!   familiar class and `SummoningScroll` are refused by name.
+//!   answered natively ([`Class`]). Their `specialMove` bodies and every
+//!   other familiar class are refused by name; `SummoningScroll.forPouch`
+//!   is `world::summoning::data`.
 //! - A familiar's NPC is a base NPC made at runtime (`new NPC(id, null)`,
 //!   [`Live::npc_new`]); it is never an `AbstractNPC` and stays out of
 //!   `npc_classes`. Its `NPC.tick()` runs `Familiar.handleTickActions()` in
@@ -27,22 +28,27 @@
 //!   "drop" through DropListener's `summon` service, `FamiliarNPCOptionPlugin`
 //!   ("pick-up", "interact-with", "interact", "store", "withdraw" on the NPC
 //!   definitions) and `SummoningTabListener` (`on(662)`) are installed.
+//! - The beast of burden interface: `BurdenBeast.openInterface` (671 with
+//!   [`BurdenClose`], the 665 tab, the keyed `generateItems`) and
+//!   `BurdenInterfacePlugin` ([`BurdenPlugin`], `world::summoning::burden`,
+//!   replayed by the summoning corpus) with its X prompt ([`BurdenScript`]).
 //! - `FamiliarManager.parse` runs right after the save file's load (the save
 //!   parser cannot reach the world: [`FamiliarWorld::pending`]), and
 //!   `PlayerSaver.saveFamiliarManager`'s current familiar is read off the
 //!   manager before each save.
 //!
-//! Not ported here (refused by name): familiar specials and scrolls, the
-//! familiar dialogues (343823 and the per-NPC "interact"), the dismiss
-//! dialogue (`DismissDialoguePlugin`; the tab's "Dismiss now" works), the
-//! beast of burden interface (`BurdenBeast.openInterface`'s store and
-//! withdraw grids and `BurdenInterfacePlugin`), familiar combat rules (a
+//! Not ported here (refused by name): the familiar classes' special move
+//! bodies, the familiar dialogues (343823 and the per-NPC "interact"), the
+//! dismiss dialogue (`DismissDialoguePlugin`; the tab's "Dismiss now"
+//! works), familiar combat rules (a
 //! familiar as attacker or target), pet feeding, `FamiliarItemOptionPlugin`'s
-//! "release", the incubator, obelisks and pouch creation.
+//! "release" and the incubator (obelisks and pouch creation are
+//! `world::summoning`, super::items::summoning).
 pub mod pouches;
 
 use super::{P, combat::Attr, host::Live};
 use crate::player::save::ActiveFamiliar;
+use crate::world::summoning::burden as sb;
 use crate::{
     definitions::{item::Shared, option_handler},
     inventory::{
@@ -156,6 +162,129 @@ impl NativeListener for BurdenListener {
 
 /// SummonFamiliarPlugin's and FamiliarNPCOptionPlugin's objects.
 #[derive(Clone, Copy, Debug)]
+/// BurdenInterfacePlugin, the component plugin of 665 and 671.
+pub struct BurdenPlugin;
+impl crate::world::component_objects::NativeObject for BurdenPlugin {}
+
+/// The Store-X / Withdraw-X prompt's script: the player and what the
+/// handler captured.
+#[derive(Clone)]
+pub struct BurdenScript(pub P, pub sb::Prompt<Item>);
+
+fn scanned_burden() -> bool {
+    crate::startup::scan::section("scan.initializable").contains(&sb::CLASS)
+}
+
+fn burden_error(e: Error) -> sb::Error {
+    match e {
+        Error::Null => sb::Error::Null,
+        Error::Cast => sb::Error::Cast,
+        other => sb::Error::Binding(format!("{other:?}")),
+    }
+}
+
+/// `world::summoning::burden::Host` over the live world, for one player:
+/// the player's familiar manager and BurdenBeast's own `transfer` and
+/// `withdrawAll` (`world::familiars`).
+struct Burdener<'a> {
+    live: &'a mut Live,
+    p: P,
+}
+impl Burdener<'_> {
+    fn familiar(&mut self) -> Result<Familiar<Live>> {
+        let manager = self.live.familiar_manager(&self.p)?;
+        manager.familiar().ok_or(Error::Null)
+    }
+    fn store(&mut self, withdraw: bool) -> Result<Store> {
+        if withdraw {
+            self.familiar()?.container()
+        } else {
+            Ok(Store::Inventory(self.p.clone()))
+        }
+    }
+}
+impl sb::Host for Burdener<'_> {
+    type Item = Item;
+    fn has_familiar(&mut self) -> sb::Result<bool> {
+        let manager = self.live.familiar_manager(&self.p).map_err(burden_error)?;
+        Ok(manager.has_familiar())
+    }
+    fn is_burden_beast(&mut self) -> sb::Result<bool> {
+        Ok(self.familiar().map_err(burden_error)?.is_burden_beast())
+    }
+    fn capacity(&mut self, withdraw: bool) -> sb::Result<i32> {
+        let store = self.store(withdraw).map_err(burden_error)?;
+        fm::Host::capacity(self.live, &store).map_err(burden_error)
+    }
+    fn get(&mut self, withdraw: bool, slot: i32) -> sb::Result<Option<Item>> {
+        let store = self.store(withdraw).map_err(burden_error)?;
+        fm::Host::get(self.live, &store, slot).map_err(burden_error)
+    }
+    fn amount(&mut self, withdraw: bool, item: Option<&Item>) -> sb::Result<i32> {
+        let Some(item) = item else { return Ok(0) };
+        let store = self.store(withdraw).map_err(burden_error)?;
+        fm::Host::get_amount(self.live, &store, item).map_err(burden_error)
+    }
+    fn transfer(&mut self, item: Option<Item>, amount: i32, withdraw: bool) -> sb::Result<()> {
+        let familiar = self.familiar().map_err(burden_error)?;
+        familiar
+            .transfer(self.live, item, amount, withdraw)
+            .map_err(burden_error)
+    }
+    fn withdraw_all(&mut self) -> sb::Result<()> {
+        let familiar = self.familiar().map_err(burden_error)?;
+        familiar.withdraw_all(self.live).map_err(burden_error)
+    }
+    fn examine(&mut self, item: &Item) -> sb::Result<Option<String>> {
+        Ok(self.live.inner.items.for_id(item.id).read().examine.clone())
+    }
+    fn send_message(&mut self, message: &str) -> sb::Result<()> {
+        fm::Host::packet_message(self.live, &self.p, message).map_err(burden_error)
+    }
+    fn send_input(&mut self, prompt: sb::Prompt<Item>) -> sb::Result<()> {
+        let p = self.p.clone();
+        self.live
+            .burden_prompt(&p, "Enter the amount:", BurdenScript(p.clone(), prompt))
+            .map_err(|e| sb::Error::Binding(format!("{e:?}")))
+    }
+}
+
+impl Live {
+    /// `BurdenInterfacePlugin.handle`: a button of 665 or 671.
+    pub fn burden_button(
+        &mut self,
+        p: &P,
+        component: i32,
+        opcode: i32,
+        button: i32,
+        slot: i32,
+    ) -> sb::Result<bool> {
+        let mut host = Burdener {
+            live: self,
+            p: p.clone(),
+        };
+        let result = sb::handle(&mut host, component, opcode, button, slot);
+        self.inner.drain(p);
+        result
+    }
+    /// The Store-X / Withdraw-X prompt answered.
+    pub fn burden_amount(&mut self, script: &BurdenScript, value: &sb::Input) -> sb::Result<()> {
+        let p = script.0.clone();
+        let mut host = Burdener {
+            live: self,
+            p: p.clone(),
+        };
+        let result = sb::input(&mut host, script.1.clone(), value);
+        self.inner.drain(&p);
+        result
+    }
+}
+
+/// The close event `BurdenBeast.openInterface` sets on 671:
+/// `closeSingleTab()`, then true (`Inner::close_event`).
+pub struct BurdenClose;
+impl crate::world::component_objects::NativeObject for BurdenClose {}
+
 pub struct SummonPlugin;
 impl option_handler::NativeOptionHandler for SummonPlugin {}
 #[derive(Clone, Copy, Debug)]
@@ -504,6 +633,15 @@ impl Live {
             }
             self.inner.familiars.registered.push(name);
         }
+        // BurdenInterfacePlugin.newInstance: ComponentDefinition.put(665)
+        // and put(671).
+        if scanned_burden() {
+            for id in [sb::STORE_INTERFACE, sb::WITHDRAW_INTERFACE] {
+                self.inner.registry.for_id(id).write().plugin =
+                    Some(crate::world::component_objects::Plugin::new(BurdenPlugin));
+            }
+            self.inner.familiars.registered.push(sb::CLASS);
+        }
         // SummoningTabListener: a Kotlin InterfaceListener.
         if crate::startup::scan::section("scan.contentInterfaces").contains(&TAB_LISTENER) {
             use crate::world::interface_listeners::Callback;
@@ -590,9 +728,8 @@ impl Live {
                 if !familiar.is_burden_beast() {
                     fm::Host::packet_message(self, p, "This is not a beast of burden.")?;
                 } else {
-                    return refuse(
-                        "BurdenBeast.openInterface (the beast of burden interface and BurdenInterfacePlugin)",
-                    );
+                    // ((BurdenBeast) familiar).openInterface().
+                    familiar.open_interface(self)?;
                 }
             }
             _ => {}
@@ -1371,17 +1508,28 @@ impl fm::Host for Live {
         })
     }
     fn open(&mut self, player: &P, id: i32) -> Result<bool> {
-        refuse("BurdenBeast.openInterface (the beast of burden interface is not installed)")
+        // interfaceManager.open(new Component(id)) != null.
+        self.familiar_ui(player, |inner, m| {
+            crate::world::interfaces::open_id(inner, m, id).map(|c| c.is_some())
+        })
     }
     fn set_close_event(&mut self, player: &P, id: i32) -> Result<()> {
-        refuse(
-            "BurdenBeast.openInterface's close event (the beast of burden interface is not installed)",
-        )
+        // .setCloseEvent(...) on the component open just answered:
+        // BurdenClose (closeSingleTab(), then true).
+        let manager = self.inner.canonical(player).player.manager();
+        let opened = manager.fields.read().opened.clone();
+        let component = opened
+            .filter(|c| c.read().id == id)
+            .ok_or_else(|| bind(format!("no opened component {id} for its close event")))?;
+        component.write().close_event =
+            Some(crate::world::component_objects::Close::new(BurdenClose));
+        Ok(())
     }
     fn open_single_tab(&mut self, player: &P, id: i32) -> Result<()> {
-        refuse(
-            "BurdenBeast.openInterface's single tab (the beast of burden interface is not installed)",
-        )
+        self.familiar_ui(player, |inner, m| {
+            let c = inner.registry.component(id);
+            crate::world::interfaces::open_single_tab(inner, m, &c).map(|_| ())
+        })
     }
     fn close_single_tab(&mut self, player: &P) -> Result<()> {
         self.familiar_ui(player, |inner, m| {
@@ -1399,7 +1547,18 @@ impl fm::Host for Live {
         y: i32,
         key: i32,
     ) -> Result<()> {
-        refuse("InterfaceContainer.generateItems (the beast of burden interface is not installed)")
+        // The keyed InterfaceContainer.generateItems (super::global_ui).
+        let rows: Vec<Option<WireItem>> = items.iter().map(wire).collect();
+        let generated = super::global_ui::generate_wire_items(
+            self,
+            player,
+            items.len(),
+            || Ok(rows),
+            options,
+            [interface, child, x, y, key],
+        );
+        self.inner.drain(player);
+        generated.map(|_| ()).map_err(bind)
     }
     fn container_packet(
         &mut self,
@@ -1634,19 +1793,43 @@ impl fm::Host for Live {
         }
     }
     fn item_stackable(&mut self, id: i32) -> Result<bool> {
-        refuse("ItemDefinition.isStackable from a beast of burden (storing is not installed)")
+        Ok(self.inner.items.for_id(id).read().is_stackable())
     }
     fn item_tradeable(&mut self, id: i32) -> Result<bool> {
-        refuse("ItemDefinition.isTradeable from a beast of burden (storing is not installed)")
+        let definition = self.inner.items.for_id(id);
+        crate::inventory::item::definition_tradeable(&definition).map_err(bind)
     }
     fn item_bankable(&mut self, id: i32) -> Result<bool> {
-        refuse("ItemDefinition BANKABLE from a beast of burden (storing is not installed)")
+        // getConfiguration(BANKABLE, true): absent or null is the default.
+        use crate::definitions::property::Property;
+        let definition = self.inner.items.for_id(id);
+        let definition = definition.read();
+        match definition
+            .handlers
+            .get(crate::definitions::item_config::constants::BANKABLE)
+        {
+            None | Some(Property::Null) => Ok(true),
+            Some(Property::Bool(value)) => Ok(*value),
+            Some(_) => Err(Error::Cast),
+        }
     }
     fn item_value(&mut self, item: &Item) -> Result<i32> {
-        refuse("Item.getValue from a beast of burden (storing is not installed)")
+        // Item.getValue() is a long; the one caller compares it with 50000,
+        // so a value past the int range answers i32::MAX.
+        let value = NativeItem::new(item.id, item.amount, 0, &self.inner.items)
+            .value(&self.inner.items)
+            .map_err(bind)?;
+        Ok(value.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32)
     }
     fn item_name(&mut self, item: &Item) -> Result<String> {
-        refuse("Item.getName from the familiar framework (a forager's or a pet's message)")
+        // Item.getName(): the definition's name (null for none).
+        self.inner
+            .items
+            .for_id(item.id)
+            .read()
+            .name
+            .clone()
+            .ok_or(Error::Null)
     }
     fn item_definition_name(&mut self, id: i32) -> Result<String> {
         refuse("ItemDefinition.getName from the familiar framework (pet feeding)")
@@ -1678,7 +1861,13 @@ impl fm::Host for Live {
         Ok(pouches::get(id))
     }
     fn scroll(&mut self, pouch_id: i32) -> Result<Option<Scroll>> {
-        refuse("SummoningScroll.forPouch (familiar specials and scrolls are not ported)")
+        // SummoningScroll.forPouch (world::summoning::data).
+        Ok(
+            crate::world::summoning::data::scroll_for_pouch(pouch_id).map(|s| Scroll {
+                item_id: s.item_id,
+                experience: s.experience,
+            }),
+        )
     }
     fn construct(
         &mut self,

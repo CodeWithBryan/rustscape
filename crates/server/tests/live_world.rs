@@ -14586,7 +14586,11 @@ async fn summoning_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
 ///   exactly one wolf each time.
 /// - "Dismiss now" (196 on 662:53) dismisses it.
 /// - The thorny snail: summoned, the tab's withdraw-all answers "Your
-///   familiar is not carrying any items.", dismissed.
+///   familiar is not carrying any items."; the tab's special move without
+///   a scroll is refused; "Store" (NPC option 3) opens the beast of burden
+///   interface (671, container 30); Store-1 stores a log, Store-X 40 coins,
+///   Withdraw-1 takes the log back, Withdraw-all the rest; dismissed with
+///   the interface open (its close event closes the store tab).
 /// - The kitten: dropped (DropListener's summon), it grows and gets hungry
 ///   for a few ticks, the save keeps it as currentPet with its details, a
 ///   relog restores it, and "Pick-up" (NPC option 1) puts it back.
@@ -14600,7 +14604,14 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         "traceone",
         "famone",
         start,
-        &[(0, 12047, 1), (1, 1555, 1), (2, 12019, 1)],
+        &[
+            (0, 12047, 1),
+            (1, 1555, 1),
+            (2, 12019, 1),
+            (3, 1511, 1),
+            (4, 1511, 1),
+            (5, 995, 100),
+        ],
         |save| {
             save["quests"]["questStages"]
                 .as_array_mut()
@@ -14805,6 +14816,76 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         said(c, from, "Your familiar is not carrying any items.")
     })
     .await;
+    // The tab's special move (any other button): no scroll held.
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the special without a scroll",
+        |c| {
+            said(
+                c,
+                from,
+                "You do not have enough scrolls left to do this special move.",
+            )
+        },
+    )
+    .await;
+    // "Store": the beast of burden interface.
+    let (snail, _) = nearest_npcs(&one, &[6806])[0];
+    let opened = one.opened.len();
+    one.send(npc_option3(snail as i32)).await;
+    one.until_pinging(
+        Duration::from_secs(15),
+        "the beast of burden interface",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 671) && c.containers.contains_key(&30),
+    )
+    .await;
+    let held = |c: &Client, container: i32, id: i32| -> i32 {
+        c.containers
+            .get(&container)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    // Store-1 (155 on 665:0) of a log.
+    let log = one.slot_of(93, 1511).expect("a log");
+    one.send(if_button(155, 665, 0, log)).await;
+    one.until_pinging(Duration::from_secs(10), "a log stored", |c| {
+        held(c, 30, 1511) == 1 && held(c, 93, 1511) == 1
+    })
+    .await;
+    // Store-X (234) of the coins, 40.
+    let coins = one.slot_of(93, 995).expect("the coins");
+    one.send(if_button(234, 665, 0, coins)).await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(frame(23, &[&40i32.to_be_bytes()])).await;
+    one.until_pinging(Duration::from_secs(10), "40 coins stored", |c| {
+        held(c, 30, 995) == 40 && held(c, 93, 995) == 60
+    })
+    .await;
+    // Withdraw-1 (155 on 671:27) of the log, then Withdraw-all (671:29).
+    let stored = one.containers[&30]
+        .iter()
+        .find(|(_, (id, _))| *id == 1511)
+        .map(|(slot, _)| *slot)
+        .expect("the stored log");
+    one.send(if_button(155, 671, 27, stored)).await;
+    one.until_pinging(Duration::from_secs(10), "the log withdrawn", |c| {
+        held(c, 30, 1511) == 0 && held(c, 93, 1511) == 2
+    })
+    .await;
+    one.send(if_button(155, 671, 29, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "everything withdrawn", |c| {
+        held(c, 30, 995) == 0 && held(c, 93, 995) == 100
+    })
+    .await;
+    eprintln!("famone: stored a log and 40 coins in the thorny snail and withdrew them");
     one.send(if_button(196, 662, 53, -1)).await;
     one.until_pinging(Duration::from_secs(10), "the thorny snail dismissed", |c| {
         nearest_npcs(c, &[6806]).is_empty() && varp(c, 448) == Some(-1)

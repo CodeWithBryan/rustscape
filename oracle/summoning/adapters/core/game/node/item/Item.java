@@ -7,4 +7,5 @@ public class Item extends Node {
     public Item(int id, int amount) { this.id = id; this.amount = amount; }
     @Override public int getId() { return id; }
     public int getAmount() { return amount; }
+    public core.cache.def.impl.ItemDefinition getDefinition() { return core.cache.def.impl.ItemDefinition.forId(id); }
 }

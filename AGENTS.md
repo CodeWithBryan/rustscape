@@ -210,7 +210,7 @@ list of what else to run.
 | Projectile paths and line of sight | `world/pathfinding/projectile.rs` | [docs/projectile.md](docs/projectile.md) | `suite::projectile::`, `projectile-oracle` |
 | Projectiles and their chunk flag | `world/projectiles.rs` | [docs/projectiles.md](docs/projectiles.md) | `suite::projectiles::`, `projectiles-oracle` |
 | Familiars | `world/familiars` | [docs/familiars.md](docs/familiars.md) | `suite::familiars::`, `familiars-oracle` |
-| Summoning creation (obelisks, pouches, scrolls, renew points) | `world/summoning`, `world/live/items/summoning.rs` | [docs/summoning.md](docs/summoning.md) | `suite::summoning::`, `summoning-oracle`, live_world `summoning` |
+| Summoning creation (obelisks, pouches, scrolls, renew points) and the beast of burden interface | `world/summoning`, `world/live/items/summoning.rs`, `world/live/familiars.rs` | [docs/summoning.md](docs/summoning.md) | `suite::summoning::`, `summoning-oracle`, live_world `summoning` and `familiar` |
 | Player death and graves | `world/player_death` | [docs/player-death.md](docs/player-death.md) | `suite::player_death::`, `player-death-oracle` |
 | Wilderness and dark zones | `world/wilderness_zone.rs`, `world/dark_zone.rs` | [docs/wilderness.md](docs/wilderness.md) | `suite::wilderness::`, `wilderness-oracle` |
 | Helpers (AttackListener, debug, hasGraveAt) | `world/helpers.rs` | [docs/helpers.md](docs/helpers.md) | `suite::helpers::`, `helpers-oracle` |

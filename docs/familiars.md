@@ -36,8 +36,11 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   right after the save's load (a saved familiar of a class not installed
   is held and written back, never fails the login), the current familiar
   is written before each save, an unrendered familiar's call runs its
-  walking queue update (player_walk gained walking_update). Specials,
-  scrolls, the familiar dialogues, the beast of burden interface, familiar
+  walking queue update (player_walk gained walking_update). The beast of
+  burden interface (openInterface, BurdenInterfacePlugin from
+  world/summoning/burden.rs, the item definition reads of isAllowed) and
+  SummoningScroll.forPouch are joined there (docs/summoning.md). The
+  familiar classes' specialMove bodies, the familiar dialogues, familiar
   combat (a named refusal in isAttackable) and every other familiar class
   are refused by name there; after touching it run the live_world `familiar` scenario. See
   docs/familiars.md and docs/live-world.md.
@@ -254,8 +257,9 @@ list (54 stand-in calls become 51) and the three varbits come from the port.
 ## Not ported
 
 The individual familiar classes (their specials, dialogues, `configureFamiliar`
-listeners), scrolls in use and the summoning tab's specials (pouch and scroll
-creation at the obelisks and renewing points are docs/summoning.md),
+listeners) and the special move bodies (pouch and scroll creation at the
+obelisks, renewing points and `BurdenInterfacePlugin` are docs/summoning.md;
+in the live world a special move's checks run up to `specialMove`),
 remote viewing, the incubator, the familiar dialogue/feed/item/NPC option
 plugins, and `Familiar.getCombatStyle` overrides (the port answers MAGIC, the
 base; no content class of the corpus overrides it).

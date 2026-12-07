@@ -1,4 +1,4 @@
-"""Unmodified summoning creation sources (pouches, scrolls, the obelisk options) over a recording world.
+"""Unmodified summoning creation sources (pouches, scrolls, the obelisk options) and the beast of burden interface plugin over a recording world.
 
 Java/Kotlin are the test oracle only. --check never rewrites the fixture.
 """
@@ -32,6 +32,7 @@ UNMODIFIED = [
     SUMMONING + "ObeliskOptionPlugin.java",
     SUMMONING + "SummoningPouch.java",
     SUMMONING + "SummoningScroll.java",
+    SUMMONING + "familiar/BurdenInterfacePlugin.java",
     "core/api/InputType.kt",
     "core/game/event/Event.kt",
     "core/game/system/task/Pulse.java",
@@ -42,6 +43,9 @@ UNMODIFIED = [
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
+    SUMMONING + "familiar/BurdenBeast.java",
+    SUMMONING + "familiar/Familiar.java",
+    SUMMONING + "familiar/FamiliarManager.java",
     "core/api/ContentAPI.kt",
     "core/cache/def/impl/CS2Mapping.java",
     "core/cache/def/impl/ItemDefinition.java",
@@ -66,7 +70,7 @@ OBSERVED = [
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged SummoningCreator (with CreatePulse and SummoningNode), SummoningCreationPlugin (with ObeliskHandler), "
-    "ObeliskOptionPlugin, SummoningPouch, SummoningScroll, core.api.InputType, Event, Pulse, SkillPulse, NodeUsageEvent, Plugin "
+    "ObeliskOptionPlugin, SummoningPouch, SummoningScroll, BurdenInterfacePlugin, core.api.InputType, Event, Pulse, SkillPulse, NodeUsageEvent, Plugin "
     "and Initializable, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. ContentAPI's Boolean "
     "sendInputDialogue, Animation's two short constructors and create, Graphics.create and the Skills constants are pinned text "
     "spliced verbatim. Player, Item, Scenery, Location, the inventory (a map of amounts: containsItem is true when at least the "
@@ -87,7 +91,12 @@ SCOPE = (
     "prompt's handler with an Integer or a String, and pulse() and stop() of the pulse the last run kept, not Pulse.update(): "
     "nothing here establishes on which ticks a pulse runs, that a finished pulse is stopped, how a pulse's exception is caught, "
     "or how PulseManager replaces a running pulse. No live world, original Container/Skills arithmetic, cache enum, interface "
-    "dispatch, input prompt or item definition behaviour is established by this corpus."
+    "dispatch, input prompt or item definition behaviour is established by this corpus. For BurdenInterfacePlugin the "
+    "familiar manager (the case's declared familiar: none, a plain Familiar or a BurdenBeast), the beast's container and the "
+    "inventory as a Container (declared slots read by capacity, get and the original getAmount) and BurdenBeast's transfer and "
+    "withdrawAll (recorded, not run: world/familiars' own corpus covers them) are adapters; the driver calls handle with the "
+    "component, opcode, button and slot it names and item 0. The tables operation also answers SummoningScroll.forPouch for "
+    "every pouch id and a few others."
 )
 
 

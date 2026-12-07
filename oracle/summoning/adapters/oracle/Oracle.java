@@ -4,6 +4,7 @@ import content.global.skill.summoning.ObeliskOptionPlugin;
 import content.global.skill.summoning.SummoningCreationPlugin;
 import content.global.skill.summoning.SummoningPouch;
 import content.global.skill.summoning.SummoningScroll;
+import content.global.skill.summoning.familiar.BurdenInterfacePlugin;
 import core.game.component.Component;
 import core.game.interaction.NodeUsageEvent;
 import core.game.node.item.Item;
@@ -21,6 +22,7 @@ import org.json.simple.parser.JSONParser;
 public final class Oracle {
     private static SummoningCreationPlugin creation;
     private static ObeliskOptionPlugin obelisk;
+    private static BurdenInterfacePlugin burden;
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -29,6 +31,8 @@ public final class Oracle {
         creation.newInstance(null);
         obelisk = new ObeliskOptionPlugin();
         obelisk.newInstance(null);
+        burden = new BurdenInterfacePlugin();
+        burden.newInstance(null);
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
         for (String line; (line = in.readLine()) != null; ) {
@@ -103,7 +107,12 @@ public final class Oracle {
                 JSONArray lookups = new JSONArray();
                 for (int i = -2; i <= 80; i++)
                     lookups.add(W.list(i, name(SummoningPouch.forSlot(i)), name(SummoningScroll.forId(i))));
-                return W.list(pouches, scrolls, lookups);
+                JSONArray forPouch = new JSONArray();
+                for (int id : new int[] {-1, 0, 12047, 12043, 12019, 12007, 12790, 12776, 12155})
+                    forPouch.add(W.list(id, name(SummoningScroll.forPouch(id))));
+                for (SummoningPouch p : SummoningPouch.values())
+                    forPouch.add(W.list(p.getPouchId(), name(SummoningScroll.forPouch(p.getPouchId()))));
+                return W.list(pouches, scrolls, lookups, forPouch);
             }
             case "set":
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
@@ -111,6 +120,9 @@ public final class Oracle {
             case "button":
                 return creation.handle(W.player, new Component(number(op, "component")), number(op, "opcode"), number(op, "button"),
                                        number(op, "slot"), 0);
+            case "burden":
+                return burden.handle(W.player, new Component(number(op, "component")), number(op, "opcode"), number(op, "button"),
+                                     number(op, "slot"), 0);
             case "option":
                 return obelisk.handle(W.player, new Scenery(number(op, "id"), new Location(2209, 5344, 0)), (String) op.get("option"));
             case "use": {

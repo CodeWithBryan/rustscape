@@ -1,4 +1,4 @@
-# Summoning: creation at the obelisks
+# Summoning: creation at the obelisks and the beast of burden interface
 
 ## Rules for changes
 
@@ -8,7 +8,9 @@
   suite::summoning::`, `cargo xtask summoning-oracle --check` (JDK 11) and the
   live_world `summoning` scenario (`RS09_LIVE_SCENARIOS=summoning`); after
   touching the familiar side also the rules of docs/familiars.md. Preserve the
-  1,119 cases.
+  1,904 cases. For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
+  live binding in `world/live/familiars.rs`) run the same, plus the live_world
+  `familiar` scenario.
 - Keep the quirks the corpus pins:
   - `CreatePulse` reads `RegionManager.getObject(2209, 5344, 0)` when it is
     made, at whichever obelisk the player stands: it animates that object
@@ -30,6 +32,13 @@
     compared as the original receives them ("infuse-pouch", "renew-points").
   - "renew-points" compares the dynamic and static levels with `==`: a
     boosted level is set back down.
+- `BurdenInterfacePlugin.handle`: no familiar or not a beast of burden
+  answers false; 671 is the beast's container, every other component the
+  inventory; the slot is read only inside the container's capacity; a null
+  item answers true unless the button is 29 (then 155 is Withdraw-all and
+  196/124/199/234 transfer a null item, 168 throws); 199 transfers the
+  container's whole amount of the id; 234 (X) prompts and answers false, a
+  text answer is a ClassCastException; any other opcode answers false.
 - The live world installs the classes the class scan names: the component
   plugin of 669 and 673, ObeliskHandler as `UseWithHandler` 26 on the seven
   ids, ObeliskOptionPlugin through `SceneryDefinition.setOptionHandler`, and
@@ -46,6 +55,7 @@
 | `SummoningCreationPlugin.ObeliskHandler` | `creation::obelisk_use`, `OBELISKS`, `OBELISK_ITEMS` |
 | `ObeliskOptionPlugin.handle` | `creation::obelisk_option` |
 | `SummoningPouch` (slot, pouch, level, create experience, items; `forSlot`, `get`) and `SummoningScroll` (`forId`, `forItemId`, `forPouch`) | `data` (the familiar members of `SummoningPouch.get` stay in `live/familiars/pouches.rs`) |
+| `familiar/BurdenInterfacePlugin` (665 and 671) | `burden::handle`, `burden::input` |
 | `CS2Mapping.load` | `live::items::summoning::decode_cs2` (no corpus) |
 
 Every outside call is a `creation::Host` method: interfaces, run scripts,
@@ -58,16 +68,22 @@ amount prompt and the pulse manager.
 
 `cargo xtask summoning-oracle --check` (oracle/summoning, JDK 11) compiles
 SummoningCreator, SummoningCreationPlugin, ObeliskOptionPlugin,
-SummoningPouch, SummoningScroll, InputType, Event, Pulse, SkillPulse,
+SummoningPouch, SummoningScroll, BurdenInterfacePlugin, InputType, Event, Pulse, SkillPulse,
 NodeUsageEvent, Plugin and Initializable unchanged over recording adapters
 (the scope string in fixtures/summoning/provenance.json lists them). The
-fixture holds 1,119 cases: the registrations and both enums constant by
-constant with every slot lookup; renew and infuse over levels; every opcode
+fixture holds 1,904 cases: the registrations and both enums constant by
+constant with every slot lookup and `SummoningScroll.forPouch` of every
+pouch; renew and infuse over levels; every opcode
 on both interfaces around the slots; every pouch and scroll made, below its
 level, short of one item and with nothing; the amounts against what is held;
 Infuse-X and Transform-X with numbers and strings; the missing or other
 object at 2209, 5344; the world changing under a running pulse; and "List"
-over a mapping, a missing key, a null mapping and a null map.
+over a mapping, a missing key, a null mapping and a null map; and
+BurdenInterfacePlugin with no familiar, a plain one and a beast of burden,
+every opcode on 665, 671 and others with buttons 0, 28 and 29 around the
+slots, and Store-X / Withdraw-X with numbers and strings (the familiar,
+the containers and BurdenBeast's `transfer` and `withdrawAll` are
+adapters; world/familiars' own corpus covers those).
 `tests/summoning.rs` replays every operation's result, failure class and
 recorded calls.
 
@@ -99,12 +115,26 @@ Charm drops are not part of this area: the drop tables' charm sections
 ported and live with the drop tables (docs/drop-tables.md) and NPC death
 (docs/npc-death.md).
 
+The beast of burden interface is live (`world/live/familiars.rs`): "Store"
+and "Withdraw" on a beast of burden run `BurdenBeast.openInterface` (671 with
+its close event, the 665 store tab, the keyed `generateItems` of both grids,
+the container refresh), `BurdenInterfacePlugin` is the component plugin of
+665 and 671 with its X prompt, and `isAllowed` reads the item definitions
+(value, tradeable, `BANKABLE`, the name). `SummoningScroll.forPouch` answers
+the familiar framework, so a special move's checks (special points, the
+scroll held, the distance) run; the familiar classes' `specialMove` bodies
+are still refused by name. The live_world `familiar` scenario stores a log
+and 40 coins (Store-1, Store-X) in a thorny snail, withdraws them (Withdraw-1,
+Withdraw-all), is refused the tab's special move without a scroll and
+dismisses the snail with the interface open.
+
 ## Not ported
 
 Here: the summoning training room (`SummoningTrainingRoom`), the carved evil
 turnip listener, Pikkupstix and the Wolf Whistle quest, and the
-familiar specials, scrolls in use and the beast of burden interface
-(docs/familiars.md lists what of the familiars runs). A Java exception inside
+familiar classes' special move bodies (`SpiritWolfNPC` and `ThornySnailNPC`
+are the only classes installed; docs/familiars.md lists what of the
+familiars runs). A Java exception inside
 `CreatePulse.pulse` stops the pulse as `Pulse.update` does; the exception the
 original's `stop()` would then throw escapes as a binding error (it cannot
 happen in this world: the object at 2209, 5344 is in the cache).

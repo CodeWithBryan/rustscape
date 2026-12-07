@@ -39,5 +39,5 @@ fn native_summoning_creation_matches_the_original_cases() {
             operations += 1;
         }
     }
-    assert!(operations > 4400, "{operations} operations compared");
+    assert!(operations > 6100, "{operations} operations compared");
 }

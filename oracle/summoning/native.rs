@@ -4,6 +4,7 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::summoning::{
+    burden,
     creation::{
         self as creation, Arg, Base, CreatePulse, Error, Host, Input, Object, Prompt, Registration,
         Result,
@@ -24,10 +25,21 @@ fn bits(v: f64) -> String {
 pub struct World {
     state: Map<String, Value>,
     trace: Vec<Value>,
-    input: Option<Prompt>,
+    input: Option<Pending>,
     pulse: Option<CreatePulse>,
 }
+/// The last amount prompt's handler: SummoningCreator's or BurdenInterfacePlugin's.
+enum Pending {
+    Creation(Prompt),
+    Burden(burden::Prompt<(i32, i32)>),
+}
+
 impl World {
+    fn slots(&self, withdraw: bool) -> &Vec<Value> {
+        self.state[if withdraw { "beast" } else { "inventory" }]
+            .as_array()
+            .unwrap()
+    }
     fn emit(&mut self, row: Value) {
         self.trace.push(row);
     }
@@ -185,7 +197,7 @@ impl Host for World {
     }
     fn send_input(&mut self, prompt: Prompt) -> Result<()> {
         self.emit(json!(["input", "NUMERIC", "Enter the amount:"]));
-        self.input = Some(prompt);
+        self.input = Some(Pending::Creation(prompt));
         Ok(())
     }
     fn run_pulse(&mut self, mut pulse: CreatePulse) -> Result<()> {
@@ -214,6 +226,61 @@ impl Host for World {
     }
 }
 
+impl burden::Host for World {
+    type Item = (i32, i32);
+    fn has_familiar(&mut self) -> Result<bool> {
+        Ok(!self.state["familiar"].is_null())
+    }
+    fn is_burden_beast(&mut self) -> Result<bool> {
+        Ok(self.state["familiar"] == "burden")
+    }
+    fn capacity(&mut self, withdraw: bool) -> Result<i32> {
+        Ok(self.slots(withdraw).len() as i32)
+    }
+    fn get(&mut self, withdraw: bool, slot: i32) -> Result<Option<(i32, i32)>> {
+        let row = &self.slots(withdraw)[slot as usize];
+        Ok((!row.is_null()).then(|| {
+            (
+                row[0].as_i64().unwrap() as i32,
+                row[1].as_i64().unwrap() as i32,
+            )
+        }))
+    }
+    fn amount(&mut self, withdraw: bool, item: Option<&(i32, i32)>) -> Result<i32> {
+        let Some(&(id, _)) = item else { return Ok(0) };
+        Ok(self
+            .slots(withdraw)
+            .iter()
+            .filter(|row| !row.is_null() && row[0].as_i64() == Some(id as i64))
+            .map(|row| row[1].as_i64().unwrap() as i32)
+            .sum())
+    }
+    fn transfer(&mut self, item: Option<(i32, i32)>, amount: i32, withdraw: bool) -> Result<()> {
+        self.emit(json!([
+            "transfer",
+            item.map(|(i, a)| json!([i, a])),
+            amount,
+            withdraw
+        ]));
+        Ok(())
+    }
+    fn withdraw_all(&mut self) -> Result<()> {
+        self.emit(json!(["withdrawAll"]));
+        Ok(())
+    }
+    fn examine(&mut self, item: &(i32, i32)) -> Result<Option<String>> {
+        Host::examine(self, item.0)
+    }
+    fn send_message(&mut self, message: &str) -> Result<()> {
+        Host::send_message(self, message)
+    }
+    fn send_input(&mut self, prompt: burden::Prompt<(i32, i32)>) -> Result<()> {
+        self.emit(json!(["input", "NUMERIC", "Enter the amount:"]));
+        self.input = Some(Pending::Burden(prompt));
+        Ok(())
+    }
+}
+
 fn registrations() -> Value {
     let mut defined = Vec::new();
     let mut handlers = Vec::new();
@@ -232,6 +299,9 @@ fn registrations() -> Value {
             ])),
             Registration::Option(name) => options.push(json!(["option", name, OPTION])),
         }
+    }
+    for id in [burden::STORE_INTERFACE, burden::WITHDRAW_INTERFACE] {
+        components.push(json!(["component", id, burden::CLASS]));
     }
     Value::Array([defined, handlers, components, options].concat())
 }
@@ -272,7 +342,12 @@ fn tables() -> Value {
             ])
         })
         .collect();
-    json!([pouches, scrolls, lookups])
+    let for_pouch: Vec<Value> = [-1, 0, 12047, 12043, 12019, 12007, 12790, 12776, 12155]
+        .into_iter()
+        .chain(data::POUCHES.iter().map(|p| p.pouch_id))
+        .map(|id| json!([id, data::scroll_for_pouch(id).map(|s| s.name)]))
+        .collect();
+    json!([pouches, scrolls, lookups, for_pouch])
 }
 
 fn int(op: &Value, key: &str) -> i32 {
@@ -297,19 +372,37 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             int(op, "slot"),
         )
         .map(Value::Bool),
+        "burden" => burden::handle(
+            w,
+            int(op, "component"),
+            int(op, "opcode"),
+            int(op, "button"),
+            int(op, "slot"),
+        )
+        .map(Value::Bool),
         "option" => creation::obelisk_option(w, int(op, "id"), op["option"].as_str().unwrap())
             .map(Value::Bool),
         // The first registered handler: ObeliskHandler on the first obelisk.
         "use" => creation::obelisk_use(w).map(Value::Bool),
         "input" => {
-            let Some(prompt) = w.input else {
+            let Some(prompt) = w.input.take() else {
                 return Ok(json!("no input"));
             };
             let value = match &op["value"] {
                 Value::Number(n) => Input::Int(n.as_i64().unwrap() as i32),
                 other => Input::Text(other.as_str().unwrap().to_owned()),
             };
-            creation::input(w, prompt, &value).map(|()| Value::Null)
+            let answered = match prompt {
+                Pending::Creation(p) => {
+                    w.input = Some(Pending::Creation(p));
+                    creation::input(w, p, &value)
+                }
+                Pending::Burden(p) => {
+                    w.input = Some(Pending::Burden(p.clone()));
+                    burden::input(w, p, &value)
+                }
+            };
+            answered.map(|()| Value::Null)
         }
         "pulse" => {
             let Some(mut pulse) = w.pulse.take() else {
