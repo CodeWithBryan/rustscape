@@ -16166,6 +16166,7 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     tokio::time::sleep(Duration::from_secs(2)).await;
     farming_shed_part(address, saves).await;
     farming_pay_part(address, saves).await;
+    farming_dig_part(address, saves).await;
 }
 
 /// The tool leprechaun at Falador (3021 at 3053, 3304): potatoes used on
@@ -16284,6 +16285,64 @@ async fn farming_shed_part(address: std::net::SocketAddr, saves: &std::path::Pat
 
 /// "Exchange" in the tool leprechaun's (3021) options.
 const LEPRECHAUN_EXCHANGE_OPTION: i32 = 3;
+/// DigUpPatchDialogue: a spade on growing potatoes asks "Are you sure you
+/// want to dig up this patch?"; "Yes" digs and clears the patch to weeded
+/// soil.
+async fn farming_dig_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let allotment = cache_varbit(708);
+    let far = 4_000_000_000_000i64;
+    let patch = [FALADOR_ALLOTMENT_X, FALADOR_ALLOTMENT_Y];
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let shown = |c: &Client, from: usize, text: &str| {
+        let lines: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        lines.join(" ").contains(text)
+    };
+    write_save_with(
+        &players,
+        "traceone",
+        "farmdig",
+        [patch[0], patch[1] - 2, 0],
+        &[(0, 952, 1)],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
+            "patch-diseased": false, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
+            "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+    );
+    let mut dig = enter(address, "farmdig").await;
+    dig.until(Duration::from_secs(10), "the growing potatoes", |c| {
+        client_varbit(c, allotment) == Some(7)
+    })
+    .await;
+    let from = dig.texts.len();
+    dig.send(use_with_scenery(952, 0, 8550, patch[0], patch[1]))
+        .await;
+    dig.until_pinging(Duration::from_secs(30), "the dig-up question", |c| {
+        shown(c, from, "Are you sure you want to dig up this patch?")
+            && shown(c, from, "Yes, I want to clear it for new crops.")
+    })
+    .await;
+    let from = dig.messages.len();
+    dig.send(continue_option(228, 2)).await;
+    dig.until_pinging(Duration::from_secs(30), "the patch dug up", |c| {
+        said(c, from, "You start digging the farming patch...")
+            && said(
+                c,
+                from,
+                "You have successfully cleared this patch for new crops.",
+            )
+            && client_varbit(c, allotment) == Some(3)
+    })
+    .await;
+    eprintln!("farming: farmdig dug up the growing potatoes with a spade");
+    dig.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// Elstan's (2323) "Pay (north-west)" in its definition.
 const ELSTAN_PAY_NW_OPTION: i32 = 3;
 

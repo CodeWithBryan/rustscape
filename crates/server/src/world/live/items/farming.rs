@@ -20,8 +20,8 @@
 //! WolpertingerNPC` are false (the live world summons neither:
 //! super::super::familiars ports the spirit wolf, the thorny snail and
 //! pets). `SkillingTool.getHatchet` is the gathering library's over the
-//! gathering host (super::woodcutting). Refused by name:
-//! DigUpPatchDialogue (the spade on a living patch).
+//! gathering host (super::woodcutting). DigUpPatchDialogue (the spade on a
+//! living patch) is super::dig's.
 use super::{
     super::{
         farming::LiveFarm,
@@ -107,6 +107,11 @@ pub struct FarmWorld {
     pub file: Option<crate::world::dialogue::File<Live>>,
     /// The dialogue `attemptPay` opened, opened once the patch map is back.
     pub opened: Option<crate::world::farming::farmers::PayDialogue>,
+    /// The DigUpPatchDialogue being handled (super::dig).
+    pub plugin: Option<crate::world::dialogue::Plugin<Live>>,
+    /// The patch UseWithPatchHandler opens DigUpPatchDialogue for, opened
+    /// once the patch map is back.
+    pub dig: Option<FarmingPatch>,
 }
 
 /// A running farming pulse: a patch's or a compost bin's.
@@ -348,10 +353,11 @@ impl Actions for Farm<'_, '_> {
             .map_err(fail)?;
         Ok(tool.map(|t| t.animation))
     }
-    fn dig_up_dialogue(&mut self, _: FarmingPatch) -> Result<()> {
-        Err(Error::Binding(
-            "not ported in the live world: DigUpPatchDialogue (the spade on a living patch)".into(),
-        ))
+    fn dig_up_dialogue(&mut self, fp: FarmingPatch) -> Result<()> {
+        // `openDialogue(player, 67984003, patch)`: opened by Live::patch_use
+        // once the patch map is back (super::dig).
+        self.farm.live.round.farming.dig = Some(fp);
+        Ok(())
     }
     fn queue(&mut self, script: Script) -> Result<()> {
         let function = Function::new(FunctionKind::Void, script.lambda(), Queued::Farming(script));
@@ -537,9 +543,12 @@ impl Live {
             let scenery = with.read();
             (scenery.id, scenery.location.coordinates())
         };
-        self.with_farm(&p, Some(at), |h, crops| {
+        self.round.farming.dig = None;
+        let used = self.with_farm(&p, Some(at), |h, crops| {
             actions::use_with(h, crops, used, object)
-        })
+        })?;
+        self.open_dig_up(&p)?;
+        Ok(used)
     }
 
     /// CropHarvester.handle or InspectionHandler.handle.

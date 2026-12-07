@@ -162,6 +162,8 @@ public final class W {
     public static final Map<String, kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean>> onHandlers = new HashMap<>();
     /** The DialogueFile the last openDialogue opened (or the driver made). */
     public static core.game.dialogue.DialogueFile file;
+    /** The DigUpPatchDialogue the driver opened. */
+    public static core.game.dialogue.DialoguePlugin plugin;
     public static boolean listed(String key, int id) {
         Object v = state.get(key);
         return v != null && ((JSONArray) v).contains((long) id);

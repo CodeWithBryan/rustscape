@@ -82,6 +82,7 @@ fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
     }
     W.emit("openDialogue", dialogue)
 }
+fun sendDialogueOptions(player: Player, title: String, vararg options: String) { W.emit("options", title, options.joinToString("|")) }
 fun getQuestStage(player: Player, quest: Quests): Int = (W.state["questStage"] as Number?)?.toInt() ?: 0
 
 /* NOTE */

@@ -54,6 +54,7 @@ UNMODIFIED = [
     "content/global/skill/farming/Farmers.kt",
     "content/global/skill/farming/FarmerPayOptionHandler.kt",
     "content/global/skill/farming/FarmerPayOptionDialogue.kt",
+    "content/global/skill/farming/DigUpPatchDialogue.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -83,6 +84,7 @@ OBSERVED = [
     "core/game/dialogue/DialogueInterpreter.java",
     "core/cache/def/impl/ItemDefinition.java",
     "core/game/dialogue/DialogueFile.kt",
+    "core/game/dialogue/DialoguePlugin.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -118,7 +120,9 @@ SCOPE = (
     "dialogue, end and showTopics (the topics it shows; the interpreter's option interface and the topic choice are not "
     "covered: the driver sets the stage the choice would and calls handle), InteractionListener.on records its options and "
     "keeps the handler, openDialogue of a DialogueFile records its class and NPC, ContentAPI note is spliced, "
-    "getQuestStage answers a declared stage and Player.isMale a declared flag."
+    "getQuestStage answers a declared stage and Player.isMale a declared flag. DigUpPatchDialogue is unchanged too: "
+    "DialoguePlugin is an adapter with its player and stage fields and a recorded end(); sendDialogueOptions records its "
+    "title and options; the driver calls open with the patch and handle with a button, and runs the queued script's stages."
 )
 
 

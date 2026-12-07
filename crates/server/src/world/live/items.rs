@@ -57,6 +57,7 @@ pub mod crafting_stations;
 pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
+pub mod dig;
 pub mod doors;
 pub mod everyday;
 pub mod farmers;

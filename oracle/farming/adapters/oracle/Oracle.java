@@ -51,6 +51,7 @@ public final class Oracle {
         W.scripts.clear();
         W.input = null;
         W.file = null;
+        W.plugin = null;
         W.onHandlers.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
@@ -282,6 +283,18 @@ public final class Oracle {
             case "note": return W.useAny.invoke(PLAYER, new core.game.node.item.Item(num(op, "item"), 1), new core.game.node.entity.npc.NPC(num(op, "npc")));
             case "leprechaun": return new content.global.skill.farming.ToolLeprechaunHandler().handle(PLAYER,
                     op.get("npc") == null ? null : new core.game.node.entity.npc.NPC(num(op, "npc")), (String) op.get("option"));
+            case "digOpen": {
+                W.plugin = new content.global.skill.farming.DigUpPatchDialogue(PLAYER).newInstance(PLAYER);
+                Patch p = FarmingPatch.valueOf((String) op.get("patch")).getPatchFor(PLAYER, true);
+                boolean r = W.plugin.open(p);
+                JSONArray out = new JSONArray(); out.add(r); out.add(W.plugin.stage);
+                return out;
+            }
+            case "digHandle": {
+                boolean r = W.plugin.handle(0, num(op, "button"));
+                JSONArray out = new JSONArray(); out.add(r); out.add(W.plugin.stage);
+                return out;
+            }
             case "payListen": new content.global.skill.farming.FarmerPayOptionHandler().defineListeners(); return null;
             case "pay": {
                 kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean> h = W.onHandlers.get((String) op.get("option"));

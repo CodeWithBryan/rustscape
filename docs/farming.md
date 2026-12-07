@@ -11,7 +11,7 @@ what must be preserved.
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
   change to `world/live/farming.rs`, `world/live/items/farming.rs`, the
   CropGrowth arms of the command host or the timers' `Farmed` wrapper.
-  Preserve the 5,314 cases. The leprechaun dialogues are content-kit ports
+  Preserve the 5,417 cases. The leprechaun dialogues are content-kit ports
   (`world/content/global/tool_leprechaun*_dialogue.rs`): after a change
   there run `cargo xtask tool-leprechaun-dialogue-oracle --check`,
   `tool-leprechaun-goth-dialogue-oracle` and
@@ -90,6 +90,7 @@ dialogue).
 | `ToolLeprechaunHandler` ("exchange", "teleport") | `leprechaun::handle` |
 | `ToolLeprechaunDialogue`, `ToolLeprechaunGothDialogue` (content kit) | `content::global::tool_leprechaun_dialogue` (`Leprechaun`, `Kind`), `tool_leprechaun_goth_dialogue` |
 | `ToolLeprechaunOnVacationDialogue` (content kit) | `content::global::tool_leprechaun_on_vacation_dialogue` |
+| `DigUpPatchDialogue` (`open`, `handle`, the queued script: the tree's roots and the scarecrow back) | `dig::DigUp` over `dig::DigTalk`, `actions::Script::DigUp`, `dig::script` |
 | `Farmers` (25 constants, `forId`) | `farmers::FARMERS`, `farmers::farmer_patches` |
 | `FarmerPayOptionHandler` (both `on(IntType.NPC, ...)`, `attemptPay`) | `farmers::PAY_OPTIONS`, `farmers::pay_target`, `farmers::attempt_pay` |
 | `FarmerPayOptionDialogue` (every stage, quick pay and the full offer, the spirit tree's three items, the calquat's quest check, the tree removal) | `farmers::PayDialogue` over `farmers::Talk` |
@@ -101,7 +102,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (5,314 cases) is
+- `fixtures/farming/oracle.jsonl` (5,417 cases) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -151,7 +152,13 @@ call outside these classes is a required method with no default.
   grown and diseased) on six patch types, quick and not, with and without
   the 200 coins and an NPC; the grown tree's removal; the calquat before
   and after Jungle Potion; stages without their fields and no file; the
-  spirit tree paid with notes and with a missing item.
+  spirit tree paid with notes and with a missing item. DigUpPatchDialogue
+  (103 cases): opened on eight patch/plantable pairs (allotment, two trees,
+  two fruit trees, scarecrow, marigolds, bush) in weeds, weeded, growing,
+  grown, dead, and for the trees at the stump state and one past it, plus
+  tree patches with no plantable past the weeds (the original's NPE), each
+  answered "Yes" and "No" with the queued script run to its end; a second
+  handle; the script after the patch changed under it.
 - The three leprechaun dialogues have their own content-kit corpora
   (`fixtures/tool-leprechaun-dialogue`, 560 cases;
   `fixtures/tool-leprechaun-goth-dialogue`, 560;
@@ -231,8 +238,10 @@ call outside these classes is a required method with no default.
   pulse manager and the scripts as WEAK scripts of the ScriptProcessor.
   `familiarManager.familiar is GiantEntNPC` and `is WolpertingerNPC` answer
   false (neither familiar can be summoned in the live world); the hatchet is
-  `SkillingTool.getHatchet` of the gathering port; DigUpPatchDialogue is refused by
-  name; `hasRequirement` is the live quest framework's.
+  `SkillingTool.getHatchet` of the gathering port; DigUpPatchDialogue is
+  `items/dig.rs`'s native DialoguePlugin (67984003, registered when
+  `scan.initializable` names it), opened with the patch once the spade's
+  use has put the patch map back; `hasRequirement` is the live quest framework's.
 - `FarmingPatch.forObjectID` reads the cache definition's varbit
   (`configFileId`).
 - The command host binds `getOrStartTimer<CropGrowth>`, `getPatches`,
@@ -280,13 +289,16 @@ call outside these classes is a required method with no default.
   which is not ported. live_world `farming` ends with the pay part:
   `farmpay` pays Elstan's "Pay (north-west)" (option 3) two buckets of
   compost for growing potatoes ("Yes" in "Pay 2 buckets of compost?"), is
-  refused a second payment, and the save holds `patch-paidprot` true.
+  refused a second payment, and the save holds `patch-paidprot` true. Then
+  the dig part: `farmdig` uses a spade on growing potatoes, answers "Yes"
+  to "Are you sure you want to dig up this patch?", and the patch is
+  cleared ("You have successfully cleared this patch for new crops.",
+  varbit 708 back to 3).
 
 ## Not ported
 
 Everything of `content/global/skill/farming` outside the table above:
-`DigUpPatchDialogue` (refused by name), `FarmingPatchZone` (Githan), the
-gardeners' own dialogue (`content/global/dialogue/GardenerDialoguePlugin`,
+`FarmingPatchZone` (Githan), the gardeners' own dialogue (`content/global/dialogue/GardenerDialoguePlugin`,
 which opens the full payment offer), the sacks and baskets
 (`BasketsAndSacks`, `SackBasketOptionHandler`) and the seedlings and
 saplings (`SeedOnPlantPot`, `SeedlingListener`, the `SeedlingGrowth` and

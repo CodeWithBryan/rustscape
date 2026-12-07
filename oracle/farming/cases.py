@@ -537,6 +537,7 @@ def requests():
     cases += compost_cases()
     cases += leprechaun_cases()
     cases += farmer_cases()
+    cases += dig_cases()
     return cases
 
 
@@ -875,6 +876,51 @@ def farmer_cases():
     for held in [{4013: 5, 4015: 1, 9083: 1}, {4012: 5, 4014: 1}, {4012: 10, 4014: 2, 9082: 2}]:
         cases.append(dict(state=fstate(held=held), ops=grow("KARAMJA_SPIRIT_TREE", "SPIRIT_SAPLING", 2)
                           + [op("payFile", patch="KARAMJA_SPIRIT_TREE", quick=True, npc=4562), handle(), handle(20), handle(1)]))
+    return cases
+
+
+def dig_cases():
+    """DigUpPatchDialogue: open on each kind of patch state, both answers, the queued script to its end."""
+    cases = []
+    ps = {p["name"]: p for p in patches()}
+    pl = {p["name"]: p for p in plantables()}
+
+    def grow(name, plant, stage):
+        return [op("varbit", id=ps[name]["varbit"], value=3), call(name, "plant", arg=plant), put(name, stage=stage)]
+    rows = []
+    for name, plant in [("S_FALADOR_ALLOTMENT_NW", "POTATO_SEED"), ("LUMBRIDGE_TREE", "OAK_SAPLING"),
+                        ("CATHERBY_FRUIT_TREE", "APPLE_SAPLING"), ("S_FALADOR_FLOWER_C", "SCARECROW"),
+                        ("S_FALADOR_FLOWER_C", "MARIGOLD_SEED"), ("CHAMPIONS_GUILD_BUSH", "REDBERRY_SEED"),
+                        ("VARROCK_TREE", "MAGIC_SAPLING"), ("BRIMHAVEN_FRUIT_TREE", "PALM_SAPLING")]:
+        v, p = ps[name]["varbit"], pl[plant]
+        stages = max(p["stages"], 1)
+        rows += [(name, [op("varbit", id=v, value=0)]), (name, [op("varbit", id=v, value=3)]),
+                 (name, grow(name, plant, 1)), (name, grow(name, plant, stages)),
+                 (name, grow(name, plant, 1) + [put(name, dead=True)])]
+        if ps[name]["type"] == "TREE_PATCH":
+            rows.append((name, grow(name, plant, stages) + [op("varbit", id=v, value=p["value"] + p["stages"] + 2)]))
+            rows.append((name, grow(name, plant, stages) + [op("varbit", id=v, value=p["value"] + p["stages"] + 1)]))
+        if ps[name]["type"] == "FRUIT_TREE_PATCH":
+            rows.append((name, grow(name, plant, stages) + [op("varbit", id=v, value=p["value"] + 25)]))
+            rows.append((name, grow(name, plant, stages) + [op("varbit", id=v, value=p["value"] + 26)]))
+    # A tree or fruit tree patch with no plantable in a state past the weeds.
+    rows += [("LUMBRIDGE_TREE", [op("varbit", id=ps["LUMBRIDGE_TREE"]["varbit"], value=20)]),
+             ("CATHERBY_FRUIT_TREE", [op("varbit", id=ps["CATHERBY_FRUIT_TREE"]["varbit"], value=40)])]
+    for name, ops in rows:
+        for button in [1, 2]:
+            tail = [op("digOpen", patch=name), op("digHandle", button=button)]
+            tail += [op("script", index=0, stage=n) for n in range(4)]
+            cases.append(dict(state=state(held={}), ops=ops + tail))
+    # The handle at stage 1000 and a second handle after the answer.
+    cases.append(dict(state=state(held={}), ops=[op("varbit", id=708, value=0), op("digOpen", patch="S_FALADOR_ALLOTMENT_NW"),
+                                                  op("digHandle", button=1), op("digHandle", button=1)]))
+    # The script after the patch changed: weeds grown back, a new crop planted.
+    for after in [[op("varbit", id=ps["LUMBRIDGE_TREE"]["varbit"], value=0)], grow("LUMBRIDGE_TREE", "WILLOW_SAPLING", 2)]:
+        p = pl["OAK_SAPLING"]
+        ops = grow("LUMBRIDGE_TREE", "OAK_SAPLING", p["stages"]) + [op("varbit", id=ps["LUMBRIDGE_TREE"]["varbit"], value=p["value"] + p["stages"] + 2),
+                                                                    op("digOpen", patch="LUMBRIDGE_TREE"), op("digHandle", button=1)]
+        ops += after + [op("script", index=0, stage=n) for n in range(3)]
+        cases.append(dict(state=state(held={}), ops=ops))
     return cases
 
 

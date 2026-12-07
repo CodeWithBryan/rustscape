@@ -34,7 +34,7 @@ pub const WILLOW_BRANCH: i32 = 5933;
 pub const FARMING: i32 = 19;
 
 const RAKE_ANIM: i32 = 2273;
-const SPADE_DIG_ANIM: i32 = 830;
+pub(crate) const SPADE_DIG_ANIM: i32 = 830;
 const TROWEL_DIG_ANIM: i32 = 2272;
 const POUR_BUCKET_ANIM: i32 = 2283;
 const SEED_DIBBER_ANIM: i32 = 2291;
@@ -44,7 +44,7 @@ const SECATEURS_TREE_ANIM: i32 = 2277;
 const MAGIC_SECATEURS_TREE_ANIM: i32 = 3340;
 
 const FARMING_RAKING: i32 = 2442;
-const DIGSPADE: i32 = 1470;
+pub(crate) const DIGSPADE: i32 = 1470;
 const FARMING_PLANTCURE: i32 = 2438;
 const FARMING_WATERING: i32 = 2446;
 const FARMING_COMPOST: i32 = 2427;
@@ -266,6 +266,8 @@ pub enum Script {
         item: (i32, i32),
         required: Option<i32>,
     },
+    /// DigUpPatchDialogue's "Yes" (its `patch` field).
+    DigUp { patch: Option<FarmingPatch> },
 }
 
 impl Script {
@@ -275,6 +277,7 @@ impl Script {
             Self::Dig { .. } => "UseWithPatchHandler$defineListeners$1$1",
             Self::Cure { .. } => "UseWithPatchHandler$defineListeners$1$4",
             Self::Plant { .. } => "UseWithPatchHandler$defineListeners$1$7",
+            Self::DigUp { .. } => "DigUpPatchDialogue$handle$1",
         }
     }
 }
@@ -1161,6 +1164,7 @@ pub fn script(
             }
             _ => h.stop_executing(),
         },
+        Script::DigUp { patch } => super::dig::script(h, crops, *patch, stage),
         Script::Cure { patch, item } => match stage {
             0 => {
                 h.animate(PLANT_CURE_ANIM)?;

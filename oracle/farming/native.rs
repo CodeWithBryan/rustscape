@@ -14,6 +14,7 @@ use rs09_server::{
         actions::{self, Actions, FarmPulse, Script},
         compost::{self, BinPulse, Compost, CompostBins},
         data,
+        dig::{DigTalk, DigUp},
         farmers::{self, Expression, PayDialogue, Talk, Topic},
         leprechaun::{self, Held, Input, InputKind, Noting, Pending, Store},
     },
@@ -108,6 +109,8 @@ pub struct World<'d> {
     file: Option<PayDialogue>,
     file_npc: Option<i32>,
     file_stage: i32,
+    /// The DigUpPatchDialogue the driver opened.
+    dig: Option<DigUp>,
     /// The `on` options registered (FarmerPayOptionHandler).
     pay_listened: bool,
 }
@@ -513,6 +516,39 @@ impl Talk for World<'_> {
         self.file_stage = 0;
         Ok(())
     }
+}
+
+impl DigTalk for World<'_> {
+    fn options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        self.emit(json!(["options", title, options.join("|")]));
+        Ok(())
+    }
+    fn end(&mut self) -> Result<()> {
+        self.emit(json!(["end"]));
+        Ok(())
+    }
+}
+
+/// DigUpPatchDialogue's ops (`digOpen`, `digHandle`).
+fn dig_step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
+    Ok(match op["op"].as_str().unwrap() {
+        "digOpen" => {
+            let fp = farming_patch(op["patch"].as_str().unwrap());
+            let c = crops(slot, w)?;
+            let mut d = DigUp::default();
+            w.dig = Some(d);
+            let r = d.open(w, c, fp);
+            w.dig = Some(d);
+            json!([r?, d.stage])
+        }
+        "digHandle" => {
+            let mut d = w.dig.ok_or(Error::Null)?;
+            let r = d.handle(w, op["button"].as_i64().unwrap() as i32);
+            w.dig = Some(d);
+            json!([r?, d.stage])
+        }
+        other => panic!("unknown op {other}"),
+    })
 }
 
 /// The farmers' ops (`payListen`, `pay`, `payFile`, `fileHandle`).
@@ -1055,6 +1091,7 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
         }
         other if other.starts_with("bin") => bin_step(op, w),
         "payListen" | "pay" | "payFile" | "fileHandle" => pay_step(op, w, slot),
+        "digOpen" | "digHandle" => dig_step(op, w, slot),
         "leprechaunListen" | "storeOpen" | "storeClose" | "storeButton" | "storeInput" | "note"
         | "leprechaun" => leprechaun_step(op, w),
         other => panic!("unknown op {other}"),
@@ -1100,6 +1137,7 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
         file_npc: None,
         file_stage: 0,
         pay_listened: false,
+        dig: None,
     };
     let mut bin_order: Vec<i64> = Vec::new();
     let mut slot: Option<Crops> = None;
