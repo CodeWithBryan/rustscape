@@ -1,0 +1,255 @@
+package oracle;
+
+import content.global.skill.farming.CompostType;
+import content.global.skill.farming.FarmingPatch;
+import content.global.skill.farming.Patch;
+import content.global.skill.farming.PatchType;
+import content.global.skill.farming.Plantable;
+import content.global.skill.farming.timers.CropGrowth;
+import core.game.node.entity.player.Player;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+
+/** Drives the unmodified farming sources over the recording world, one JSON case per line. */
+public final class Oracle {
+    private static final Player PLAYER = new Player();
+
+    public static void main(String[] args) throws Throwable {
+        JSONParser parser = new JSONParser();
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        PrintStream out = new PrintStream(System.out, false, "UTF-8");
+        boolean first = true;
+        for (String line; (line = in.readLine()) != null; ) {
+            if (line.isEmpty()) continue;
+            JSONObject c = (JSONObject) parser.parse(line);
+            if (first) {
+                // The first case declares the patch definitions every case shares.
+                W.defs = (JSONObject) c.get("defs");
+                first = false;
+            }
+            c.put("expected", run(c, parser));
+            out.println(c.toJSONString());
+        }
+        out.flush();
+    }
+
+    private static Object copy(Object o, JSONParser parser) throws Exception {
+        return parser.parse(((org.json.simple.JSONAware) o).toJSONString());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray run(JSONObject c, JSONParser parser) throws Exception {
+        W.state = (JSONObject) copy(c.get("state"), parser);
+        W.timers.clear();
+        JSONArray results = new JSONArray();
+        for (Object o : (JSONArray) c.get("ops")) {
+            JSONObject op = (JSONObject) o;
+            W.trace = new JSONArray();
+            JSONObject result = new JSONObject();
+            try {
+                result.put("result", step(op, parser));
+            } catch (Exception e) {
+                result.put("throws", failure(e));
+            }
+            result.put("trace", W.trace);
+            result.put("patches", patches());
+            result.put("varbits", copy(W.state.get("varbits"), parser));
+            results.add(result);
+        }
+        return results;
+    }
+
+    private static String failure(Exception e) {
+        if (e instanceof NullPointerException) return "Null";
+        if (e instanceof NumberFormatException) return "Number";
+        if (e instanceof IndexOutOfBoundsException) return "Index";
+        if (e instanceof ClassCastException) return "Cast";
+        if (e instanceof IllegalStateException) return e.getMessage();
+        return e.getClass().getName();
+    }
+
+    private static CropGrowth crops() {
+        return (CropGrowth) W.timers.get(CropGrowth.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object patches() {
+        CropGrowth crops = crops();
+        if (crops == null) return null;
+        JSONArray all = new JSONArray();
+        for (Patch p : crops.getPatches()) all.add(fields(p));
+        return all;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONObject fields(Patch p) {
+        JSONObject f = new JSONObject();
+        f.put("patch", p.getPatch().ordinal());
+        f.put("plantable", p.getPlantable() == null ? -1 : p.getPlantable().ordinal());
+        f.put("stage", p.getCurrentGrowthStage());
+        f.put("diseased", p.isDiseased());
+        f.put("dead", p.isDead());
+        f.put("watered", p.isWatered());
+        f.put("nextGrowth", p.getNextGrowth());
+        f.put("harvestAmt", p.getHarvestAmt());
+        f.put("checkHealth", p.isCheckHealth());
+        f.put("diseaseMod", p.getDiseaseMod());
+        f.put("compost", p.getCompost().ordinal());
+        f.put("protectionPaid", p.getProtectionPaid());
+        f.put("cropLives", p.getCropLives());
+        return f;
+    }
+
+    private static int num(JSONObject op, String key) { return ((Number) op.get(key)).intValue(); }
+
+    @SuppressWarnings("unchecked")
+    private static Object step(JSONObject op, JSONParser parser) throws Exception {
+        String kind = (String) op.get("op");
+        switch (kind) {
+            case "data": return data();
+            case "clock": W.state.put("clock", op.get("value")); return null;
+            case "minute": W.state.put("minute", op.get("value")); return null;
+            case "varbit": ((JSONObject) W.state.get("varbits")).put(op.get("id").toString(), op.get("value")); return null;
+            case "get": {
+                FarmingPatch fp = FarmingPatch.valueOf((String) op.get("patch"));
+                Patch p = fp.getPatchFor(PLANTER, Boolean.TRUE.equals(op.get("add")));
+                return fields(p);
+            }
+            case "run": return crops().run(PLAYER);
+            case "register": crops().onRegister(PLAYER); return null;
+            case "delay": return crops().getInitialRunDelay();
+            case "save": {
+                JSONObject root = new JSONObject();
+                crops().save(root, PLAYER);
+                return root.toJSONString();
+            }
+            case "load": {
+                CropGrowth timer = new CropGrowth();
+                W.timers.put(CropGrowth.class, timer);
+                timer.parse((JSONObject) parser.parse((String) op.get("data")), PLAYER);
+                if (Boolean.TRUE.equals(op.get("register"))) timer.onRegister(PLAYER);
+                return null;
+            }
+            case "set": return set(op);
+            case "call": return call(op);
+            default: throw new RuntimeException("unknown op " + kind);
+        }
+    }
+
+    private static final Player PLANTER = PLAYER;
+
+    private static Patch patch(JSONObject op) {
+        return FarmingPatch.valueOf((String) op.get("patch")).getPatchFor(PLAYER, true);
+    }
+
+    private static Object set(JSONObject op) {
+        Patch p = patch(op);
+        JSONObject f = (JSONObject) op.get("fields");
+        for (Object key : f.keySet()) {
+            Object v = f.get(key);
+            switch ((String) key) {
+                case "plantable": p.setPlantable(v == null ? null : Plantable.valueOf((String) v)); break;
+                case "stage": p.setCurrentGrowthStage(((Number) v).intValue()); break;
+                case "diseased": p.setDiseased((Boolean) v); break;
+                case "dead": p.setDead((Boolean) v); break;
+                case "watered": p.setWatered((Boolean) v); break;
+                case "nextGrowth": p.setNextGrowth(((Number) v).longValue()); break;
+                case "harvestAmt": p.setHarvestAmt(((Number) v).intValue()); break;
+                case "checkHealth": p.setCheckHealth((Boolean) v); break;
+                case "diseaseMod": p.setDiseaseMod(((Number) v).intValue()); break;
+                case "compost": p.setCompost(CompostType.valueOf((String) v)); break;
+                case "protectionPaid": p.setProtectionPaid((Boolean) v); break;
+                case "cropLives": p.setCropLives(((Number) v).intValue()); break;
+                default: throw new RuntimeException("unknown field " + key);
+            }
+        }
+        return null;
+    }
+
+    private static Object call(JSONObject op) {
+        Patch p = patch(op);
+        String method = (String) op.get("method");
+        switch (method) {
+            case "plant": p.plant(Plantable.valueOf((String) op.get("arg"))); return null;
+            case "update": p.update(); return null;
+            case "updateBit": p.updateBit(); return null;
+            case "cureDisease": p.cureDisease(); return null;
+            case "water": p.water(); return null;
+            case "clear": p.clear(); return null;
+            case "setNewHarvestAmount": p.setNewHarvestAmount(); return null;
+            case "rollLivesDecrement": p.rollLivesDecrement(num(op, "level"), Boolean.TRUE.equals(op.get("magic"))); return null;
+            case "regrowIfTreeStump": p.regrowIfTreeStump(); return null;
+            case "setCurrentState": p.setCurrentState(num(op, "arg")); return null;
+            case "setVisualState": p.setVisualState(num(op, "arg")); return null;
+            case "ensureStateSanity": return p.ensureStateSanity(num(op, "arg"));
+            case "isFlowerProtected": return p.isFlowerProtected();
+            case "getFruitOrBerryCount": return p.getFruitOrBerryCount();
+            case "getStageGrowthMinutes": return p.getStageGrowthMinutes();
+            case "isWeedy": return p.isWeedy();
+            case "isEmptyAndWeeded": return p.isEmptyAndWeeded();
+            case "isChoppedFruitTree": return p.isChoppedFruitTree();
+            case "isGrown": return p.isGrown();
+            case "isCheckable": return p.isCheckable();
+            case "isFertilized": return p.isFertilized();
+            default: throw new RuntimeException("unknown method " + method);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONObject data() {
+        JSONObject d = new JSONObject();
+        JSONArray types = new JSONArray();
+        for (PatchType t : PatchType.values()) {
+            JSONArray row = new JSONArray();
+            row.add(t.name()); row.add(t.getStageGrowthTime()); row.add(t.displayName());
+            types.add(row);
+        }
+        d.put("patchTypes", types);
+        JSONArray compost = new JSONArray();
+        for (CompostType t : CompostType.values()) compost.add(t.name());
+        d.put("compost", compost);
+        JSONArray plantables = new JSONArray();
+        for (Plantable p : Plantable.values()) {
+            JSONArray row = new JSONArray();
+            row.add(p.name()); row.add(p.getItemID()); row.add(p.getDisplayName()); row.add(p.getValue());
+            row.add(p.getStages()); row.add(W.bits(p.getPlantingXP())); row.add(W.bits(p.getHarvestXP()));
+            row.add(W.bits(p.getCheckHealthXP())); row.add(p.getRequiredLevel()); row.add(p.getApplicablePatch().name());
+            row.add(p.getHarvestItem()); row.add(item(p.getProtectionItem()));
+            row.add(p.getProtectionFlower() == null ? null : p.getProtectionFlower().name());
+            row.add(item(p.getProtectionItemSecondary())); row.add(item(p.getProtectionItemTertiary()));
+            plantables.add(row);
+        }
+        d.put("plantables", plantables);
+        JSONArray patches = new JSONArray();
+        for (FarmingPatch p : FarmingPatch.values()) {
+            JSONArray row = new JSONArray();
+            row.add(p.name()); row.add(p.getVarbit()); row.add(p.getType().name());
+            patches.add(row);
+        }
+        d.put("patches", patches);
+        JSONArray nodes = new JSONArray();
+        nodes.addAll(FarmingPatch.Companion.getPatchNodes());
+        d.put("nodes", nodes);
+        JSONArray forItem = new JSONArray();
+        for (Plantable p : Plantable.values()) {
+            Plantable f = Plantable.forItemID(p.getItemID());
+            forItem.add(f == null ? null : f.name());
+        }
+        d.put("forItem", forItem);
+        return d;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object item(core.game.node.item.Item item) {
+        if (item == null) return null;
+        JSONArray row = new JSONArray();
+        row.add(item.getId()); row.add(item.getAmount());
+        return row;
+    }
+}

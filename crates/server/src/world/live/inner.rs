@@ -350,7 +350,7 @@ impl Inner {
     pub fn environment_run<T>(
         &mut self,
         p: &P,
-        f: impl FnOnce(&Player, &State, &mut Environment<'_, LiveTimers<'_, '_>, Rest>) -> T,
+        f: impl FnOnce(&Player, &State, &mut Environment<'_, LiveTimers<'_, '_, '_>, Rest>) -> T,
     ) -> T {
         let player = self.canonical(p).player.clone();
         // The timers of the file: content::Natives over the save host
@@ -367,6 +367,7 @@ impl Inner {
         let registry = self.timers.registry.clone();
         let first = !self.timers.registered;
         self.timers.registered = true;
+        let farming = self.saving_farming(p);
         let mut saving = super::timers::Saving {
             ticks: self.ticks,
             players,
@@ -384,17 +385,22 @@ impl Inner {
                 familiars: None,
             },
             failures: Vec::new(),
+            farming,
         };
-        let mut timers = timers::content::Natives {
+        let mut natives = timers::content::Natives {
             host: &mut saving,
             entity: p.clone(),
             registry,
         };
+        let mut timers = super::farming::Farmed {
+            inner: &mut natives,
+        };
         if first
             && let Err(e) =
-                timers::content::register_prototypes(&mut timers, &mut timers::Manager::default())
+                timers::content::register_prototypes(timers.inner, &mut timers::Manager::default())
         {
             timers
+                .inner
                 .host
                 .lines
                 .push(format!("ClassScanner.loadTimers: {e:?}"));
@@ -2155,4 +2161,5 @@ impl settings::Context for Rest {
 
 /// The timers of a save file: the engine timers (`timers::content`) over
 /// the save host ([`super::timers::Saving`]).
-pub type LiveTimers<'n, 's> = timers::content::Natives<'n, super::timers::Saving<'s>>;
+pub type LiveTimers<'w, 'n, 's> =
+    super::farming::Farmed<'w, timers::content::Natives<'n, super::timers::Saving<'s>>>;

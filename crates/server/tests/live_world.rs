@@ -1906,6 +1906,7 @@ async fn drive(
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
                 "everyday" => everyday_scenario(address, saves).await,
+                "farming" => farming_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
                 other if dialogue_scenario_path(other).is_file() => {
                     dialogue_scenario(address, saves, other).await
@@ -2006,6 +2007,7 @@ async fn drive(
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
     everyday_scenario(address, saves).await;
+    farming_scenario(address, saves).await;
     for name in dialogue_scenarios() {
         dialogue_scenario(address, saves, &name).await;
     }
@@ -15749,4 +15751,116 @@ async fn listener_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
     eprintln!("{name}: the listener scenario passed");
+}
+
+/// The varps the client was sent (60 and its large form 226), the last
+/// value of each.
+fn client_varps(c: &Client) -> HashMap<i32, i32> {
+    let mut out = HashMap::new();
+    for f in &c.frames {
+        let b = &f.payload;
+        match f.opcode {
+            // p2add(id), p1neg(value).
+            60 if b.len() == 3 => {
+                let id = (i32::from(b[0]) << 8) | i32::from(b[1].wrapping_sub(128));
+                out.insert(id, i32::from(0u8.wrapping_sub(b[2]) as i8));
+            }
+            // p4(value), p2add(id).
+            226 if b.len() == 6 => {
+                let value = i32::from_be_bytes([b[0], b[1], b[2], b[3]]);
+                let id = (i32::from(b[4]) << 8) | i32::from(b[5].wrapping_sub(128));
+                out.insert(id, value);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A varbit's (varp, start bit, end bit) from the pinned cache.
+fn cache_varbit(id: i32) -> (i32, i32, i32) {
+    use rs09_cache::{
+        Limits,
+        archive::Archive,
+        store::{StorageMode, Store},
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let store = Store::open(
+        &root.join("assets/cache"),
+        StorageMode::File,
+        Limits::default(),
+    )
+    .unwrap();
+    let mut archive = Arc::new(Archive::open(store, 22, None, Limits::default()).unwrap());
+    let registry = rs09_server::definitions::varbit::Registry::default();
+    let d = registry.for_id(id, &mut archive).unwrap();
+    let d = d.read();
+    (d.varp_id, d.start_bit, d.end_bit)
+}
+
+fn client_varbit(c: &Client, (varp, start, end): (i32, i32, i32)) -> Option<i32> {
+    let value = *client_varps(c).get(&varp)?;
+    let mask = if end - start >= 31 {
+        -1
+    } else {
+        (1 << (end - start + 1)) - 1
+    };
+    Some((value >> start) & mask)
+}
+
+/// Farming (docs/farming.md). `farmload`'s save holds a CropGrowth with
+/// potatoes at stage 1 in the north-west Falador allotment (varbit 708,
+/// protected so no disease roll lands): the parse sets the patch's varbit
+/// (state 7) and the client gets it; `::grow` (MiscCommandSet, the
+/// original's way to grow every patch one stage) moves it to 8, and the
+/// logout save holds the patch at stage 2, state 8.
+async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let allotment = cache_varbit(708);
+    let far = 4_000_000_000_000i64;
+    write_save_with(
+        &players,
+        "traceone",
+        "farmload",
+        [3052, 3300, 0],
+        &[],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
+            "patch-diseased": false, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
+            "patch-nextGrowth": far, "patch-harvestAmt": 1, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": true, "patch-croplives": 3}]}});
+        },
+    );
+    let mut load = enter(address, "farmload").await;
+    load.until(
+        Duration::from_secs(10),
+        "the allotment's varbit after the parse",
+        |c| client_varbit(c, allotment) == Some(7),
+    )
+    .await;
+    load.send(command("grow")).await;
+    load.until(
+        Duration::from_secs(10),
+        "::grow grows the potatoes a stage",
+        |c| client_varbit(c, allotment) == Some(8),
+    )
+    .await;
+    let before = save_stamp(&players, "farmload");
+    load.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(&players, "farmload", before, "the grown patch", None, |s| {
+        s["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-state"] == 8
+    })
+    .await;
+    let patch = &save["core_data"]["timers"]["farming:crops"]["patches"][0];
+    assert_eq!(patch["patch-stage"], 2, "farmload's saved stage: {patch}");
+    assert_eq!(
+        patch["patch-plantable-ordinal"], 7,
+        "farmload's saved potatoes"
+    );
+    eprintln!("farming: farmload's saved potatoes grew a stage with ::grow ({allotment:?})");
 }

@@ -1,0 +1,85 @@
+{
+  "caseCount": 1756,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "de31416b5524558a27ddc16d467359a9537e81a336898ad23fc325d9e87bc022",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "debug": 60,
+    "log": 994,
+    "random": 2229,
+    "setVarbit": 5789,
+    "startTimer": 1727,
+    "throws:Cast": 1,
+    "throws:Index": 3,
+    "throws:Null": 36,
+    "throws:Number": 1,
+    "throws:draws exhausted": 1
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Complete unchanged Patch, Plantable, PatchType, CompostType, FarmingPatch, CropGrowth and core.tools.TickUtils, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact and json-simple 1.1.1. RandomFunction.random(int), RandomFunction.roll and SceneryDefinition.getChildObjectAtIndex are pinned text spliced into adapter shells; RandomFunction.RANDOM returns the case's declared draws. getVarbit/setVarbit (a plain store per varbit id: the masks of the variables library are not exercised), log, getOrStartTimer (the player's one CropGrowth, registered with beforeRegister/onRegister when missing), Player (username, debug), Item and the patch scenery definitions (a synthetic table the first case declares) are recording adapters. java.lang.System.currentTimeMillis and java.time.LocalTime.now are shadowed by same-package adapter objects that answer the case's clock. RSTimer and PersistTimer are adapter shells without the timer manager: registration order, the manager's process loop, soft timers and the save file around the timer's own JSON are not covered. The HashMap order of the patch map is the original's and is recorded; the native replay iterates in that order. No live world, scenery interaction, item, experience or dialogue behaviour is established by this corpus.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/farming/adapters/content/global/skill/farming/System.kt": "06b7fb31bbb937075f7c84a5b4e9353e5ca14edbb5a4a01ca6b27577c6a1bec5",
+    "oracle/farming/adapters/content/global/skill/farming/timers/Clock.kt": "bf56e93669e08a122eb1ccf56d55c08f5bd368e85cc9615e71675dbf78c21845",
+    "oracle/farming/adapters/core/api/ContentAPI.kt": "877f8ec9fba2c084d3b2a1a134dfaff8fc172a21999e5639e6c224955325f638",
+    "oracle/farming/adapters/core/cache/def/impl/SceneryDefinition.java": "e364c9731359cd78257af7ffecaaf89628c88987863d4f83ba22c15edfddf73c",
+    "oracle/farming/adapters/core/game/node/entity/Entity.java": "91c261ef9d451fa4680e8379a7e944483c734cc2e8a59efd6028a080fdfb5ac4",
+    "oracle/farming/adapters/core/game/node/entity/player/Player.java": "affec254accc5f555be12dc0833f3a57125d20279762dcb1fa5df65d3eb287b9",
+    "oracle/farming/adapters/core/game/node/item/Item.java": "7d8bba22fdbe64a5874a6722c37a6880131d8a750ffa3cf6422a454c42874b9d",
+    "oracle/farming/adapters/core/game/node/scenery/Scenery.java": "fd7736167da0d65d5fd509fba880b80555f49bb03aa388cb0561f539097dd847",
+    "oracle/farming/adapters/core/game/system/timer/PersistTimer.kt": "40f3388af5392c0f6700f8945b188b9828da26a5d4f4c1e49bd2105b81aceaf3",
+    "oracle/farming/adapters/core/game/system/timer/RSTimer.kt": "dcacc251ff836b39523cab294269bf3b7e85dd39dadc0777fe5700cf7e243093",
+    "oracle/farming/adapters/core/game/system/timer/TimerFlag.kt": "13835d1f055248a7a366779aae2124c96a0a061fc07ffa4f83219e5fcebc8aaf",
+    "oracle/farming/adapters/core/tools/Log.kt": "330f6fc594367e3bb094a5e2ae2f5c7b31da71cba3dace7ff91e4ebd586182ef",
+    "oracle/farming/adapters/core/tools/RandomFunction.java": "85b9d2dd997733fd0287d28ab2f97af30bf94cbba4d03efa9b6ae3f215eefa00",
+    "oracle/farming/adapters/oracle/Oracle.java": "6456fa06b31954b35517b66a902719a0be4e22e404d48e198591b2b570686951",
+    "oracle/farming/adapters/oracle/W.java": "eeb67d2ad1a3f7ea7ea03ce8fa8de1db8b7ea7ec377d2939bb59a38bc73902ad",
+    "oracle/farming/cases.py": "b0361978c7521ec9e6959c818bddbe97d77722fbc60702791e11537a5af4b188",
+    "oracle/farming/generate.py": "9b73fad699d2621c93a6bd96a8e26103d93fbdde82110128e980529f2526db75",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "reference/server/Server/src/main/content/global/skill/farming/CompostType.kt": "4895357b2529bfcec855cfae0eb8fd89b267f2b87a255e5bd1667071167f4f3f",
+    "reference/server/Server/src/main/content/global/skill/farming/FarmingPatch.kt": "35249450f17d36fefbebebd7a7cd11dc52956de8ae53f10663ee53872e5dff97",
+    "reference/server/Server/src/main/content/global/skill/farming/Patch.kt": "eb120fc5c9d443af6d2fa43d7a708f40ab40ada935586164ef4ba930b3cd0936",
+    "reference/server/Server/src/main/content/global/skill/farming/PatchType.kt": "64641866e9f5551e0b67766b74161c3ae0b7ac217ba7cfc8ef143ff2542baa9e",
+    "reference/server/Server/src/main/content/global/skill/farming/Plantable.kt": "58854c4ce446455b944c8cba7690e5499a39d758fd647c4e592e6f958ab48d49",
+    "reference/server/Server/src/main/content/global/skill/farming/timers/CropGrowth.kt": "f793f5f154608180a1a5624c314bfbc3d53ee1d48cece1fea49c663e72d95598",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/cache/def/impl/SceneryDefinition.java": "25116188ca884e6580e3c273a254ede57b811fddc68ef82be2b6a05f43374312",
+    "reference/server/Server/src/main/core/game/node/entity/player/Player.java": "d3d00ccf27c0e914ae240e25bd836e7824eaa0939844a45e79aa03e7050bb8ed",
+    "reference/server/Server/src/main/core/game/node/item/Item.java": "d43b95f9b6207e56f776c0a8b7817e04030e81cbe39bba7900cedbf67a6d8df8",
+    "reference/server/Server/src/main/core/game/system/timer/PersistTimer.kt": "385addf62953026b98e4668dfb2b40a23f63d5e07535e5383b9e5d7e0a4259fd",
+    "reference/server/Server/src/main/core/game/system/timer/RSTimer.kt": "25620d9c4cc14c76790e68eed83c023f20a1e9d9fa968edbad3ff829a425b8cc",
+    "reference/server/Server/src/main/core/tools/RandomFunction.java": "054fb47b8718ce25da6fe35af85765f3cdea3b2056ef0e4d678435b230ad559e",
+    "reference/server/Server/src/main/core/tools/SystemLogger.kt": "7119ef8a19c691f0d5054a978295b080d4ea5f94921e1e7a7545fd5b02cae561",
+    "reference/server/Server/src/main/core/tools/TickUtils.kt": "1438dfd87ea5ab7d26e927677cb60387a3bb710486160fc1d2f6bce9eb1940c9",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}
