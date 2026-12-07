@@ -595,6 +595,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_pottery()?;
     live.install_crafting_weaving()?;
     live.install_agility()?;
+    live.install_agility_listeners()?;
     live.install_crafting_armour()?;
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;

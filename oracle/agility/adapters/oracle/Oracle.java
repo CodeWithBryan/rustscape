@@ -27,6 +27,9 @@ public final class Oracle {
     private static BarbarianOutpostCourse barbarian;
     private static WildernessCourse wilderness;
     private static Random random;
+    private static final java.io.ByteArrayOutputStream PRINTED = new java.io.ByteArrayOutputStream();
+    /** The listener object the case's "listener_define" made. */
+    private static Object listener;
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -35,6 +38,8 @@ public final class Oracle {
         random = (Random) holder.get(null);
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
+        // What the sources print (WallGrappleInterfaceImpl's "Panic") is recorded, not written among the cases.
+        System.setOut(new PrintStream(PRINTED, true, "UTF-8"));
         for (String line; (line = in.readLine()) != null; ) {
             if (line.isEmpty()) continue;
             JSONObject c = (JSONObject) parser.parse(line);
@@ -53,6 +58,8 @@ public final class Oracle {
         W.extension = null;
         W.handlers.clear();
         W.scripts.clear();
+        W.listeners.clear();
+        listener = null;
         // The course's statics: USED_PIPES and TRAINERS start empty in each case.
         java.lang.reflect.Field companion = GnomeStrongholdCourse.class.getDeclaredField("USED_PIPES");
         companion.setAccessible(true);
@@ -83,6 +90,10 @@ public final class Oracle {
                 result.put("result", step(op));
             } catch (RuntimeException e) {
                 result.put("throws", failure(e));
+            }
+            if (PRINTED.size() > 0) {
+                W.emit("stdout", new String(PRINTED.toByteArray(), StandardCharsets.UTF_8));
+                PRINTED.reset();
             }
             result.put("trace", W.trace);
             result.put("pulses", W.describe());
@@ -195,6 +206,20 @@ public final class Oracle {
                 core.game.node.Node with = "npc".equals(op.get("with")) ? new W.Thing(n(op, "id")) : new Scenery(n(op, "id"), at(op, "loc"));
                 return ((core.game.interaction.UseWithHandler) handler).handle(
                         new core.game.interaction.NodeUsageEvent(p, new core.game.node.item.Item(n(op, "item")), with));
+            }
+            case "listener_define":
+                listener = Class.forName(text(op, "class")).getDeclaredConstructor().newInstance();
+                ((core.game.interaction.InteractionListener) listener).defineListeners();
+                return null;
+            case "listener_on":
+            case "listener_dest": {
+                String key = (kind.equals("listener_dest") ? "dest:" : "") + "SCENERY:" + n(op, "id") + ":" + text(op, "option");
+                Object handler = W.listeners.get(key);
+                if (handler == null) return "none";
+                Scenery object = new Scenery(n(op, "id"), at(op, "loc"), n(op, "rot"));
+                if (kind.equals("listener_on"))
+                    return ((kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean>) handler).invoke(p, object);
+                return W.loc(((kotlin.jvm.functions.Function2<core.game.node.entity.Entity, core.game.node.Node, Location>) handler).invoke(p, object));
             }
             case "extension":
                 W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p)

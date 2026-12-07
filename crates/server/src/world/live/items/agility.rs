@@ -47,6 +47,7 @@ use crate::{
             self as ag, AgilityMovement, AgilityPulse, CourseHandle, Error, Host, Logout, Result,
             Scenery,
         },
+        agility_grapples as gr,
         agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse},
         animation::{Animation, Priority as AnimPriority},
         chunk_sync::{self, Buffer, Flag},
@@ -150,6 +151,10 @@ pub struct AgilityWorld {
     logout: BTreeMap<usize, BTreeMap<String, Logout>>,
     /// The world pulses with their player.
     pulses: Vec<(pulses::Handle, usize, Kept)>,
+    /// StileShortcut's and the grapples' listener objects.
+    listeners: Vec<gr::Instance>,
+    /// The scenery the grapples' `getScenery` answered, by id and location.
+    listener_objects: HashMap<(i32, fm::Location), doors::Handle>,
 }
 
 fn fail(e: impl std::fmt::Debug) -> Error {
@@ -1371,4 +1376,510 @@ impl Live {
 /// Whether a foreign chunk flag key is a scenery animation's.
 pub fn owns_flag(key: usize) -> bool {
     key >= ANIMATION_BASE
+}
+
+/// A StileShortcut or grapple handler in the InteractionListeners registry.
+pub struct ListenerFn {
+    pub class: gr::Class,
+    pub handler: gr::Handler,
+}
+impl crate::world::component_objects::NativeObject for ListenerFn {}
+
+impl gr::Host for Agile<'_> {
+    fn listen(
+        &mut self,
+        kind: gr::Listen,
+        class: gr::Class,
+        ids: &[i32],
+        options: &[&str],
+        handler: gr::Handler,
+    ) -> Result<()> {
+        use crate::world::interaction_listeners::{Function, FunctionKind, Kind};
+        let lambda = format!("{}{}", class.name(), handler.lambda(class));
+        let texts: Vec<Vec<u16>> = options.iter().map(|o| o.encode_utf16().collect()).collect();
+        let registry = self.live.item_actions.listeners.clone();
+        let kind_id = Kind::Scenery.ordinal();
+        let ctx = super::Ctx(self.live);
+        match kind {
+            gr::Listen::DestIds => {
+                let function = Function::new(
+                    FunctionKind::Destination,
+                    lambda,
+                    ListenerFn { class, handler },
+                );
+                registry.add_destinations(&ctx, kind_id, Some(ids), &texts, function)
+            }
+            _ => {
+                let function =
+                    Function::new(FunctionKind::On, lambda, ListenerFn { class, handler });
+                registry.add_ids(&ctx, ids, kind_id, &texts, function)
+            }
+        }
+        .map_err(fail)
+    }
+    fn flag_instant(&mut self, class: gr::Class) -> Result<()> {
+        self.live
+            .item_actions
+            .listeners
+            .instant_classes
+            .write()
+            .insert(class.name().to_owned());
+        Ok(())
+    }
+    fn add_path_own(&mut self, x: i32, y: i32) -> Result<()> {
+        // walkingQueue.addPath(x, y): the queue's own runDisabled.
+        let p = self.p()?;
+        let node = p.node();
+        self.live
+            .with_walk(|world| world.queue_add(node, x, y))
+            .map_err(fail)
+    }
+    fn animation_cycles(&mut self, id: i32) -> Result<i32> {
+        // AnimationDefinition.forId(id).cycles.
+        Animation::new(id)
+            .definition(&mut self.live.walk.animations)
+            .map(|d| d.read().cycles())
+            .ok_or(Error::Null)
+    }
+    fn force_move(
+        &mut self,
+        start: fm::Location,
+        dest: fm::Location,
+        start_arrive: i32,
+        dest_arrive: i32,
+        dir: Option<fm::Direction>,
+        anim: i32,
+    ) -> Result<()> {
+        // ContentAPI forceMove: delayEntity (the scripts' delay and a lock),
+        // then a SOFT script queued at once that waits for the movement
+        // clock, sets the ForceMove mask, animates until the end tick and
+        // moves the player (agility_force_move_queued).
+        let p = self.p()?;
+        let direction = match dir {
+            Some(d) => d,
+            None => unbound("forceMove without a direction")?,
+        };
+        let ticks = self.live.inner.ticks;
+        let cycles = crate::world::content_api::world::cycles_to_ticks;
+        let start_tick = ticks.wrapping_add(cycles(start_arrive)).wrapping_add(1);
+        let dest_tick = start_tick.wrapping_add(cycles(dest_arrive));
+        let delay = dest_tick.wrapping_sub(ticks).wrapping_add(1);
+        // delayEntity: `entity.scripts.delay = ticks + delay`, then
+        // lock(entity, delay).
+        let processor = self.live.inner.state.scripts(&p.0).map_err(fail)?;
+        processor.fields.write().delay = ticks.wrapping_add(delay);
+        self.lock_for(delay)?;
+        let body = ForceMove {
+            start,
+            dest,
+            start_arrive,
+            dest_arrive,
+            direction,
+            anim,
+            start_tick,
+            dest_tick,
+            mask_set: false,
+        };
+        self.queue_queued(
+            0,
+            "core.api.ContentAPIKt$forceMove$1",
+            super::super::scripts::Queued::ForceMove(Shared::new(body)),
+        )
+    }
+    fn queue_listener_script(&mut self, delay: i32, script: gr::Script) -> Result<()> {
+        self.queue_queued(
+            delay,
+            script.lambda(),
+            super::super::scripts::Queued::AgilityListener(script),
+        )
+    }
+    fn activity_start(&mut self, _: &str, _: bool) -> Result<bool> {
+        // ActivityManager.start(player, "falconry", false).
+        self.live
+            .inner
+            .not_ported
+            .skip("ActivityManager.start (the falconry activity, StileShortcut)");
+        unbound("ActivityManager.start (the falconry activity)")
+    }
+    fn activity_leave(&mut self, _: &str, _: bool) -> Result<bool> {
+        // ActivityManager.getActivity("falconry").leave(player, false).
+        self.live
+            .inner
+            .not_ported
+            .skip("ActivityManager.getActivity(falconry).leave (StileShortcut)");
+        unbound("ActivityManager.getActivity(falconry).leave")
+    }
+    fn in_equipment(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let p = self.p()?;
+        let node = self.live.content_api_player(&p.0).map_err(fail)?;
+        self.live
+            .with_content_api(|h| {
+                crate::world::content_api::items::in_equipment(h, &node, id, amount)
+            })
+            .map_err(fail)
+    }
+    fn any_in_equipment(&mut self, ids: &[i32]) -> Result<bool> {
+        let p = self.p()?;
+        self.live
+            .content_api_any_in_equipment(&p.0, ids)
+            .map_err(fail)
+    }
+    fn has_level_dyn(&mut self, skill: i32, level: i32) -> Result<bool> {
+        // getDynLevel: skills.getLevel(skill).
+        Ok(self.level(skill)? >= level)
+    }
+    fn in_borders(&mut self, sw_x: i32, sw_y: i32, ne_x: i32, ne_y: i32) -> Result<bool> {
+        // ZoneBorders(swX, swY, neX, neY).insideBorder(player).
+        let [x, y, z] = self.player_location()?;
+        crate::world::zones::Borders::new(sw_x, sw_y, ne_x, ne_y)
+            .inside(x, y, z)
+            .map_err(fail)
+    }
+    fn api_force_walk(&mut self, dest: fm::Location, kind: &str) -> Result<()> {
+        // Pathfinder.find(player, dest, true, SMART or DUMB).walk(player).
+        let p = self.p()?;
+        let node = p.node();
+        let finder = if kind == "smart" {
+            crate::world::movement::SMART
+        } else {
+            crate::world::movement::DUMB
+        };
+        self.live
+            .with_walk(|world| {
+                let path = world.find_path(node, loc(dest), finder, true)?;
+                world.walk_path(node, path)
+            })
+            .map_err(fail)
+    }
+    fn api_dialogue(&mut self, message: &str) -> Result<()> {
+        // dialogueInterpreter.sendDialogue(*splitLines(message)).
+        let lines = crate::world::content_api::ui::split_lines(message, 54).map_err(fail)?;
+        self.dialogue_lines(&lines)
+    }
+    fn dialogue_lines(&mut self, lines: &[String]) -> Result<()> {
+        let p = self.p()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let lines = crate::world::plain_dialogue::Lines::new(
+            lines
+                .iter()
+                .map(|l| Some(l.encode_utf16().collect()))
+                .collect(),
+        );
+        let sent = interpreter.send_dialogue(self.live, Some(&lines));
+        self.live.inner.drain(&p);
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn replace_scenery(&mut self, scenery: Scenery, with: i32, ticks: i32) -> Result<()> {
+        // The node getScenery answered (the same object, as the original
+        // keeps the reference).
+        let object = self
+            .live
+            .round
+            .agility
+            .listener_objects
+            .get(&(scenery.id, scenery.location))
+            .cloned()
+            .ok_or_else(|| {
+                Error::Binding("replaceScenery of a scenery getScenery did not answer".into())
+            })?;
+        crate::world::content::listener::ListenerHost::replace_scenery(
+            self.live, &object, with, ticks, None,
+        )
+        .map_err(fail)
+    }
+    fn api_face(&mut self, at: fm::Location, _duration: i32) -> Result<()> {
+        // face(player, location): faceLocation.
+        self.face_location(at)
+    }
+    fn visualize(&mut self, animation: i32, graphics: i32, height: i32) -> Result<()> {
+        let p = self.p()?;
+        self.live
+            .entity_visualize(
+                &p,
+                Some(Animation::new(animation)),
+                Some(crate::world::animation::Graphics::new(graphics, height, 0)),
+            )
+            .map_err(fail)
+    }
+    fn get_scenery(&mut self, at: fm::Location) -> Result<Option<Scenery>> {
+        // RegionManager.getObject(location).
+        let walk = &mut self.live.walk;
+        let object = walk
+            .scene
+            .context(&mut walk.maps)
+            .object(loc(at), -1, -1)
+            .map_err(fail)?;
+        Ok(object.map(|o| {
+            let (id, location) = {
+                let r = o.read();
+                (r.id, r.location.coordinates())
+            };
+            self.live
+                .round
+                .agility
+                .listener_objects
+                .insert((id, location), o.clone());
+            Scenery { id, location }
+        }))
+    }
+    fn single_tab(&mut self) -> Result<Option<i32>> {
+        let p = self.p()?;
+        let manager = self.live.inner.canonical(&p).player.manager();
+        let tab = manager.fields.read().single_tab.clone();
+        Ok(tab.map(|c| c.read().id))
+    }
+    fn open_overlay(&mut self, id: i32) -> Result<()> {
+        let p = self.p()?;
+        self.ui(&p, |inner, m| {
+            let c = inner.registry.component(id);
+            crate::world::interfaces::open_overlay(inner, m, Some(c))
+        })
+    }
+    fn minimap_state(&mut self, state: i32) -> Result<()> {
+        let p = self.p()?;
+        let frame = crate::world::dynamic_scene::minimap_state(state);
+        self.live.inner.queue_native(&p, frame);
+        Ok(())
+    }
+    fn remove_tabs(&mut self, tabs: &[i32]) -> Result<()> {
+        let p = self.p()?;
+        self.ui(&p, |inner, m| {
+            crate::world::interfaces::remove_tabs(inner, m, tabs)
+        })
+    }
+    fn restore_tabs(&mut self) -> Result<()> {
+        let p = self.p()?;
+        self.ui(&p, crate::world::interfaces::restore_tabs)
+    }
+    fn open_tab(&mut self, _: i32) -> Result<()> {
+        unbound("InterfaceManager.openTab of the single tab the wall grapple kept")
+    }
+    fn close_overlay(&mut self) -> Result<()> {
+        let p = self.p()?;
+        self.ui(&p, crate::world::interfaces::close_overlay)
+    }
+    fn close_interface(&mut self) -> Result<()> {
+        let p = self.p()?;
+        self.live
+            .with_world_ui(&p, |ui, m| {
+                crate::world::interfaces::close(ui, m).map(|_| ())
+            })
+            .map_err(fail)
+    }
+    fn print(&mut self, text: &str) -> Result<()> {
+        // println(text): the server's standard output.
+        println!("{text}");
+        Ok(())
+    }
+}
+
+/// ContentAPI forceMove's script state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ForceMove {
+    start: fm::Location,
+    dest: fm::Location,
+    start_arrive: i32,
+    dest_arrive: i32,
+    direction: fm::Direction,
+    anim: i32,
+    start_tick: i32,
+    dest_tick: i32,
+    mask_set: bool,
+}
+
+impl Agile<'_> {
+    fn queue_queued(
+        &mut self,
+        delay: i32,
+        lambda: &str,
+        queued: super::super::scripts::Queued,
+    ) -> Result<()> {
+        let p = self.p()?;
+        let function = crate::world::interaction_listeners::Function::new(
+            crate::world::interaction_listeners::FunctionKind::Void,
+            lambda,
+            queued,
+        );
+        let call = super::super::scripts::ScriptCall::Queue(
+            function,
+            delay,
+            crate::scripts::Strength::Soft,
+            false,
+        );
+        self.live.script_call(&p, call).map(|_| ()).map_err(fail)
+    }
+    fn ui(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(
+            &mut super::super::inner::Inner,
+            &crate::world::interfaces::Manager,
+        ) -> crate::world::interfaces::Result<()>,
+    ) -> Result<()> {
+        let manager = self.live.inner.canonical(p).player.manager();
+        self.live.inner.current = Some(p.clone());
+        let done = f(&mut self.live.inner, &manager);
+        self.live.inner.drain(p);
+        done.map_err(fail)
+    }
+}
+
+impl Live {
+    /// StileShortcut's and the grapples' construction and `defineListeners`,
+    /// in `scan.contentInterfaces` order (the abstract classes skipped).
+    pub fn install_agility_listeners(&mut self) -> std::result::Result<(), String> {
+        for name in crate::startup::scan::section("scan.contentInterfaces") {
+            let Some(class) = gr::Class::by_name(name) else {
+                continue;
+            };
+            let mut host = Agile::new(self, None);
+            let made = gr::construct(&mut host, class)
+                .and_then(|instance| gr::define_listeners(&mut host, class).map(|_| instance));
+            match made {
+                Ok(instance) => {
+                    self.round.agility.listeners.retain(|i| i.class != class);
+                    self.round.agility.listeners.push(instance);
+                }
+                // ClassScanner logs a class that fails and goes on.
+                Err(e) => self
+                    .inner
+                    .log_line(format!("Error loading content {name}: {e:?}")),
+            }
+        }
+        Ok(())
+    }
+
+    /// A StileShortcut or grapple handler at its arrival.
+    pub fn agility_listener_on(
+        &mut self,
+        f: &ListenerFn,
+        player: &P,
+        object: &doors::Handle,
+    ) -> Bound<bool> {
+        let scenery = {
+            let o = object.read();
+            Scenery {
+                id: o.id,
+                location: o.location.coordinates(),
+            }
+        };
+        let Some(at) = self
+            .round
+            .agility
+            .listeners
+            .iter()
+            .position(|i| i.class == f.class)
+        else {
+            return Err(bind("an agility listener that was not defined"));
+        };
+        let mut instance = self.round.agility.listeners[at].clone();
+        let mut host = Agile::new(self, Some(player.clone()));
+        host.object = Some(object.clone());
+        let result = gr::handle(&mut host, &mut instance, f.handler, scenery);
+        self.round.agility.listeners[at] = instance;
+        self.inner.drain(player);
+        result.map_err(bind)
+    }
+
+    /// StileShortcut's destination override.
+    pub fn agility_listener_dest(&mut self, player: &P, object: &doors::Handle) -> Bound<[i32; 3]> {
+        let (scenery, rotation) = {
+            let o = object.read();
+            (
+                Scenery {
+                    id: o.id,
+                    location: o.location.coordinates(),
+                },
+                o.rotation,
+            )
+        };
+        let mut host = Agile::new(self, Some(player.clone()));
+        gr::stile_destination(&mut host, scenery, rotation).map_err(bind)
+    }
+
+    /// A StileShortcut or grapple queued script at `stage`.
+    pub fn agility_listener_queued(
+        &mut self,
+        p: &P,
+        script: gr::Script,
+        stage: i32,
+    ) -> crate::scripts::Result<bool> {
+        let at = match script {
+            gr::Script::Grapple(class) => self
+                .round
+                .agility
+                .listeners
+                .iter()
+                .position(|i| i.class == class),
+            _ => None,
+        };
+        let mut instance = at.map(|at| self.round.agility.listeners[at].clone());
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = gr::script(&mut host, instance.as_mut(), script, stage);
+        if let (Some(at), Some(instance)) = (at, instance) {
+            self.round.agility.listeners[at] = instance;
+        }
+        self.inner.drain(p);
+        result.map_err(|e| crate::scripts::Error::Binding(format!("agility listener: {e:?}")))
+    }
+
+    /// ContentAPI forceMove's script at one run.
+    pub fn agility_force_move_queued(
+        &mut self,
+        p: &P,
+        m: &mut ForceMove,
+    ) -> crate::scripts::Result<bool> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = force_move_run(&mut host, m);
+        self.inner.drain(p);
+        result.map_err(|e| crate::scripts::Error::Binding(format!("forceMove: {e:?}")))
+    }
+}
+
+/// One run of ContentAPI forceMove's queued lambda.
+fn force_move_run(h: &mut Agile<'_>, m: &mut ForceMove) -> Result<bool> {
+    use super::super::scripts::ScriptCall;
+    let p = h.p()?;
+    // finishedMoving: clocks[MOVEMENT] < GameWorld.ticks.
+    let moved = h
+        .live
+        .script_clock(&p, crate::world::script_runtime::MOVEMENT)
+        .map_err(fail)?;
+    if moved >= h.live.inner.ticks {
+        return h
+            .live
+            .script_call(&p, ScriptCall::KeepRunning)
+            .map_err(fail);
+    }
+    if !m.mask_set {
+        let context = ForceMoveCtx {
+            start: m.start,
+            dest: m.dest,
+            start_arrive: m.start_arrive,
+            dest_arrive: m.dest_arrive,
+            direction: m.direction,
+        };
+        fm::Host::register_force_move(h, p.node(), context).map_err(fail)?;
+        m.mask_set = true;
+    }
+    let tick = h.live.inner.ticks;
+    if tick < m.start_tick {
+        return h
+            .live
+            .script_call(&p, ScriptCall::KeepRunning)
+            .map_err(fail);
+    } else if tick < m.dest_tick {
+        // animationFinished: clocks[ANIMATION_END] < GameWorld.ticks.
+        let end = h.live.script_clock(&p, 1).map_err(fail)?;
+        if end < h.live.inner.ticks {
+            h.player_animate(m.anim)?;
+        }
+        return h
+            .live
+            .script_call(&p, ScriptCall::KeepRunning)
+            .map_err(fail);
+    }
+    // player.properties.teleportLocation = dest.
+    fm::Host::set_teleport_location(h, p.node(), Some(m.dest)).map_err(fail)?;
+    h.stop_executing()
 }

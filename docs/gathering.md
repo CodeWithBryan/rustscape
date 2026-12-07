@@ -141,7 +141,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   world/live/items/agility.rs with the players' ForceMove mask; replayed
   against the JVM corpus fixtures/agility from oracle/agility, the live
   binding is not; BarcrawlManager and the guard's dialogue are refused
-  by name; the other courses, the stile and the grapples are not ported;
+  by name; the stile and the grapples are ported (falconry refused); the other
+  courses are not ported;
   docs/agility.md) and Otto
   Godblessed's barbarian
   training conversation (dialogue_dsl/otto.rs, run live by

@@ -1628,6 +1628,17 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);
         }
+        // StileShortcut's and the grapples' handlers (super::agility).
+        if let Some(listener) = f.value::<agility::ListenerFn>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(object) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self
+                .0
+                .agility_listener_on(&listener, &player, object)
+                .map_err(lerr);
+        }
         // SapCollectListener's "empty" and CoalTruckListener's options
         // (super::withobject).
         if let Some(interaction) = f.value::<crate::world::item_on_object::Interaction>() {

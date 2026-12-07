@@ -95,6 +95,10 @@ pub enum Queued {
     WildStones(bool),
     /// SteppingStoneShortcut's: the destination and the offset.
     SteppingStones([i32; 3], (i32, i32)),
+    /// StileShortcut's and the grapples' scripts.
+    AgilityListener(crate::world::agility_grapples::Script),
+    /// ContentAPI forceMove's script (StileShortcut's).
+    ForceMove(crate::definitions::item::Shared<super::items::agility::ForceMove>),
 }
 impl NativeObject for Queued {}
 
@@ -438,6 +442,15 @@ impl Live {
                 Some(Queued::WildStones(fail)) => self.agility_stones_queued(&p, *fail, stage),
                 Some(Queued::SteppingStones(dest, offset)) => {
                     self.agility_stepping_queued(&p, *dest, *offset)
+                }
+                Some(Queued::AgilityListener(script)) => {
+                    self.agility_listener_queued(&p, *script, stage)
+                }
+                Some(Queued::ForceMove(m)) => {
+                    let mut body = m.read().clone();
+                    let result = self.agility_force_move_queued(&p, &mut body);
+                    *m.write() = body;
+                    result
                 }
                 Some(Queued::LogCraft(craft, amount)) => {
                     self.log_fletching_queued(&p, *craft, *amount, stage)

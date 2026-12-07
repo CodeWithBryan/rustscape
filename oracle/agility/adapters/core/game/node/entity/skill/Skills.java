@@ -1,7 +1,8 @@
 package core.game.node.entity.skill;
-// The original constants; getLevel, getLifepoints and addExperience are recorded and answered from the case.
+// The original constants and SKILL_NAME; getLevel, getLifepoints and addExperience are recorded and answered from the case.
 public final class Skills {
     /* SKILL_CONSTANTS */
+    /* SKILL_NAMES */
     public int getLevel(int skill) {
         oracle.W.emit("level", skill);
         return oracle.W.number("level");

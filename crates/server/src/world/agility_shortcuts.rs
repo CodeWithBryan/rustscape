@@ -535,7 +535,7 @@ pub fn handle<H: ShortcutHost + ?Sized>(
 }
 
 /// `Direction.get(value)`: the constant whose `value` is this.
-fn direction_of(value: i32) -> Result<Direction> {
+pub(crate) fn direction_of(value: i32) -> Result<Direction> {
     Direction::ALL
         .into_iter()
         .find(|d| d.to_integer() == value)
@@ -543,7 +543,7 @@ fn direction_of(value: i32) -> Result<Direction> {
 }
 
 /// `Direction.getStepX()` and `getStepY()`.
-fn step(d: Direction) -> (i32, i32) {
+pub(crate) fn step(d: Direction) -> (i32, i32) {
     match d {
         Direction::NorthWest => (-1, 1),
         Direction::North => (0, 1),

@@ -352,6 +352,79 @@ def requests():
                 add(state(at=at), ops)
         add(state(at=at), [op("shortcut_configure", **{"class": SC + "RopeSwing"}),
                            op("shortcut_use", id=2327, item=954, **{"with": "npc"}), op("shortcut_use", id=2328, loc=[0, 0, 0], item=954)])
+    # StileShortcut and the grapples (InteractionListeners): each class defined, then its handlers on their scenery
+    # from each place, with and without the gear and the levels, with the queued scripts run out stage by stage.
+    stile = SC + "StileShortcut"
+    add(state(), [op("listener_define", **{"class": stile})])
+    for id in [993, 19222, 39510, 12345]:
+        for rot in range(4):
+            for dx, dy in [(-1, 0), (2, 0), (0, -1), (0, 2), (0, 0), (1, 1), (-2, -1), (1, -3)]:
+                loc = [2905, 3617, 0] if id == 19222 else [3197, 3277, 0]
+                ops = [op("listener_define", **{"class": stile}),
+                       op("listener_dest", id=id, loc=loc, option="climb-over", rot=rot),
+                       op("listener_on", id=id, loc=loc, option="climb-over", rot=rot)]
+                ops += [op("script", k=0, stage=s) for s in range(2)]
+                st = state(at=[loc[0] + dx, loc[1] + dy, 0])
+                st["cycles"] = {"839": 30 + rot}
+                add(st, ops)
+    # The stile at Falconry from the north (the end at y 3619 starts the activity) and the south.
+    for at in [[2905, 3616, 0], [2905, 3617, 0], [2905, 3620, 0], [2905, 3621, 0], [2905, 3618, 0]]:
+        add(state(at=at), [op("listener_define", **{"class": stile}),
+                           op("listener_on", id=19222, loc=[2905, 3618 if at[1] in (3617, 3621) else 3617, 0], option="climb-over", rot=1),
+                           op("script", k=0, stage=0), op("script", k=0, stage=1)])
+    add(state(), [op("listener_on", id=993, loc=[1, 1, 0], option="climb-over", rot=0),
+                  op("listener_define", **{"class": stile}), op("listener_on", id=993, loc=[1, 1, 0], option="x", rot=0)])
+    G = SC + "grapple."
+    GEAR = [[], [9419], [9419, 9181], [9419, 9183], [9419, 9185], [9419, 8880], [9185], [9419, 9174]]
+    # Each grapple class: its id and option, where the scenery is, places to stand, the levels it needs and the
+    # scenery its getScenery calls ask for.
+    GRAPPLES = [
+        (G + "AlKharidGrapple", [(17068, "grapple")], [3252, 3179, 0],
+         [[3246, 3179, 0], [3247, 3180, 0], [3249, 3179, 0], [3251, 3179, 0], [3259, 3179, 0], [3258, 3178, 0], [3262, 3179, 0], [3240, 3179, 0]],
+         {"16": 8, "4": 37, "2": 19}, {"3244,3179,0": 17074, "3260,3178,0": 17074, "3252,3179,0": 17068}),
+        (G + "CatherbyGrappleShortcut", [(17042, "grapple")], [2869, 3429, 0],
+         [[2866, 3429, 0], [2867, 3430, 0], [2865, 3428, 0], [2864, 3429, 0], [2869, 3430, 0]],
+         {"16": 32, "4": 35, "2": 35}, {"2869,3429,0": 17042}),
+        (G + "FaladorGrappleNorth", [(17049, "grapple"), (17051, "jump")], [3033, 3389, 0],
+         [[3033, 3390, 0], [3029, 3392, 0], [3037, 3390, 0], [3038, 3390, 0], [3033, 3393, 0], [3033, 3389, 0], [3033, 3389, 1]],
+         {"16": 11, "4": 19, "2": 37}, {}),
+        (G + "FaladorGrappleSouth", [(17050, "grapple"), (17052, "jump")], [3032, 3389, 0],
+         [[3032, 3388, 0], [3028, 3386, 0], [3036, 3388, 0], [3037, 3388, 0], [3032, 3385, 0], [3032, 3389, 0], [3032, 3389, 1]],
+         {"16": 11, "4": 19, "2": 37}, {}),
+        (G + "KaramjaGrapple", [(17074, "grapple")], [2873, 3134, 0],
+         [[2874, 3127, 0], [2875, 3128, 0], [2874, 3125, 0], [2874, 3142, 0], [2873, 3141, 0], [2874, 3138, 0], [2874, 3137, 0]],
+         {"16": 53, "4": 42, "2": 21}, {"2874,3144,0": 17074, "2873,3125,0": 17074, "2873,3134,0": 17074}),
+        (G + "WaterOrbGrapple", [(17062, "grapple")], [2841, 3434, 0],
+         [[2841, 3427, 0], [2842, 3428, 0], [2840, 3426, 0], [2843, 3427, 0]],
+         {"16": 36, "4": 39, "2": 22}, {"2841,3426,0": 17042, "2841,3434,0": 17062}),
+        (G + "YanilleGrapple", [(17047, "grapple"), (17048, "jump")], [2556, 3073, 0],
+         [[2556, 3072, 0], [2552, 3070, 0], [2556, 3075, 0], [2560, 3077, 0], [2561, 3072, 0], [2556, 3074, 1], [2556, 3073, 1]],
+         {"16": 11, "4": 19, "2": 37}, {}),
+    ]
+    for cls, handlers, loc, stands, needs, objects in GRAPPLES:
+        add(state(), [op("listener_define", **{"class": cls})])
+        for id, option in handlers:
+            for at in stands:
+                for gear in GEAR if option == "grapple" else [[]]:
+                    for levels in ([needs] + [{k: v - 1 if k == short else v for k, v in needs.items()} for short in needs]
+                                   if gear == [9419, 9185] and option == "grapple" else [needs]):
+                        for declared in [objects, {}] if objects and gear == [9419, 9185] else [objects]:
+                            for tab in [None, 548] if gear == [9419, 9185] and not objects else [None]:
+                                st = state(at=at)
+                                st.update(equipped=gear, levels=levels, objects=declared, single_tab=tab)
+                                ops = [op("listener_define", **{"class": cls}),
+                                       op("listener_on", id=id, loc=loc, option=option, rot=0)]
+                                ops += [op("script", k=0, stage=s) for s in range(17)]
+                                add(st, ops)
+        # An option the class does not register, and its handler used again from the other side.
+        add(state(at=stands[0]), [op("listener_define", **{"class": cls}),
+                                  op("listener_on", id=handlers[0][0], loc=loc, option="x", rot=0),
+                                  op("listener_on", id=1, loc=loc, option=handlers[0][1], rot=0)])
+        st = state(at=stands[0])
+        st.update(equipped=[9419, 9185], levels=needs, objects=objects)
+        add(st, [op("listener_define", **{"class": cls}), op("listener_on", id=handlers[0][0], loc=loc, option="grapple", rot=0),
+                 set_(at=stands[-1]), op("listener_on", id=handlers[0][0], loc=loc, option="grapple", rot=0)]
+            + [op("script", k=k, stage=s) for k in (0, 1) for s in range(17)])
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

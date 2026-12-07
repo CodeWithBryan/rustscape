@@ -59,6 +59,8 @@ public class Player extends core.game.node.entity.Entity {
             return super.remove(key);
         }
     };
+    private final core.game.node.entity.player.link.InterfaceManager interfaceManager = new core.game.node.entity.player.link.InterfaceManager();
+    public core.game.node.entity.player.link.InterfaceManager getInterfaceManager() { return interfaceManager; }
     public Skills getSkills() { return skills; }
     // Player.sendMessage is sendMessages(message): the packet dispatch's, recorded.
     public void sendMessage(String message) { dispatch.sendMessage(message); }

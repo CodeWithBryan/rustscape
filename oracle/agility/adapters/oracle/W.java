@@ -21,6 +21,48 @@ public final class W {
     public static final class Thing extends core.game.node.Node {
         public Thing(int id) { super(null, null); this.id = id; }
     }
+    /** The listener handlers registered this case, by "TYPE:id:option" ("dest:" first for an override). */
+    public static final java.util.Map<String, Object> listeners = new java.util.HashMap<>();
+    /** InteractionListener's on/setDest: recorded with the class, the type, the ids, the options and the handler's class. */
+    @SuppressWarnings("unchecked")
+    public static void listen(String kind, Object owner, String type, int[] ids, String[] options, Object handler) {
+        JSONArray opts = new JSONArray();
+        for (String o : options) opts.add(o);
+        emit("listen", kind, owner.getClass().getName(), type, ints(ids), opts, handler.getClass().getName());
+        for (int id : ids)
+            for (String o : options)
+                listeners.put((kind.startsWith("dest") ? "dest:" : "") + type + ":" + id + ":" + o.toLowerCase(), handler);
+    }
+    @SuppressWarnings("unchecked")
+    public static JSONArray ints(int[] values) {
+        JSONArray all = new JSONArray();
+        for (int v : values) all.add(v);
+        return all;
+    }
+    /** AnimationDefinition's cycles: the case's "cycles" by id, else 1. */
+    public static int cycles(int id) {
+        Object all = state.get("cycles");
+        Object v = all == null ? null : ((JSONObject) all).get(Integer.toString(id));
+        return v == null ? 1 : ((Number) v).intValue();
+    }
+    /** Whether the case's "equipped" lists the item. */
+    public static boolean equipped(int id) {
+        Object all = state.get("equipped");
+        if (all == null) return false;
+        for (Object o : (JSONArray) all) if (((Number) o).intValue() == id) return true;
+        return false;
+    }
+    /** A skill's dynamic level: the case's "levels" by skill, else its "level". */
+    public static int levelOf(int skill) {
+        Object all = state.get("levels");
+        Object v = all == null ? null : ((JSONObject) all).get(Integer.toString(skill));
+        return v == null ? number("level") : ((Number) v).intValue();
+    }
+    /** A packet context: MinimapStateContext's player and state. */
+    public static Object describeContext(Object c) {
+        core.net.packet.context.MinimapStateContext m = (core.net.packet.context.MinimapStateContext) c;
+        return list(label(m.getPlayer()), m.getState());
+    }
     public static Player player;
     public static final List<NPC> npcs = new ArrayList<>();
     public static final List<Pulse> pulses = new ArrayList<>();

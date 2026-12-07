@@ -1,4 +1,4 @@
-# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses and the shortcuts (`world::agility`, `world::agility_shortcuts`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
@@ -9,10 +9,15 @@ StrangeFloorShortcut, PipeShortcut, MonkeyBarShortcut, TunnelShortcut,
 RockClimbShortcut, BarSqueezeShortcut, BasaltRockShortcut and
 SteppingStoneShortcut; the last is a plain OptionHandler) and the RopeSwing
 UseWithHandler, over the ported ForceMovement
-(`world::force_movement`, docs/force-movement.md). The other courses
-(the Brimhaven arena, the Agility Pyramid, the Werewolf course and
-skullball; the pinned source has no Ape Atoll course), BarbarianGuardDialogue, the stile (StileShortcut, an
-InteractionListener) and the grapples (`shortcuts/grapple`) are not ported.
+(`world::force_movement`, docs/force-movement.md), and the
+InteractionListeners StileShortcut and `shortcuts/grapple` (AlKharidGrapple,
+CatherbyGrappleShortcut, FaladorGrappleNorth and -South, KaramjaGrapple,
+WaterOrbGrapple, YanilleGrapple over AbstractGrappleShortcut,
+AbstractOneWayGrapple, AbstractTwoWayGrapple and WallGrappleInterfaceImpl,
+with `core/api/utils/Vector`'s `betweenLocs` and `toDirection`). The other
+courses (the Brimhaven arena, the Agility Pyramid, the Werewolf course and
+skullball; the pinned source has no Ape Atoll course) and
+BarbarianGuardDialogue are not ported.
 
 | original | here |
 |---|---|
@@ -30,6 +35,9 @@ InteractionListener) and the grapples (`shortcuts/grapple`) are not ported.
 | RockClimbShortcut's and BarSqueezeShortcut's `run` (and the bar squeeze's `checkRequirements`) | `agility_shortcuts::run` (`ROCK_CLIMBS`, `BAR_SQUEEZES`) |
 | SteppingStoneShortcut's `handle` and its queued script | `agility_shortcuts::handle`, `stepping_script` (`STEPPING_STONES`) |
 | RopeSwing's `handle(event)` | `rope_swing_use` |
+| StileShortcut's and the grapples' construction and `defineListeners`, their `on` lambdas, the stile's `setDest` lambda and the queued lambdas | `agility_grapples::{construct, define_listeners, handle, stile_destination, script}` (`Class`, `Handler`, `Script`, `Instance`) |
+| AbstractGrappleShortcut `canGrapple`, `grapple`, `isPlayerInRangeToGrapple` (and the overrides), each class's `animation`, `setStartEndSide`, `getGrappleScenery`, `updateDiary`; WallGrappleInterfaceImpl's `jump`, `fadeToBlack`, `showGame` | `can_grapple`, `grapple_option`, `in_range`, `animation`, `set_start_end_side`, `update_diary`, `jump`, `fade_to_black`, `show_game` |
+| `Vector.betweenLocs(...).toDirection()` | `vector_direction` |
 
 The bodies are functions over `agility::Host`, which extends
 `force_movement::Host`; every call the original makes outside these
@@ -37,7 +45,7 @@ classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (5609 cases) is recorded from the
+- `fixtures/agility/oracle.jsonl` (6461 cases) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -182,6 +190,40 @@ classes is a required method with no default.
   handler is never asked and the rope gives "Nothing interesting
   happens." The corpus calls `handle` directly.
 
+- StileShortcut registers `on(ids, SCENERY, "climb-over")` and a
+  `setDest` on the twelve stile ids. The destination is the tile before
+  or after the stile on the axis its rotation gives (EAST/WEST rotations
+  horizontal, every other vertical), on the player's side. The handler
+  takes the direction from the player to the stile by
+  `Vector.toDirection` (a player on the stile's own tile gets NaN
+  components and SOUTH_WEST, kept), walks to one tile on, runs
+  `forceMove` over two tiles with animation 839 and its cycles, and
+  queues a SOFT script five ticks on that walks one tile past the end;
+  the Falconry stile 19222 starts the falconry activity when the end is
+  at y 3619 and otherwise asks the activity to let the player leave.
+- The grapples are flagInstant except Yanille's (whose player walks to the
+  wall first). `canGrapple` reads the player against a box around the
+  start tile (two tiles for Al Kharid, one for Catherby, the water orb and
+  Karamja, four for the walls; the walls' box is only on the near side),
+  walks there by the smart pathfinder, then needs the mithril grapple and
+  one of four crossbows worn ("You need a Mithril crossbow and a Mithril
+  grapple in order to do this.") and the levels, checked in the
+  REQUIREMENTS HashMap's order (Agility, Strength, Ranged): the two-line
+  dialogue names Agility and Ranged then Strength. Out of the box:
+  "Nothing interesting happens.". A grapple locks for its duration (9, the
+  Falador walls 14) and queues a SOFT script: the face and animation at
+  stage 1, the scenery's model swap (id + 1 for ten ticks; Al Kharid
+  skips its raft) at stage 5, the teleport at stage 5 + duration and the
+  unlock and diary at the next. A `getScenery` that answered null makes
+  the swap throw (kept). The walls (Falador's two, Yanille's) visualize
+  4455 with graphics 760 at height 100, fade to black at stage 8 (overlay
+  115, the minimap hidden, tabs 0 to 6, 11 and 12 removed, "Panic"
+  printed when no single tab was open, as always), teleport at 13 and
+  restore at 14; their "jump" walks to the start tile and teleports there
+  two ticks later after animation 7268. The two-way grapples keep the
+  side the last click chose on the shared listener object. Diaries:
+  Falador (1, 2), Karamja (2, 6), Seers' Village (2, 10).
+
 ## Live world
 
 `world/live/items/agility.rs` runs `newInstance` for each course the class
@@ -291,12 +333,43 @@ option handler of its ids.
   (3245, 3160)), so it is not run live; nor are the other tunnels, rock
   climbs and stones.
 
+- StileShortcut and the grapples are installed after the course scan:
+  each class of `scan.contentInterfaces` this module names is constructed
+  (Catherby's and the water orb's `getScenery` at boot) and its
+  `defineListeners` registers into the world's InteractionListeners
+  registry (`ListenerFn`, the Kotlin lambda's class; flagInstant into
+  `instant_classes`). The stile's override is answered in
+  `listener_movement`, evaluated once when the walk is made (the answer
+  depends only on the player's side of the stile). ContentAPI forceMove
+  runs as its own SOFT queued script (`Queued::ForceMove`: the movement
+  clock, the ForceMove mask, the animation while `animationFinished`, the
+  teleport location at the end) after delayEntity's script delay and lock;
+  `replaceScenery` replaces the object `getScenery` answered; the fade's
+  overlay, tabs and MinimapState frame are the interface manager's and the
+  packet's; `openTab` of a kept single tab is refused by name (the fade
+  never finds one open in this world's flows), and so is the falconry
+  activity (ActivityManager is not ported) reached by the Falconry stile.
+  `listeners_part` (`RS09_LIVE_SCENARIOS=agilitymore`) grapples Catherby's
+  rocks 17042 from (2866, 3429) to (2869, 3430) with a rune crossbow and
+  the mithril grapple at Agility 32, Ranged 35 and Strength 35, is refused
+  without the gear (the dialogue), at Ranged 34 (the two lines) and from
+  (2863, 3429) ("Nothing interesting happens."), grapples up Falador's
+  north wall 17049 at (3033, 3390) to (3033, 3389, 1) and jumps down over
+  17051 to (3033, 3390, 0), and climbs the stile 33842 at (3197, 3276)
+  from (3197, 3272) to (3197, 3278). The other grapples (Al Kharid,
+  Karamja, the water orb, Falador's south wall, Yanille) and the other
+  stiles are not run live.
+
 ## Rules for changes
 
 - Each original class joins the one corpus (`oracle/agility`): add it to
   `UNMODIFIED`, adapt only what it calls outside the package (recorded,
   answered from case state), append its cases at the end of `cases.py`
   and check that no earlier case's expectation changes.
+- An agility InteractionListener is a `Class` of `world/agility_grapples.rs`
+  registered by `install_agility_listeners` (`ListenerFn` in the
+  registry, dispatched from `invoke_on`; a destination override from
+  `listener_movement`); its queued scripts are `Queued::AgilityListener`.
 - A course is a `CoursePlugin` variant of `world/live/items/agility.rs`
   installed by its class name from the scan, with its `getDestination`
   arm in `world/live/walk.rs`; a queued script is a `scripts::Queued`

@@ -8721,6 +8721,160 @@ async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path
 async fn agility_more_parts(address: std::net::SocketAddr, players: &std::path::Path) {
     wilderness_course_part(address, players).await;
     shortcuts_more_part(address, players).await;
+    listeners_part(address, players).await;
+}
+
+/// A grappler's save: the mithril grapple and a crossbow worn (unless
+/// `gear` is false) and Ranged and Strength at `levels`.
+fn grappler(gear: bool, levels: (i32, i32)) -> impl FnOnce(&mut Value) {
+    move |save: &mut Value| {
+        if gear {
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "9185", "amount": "1", "charge": "1000"},
+                {"slot": "13", "id": "9419", "amount": "1", "charge": "1000"}
+            ]);
+        }
+        for (skill, level) in [(4, levels.0), (2, levels.1)] {
+            save["skills"][skill]["static"] = Value::String(level.to_string());
+            save["skills"][skill]["dynamic"] = Value::String(level.to_string());
+        }
+    }
+}
+
+/// StileShortcut and the grapples (InteractionListeners) part of the
+/// agilitymore scenario.
+async fn listeners_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let shown = |c: &Client, from: usize, line: &str| {
+        let joined: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        joined.join(" ").contains(line)
+    };
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+
+    // Catherby's rocks (flagInstant: no walk), at Agility 32, Ranged 35 and
+    // Strength 35: the grapple lands on (2869, 3430) sixteen ticks later.
+    let mut cath = agile_login_with(
+        address,
+        players,
+        "cathgrapple",
+        [2866, 3429, 0],
+        "32",
+        &[],
+        grappler(true, (35, 35)),
+    )
+    .await;
+    cath.send(scenery_option1(17042, 2869, 3429)).await;
+    cath.until_pinging(Duration::from_secs(40), "over the Catherby rocks", |c| {
+        stands(c, [2869, 3430, 0])
+    })
+    .await;
+    eprintln!("cathgrapple grappled the Catherby rocks to (2869, 3430)");
+    cath.writer.close(1000, "logout").await.unwrap();
+    // Without the gear: the dialogue; at Ranged 34: the levels' lines.
+    let mut bare = agile_login_with(
+        address,
+        players,
+        "cathbare",
+        [2866, 3429, 0],
+        "32",
+        &[],
+        grappler(false, (35, 35)),
+    )
+    .await;
+    let from = bare.texts.len();
+    bare.send(scenery_option1(17042, 2869, 3429)).await;
+    bare.until_pinging(Duration::from_secs(20), "the gear dialogue", |c| {
+        shown(
+            c,
+            from,
+            "You need a Mithril crossbow and a Mithril grapple in order to do this.",
+        )
+    })
+    .await;
+    eprintln!("cathbare was refused without the crossbow and grapple");
+    bare.writer.close(1000, "logout").await.unwrap();
+    let mut low = agile_login_with(
+        address,
+        players,
+        "cathlow",
+        [2866, 3429, 0],
+        "32",
+        &[],
+        grappler(true, (34, 35)),
+    )
+    .await;
+    let from = low.texts.len();
+    low.send(scenery_option1(17042, 2869, 3429)).await;
+    low.until_pinging(Duration::from_secs(20), "the levels dialogue", |c| {
+        shown(c, from, "You need at least 32 Agility, 35 Ranged,")
+            && shown(c, from, "and 35 Strength to use this shortcut.")
+    })
+    .await;
+    low.pump(Duration::from_millis(1500)).await;
+    assert!(stands(&low, [2866, 3429, 0]), "cathlow stays on the shore");
+    eprintln!("cathlow was refused below Ranged 35");
+    low.writer.close(1000, "logout").await.unwrap();
+    // Out of range: "Nothing interesting happens."
+    let mut far = agile_login_with(
+        address,
+        players,
+        "cathfar",
+        [2863, 3429, 0],
+        "32",
+        &[],
+        grappler(true, (35, 35)),
+    )
+    .await;
+    let from = far.messages.len();
+    far.send(scenery_option1(17042, 2869, 3429)).await;
+    far.until_pinging(Duration::from_secs(20), "the out-of-range message", |c| {
+        said(c, from, "Nothing interesting happens.")
+    })
+    .await;
+    eprintln!("cathfar was too far from the rocks");
+    far.writer.close(1000, "logout").await.unwrap();
+
+    // Falador's north wall: up with the grapple (fade, teleport to the
+    // wall top) and down again with "jump".
+    let mut wall = agile_login_with(
+        address,
+        players,
+        "faliwall",
+        [3033, 3391, 0],
+        "11",
+        &[],
+        grappler(true, (19, 37)),
+    )
+    .await;
+    wall.send(scenery_option1(17049, 3033, 3390)).await;
+    wall.until_pinging(Duration::from_secs(40), "up Falador's wall", |c| {
+        stands(c, [3033, 3389, 1])
+    })
+    .await;
+    wall.pump(Duration::from_millis(1500)).await;
+    eprintln!("faliwall grappled up Falador's north wall");
+    wall.send(scenery_option1(17051, 3033, 3390)).await;
+    wall.until_pinging(Duration::from_secs(40), "down Falador's wall", |c| {
+        stands(c, [3033, 3390, 0])
+    })
+    .await;
+    eprintln!("faliwall jumped down again");
+    wall.writer.close(1000, "logout").await.unwrap();
+
+    // The stile 33842 at (3197, 3276) north of Lumbridge (rotation 0: its
+    // destination override is the tile south of it for a player south of
+    // it): the walk there, the forceMove over to (3197, 3277) and the
+    // queued walk on to (3197, 3278).
+    let mut stile = agile_login(address, players, "stileman", [3197, 3272, 0], "1", &[]).await;
+    stile.send(scenery_option1(33842, 3197, 3276)).await;
+    stile
+        .until_pinging(Duration::from_secs(40), "over the stile", |c| {
+            stands(c, [3197, 3278, 0])
+        })
+        .await;
+    eprintln!("stileman climbed the stile");
+    stile.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The tunnels, rock climbs, bar squeezes, basalt rocks, stepping stones and
@@ -8868,7 +9022,21 @@ async fn agile_login(
     level: &str,
     inventory: &[(i32, i32, i32)],
 ) -> Client {
+    agile_login_with(address, players, name, at, level, inventory, |_| {}).await
+}
+
+/// [`agile_login`] with a further edit of the save.
+async fn agile_login_with(
+    address: std::net::SocketAddr,
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    level: &str,
+    inventory: &[(i32, i32, i32)],
+    more: impl FnOnce(&mut Value),
+) -> Client {
     write_save_with(players, "traceone", name, at, inventory, |save| {
+        more(save);
         save["skills"][16]["static"] = Value::String(level.into());
         save["skills"][16]["dynamic"] = Value::String(level.into());
         save["skills"][16]["experience"] = Value::String("0.0".into());

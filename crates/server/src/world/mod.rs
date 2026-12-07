@@ -3,6 +3,7 @@ pub mod abuse_report;
 pub mod action_locks;
 pub mod activities;
 pub mod agility;
+pub mod agility_grapples;
 pub mod agility_shortcuts;
 pub mod animation;
 pub mod api_utils;

@@ -13,6 +13,7 @@ use rs09_server::world::agility::{
     self as ag, After, AgilityCourse, AgilityMovement, AgilityPulse, BARB_CLASS, BARB_GUARD_CLASS,
     CourseHandle, Error, GNOME_CLASS, Host, Logout, Result, Scenery, Target, WILD_CLASS, Walk,
 };
+use rs09_server::world::agility_grapples::{self as gr, Class, Handler, Instance, Listen};
 use rs09_server::world::agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse};
 use rs09_server::world::force_movement::{
     self as fm, AnimationHandle, Direction, ForceMoveCtx, Location, Node, Priority, Statics,
@@ -74,6 +75,12 @@ pub struct World {
     tunnel_offsets: [i32; 3],
     /// The ids UseWithHandler.addHandler was given.
     uses: Vec<i32>,
+    /// The listener object "listener_define" made.
+    listener: Option<Instance>,
+    /// The listeners' handlers by "SCENERY:id:option" ("dest:" first for an override).
+    listeners: BTreeMap<String, Handler>,
+    /// What the sources printed this operation.
+    printed: String,
 }
 
 /// A queued script's lambda.
@@ -83,6 +90,8 @@ enum Script {
     Wild(bool),
     /// SteppingStoneShortcut's: the destination and the offset.
     Stepping(Location, (i32, i32)),
+    /// StileShortcut's and the grapples'.
+    Listener(gr::Script),
 }
 
 impl World {
@@ -101,6 +110,13 @@ impl World {
             .get("quests")
             .and_then(Value::as_array)
             .is_some_and(|q| q.iter().any(|v| v == name))
+    }
+    /// Whether the case's "equipped" lists the item.
+    fn equipped(&self, id: i32) -> bool {
+        self.state
+            .get("equipped")
+            .and_then(Value::as_array)
+            .is_some_and(|e| e.iter().any(|v| v == id))
     }
     fn label(&self, node: Node) -> Value {
         assert_eq!(node, PLAYER, "only the player is an entity here");
@@ -638,7 +654,44 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             None => json!("no script"),
             Some(Script::Wild(fail)) => json!(ag::wild_stones(w, n(op, "stage"), fail)?),
             Some(Script::Stepping(dest, offset)) => json!(sc::stepping_script(w, dest, offset)?),
+            Some(Script::Listener(s)) => {
+                let mut instance = w.listener.take();
+                let result = gr::script(w, instance.as_mut(), s, n(op, "stage"));
+                w.listener = instance;
+                json!(result?)
+            }
         },
+        "listener_define" => {
+            let class = Class::by_name(&text(op, "class").unwrap()).unwrap();
+            let mut instance = gr::construct(w, class)?;
+            w.listener = None;
+            let defined = gr::define_listeners(w, class);
+            instance.class = class;
+            w.listener = Some(instance);
+            defined?;
+            Value::Null
+        }
+        "listener_on" | "listener_dest" => {
+            let dest = op["op"] == "listener_dest";
+            let key = format!(
+                "{}SCENERY:{}:{}",
+                if dest { "dest:" } else { "" },
+                n(op, "id"),
+                text(op, "option").unwrap()
+            );
+            let Some(handler) = w.listeners.get(&key).copied() else {
+                return Ok(json!("none"));
+            };
+            let object = scenery(op);
+            if dest {
+                loc(Some(gr::stile_destination(w, object, n(op, "rot"))?))
+            } else {
+                let mut instance = w.listener.take().unwrap();
+                let result = gr::handle(w, &mut instance, handler, object);
+                w.listener = Some(instance);
+                json!(result?)
+            }
+        }
         "shortcut_use" => {
             if !w.uses.contains(&n(op, "id")) {
                 return Ok(json!("no handler"));
@@ -931,6 +984,209 @@ impl ShortcutHost for World {
     }
 }
 
+impl gr::Host for World {
+    fn listen(
+        &mut self,
+        kind: Listen,
+        class: Class,
+        ids: &[i32],
+        options: &[&str],
+        handler: Handler,
+    ) -> Result<()> {
+        let lambda = format!("{}{}", class.name(), handler.lambda(class));
+        self.emit(json!([
+            "listen",
+            kind.name(),
+            class.name(),
+            "SCENERY",
+            ids,
+            options,
+            lambda
+        ]));
+        for id in ids {
+            for o in options {
+                let prefix = if kind == Listen::DestIds { "dest:" } else { "" };
+                self.listeners.insert(
+                    format!("{prefix}SCENERY:{id}:{}", o.to_lowercase()),
+                    handler,
+                );
+            }
+        }
+        Ok(())
+    }
+    fn flag_instant(&mut self, class: Class) -> Result<()> {
+        self.emit(json!(["flag_instant", class.name()]));
+        Ok(())
+    }
+    fn add_path_own(&mut self, x: i32, y: i32) -> Result<()> {
+        self.emit(json!(["add_path_own", x, y]));
+        Ok(())
+    }
+    fn animation_cycles(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["animation_cycles", id]));
+        Ok(self
+            .state
+            .get("cycles")
+            .and_then(|c| c.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map_or(1, |v| v as i32))
+    }
+    fn force_move(
+        &mut self,
+        start: Location,
+        dest: Location,
+        start_arrive: i32,
+        dest_arrive: i32,
+        dir: Option<Direction>,
+        anim: i32,
+    ) -> Result<()> {
+        self.emit(json!([
+            "force_move",
+            "p",
+            start,
+            dest,
+            start_arrive,
+            dest_arrive,
+            dir.map(Direction::name),
+            anim,
+            false
+        ]));
+        Ok(())
+    }
+    fn queue_listener_script(&mut self, delay: i32, script: gr::Script) -> Result<()> {
+        self.scripts.push(Script::Listener(script));
+        let s = format!("s{}", self.scripts.len() - 1);
+        self.emit(json!(["queue_script", "p", delay, "SOFT", false, s]));
+        Ok(())
+    }
+    fn activity_start(&mut self, name: &str, login: bool) -> Result<bool> {
+        self.emit(json!(["activity_start", name, "p", login]));
+        Ok(true)
+    }
+    fn activity_leave(&mut self, name: &str, logout: bool) -> Result<bool> {
+        self.emit(json!(["activity_get", name]));
+        self.emit(json!(["activity_leave", name, "p", logout]));
+        Ok(true)
+    }
+    fn in_equipment(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["in_equipment", id, amount]));
+        Ok(self.equipped(id))
+    }
+    fn any_in_equipment(&mut self, ids: &[i32]) -> Result<bool> {
+        self.emit(json!(["any_in_equipment", ids]));
+        Ok(ids.iter().any(|id| self.equipped(*id)))
+    }
+    fn has_level_dyn(&mut self, skill: i32, level: i32) -> Result<bool> {
+        self.emit(json!(["has_level_dyn", skill, level]));
+        let have = self
+            .state
+            .get("levels")
+            .and_then(|l| l.get(skill.to_string()))
+            .and_then(Value::as_i64)
+            .map_or_else(|| self.number("level"), |v| v as i32);
+        Ok(have >= level)
+    }
+    fn in_borders(&mut self, sw_x: i32, sw_y: i32, ne_x: i32, ne_y: i32) -> Result<bool> {
+        self.emit(json!(["in_borders", "p", sw_x, sw_y, ne_x, ne_y]));
+        let at = self.at();
+        Ok(sw_x.min(ne_x) <= at[0]
+            && sw_y.min(ne_y) <= at[1]
+            && sw_x.max(ne_x) >= at[0]
+            && sw_y.max(ne_y) >= at[1])
+    }
+    fn api_force_walk(&mut self, dest: Location, kind: &str) -> Result<()> {
+        self.emit(json!(["api_force_walk", "p", dest, kind]));
+        Ok(())
+    }
+    fn api_dialogue(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["api_dialogue", message]));
+        Ok(())
+    }
+    fn dialogue_lines(&mut self, lines: &[String]) -> Result<()> {
+        self.emit(json!(["dialogue_lines", lines]));
+        Ok(())
+    }
+    fn replace_scenery(&mut self, s: Scenery, with: i32, ticks: i32) -> Result<()> {
+        self.emit(json!([
+            "replace_scenery",
+            s.id,
+            s.location,
+            with,
+            ticks,
+            null
+        ]));
+        Ok(())
+    }
+    fn api_face(&mut self, at: Location, duration: i32) -> Result<()> {
+        self.emit(json!(["api_face", "p", at, duration]));
+        Ok(())
+    }
+    fn visualize(&mut self, animation: i32, graphics: i32, height: i32) -> Result<()> {
+        self.emit(json!([
+            "visualize",
+            "p",
+            [animation, "MID"],
+            graphics,
+            height
+        ]));
+        Ok(())
+    }
+    fn get_scenery(&mut self, at: Location) -> Result<Option<Scenery>> {
+        self.emit(json!(["get_scenery", at]));
+        let key = format!("{},{},{}", at[0], at[1], at[2]);
+        Ok(self
+            .state
+            .get("objects")
+            .and_then(|o| o.get(&key))
+            .and_then(Value::as_i64)
+            .map(|id| Scenery {
+                id: id as i32,
+                location: at,
+            }))
+    }
+    fn single_tab(&mut self) -> Result<Option<i32>> {
+        self.emit(json!(["single_tab"]));
+        Ok(self
+            .state
+            .get("single_tab")
+            .and_then(Value::as_i64)
+            .map(|v| v as i32))
+    }
+    fn open_overlay(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["open_overlay", id]));
+        Ok(())
+    }
+    fn minimap_state(&mut self, state: i32) -> Result<()> {
+        self.emit(json!(["packet", "MinimapState", ["p", state]]));
+        Ok(())
+    }
+    fn remove_tabs(&mut self, tabs: &[i32]) -> Result<()> {
+        self.emit(json!(["remove_tabs", tabs]));
+        Ok(())
+    }
+    fn restore_tabs(&mut self) -> Result<()> {
+        self.emit(json!(["restore_tabs"]));
+        Ok(())
+    }
+    fn open_tab(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["open_tab", id]));
+        Ok(())
+    }
+    fn close_overlay(&mut self) -> Result<()> {
+        self.emit(json!(["close_overlay", "p"]));
+        Ok(())
+    }
+    fn close_interface(&mut self) -> Result<()> {
+        self.emit(json!(["close_interface", "p"]));
+        Ok(())
+    }
+    fn print(&mut self, text: &str) -> Result<()> {
+        self.printed.push_str(text);
+        self.printed.push('\n');
+        Ok(())
+    }
+}
+
 /// The world as a plain `force_movement::Host` for a movement's own `pulse`.
 struct Fm<'a>(&'a mut World);
 impl fm::Host for Fm<'_> {
@@ -999,6 +1255,9 @@ pub fn replay(case: &Value) -> Value {
         scripts: Vec::new(),
         tunnel_offsets: [0; 3],
         uses: Vec::new(),
+        listener: None,
+        listeners: BTreeMap::new(),
+        printed: String::new(),
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {
@@ -1011,6 +1270,10 @@ pub fn replay(case: &Value) -> Value {
             Err(e) => {
                 result.insert("throws".into(), json!(failure(&e)));
             }
+        }
+        if !w.printed.is_empty() {
+            let printed = std::mem::take(&mut w.printed);
+            w.emit(json!(["stdout", printed]));
         }
         result.insert("trace".into(), Value::Array(std::mem::take(&mut w.trace)));
         result.insert("pulses".into(), w.describe());
