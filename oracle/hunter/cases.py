@@ -19,7 +19,7 @@ SCOPE = (
 )
 
 ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
-SCENERY_NAMES = {"19205": "Young tree", "28935": "Young tree"}
+SCENERY_NAMES = {"19205": "Young tree", "28935": "Young tree", "19679": "Young tree"}
 DURATIONS = {"5208": 2, "5207": 2, "9726": 2, "5215": 2}
 
 
@@ -153,6 +153,47 @@ def requests():
     for i in [708, 709, 1531, 5073]:
         cases.append(dict(state=state(npcs=[npc(id=i)], draws=[1, 2, 1, 0]),
                           ops=[op("npcTick", npc=0), op("npcTick", npc=0), op("npcImpact", npc=0), op("npcImpact", npc=0)]))
+    # Box traps (group 2): a ferret walking in, success and failure, the Summoning checks, bait and smoke.
+    box = [op("login"), op("create", item=10008), UPDATE, UPDATE]
+    for roll, level in [(0, 27), (50, 27), (99, 27), (5, 99)]:
+        cases.append(dict(state=state(npcs=[npc(id=5081)], levels={"21": level, "23": 1}, inv={"10008": 1},
+                                      draws=[roll]), ops=box + [
+            WRAPPERS, op("move", npc=0, to=AT), WRAPPERS, WORLD, WORLD, WRAPPERS, WORLD, WRAPPERS, WORLD,
+            op("investigate", object=5), op("dismantle", object=5), UPDATE, UPDATE, UPDATE,
+            op("dismantle", object=3), UPDATE, UPDATE, UPDATE, WRAPPERS, op("drops", npc=0)]))
+    for n, levels in [(npc(id=6917), {"21": 99, "23": 9}), (npc(id=6917), {"21": 99, "23": 10}),
+                      (npc(id=5079), {"21": 52, "23": 1}), (npc(id=5079), {"21": 53, "23": 1}),
+                      (npc(id=7010), {"21": 99, "23": 1}), (npc(id=5073), {"21": 99, "23": 1})]:
+        cases.append(dict(state=state(npcs=[n], levels=levels, inv={"10008": 1}, draws=[0, 0, 0, 0]), ops=box + [
+            op("destination", npc=0), op("move", npc=0, to=AT), WRAPPERS, WORLD, WORLD, WORLD, WRAPPERS]))
+    cases.append(dict(state=state(levels={"21": 39}, inv={"10008": 1, "1963": 2, "12535": 1}), ops=box + [
+        op("bait", object=1, item=1963), op("bait", object=1, item=12535), op("smoke", object=1),
+        op("investigate", object=1), op("dismantle", object=1), UPDATE, UPDATE, UPDATE, WRAPPERS]))
+    cases.append(dict(state=state(levels={"21": 27}, inv={"10008": 1}), ops=box + [
+        op("tick", n=101), op("process"), WRAPPERS]))
+    # Net traps (group 2): a young tree, the net beside it, a swamp lizard, the items and the collapse.
+    tree = [dict(id=19679, loc=[2601, 2900, 0], rot=0)]
+    net = [op("login"), op("create", object=0), UPDATE, UPDATE, UPDATE]
+    for roll, level in [(0, 29), (60, 29), (99, 29), (5, 99)]:
+        cases.append(dict(state=state(npcs=[npc(id=5117)], objects=tree, levels={"21": level, "23": 1},
+                                      inv={"303": 1, "954": 1}, draws=[roll]), ops=net + [
+            WRAPPERS, op("move", npc=0, to=AT), WRAPPERS, WORLD, WORLD, WRAPPERS, WORLD, WRAPPERS, WORLD, WRAPPERS,
+            op("investigate", object=10), op("dismantle", object=10), UPDATE, UPDATE, UPDATE, UPDATE,
+            op("dismantle", object=8), UPDATE, UPDATE, UPDATE, UPDATE, WRAPPERS, op("drops", npc=0)]))
+    for inv, levels, loc in [({}, {"21": 29}, None), ({"303": 1}, {"21": 29}, None),
+                             ({"303": 1, "954": 1}, {"21": 28}, None),
+                             ({"303": 1, "954": 1}, {"21": 29}, [2601, 2899, 0]),
+                             ({"303": 1, "954": 1}, {"21": 29}, [2602, 2900, 0]),
+                             ({"303": 1, "954": 1}, {"21": 29}, [2601, 2901, 0])]:
+        st = state(objects=tree, levels=levels, inv=inv)
+        if loc:
+            st["loc"] = loc
+        cases.append(dict(state=st, ops=net + [WRAPPERS, op("investigate", object=2), op("dismantle", object=2), UPDATE, UPDATE, UPDATE,
+                                               UPDATE, WRAPPERS]))
+    cases.append(dict(state=state(objects=tree, levels={"21": 29}, inv={"303": 1, "954": 1}), ops=net + [
+        op("tick", n=101), op("process"), WRAPPERS, WORLD]))
+    cases.append(dict(state=state(objects=tree, levels={"21": 29}, inv={"303": 1, "954": 1}), ops=net + [
+        op("logout"), WRAPPERS]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases

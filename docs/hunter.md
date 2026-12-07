@@ -18,7 +18,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, CI fragment oracle/ci.d/hunter.toml).
-  Preserve the 78 cases of fixtures/hunter; add cases at the end of
+  Preserve the 102 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -44,8 +44,8 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (78 cases, 684 operations, 2,743 trace
-  rows) is recorded from the unmodified sources compiled with Kotlin
+- `fixtures/hunter/oracle.jsonl` (102 cases, 1,072 operations, 4,472
+  trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
   (`oracle/hunter/native.rs`) and compares each result and each recorded
@@ -55,7 +55,12 @@ what must be preserved.
   durations), the tick hook's time-up, logout, dismantling (ownership,
   inventory space), smoking and baiting, the catch rolls with success and
   failure, uncatchable NPCs, `getMovementDestination`'s draws, `handleDrops`
-  and the imp rolls.
+  and the imp rolls; box traps (a ferret's catch and failure, the
+  Summoning levels of `BoxTrapNode`, the grenwall's note, bait and smoke,
+  the collapse) and net traps on a young tree (the net on the player's
+  side, a swamp lizard's catch and failure with `NetTrapSetting`'s
+  `handleCatch`, the missing net or rope, the four sides, the collapse
+  and logout).
 - What the corpus does not establish (see `scope` in
   `fixtures/hunter/provenance.json`): the player, NPC, scenery, ground item,
   region, world and definition services are recording adapters answered
@@ -66,9 +71,16 @@ what must be preserved.
   dev mode) lays a bird snare in the Feldip crimson swift area, waits for a
   crimson swift (5073) to walk into it (picking up and relaying a snare that
   falls over), checks it and asserts 34 Hunter experience, 8 red feathers
-  (10088), raw bird meat (9978), bones (526) and the snare back. No live
-  check asserts a failed catch, a trap limit, a requirement refusal, the
-  dismantle of an unsprung snare, another player's trap, or logout.
+  (10088), raw bird meat (9978), bones (526) and the snare back. Its
+  `boxman` part lays a box trap among the Piscatoris ferrets (5081) and
+  checks the shaking box (19189) for the ferret (10092), the box and 100
+  experience; its `netman` part sets the young tree (19679) at 3538,3445
+  by the Canifis swamp lizards (5117) with a small fishing net and a rope,
+  sees the bent tree and the net, and checks the caught trap (19675) for
+  the net, the rope, a swamp lizard (10149), 152 experience and the young
+  tree back. No live check asserts a failed catch, a trap limit, a
+  requirement refusal, the dismantle of an unsprung trap, another
+  player's trap, bait or smoke, or logout.
 
 ## Live world
 
@@ -110,6 +122,8 @@ HunterNetPlugin ("catch" on butterflies and implings), the butterfly and
 impling nets (`bnet`), the impling jars and HunterItemPlugin ("release",
 "loot"), HuntingItemUseWithHandler (bait and smoke used on a trap),
 FalconryActivityPlugin, pitfalls (`pitfall`), tracking (`tracking`) and
-`ImpBoxListener`. Box traps, net traps, deadfalls and imp boxes are in the
+`ImpBoxListener`. Rabbit snares, deadfalls and imp boxes are in the
 library and its corpus, and their option handlers are installed, but no
-live scenario plays them.
+live scenario plays them. Bait and smoke on a trap (`TrapWrapper.bait`,
+`smoke`) are in the library and corpus only: the use-with handler that
+reaches them is not bound.

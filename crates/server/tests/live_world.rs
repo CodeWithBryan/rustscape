@@ -9224,6 +9224,221 @@ async fn stall_part(address: std::net::SocketAddr, players: &std::path::Path) {
 async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     bird_snare_part(address, &players).await;
+    box_trap_part(address, &players).await;
+    net_trap_part(address, &players).await;
+}
+
+fn hunter_amount(c: &Client, id: i32) -> i32 {
+    c.containers
+        .get(&93)
+        .map(|slots| {
+            slots
+                .values()
+                .filter(|(item, _)| *item == id)
+                .map(|(_, n)| *n)
+                .sum()
+        })
+        .unwrap_or(0)
+}
+fn hunter_said(c: &Client, from: usize, line: &str) -> bool {
+    c.messages[from..].iter().any(|(_, m)| m == line)
+}
+fn hunter_added(c: &Client, from: usize, at: [i32; 3], id: i32) -> bool {
+    c.locs
+        .iter()
+        .any(|(n, add, xy, _, i)| *n >= from && *add && *xy == [at[0], at[1]] && *i == id)
+}
+
+/// A Hunter character at `tile` with Hunter 99 and the inventory given.
+async fn hunter_login(
+    address: std::net::SocketAddr,
+    players: &std::path::Path,
+    name: &str,
+    tile: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+) -> Client {
+    write_save_with(players, "traceone", name, tile, inventory, |save| {
+        // Hunter 99: the catch roll always succeeds (the experience stays
+        // under the tutorial's cap of 175).
+        save["skills"][21]["static"] = Value::String("99".into());
+        save["skills"][21]["dynamic"] = Value::String("99".into());
+    });
+    let (code, hunter) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut hunter = hunter.unwrap();
+    hunter
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    hunter
+}
+
+/// HunterPlugin's "lay" on a box trap among the Piscatoris ferrets (5081):
+/// the ferret walks in, the box shakes (19189) and "check" hands over the
+/// ferret (10092), the box and 100 Hunter experience. A box that collapses
+/// is picked up and laid again.
+async fn box_trap_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "boxman",
+        [2314, 3506, 0],
+        &[(0, 10008, 1)],
+    )
+    .await;
+    let before = hunter.skills.get(&21).map(|s| s.1);
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut tries = 0;
+    let caught = loop {
+        assert!(
+            Instant::now() < deadline,
+            "no ferret was caught in five minutes"
+        );
+        tries += 1;
+        let at = hunter.position();
+        let (frame, from) = (hunter.frames.len(), hunter.messages.len());
+        let slot = hunter.slot_of(93, 10008).expect("a box trap to lay");
+        hunter.send(item_option1(10008, slot)).await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the box trap laid", |c| {
+                hunter_said(c, from, "You begin setting up the trap.")
+                    && hunter_added(c, frame, at, 19187)
+            })
+            .await;
+        let fell = "The box trap that you laid has fallen over.";
+        let mut ping = Instant::now();
+        while !hunter_added(&hunter, frame, at, 19189) && !hunter_said(&hunter, from, fell) {
+            assert!(!hunter.closed, "boxman was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if hunter_added(&hunter, frame, at, 19189) {
+            break at;
+        }
+        hunter
+            .until_pinging(Duration::from_secs(5), "the fallen box", |c| {
+                c.ground_ids(at).contains(&10008)
+            })
+            .await;
+        hunter.send(take(10008, at[0], at[1])).await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the box picked up", |c| {
+                c.slot_of(93, 10008).is_some()
+            })
+            .await;
+        hunter.pump(Duration::from_secs(1)).await;
+    };
+    hunter
+        .send(scenery_option1(19189, caught[0], caught[1]))
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(15), "the box checked", |c| {
+            hunter_amount(c, 10092) == 1 && hunter_amount(c, 10008) == 1
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let after = hunter.skills.get(&21).map(|s| s.1);
+    assert_eq!(
+        after.zip(before).map(|(a, b)| a - b),
+        Some(100),
+        "boxman's hunter experience"
+    );
+    eprintln!(
+        "boxman caught a ferret in a box trap at {caught:?} (laid {tries} time(s)) for 100 xp"
+    );
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// HunterPlugin's "set-trap" on the young tree (19679) at 3538,3445 by the
+/// Canifis swamp lizards (5117), with a small fishing net (303) and a rope
+/// (954): the tree bends (19678), the net (19651) lies on the player's
+/// side, a lizard walks into it, the tree is caught (19675) and "check"
+/// hands back the net and rope with a swamp lizard (10149) and 152 Hunter
+/// experience, and the young tree is back. A collapsed trap's net and rope
+/// are picked up and the trap set again.
+async fn net_trap_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let tree = [3538, 3445, 0];
+    let side = [3537, 3445, 0];
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "netman",
+        side,
+        &[(0, 303, 1), (1, 954, 1)],
+    )
+    .await;
+    let before = hunter.skills.get(&21).map(|s| s.1);
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut tries = 0;
+    loop {
+        assert!(
+            Instant::now() < deadline,
+            "no swamp lizard was caught in five minutes"
+        );
+        tries += 1;
+        let (frame, from) = (hunter.frames.len(), hunter.messages.len());
+        hunter.send(scenery_option1(19679, tree[0], tree[1])).await;
+        hunter
+            .until_pinging(Duration::from_secs(15), "the net trap set", |c| {
+                hunter_added(c, frame, tree, 19678) && hunter_added(c, frame, side, 19651)
+            })
+            .await;
+        assert_eq!(
+            hunter_amount(&hunter, 303) + hunter_amount(&hunter, 954),
+            0,
+            "the net and rope used"
+        );
+        let fell = "The net trap that you constructed has collapsed.";
+        let mut ping = Instant::now();
+        while !hunter_added(&hunter, frame, tree, 19675) && !hunter_said(&hunter, from, fell) {
+            assert!(!hunter.closed, "netman was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if hunter_added(&hunter, frame, tree, 19675) {
+            break;
+        }
+        for id in [303, 954] {
+            hunter
+                .until_pinging(Duration::from_secs(5), "the collapsed trap's items", |c| {
+                    c.ground_ids(tree).contains(&id)
+                })
+                .await;
+            hunter.send(take(id, tree[0], tree[1])).await;
+            hunter
+                .until_pinging(Duration::from_secs(10), "an item picked up", |c| {
+                    c.slot_of(93, id).is_some()
+                })
+                .await;
+        }
+        hunter.pump(Duration::from_secs(1)).await;
+    }
+    let frame = hunter.frames.len();
+    hunter.send(scenery_option1(19675, tree[0], tree[1])).await;
+    hunter
+        .until_pinging(Duration::from_secs(15), "the net trap checked", |c| {
+            hunter_amount(c, 10149) == 1
+                && hunter_amount(c, 303) == 1
+                && hunter_amount(c, 954) == 1
+                && hunter_added(c, frame, tree, 19679)
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let after = hunter.skills.get(&21).map(|s| s.1);
+    assert_eq!(
+        after.zip(before).map(|(a, b)| a - b),
+        Some(152),
+        "netman's hunter experience"
+    );
+    eprintln!(
+        "netman caught a swamp lizard in a net trap at {tree:?} (set {tries} time(s)) for 152 xp"
+    );
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// HunterPlugin's "lay" on a bird snare in the Feldip crimson swift area,
