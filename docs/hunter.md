@@ -22,7 +22,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 194 cases of fixtures/hunter; add cases at the end of
+  Preserve the 198 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -59,7 +59,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (194 cases, 1,731 operations, 8,014
+- `fixtures/hunter/oracle.jsonl` (198 cases, 1,778 operations, 8,207
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -98,7 +98,10 @@ what must be preserved.
   "kebbit-dir", the fall on the kebbit's side, the final object), the
   missing knife or logs, the level, the one-deadfall limit, the time-up,
   a caught kebbit checked from either side and an unsprung deadfall
-  dismantled. ImplingJarListener.kt, WeightedItem, IntType and
+  dismantled; rabbit snares (group 4): laid below and at level 27,
+  investigated, dismantled, a bird walking onto one (RABBIT_SNARE lists
+  no NPC, so nothing is caught), the time-up and logout with two laid.
+  ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
   recording adapters (as in oracle/thieving).
@@ -139,7 +142,9 @@ what must be preserved.
   to walk in (it faces the trap through its face mask) and fall the
   trap (19213 or 19214, then 19218), and "check"s it for kebbit fur
   (10113), bones (526) and 128 experience with the young tree back and
-  the knife kept. No live check asserts an impling
+  the knife kept. Its `rabbitman` part lays a rabbit snare (10031) in
+  Lumbridge (19333 on the player's tile) and "dismantle"s it for the
+  snare back with no experience. No live check asserts an impling
   catch (no implings are spawned outside Puro Puro, where the zone is
   refused), a missed catch, a chinchompa release or a clue roll.
 
@@ -203,9 +208,10 @@ Deviations, by name:
 FalconryActivityPlugin, pitfalls (`pitfall`), tracking (`tracking`) and
 `ImpBoxListener`, the impling spawner and behaviour (`implings`:
 ImplingController, ImplingBehavior, ImplingSpawnerBehavior), so no impling
-walks outside Puro Puro's NPC spawns. Rabbit snares and imp boxes are in the
+walks outside Puro Puro's NPC spawns. Imp boxes (the magic box) are in the
 library and its corpus, and their option handlers are installed, but no
-live scenario plays them. A successful bait or smoke (`TrapWrapper.bait`,
+live scenario plays them. Rabbit snares catch nothing in the original
+(`Traps.RABBIT_SNARE` lists no NPC node). A successful bait or smoke (`TrapWrapper.bait`,
 `smoke`) is not reachable through HuntingItemUseWithHandler in the
 original (the owner is refused, anyone else fails), so only the corpus
 drives them.

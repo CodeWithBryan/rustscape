@@ -9230,6 +9230,7 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     butterfly_net_part(address, &players).await;
     impling_jar_part(address, &players).await;
     deadfall_part(address, &players).await;
+    rabbit_snare_part(address, &players).await;
 }
 
 fn hunter_amount(c: &Client, id: i32) -> i32 {
@@ -9445,6 +9446,51 @@ async fn hunter_login(
         })
         .await;
     hunter
+}
+
+/// HunterPlugin's "lay" on a rabbit snare (10031) in Lumbridge: the snare
+/// is set (19333) on the player's tile and the player steps off it;
+/// RABBIT_SNARE lists no NPC, so nothing is ever caught, and "dismantle"
+/// hands the snare back without experience.
+async fn rabbit_snare_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "rabbitman",
+        [3222, 3225, 0],
+        &[(0, 10031, 1)],
+    )
+    .await;
+    let before = hunter.skills.get(&21).map(|s| s.1);
+    let at = hunter.position();
+    let (frame, from) = (hunter.frames.len(), hunter.messages.len());
+    hunter.send(item_option1(10031, 0)).await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the rabbit snare laid", |c| {
+            hunter_said(c, from, "You begin setting up the trap.")
+                && hunter_added(c, frame, at, 19333)
+        })
+        .await;
+    assert_eq!(hunter_amount(&hunter, 10031), 0, "the snare laid");
+    hunter.pump(Duration::from_secs(2)).await;
+    let from = hunter.messages.len();
+    hunter.send(scenery_option1(19333, at[0], at[1])).await;
+    hunter
+        .until_pinging(
+            Duration::from_secs(15),
+            "the rabbit snare dismantled",
+            |c| hunter_amount(c, 10031) == 1 && hunter_said(c, from, "You dismantle the trap."),
+        )
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        hunter.skills.get(&21).map(|s| s.1),
+        before,
+        "no experience for an empty snare"
+    );
+    eprintln!("rabbitman laid and dismantled a rabbit snare at {at:?}");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// HunterPlugin's "set-trap" on the Piscatoris young tree (19205) at

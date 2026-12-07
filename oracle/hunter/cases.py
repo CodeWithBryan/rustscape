@@ -294,6 +294,18 @@ def requests():
     two = [dict(id=19205, loc=[2601, 2900, 0], rot=0), dict(id=19205, loc=[2601, 2902, 0], rot=0)]
     cases.append(dict(state=state(objects=two, levels={"21": 99}, inv={"946": 1, "1511": 2}),
                       ops=fall + [op("create", object=1), UPDATE, WRAPPERS, op("tick", n=101), op("process"), WRAPPERS]))
+    # Rabbit snares (group 4): RABBIT_SNARE lists no nodes, so a snare is laid, investigated, dismantled or
+    # falls over, and no NPC is caught (a bird walking onto it is not this trap's).
+    rabbit = [op("login"), op("create", item=10031), UPDATE, UPDATE]
+    for level in [26, 27]:
+        cases.append(dict(state=state(levels={"21": level}, inv={"10031": 1}), ops=rabbit + [
+            WRAPPERS, op("investigate", object=1), op("dismantle", object=1), UPDATE, UPDATE, UPDATE, UPDATE, WRAPPERS]))
+    cases.append(dict(state=state(levels={"21": 27}, inv={"10031": 1}, npcs=[npc()], draws=[0, 0, 0, 0]), ops=rabbit + [
+        op("destination", npc=0), op("move", npc=0, to=AT), WORLD, WORLD, WRAPPERS, op("tick", n=101), op("process"),
+        WRAPPERS]))
+    cases.append(dict(state=state(levels={"21": 27}, inv={"10031": 2}), ops=rabbit + [
+        op("set", state=dict(loc=[2601, 2900, 0])), op("create", item=10031), UPDATE, UPDATE, WRAPPERS, op("logout"),
+        WRAPPERS]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases
