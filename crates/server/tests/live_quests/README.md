@@ -34,6 +34,9 @@ points = 1                   # the quest points varp (101)
 xp = [7, 175]                # a skill's experience as the skill packet last sent it
 set = 20                     # ::setqueststage <index> 20 (the original's command)
 close = true                 # closes the open interface (the reward screen)
+goto = [3105, 9571, 0]       # ::tele x y z (the original's command); optional
+npc = 300                    # `npc`: the NPC type the next dialogue steps talk to
+                             # (waited for in view), for a quest whose NPCs are far apart
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is

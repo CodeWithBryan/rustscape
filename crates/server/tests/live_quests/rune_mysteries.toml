@@ -1,0 +1,507 @@
+# Rune Mysteries end to end (docs/rune-mysteries.md): a fresh character asks Duke Horacio
+# upstairs in Lumbridge Castle for a quest and gets the air talisman (stage 10), takes it to
+# Sedridor in the Wizards' Tower basement (20) and gets the research package (30), takes that to
+# Aubury in Varrock (40) and gets his notes (50), and brings them back to Sedridor, who returns the
+# talisman and finishes the quest with the reward screen. The save keeps the stage and the point.
+# The walks between them are `goto` (::tele): only the dialogues are under test. Many lines are
+# wider than the chatbox and are reflowed by the line wrap (docs/dialogue-line-wrap.md), so the
+# chatbox sizes and expected first lines are the wrapped ones; the corpora hold the original lines.
+quest = "RUNE_MYSTERIES"
+npc = 741
+at = [3210, 3220, 1]
+character = "runequest"
+holds = [[1438, 1]]
+
+[[step]]
+journal = ["Duke Horacio "]
+
+[[step]]
+stage = 0
+
+# Duke Horacio (DragonSlayer defines his dialogue): "Have you any quests for me?" loads the Rune
+# Mysteries file.
+[[step]]
+press = "talk"
+expect = "Greetings. Welcome to my castle."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Have you any quests for me?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Have you any quests for me?"
+expect = "Have any quests for me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Let me see..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, it's not really a quest but I recently"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It seems to be mystical and I have never seen anything"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "the Wizards' Tower for me? It's just south-west of"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Sure, no problem."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Sure, no problem."
+expect = "Sure, no problem."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you very much, stranger. I am sure the head"
+chatbox = 242
+
+# Stage 11: the message, getQuest(RUNE_MYSTERIES).start(player), the air talisman.
+[[step]]
+press = "next"
+expect = "The Duke hands you an"
+chatbox = 210
+holds = [[1438, 1]]
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["I spoke to Duke Horacio and he showed me a strange", "Head Wizard "]
+
+# The Wizards' Tower basement: Sedridor (WizardTowerPlugin defines his dialogue).
+[[step]]
+goto = [3104, 9571, 0]
+npc = 300
+
+[[step]]
+press = "talk"
+expect = "Welcome adventurer, to the world renowned"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm looking for the head wizard."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I'm looking for the head wizard."
+expect = "I'm looking for the head wizard."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, you are, are you?"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The Duke of Lumbridge sent me to find him. I have"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Did he now? HmmmMMMMMmmmmm. Well that IS interesting."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ok, here you are."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Ok, here you are."
+expect = "Ok, here you are."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You hand the Talisman to the wizard."
+chatbox = 210
+
+# Stage 51: the talisman taken, stage 20.
+[[step]]
+press = "next"
+expect = "Wow! This is... incredible!"
+chatbox = 241
+holds = []
+
+[[step]]
+stage = 20
+
+[[step]]
+press = "next"
+expect = "Th-this talisman you brought me...! It is the last"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I need time to study this, runequest. Can you please"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "is located North East of here, there is a certain shop"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "require somebody to take them to the shopkeeper so"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "and if my suspicions are correct, I will let you into"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "original Wizards' Tower all of those centuries"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Do this thing for me runequest. Be rewarded in a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, certainly."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, certainly."
+expect = "Yes, certainly."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Take this package, and head directly North"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Once in Varrock, take this package to the owner of the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "as Varrock can be a confusing place for the first time"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "The head wizard gives you a package."
+chatbox = 210
+
+# Stage 74: stage 30, the research package.
+[[step]]
+press = "next"
+expect = "Best of luck with your quest, runequest."
+chatbox = 241
+holds = [[290, 1]]
+
+[[step]]
+stage = 30
+
+[[step]]
+press = "end"
+
+# Aubury's rune shop in Varrock (WizardTowerPlugin defines his dialogue).
+[[step]]
+goto = [3253, 3401, 0]
+npc = 553
+
+[[step]]
+press = "talk"
+expect = "Do you want to buy some runes?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have been sent here with a package for you."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I have been sent here with a package for you."
+expect = "I have been sent here with a package for you. It's"
+chatbox = 65
+
+# Stage 801 says the line again, as the original does.
+[[step]]
+press = "next"
+expect = "I have been sent here with a package for you. It's"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Really? But... surely he can't  have..? Please, let me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You hand Aubury the research package."
+chatbox = 210
+
+# Stage 807: the package taken, stage 40.
+[[step]]
+press = "next"
+expect = "This... this is incredible. Please, give me a few"
+chatbox = 243
+holds = []
+
+[[step]]
+stage = 40
+
+[[step]]
+press = "end"
+
+# Stage 40 from open: the notes, stage 50.
+[[step]]
+press = "talk"
+expect = "My gratitude to you adventurer for bringing me these"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Combined with the information I had already collated"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "...no. I am getting ahead of myself. Please take this"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Aubury gives you his research notes."
+chatbox = 210
+holds = [[291, 1]]
+
+[[step]]
+stage = 50
+
+[[step]]
+press = "end"
+
+# Back to Sedridor: the secret, the notes for the air talisman, the finish.
+[[step]]
+goto = [3104, 9571, 0]
+npc = 300
+
+[[step]]
+press = "talk"
+expect = "Welcome adventurer, to the world renowned"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ah, runequest. How goes your quest? Have you"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, I have. He gave me some research notes"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "May I have his notes then?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Sure. I have them here."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, before you hand them over to me, as you"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Now as you may or may not know, many"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "When this Tower was burnt down the secret of creating"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I came upon a scroll, almost destroyed, that detailed"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "This rock was called the 'Rune Essence' by the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "elemental altars that were scattered across the land"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "or these elemental altars. This is where you and"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "teleportation spell that he had never come across"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "As I'm sure you have now guessed, he had discovered a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "for it we could but find the elemental altars spoken"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I'm still not sure how I fit into"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You haven't guessed? This talisman you brought me..."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "the entrance to the long forgotten Air Altar! By"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "And this is not all! By finding other talismans"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "as our ancestors did! I cannot stress enough what a"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I will keep the teleport skill to the Rune Essence"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "This means that if any evil power should discover"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "tragedy befalling this world. I know not where the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "return your Air Talisman to you. Find the Air"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "you wish to visit the Rune Essence, speak to me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So only you and Aubury know the teleport"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "No... there are others... whom I will tell of your"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Use the Air Talisman to locate the air temple,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "You hand the head wizard the research notes."
+chatbox = 211
+
+# Stage 929: the notes taken, the talisman returned, getQuest(RUNE_MYSTERIES).finish(player),
+# syncronizeTab, then end().
+[[step]]
+press = "next"
+reward = ["You have completed the Rune Mysteries Quest!", "1 Quest Point", "Runecrafting skill", "Air talisman"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]
+
+# After the quest: the essence mine teleport is refused by name (EssenceTeleport.teleport is not
+# ported, docs/rune-mysteries.md): stage 405's end() closes the chatbox, then the refusal.
+[[step]]
+press = "talk"
+expect = "Welcome adventurer, to the world renowned"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello again runequest. What can I do for you?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can you teleport me to the Rune Essence?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Can you teleport me to the Rune Essence?"
+expect = "Can you teleport me to the Rune Essence?"
+chatbox = 64
+
+[[step]]
+press = "end"

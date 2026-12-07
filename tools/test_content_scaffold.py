@@ -81,7 +81,10 @@ class Classes(unittest.TestCase):
             with self.subTest(topic):
                 found = [c for relative in sources for c in s.classes(read(relative))]
                 self.assertTrue(all(s.classes(read(relative)) for relative in sources), sources)
-                self.assertTrue(any(superclass in dialogue for _, superclass in found), found)
+                # A dialogue a plugin defines from its newInstance (the port's DEFINED_BY) is a nested class there.
+                nested = any(re.search(r'\bclass\s+\w+\s+(?:extends|:)\s+(?:%s)\b' % '|'.join(dialogue), read(relative))
+                             for relative in sources)
+                self.assertTrue(any(superclass in dialogue for _, superclass in found) or nested, found)
 
     def test_every_pinned_content_source_reads_but_one(self):
         # The pinned content tree: every file reads except the one whose header nests parentheses deeper than the
