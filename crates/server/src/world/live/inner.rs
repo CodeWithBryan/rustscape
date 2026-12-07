@@ -394,10 +394,7 @@ impl Inner {
             entity: p.clone(),
             registry,
         };
-        if first
-            && let Err(e) =
-                timers::content::register_prototypes(&mut timers, &mut timers::Manager::default())
-        {
+        if first && let Err(e) = super::timers::register_all(&mut timers) {
             timers
                 .host
                 .lines

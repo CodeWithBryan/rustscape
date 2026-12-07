@@ -52,16 +52,23 @@ impl use_with::Context for Ctx<'_> {
             .map_err(|e| err(e.0))
     }
     fn scenery_child(&mut self, scenery: &Node, player: &Node) -> Result<Option<Node>> {
-        // Scenery.getChild(player): varbit- and varp-configured objects
-        // (morphs) are refused by name, as for scenery options.
+        // Scenery.getChild(player): a morph's child by the player's varbit
+        // or varp, as for scenery options.
         let Node::Scenery(object) = scenery else {
             return Err(Error::Cast);
         };
         let p = self.player_of(player)?;
-        let walk = &mut self.0.walk;
+        let live = &mut *self.0;
+        let inner = &mut live.inner;
+        let mut morphs = super::super::scenery::Morphs {
+            state: &mut inner.state,
+            frames: &mut inner.frames,
+            players: &inner.players,
+            varbits: &inner.varbits,
+        };
         crate::world::scenery_node::child(
-            &mut walk.scene.definitions,
-            &mut super::super::scenery::NoMorphs,
+            &mut live.walk.scene.definitions,
+            &mut morphs,
             object,
             Some(p.node()),
         )
@@ -167,6 +174,11 @@ impl use_with::Context for Ctx<'_> {
                 // Neither RockHammerHandler nor IcecoolerPlugin has one.
                 super::super::slayer::ROCK_HAMMER_HANDLER,
                 super::super::slayer::ICE_COOLER_HANDLER,
+                // MakeStewPlugin has none either.
+                super::cooking_recipes::STEW_HANDLER,
+                // CombinationRunePlugin has none; it is the only handler of
+                // the altars.
+                super::runecrafting::COMBINATION_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

@@ -1860,6 +1860,7 @@ async fn drive(
                     restore.await.expect("the door restoration scenario");
                 }
                 "combat" => combat_scenario(address, saves).await,
+                "runecrafting" => runecrafting_scenario(address, saves, accounts).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
                 "goblins" => goblins_scenario(address, saves).await,
@@ -1884,12 +1885,23 @@ async fn drive(
                 "eat" => eat_scenario(address, saves).await,
                 "run" => run_toggle_scenario(address, saves).await,
                 "usewith" => use_with_scenario(address, saves).await,
+                "cookrecipes" => cook_recipes_scenario(address, saves).await,
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
+                "modernteleports" => modern_teleports_scenario(address, saves).await,
+                "alchemy" => alchemy_scenario(address, saves).await,
+                "superheat" => superheat_scenario(address, saves).await,
+                "bonesto" => bones_to_scenario(address, saves).await,
+                "enchant" => enchant_scenario(address, saves).await,
+                "bolts" => bolts_scenario(address, saves).await,
+                "charge" => charge_scenario(address, saves).await,
+                "telegrab" => telegrab_scenario(address, saves).await,
+                "bountylocate" => bounty_locate_scenario(address, saves).await,
+                "chargeorb" => charge_orb_scenario(address, saves).await,
                 "effects" => effects_scenario(address, saves).await,
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
@@ -1990,9 +2002,20 @@ async fn drive(
     eat_scenario(address, saves).await;
     run_toggle_scenario(address, saves).await;
     use_with_scenario(address, saves).await;
+    cook_recipes_scenario(address, saves).await;
     gather_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
+    modern_teleports_scenario(address, saves).await;
+    alchemy_scenario(address, saves).await;
+    superheat_scenario(address, saves).await;
+    bones_to_scenario(address, saves).await;
+    enchant_scenario(address, saves).await;
+    bolts_scenario(address, saves).await;
+    charge_scenario(address, saves).await;
+    telegrab_scenario(address, saves).await;
+    bounty_locate_scenario(address, saves).await;
+    charge_orb_scenario(address, saves).await;
     effects_scenario(address, saves).await;
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
@@ -2014,6 +2037,7 @@ async fn drive(
         dialogue_scenario(address, saves, &name).await;
     }
     quests_scenario(address, saves).await;
+    runecrafting_scenario(address, saves, accounts).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
     }
@@ -3013,6 +3037,704 @@ async fn teleport_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     let (code, three) = Client::login(address, "teleone").await;
     assert_eq!(code, 2, "a login after the cut-short teleport");
     three.unwrap().writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Experience at a level (the `Skills` table) for the spell scenarios' saves.
+fn experience_at(level: i32) -> f64 {
+    let mut points = 0.0f64;
+    let mut output = 0.0f64;
+    for lvl in 1..level {
+        points += (lvl as f64 + 300.0 * 2f64.powf(lvl as f64 / 7.0)).floor();
+        output = (points / 4.0).floor();
+    }
+    output
+}
+
+/// A spell scenario's character: `traceone` at a tile with an inventory,
+/// skills at levels (static, dynamic and experience), the tutorial complete
+/// (addExperience caps a skill at 175 experience before it) and any other
+/// save edits.
+fn write_spell_save(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    levels: &[(usize, i32)],
+    edit: impl FnOnce(&mut Value),
+) {
+    write_save_with(players, "traceone", name, at, inventory, |save| {
+        for (skill, level) in levels {
+            save["skills"][*skill]["static"] = Value::String(level.to_string());
+            save["skills"][*skill]["dynamic"] = Value::String(level.to_string());
+            save["skills"][*skill]["experience"] =
+                Value::String(format!("{:.1}", experience_at(*level)));
+        }
+        save.as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+        edit(save);
+    });
+}
+
+/// A login of a character with the tutorial complete: the welcome screen
+/// (378), its play button, then the rebuild with the inventory's items.
+async fn enter_welcomed(address: std::net::SocketAddr, name: &str, items: usize) -> Client {
+    let (code, client) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "the lobby", |c| {
+            c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+        })
+        .await;
+    client.send(button(378, 140)).await;
+    client
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some()
+                && !c.updates.is_empty()
+                && c.containers.get(&93).is_some_and(|c| c.len() == items)
+        })
+        .await;
+    client
+}
+
+/// A spell on an inventory item (253): the spell's component, the item's
+/// slot and id.
+fn spell_on_item(interface: i32, child: i32, slot: i32, item: i32) -> Frame {
+    frame(
+        253,
+        &[
+            &le16(child),
+            &le16(interface),
+            &la16(slot),
+            &li32(0),
+            &sa16(item),
+            &sa16(0),
+        ],
+    )
+}
+
+fn inventory_amount(c: &Client, id: i32) -> i32 {
+    c.containers
+        .get(&93)
+        .map(|slots| {
+            slots
+                .values()
+                .filter(|(i, _)| *i == id)
+                .map(|(_, a)| *a)
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
+/// The standard book's teleports through `world::spells::modern` (the
+/// magic tab's NONE listeners). `mtele` (magic 70, in Lumbridge) is refused
+/// the Watchtower teleport by the quest framework (`hasRequirement`: the
+/// unregistered quest's skill requirements and quest points), teleports to
+/// Camelot (the Seers' diary task, the runes and 55.5 experience), casts the
+/// home teleport (HomeTeleportHelper's queued script: eighteen stages of
+/// animations and graphics, then the arrival at the home location) and gets
+/// the Ardougne teleport's dialogue without Plague City's attribute.
+/// `mteletwo` has the attribute and the Watchtower requirements: Ardougne,
+/// then Watchtower.
+async fn modern_teleports_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "mtele",
+        lumbridge,
+        &[(0, 556, 5), (1, 563, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mtele", 2).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    assert_eq!(magic, experience_at(70) as i32, "mtele's magic experience");
+    let from = one.messages.len();
+    one.send(button(192, 37)).await;
+    one.until(Duration::from_secs(5), "the Watchtower requirement", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need the pre-reqs for Watchtower to access this.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(one.position(), lumbridge, "no Watchtower teleport");
+    assert_eq!(inventory_amount(&one, 563), 1, "the law rune kept");
+    one.send(button(192, 26)).await;
+    one.until(Duration::from_secs(10), "the arrival in Camelot", |c| {
+        c.position() == [2758, 3478, 0]
+    })
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "Camelot's runes and experience",
+        |c| {
+            c.containers.get(&93).is_some_and(|c| c.is_empty())
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 55)
+        },
+    )
+    .await;
+    // The magic delay (five ticks), then the home teleport: eighteen
+    // stages a tick apart, the arrival on the nineteenth.
+    one.pump(Duration::from_secs(4)).await;
+    let started = Instant::now();
+    one.send(button(192, 0)).await;
+    one.until(
+        Duration::from_secs(20),
+        "the home teleport's arrival",
+        |c| c.position() == lumbridge,
+    )
+    .await;
+    let took = started.elapsed().as_secs_f64();
+    eprintln!("mtele: home after {took:.1} s");
+    assert!(took > 8.0, "the home teleport's stages ({took:.1} s)");
+    one.pump(Duration::from_secs(4)).await;
+    let texts = one.texts.len();
+    one.send(button(192, 32)).await;
+    one.until(Duration::from_secs(5), "the Ardougne dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t.contains("You haven't learnt how to cast this spell yet"))
+    })
+    .await;
+    assert_eq!(one.position(), lumbridge, "no Ardougne teleport");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_spell_save(
+        &players,
+        "mteletwo",
+        lumbridge,
+        &[(0, 555, 2), (1, 563, 4), (2, 557, 2)],
+        &[(6, 70), (14, 40), (15, 14), (16, 25), (17, 15)],
+        |save| {
+            save["attributes"].as_array_mut().unwrap().push(
+                serde_json::json!({"key": "Ardougne:teleport", "type": "bool", "value": true}),
+            );
+            // Watchtower is not a registered quest: its skill requirements
+            // and five quest points (Goblin Diplomacy's, recomputed by
+            // syncPoints at the login).
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "20", "questStage": "100"}));
+        },
+    );
+    let mut two = enter_welcomed(address, "mteletwo", 3).await;
+    two.send(button(192, 32)).await;
+    two.until(Duration::from_secs(10), "the arrival in Ardougne", |c| {
+        c.position() == [2662, 3307, 0]
+    })
+    .await;
+    two.pump(Duration::from_secs(4)).await;
+    two.send(button(192, 37)).await;
+    two.until(
+        Duration::from_secs(10),
+        "the arrival at the Watchtower",
+        |c| c.position() == [2549, 3112, 0],
+    )
+    .await;
+    two.until(Duration::from_secs(5), "the runes used", |c| {
+        c.containers.get(&93).is_some_and(|c| c.is_empty())
+    })
+    .await;
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Low and high level alchemy through `world::spells::modern` (the
+/// spell-on-item packet, 253): `malch` (magic 70) casts low alchemy on an
+/// iron dagger and high alchemy on a steel dagger: each goes for coins (the
+/// definition's alchemy value), with the runes and 31 and 65 experience.
+/// Alchemy on the coins is refused ("already gold") and uses no runes.
+async fn alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "malch",
+        [3222, 3218, 0],
+        &[(0, 554, 11), (1, 561, 3), (2, 1203, 1), (3, 1207, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "malch", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 13, 2, 1203)).await;
+    one.until(Duration::from_secs(5), "the low alchemy", |c| {
+        c.slot_of(93, 1203).is_none()
+            && inventory_amount(c, 995) > 0
+            && inventory_amount(c, 554) == 8
+            && inventory_amount(c, 561) == 2
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31)
+    })
+    .await;
+    let low = inventory_amount(&one, 995);
+    eprintln!("malch: low alchemy gave {low} coins");
+    one.pump(Duration::from_secs(4)).await;
+    one.send(spell_on_item(192, 34, 3, 1207)).await;
+    one.until(Duration::from_secs(5), "the high alchemy", |c| {
+        c.slot_of(93, 1207).is_none()
+            && inventory_amount(c, 995) > low
+            && inventory_amount(c, 554) == 3
+            && inventory_amount(c, 561) == 1
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31 + 65)
+    })
+    .await;
+    eprintln!(
+        "malch: high alchemy gave {} coins",
+        inventory_amount(&one, 995) - low
+    );
+    one.pump(Duration::from_secs(4)).await;
+    let coins_slot = one.slot_of(93, 995).expect("the coins");
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 13, coins_slot, 995)).await;
+    one.until(Duration::from_secs(5), "the coins refused", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can't alchemize something that's already gold!")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        inventory_amount(&one, 554),
+        3,
+        "no fire runes used on coins"
+    );
+    assert_eq!(
+        inventory_amount(&one, 561),
+        1,
+        "no nature rune used on coins"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Superheat item through `world::spells::modern` and the smelting pulse:
+/// `mheat` (magic 70, smithing 20) superheats an iron ore (an iron bar
+/// every time, 12.5 smithing and 53 magic experience) and a copper ore with
+/// a tin ore (a bronze bar); a gold ore at smithing 20 gets the level
+/// message and keeps its runes.
+async fn superheat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mheat",
+        [3222, 3218, 0],
+        &[
+            (0, 554, 12),
+            (1, 561, 3),
+            (2, 440, 1),
+            (3, 436, 1),
+            (4, 438, 1),
+            (5, 444, 1),
+        ],
+        &[(6, 70), (13, 20)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mheat", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let smithing = one.skills.get(&13).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 25, 2, 440)).await;
+    one.until(Duration::from_secs(5), "the iron bar", |c| {
+        c.slot_of(93, 440).is_none()
+            && c.slot_of(93, 2351).is_some()
+            && inventory_amount(c, 554) == 8
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 53)
+            && c.skills.get(&13).is_some_and(|s| s.1 == smithing + 12)
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(spell_on_item(192, 25, 3, 436)).await;
+    one.until(Duration::from_secs(5), "the bronze bar", |c| {
+        c.slot_of(93, 436).is_none()
+            && c.slot_of(93, 438).is_none()
+            && c.slot_of(93, 2349).is_some()
+            && inventory_amount(c, 554) == 4
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 25, 5, 444)).await;
+    one.until(Duration::from_secs(5), "the smithing level message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need a smithing level of 40 to superheat that ore.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert!(one.slot_of(93, 444).is_some(), "the gold ore kept");
+    assert_eq!(inventory_amount(&one, 554), 4, "no runes for the gold ore");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Bones to bananas through `world::spells::modern` from the magic tab:
+/// `mbones` (magic 70) turns its three bones into bananas in their slots,
+/// with the runes and 25 experience.
+async fn bones_to_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbones",
+        [3222, 3218, 0],
+        &[
+            (0, 557, 2),
+            (1, 555, 2),
+            (2, 561, 1),
+            (3, 526, 1),
+            (4, 526, 1),
+            (5, 526, 1),
+        ],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbones", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 9)).await;
+    one.until(Duration::from_secs(5), "the bananas", |c| {
+        c.containers.get(&93).is_some_and(|slots| {
+            slots.len() == 3 && (3..6).all(|slot| slots.get(&slot) == Some(&(1963, 1)))
+        }) && c.skills.get(&6).is_some_and(|s| s.1 == magic + 25)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Jewellery enchanting through `world::spells::plugins` (EnchantSpell, the
+/// spell-on-item packet, 253): `mench` (magic 70) enchants a sapphire ring
+/// into a ring of recoil in its slot (a cosmic and a water rune, 17.5
+/// experience) and a dragonstone amulet into an amulet of glory (level 68:
+/// a cosmic, fifteen water and fifteen earth runes, 78 experience). The
+/// sapphire spell on a bronze dagger is refused and uses no runes.
+async fn enchant_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mench",
+        [3222, 3218, 0],
+        &[
+            (0, 564, 3),
+            (1, 555, 17),
+            (2, 557, 15),
+            (3, 1637, 1),
+            (4, 1702, 1),
+            (5, 1205, 1),
+        ],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mench", 6).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 5, 3, 1637)).await;
+    one.until(Duration::from_secs(5), "the ring of recoil", |c| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.get(&3) == Some(&(2550, 1)))
+            && inventory_amount(c, 564) == 2
+            && inventory_amount(c, 555) == 16
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 17)
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(spell_on_item(192, 51, 4, 1702)).await;
+    one.until(Duration::from_secs(5), "the amulet of glory", |c| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.get(&4) == Some(&(1704, 1)))
+            && inventory_amount(c, 564) == 1
+            && inventory_amount(c, 555) == 1
+            && inventory_amount(c, 557) == 0
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let from = one.messages.len();
+    one.send(spell_on_item(192, 5, 5, 1205)).await;
+    one.until(Duration::from_secs(5), "the dagger refused", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can't use this spell on this item.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert!(one.slot_of(93, 1205).is_some(), "the dagger kept");
+    assert_eq!(
+        inventory_amount(&one, 564),
+        1,
+        "no cosmic rune for the dagger"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Crossbow bolt enchanting through `world::spells::plugins`:
+/// `mbolts` (magic 70) casts Enchant Crossbow Bolt from the magic tab
+/// (EnchantCrossbowSpell opens 432) and picks the opal bolts (button 14):
+/// BoltEnchantingInterface closes the interface and its pulse turns ten of
+/// the fifteen opal bolts into enchanted opal bolts a tick later, with a
+/// cosmic and two air runes and 9 experience. The second pick enchants the
+/// last five; a third has no bolts left.
+async fn bolts_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbolts",
+        [3222, 3218, 0],
+        &[(0, 564, 3), (1, 556, 6), (2, 879, 15)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbolts", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "ten enchanted opal bolts", |c| {
+        inventory_amount(c, 879) == 5
+            && inventory_amount(c, 9236) == 10
+            && inventory_amount(c, 564) == 2
+            && inventory_amount(c, 556) == 4
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 9)
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "the last five", |c| {
+        inventory_amount(c, 879) == 0
+            && inventory_amount(c, 9236) == 15
+            && inventory_amount(c, 564) == 1
+            && inventory_amount(c, 556) == 2
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let from = one.messages.len();
+    one.send(button(192, 3)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(button(432, 14)).await;
+    one.until(Duration::from_secs(5), "no bolts left", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You don't have any bolts to enchant.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Charge through `world::spells::plugins` and the SpellCharge timer:
+/// `mcharge` (magic 80) casts Charge from the magic tab ("You feel charged
+/// with magic power.", three fire, blood and air runes, 180 experience);
+/// a second cast meets the `charge_cast` lock and keeps its runes. The
+/// logout saves the timer (`core_data.timers["magic:spellcharge"]`).
+/// `mfade` logs in with five ticks of charge left: the parsed timer runs
+/// and the charge fades with its message.
+async fn charge_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mcharge",
+        [3222, 3218, 0],
+        &[(0, 554, 6), (1, 565, 6), (2, 556, 6)],
+        &[(6, 80)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mcharge", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let from = one.messages.len();
+    one.send(button(192, 58)).await;
+    one.until(Duration::from_secs(5), "the charge", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You feel charged with magic power.")
+            && inventory_amount(c, 554) == 3
+            && inventory_amount(c, 565) == 3
+            && inventory_amount(c, 556) == 3
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 180)
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    let from = one.messages.len();
+    one.send(button(192, 58)).await;
+    one.until(Duration::from_secs(5), "the recharge wait", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need to wait for the spell to recharge.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        inventory_amount(&one, 565),
+        3,
+        "no runes for the second cast"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let text = std::fs::read_to_string(players.join("mcharge.json")).expect("mcharge's save");
+    let save: Value = serde_json::from_str(&text).expect("mcharge's save as JSON");
+    assert!(
+        save["core_data"]["timers"]["magic:spellcharge"]["ticksLeft"].is_string(),
+        "the saved charge timer: {}",
+        save["core_data"]["timers"]
+    );
+
+    write_spell_save(
+        &players,
+        "mfade",
+        [3222, 3218, 0],
+        &[],
+        &[(6, 80)],
+        |save| {
+            save["core_data"]["timers"]["magic:spellcharge"] =
+                serde_json::json!({"ticksLeft": "5"});
+        },
+    );
+    let mut two = enter_welcomed(address, "mfade", 0).await;
+    two.until(Duration::from_secs(10), "the charge fading", |c| {
+        c.messages
+            .iter()
+            .any(|(_, m)| m == "Your magical charge fades away.")
+    })
+    .await;
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Telekinetic grab through `world::spells::plugins` (the spell on a
+/// ground item, packet 73): `mgrab` (magic 70) drops a bronze dagger,
+/// walks three tiles away and grabs it: the projectile, then the grab
+/// pulse (a delay of 2 + distance / 2 ticks) puts the dagger back in the
+/// inventory and destroys the ground item, with an air and a law rune and
+/// 43 experience.
+async fn telegrab_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "mgrab",
+        at,
+        &[(0, 556, 2), (1, 563, 2), (2, 1205, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mgrab", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(item_option5(1205, 2)).await;
+    one.until(Duration::from_secs(5), "the dropped dagger", |c| {
+        c.slot_of(93, 1205).is_none() && c.ground_ids(at).contains(&1205)
+    })
+    .await;
+    let away = [at[0] + 3, at[1], at[2]];
+    one.send(actions::worldspace_walk(away[0], away[1], false))
+        .await;
+    one.until(Duration::from_secs(10), "the walk away", |c| {
+        c.position() == away
+    })
+    .await;
+    let from = one.frames.len();
+    one.send(spell_on_ground(192, 19, 1205, at[0], at[1])).await;
+    one.until(Duration::from_secs(8), "the grabbed dagger", |c| {
+        c.slot_of(93, 1205).is_some()
+            && !c.ground_ids(at).contains(&1205)
+            && inventory_amount(c, 556) == 1
+            && inventory_amount(c, 563) == 1
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 43)
+    })
+    .await;
+    assert_eq!(one.position(), away, "the grab does not walk");
+    // The end graphic (144) at the item's tile: PositionedGraphic's 17.
+    assert!(
+        one.frames[from..]
+            .iter()
+            .any(|f| f.opcode == 17 && f.payload.get(1..3) == Some(&[0, 144][..])),
+        "the positioned end graphic"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Bounty locate through `world::spells::plugins` from the magic tab:
+/// Bounty Hunter is not ported, so no player has the activity's extension
+/// and `mbounty` (magic 70) gets the craters message; the runes stay.
+async fn bounty_locate_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mbounty",
+        [3222, 3218, 0],
+        &[(0, 556, 1), (1, 554, 1), (2, 563, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mbounty", 3).await;
+    let from = one.messages.len();
+    one.send(button(192, 60)).await;
+    one.until(Duration::from_secs(5), "the craters message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can only use this spell in the Bounty Hunter craters.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(inventory_amount(&one, 563), 1, "the law rune kept");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Charge Air Orb at the Obelisk of Air (2152 at 3088,3569) through
+/// `world::spells::modern`: `morb` (magic 70) casts the spell on the
+/// obelisk from four tiles south, inside its walled yard (the wall at
+/// y 3564 blocks sight from outside). SpellListeners.run's movement pulse
+/// walks until the obelisk's centre is within three tiles and in sight, then
+/// faces it and runs chargeOrb: the skill dialogue (309) offers the air
+/// orb, and "Make All" (child 3, which DialogueInterpreter hands on as
+/// button 2: `calculateMaxAmount`, the two unpowered
+/// orbs) queues the casting script, which charges both orbs six ticks
+/// apart (three cosmic and thirty air runes and 76 experience each).
+async fn charge_orb_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3088, 3565, 0];
+    write_spell_save(
+        &players,
+        "morb",
+        start,
+        &[(0, 564, 6), (1, 556, 60), (2, 567, 1), (3, 567, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "morb", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let texts = one.texts.len();
+    one.send(spell_on_scenery(192, 49, 2152, 3088, 3569)).await;
+    one.until_pinging(Duration::from_secs(20), "the orb dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at == (309 << 16) | 6 && t.contains("Air orb"))
+    })
+    .await;
+    let here = one.position();
+    assert!(
+        here != start && (3569 - here[1]).abs() <= 3,
+        "walked into range: {here:?}"
+    );
+    one.send(continue_option(309, 3)).await;
+    one.until_pinging(Duration::from_secs(30), "two air orbs", |c| {
+        inventory_amount(c, 573) == 2
+            && inventory_amount(c, 567) == 0
+            && inventory_amount(c, 564) == 0
+            && inventory_amount(c, 556) == 0
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 152)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
@@ -9469,6 +10191,335 @@ async fn use_cook_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
 /// Lumbridge castle fountain (WaterSourceListener's fill pulse, one vessel a
 /// tick), a jug at the well west of the castle (only a bucket goes down a
 /// well) and bones fed to a Varrock stray dog (FeedOnStrayDog).
+/// A character that has completed the tutorial (no experience cap), at
+/// Cooking 99: the welcome screen (378) and its play button.
+async fn cook_recipes_login(
+    address: std::net::SocketAddr,
+    players: &std::path::Path,
+    name: &str,
+    start: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+) -> Client {
+    write_save_with(players, "traceone", name, start, inventory, |save| {
+        save["skills"][7]["static"] = Value::String("99".into());
+        save["skills"][7]["dynamic"] = Value::String("99".into());
+        save["skills"][7]["experience"] = Value::String("13034431.0".into());
+        save.as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+    });
+    let (code, client) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "the lobby", |c| {
+            c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+        })
+        .await;
+    client.send(button(378, 140)).await;
+    client
+        .until(Duration::from_secs(10), "the game world", |c| {
+            !c.updates.is_empty()
+        })
+        .await;
+    client
+}
+
+/// The cooking recipes beside CookingRewrite (docs/cooking-recipes.md):
+/// DoughMakingListener's dialogue and runTask, PieShellListener, PieListener
+/// with its skill dialogue and MixScript, PizzaListener, SkeweredFoodListener,
+/// WatermelonSliceListener, ChocolateBarCutter's pulse, WineFermentListener
+/// with WineFermentingPulse, a fire lit with a tinderbox cooking a shrimp
+/// (CookingRewrite on a player-lit fire, which refuses a pie), and
+/// DairyChurnOptionPlugin, DairyChurnDialogue and DairyChurnPulse at the
+/// churn north of Lumbridge, and a berry pie baked on the Range 36973 east of Lumbridge.
+async fn cook_recipes_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let held = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .map(|slots| slots.values().filter(|(item, _)| *item == id).count())
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let count = |c: &Client, from: usize, line: &str| {
+        c.messages[from..].iter().filter(|(_, m)| m == line).count()
+    };
+    let start = [3226, 3146, 0];
+    let inventory = [
+        (0, 1929, 1),
+        (1, 1933, 1),
+        (2, 2313, 1),
+        (3, 2315, 1),
+        (4, 1951, 1),
+        (5, 1951, 1),
+        (6, 1982, 1),
+        (7, 2283, 1),
+        (8, 1985, 1),
+        (9, 1987, 1),
+        (10, 1937, 1),
+        (11, 946, 1),
+        (12, 1973, 1),
+        (13, 1973, 1),
+        (14, 5982, 1),
+        (15, 7225, 1),
+        (16, 3226, 1),
+        (17, 590, 1),
+        (18, 1511, 1),
+        (19, 317, 1),
+    ];
+    let mut cook = cook_recipes_login(address, &players, "cookmix", start, &inventory).await;
+    let from = cook.messages.len();
+
+    // DoughMakingListener: a bucket of water on the flour opens the four
+    // options (232); option 2 (child 3, the file's button 2) is pastry dough,
+    // made by runTask's pulse a tick later.
+    let opened = cook.opened.len();
+    cook.send(use_item_on_item(1929, 0, 1933, 1)).await;
+    cook.until_pinging(Duration::from_secs(20), "the dough options", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 232)
+    })
+    .await;
+    cook.send(continue_option(232, 3)).await;
+    cook.until_pinging(Duration::from_secs(20), "pastry dough", |c| {
+        held(c, 1953) == 1
+            && held(c, 1925) == 1
+            && held(c, 1931) == 1
+            && said(
+                c,
+                from,
+                "You mix the flour and the water to make some pastry dough.",
+            )
+    })
+    .await;
+
+    // PieShellListener: one of each, at once.
+    let (dish, dough) = (
+        cook.slot_of(93, 2313).unwrap(),
+        cook.slot_of(93, 1953).unwrap(),
+    );
+    cook.send(use_item_on_item(2313, dish, 1953, dough)).await;
+    cook.until_pinging(Duration::from_secs(20), "the second pie shell", |c| {
+        held(c, 2315) == 2
+            && said(
+                c,
+                from,
+                "You put the pastry dough into the pie dish to make a pie shell.",
+            )
+    })
+    .await;
+
+    // PieListener: two of each, the ONE_OPTION dialogue (309) and "All"
+    // (child 3): MixScript fills both shells, two ticks apart.
+    let opened = cook.opened.len();
+    let (berries, shell) = (
+        cook.slot_of(93, 1951).unwrap(),
+        cook.slot_of(93, 2315).unwrap(),
+    );
+    cook.send(use_item_on_item(1951, berries, 2315, shell))
+        .await;
+    cook.until_pinging(Duration::from_secs(20), "the pie dialogue", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 309)
+    })
+    .await;
+    cook.send(continue_option(309, 3)).await;
+    cook.until_pinging(Duration::from_secs(30), "two uncooked berry pies", |c| {
+        held(c, 2321) == 2 && count(c, from, "You fill the pie with redberries.") == 2
+    })
+    .await;
+    assert_eq!(
+        (held(&cook, 1951), held(&cook, 2315)),
+        (0, 0),
+        "both pies are filled"
+    );
+
+    // PizzaListener: tomato on the base, cheese on the incomplete pizza.
+    let (tomato, base) = (
+        cook.slot_of(93, 1982).unwrap(),
+        cook.slot_of(93, 2283).unwrap(),
+    );
+    cook.send(use_item_on_item(1982, tomato, 2283, base)).await;
+    cook.until_pinging(Duration::from_secs(20), "an incomplete pizza", |c| {
+        held(c, 2285) == 1 && said(c, from, "You add the tomato to the pizza.")
+    })
+    .await;
+    let (cheese, pizza) = (
+        cook.slot_of(93, 1985).unwrap(),
+        cook.slot_of(93, 2285).unwrap(),
+    );
+    cook.send(use_item_on_item(1985, cheese, 2285, pizza)).await;
+    cook.until_pinging(Duration::from_secs(20), "an uncooked pizza", |c| {
+        held(c, 2287) == 1 && said(c, from, "You add the cheese to the pizza.")
+    })
+    .await;
+
+    // SkeweredFoodListener and WatermelonSliceListener.
+    let (rabbit, spit) = (
+        cook.slot_of(93, 3226).unwrap(),
+        cook.slot_of(93, 7225).unwrap(),
+    );
+    cook.send(use_item_on_item(3226, rabbit, 7225, spit)).await;
+    cook.until_pinging(Duration::from_secs(20), "a skewered rabbit", |c| {
+        held(c, 7224) == 1 && held(c, 7225) == 0
+    })
+    .await;
+    let (melon, knife) = (
+        cook.slot_of(93, 5982).unwrap(),
+        cook.slot_of(93, 946).unwrap(),
+    );
+    cook.send(use_item_on_item(5982, melon, 946, knife)).await;
+    cook.until_pinging(Duration::from_secs(20), "three watermelon slices", |c| {
+        held(c, 5984) == 3 && said(c, from, "You slice the watermelon into three slices.")
+    })
+    .await;
+
+    // ChocolateBarCutter: the knife on a bar cuts both bars, one a pulse.
+    let (knife, bar) = (
+        cook.slot_of(93, 946).unwrap(),
+        cook.slot_of(93, 1973).unwrap(),
+    );
+    cook.send(use_item_on_item(946, knife, 1973, bar)).await;
+    cook.until_pinging(Duration::from_secs(20), "two chocolate dusts", |c| {
+        held(c, 1975) == 2 && held(c, 1973) == 0
+    })
+    .await;
+
+    // WineFermentListener: unfermented wine, then WineFermentingPulse's
+    // ninth run makes it a jug of wine or a jug of bad wine.
+    let (grapes, jug) = (
+        cook.slot_of(93, 1987).unwrap(),
+        cook.slot_of(93, 1937).unwrap(),
+    );
+    let cooking = cook.skills.get(&7).map(|s| s.1);
+    cook.send(use_item_on_item(1987, grapes, 1937, jug)).await;
+    cook.until_pinging(Duration::from_secs(20), "unfermented wine", |c| {
+        held(c, 1995) == 1 && held(c, 1987) == 0
+    })
+    .await;
+    cook.until_pinging(Duration::from_secs(30), "the fermented wine", |c| {
+        held(c, 1995) == 0 && held(c, 1993) + held(c, 1991) == 1
+    })
+    .await;
+    let wine = held(&cook, 1993) == 1;
+    let gained = cook.skills.get(&7).map(|s| s.1);
+    assert_eq!(
+        gained.zip(cooking).map(|(a, b)| a - b),
+        Some(if wine { 200 } else { 0 }),
+        "a jug of wine is 200 experience, bad wine none"
+    );
+
+    // A fire lit with a tinderbox (FireMakingPulse) is a cooking fire 2732:
+    // a raw shrimp is cooked on it, then the two pies are baked there.
+    let fire_from = cook.messages.len();
+    let (tinderbox, logs) = (
+        cook.slot_of(93, 590).unwrap(),
+        cook.slot_of(93, 1511).unwrap(),
+    );
+    cook.send(use_item_on_item(590, tinderbox, 1511, logs))
+        .await;
+    cook.until_pinging(Duration::from_secs(40), "the fire", |c| {
+        said(c, fire_from, "The fire catches and the logs begin to burn.") && c.position() != start
+    })
+    .await;
+    let shrimp = cook.slot_of(93, 317).unwrap();
+    cook.send(use_with_scenery(317, shrimp, 2732, start[0], start[1]))
+        .await;
+    cook.until_pinging(
+        Duration::from_secs(20),
+        "a shrimp cooked on the fire",
+        |c| held(c, 317) == 0 && held(c, 315) + held(c, 323) == 1,
+    )
+    .await;
+    // A pie on the fire: PieCookingPulse wants a range.
+    let from = cook.messages.len();
+    let pie = cook.slot_of(93, 2321).unwrap();
+    let opened = cook.opened.len();
+    cook.send(use_with_scenery(2321, pie, 2732, start[0], start[1]))
+        .await;
+    cook.until(Duration::from_secs(20), "the pie chatbox", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 307)
+    })
+    .await;
+    cook.send(continue_option(307, 3)).await;
+    cook.until_pinging(Duration::from_secs(20), "the range-only refusal", |c| {
+        said(c, from, "This can only be cooked on a range.")
+    })
+    .await;
+    assert_eq!(held(&cook, 2321), 2, "no pie is baked on a fire");
+    eprintln!(
+        "cookmix made pastry dough, a pie shell, two uncooked berry pies, an uncooked pizza, a skewered rabbit, watermelon slices, chocolate dust and {}, and cooked a shrimp on a fire lit with a tinderbox",
+        if wine {
+            "a jug of wine"
+        } else {
+            "a jug of bad wine"
+        }
+    );
+    cook.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // DairyChurnOptionPlugin: the churn 35931 north of Lumbridge opens the
+    // churn chatbox (74); its butter button (child 10, the dialogue's 9)
+    // runs DairyChurnPulse: a pat of butter, the bucket, 40.5 experience.
+    let start = [3191, 3273, 0];
+    let mut churn = cook_recipes_login(
+        address,
+        &players,
+        "cookchurn",
+        start,
+        &[(0, 1927, 1), (1, 1927, 1)],
+    )
+    .await;
+    let from = churn.messages.len();
+    let opened = churn.opened.len();
+    churn.send(scenery_option1(35931, 3190, 3275)).await;
+    churn
+        .until_pinging(Duration::from_secs(20), "the churn chatbox", |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 74)
+        })
+        .await;
+    churn.send(continue_option(74, 10)).await;
+    churn
+        .until_pinging(Duration::from_secs(30), "a pat of butter", |c| {
+            held(c, 6697) == 1 && held(c, 1925) == 1 && said(c, from, "You make a pat of butter.")
+        })
+        .await;
+    churn.pump(Duration::from_secs(6)).await;
+    assert_eq!(held(&churn, 1927), 1, "one pat of butter was asked for");
+    eprintln!("cookchurn churned a pat of butter at the churn 35931");
+    churn.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // CookingRewrite's range path: the Range 36973 in the house east of
+    // Lumbridge's church (36816 by the churn is a "Fireplace", which
+    // PieCookingPulse refuses), so the player starts inside beside it.
+    let start = [3231, 3197, 0];
+    let mut range =
+        cook_recipes_login(address, &players, "cookrange", start, &[(0, 2321, 1)]).await;
+    range
+        .send(use_with_scenery(2321, 0, 36973, 3230, 3196))
+        .await;
+    range
+        .until_pinging(Duration::from_secs(30), "a baked pie", |c| {
+            held(c, 2321) == 0 && held(c, 2325) + held(c, 2329) == 1
+        })
+        .await;
+    eprintln!(
+        "cookrange baked a berry pie on the range 36973 ({})",
+        if held(&range, 2325) == 1 {
+            "baked"
+        } else {
+            "burnt"
+        }
+    );
+    range.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 async fn use_content_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let held = |c: &Client, id: i32| {
@@ -10113,6 +11164,32 @@ fn button(interface: i32, child: i32) -> Frame {
         opcode: 155,
         payload,
     }
+}
+/// IF_ON_LOC (233): a component (a spell) used on scenery.
+fn spell_on_scenery(interface: i32, child: i32, id: i32, x: i32, y: i32) -> Frame {
+    frame(
+        233,
+        &[
+            &la16(y),
+            &sa16(x),
+            &la16(0),
+            &ia32((interface << 16) | child),
+            &sa16(id),
+        ],
+    )
+}
+/// IF_ON_OBJSTACK (73): a component (a spell) used on a ground item.
+fn spell_on_ground(interface: i32, child: i32, item: i32, x: i32, y: i32) -> Frame {
+    frame(
+        73,
+        &[
+            &ia32((interface << 16) | child),
+            &be16(y),
+            &la16(item),
+            &la16(x),
+            &le16(-1),
+        ],
+    )
 }
 /// OBJSTACK_ACTION_1 (66): a ground item's third option, Take.
 fn take(id: i32, x: i32, y: i32) -> Frame {
@@ -13056,6 +14133,10 @@ async fn follow_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+/// ITEM_ACTION_3 (153): an inventory item's third option.
+fn item_option3(id: i32, slot: i32) -> Frame {
+    frame(153, &[&li32(149 << 16), &le16(slot), &le16(id)])
+}
 /// ITEM_ACTION_4 (161): an inventory item's fourth option (Empty).
 fn item_option4(id: i32, slot: i32) -> Frame {
     frame(161, &[&li32(149 << 16), &la16(id), &la16(slot)])
@@ -15101,8 +16182,8 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 8] = [
-    "journal", "press", "stage", "points", "set", "close", "reward", "xp",
+const QUEST_STEP_KINDS: [&str; 9] = [
+    "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -15197,6 +16278,15 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["xp"] => known(step, &["xp"], &what),
             ["set"] => known(step, &["set"], &what),
             ["close"] => known(step, &["close"], &what),
+            ["goto"] => {
+                known(step, &["goto", "npc"], &what);
+                let goto = step["goto"].as_array();
+                assert!(
+                    goto.is_some_and(|g| g.len() == 3 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: goto is [x, y, z]",
+                    path.display()
+                );
+            }
             other => panic!(
                 "{}: {what} has the kinds {other:?}: exactly one of {QUEST_STEP_KINDS:?} (or press with reward)",
                 path.display()
@@ -15231,8 +16321,10 @@ fn quest_scenario_files_are_well_formed() {
 /// press = "next" with `reward` (the Continue that finishes: the reward
 /// screen 277 opened with those texts), `stage` (the quest's tab config at
 /// that stage: its varp's last value), `points` (the points varp 101), `set`
-/// (`::setqueststage`, the original's command) and `close` (closes the open
-/// interface). Then `items`/`holds` as in a dialogue scenario, the logout's
+/// (`::setqueststage`, the original's command), `close` (closes the open
+/// interface) and `goto` (`::tele x y z`, the original's command, and with
+/// `npc` the NPC type the next dialogue steps talk to, waited for in view:
+/// a quest whose NPCs are far apart). Then `items`/`holds` as in a dialogue scenario, the logout's
 /// save (the last `stage` and `points` kept) and a returning login with the
 /// same points and tab config.
 async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
@@ -15290,7 +16382,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             );
         }
     };
-    let (mut one, npc) = near_npc(
+    let (mut one, mut npc) = near_npc(
         address,
         saves,
         &character,
@@ -15442,6 +16534,25 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
         } else if step.contains_key("close") {
             one.send(close_interface()).await;
             one.pump(Duration::from_millis(1200)).await;
+        } else if let Some(goto) = step.get("goto").and_then(|v| v.as_array()) {
+            let to: Vec<i32> = goto.iter().map(int).collect();
+            let to = [to[0], to[1], to[2]];
+            one.send(command(&format!("tele {} {} {}", to[0], to[1], to[2])))
+                .await;
+            one.until_pinging(Duration::from_secs(10), &what, |c| c.position() == to)
+                .await;
+            if let Some(id) = step.get("npc").map(int) {
+                let find = move |c: &Client| {
+                    c.npcs
+                        .actors
+                        .iter()
+                        .find(|(_, n)| n.type_id == id)
+                        .map(|(i, _)| *i as i32)
+                };
+                one.until_pinging(Duration::from_secs(15), &what, |c| find(c).is_some())
+                    .await;
+                npc = find(&one).unwrap();
+            }
         }
     }
     if let Some(items) = spec.get("items") {
@@ -16496,4 +17607,370 @@ async fn slayer_save_part(address: std::net::SocketAddr, saves: &std::path::Path
         "a file without the section gets a fresh manager's"
     );
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the
+/// mine's MiningListener). Both characters are regular players (accounts
+/// stored with rights 0; an administrator passes the quest gate, as in the
+/// original). `rcnovice` (Rune Mysteries not finished) uses Aubury's
+/// Teleport and is refused with the plugin's message; `rcman` (Rune
+/// Mysteries at stage 100, a bronze pickaxe) is sent to one of the seven
+/// mine locations, mines rune essence from the nearest rock (5 experience
+/// each) and takes the nearest exit portal back to Aubury.
+async fn runecrafting_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    accounts: Option<&Arc<dyn rs09_server::auth::storage::AccountStorage>>,
+) {
+    let players = saves.join("players");
+    let Some(accounts) = accounts else {
+        eprintln!("SKIPPED: runecrafting's regular players need their accounts in-process");
+        return;
+    };
+    for name in ["rcnovice", "rcman"] {
+        let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
+        account.username = name.into();
+        account.rights = 0;
+        accounts.store(account.shared()).expect("a regular account");
+    }
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let aubury = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 553)
+            .map(|(i, _)| *i as i32)
+    };
+    let shop = [3253, 3401, 0];
+    write_save(&players, "traceone", "rcnovice", shop, &[]);
+    let mut novice = enter(address, "rcnovice").await;
+    novice
+        .until(Duration::from_secs(15), "Aubury in view", |c| {
+            aubury(c).is_some()
+        })
+        .await;
+    let from = novice.messages.len();
+    npc_action_until(
+        &mut novice,
+        "the quest's refusal",
+        aubury,
+        |index| npc_option(4, index),
+        |c| {
+            said(
+                c,
+                from,
+                "You need to finish the Rune Mysteries Quest in order to do this.",
+            )
+        },
+    )
+    .await;
+    assert_eq!(novice.position()[2], 0);
+    assert!(novice.position()[1] < 4000, "rcnovice stays in Varrock");
+    novice.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save_with(
+        &players,
+        "traceone",
+        "rcman",
+        shop,
+        // A bronze pickaxe, the air and water talismans, two water runes,
+        // two pure essence, a silver tiara, a small pouch and three more
+        // pure essence; a binding necklace worn.
+        &[
+            (0, 1265, 1),
+            (1, 1438, 1),
+            (2, 1444, 1),
+            (3, 555, 2),
+            (4, 7936, 1),
+            (5, 7936, 1),
+            (6, 5525, 1),
+            (7, 5509, 1),
+            (8, 7936, 1),
+            (9, 7936, 1),
+            (10, 7936, 1),
+        ],
+        |save| {
+            // Runecrafting level 6 (mist runes' level). The experience
+            // stays low: before the tutorial is complete addExperience caps
+            // a skill at 175.
+            save["skills"][20]["experience"] = Value::String("0.0".into());
+            save["skills"][20]["static"] = Value::String("6".into());
+            save["skills"][20]["dynamic"] = Value::String("6".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "2", "id": "5521", "amount": "1", "charge": "1000"}
+            ]);
+            save["skills"][14]["experience"] = Value::String("0.0".into());
+            // Rune Mysteries (quest index 27) complete.
+            save["quests"]["questStages"] =
+                serde_json::json!([{"questId": "27", "questStage": "100"}]);
+        },
+    );
+    let mut man = enter(address, "rcman").await;
+    man.until(Duration::from_secs(15), "Aubury in view", |c| {
+        aubury(c).is_some()
+    })
+    .await;
+    let mine = [
+        [2911, 4832, 0],
+        [2913, 4837, 0],
+        [2930, 4850, 0],
+        [2894, 4811, 0],
+        [2896, 4845, 0],
+        [2922, 4820, 0],
+        [2931, 4813, 0],
+    ];
+    npc_action_until(
+        &mut man,
+        "Aubury's teleport",
+        aubury,
+        |index| npc_option(4, index),
+        |c| mine.contains(&c.position()),
+    )
+    .await;
+    let at = man.position();
+    eprintln!("rcman: Aubury's teleport to {at:?}");
+    let nearest = |tiles: &[[i32; 2]]| {
+        *tiles
+            .iter()
+            .min_by_key(|t| (t[0] - at[0]).abs().max((t[1] - at[1]).abs()))
+            .unwrap()
+    };
+    let rock = nearest(&[[2891, 4847], [2893, 4812], [2925, 4848], [2927, 4814]]);
+    let portal = nearest(&[[2885, 4850], [2889, 4813], [2932, 4854], [2933, 4815]]);
+    let mining = |c: &Client| c.skills.get(&14).map(|s| s.1).unwrap_or(0);
+    // The teleport's lock (four ticks from the cast) outlasts the arrival.
+    let mut ping = Instant::now();
+    for _ in 0..15 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 2491, rock[0], rock[1])).await;
+    man.until_pinging(Duration::from_secs(60), "two rune essence", |c| {
+        amount(c, 1436) >= 2
+    })
+    .await;
+    let mined = amount(&man, 1436);
+    assert!(mining(&man) >= 5 * mined, "5 experience per essence");
+    man.send(scenery_option(1, 2492, portal[0], portal[1]))
+        .await;
+    man.until_pinging(Duration::from_secs(40), "the portal back to Aubury", |c| {
+        c.position() == shop
+    })
+    .await;
+    assert!(amount(&man, 1436) >= mined, "the essence is kept");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The air ruins south of Falador: the talisman used on the ruins (a
+    // varbit-607 morph of scenery 2452), then craft-rune at the altar.
+    let ruins = [2984, 3291];
+    let saved = players.join("rcman.json");
+    let mut save: Value = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+    save["core_data"]["location"] = Value::String("2983,3289,0".into());
+    std::fs::write(&saved, serde_json::to_string(&save).unwrap()).unwrap();
+    let mut man = enter(address, "rcman").await;
+    assert_eq!(amount(&man, 1436), mined, "the essence survives the logout");
+    let talisman = man
+        .containers
+        .get(&93)
+        .and_then(|slots| slots.iter().find(|(_, (item, _))| *item == 1438))
+        .map(|(slot, _)| *slot)
+        .expect("the air talisman");
+    let runecrafting = |c: &Client| c.skills.get(&20).map(|s| s.1).unwrap_or(0);
+    let base = runecrafting(&man);
+    assert_eq!(base, 0, "the saved Runecrafting experience");
+    let mut ping = Instant::now();
+    for _ in 0..10 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = man.messages.len();
+    man.send(use_with_scenery(1438, talisman, 2452, ruins[0], ruins[1]))
+        .await;
+    man.until_pinging(Duration::from_secs(30), "the air altar", |c| {
+        c.position() == [2841, 4829, 0]
+    })
+    .await;
+    assert!(
+        said(
+            &man,
+            from,
+            "You hold the Air talisman towards the mysterious ruins."
+        ),
+        "the ruins' message: {:?}",
+        &man.messages[from..]
+    );
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = man.messages.len();
+    man.send(scenery_option(1, 2478, 2843, 4833)).await;
+    man.until_pinging(Duration::from_secs(30), "air runes", |c| {
+        amount(c, 556) >= mined
+    })
+    .await;
+    assert_eq!(
+        amount(&man, 556),
+        mined,
+        "one air rune per rune essence at level 6"
+    );
+    assert_eq!(amount(&man, 7936), 5, "the pure essence is kept for later");
+    assert_eq!(amount(&man, 1436), 0, "the essence is bound");
+    assert!(said(
+        &man,
+        from,
+        "You bind the temple's power into air runes."
+    ));
+    assert_eq!(
+        runecrafting(&man) - base,
+        5 * mined,
+        "5 experience per essence (skill log {:?}, skills {:?})",
+        man.skill_log
+            .iter()
+            .filter(|e| e.1 == 20)
+            .collect::<Vec<_>>(),
+        man.skills.get(&20)
+    );
+    let slot_of = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .and_then(|slots| slots.iter().find(|(_, (item, _))| *item == id))
+            .map(|(slot, _)| *slot)
+            .unwrap_or_else(|| panic!("item {id} in the inventory"))
+    };
+    // The craft's lock (four ticks) outlasts the runes.
+    for _ in 0..15 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+
+    // RunePouchPlugin: "Fill" puts three of the five pure essence in the
+    // small pouch ("full" once its three places are taken); "Check".
+    let from = man.messages.len();
+    man.send(item_option1(5509, slot_of(&man, 5509))).await;
+    man.until_pinging(Duration::from_secs(10), "the pouch filled", |c| {
+        amount(c, 7936) == 2
+    })
+    .await;
+    assert!(
+        said(&man, from, "Your pouch is full."),
+        "{:?}",
+        &man.messages[from..]
+    );
+    man.send(item_option3(5509, slot_of(&man, 5509))).await;
+    man.until_pinging(Duration::from_secs(10), "the pouch checked", |c| {
+        said(c, from, "This pouch has space for 0 more essence.")
+    })
+    .await;
+
+    // CombinationRunePlugin: the water talisman on the air altar binds the
+    // pure essence and the water runes into mist runes; the binding
+    // necklace makes every one succeed (8 experience each).
+    let before = runecrafting(&man);
+    let from = man.messages.len();
+    man.send(use_with_scenery(
+        1444,
+        slot_of(&man, 1444),
+        2478,
+        2843,
+        4833,
+    ))
+    .await;
+    man.until_pinging(Duration::from_secs(30), "mist runes", |c| {
+        amount(c, 4695) >= 2
+    })
+    .await;
+    assert_eq!(amount(&man, 4695), 2, "two mist runes");
+    assert_eq!(amount(&man, 1444), 0, "the water talisman is used up");
+    assert_eq!(amount(&man, 555), 0, "the water runes are bound");
+    assert_eq!(amount(&man, 7936), 0, "the pure essence is bound");
+    assert_eq!(amount(&man, 556), mined, "the air runes are kept");
+    assert_eq!(
+        runecrafting(&man) - before,
+        16,
+        "8 experience per mist rune"
+    );
+    // RuneCraftPulse.combine sends no message.
+    assert!(
+        !said(&man, from, "You bind the temple's power into air runes."),
+        "the combination is not a craft"
+    );
+    for _ in 0..15 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+
+    // TalismanEnchantingListener: the silver tiara on the air altar binds
+    // the air talisman into an air tiara (25 experience).
+    let before = runecrafting(&man);
+    let from = man.messages.len();
+    man.send(use_with_scenery(
+        5525,
+        slot_of(&man, 5525),
+        2478,
+        2843,
+        4833,
+    ))
+    .await;
+    man.until_pinging(Duration::from_secs(30), "the air tiara", |c| {
+        amount(c, 5527) == 1
+    })
+    .await;
+    assert_eq!(amount(&man, 5525), 0, "the silver tiara is used up");
+    assert_eq!(amount(&man, 1438), 0, "the air talisman is used up");
+    assert_eq!(
+        runecrafting(&man) - before,
+        25,
+        "the air tiara's experience"
+    );
+    assert!(
+        said(
+            &man,
+            from,
+            "You bind the power of the talisman into your tiara."
+        ),
+        "the enchanting message: {:?}",
+        &man.messages[from..]
+    );
+    for _ in 0..15 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    // "Empty" gives the three back (with the original's "no essence left"
+    // message, sent whenever the inventory has room for all of them).
+    let from = man.messages.len();
+    man.send(item_option2(5509, slot_of(&man, 5509))).await;
+    man.until_pinging(Duration::from_secs(10), "the pouch emptied", |c| {
+        amount(c, 7936) == 3
+    })
+    .await;
+    assert!(said(&man, from, "Your pouch has no essence left in it."));
+    man.send(item_option3(5509, slot_of(&man, 5509))).await;
+    man.until_pinging(Duration::from_secs(10), "the empty pouch checked", |c| {
+        said(c, from, "This pouch has space for 3 more essence.")
+    })
+    .await;
+    man.send(scenery_option(1, 2465, 2841, 4828)).await;
+    man.until_pinging(Duration::from_secs(30), "the portal out", |c| {
+        c.position() == [2983, 3292, 0]
+    })
+    .await;
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    eprintln!("runecrafting: the scenario passed");
 }

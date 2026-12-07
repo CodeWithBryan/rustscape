@@ -1,0 +1,41 @@
+# Aubury (docs/rune-mysteries.md): the rune shop, and each Rune Mysteries
+# stage band. The essence teleport after the quest refuses by name (the
+# dialogue is closed); a master of Runecrafting is offered the skillcape,
+# whose purchase refuses by name.
+[[target]]
+npc = 553
+label = "not started"
+reach = ["Do you want to buy some runes?"]
+
+[[target]]
+npc = 553
+label = "stage 30 with the package"
+quests = [[27, 30]]
+inventory = [[0, 290, 1]]
+reach = ["You hand Aubury the research package."]
+gains = [[290, -1]]
+
+[[target]]
+npc = 553
+label = "stage 40"
+quests = [[27, 40]]
+reach = ["Aubury gives you his research notes."]
+gains = [[291, 1]]
+
+[[target]]
+npc = 553
+label = "stage 50 without the notes"
+quests = [[27, 50]]
+reach = ["Well, luckily I have duplicates."]
+
+[[target]]
+npc = 553
+label = "complete"
+quests = [[27, 100]]
+reach = ["Can you teleport me to the rune essence?"]
+
+[[target]]
+npc = 553
+label = "master of Runecrafting"
+skills = [[20, 99]]
+reach = ["Certainly! Right when you give me 99000 coins."]

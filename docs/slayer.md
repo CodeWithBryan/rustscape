@@ -161,7 +161,7 @@ manager itself is the caller's argument).
   `check_impact`. TurothBehavior and RockSlug are the live AI's behaviours
   for their ids; the rockslug's `tick` runs from `Live::npc_tick_of` (as
   FishingNPC's does). `RockHammerHandler` and `IcecoolerPlugin` are use-with
-  handlers 20 and 21 keyed by the NPC ids (when the scan names
+  handlers 23 and 24 keyed by the NPC ids (when the scan names
   `GargoyleNPC`/`DesertLizardPlugin`); the salt is RockSlug's `onUseWith`
   listener (when the scan names `RockSlug`). The use-with packet's
   `getFaceLocation` now answers an NPC or player target (its location and
@@ -170,7 +170,7 @@ manager itself is the caller's argument).
   component plugin of 161, 163 and 164 (`SlayerRewards`, dispatched by the
   button handler), SlayerMasterPlugin as every master's "option:rewards"
   definition handler (`put_content_npc_handler`, run by the deferred NPC
-  option handler), SlayerHelmCraftPlugin as use-with handler 22 on the
+  option handler), SlayerHelmCraftPlugin as use-with handler 25 on the
   spiny helmet. `LiveRewards` answers with the player's manager, the
   interface manager (`open_id`; `getOpened`), interface texts and configs,
   the quest framework (`getAvailablePoints`: every quest's points, as the

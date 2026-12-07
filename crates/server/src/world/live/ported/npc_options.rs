@@ -49,6 +49,28 @@ impl Live {
             }
             return;
         }
+        if class == crate::world::runecrafting::PLUGIN_CLASS {
+            // RunecraftingPlugin's "teleport" (super::super::items::runecrafting).
+            let npc = P(call.npc.clone());
+            let node = crate::world::runecrafting::Node {
+                kind: crate::world::runecrafting::Kind::Npc,
+                id: self.inner.npcs.rows.get(&npc.node()).map_or(-1, |r| r.id),
+                location: None,
+            };
+            match self.runecrafting_handle(&p, &node, Some(&npc), &call.option) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let _ = self
+                        .inner
+                        .message(&p, crate::world::legacy_interaction::NOTHING);
+                }
+                Err(e) => self
+                    .inner
+                    .log_line(format!("RunecraftingPlugin failed: {e:?}")),
+            }
+            self.inner.drain(&p);
+            return;
+        }
         let Some(handler) = content::npc_option_handler::<Live>(class) else {
             self.inner
                 .log_line(format!("{class}: no native port of the NPC option handler"));

@@ -199,6 +199,13 @@ impl interface_packets::Context for Buttons<'_> {
         {
             return self.live.smelting_button(&Self::p(p), b.button).map_err(ui);
         }
+        // BoltEnchantingInterface on 432 (super::magic_plugins).
+        if plugin.value::<super::magic_plugins::BoltPlugin>().is_some() {
+            return self
+                .live
+                .bolt_button(&Self::p(p), b.button)
+                .map_err(interfaces::Error::Binding);
+        }
         // SmithingInterface on 300 (super::items::smithing).
         if plugin
             .value::<super::items::smithing::SmithPlugin>()

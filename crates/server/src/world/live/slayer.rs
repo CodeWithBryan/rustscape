@@ -729,9 +729,9 @@ pub fn combat_task(task: slayer::Task) -> cs::SlayerTask {
 
 /// `GargoyleNPC.RockHammerHandler` among the world's use-with handlers
 /// (super::items::milking's `use_handler_handle`).
-pub const ROCK_HAMMER_HANDLER: usize = 20;
+pub const ROCK_HAMMER_HANDLER: usize = 23;
 /// `DesertLizardPlugin.IcecoolerPlugin`.
-pub const ICE_COOLER_HANDLER: usize = 21;
+pub const ICE_COOLER_HANDLER: usize = 24;
 /// The scanned classes.
 pub const GARGOYLE_CLASS: &str = "content.global.skill.slayer.GargoyleNPC";
 pub const LIZARD_CLASS: &str = "content.global.skill.slayer.DesertLizardPlugin";
@@ -824,7 +824,7 @@ impl Live {
 pub const REWARDS_MASTER_CLASS: &str =
     "content.global.skill.slayer.SlayerRewardPlugin$SlayerMasterPlugin";
 /// The use-with handler slot of SlayerHelmCraftPlugin (milking.rs dispatch).
-pub const HELM_CRAFT_HANDLER: usize = 22;
+pub const HELM_CRAFT_HANDLER: usize = 25;
 
 /// SlayerRewardPlugin, the component plugin of 161, 163 and 164.
 pub struct SlayerRewards;

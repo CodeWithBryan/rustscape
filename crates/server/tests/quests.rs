@@ -6,6 +6,7 @@
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
+use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
     commands, quest, repository,
@@ -315,6 +316,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "cooks" {
         return Arc::new(CooksAssistant::default());
     }
+    if spec["kind"] == "rune" {
+        return Arc::new(RuneMysteries::default());
+    }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
         definition: Definition {
@@ -552,7 +556,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 1297);
+    assert_eq!(provenance["caseCount"], 2623);
 }
 
 #[test]

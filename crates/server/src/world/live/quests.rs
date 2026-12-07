@@ -2,13 +2,14 @@
 //!
 //! The world registers the original's 66 quest classes at boot
 //! ([`registry`]): every class is a `quests::NotPorted` object over its
-//! constructor values except those in [`PORTED`] (Cook's Assistant). So a
-//! stage read, the points, `hasCompletedAll`, the requirement checks and the
-//! quest tab's varps answer for every quest the original has, from the
-//! player's persisted stages; a member a class overrides without a native
-//! port is a refusal by name, except `getConfig` and `updateVarps` while the
-//! tab is synchronised, which are named skips (`syncronizeTab` runs at every
-//! login, and refusing it would refuse every login).
+//! constructor values except those in [`PORTED`] (Cook's Assistant, Rune
+//! Mysteries). So a stage read, the points, `hasCompletedAll`, the
+//! requirement checks and the quest tab's varps answer for every quest the
+//! original has, from the player's persisted stages; a member a class
+//! overrides without a native port is a refusal by name, except `getConfig`
+//! and `updateVarps` while the tab is synchronised, which are named skips
+//! (`syncronizeTab` runs at every login, and refusing it would refuse every
+//! login).
 //!
 //! [`QuestHost`] is `quests::Host` over [`Inner`] for one acting player:
 //! the player's QuestRepository is its persisted repository (a working copy
@@ -24,7 +25,10 @@ use super::{
     inner::{Inner, SkillsContext, placeholder_skills},
 };
 use crate::player::persisted::quests::Repository;
-use crate::world::content::lumbridge::cooks_assistant::{self, CooksAssistant};
+use crate::world::content::lumbridge::{
+    cooks_assistant::{self, CooksAssistant},
+    rune_mysteries::{self, RuneMysteries},
+};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
 use rs09_game_core::random::JavaRandom;
@@ -35,9 +39,12 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 1] = [(cooks_assistant::CLASS, || {
-    Arc::new(CooksAssistant::default())
-})];
+pub const PORTED: [(&str, MakeQuest); 2] = [
+    (cooks_assistant::CLASS, || {
+        Arc::new(CooksAssistant::default())
+    }),
+    (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
+];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
 /// registered classes ([`quests::table::ORIGINAL`]).

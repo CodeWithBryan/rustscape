@@ -147,6 +147,11 @@ pub enum LiveEvent {
         book: SpellBook,
         spell: i32,
     },
+    /// `ItemAlchemizationEvent(itemId, isHigh)` (ModernListeners.alchemize).
+    ItemAlchemization {
+        item: i32,
+        high: bool,
+    },
     ItemEquip {
         item: i32,
         slot: i32,
@@ -195,6 +200,7 @@ impl LiveEvent {
             Self::AttributeSet { .. } => EventClass::AttributeSet,
             Self::AttributeRemove { .. } => EventClass::AttributeRemove,
             Self::SpellCast { .. } => EventClass::SpellCast,
+            Self::ItemAlchemization { .. } => EventClass::ItemAlchemization,
             Self::ItemEquip { .. } => EventClass::ItemEquip,
             Self::ItemUnequip { .. } => EventClass::ItemUnequip,
             Self::ItemShopPurchase => EventClass::ItemShopPurchase,
@@ -228,6 +234,7 @@ impl LiveEvent {
             },
             Self::AttributeSet { key } | Self::AttributeRemove { key } => format!(" {key}"),
             Self::SpellCast { book, spell } => format!(" {book:?} {spell}"),
+            Self::ItemAlchemization { item, high } => format!(" {item} {high}"),
             Self::ItemEquip { item, slot } | Self::ItemUnequip { item, slot } => {
                 format!(" {item} {slot}")
             }

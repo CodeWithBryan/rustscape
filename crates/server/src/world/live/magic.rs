@@ -12,11 +12,10 @@
 //!   identity (body, then the stop override), the destination written to the
 //!   walking queue's teleport location, the zone monitor's teleport check and
 //!   `isTeleBlocked`.
-//! - [`spell_listeners`]: `SpellListeners.run` with the standard book's
-//!   ported listeners (the Varrock, Lumbridge and Falador teleports, ported
-//!   from the pinned `ModernListeners.kt` and `SpellListener.kt`); every
-//!   other listener the original registers is refused by name, and a key the
-//!   original does not register does nothing, as there.
+//! - [`spell_listeners`]: `SpellListeners.run`: the other classes' keys
+//!   (MTAListeners, LunarListeners) refused by name, then the standard
+//!   book's listeners (`world::spells::modern` over super::modern_spells);
+//!   a key the original does not register does nothing, as there.
 //!
 //! - `fireEffect` of every registered class ([`sp::effects`]) through
 //!   `impl Effects for SpellHost`: binds lock movement, curses and the god
@@ -28,10 +27,8 @@
 //! What is refused by name (see docs/live-world.md): NPC casters'
 //! `DefaultCombatSpell`, the non-combat `MagicSpell` plugins (enchanting,
 //! charge, teleother, telekinetic grab, bounty locate, the ancient
-//! teleports, the lunar plugins), the other `SpellListener` listeners (home
-//! teleport, the diary- and quest-gated teleports, house teleport, alchemy,
-//! superheat, bones to bananas/peaches, charge orb, the whole lunar book),
-//! and the events (`SpellCastEvent`, `TeleportEvent`) are dispatched through
+//! teleports, the lunar plugins), the listeners' house teleport and charge
+//! orbs and the lunar book (super::modern_spells), and the events (`SpellCastEvent`, `TeleportEvent`) are dispatched through
 //! super::events. An NPC's prayer points are not kept in its
 //! row, so Saradomin Strike's drain of an NPC is a named skip.
 use super::{P, host::Live, inner::Inner};
@@ -49,11 +46,10 @@ use crate::{
             self as sp, Animation, Graphics, NodeKind, Priority, Projectile, ProjectileTarget,
             Spell, SpellBook, SpellClass, Value,
         },
-        teleport::{self as tp, Manager, TeleportPulse, TeleportType},
+        teleport::{self as tp, Manager, TeleportPulse},
         zones,
     },
 };
-use rs09_game_core::java_lower::lowercase_root;
 use std::{collections::HashMap, sync::Arc};
 
 /// A registered spell: the book it was registered in and its button.
@@ -69,6 +65,13 @@ pub struct MagicWorld {
     pub teleporters: HashMap<usize, Manager<P>>,
     /// The teleport pulses submitted to the world runner.
     pub teleports: Vec<TeleportPulse<P>>,
+    /// The non-combat plugins' pulses (super::magic_plugins), by their
+    /// pulse object, with the caster.
+    pub plugin_pulses: Vec<(
+        pulses::Handle,
+        P,
+        crate::world::spells::plugins::Pulse<crate::world::ground_item::Handle>,
+    )>,
 }
 
 impl Default for MagicWorld {
@@ -80,6 +83,7 @@ impl Default for MagicWorld {
                 .collect(),
             teleporters: HashMap::new(),
             teleports: Vec::new(),
+            plugin_pulses: Vec::new(),
         }
     }
 }
@@ -180,11 +184,15 @@ pub fn autocast_lookup(
             spell_id: id,
         }));
     }
-    Ok(if refused_registration(book, id).is_some() {
-        Lookup::Other
-    } else {
-        Lookup::None
-    })
+    Ok(
+        if refused_registration(book, id).is_some()
+            || crate::world::spells::plugins::registered(book, id).is_some()
+        {
+            Lookup::Other
+        } else {
+            Lookup::None
+        },
+    )
 }
 
 impl Live {
@@ -310,6 +318,10 @@ impl Live {
     /// A world pulse this module submitted (a teleport), by identity: its
     /// body.
     pub fn magic_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Result<bool, String>> {
+        // The non-combat plugins' pulses (super::magic_plugins).
+        if let Some(result) = self.plugin_pulse_body(pulse) {
+            return Some(result);
+        }
         let teleport = self
             .round
             .magic
@@ -1058,6 +1070,7 @@ pub fn cast_spell(
     book: SpellBook,
     spell_id: i32,
     target: Option<&P>,
+    plugin_target: super::magic_plugins::PluginTarget,
 ) -> Result<bool, String> {
     // The checks before the spell runs (magic delay, registration, book),
     // so a spell that is not ported is refused only where the original
@@ -1079,6 +1092,9 @@ pub fn cast_spell(
     if let Some(refused) = refused_registration(book, spell_id) {
         return Err(format!("not ported in the live world: {refused}"));
     }
+    if crate::world::spells::plugins::registered(book, spell_id).is_some() {
+        return live.cast_plugin(player, book, spell_id, &plugin_target);
+    }
     match target {
         Some(target) => live
             .with_spells(|h| sp::cast::cast_spell(h, player, book, spell_id, Some(target)))
@@ -1096,15 +1112,12 @@ pub fn cast_spell(
 }
 
 /// The non-combat `MagicSpell` plugins the original registers in the spell
-/// books (by plugin scan), by book and button: not ported here.
+/// books (by plugin scan), by book and button, that are not ported here.
+/// The standard book's other plugins are cast through
+/// super::magic_plugins (`world::spells::plugins`).
 pub fn refused_registration(book: SpellBook, button: i32) -> Option<&'static str> {
     Some(match (book, button) {
-        (SpellBook::Modern, 3) => "EnchantCrossbowSpell",
-        (SpellBook::Modern, 5 | 16 | 28 | 36 | 51 | 61) => "EnchantSpell",
-        (SpellBook::Modern, 19) => "TelekineticGrabSpell",
         (SpellBook::Modern, 54 | 59 | 62) => "TeleotherSpells",
-        (SpellBook::Modern, 58) => "ChargeSpell",
-        (SpellBook::Modern, 60) => "BountyLocateSpell",
         (SpellBook::Ancient, 20..=28) => "AncientTeleportPlugin (the ancient teleports)",
         (SpellBook::Lunar, 13) => "MagicImbueSpell",
         (SpellBook::Lunar, 14 | 19) => "VengeanceSpell",
@@ -1127,323 +1140,25 @@ pub mod kind {
     pub const GROUND_ITEM: i32 = -6;
 }
 
-/// A listener the original registers with `onCast`.
-enum Listener {
-    /// A standard-book teleport: level, runes, experience and destination.
-    Teleport(ModernTeleport),
-    /// Registered by the original, not ported here.
-    Refused(&'static str),
-}
-
-#[derive(Clone, Copy)]
-struct ModernTeleport {
-    level: i32,
-    runes: &'static [(i32, i32)],
-    experience: f64,
-    destination: [i32; 3],
-    /// Varrock's alternative destination with `diaries:varrock:alttele`.
-    alternate: Option<[i32; 3]>,
-}
-
-/// `Items` ids of the runes the teleports name.
-const FIRE: i32 = 554;
-const WATER: i32 = 555;
-const AIR: i32 = 556;
-const EARTH: i32 = 557;
-const LAW: i32 = 563;
-
-/// `SpellListeners.get(spellID, type, [id,] book)`: the listener the
-/// original's maps hold for a key (the id-specific map first).
-fn listener(book: &str, button: i32, kind: i32, id: i32) -> Option<Listener> {
-    use Listener::{Refused, Teleport};
-    const MTA_ALCH: [i32; 5] = [6893, 6894, 6895, 6896, 6897];
-    const ORBS: [(i32, i32); 4] = [(35, 2151), (39, 29415), (46, 2153), (49, 2152)];
-    match book {
-        "modern" => {
-            // MTAListeners' id-specific alchemy of the Alchemists' Playground items.
-            if kind == kind::ITEM && (button == 13 || button == 34) && MTA_ALCH.contains(&id) {
-                return Some(Refused("MTAListeners alchemy (Mage Training Arena)"));
-            }
-            if kind == kind::OBJECT {
-                return ORBS
-                    .iter()
-                    .any(|(b, scenery)| *b == button && *scenery == id)
-                    .then_some(Refused("ModernListeners.chargeOrb"));
-            }
-            Some(match (button, kind) {
-                (0, kind::NONE) => {
-                    Refused("ModernListeners home teleport (HomeTeleportHelper's pulse)")
-                }
-                (15, kind::NONE) => Teleport(ModernTeleport {
-                    level: 25,
-                    runes: &[(FIRE, 1), (AIR, 3), (LAW, 1)],
-                    experience: 35.0,
-                    destination: [3213, 3424, 0],
-                    alternate: Some([3165, 3472, 0]),
-                }),
-                (18, kind::NONE) => Teleport(ModernTeleport {
-                    level: 31,
-                    runes: &[(EARTH, 1), (AIR, 3), (LAW, 1)],
-                    experience: 41.0,
-                    destination: [3221, 3219, 0],
-                    alternate: None,
-                }),
-                (21, kind::NONE) => Teleport(ModernTeleport {
-                    level: 37,
-                    runes: &[(WATER, 1), (AIR, 3), (LAW, 1)],
-                    experience: 47.0,
-                    destination: [2965, 3378, 0],
-                    alternate: None,
-                }),
-                (26, kind::NONE) => Refused(
-                    "ModernListeners Camelot teleport (AchievementDiaryManager.finishTask: diaries not installed)",
-                ),
-                (32, kind::NONE) => Refused(
-                    "ModernListeners Ardougne teleport (Plague City's teleport attribute and sendDialogue)",
-                ),
-                (37, kind::NONE) => {
-                    Refused("ModernListeners Watchtower teleport (its listener body is not ported)")
-                }
-                (44, kind::NONE) => {
-                    Refused("ModernListeners Trollheim teleport (its listener body is not ported)")
-                }
-                (47, kind::NONE) => {
-                    Refused("ModernListeners Ape Atoll teleport (its listener body is not ported)")
-                }
-                (23, kind::NONE) => Refused("ModernListeners house teleport (player-owned houses)"),
-                (13, kind::ITEM) | (34, kind::ITEM) => Refused("ModernListeners alchemy"),
-                (25, kind::ITEM) => Refused("ModernListeners superheat"),
-                (9, kind::NONE) | (40, kind::NONE) => {
-                    Refused("ModernListeners bones to bananas/peaches")
-                }
-                _ => return None,
-            })
-        }
-        "lunar" => {
-            const NONE: [i32; 28] = [
-                16, 15, 4, 7, 20, 33, 31, 23, 8, 24, 34, 3, 0, 35, 25, 18, 36, 10, 22, 17, 37, 21,
-                38, 28, 39, 12, 2, 32,
-            ];
-            let registered = match kind {
-                kind::NONE => NONE.contains(&button) && button != 2 && button != 32,
-                kind::OBJECT => button == 32 || button == 2,
-                kind::NPC => button == 6,
-                kind::PLAYER => matches!(button, 1 | 9 | 5),
-                kind::ITEM => button == 11,
-                _ => false,
-            };
-            registered.then_some(Refused("LunarListeners (the lunar book is not ported)"))
-        }
-        _ => None,
-    }
-}
-
-/// `SpellListeners.run(button, type, book, player, node)`.
+/// `SpellListeners.run(button, type, book, player, node)`: the other
+/// classes' registrations (refused, `super::modern_spells::other_registration`)
+/// and then the standard book's (`world::spells::modern`).
 pub fn spell_listeners(
     live: &mut Live,
     button: i32,
     kind: i32,
     book: &str,
     player: &P,
-    node_id: i32,
+    node: crate::world::spells::modern::Target<super::items::Node>,
 ) -> Result<(), String> {
-    let Some(found) = listener(book, button, kind, node_id) else {
+    let id = node.id();
+    if let Some(what) = super::modern_spells::other_registration(book, button, kind, id) {
+        return Err(format!("not ported in the live world: {what}"));
+    }
+    let Some(found) = crate::world::spells::modern::listener(book, button, kind, id) else {
         return Ok(());
     };
-    let result = run_listener(live, found, player, book, button);
-    live.drain_all();
-    result
-}
-
-fn run_listener(
-    live: &mut Live,
-    found: Listener,
-    player: &P,
-    book: &str,
-    button: i32,
-) -> Result<(), String> {
-    // player.scripts.removeWeakScripts(): only content queues weak scripts.
-    live.inner.not_ported.skip(
-        "Entity.scripts.removeWeakScripts in SpellListeners.run (only content queues weak scripts)",
-    );
-    match found {
-        Listener::Refused(what) => Err(format!("not ported in the live world: {what}")),
-        Listener::Teleport(teleport) => {
-            // The NONE branch: the method, then the SpellCastEvent; an
-            // IllegalStateException from `requires` removes "spell:runes".
-            match modern_teleport(live, player, teleport)? {
-                Cast::Done => {
-                    // player.dispatch(SpellCastEvent(SpellBook.valueOf(
-                    // book.uppercase()), button, node)).
-                    let book = match book.to_uppercase().as_str() {
-                        "MODERN" => SpellBook::Modern,
-                        "ANCIENT" => SpellBook::Ancient,
-                        "LUNAR" => SpellBook::Lunar,
-                        other => {
-                            return Err(format!(
-                                "IllegalArgumentException: No enum constant SpellBook.{other}"
-                            ));
-                        }
-                    };
-                    live.entity_event(
-                        &player.0,
-                        super::events::LiveEvent::SpellCast {
-                            book,
-                            spell: button,
-                        },
-                    )
-                    .map_err(|e| e.to_string())
-                }
-                Cast::IllegalState => {
-                    live.inner
-                        .canonical(player)
-                        .player
-                        .attributes()
-                        .remove(sp::runes::SPELL_RUNES);
-                    Ok(())
-                }
-            }
-        }
-    }
-}
-
-enum Cast {
-    Done,
-    /// `requires` threw `IllegalStateException`.
-    IllegalState,
-}
-
-/// One standard-book teleport listener: `requires`, then `sendTeleport`.
-fn modern_teleport(live: &mut Live, player: &P, t: ModernTeleport) -> Result<Cast, String> {
-    if !requires(live, player, t.level, t.runes)? {
-        return Ok(Cast::IllegalState);
-    }
-    let destination = match t.alternate {
-        Some(alternate) => {
-            let alt = live
-                .inner
-                .canonical(player)
-                .player
-                .attributes()
-                .boolean("diaries:varrock:alttele", false)
-                .map_err(|e| format!("{e:?}"))?;
-            if alt { alternate } else { t.destination }
-        }
-        None => t.destination,
-    };
-    send_teleport(live, player, t.experience, destination)?;
-    Ok(Cast::Done)
-}
-
-/// `SpellListener.requires(player, magicLevel, runes)`: false where the
-/// original throws `IllegalStateException`.
-fn requires(live: &mut Live, player: &P, level: i32, runes: &[(i32, i32)]) -> Result<bool, String> {
-    let attributes = live.inner.canonical(player).player.attributes();
-    let delay = attributes
-        .integer("magic-delay", 0)
-        .map_err(|e| format!("{e:?}"))?;
-    if delay > live.inner.ticks {
-        return Ok(false);
-    }
-    if attributes
-        .boolean("tablet-spell", false)
-        .map_err(|e| format!("{e:?}"))?
-    {
-        return Ok(true);
-    }
-    let magic = cs::Host::level_with(live, player, sp::skill::MAGIC, false)
-        .map_err(|e| format!("{e:?}"))?;
-    if magic < level {
-        live.inner
-            .message(
-                player,
-                &format!("You need a magic level of {level} to cast this spell."),
-            )
-            .map_err(|e| format!("{e:?}"))?;
-        return Ok(false);
-    }
-    let missing = live
-        .with_spells(|h| sp::runes::has_runes(h, player, runes))
-        .map_err(|e| format!("{e:?}"))?;
-    if let Some((id, _)) = missing {
-        let name = live
-            .inner
-            .items
-            .for_id(id)
-            .read()
-            .name
-            .clone()
-            .unwrap_or_else(|| "null".into());
-        live.inner
-            .message(
-                player,
-                &format!(
-                    "You don't have enough {}s to cast this spell.",
-                    lowercase_root(&name)
-                ),
-            )
-            .map_err(|e| format!("{e:?}"))?;
-        return Ok(false);
-    }
-    // No special equipment for these listeners.
-    Ok(true)
-}
-
-/// `ModernListeners.sendTeleport(player, xp, location)`.
-fn send_teleport(live: &mut Live, player: &P, experience: f64, at: [i32; 3]) -> Result<(), String> {
-    let blocked = zones::is_tele_blocked(live, &player.0).map_err(|e| format!("{e:?}"))?;
-    if blocked {
-        live.inner
-            .canonical(player)
-            .player
-            .attributes()
-            .remove(sp::runes::SPELL_RUNES);
-        live.inner
-            .message(player, "A magical force prevents you from teleporting.")
-            .map_err(|e| format!("{e:?}"))?;
-        return Ok(());
-    }
-    let [x, y, z] = at;
-    let location = Location::new(x, y, z);
-    let sent = live
-        .with_teleports(|h| {
-            let manager = tp::Host::teleporter(h, player)?;
-            manager.send_type(h, Some(&location), Some(TeleportType::Normal))
-        })
-        .map_err(|e| format!("{e:?}"))?;
-    if sent {
-        // player.dispatch(TeleportEvent(teleType, TeleportMethod.SPELL, -1,
-        // location)).
-        live.entity_event(&player.0, super::events::LiveEvent::Teleport)
-            .map_err(|e| e.to_string())?;
-        // removeRunes(player): inventory.remove(*spell:runes), then the two
-        // attributes go.
-        let attributes = live.inner.canonical(player).player.attributes();
-        let runes = match attributes.get(sp::runes::SPELL_RUNES) {
-            None => Vec::new(),
-            Some(AttributeValue::Object(o)) => match o.as_any().downcast_ref::<RuneList>() {
-                Some(list) => list.0.clone(),
-                None => return Err("ClassCastException: spell:runes".into()),
-            },
-            Some(_) => return Err("ClassCastException: spell:runes".into()),
-        };
-        live.with_spells(|h| h.inventory_remove_all(player, &runes))
-            .map_err(|e| format!("{e:?}"))?;
-        attributes.remove(sp::runes::SPELL_RUNES);
-        let tablet = attributes
-            .boolean("tablet-spell", false)
-            .map_err(|e| format!("{e:?}"))?;
-        attributes.remove("tablet-spell");
-        // addXP(player, xp): nothing for a tablet; the attribute was just
-        // removed, so the read answers false.
-        let _ = tablet;
-        cp::Host::add_experience(live, player, sp::skill::MAGIC, experience, false)
-            .map_err(|e| format!("{e:?}"))?;
-        // setDelay(player, true): magic-delay = ticks + 5.
-        let ticks = live.inner.ticks;
-        attributes.set_integer("magic-delay", ticks.wrapping_add(5));
-    }
-    Ok(())
+    live.modern_spell_listener(found, button, kind, book, player, node)
 }
 
 // ------------------------------------------------------------------ teleports

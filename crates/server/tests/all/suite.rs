@@ -112,6 +112,9 @@ pub mod content_timers;
 #[path = "../cooking.rs"]
 pub mod cooking;
 
+#[path = "../cooking_recipes.rs"]
+pub mod cooking_recipes;
+
 #[path = "../core_data.rs"]
 pub mod core_data;
 
@@ -301,6 +304,9 @@ pub mod map_chunk_render;
 #[path = "../mapscape.rs"]
 pub mod mapscape;
 
+#[path = "../modern_spells.rs"]
+pub mod modern_spells;
+
 #[path = "../movement.rs"]
 pub mod movement;
 
@@ -417,6 +423,9 @@ pub mod region_queries;
 
 #[path = "../repository.rs"]
 pub mod repository;
+
+#[path = "../runecrafting.rs"]
+pub mod runecrafting;
 
 #[path = "../saved_data.rs"]
 pub mod saved_data;
