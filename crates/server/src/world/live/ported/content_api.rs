@@ -403,6 +403,22 @@ impl LiveApi<'_> {
                     .map_err(dialogue_error)?;
                 Reply::Unit
             }
+            M::EntityLock => {
+                // Entity.lock(ticks): every action lock of a player or an NPC
+                // (the native action locks).
+                let handle = match node(a, 0)? {
+                    Node::Player(e) | Node::Npc(e) => e.0.clone(),
+                    _ => return Err(Error::Cast),
+                };
+                let ticks = int(a, 1)?;
+                let state = &mut self.live.inner.state;
+                state
+                    .locks(&handle)
+                    .map_err(bind)?
+                    .lock(ticks, state, &mut crate::world::action_locks::Clock)
+                    .map_err(bind)?;
+                Reply::Unit
+            }
             M::EntityRemoveAttribute => {
                 let p = self.player(node(a, 0)?)?;
                 let key = text(a, 1)?;

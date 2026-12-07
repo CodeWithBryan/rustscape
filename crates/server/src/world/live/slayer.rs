@@ -26,6 +26,9 @@ pub const CLASS: &str = "content.global.skill.slayer.SlayerManager";
 #[derive(Default)]
 pub struct SlayerWorld {
     pub managers: HashMap<Node, Manager>,
+    /// The slayer NPC classes' boolean attributes of NPCs (RockSlug's
+    /// `shouldRun`): NPC attributes have no other live store.
+    pub npc_attributes: HashMap<(Node, String), bool>,
 }
 
 /// The slayer classes' host over the live world, for one player and (for the
@@ -352,6 +355,12 @@ impl combat::Host for LiveCombat<'_> {
         Ok(false)
     }
     fn attribute(&mut self, node: &P, key: &str, default: bool) -> Result<bool> {
+        if !self.live.inner.is_player_node(node.node()) {
+            let attributes = &self.live.inner.slayer.npc_attributes;
+            return Ok(*attributes
+                .get(&(node.node(), key.to_owned()))
+                .unwrap_or(&default));
+        }
         match self.api(node, |h, n| {
             api::state::get_attribute(h, n, key, api::Value::Bool(default))
         })? {
@@ -360,11 +369,21 @@ impl combat::Host for LiveCombat<'_> {
         }
     }
     fn set_attribute(&mut self, node: &P, key: &str, value: bool) -> Result<()> {
+        if !self.live.inner.is_player_node(node.node()) {
+            let attributes = &mut self.live.inner.slayer.npc_attributes;
+            attributes.insert((node.node(), key.to_owned()), value);
+            return Ok(());
+        }
         self.api(node, |h, n| {
             api::state::set_attribute(h, n, key, &api::Value::Bool(value))
         })
     }
     fn remove_attribute(&mut self, node: &P, key: &str) -> Result<()> {
+        if !self.live.inner.is_player_node(node.node()) {
+            let attributes = &mut self.live.inner.slayer.npc_attributes;
+            attributes.remove(&(node.node(), key.to_owned()));
+            return Ok(());
+        }
         self.api(node, |h, n| api::state::remove_attribute(h, n, key))
     }
     fn equipment(&mut self, player: &P, slot: i32) -> Result<Option<i32>> {

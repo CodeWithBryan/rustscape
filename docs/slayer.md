@@ -160,7 +160,9 @@ manager itself is the caller's argument).
   `checkImpact` follows `NPC.checkImpact` in the combat host's
   `check_impact`. TurothBehavior and RockSlug are the live AI's behaviours
   for their ids; the rockslug's `tick` runs from `Live::npc_tick_of` (as
-  FishingNPC's does). `RockHammerHandler` and `IcecoolerPlugin` are use-with
+  FishingNPC's does), its `shouldRun` attribute kept in
+  `SlayerWorld.npc_attributes` (the live world has no other NPC attribute
+  store). `RockHammerHandler` and `IcecoolerPlugin` are use-with
   handlers 23 and 24 keyed by the NPC ids (when the scan names
   `GargoyleNPC`/`DesertLizardPlugin`); the salt is RockSlug's `onUseWith`
   listener (when the scan names `RockSlug`). The use-with packet's
