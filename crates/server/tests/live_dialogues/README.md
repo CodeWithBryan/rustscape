@@ -20,6 +20,9 @@ holds = [[33, 1]]          # optional: exactly these [id, amount] stacks after t
 end = "close"              # optional: "close" (default: the last Continue closes
                            # the chatbox, nothing more is said) or "stay"
 
+[saved]                    # optional: after the logout, the save holds these
+"/houseData/location" = "1"  # JSON pointers with these values (any JSON type)
+
 [[step]]
 press = "talk"             # "talk" (Talk-to), "next" (Continue on the last
                            # chatbox) or "pick" (the option `option`)

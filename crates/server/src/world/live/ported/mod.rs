@@ -14,6 +14,7 @@ use crate::world::{
 use content_api::Node as ApiNode;
 
 pub mod content_api;
+mod estate_agent_dialogue;
 mod everyday;
 mod harlan_dialogue;
 pub mod listeners;
@@ -58,12 +59,31 @@ impl content::Services for Live {
         self.npc_open_shop(npc, &p)
             .map_err(|e| Error::Binding(format!("NPC.openShop: {e:?}")))
     }
-    fn diary_is_complete(&mut self, _: &NodeHandle, diary: &str, _: i32, _: i32) -> Result<bool> {
-        // Only ManDialoguePlugin's cider branch calls it, which no caller of
-        // the pinned source reaches (it needs an Item argument to open).
-        Err(content::refused(&format!(
-            "AchievementDiary.isComplete of {diary} from content (diaries from dialogues are not joined)"
-        )))
+    fn diary_is_complete(
+        &mut self,
+        player: &NodeHandle,
+        diary: &str,
+        level: i32,
+        index: i32,
+    ) -> Result<bool> {
+        // `getDiary(type).isComplete(level, index)`, the manager's
+        // hasCompletedTask, over the save's diaries (as the Lumbridge
+        // Guide's finishTask, super::super::subclasses).
+        let kind = crate::world::player_managers::diary_data::TYPES
+            .iter()
+            .position(|t| t.constant == diary)
+            .ok_or_else(|| content::refused(&format!("DiaryType.{diary}")))?;
+        let p = P(player.clone());
+        super::subclasses::with_diaries(self, &p, |h, owner| {
+            crate::world::player_managers::diary::has_completed_task(
+                h,
+                owner,
+                Some(kind),
+                level,
+                index,
+            )
+        })
+        .map_err(|e| Error::Binding(format!("{e:?}")))
     }
     fn diary_update_task(
         &mut self,

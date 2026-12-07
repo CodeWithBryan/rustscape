@@ -604,9 +604,8 @@ impl repository::Host<P> for Live {
         monitor.clear(self).map(|_| ()).map_err(rfail)
     }
     fn house_leave(&mut self, _: &P) -> repository::Result<()> {
-        self.inner
-            .not_ported
-            .skip("HouseManager.leave (construction not ported)");
+        // HouseManager.leave: `getHouseRegion() == null` returns, and the
+        // live world builds no house region (docs/construction.md).
         Ok(())
     }
     fn publish_player_status(
@@ -1012,7 +1011,15 @@ impl login::Host<P> for Live {
         // The familiarManager object the save host kept, taken now so a
         // failure below leaves nothing behind for a later login.
         let familiar_data = self.inner.familiars.pending.remove(&p.node());
-        let outcome = outcome.map_err(native)?;
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                self.inner.houses.pending.remove(&p.node());
+                return Err(native(e));
+            }
+        };
+        // The HouseManager the parse made (super::construction).
+        self.house_install(p);
         // FamiliarManager.parse(familiarData): the world parses it now
         // (super::familiars). A failure is the parse's own failure, printed
         // as PlayerParser.parse prints it.

@@ -79,6 +79,9 @@ pub mod commands;
 #[path = "../config.rs"]
 pub mod config;
 
+#[path = "../construction.rs"]
+pub mod construction;
+
 #[path = "../consumables.rs"]
 pub mod consumables;
 

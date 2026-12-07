@@ -15991,6 +15991,7 @@ fn dialogue_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "items",
             "holds",
             "end",
+            "saved",
             "step",
         ],
         "the scenario",
@@ -16137,6 +16138,8 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             "{name}: the inventory's [id, amount] stacks"
         );
     }
+    let players = saves.join("players");
+    let before = save_stamp(&players, &character);
     match spec.get("end").and_then(|v| v.as_str()).unwrap_or("close") {
         "close" => conversation_ends(one).await,
         "stay" => {
@@ -16144,6 +16147,33 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             tokio::time::sleep(Duration::from_secs(2)).await;
         }
         other => panic!("{name}: end {other:?} (close or stay)"),
+    }
+    // `saved`: JSON pointers into the logout's save and the values they hold.
+    if let Some(saved) = spec.get("saved").and_then(|v| v.as_table()) {
+        let expected: Vec<(String, Value)> = saved
+            .iter()
+            .map(|(pointer, value)| (pointer.clone(), serde_json::to_value(value).unwrap()))
+            .collect();
+        let save = logout_save(
+            &players,
+            &character,
+            before,
+            "the saved values",
+            None,
+            |save| {
+                expected
+                    .iter()
+                    .all(|(pointer, value)| save.pointer(pointer) == Some(value))
+            },
+        )
+        .await;
+        for (pointer, value) in &expected {
+            assert_eq!(
+                save.pointer(pointer),
+                Some(value),
+                "{name}: the save's {pointer}"
+            );
+        }
     }
     eprintln!("{name}: the dialogue scenario passed");
 }

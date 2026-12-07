@@ -1380,4 +1380,84 @@ impl content::lumbridge::rune_mysteries::Host for Model {
     }
 }
 
+/// The estate agent's HouseManager stand-in
+/// (oracle/content-kit/stand-ins/content/global/skill/construction/HouseManager.java):
+/// the location and style from the case's "house" (NOWHERE and BASIC_WOOD
+/// when absent), changed by the calls; and Location.isInRegion over the
+/// player's location (the case's "at", Lumbridge by default).
+fn house(model: &mut Model) -> &mut J {
+    if !model.kit.contains_key("house") {
+        use rs09_server::world::construction::tables;
+        let h = &model.source["house"];
+        let location = h["location"].as_str().map_or(0, |n| {
+            tables::HOUSE_LOCATIONS
+                .iter()
+                .position(|l| l.name == n)
+                .unwrap()
+        });
+        let style = h["style"].as_str().map_or(0, |n| {
+            tables::HOUSING_STYLES
+                .iter()
+                .position(|s| s.name == n)
+                .unwrap()
+        });
+        model.kit.insert(
+            "house".into(),
+            json!({"location": location, "style": style}),
+        );
+    }
+    model.kit.get_mut("house").unwrap()
+}
+
+fn house_value(model: &mut Model, key: &str) -> usize {
+    house(model)[key].as_u64().unwrap() as usize
+}
+
+impl content::global::estate_agent_dialogue::Host for Model {
+    fn house_has_house(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("hasHouse", vec![json!(0)])?;
+        Ok(house_value(self, "location") != 0)
+    }
+    fn house_location(&mut self, _: &NodeHandle) -> Result<usize> {
+        self.emit("houseLocation", vec![json!(0)])?;
+        Ok(house_value(self, "location"))
+    }
+    fn house_set_location(&mut self, _: &NodeHandle, location: usize) -> Result<()> {
+        use rs09_server::world::construction::tables::HOUSE_LOCATIONS;
+        self.emit(
+            "setHouseLocation",
+            vec![json!(0), json!(HOUSE_LOCATIONS[location].name)],
+        )?;
+        house(self)["location"] = json!(location);
+        Ok(())
+    }
+    fn house_style(&mut self, _: &NodeHandle) -> Result<usize> {
+        self.emit("houseStyle", vec![json!(0)])?;
+        Ok(house_value(self, "style"))
+    }
+    fn house_redecorate(&mut self, _: &NodeHandle, style: usize) -> Result<()> {
+        use rs09_server::world::construction::tables::HOUSING_STYLES;
+        self.emit(
+            "redecorate",
+            vec![json!(0), json!(HOUSING_STYLES[style].name)],
+        )?;
+        house(self)["style"] = json!(style);
+        Ok(())
+    }
+    fn house_create_new_house_at(&mut self, _: &NodeHandle, location: usize) -> Result<()> {
+        use rs09_server::world::construction::tables::HOUSE_LOCATIONS;
+        self.emit(
+            "createNewHouseAt",
+            vec![json!(0), json!(HOUSE_LOCATIONS[location].name)],
+        )?;
+        let h = house(self);
+        h["style"] = json!(0);
+        h["location"] = json!(location);
+        Ok(())
+    }
+    fn location_in_region(&mut self, l: &(i32, i32, i32), region: i32) -> Result<bool> {
+        Ok((l.0 >> 6 << 8 | (l.1 >> 6)) == region)
+    }
+}
+
 // content-scaffold: recording hosts

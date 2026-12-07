@@ -20,6 +20,7 @@ pub mod combat_swing;
 pub mod command_packets;
 pub mod commands;
 pub mod component_objects;
+pub mod construction;
 pub mod consumables;
 pub mod content;
 pub mod content_api;

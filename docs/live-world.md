@@ -929,7 +929,7 @@ the equip listeners' `removeWeakScripts` with no content listener (also on
 EquipmentContainer's own equip listener path, `inner.rs`), `FriendsListInterface.open`,
 `GameWorld.loginListeners`, `GameWorld.logoutListeners`, `GameWorld.tickListeners` other
 than GraveController and Shops,
-`HouseManager.leave`, `PlayerMonitor` drop-trade
+`PlayerMonitor` drop-trade
 log and DUPE_ALERT (logged only),
 LoginConfiguration's per-item equipment hooks, `Managers.tick`, NPC attributes (return-to-spawn,
 lastForceTalk), `Player.tick`'s potion timers,
@@ -940,8 +940,10 @@ wealth and off-map check, `PlayerMonitor.log`/`logChat`/`logPrivateChat`/
 the region activity pulse (no unloading),
 `RulesAndInfo.openFor`, ServerStore `daily-accounts` `addToList`,
 `WalkingQueue.reset` at logout; in saves:
-`AttributeSetEvent` (the parse holds no world), `HouseManager.parse`,
-persist-player content hooks.
+`AttributeSetEvent` (the parse holds no world),
+persist-player content hooks. `HouseManager.parse` and `leave` are ported
+(world/live/construction.rs, docs/construction.md): the parsed manager is the
+player's after the load, and `leave` returns as no house region is built.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),
@@ -1027,10 +1029,10 @@ not given back) and Duke Horacio's Dragon Slayer and Lost Tribe files
 (`DukeHoracioDSDialogue`, `DukeHoracioTLTDialogue`: those quests' content),
 `ported/rune_mysteries.rs` and `content/lumbridge/duke_horacio_dialogue.rs`,
 docs/rune-mysteries.md; content's
-`AchievementDiary.isComplete` and `updateTask` (`content::Services::diary_is_complete`
-and `diary_update_task`, `ported/mod.rs`: diaries are not joined to content;
-only ManDialoguePlugin's cider branch calls them, which no caller of the pinned
-source reaches); a player's `sendChat` from content (`content::Services::send_chat`,
+`AchievementDiary.updateTask` (`content::Services::diary_update_task`,
+`ported/mod.rs`: only ManDialoguePlugin's cider branch calls it, which no
+caller of the pinned source reaches; `diary_is_complete` is answered from the
+save's diaries for the estate agent) and a `DiaryType` name without a row; a player's `sendChat` from content (`content::Services::send_chat`,
 `ported/everyday.rs`: the prepared player masks carry no ForceChat text; an
 NPC's is answered); in the live ContentAPI binding (`ported/content_api.rs`,
 docs/content-api.md), every ContentAPI member it does not bind ("ContentAPI

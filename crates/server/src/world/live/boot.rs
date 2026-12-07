@@ -411,6 +411,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         frames: BTreeMap::new(),
         factory: crate::inventory::container::Factory::new(&items),
         familiars: Default::default(),
+        houses: Default::default(),
         items,
         registry: std::mem::take(&mut world.interfaces),
         options: interaction_options::Constants::default(),

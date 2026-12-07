@@ -195,6 +195,7 @@ list of what else to run.
 | Gathering, and the skills listed in its Rules (firemaking, fletching, thieving, herblore, crafting, agility, ...) | `world/gathering`, `world/live/items` | [docs/gathering.md](docs/gathering.md) | `suite::gathering::`, `gathering-oracle` |
 | Slayer (manager, flags, tasks, masters, kill hook, equipment flags, slayer NPC classes, rewards, the enchanted gem) | `world/slayer`, `world/live/slayer.rs` | [docs/slayer.md](docs/slayer.md) | `suite::slayer::`, `slayer-oracle` |
 | Runecrafting (essence teleport, RunecraftingPlugin, the altars, tiaras, combination runes, essence pouches) | `world/runecrafting`, `world/live/items/runecrafting.rs` | [docs/runecrafting.md](docs/runecrafting.md) | `suite::runecrafting::`, `runecrafting-oracle`, live_world `runecrafting` |
+| Construction (HouseManager data, the saved house, the estate agent) | `world/construction`, `world/live/construction.rs` | [docs/construction.md](docs/construction.md) | `suite::construction::`, `construction-oracle`, live_world `estateagent` (the estate agent: docs/content-index.md) |
 | Cooking | `world/cooking.rs` | [docs/cooking.md](docs/cooking.md) | `suite::cooking::` (no corpus) |
 | Cooking recipes, dough, wine, churns | `world/cooking_recipes.rs`, `world/live/items/cooking_recipes.rs` | [docs/cooking-recipes.md](docs/cooking-recipes.md) | `suite::cooking_recipes::`, `cooking-recipes-oracle`, live_world `cookrecipes` |
 | Smelting | `world/smelting.rs` | [docs/smelting.md](docs/smelting.md) | `suite::smelting::` (no corpus) |

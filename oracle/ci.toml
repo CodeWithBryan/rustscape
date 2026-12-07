@@ -1336,3 +1336,18 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/cooking-recipes/**",
 ]
+
+[[check]]
+name = "Reproduce original construction data: HouseManager, rooms, hotspots, decorations (construction)"
+xtask = ["construction-oracle", "--check"]
+tools = ["tools/port_construction_tables.py"]
+inputs = [
+  "oracle/construction/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/construction/**",
+  "tools/port_construction_tables.py",
+  "crates/server/src/world/construction/tables.rs",
+]
