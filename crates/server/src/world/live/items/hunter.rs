@@ -826,8 +826,9 @@ impl Live {
         }
         kept.append(&mut self.walk.hunter.catches);
         self.walk.hunter.catches = kept;
-        // The managers of logged-out players and the wrappers of dismantled,
-        // expired and logged-out traps that no pulse still holds.
+        // Free the managers of logged-out players, then drop the wrappers of
+        // dismantled, expired and logged-out traps that no pulse still holds
+        // (managers first: a freed manager's trap list no longer pins them).
         let state = &mut self.walk.hunter;
         let instances: Vec<usize> = state
             .pulses
