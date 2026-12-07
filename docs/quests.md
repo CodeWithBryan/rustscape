@@ -3,8 +3,9 @@
 The pinned original's quest engine, ported as `world::quests`
 (crates/server/src/world/quests) with a JVM differential oracle, and installed in
 `rs09-server --world` (crates/server/src/world/live/quests.rs). No quest content is
-ported here except Cook's Assistant's `Quest` class (its journal and reward screen),
-the quest the live scenario plays; its dialogue (the cook) is not.
+ported here except Cook's Assistant's and Rune Mysteries' `Quest` classes (their
+journals and reward screens); their dialogues are content ports
+(docs/cooks-assistant.md, docs/rune-mysteries.md).
 
 ## What is ported
 
@@ -20,6 +21,7 @@ the quest the live scenario plays; its dialogue (the cook) is not.
 | ClassScanner's QUEST branch (`newInstance(null)`, then `QuestRepository.register`, inside `catch (e: Throwable)`) | `quests::scan_register` |
 | The 66 quest classes the original registers (their constructor values and the members each overrides) | `quests::table::ORIGINAL` (generated) and `quests::NotPorted` |
 | `content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt` | `world::content::lumbridge::cooks_assistant` |
+| `content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java` | `world::content::lumbridge::rune_mysteries` |
 
 `QuestTabInterface` (the quest tab's button listener) was already
 `world::global_handlers::tabs::quest_journal`. Its quest services now answer
@@ -29,11 +31,13 @@ through this framework.
 
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
-CommandSet, QuestCommandSet and CooksAssistant over recording adapters. The
-ContentAPI quest functions and ClassScanner's QUEST branch are inserted as
-original text. The corpus (fixtures/quests) has 1,297 cases: 89 designed and
-1,208 injected failures (every recorded call of a marked operation fails once in
-turn), with 3,153 operations. `cargo test -p rs09-server --test all
+CommandSet, QuestCommandSet, CooksAssistant and RuneMysteries over recording
+adapters. The ContentAPI quest functions and ClassScanner's QUEST branch are
+inserted as original text. The corpus (fixtures/quests) has 2,623 cases: 102
+designed and 2,521 injected failures (every recorded call of a marked operation
+fails once in turn), with 4,484 operations. RuneMysteries' cases draw its
+journal at every stage (0 to 50, 99, 100, and with an argument other than the
+stage), finish it with the reward screen and its close, and start it. `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -61,7 +65,7 @@ Not covered by the corpus:
 
 The world registers the original's 66 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -153,14 +157,15 @@ others:
 - For the quest framework (world/quests: Quest, QuestRepository's joins,
   Requirement.kt, QuestTabUtils, the ContentAPI quest functions,
   QuestCommandSet, ClassScanner's QUEST branch, the generated tables), the Cook's
-  Assistant class (world/content/lumbridge/cooks_assistant.rs) or the live
+  Assistant or Rune Mysteries class (world/content/lumbridge/cooks_assistant.rs,
+  rune_mysteries.rs) or the live
   binding (world/live/quests.rs), run `cargo test -p rs09-server --test all
   suite::quests::`, `cargo xtask quests-oracle --check` with Python/JDK 11 and
   `python tools/port_quests.py --check`. Also run the player_tabs, player_save,
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 1,297 cases (89 designed, 1,208 injected failures).
+  Preserve the 2,623 cases (102 designed, 2,521 injected failures).
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);
