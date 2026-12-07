@@ -1358,8 +1358,10 @@ mod tests {
 
     #[test]
     fn levels_and_directions() {
-        assert_eq!(transform_level([3354, 2841, 2]), [3674, 985, 3]);
-        assert_eq!(transform_level([3040, 4697, 2]), [3040, 4697, 1]);
+        // Region 12105's second plane moves to the top (x + 320, y - 1856,
+        // plane 3); anywhere else is one plane down.
+        assert_eq!(transform_level([3040, 4697, 2]), [3360, 2841, 3]);
+        assert_eq!(transform_level([3354, 2841, 2]), [3354, 2841, 1]);
         assert_eq!(logical_direction([0, 0, 0], [3, 1, 0]), Direction::East);
         assert_eq!(opposite(Direction::East).unwrap(), Direction::West);
         assert_eq!(tiles(3124).unwrap()[0], [3374, 2847, 1]);
