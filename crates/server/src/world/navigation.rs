@@ -66,6 +66,34 @@ impl Navigator {
         )
     }
 
+    /// `Pathfinder.find(start, end, moverSize)` to a plain location: SMART,
+    /// near, `RegionManager::getClippingFlag` (getPathableRandomLocalCoordinate).
+    pub fn find_between<C: Context>(
+        &mut self,
+        ctx: &mut C,
+        start: Location,
+        end: Location,
+        mover_size: i32,
+    ) -> Result<Path> {
+        let r = pathfinding::Request {
+            start: Some(start),
+            end: Some(end),
+            mover_size,
+            size: [0, 0],
+            rotation: 0,
+            kind: 0,
+            walking_flag: 0,
+            near: true,
+            bfs: self.bfs,
+            max_distance: self.max_distance,
+            has_supplier: true,
+        };
+        let mut collision = Collision {
+            ctx,
+            supplier: Some(dispatch::Supplier::World),
+        };
+        self.smart.find(&mut collision, &r)
+    }
     fn search<C: Context>(
         &mut self,
         ctx: &mut C,

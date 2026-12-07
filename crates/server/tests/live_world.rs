@@ -9958,6 +9958,7 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     deadfall_part(address, &players).await;
     rabbit_snare_part(address, &players).await;
     ground_lay_part(address, &players).await;
+    magic_box_part(address, &players).await;
 }
 
 fn hunter_amount(c: &Client, id: i32) -> i32 {
@@ -10173,6 +10174,120 @@ async fn hunter_login(
         })
         .await;
     hunter
+}
+
+/// Whether a chunk update (230) since `frame` carries a GraphicUpdateFlag
+/// (17) of graphic `id`.
+fn hunter_chunk_graphic(c: &Client, frame: usize, id: i32) -> bool {
+    let [hi, lo] = [(id >> 8) as u8, id as u8];
+    c.frames[frame..].iter().any(|f| {
+        f.opcode == 230
+            && f.payload
+                .windows(4)
+                .any(|w| w[0] == 17 && w[2] == hi && w[3] == lo)
+    })
+}
+
+/// MagicBoxSetting: a magic box (10025) "activate"d among the Falador
+/// imps (708) at 2934,3301 until an imp walks in. The catch's
+/// PacketDispatch.sendPositionedGraphic (932, PositionedGraphic's 17) is
+/// seen, the box is caught (19226) and "check" hands back an imp-in-a-box
+/// (10027) in place of the magic box, with Hunter experience (the tutorial's cap holds it
+/// under the 450 the imp gives). HunterNPC.tick's imp teleport (one in 1000
+/// a tick for every imp) sends sendGraphics(1119, location) as a chunk
+/// GraphicUpdateFlag: the part waits for one from the imps in view.
+async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "impman",
+        [2936, 3303, 0],
+        &[(0, 10025, 1)],
+    )
+    .await;
+    let start = hunter.frames.len();
+    let begun = Instant::now();
+    let before = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut tries = 0;
+    let caught = loop {
+        assert!(
+            Instant::now() < deadline,
+            "no imp was caught in five minutes"
+        );
+        tries += 1;
+        let at = hunter.position();
+        let (frame, from) = (hunter.frames.len(), hunter.messages.len());
+        let slot = hunter.slot_of(93, 10025).expect("a magic box to lay");
+        hunter.send(item_option1(10025, slot)).await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the magic box laid", |c| {
+                hunter_said(c, from, "You begin setting up the trap.")
+                    && hunter_added(c, frame, at, 19223)
+            })
+            .await;
+        let fell = "The magic box that you laid has fallen over.";
+        let mut ping = Instant::now();
+        while !hunter_added(&hunter, frame, at, 19226) && !hunter_said(&hunter, from, fell) {
+            assert!(!hunter.closed, "impman was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if hunter_added(&hunter, frame, at, 19226) {
+            // MagicBoxSetting.handleCatch at counter 2 on a success.
+            assert!(
+                hunter.frames[frame..]
+                    .iter()
+                    .any(|f| f.opcode == 17 && f.payload.get(1..3) == Some(&[3, 164][..])),
+                "the magic box's positioned graphic 932"
+            );
+            break at;
+        }
+        hunter
+            .until_pinging(Duration::from_secs(5), "the fallen box", |c| {
+                c.ground_ids(at).contains(&10025)
+            })
+            .await;
+        hunter.send(take(10025, at[0], at[1])).await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the box picked up", |c| {
+                c.slot_of(93, 10025).is_some()
+            })
+            .await;
+        hunter.pump(Duration::from_secs(1)).await;
+    };
+    hunter
+        .send(scenery_option1(19226, caught[0], caught[1]))
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(15), "the box checked", |c| {
+            hunter_amount(c, 10027) == 1 && hunter_amount(c, 10025) == 0
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let after = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    assert!(after > before, "impman's hunter experience ({before} -> {after})");
+    // An imp's teleport graphic (1119) from the imps in view.
+    let window = Duration::from_secs(360);
+    let mut ping = Instant::now();
+    while !hunter_chunk_graphic(&hunter, start, 1119) {
+        assert!(
+            begun.elapsed() < window,
+            "no imp teleport graphic (1119) in six minutes"
+        );
+        assert!(!hunter.closed, "impman was disconnected");
+        hunter
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    eprintln!(
+        "impman caught an imp in a magic box at {caught:?} (laid {tries} time(s)), {} xp, and saw an imp teleport after {:?}",
+        after - before,
+        begun.elapsed()
+    );
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// HunterPlugin's "lay" on a ground item: a bird snare (10006) dropped in

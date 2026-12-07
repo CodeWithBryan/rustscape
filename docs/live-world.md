@@ -1829,9 +1829,15 @@ reach with `dev = false`.
   (ImplingController) are not ported; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
-  whole world); the magic box's positioned graphic, the imp teleport and
-  the "puro puro" zone (PuroPuroPlugin, asked for an impling's experience
-  inside Puro Puro's region) are refused by name. Thieving chests are
+  whole world); the magic box's positioned graphic is
+  `PacketDispatch.sendPositionedGraphic` (`live/graphics.rs`, shared with
+  the telekinetic grab), and HunterNPC's imp teleport (its `tick` and
+  `checkImpact` rolls) runs getPathableRandomLocalCoordinate over the live
+  pathfinder, `Graphics.send(1119, location)` as a chunk GraphicUpdateFlag
+  (`live/graphics.rs`, a `chunk_sync::Flag::Foreign`) and an INSTANT
+  teleport (the NPC's teleport location); the "puro puro" zone
+  (PuroPuroPlugin, asked for an impling's experience inside Puro Puro's
+  region) is refused by name. Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):

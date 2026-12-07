@@ -298,8 +298,13 @@ impl Host for Hunt<'_> {
             )
             .map_err(fail)
     }
-    fn positioned_graphic(&mut self, _: &usize, _: i32, _: Loc) -> Result<()> {
-        refuse("PacketDispatch.sendPositionedGraphic (the magic box's catch)")
+    fn positioned_graphic(&mut self, p: &usize, id: i32, at: Loc) -> Result<()> {
+        // sendPositionedGraphic(id, 0, 0, location) (super::super::graphics).
+        let p = self.p(*p)?;
+        if !self.live.send_positioned_graphic(&p, [id, 0, 0], at) {
+            return Err(Error::Null);
+        }
+        Ok(())
     }
     fn audio(&mut self, p: &usize, id: i32, delay: i32, _: Option<Loc>, _: i32) -> Result<()> {
         let p = self.p(*p)?;
@@ -435,17 +440,55 @@ impl Host for Hunt<'_> {
     fn npc_base_drops(&mut self, _: &usize, _: &usize) -> Result<()> {
         refuse("NPC.handleDrops outside the NPC's death")
     }
-    fn npc_walk_radius(&mut self, _: &usize) -> Result<i32> {
-        refuse("HunterNPC's imp teleport (imp boxes)")
+    fn npc_walk_radius(&mut self, n: &usize) -> Result<i32> {
+        let row = self.live.inner.npcs.rows.get(n).ok_or(Error::Null)?;
+        Ok(row.brain.fields.read().radius)
     }
-    fn pathable_random(&mut self, _: &usize, _: i32, _: Loc) -> Result<Loc> {
-        refuse("HunterNPC's imp teleport (imp boxes)")
+    fn pathable_random(&mut self, n: &usize, radius: i32, center: Loc) -> Result<Loc> {
+        // getPathableRandomLocalCoordinate(target, radius, center, 3).
+        let max = crate::world::content_api::api_files::Vector::derive_with_equal_components(
+            f64::from(self.live.inner.state.max_distance),
+        )
+        .x - 1.0;
+        let r = radius.min(crate::world::content_api::java_double_to_int(max));
+        let [sw_x, sw_y, _] = hunter::transform(center, r.wrapping_neg(), r.wrapping_neg(), center[2]);
+        let [ne_x, ne_y, _] = hunter::transform(center, r, r, center[2]);
+        let size = self.live.inner.state.node_size(*n).map_err(fail)?;
+        for _ in 0..3 {
+            // ZoneBorders.getRandomLoc: a new Random() per coordinate with a width.
+            let mut draw = |low: i32, high: i32| -> Result<i32> {
+                if high.wrapping_sub(low) == 0 {
+                    return Ok(low);
+                }
+                let generators = &mut self.live.inner.generators;
+                let mut random = generators.construct_unseeded(|n| n as i64);
+                let v = random
+                    .next_bound(high.wrapping_sub(low).wrapping_add(1))
+                    .ok_or(Error::Null)?;
+                Ok(v.wrapping_add(low))
+            };
+            let dest = [draw(sw_x, ne_x)?, draw(sw_y, ne_y)?, center[2]];
+            let path = self
+                .live
+                .with_walk(|world| world.find_between(location(center), location(dest), size))
+                .map_err(fail)?;
+            if path.successful && !path.move_near {
+                return Ok(dest);
+            }
+        }
+        self.npc_location(n)
     }
-    fn send_graphics(&mut self, _: i32, _: Loc) -> Result<()> {
-        refuse("HunterNPC's imp teleport (imp boxes)")
+    fn send_graphics(&mut self, id: i32, at: Loc) -> Result<()> {
+        // sendGraphics(id, location): Graphics.send's GraphicUpdateFlag
+        // (super::super::graphics).
+        self.live
+            .send_graphics_at([id, 0, 0], at)
+            .map_err(Error::Binding)
     }
-    fn npc_teleport(&mut self, _: &usize, _: Loc) -> Result<()> {
-        refuse("HunterNPC's imp teleport (imp boxes)")
+    fn npc_teleport(&mut self, n: &usize, at: Loc) -> Result<()> {
+        // ContentAPI.teleport(npc, location, INSTANT):
+        // `properties.teleportLocation = loc`.
+        self.npc_teleport_location(n, at)
     }
     fn submit_catch(&mut self, pulse: hunter::CatchPulse<usize, usize>) -> Result<()> {
         self.live.walk.hunter.catches.push(pulse);
@@ -841,6 +884,22 @@ impl Live {
             return Ok(());
         }
         hunter::npc_update_location(&mut Hunt { live: self }, &npc)
+    }
+
+    /// The imp teleport roll of `HunterNPC.tick()` (`chance` 1000, after
+    /// `super.tick()`) and `checkImpact` (`chance` 10, after
+    /// `super.checkImpact`), on an NPC HunterNPC's class covers.
+    pub fn hunter_imp_roll(&mut self, npc: usize, chance: i32) -> Result<()> {
+        if !self.walk.hunter.installed {
+            return Ok(());
+        }
+        let Some(row) = self.inner.npcs.rows.get(&npc) else {
+            return Ok(());
+        };
+        if Trap::get_node(row.id).is_none() {
+            return Ok(());
+        }
+        hunter::npc_imp_roll(&mut Hunt { live: self }, &npc, chance)
     }
 
     /// HunterNPC.handleDrops: whether the drops are withheld (a catch).

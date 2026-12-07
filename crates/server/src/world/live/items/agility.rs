@@ -1071,5 +1071,5 @@ impl Live {
 
 /// Whether a foreign chunk flag key is a scenery animation's.
 pub fn owns_flag(key: usize) -> bool {
-    key >= ANIMATION_BASE
+    key >= ANIMATION_BASE && !super::super::graphics::owns_flag(key)
 }

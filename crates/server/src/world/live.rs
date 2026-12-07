@@ -51,6 +51,7 @@ pub mod follow;
 pub mod global;
 pub mod global_ui;
 pub mod graves;
+pub mod graphics;
 pub mod ground;
 pub mod ground_items;
 pub mod host;

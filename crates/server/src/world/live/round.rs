@@ -53,6 +53,8 @@ pub struct PendingArrival {
 /// The holder of this install round's state ([`super::host::Live::round`]).
 #[derive(Default)]
 pub struct Round {
+    /// `Graphics.send` at a location (super::graphics).
+    pub graphics: super::graphics::GraphicFlags,
     pub talk: super::talk::TalkWorld,
     pub trade: super::trading::TradeWorld,
     pub follow: super::follow::FollowWorld,

@@ -22,7 +22,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 203 cases of fixtures/hunter; add cases at the end of
+  Preserve the 211 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -50,7 +50,9 @@ what must be preserved.
 - For the live binding (world/live/items/hunter.rs and its hooks in
   npc.rs, npc_walk.rs, npc_death.rs, live/regions.rs, live/npcs.rs,
   live/walk.rs, live/host.rs, live/scenery.rs, live/global.rs, live/items.rs,
-  live/ground_items.rs (a ground trap's "lay"),
+  live/ground_items.rs (a ground trap's "lay"), live/graphics.rs (the
+  positioned graphic and the chunk GraphicUpdateFlag), live/combat/host.rs
+  (`check_impact`), navigation.rs and player_walk.rs (`find_between`),
   live/ported/npc_options.rs, items/milking.rs, items/pickpocket.rs `has_clue`, live/boot.rs)
   run `RS09_LIVE_SCENARIOS=hunter cargo test --release -p rs09-server
   --test live_world -- --nocapture` (under `flock /tmp/live_world.lock`
@@ -60,7 +62,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (203 cases, 1,802 operations, 8,321
+- `fixtures/hunter/oracle.jsonl` (211 cases, 1,912 operations, 8,845
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -105,7 +107,12 @@ what must be preserved.
   a ground trap's "lay" (group 4): a box trap, a rabbit snare and a magic
   box from the ground at the player's tile, a snare below its level and a
   box whose ground item is a tile away (nothing is laid: TrapCreatePulse
-  lays at the player's tile). ImplingJarListener.kt, WeightedItem, IntType and
+  lays at the player's tile); imp boxes (group 5): an imp (708, 709, 1531)
+  walking into a magic box at level 71 and 99, MagicBoxSetting.handleCatch's
+  positioned graphic (932) and moveStep on a catch and a failure, the
+  check (imp-in-a-box 10027 and 450 experience) and the failed box's
+  dismantle, the movement destination at level 70 and 71, a laid box's
+  bait, investigate and collapse, and bait on a caught box. ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
   recording adapters (as in oracle/thieving).
@@ -154,7 +161,15 @@ what must be preserved.
   player a step off and nothing is laid (TrapCreatePulse lays at the
   player's tile, so the original silently does nothing there); asked
   again, the player walks onto the snare, the ground item is taken, the
-  snare set (19175) and "dismantle" hands it back. No live check asserts an impling
+  snare set (19175) and "dismantle" hands it back. Its `impman` part
+  "activate"s a magic box (10025) among the imps (708) at 2934,3301 until
+  an imp walks in, sees the catch's positioned graphic (932,
+  PositionedGraphic's 17) and the caught box (19226), "check"s it for an
+  imp-in-a-box (10027, the magic box is not handed back) and Hunter experience (capped below the
+  imp's 450 by the tutorial's cap), then waits (at most six minutes from
+  login) for an imp teleport's graphic (1119) in a chunk update (230)
+  from one of the imps in view (HunterNPC.tick's one in 1000). No live
+  check asserts the teleport of `checkImpact` (a hit on an imp). No live check asserts an impling
   catch (no implings are spawned outside Puro Puro, where the zone is
   refused), a missed catch, a chinchompa release or a clue roll.
 
@@ -211,19 +226,29 @@ Deviations, by name:
 - The "puro puro" zone (PuroPuroPlugin) is not registered: an impling
   caught inside Puro Puro's region (10307) is refused by name where its
   experience asks the zone.
-- The magic box's positioned graphic and HunterNPC's imp teleport are
-  refused by name if reached. `Entity.faceLocation` of an NPC
+- The magic box's positioned graphic is
+  `Live::send_positioned_graphic` (`live/graphics.rs`, the telekinetic
+  grab's packet). HunterNPC's `tick` (after the NPC's own tick, in
+  `npc_tick_unisolated`) and `checkImpact` (after the NPC's own, in the
+  combat host's `check_impact`) roll the imp teleport on every NPC id
+  `Traps` lists; getPathableRandomLocalCoordinate is ported in the
+  binding (`pathable_random`: ZoneBorders.getRandomLoc's two `new
+  Random()` draws on the unseeded generators, `Pathfinder.find(center,
+  dest, size)` as `Navigator::find_between`), `sendGraphics(1119,
+  location)` is a GraphicUpdateFlag on the location's chunk
+  (`Live::send_graphics_at`, a `chunk_sync::Flag::Foreign` written by
+  `live/graphics.rs`) and the INSTANT teleport sets the NPC's teleport
+  location. `Entity.faceLocation` of an NPC
   (`DeadfallSetting.canCatch`) registers the NPC's face-location mask
   (`Live::npc_face_location`).
 
 ## Not ported
 
-FalconryActivityPlugin, pitfalls (`pitfall`), tracking (`tracking`) and
-`ImpBoxListener`, the impling spawner and behaviour (`implings`:
-ImplingController, ImplingBehavior, ImplingSpawnerBehavior), so no impling
-walks outside Puro Puro's NPC spawns. Imp boxes (the magic box) are in the
-library and its corpus, and their option handlers are installed, but no
-live scenario plays them. Rabbit snares catch nothing in the original
+FalconryActivityPlugin, pitfalls (`pitfall`), tracking (`tracking`),
+`ImpBoxListener` (the imp-in-a-box's banking), the impling spawner and
+behaviour (`implings`: ImplingController, ImplingBehavior,
+ImplingSpawnerBehavior), so no impling walks outside Puro Puro's NPC
+spawns. Rabbit snares catch nothing in the original
 (`Traps.RABBIT_SNARE` lists no NPC node). A successful bait or smoke (`TrapWrapper.bait`,
 `smoke`) is not reachable through HuntingItemUseWithHandler in the
 original (the owner is refused, anyone else fails), so only the corpus

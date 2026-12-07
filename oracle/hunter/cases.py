@@ -313,6 +313,23 @@ def requests():
             op("login"), op("create", ground=item, at=AT), UPDATE, UPDATE, WRAPPERS]))
     cases.append(dict(state=state(levels={"21": 27}, inv={}), ops=[
         op("login"), op("create", ground=10008, at=[2600, 2901, 0]), UPDATE, WRAPPERS]))
+    # Imp boxes (group 5): an imp walking into a magic box, MagicBoxSetting.handleCatch's positioned graphic on a
+    # success and its moveStep, the check, the collapse, and addTool on a caught box.
+    magic = [op("login"), op("create", item=10025), UPDATE, UPDATE]
+    for n, roll, level in [(708, 0, 71), (709, 50, 71), (1531, 99, 71), (708, 5, 99)]:
+        cases.append(dict(state=state(npcs=[npc(id=n)], levels={"21": level, "23": 1}, inv={"10025": 1},
+                                      draws=[roll]), ops=magic + [
+            WRAPPERS, op("move", npc=0, to=AT), WRAPPERS, WORLD, WORLD, WRAPPERS, WORLD, WRAPPERS, WORLD,
+            op("investigate", object=3), op("dismantle", object=3), UPDATE, UPDATE, UPDATE, WRAPPERS,
+            op("drops", npc=0)]))
+    for level in [70, 71]:
+        cases.append(dict(state=state(npcs=[npc(id=708)], levels={"21": level, "23": 1}, inv={"10025": 1},
+                                      draws=[0, 0, 0, 0]), ops=magic + [op("destination", npc=0)]))
+    cases.append(dict(state=state(levels={"21": 71}, inv={"10025": 1, "1470": 1}), ops=magic + [
+        op("bait", object=1, item=1470), op("investigate", object=1), op("tick", n=101), op("process"), WRAPPERS]))
+    cases.append(dict(state=state(npcs=[npc(id=708)], levels={"21": 99, "23": 1}, inv={"10025": 1, "1470": 1},
+                                  draws=[0]), ops=magic + [
+        op("move", npc=0, to=AT), WORLD, WORLD, WORLD, WRAPPERS, op("bait", object=3, item=1470), WRAPPERS]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases
