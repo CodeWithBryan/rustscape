@@ -3,6 +3,7 @@ package oracle;
 import content.data.Quests;
 import content.global.handlers.iface.tabs.QuestTabUtils;
 import content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant;
+import content.region.misthalin.lumbridge.quest.runemysteries.RuneMysteries;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -103,6 +104,7 @@ public class Support {
     static Quest build(Map q) {
         String kind = (String) q.get("kind");
         if ("cooks".equals(kind)) return new CooksAssistant();
+        if ("rune".equals(kind)) return new RuneMysteries();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));

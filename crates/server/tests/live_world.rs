@@ -15099,8 +15099,8 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 8] = [
-    "journal", "press", "stage", "points", "set", "close", "reward", "xp",
+const QUEST_STEP_KINDS: [&str; 9] = [
+    "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -15195,6 +15195,15 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["xp"] => known(step, &["xp"], &what),
             ["set"] => known(step, &["set"], &what),
             ["close"] => known(step, &["close"], &what),
+            ["goto"] => {
+                known(step, &["goto", "npc"], &what);
+                let goto = step["goto"].as_array();
+                assert!(
+                    goto.is_some_and(|g| g.len() == 3 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: goto is [x, y, z]",
+                    path.display()
+                );
+            }
             other => panic!(
                 "{}: {what} has the kinds {other:?}: exactly one of {QUEST_STEP_KINDS:?} (or press with reward)",
                 path.display()
@@ -15229,8 +15238,10 @@ fn quest_scenario_files_are_well_formed() {
 /// press = "next" with `reward` (the Continue that finishes: the reward
 /// screen 277 opened with those texts), `stage` (the quest's tab config at
 /// that stage: its varp's last value), `points` (the points varp 101), `set`
-/// (`::setqueststage`, the original's command) and `close` (closes the open
-/// interface). Then `items`/`holds` as in a dialogue scenario, the logout's
+/// (`::setqueststage`, the original's command), `close` (closes the open
+/// interface) and `goto` (`::tele x y z`, the original's command, and with
+/// `npc` the NPC type the next dialogue steps talk to, waited for in view:
+/// a quest whose NPCs are far apart). Then `items`/`holds` as in a dialogue scenario, the logout's
 /// save (the last `stage` and `points` kept) and a returning login with the
 /// same points and tab config.
 async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
@@ -15288,7 +15299,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             );
         }
     };
-    let (mut one, npc) = near_npc(
+    let (mut one, mut npc) = near_npc(
         address,
         saves,
         &character,
@@ -15440,6 +15451,25 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
         } else if step.contains_key("close") {
             one.send(close_interface()).await;
             one.pump(Duration::from_millis(1200)).await;
+        } else if let Some(goto) = step.get("goto").and_then(|v| v.as_array()) {
+            let to: Vec<i32> = goto.iter().map(int).collect();
+            let to = [to[0], to[1], to[2]];
+            one.send(command(&format!("tele {} {} {}", to[0], to[1], to[2])))
+                .await;
+            one.until_pinging(Duration::from_secs(10), &what, |c| c.position() == to)
+                .await;
+            if let Some(id) = step.get("npc").map(int) {
+                let find = move |c: &Client| {
+                    c.npcs
+                        .actors
+                        .iter()
+                        .find(|(_, n)| n.type_id == id)
+                        .map(|(i, _)| *i as i32)
+                };
+                one.until_pinging(Duration::from_secs(15), &what, |c| find(c).is_some())
+                    .await;
+                npc = find(&one).unwrap();
+            }
         }
     }
     if let Some(items) = spec.get("items") {
