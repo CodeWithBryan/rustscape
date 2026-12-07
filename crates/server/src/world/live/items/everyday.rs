@@ -1041,6 +1041,21 @@ impl super::super::host::Live {
                     )
                     .map_err(|e| format!("{name}: {e:?}"))?;
             }
+            if name == crate::world::farming::compost::USE_CLASS {
+                // UseWithBinHandler.defineListeners (super::farming).
+                registry
+                    .add_use_arrays(
+                        listeners::Kind::Scenery.ordinal(),
+                        &crate::world::farming::compost::allowed_nodes(),
+                        &crate::world::farming::compost::BIN_NODES.collect::<Vec<_>>(),
+                        listeners::Function::new(
+                            listeners::FunctionKind::UseWith,
+                            name,
+                            super::farming::BinUse,
+                        ),
+                    )
+                    .map_err(|e| format!("{name}: {e:?}"))?;
+            }
             if let Some(class) = item_on_object::Class::named(name) {
                 // super::withobject.
                 item_on_object::define(&registry, &casing, class)
@@ -1247,6 +1262,9 @@ impl super::super::host::Live {
         }
         if f.value::<super::farming::PatchUse>().is_some() {
             return Some(self.patch_use(player, used, with).map_err(bind));
+        }
+        if f.value::<super::farming::BinUse>().is_some() {
+            return Some(self.bin_use(player, used, with).map_err(bind));
         }
         if f.value::<crate::world::cooking::Interaction>().is_some() {
             return Some(self.cooking_use(player, used, with));

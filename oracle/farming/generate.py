@@ -40,6 +40,11 @@ UNMODIFIED = [
     "content/global/skill/farming/HealthChecker.kt",
     "content/global/skill/farming/FruitAndBerryPicker.kt",
     "content/global/skill/farming/FruitTreeChopper.kt",
+    "content/global/skill/farming/CompostBin.kt",
+    "content/global/skill/farming/CompostBins.kt",
+    "content/global/skill/farming/CompostBinOptionHandler.kt",
+    "content/global/skill/farming/UseWithBinHandler.kt",
+    "content/global/skill/farming/timers/Compost.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -78,8 +83,11 @@ SCOPE = (
     "timers and the save file around the timer's own JSON are not covered. The HashMap order of the patch map is the "
     "original's and is recorded; the native replay iterates in that order. UseWithPatchHandler, PatchRaker, CropHarvester, "
     "InspectionHandler, HealthChecker, FruitAndBerryPicker and FruitTreeChopper are unchanged too (SkillingTool.getHatchet "
-    "answers a declared hatchet animation; RandomFunction.random(int, int) is spliced); prependArticle, StringUtils.plusS, Int.asItem, submitIndividualPulse, "
-    "runTask and GiantEntNPC.modifyFarmingReward are pinned text spliced into adapter shells. Their services are "
+    "answers a declared hatchet animation; RandomFunction.random(int, int) is spliced); prependArticle, StringUtils.plusS, Int.asItem, IntProgression.toIntArray, submitIndividualPulse, "
+    "runTask and GiantEntNPC.modifyFarmingReward are pinned text spliced into adapter shells. CompostBin, CompostBins, "
+    "the Compost timer, CompostBinOptionHandler and UseWithBinHandler are unchanged too (RandomFunction.random(int, int) "
+    "spliced; the bin definitions are the synthetic table's; SceneryDefinition.handlers records each put; "
+    "player.inventory.isFull is a declared flag and inventory.add records its call). Their services are "
     "recording adapters: messages, dialogue, animation (durations declared), audio, faceLocation, the inventory (held "
     "amounts; hasSpaceFor a declared flag), experience, the level, hasRequirement (a declared flag, its messages not "
     "covered), openDialogue, the Seers' diary, the familiar, queueScript/delayScript/stopExecuting and the pulse "
@@ -117,6 +125,7 @@ def splices():
         "/* PLUS_S */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static String plusS(String word)"),
         "/* PREPEND_ARTICLE */": c.method(read(SERVER / "core/tools/Globals.kt"), "fun prependArticle(noun : String) : String"),
         "/* AS_ITEM */": c.method(read(SERVER / "core/api/ApiExtensions.kt"), "fun Int.asItem() : Item"),
+        "/* INT_PROGRESSION_TO_INT_ARRAY */": c.method(read(SERVER / "core/api/ApiExtensions.kt"), "fun IntProgression.toIntArray(): IntArray"),
         "/* SUBMIT_INDIVIDUAL_PULSE */": c.method(api, "fun submitIndividualPulse(entity: Entity, pulse: Pulse)"),
         "/* RUN_TASK */": c.method(api, "fun runTask(entity: Entity, delay: Int = 0, repeatTimes: Int = 1, task: () -> Unit)"),
         "/* CHILD_AT_INDEX */": c.method(read(SERVER / "core/cache/def/impl/SceneryDefinition.java"), "public SceneryDefinition getChildObjectAtIndex (int index)"),

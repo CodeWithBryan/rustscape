@@ -11,6 +11,7 @@
 //! definitions (`FarmingPatch.getSceneryDefByVarbit`) and the player's name
 //! and debug messages.
 pub mod actions;
+pub mod compost;
 pub mod crops;
 pub mod data;
 pub mod patch;
@@ -110,6 +111,13 @@ pub fn random(h: &mut impl Host, max: i32) -> Result<i32> {
         return Ok(0);
     }
     h.next_int(max)
+}
+
+/// `RandomFunction.random(a, b)`.
+pub fn random_range(h: &mut impl Host, a: i32, b: i32) -> Result<i32> {
+    let n = b.wrapping_sub(a).wrapping_abs();
+    Ok(a.min(b)
+        .wrapping_add(if n == 0 { 0 } else { random(h, n)? }))
 }
 
 /// `RandomFunction.roll(chance)`.

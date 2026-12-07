@@ -43,6 +43,7 @@ use crate::{
         farming::{
             Crops, Error, FarmingPatch, Host, Level, PatchDefinition, Result,
             actions::{self, Actions, FarmPulse, Script},
+            compost::{self, BinPulse, Compost},
         },
         global_items2 as gi,
         interaction_listeners::{Function, FunctionKind},
@@ -67,6 +68,11 @@ const DIARIES: [&str; 6] = [
 pub struct PatchUse;
 impl crate::world::component_objects::NativeObject for PatchUse {}
 
+/// UseWithBinHandler's `onUseWith` lambda.
+#[derive(Clone, Copy, Debug)]
+pub struct BinUse;
+impl crate::world::component_objects::NativeObject for BinUse {}
+
 /// CropHarvester and InspectionHandler on the scenery definitions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatchPlugin {
@@ -75,6 +81,8 @@ pub enum PatchPlugin {
     Health,
     Pick,
     Chop,
+    /// CompostBinOptionHandler (on the bins' child definitions).
+    Bin,
 }
 impl option_handler::NativeOptionHandler for PatchPlugin {}
 impl PatchPlugin {
@@ -85,6 +93,7 @@ impl PatchPlugin {
             Self::Health => actions::HEALTH_CLASS,
             Self::Pick => actions::PICK_CLASS,
             Self::Chop => actions::CHOP_CLASS,
+            Self::Bin => compost::OPTION_CLASS,
         }
     }
 }
@@ -93,7 +102,14 @@ impl PatchPlugin {
 /// node.
 #[derive(Default)]
 pub struct FarmWorld {
-    pub pulses: Vec<(pulses::Handle, usize, FarmPulse)>,
+    pub pulses: Vec<(pulses::Handle, usize, Task)>,
+}
+
+/// A running farming pulse: a patch's or a compost bin's.
+#[derive(Clone, Debug)]
+pub enum Task {
+    Patch(FarmPulse),
+    Bin(BinPulse),
 }
 
 fn fail(e: impl std::fmt::Debug) -> Error {
@@ -339,27 +355,52 @@ impl Actions for Farm<'_, '_> {
             .map(|_| ())
     }
     fn submit(&mut self, pulse: FarmPulse) -> Result<()> {
-        let p = self.farm.p.clone();
-        // `Pulse(delay)`: no checked nodes.
-        let handle = Shared::new(pulses::Pulse::new(
-            pulse.delay,
-            Some(Shared::new(Vec::new())),
-            pulses::Class::Other,
-            pulse.class().into(),
-        ));
-        let live = &mut *self.farm.live;
-        if live.run_standard_pulse(&p, handle.clone()).map_err(fail)? {
-            let world = &mut live.round.farming;
-            world.pulses.retain(|(h, _, _)| h.read().running);
-            world.pulses.push((handle, p.node(), pulse));
-        }
-        Ok(())
+        let (delay, class) = (pulse.delay, pulse.class());
+        self.run_pulse(delay, class, Task::Patch(pulse))
     }
     fn delay_script(&mut self, ticks: i32) -> Result<bool> {
         self.script(ScriptCall::Delay(ticks))
     }
     fn stop_executing(&mut self) -> Result<bool> {
         self.script(ScriptCall::Stop)
+    }
+    fn inventory_full(&mut self) -> Result<bool> {
+        let p = self.farm.p.clone();
+        let player = &self.farm.live.inner.canonical(&p).player;
+        Ok(player.inventory().free_slots() < 1)
+    }
+    fn inventory_add(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // `player.inventory.add(item)`.
+        self.add_item(id, amount)
+    }
+    fn start_compost(&mut self) -> Result<()> {
+        // Live::with_compost registers the timer the handler started.
+        Ok(())
+    }
+    fn submit_bin(&mut self, pulse: BinPulse) -> Result<()> {
+        let (delay, class) = (pulse.delay, pulse.class());
+        self.run_pulse(delay, class, Task::Bin(pulse))
+    }
+}
+
+impl Farm<'_, '_> {
+    /// `pulseManager.run(pulse)` of a farming pulse.
+    fn run_pulse(&mut self, delay: i32, class: &str, task: Task) -> Result<()> {
+        let p = self.farm.p.clone();
+        // `Pulse(delay)`: no checked nodes.
+        let handle = Shared::new(pulses::Pulse::new(
+            delay,
+            Some(Shared::new(Vec::new())),
+            pulses::Class::Other,
+            class.into(),
+        ));
+        let live = &mut *self.farm.live;
+        if live.run_standard_pulse(&p, handle.clone()).map_err(fail)? {
+            let world = &mut live.round.farming;
+            world.pulses.retain(|(h, _, _)| h.read().running);
+            world.pulses.push((handle, p.node(), task));
+        }
+        Ok(())
     }
 }
 
@@ -377,9 +418,15 @@ impl Live {
             (PatchPlugin::Chop, &actions::CHOP_OPTIONS[..]),
         ];
         plugins.sort_by_key(|(plugin, _)| scanned.iter().position(|c| *c == plugin.class()));
+        let bins = scanned.iter().position(|c| *c == compost::OPTION_CLASS);
+        let mut bins_done = bins.is_none();
         for (plugin, options) in plugins {
             if !scanned.contains(&plugin.class()) {
                 continue;
+            }
+            if !bins_done && scanned.iter().position(|c| *c == plugin.class()) > bins {
+                self.install_bin_options();
+                bins_done = true;
             }
             let handler = option_handler::Handler::new(plugin.class(), plugin);
             for name in options {
@@ -390,7 +437,68 @@ impl Live {
                 );
             }
         }
+        if !bins_done {
+            self.install_bin_options();
+        }
         Ok(())
+    }
+
+    /// `CompostBinOptionHandler.newInstance`: the handler on "open",
+    /// "close" and "take-tomato" of every child definition of the bins.
+    fn install_bin_options(&mut self) {
+        let handler = option_handler::Handler::new(compost::OPTION_CLASS, PatchPlugin::Bin);
+        for id in compost::OPTION_BINS {
+            let children = self
+                .walk
+                .scene
+                .definitions
+                .for_id(id)
+                .read()
+                .children_ids
+                .clone();
+            let Some(children) = children else {
+                // `childrenIds.forEach` on null: the scan logs and goes on.
+                continue;
+            };
+            let children = children.read().clone();
+            for child in children {
+                let definition = self.walk.scene.definitions.for_id(child);
+                let handlers = definition.read().handlers.clone();
+                for key in compost::OPTIONS {
+                    handlers.write().insert(
+                        key.to_owned(),
+                        crate::definitions::property::Property::OptionHandler(handler.clone()),
+                    );
+                }
+            }
+        }
+    }
+
+    /// `f` over the player's Compost timer (`None` when none runs) and the
+    /// actions' host; no CropGrowth is started.
+    fn with_bins<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut Farm<'_, '_>, &mut Option<Compost>) -> Result<T>,
+    ) -> Result<T> {
+        let result = self.with_compost(p, |slot, farm| f(&mut Farm { farm, at: None }, slot));
+        self.inner.drain(p);
+        result
+    }
+
+    /// UseWithBinHandler's lambda: `used` an inventory item, `with` the bin.
+    pub fn bin_use(&mut self, player: &Node, used: &Node, with: &Node) -> Result<bool> {
+        let (Node::Player(player), Node::Item(used), Node::Scenery(with)) = (player, used, with)
+        else {
+            return Err(Error::Cast);
+        };
+        let p = P(player.clone());
+        let used = {
+            let item = used.read();
+            (item.id(), item.amount())
+        };
+        let object = with.read().id;
+        self.with_bins(&p, |h, slot| compost::use_with(h, slot, used, object))
     }
 
     /// `f` over the player's CropGrowth patch map and the actions' host.
@@ -431,14 +539,19 @@ impl Live {
         p: &P,
         plugin: PatchPlugin,
         scenery: &doors::Handle,
+        option: &str,
     ) -> Result<bool> {
         let object = scenery.read().id;
+        if plugin == PatchPlugin::Bin {
+            return self.with_bins(p, |h, slot| compost::option(h, slot, object, option));
+        }
         self.with_farm(p, None, |h, crops| match plugin {
             PatchPlugin::Harvest => actions::harvest(h, crops, object),
             PatchPlugin::Inspect => actions::inspect(h, crops, object),
             PatchPlugin::Health => actions::check_health(h, crops, object),
             PatchPlugin::Pick => actions::pick(h, crops, object),
             PatchPlugin::Chop => actions::chop(h, crops, object),
+            PatchPlugin::Bin => unreachable!("answered above"),
         })
     }
 
@@ -455,14 +568,44 @@ impl Live {
             Ok(h) => P(h),
             Err(e) => return Some(Err(fail(e))),
         };
-        task.delay = handle.read().delay;
-        let result = self.with_farm(&p, None, |h, crops| task.pulse(h, crops));
+        let delay = handle.read().delay;
+        let (result, delay) = match &mut task {
+            Task::Patch(task) => {
+                task.delay = delay;
+                let r = self.with_farm(&p, None, |h, crops| task.pulse(h, crops));
+                (r, task.delay)
+            }
+            Task::Bin(task) => {
+                task.delay = delay;
+                // The pulse holds its bin: no timer is looked up.
+                let r = self.with_farm_host(&p, |h| task.pulse(h));
+                (r, task.delay)
+            }
+        };
         // The body's `delay = ...` is the pulse's.
-        handle.write().delay = task.delay;
+        handle.write().delay = delay;
         if matches!(result, Ok(false)) {
             self.round.farming.pulses.push((handle, owner, task));
         }
         Some(result)
+    }
+
+    /// `f` over the actions' host alone.
+    fn with_farm_host<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut Farm<'_, '_>) -> Result<T>,
+    ) -> Result<T> {
+        let mut farm = LiveFarm {
+            live: self,
+            p: p.clone(),
+        };
+        let result = f(&mut Farm {
+            farm: &mut farm,
+            at: None,
+        });
+        self.inner.drain(p);
+        result
     }
 
     /// A queued farming script at `stage`.

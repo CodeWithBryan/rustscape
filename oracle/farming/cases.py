@@ -55,13 +55,18 @@ def defs():
     nodes[str(NODES[12])]["children"] = None
     # The Ardougne bush: a -1 child and a -1 last child.
     nodes[str(NODES[41])]["children"] = [1000, 1001, 1002, 1003, -1, -1]
+    # The compost bins: 7836-7839 carry the bins' varbits, each with two children; 7840 carries none of them.
+    for i, node in enumerate(BIN_NODES):
+        nodes[str(node)] = dict(varbit=740 + i if node != 7840 else 744, name="Compost Bin", children=[7810 + 2 * i, 7811 + 2 * i])
     return dict(nodes=nodes, names=names, items=ITEM_NAMES, durations=DURATIONS)
 
 
 # The item names and animation durations the handlers read (declared case state, as the definitions answer).
 ITEM_NAMES = {"5341": "Rake", "5343": "Seed dibber", "952": "Spade", "6032": "Compost", "6034": "Supercompost",
               "5325": "Gardening trowel"}
-DURATIONS = {"830": 3, "2272": 2, "2288": 5, "2291": 1, "2281": 2, "879": 4}
+DURATIONS = {"830": 3, "2272": 2, "2288": 5, "2291": 1, "2281": 2, "879": 4, "832": 1, "2259": 4, "8905": 2}
+BIN_NODES = [7836, 7837, 7838, 7839, 7840]
+BINS = ["FALADOR_COMPOST", "CATHERBY_COMPOST", "PORT_PHAS_COMPOST", "ARDOUGNE_COMPOST"]
 
 
 def seed_items():
@@ -529,6 +534,134 @@ def requests():
     for i, case in enumerate(cases):
         case["id"] = i
     cases += action_cases()
+    cases += compost_cases()
+    return cases
+
+
+def harvest_items():
+    """Each plantable's harvest item id, from the pinned enum (UseWithBinHandler.loadNodes)."""
+    body = text("Plantable.kt").split("enum class Plantable", 1)[1].split(";\n", 1)[0]
+    out = []
+    for m in re.finditer(r"PatchType\.[A-Z_]+\s*,\s*(?:Items\.\w+?_)?(\d+)", body):
+        out.append(int(m.group(1)))
+    if len(out) != 61:
+        raise RuntimeError(f"Plantable harvest items differ from the 61 constants this corpus expects ({len(out)})")
+    return out
+
+
+def bin_call(bin, method, **args):
+    return dict(op="binCall", bin=bin, method=method, **args)
+
+
+def compost_cases():
+    """CompostBin, CompostBins, the Compost timer, CompostBinOptionHandler and UseWithBinHandler."""
+    cases = []
+    harvest = harvest_items()
+    allowed = sorted(set(h for h in harvest if h != 6059)) + [5978, 6055, 6470, 6472, 6474, 6476, 1925]
+    fal = BINS[0]
+    clock = 1_000_000_000
+
+    def bstate(held=None, **changes):
+        return act_state(held={} if held is None else held, **changes)
+
+    def filled(bin, item=6055, n=15):
+        return [op("binStart", bin=bin), bin_call(bin, "addItems", arg=item, amount=n)]
+
+    def closed(bin, item=6055, n=15, draw=7):
+        return filled(bin, item, n) + [bin_call(bin, "close")]
+
+    def finished(bin, item=6055, n=15, opened=True):
+        ops = closed(bin, item, n) + [op("clock", value=clock + 60 * 60_000), op("binRun")]
+        return ops + ([op("binOption", object=BIN_NODES[BINS.index(bin)], option="open")] if opened else [])
+
+    cases.append(dict(state=bstate(), ops=[op("binListen")]))
+    # checkSuperCompostItem over every allowed item and a few others.
+    cases.append(dict(state=bstate(), ops=[op("binStart", bin=fal)] + [bin_call(fal, "checkSuperCompostItem", arg=i) for i in allowed + [0, 1982, 6032, 6034, 2518]]))
+    # Items added one by one up to and past full, for every bin; then each kind of finish.
+    for b in BINS:
+        for item in [6055, 1982, 5982, 6034]:
+            ops = [op("binStart", bin=b)] + [bin_call(b, "addItem", arg=item)] * 16 + [bin_call(b, "isFull"), bin_call(b, "isDefaultState")]
+            cases.append(dict(state=bstate(draws=[3]), ops=ops + [bin_call(b, "close"), bin_call(b, "isReady"),
+                     op("clock", value=clock + 50 * 60_000), bin_call(b, "isReady"), bin_call(b, "updateBit"), bin_call(b, "finish"),
+                     bin_call(b, "updateBit"), bin_call(b, "open"), bin_call(b, "convert"), bin_call(b, "takeItem"), bin_call(b, "takeItem")]))
+    # Mixed contents, partial amounts and the readiness edge.
+    for items in [[1982, 6055], [5982, 1982], [5982, 6051], [1982] * 3, [6055, 5982, 1982]]:
+        ops = [op("binStart", bin=fal)] + [bin_call(fal, "addItem", arg=i) for i in items]
+        ops += [bin_call(fal, "close"), bin_call(fal, "finish"), bin_call(fal, "updateBit"), bin_call(fal, "open")]
+        ops += [bin_call(fal, "takeItem")] * (len(items) + 1) + [bin_call(fal, "isDefaultState")]
+        cases.append(dict(state=bstate(draws=[0]), ops=ops))
+    for draw in [0, 7, 14, 15, -1]:
+        for at in [0, 35 * 60_000, 35 * 60_000 + 1, 50 * 60_000]:
+            ops = closed(fal) + [op("clock", value=clock + at), bin_call(fal, "isReady"), op("binRun")]
+            cases.append(dict(state=bstate(draws=[draw]), ops=ops))
+    for n, amount in [(0, 3), (5, 3), (13, 5), (15, 1), (14, 20), (0, -2)]:
+        ops = [op("binStart", bin=fal)] + [bin_call(fal, "addItem", arg=6055)] * n + [bin_call(fal, "addItems", arg=1982, amount=amount)]
+        cases.append(dict(state=bstate(), ops=ops + [bin_call(fal, "reset")]))
+    # The timer: an empty bin is dropped, a ready bin finishes once, several bins.
+    cases.append(dict(state=bstate(), ops=[op("binStart", bin=fal), op("binDelay"), op("binRun"), op("binRun")]))
+    ops = []
+    for i, b in enumerate(BINS):
+        ops += [op("binStart", bin=b), bin_call(b, "addItems", arg=[6055, 1982, 5982, 6055][i], amount=15 - i)]
+        if i % 2 == 0:
+            ops.append(bin_call(b, "close"))
+    ops += [op("binRun"), op("clock", value=clock + 51 * 60_000), op("binRun"), op("binRun"), op("binSave")]
+    cases.append(dict(state=bstate(draws=[1, 2, 3, 4]), ops=ops))
+    # CompostBinOptionHandler: every option on every bin node in each state.
+    options = ["open", "close", "take-tomato", "empty"]
+    for node in BIN_NODES + [8550]:
+        for o in options:
+            cases.append(dict(state=bstate(), ops=[op("binOption", object=node, option=o)]))
+    for b in BINS[:2]:
+        node = BIN_NODES[BINS.index(b)]
+        for prefix in [filled(b, n=7), filled(b), closed(b), finished(b, opened=False), finished(b), finished(b, 1982),
+                       finished(b, 1982, opened=False), finished(b, 5982), finished(b, 1982, 4)]:
+            for o in options:
+                for full in [False, True]:
+                    ops = prefix + [op("binOption", object=node, option=o)]
+                    if o == "take-tomato":
+                        ops += [op("binOption", object=node, option=o)] * 3
+                    cases.append(dict(state=bstate(draws=[5], full=full), ops=ops))
+    # UseWithBinHandler: every allowed item on an empty bin, its pulse run to the end.
+    for item in allowed:
+        for amount, held in [(1, 20), (1, 3), (1, 0), (2, 40)]:
+            ops = [op("binUse", item=item, amount=amount, object=7836)] + [op("binPulse", index=0)] * 18
+            cases.append(dict(state=bstate(held={str(item): held}, draws=[2]), ops=ops))
+    # Items on a bin in each state: full, closed, finished regular/super/tomato, open and closed.
+    states = [filled(fal, n=14), filled(fal), closed(fal), finished(fal, opened=False), finished(fal),
+              finished(fal, 5982), finished(fal, 1982), finished(fal, 6055, 6)]
+    for prefix in states:
+        for item in [6055, 1982, 1925, 6470, 6472, 6474, 6476]:
+            held = {str(item): 20, "1925": 20}
+            ops = prefix + [op("binUse", item=item, amount=1, object=7836)] + [op("binPulse", index=0)] * 17
+            ops += [op("binUse", item=6055, amount=1, object=7836)]
+            cases.append(dict(state=bstate(held=held, draws=[9]), ops=ops))
+    # A bucket that runs out, a potion the player no longer holds.
+    cases.append(dict(state=bstate(held={"1925": 3}, draws=[9]), ops=finished(fal) + [op("binUse", item=1925, amount=1, object=7836)] + [op("binPulse", index=0)] * 5))
+    cases.append(dict(state=bstate(held={}, draws=[9]), ops=finished(fal) + [op("binUse", item=6470, amount=1, object=7836), op("binPulse", index=0)]))
+    # Objects that are not a bin, and every bin node.
+    for node in BIN_NODES + [8550, 1]:
+        cases.append(dict(state=bstate(held={"6055": 2}), ops=[op("binUse", item=6055, amount=1, object=node), op("binPulse", index=0), op("binPulse", index=0)]))
+    # Save and parse: round trips and malformed data.
+    def saved(**f):
+        d = {"isSuper": False, "items": [6032] * 15, "finishTime": clock - 1, "isTomato": False, "isClosed": True, "isFinished": False}
+        d.update(f)
+        return {k: v for k, v in d.items() if v is not None}
+    rows = [dict(binData=saved()), dict(binData=saved(items=[1982] * 4, isTomato=True, isClosed=False)),
+            dict(binData=saved(isFinished=True, isClosed=False, items=[6034] * 15, isSuper=True)),
+            dict(binData={}), dict(binData=saved(items=[6055] * 20)), dict(binData=saved(finishTime=0, items=[]))]
+    for i, r in enumerate(rows):
+        r["bin-ordinal"] = i % 4
+        cases.append(dict(state=bstate(), ops=[op("binLoad", data=json.dumps(dict(bins=[r]))), op("binSave"), op("binRun"), op("binSave")]))
+    cases.append(dict(state=bstate(), ops=[op("binLoad", data=json.dumps(dict(bins=[dict(rows[0], **{"bin-ordinal": b}) for b in [0, 1, 2, 3, 0]]))), op("binSave")]))
+    bad = [dict(bins=None), dict(), dict(bins=[None]), dict(bins=[1]), dict(bins=[{"bin-ordinal": 4, "binData": {}}]),
+           dict(bins=[{"bin-ordinal": "x", "binData": {}}]), dict(bins=[{"bin-ordinal": 1}]), dict(bins=[{"bin-ordinal": 1, "binData": 3}]),
+           dict(bins=[{"bin-ordinal": 1, "binData": {"isSuper": None}}]), dict(bins=[{"bin-ordinal": 1, "binData": {"isSuper": "true"}}]),
+           dict(bins=[{"bin-ordinal": 1, "binData": {"items": [6055, None]}}]), dict(bins=[{"bin-ordinal": 1, "binData": {"items": 3}}]),
+           dict(bins=[{"bin-ordinal": 1, "binData": {"items": [6055, "6055"], "finishTime": "12"}}]),
+           dict(bins=[{"bin-ordinal": 1, "binData": {"finishTime": None}}]), dict(bins=[{"bin-ordinal": 1, "binData": {"isClosed": 1}}]),
+           dict(bins=[{"bin-ordinal": 2, "binData": {"isFinished": True}}, {"bin-ordinal": -1, "binData": {}}])]
+    for b in bad:
+        cases.append(dict(state=bstate(), ops=[op("binLoad", data=json.dumps(b)), op("binSave")]))
     return cases
 
 

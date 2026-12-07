@@ -11,7 +11,7 @@ what must be preserved.
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
   change to `world/live/farming.rs`, `world/live/items/farming.rs`, the
   CropGrowth arms of the command host or the timers' `Farmed` wrapper.
-  Preserve the 3,653 cases.
+  Preserve the 4,228 cases.
 - `world/farming/data.rs` is generated from the pinned Kotlin enums by
   hand-checked script output: keep every constant's order (the ordinals are
   saved in the player file and are the patch map's keys), and keep
@@ -22,6 +22,10 @@ what must be preserved.
 - `CropGrowth`'s clock is the real time (`System.currentTimeMillis`), as in
   the original. Tests advance it with the original's admin `::grow` and
   `::diseasecrops` commands, never with a test-only hook.
+- A compost bin is a shared handle (`compost::BinHandle`): the original's
+  pulses capture the `CompostBin` object, which the `Compost` timer may
+  drop from its map (a bin in its default state) while a pulse still holds
+  it. Never look a bin up again from a pulse body.
 - A farming call this port does not bind is refused by name
   (`farming::Error::Binding`), never answered with a default.
 - The handlers' pulses and scripts are values (`actions::FarmPulse`,
@@ -31,9 +35,10 @@ what must be preserved.
 
 ## Scope
 
-The data, the patch state, the growth timer, and the handlers that work on
+The data, the patch state, the growth timer, the handlers that work on
 a patch with an item or the "harvest", "pick", "inspect", "check-health",
-"chop-down" and "chop down" options.
+"chop-down" and "chop down" options, and the compost bins (their state,
+the `Compost` timer, their options and an item used on them).
 
 | original (`content/global/skill/farming`) | here |
 |---|---|
@@ -52,6 +57,11 @@ a patch with an item or the "harvest", "pick", "inspect", "check-health",
 | `FruitAndBerryPicker` (its picking options, with its pulse) | `actions::pick`, `PulseKind::Pick` |
 | `FruitTreeChopper` ("chop-down", "chop down", with its pulse) | `actions::chop`, `PulseKind::Chop` |
 | `core.tools.prependArticle`, `StringUtils.plusS` | `actions::prepend_article`, `actions::plus_s` |
+| `CompostBins` (4 constants, `forObjectID`, `getBinForPlayer`) | `compost::CompostBins`, `compost::bin_for_player` |
+| `CompostBin` (every method: add, close, open, take, finish, convert, reset, readiness, `updateBit`, `save`, `parse`) | `compost::CompostBin` |
+| `timers/Compost` (`PersistTimer(500, "farming:compost", isSoft = true)`: `run`, `getInitialRunDelay`, `getBin`, `save`, `parse`) | `compost::Compost` |
+| `CompostBinOptionHandler` ("open", "close", "take-tomato" on the bins' child definitions) | `compost::option` |
+| `UseWithBinHandler` (`loadNodes`, compost potions, the bucket, every other item, with their pulses) | `compost::use_with`, `compost::BinPulse` |
 
 The bodies are functions over `farming::Host` (the player's varbits, the
 clock, `LocalTime.now().minute`, `RandomFunction.random`, `log`, the
@@ -60,7 +70,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (3,653 cases, 27,182 operations) is
+- `fixtures/farming/oracle.jsonl` (4,228 cases) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -81,7 +91,15 @@ call outside these classes is a required method with no default.
   of every patch in every state, check-health on every patch type in its
   checkable and other states, picking every fruit and berry patch from
   full to empty (and with no space), and chopping every fruit tree (with and
-  without a hatchet, at each stump state).
+  without a hatchet, at each stump state). The compost bins: every
+  `CompostBin` method on every bin (items one by one past full, each kind of
+  finish, mixed contents, the readiness edge at each rotting draw, partial
+  amounts), the timer's run (an empty bin dropped, ready bins finished once,
+  several bins), each option on every bin node in each bin state (with a
+  full and a free inventory), every allowed item used on an empty bin with
+  its pulse to the end, every item kind on a bin in each state (full,
+  closed, finished compost, supercompost and tomatoes, open and closed),
+  and save/parse round trips and malformed bin data.
 - What the corpus does not establish (`scope` in
   `fixtures/farming/provenance.json`): the varbit masks of the variables
   library (a plain store per varbit there; the live world uses the cache's
@@ -94,7 +112,10 @@ call outside these classes is a required method with no default.
   `hasSpaceFor` is a declared flag), the item names and animation durations
   (declared), `hasRequirement` (a declared flag; its messages are not
   covered), the diary (declared completion, recorded `finishTask`) and the
-  familiar (a declared Giant entity).
+  familiar (a declared Giant entity). For the bins: the bin definitions are
+  synthetic (7836-7839 carry varbits 740-743), `inventory.isFull` is a
+  declared flag, and the Compost timer's registration and run loop are the
+  driver's, as for CropGrowth.
 - The patch map is a `HashMap<FarmingPatch, Patch>` in the original, whose
   iteration order follows the enum constants' identity hashes and so
   differs between runs. The corpus records the original's order and the
@@ -152,7 +173,21 @@ call outside these classes is a required method with no default.
   (`configFileId`).
 - The command host binds `getOrStartTimer<CropGrowth>`, `getPatches`,
   `nextGrowth`, `diseaseMod` and `run` (`::grow`, `::diseasecrops`).
-  Compost bins and the brewing vats stay refused by name.
+  The brewing vats stay refused by name.
+- The `Compost` timer is answered by `Farmed` too (run, initial delay 1,
+  save, parse, `TimerRegistry` resolve of "farming:compost").
+  `getOrStartTimer<Compost>` in a bin handler is `Live::with_compost`: a
+  timer the handler started is registered right after the handler, with
+  the bins it made (registration has no other side effect: `onRegister`
+  only keeps the player). `install_farming` adds the bins' varbits
+  (740-743) to the layouts a save's parse writes through.
+- `CompostBinOptionHandler.newInstance` sets its handler on "open",
+  "close" and "take-tomato" of every child definition of 7836-7839 when
+  `scan.initializable` names it (in the scan's order among the patch
+  handlers); UseWithBinHandler's `onUseWith` is registered in the class
+  scan's order (super::everyday) on 7836-7840. Bin pulses run as STANDARD
+  pulses of the player's pulse manager next to the patch pulses
+  (`items::farming::Task`).
 
 ## Not ported
 

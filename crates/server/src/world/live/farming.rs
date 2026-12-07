@@ -24,7 +24,11 @@ use crate::{
     definitions::item_config::json::Json,
     player::variables,
     timers::{self, Error, Handle, Manager, Result, Timer, content::Natives},
-    world::farming::{self, Crops, FarmingPatch, Level, PatchDefinition, crops},
+    world::farming::{
+        self, Crops, FarmingPatch, Level, PatchDefinition,
+        compost::{self, Compost, CompostBins},
+        crops,
+    },
 };
 use std::{collections::HashMap, sync::Arc};
 
@@ -94,15 +98,17 @@ impl Live {
                 .insert(varbit, PatchDefinition { name, children });
         }
         let mut assets = self.inner.varbits.clone();
-        for patch in FarmingPatch::all() {
-            let id = patch.varbit();
+        let varbits = FarmingPatch::all()
+            .map(|p| p.varbit())
+            .chain(CompostBins::ALL.iter().map(|b| b.varbit()));
+        for id in varbits {
             let definition = self
                 .inner
                 .state
                 .identity()
                 .varbits()
                 .for_id(id, &mut assets)
-                .map_err(|e| format!("FarmingPatch varbit {id}: {e:?}"))?;
+                .map_err(|e| format!("farming varbit {id}: {e:?}"))?;
             let d = definition.read();
             let mask = d.mask().map_err(|e| format!("varbit {id}: {e:?}"))?;
             defs.layouts.insert(id, (d.varp_id, d.start_bit, mask));
@@ -136,6 +142,65 @@ impl Live {
         let result = f(&mut crops, &mut host);
         put(&timer, crops);
         result
+    }
+
+    /// `f` over `p`'s Compost timer (`None` when none runs) with the live
+    /// farming host; a timer `f` started (`getOrStartTimer<Compost>`) is
+    /// registered after it, with the bins it made.
+    pub fn with_compost<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut Option<Compost>, &mut LiveFarm<'_>) -> farming::Result<T>,
+    ) -> farming::Result<T> {
+        let timer = self
+            .with_timers(p, |_, manager| {
+                manager.get_where(|t| t.class_name == compost::CLASS)
+            })
+            .map_err(binding)?;
+        let mut slot = match &timer {
+            Some(t) => Some(take_compost(t).map_err(binding)?),
+            None => None,
+        };
+        let mut host = LiveFarm {
+            live: self,
+            p: p.clone(),
+        };
+        let result = f(&mut slot, &mut host);
+        match (timer, slot) {
+            (Some(t), Some(c)) => put_compost(&t, c),
+            (Some(t), None) => put_compost(&t, Compost::default()),
+            (None, Some(c)) => {
+                let timer = compost_timer(c);
+                self.with_timers(p, |natives, manager| {
+                    manager.register(Some(&timer), &mut (), &mut Farmed { inner: natives })
+                })
+                .map_err(binding)?;
+            }
+            (None, None) => {}
+        }
+        result
+    }
+
+    /// The bins of `p`'s Compost timer, if one runs.
+    pub fn compost_of(&self, p: &P) -> Option<Compost> {
+        let slot = self.inner.players.get(&p.node())?;
+        let timer = slot
+            .canonical
+            .player
+            .with_profile(|profile| {
+                profile
+                    .timers
+                    .get_where(|t| t.class_name == compost::CLASS)
+                    .ok()
+                    .flatten()
+            })
+            .ok()
+            .flatten()?;
+        let t = timer.read();
+        t.content
+            .as_ref()
+            .and_then(|c| c.downcast_ref::<Compost>())
+            .cloned()
     }
 
     /// The patch map of `p`'s CropGrowth, if one runs (no timer is started).
@@ -176,6 +241,42 @@ pub fn crop_timer() -> Handle {
 
 fn is_crops(timer: &Handle) -> bool {
     timer.read().class_name == crops::CLASS
+}
+
+/// A new `Compost`: `PersistTimer(500, "farming:compost", isSoft = true)`.
+pub fn compost_timer(bins: Compost) -> Handle {
+    let mut timer = Timer::new(
+        compost::INTERVAL,
+        compost::IDENTIFIER.into(),
+        compost::CLASS.into(),
+        true,
+    );
+    timer.is_soft = true;
+    timer.content = Some(Box::new(bins));
+    Handle::new(timer)
+}
+
+fn is_compost(timer: &Handle) -> bool {
+    timer.read().class_name == compost::CLASS
+}
+
+/// The bins taken out of the timer for an operation.
+fn take_compost(timer: &Handle) -> Result<Compost> {
+    let mut t = timer.write();
+    let content = t
+        .content
+        .take()
+        .ok_or_else(|| Error::Binding("Compost's bin map is held by another operation".into()))?;
+    match content.downcast::<Compost>() {
+        Ok(bins) => Ok(*bins),
+        Err(other) => {
+            t.content = Some(other);
+            Err(Error::Binding("Compost fields of another kind".into()))
+        }
+    }
+}
+fn put_compost(timer: &Handle, bins: Compost) {
+    timer.write().content = Some(Box::new(bins));
 }
 
 /// The patch map taken out of the timer for an operation.
@@ -429,6 +530,20 @@ impl<C: FarmBinding> Farmed<'_, C> {
         put(timer, crops);
         result.map_err(timer_error)
     }
+
+    fn compost<T>(
+        &mut self,
+        timer: &Handle,
+        f: impl FnOnce(&mut Compost, &mut C::Farm<'_>) -> farming::Result<T>,
+    ) -> Result<T> {
+        let mut bins = take_compost(timer)?;
+        let result = {
+            let mut farm = self.inner.farm();
+            f(&mut bins, &mut farm)
+        };
+        put_compost(timer, bins);
+        result.map_err(timer_error)
+    }
 }
 
 impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C> {
@@ -453,7 +568,7 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         manager: &mut Manager,
         state: &mut S,
     ) -> Result<()> {
-        if is_crops(timer) {
+        if is_crops(timer) || is_compost(timer) {
             return Ok(());
         }
         self.inner.before_register(timer, manager, state)
@@ -462,10 +577,14 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         if is_crops(timer) {
             return self.crops(timer, |c, h| c.on_register(h));
         }
+        if is_compost(timer) {
+            // `player = entity as? Player!!`: the bins already know theirs.
+            return Ok(());
+        }
         self.inner.on_register(timer, manager, state)
     }
     fn on_removal(&mut self, timer: &Handle, manager: &mut Manager, state: &mut S) -> Result<()> {
-        if is_crops(timer) {
+        if is_crops(timer) || is_compost(timer) {
             return Ok(());
         }
         self.inner.on_removal(timer, manager, state)
@@ -473,6 +592,9 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
     fn run(&mut self, timer: &Handle, manager: &mut Manager, state: &mut S) -> Result<bool> {
         if is_crops(timer) {
             return self.crops(timer, |c, h| c.run(h));
+        }
+        if is_compost(timer) {
+            return self.compost(timer, |c, h| c.run(h));
         }
         self.inner.run(timer, manager, state)
     }
@@ -484,6 +606,9 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
     ) -> Result<i32> {
         if is_crops(timer) {
             return self.crops(timer, |_, h| Crops::initial_delay(h));
+        }
+        if is_compost(timer) {
+            return Ok(Compost::initial_delay());
         }
         self.inner.initial_delay(timer, manager, state)
     }
@@ -497,6 +622,9 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         if is_crops(timer) {
             return self.crops(timer, |c, h| c.save(h, root));
         }
+        if is_compost(timer) {
+            return self.compost(timer, |c, _| c.save(root));
+        }
         self.inner.save(timer, root, manager, state)
     }
     fn parse(
@@ -508,6 +636,9 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
     ) -> Result<()> {
         if is_crops(timer) {
             return self.crops(timer, |c, h| c.parse(h, data));
+        }
+        if is_compost(timer) {
+            return self.compost(timer, |c, h| c.parse(h, data));
         }
         self.inner.parse(timer, data, manager, state)
     }
@@ -522,6 +653,9 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         // lowercase).
         if rs09_game_core::java_lower::lowercase_root(identifier) == crops::IDENTIFIER {
             return Ok(Some(crop_timer()));
+        }
+        if rs09_game_core::java_lower::lowercase_root(identifier) == compost::IDENTIFIER {
+            return Ok(Some(compost_timer(Compost::default())));
         }
         self.inner.resolve(identifier, manager, state)
     }

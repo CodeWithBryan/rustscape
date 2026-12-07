@@ -61,6 +61,8 @@ public final class Oracle {
             }
             result.put("trace", W.trace);
             result.put("patches", patches());
+            Object bins = bins();
+            if (bins != null) result.put("bins", bins);
             result.put("varbits", copy(W.state.get("varbits"), parser));
             results.add(result);
         }
@@ -74,6 +76,57 @@ public final class Oracle {
         if (e instanceof ClassCastException) return "Cast";
         if (e instanceof IllegalStateException) return e.getMessage();
         return e.getClass().getName();
+    }
+
+    private static content.global.skill.farming.timers.Compost compost() {
+        return (content.global.skill.farming.timers.Compost) W.timers.get(content.global.skill.farming.timers.Compost.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object bins() throws Exception {
+        content.global.skill.farming.timers.Compost compost = compost();
+        if (compost == null) return null;
+        JSONArray all = new JSONArray();
+        for (content.global.skill.farming.CompostBin b : compost.getBins()) all.add(bin(b));
+        return all;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONObject bin(content.global.skill.farming.CompostBin b) throws Exception {
+        java.lang.reflect.Field field = content.global.skill.farming.CompostBin.class.getDeclaredField("items");
+        field.setAccessible(true);
+        JSONArray items = new JSONArray();
+        for (Object i : (java.util.List<?>) field.get(b)) items.add(i);
+        JSONObject f = new JSONObject();
+        f.put("bin", b.getBin().ordinal());
+        f.put("items", items);
+        f.put("super", b.isSuperCompost());
+        f.put("tomatoes", b.isTomatoes());
+        f.put("closed", b.isClosed());
+        f.put("finishedTime", b.getFinishedTime());
+        f.put("finished", b.isFinished());
+        return f;
+    }
+
+    private static Object binCall(JSONObject op) {
+        content.global.skill.farming.CompostBin b = compost().getBin(content.global.skill.farming.CompostBins.valueOf((String) op.get("bin")));
+        String method = (String) op.get("method");
+        switch (method) {
+            case "addItem": b.addItem(num(op, "arg")); return null;
+            case "addItems": b.addItem(new core.game.node.item.Item(num(op, "arg"), num(op, "amount"))); return null;
+            case "close": b.close(); return null;
+            case "open": b.open(); return null;
+            case "takeItem": { core.game.node.item.Item i = b.takeItem(); return i == null ? null : (long) i.getId(); }
+            case "finish": b.finish(); return null;
+            case "convert": b.convert(); return null;
+            case "reset": b.reset(); return null;
+            case "updateBit": b.updateBit(); return null;
+            case "isReady": return b.isReady();
+            case "isFull": return b.isFull();
+            case "isDefaultState": return b.isDefaultState();
+            case "checkSuperCompostItem": return b.checkSuperCompostItem(num(op, "arg"));
+            default: throw new RuntimeException("unknown method " + method);
+        }
     }
 
     private static CropGrowth crops() {
@@ -164,12 +217,47 @@ public final class Oracle {
             case "pick": return new content.global.skill.farming.FruitAndBerryPicker().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), "pick-from");
             case "chop": return new content.global.skill.farming.FruitTreeChopper().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), "chop-down");
             case "inspect": return new content.global.skill.farming.InspectionHandler().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), "inspect");
+            case "binPulse":
             case "pulse": {
                 core.game.system.task.Pulse pulse = W.pulses.get(num(op, "index"));
                 boolean done = pulse.pulse();
                 JSONArray r = new JSONArray();
                 r.add(done); r.add(pulse.getDelay());
                 return r;
+            }
+            case "binListen": {
+                kotlin.jvm.functions.Function3<Player, core.game.node.Node, core.game.node.Node, Boolean> patch = W.useWith;
+                int[] u = W.useWithUsed, w = W.useWithWith;
+                new content.global.skill.farming.UseWithBinHandler().defineListeners();
+                W.binUseWith = W.useWith;
+                JSONArray r = new JSONArray();
+                JSONArray used = new JSONArray();
+                for (int i : W.useWithUsed) used.add(i);
+                JSONArray with = new JSONArray();
+                for (int i : W.useWithWith) with.add(i);
+                r.add(used); r.add(with);
+                W.useWith = patch; W.useWithUsed = u; W.useWithWith = w;
+                new content.global.skill.farming.CompostBinOptionHandler().newInstance(null);
+                return r;
+            }
+            case "binUse": return W.binUseWith.invoke(PLAYER, new core.game.node.item.Item(num(op, "item"), num(op, "amount")),
+                    new core.game.node.scenery.Scenery(num(op, "object")));
+            case "binOption": return new content.global.skill.farming.CompostBinOptionHandler().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), (String) op.get("option"));
+            case "binStart": content.global.skill.farming.CompostBins.valueOf((String) op.get("bin")).getBinForPlayer(PLAYER); return null;
+            case "binCall": return binCall(op);
+            case "binRun": return compost().run(PLAYER);
+            case "binDelay": return compost().getInitialRunDelay();
+            case "binSave": {
+                JSONObject root = new JSONObject();
+                compost().save(root, PLAYER);
+                return root.toJSONString();
+            }
+            case "binLoad": {
+                content.global.skill.farming.timers.Compost timer = new content.global.skill.farming.timers.Compost();
+                W.timers.put(content.global.skill.farming.timers.Compost.class, timer);
+                timer.parse((JSONObject) parser.parse((String) op.get("data")), PLAYER);
+                timer.onRegister(PLAYER);
+                return null;
             }
             case "script": return W.scripts.get(num(op, "index")).invoke(num(op, "stage"));
             default: throw new RuntimeException("unknown op " + kind);

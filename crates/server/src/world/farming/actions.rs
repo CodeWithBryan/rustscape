@@ -147,6 +147,14 @@ pub trait Actions: Host {
     fn delay_script(&mut self, ticks: i32) -> Result<bool>;
     /// `stopExecuting(player)`: true.
     fn stop_executing(&mut self) -> Result<bool>;
+    /// `player.inventory.isFull`.
+    fn inventory_full(&mut self) -> Result<bool>;
+    /// `player.inventory.add(Item(id, amount))`.
+    fn inventory_add(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `getOrStartTimer<Compost>` started the player's Compost timer.
+    fn start_compost(&mut self) -> Result<()>;
+    /// `submitIndividualPulse` of a compost bin pulse.
+    fn submit_bin(&mut self, pulse: super::compost::BinPulse) -> Result<()>;
 }
 
 /// `FarmingPatch.forObject(scenery)`.

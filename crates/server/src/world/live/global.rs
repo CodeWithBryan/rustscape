@@ -2100,7 +2100,7 @@ impl Live {
                 // CropHarvester.handle and InspectionHandler.handle.
                 super::scenery::SceneryPlugin::Patch(plugin) => match call.target.as_ref() {
                     Some(patch) => self
-                        .patch_option(&p, plugin, patch)
+                        .patch_option(&p, plugin, patch, &call.option)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },

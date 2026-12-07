@@ -16063,7 +16063,108 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     );
     cure.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Compost bins (UseWithBinHandler, CompostBinOptionHandler, the Compost
+    // timer): fifteen weeds put in the Falador bin (7836), the bin closed
+    // ("Close" is the first option of the full bin's child) and the closed
+    // bin saved with its rotting time.
+    let bin = cache_varbit(740);
+    let (bx, by) = (FALADOR_BIN_X, FALADOR_BIN_Y);
+    let weeds: Vec<(i32, i32, i32)> = (0..15).map(|slot| (slot, 6055, 1)).collect();
+    write_save_with(
+        &players,
+        "traceone",
+        "farmbin",
+        [patch[0], patch[1] - 2, 0],
+        &weeds,
+        |_| {},
+    );
+    let mut fill = enter(address, "farmbin").await;
+    fill.send(use_with_scenery(6055, 0, 7836, bx, by)).await;
+    fill.until_pinging(Duration::from_secs(60), "fifteen weeds in the bin", |c| {
+        client_varbit(c, bin) == Some(15) && amount(c, 6055) == 0
+    })
+    .await;
+    fill.pump(Duration::from_secs(2)).await;
+    let from = fill.messages.len();
+    fill.send(scenery_option(1, 7836, bx, by)).await;
+    fill.until_pinging(Duration::from_secs(20), "the bin closed", |c| {
+        said(c, from, "You close the compost bin.")
+            && said(c, from, "The contents have begun to rot.")
+            && client_varbit(c, bin) == Some(0x40)
+    })
+    .await;
+    let before = save_stamp(&players, "farmbin");
+    fill.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(&players, "farmbin", before, "the closed bin", None, |s| {
+        s["core_data"]["timers"]["farming:compost"]["bins"][0]["binData"]["isClosed"] == true
+    })
+    .await;
+    let data = &save["core_data"]["timers"]["farming:compost"]["bins"][0];
+    assert_eq!(data["bin-ordinal"], 0, "farmbin's bin: {data}");
+    assert_eq!(
+        data["binData"]["items"].as_array().map(Vec::len),
+        Some(15),
+        "farmbin's bin items: {data}"
+    );
+    assert_eq!(data["binData"]["isSuper"], false, "farmbin's weeds: {data}");
+    assert!(
+        data["binData"]["finishTime"].as_i64().unwrap_or(0) > 0,
+        "farmbin's rotting time: {data}"
+    );
+    eprintln!("farming: farmbin filled the Falador compost bin with weeds and closed it");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A closed bin whose rotting time has passed: the timer's first run
+    // (one tick after login) finishes it, "Open" shows fifteen buckets of
+    // compost, a compost potion turns it into supercompost and three
+    // buckets scoop three of it out.
+    write_save_with(
+        &players,
+        "traceone",
+        "farmrot",
+        [patch[0], patch[1] - 2, 0],
+        &[(0, 6470, 1), (1, 1925, 1), (2, 1925, 1), (3, 1925, 1)],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:compost": {"bins": [{
+                "bin-ordinal": 0, "binData": {"isSuper": false, "items": vec![6055; 15],
+                "finishTime": 1, "isTomato": false, "isClosed": true, "isFinished": false}}]}});
+        },
+    );
+    let mut rot = enter(address, "farmrot").await;
+    rot.until(Duration::from_secs(10), "the closed bin parsed", |c| {
+        client_varbit(c, bin) == Some(0x40)
+    })
+    .await;
+    rot.pump(Duration::from_secs(2)).await;
+    let from = rot.messages.len();
+    rot.send(scenery_option(1, 7836, bx, by)).await;
+    rot.until_pinging(Duration::from_secs(20), "the finished bin opened", |c| {
+        said(c, from, "You open the compost bin.") && client_varbit(c, bin) == Some(15)
+    })
+    .await;
+    rot.pump(Duration::from_secs(2)).await;
+    rot.send(use_with_scenery(6470, 0, 7836, bx, by)).await;
+    rot.until_pinging(Duration::from_secs(20), "the compost made super", |c| {
+        client_varbit(c, bin) == Some(15 + 0x20) && amount(c, 6472) == 1 && amount(c, 6470) == 0
+    })
+    .await;
+    rot.pump(Duration::from_secs(2)).await;
+    rot.send(use_with_scenery(1925, 1, 7836, bx, by)).await;
+    rot.until_pinging(Duration::from_secs(30), "three buckets scooped", |c| {
+        amount(c, 6034) == 3 && amount(c, 1925) == 0 && client_varbit(c, bin) == Some(14 + 0x20)
+    })
+    .await;
+    eprintln!(
+        "farming: farmrot opened a rotted bin, made supercompost with a potion and scooped three buckets"
+    );
+    rot.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
+
+/// The Falador compost bin (7836).
+const FALADOR_BIN_X: i32 = 3056;
+const FALADOR_BIN_Y: i32 = 3312;
 
 /// The Falador north-west allotment's scenery (8550) and the option of its
 /// grown potatoes' child that is "Harvest".

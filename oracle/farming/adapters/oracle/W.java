@@ -78,6 +78,17 @@ public final class W {
     /** The use-with handler UseWithPatchHandler registered. */
     public static kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> useWith;
     public static int[] useWithUsed, useWithWith;
+    /** The use-with handler UseWithBinHandler registered (moved here by the driver). */
+    public static kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> binUseWith;
+    /** SceneryDefinition.handlers: each put recorded. */
+    public static final class Handlers extends java.util.HashMap<String, Object> {
+        private final int id;
+        public Handlers(int id) { this.id = id; }
+        @Override public Object put(String key, Object value) {
+            emit("handler", id, key, value.getClass().getSimpleName());
+            return super.put(key, value);
+        }
+    }
 
     public static void register(String type, int[] used, int[] with,
             kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> handler) {
@@ -102,6 +113,14 @@ public final class W {
             boolean ok = take(item.getId(), item.getAmount());
             emit("inventoryRemove", item.getId(), item.getAmount(), ok);
             return ok;
+        }
+        public boolean isFull() { return flag("full"); }
+        public int getAmount(core.game.node.item.Item item) { return amount(item.getId()); }
+        @SuppressWarnings("unchecked")
+        public boolean add(core.game.node.item.Item item) {
+            ((JSONObject) state.get("held")).put(Integer.toString(item.getId()), (long) (amount(item.getId()) + item.getAmount()));
+            emit("inventoryAdd", item.getId(), item.getAmount());
+            return true;
         }
     }
     /** player.familiarManager: a Giant entity when the case says so. */

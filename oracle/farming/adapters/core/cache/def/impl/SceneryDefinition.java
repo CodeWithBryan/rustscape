@@ -5,7 +5,7 @@ public final class SceneryDefinition {
     private final int id;
     public final String name;
     private final int varbit;
-    private final int[] childrenIds;
+    public final int[] childrenIds;
 
     private SceneryDefinition(int id) {
         this.id = id;
@@ -17,6 +17,7 @@ public final class SceneryDefinition {
     public int getId() { return id; }
     public String getName() { return name; }
     public int getVarbitID() { return varbit; }
+    public java.util.Map<String, Object> getHandlers() { return new oracle.W.Handlers(id); }
     public static void setOptionHandler(String name, core.game.interaction.OptionHandler handler) { oracle.W.emit("setOptionHandler", name); }
     /* CHILD_AT_INDEX */
 }

@@ -12,6 +12,7 @@ use rs09_server::{
         CompostType, Crops, Error, FarmingPatch, Host, Level, Patch, PatchDefinition, PatchType,
         Plantable, Result,
         actions::{self, Actions, FarmPulse, Script},
+        compost::{self, BinPulse, Compost, CompostBins},
         data,
     },
 };
@@ -28,6 +29,8 @@ pub struct Defs {
     by_varbit: HashMap<i32, PatchDefinition>,
     /// A node's declared varbit (`SceneryDefinition.varbitID`).
     varbits: HashMap<i32, i32>,
+    /// A node's declared children (`SceneryDefinition.childrenIds`).
+    children: HashMap<i32, Vec<i32>>,
     items: Map<String, Value>,
     durations: Map<String, Value>,
 }
@@ -68,9 +71,20 @@ impl Defs {
             };
             by_varbit.insert(varbit, PatchDefinition { name, children });
         }
+        let children = nodes
+            .iter()
+            .filter_map(|(id, n)| {
+                let c = n["children"].as_array()?;
+                Some((
+                    id.parse().unwrap(),
+                    c.iter().map(|v| v.as_i64().unwrap() as i32).collect(),
+                ))
+            })
+            .collect();
         Self {
             by_varbit,
             varbits,
+            children,
             items: defs["items"].as_object().cloned().unwrap_or_default(),
             durations: defs["durations"].as_object().cloned().unwrap_or_default(),
         }
@@ -83,6 +97,9 @@ pub struct World<'d> {
     defs: &'d Defs,
     pulses: Vec<FarmPulse>,
     scripts: Vec<Script>,
+    bin_pulses: Vec<BinPulse>,
+    /// The Compost timer, once started or loaded.
+    compost: Option<Compost>,
 }
 impl World<'_> {
     fn emit(&mut self, row: Value) {
@@ -290,6 +307,154 @@ impl Actions for World<'_> {
         self.emit(json!(["stopExecuting"]));
         Ok(true)
     }
+    fn inventory_full(&mut self) -> Result<bool> {
+        Ok(self.flag("full"))
+    }
+    fn inventory_add(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let held = self.amount(id);
+        self.held().insert(id.to_string(), json!(held + amount));
+        self.emit(json!(["inventoryAdd", id, amount]));
+        Ok(true)
+    }
+    fn start_compost(&mut self) -> Result<()> {
+        // getOrStartTimer<Compost>: onRegister only keeps the player.
+        self.emit(json!(["startTimer", "Compost"]));
+        Ok(())
+    }
+    fn submit_bin(&mut self, pulse: BinPulse) -> Result<()> {
+        self.emit(json!(["pulse", pulse.delay]));
+        self.bin_pulses.push(pulse);
+        Ok(())
+    }
+}
+
+fn bin_fields(b: &compost::CompostBin) -> Value {
+    json!({
+        "bin": b.bin.ordinal(),
+        "items": b.items,
+        "super": b.is_super_compost,
+        "tomatoes": b.is_tomatoes,
+        "closed": b.is_closed,
+        "finishedTime": b.finished_time,
+        "finished": b.is_finished,
+    })
+}
+
+fn bin_named(name: &str) -> CompostBins {
+    *CompostBins::ALL.iter().find(|b| b.name() == name).unwrap()
+}
+
+/// The bin and timer ops (`binListen`, `binUse`, `binOption`, ...).
+fn bin_step(op: &Value, w: &mut World) -> Result<Value> {
+    let num = |k: &str| op[k].as_i64().unwrap();
+    let name = |k: &str| op[k].as_str().unwrap();
+    let mut slot = w.compost.take();
+    let result = (|| -> Result<Value> {
+        Ok(match name("op") {
+            "binListen" => {
+                let used = compost::allowed_nodes();
+                let with: Vec<i32> = compost::BIN_NODES.collect();
+                w.emit(json!(["register", "SCENERY", used.len(), with.len()]));
+                for id in compost::OPTION_BINS {
+                    let children = w.defs.children.get(&id).cloned().ok_or(Error::Null)?;
+                    for child in children {
+                        for o in compost::OPTIONS {
+                            w.emit(json!(["handler", child, o, "CompostBinOptionHandler"]));
+                        }
+                    }
+                }
+                json!([used, with])
+            }
+            "binUse" => {
+                let used = (num("item") as i32, num("amount") as i32);
+                json!(compost::use_with(w, &mut slot, used, num("object") as i32)?)
+            }
+            "binOption" => json!(compost::option(
+                w,
+                &mut slot,
+                num("object") as i32,
+                name("option")
+            )?),
+            "binStart" => {
+                compost::bin_for_player(w, &mut slot, bin_named(name("bin")))?;
+                Value::Null
+            }
+            "binCall" => {
+                let c = slot.as_mut().ok_or(Error::Null)?;
+                let handle = c.get_bin(bin_named(name("bin")));
+                let mut b = compost::lock(&handle);
+                match name("method") {
+                    "addItem" => {
+                        b.add_id(w, num("arg") as i32)?;
+                        Value::Null
+                    }
+                    "addItems" => {
+                        b.add_item(w, num("arg") as i32, num("amount") as i32)?;
+                        Value::Null
+                    }
+                    "close" => {
+                        b.close(w)?;
+                        Value::Null
+                    }
+                    "open" => {
+                        b.open(w)?;
+                        Value::Null
+                    }
+                    "takeItem" => json!(b.take_item(w)?),
+                    "finish" => {
+                        b.finish();
+                        Value::Null
+                    }
+                    "convert" => {
+                        b.convert(w)?;
+                        Value::Null
+                    }
+                    "reset" => {
+                        b.reset(w)?;
+                        Value::Null
+                    }
+                    "updateBit" => {
+                        b.update_bit(w)?;
+                        Value::Null
+                    }
+                    "isReady" => json!(b.is_ready(w)?),
+                    "isFull" => json!(b.is_full()),
+                    "isDefaultState" => json!(b.is_default_state()),
+                    "checkSuperCompostItem" => {
+                        json!(compost::is_super_compost_item(num("arg") as i32))
+                    }
+                    other => panic!("unknown method {other}"),
+                }
+            }
+            "binRun" => json!(slot.as_mut().ok_or(Error::Null)?.run(w)?),
+            "binDelay" => {
+                slot.as_ref().ok_or(Error::Null)?;
+                json!(Compost::initial_delay())
+            }
+            "binSave" => {
+                let mut root = Json::object();
+                slot.as_ref().ok_or(Error::Null)?.save(&mut root)?;
+                json!(root.text())
+            }
+            "binLoad" => {
+                slot = Some(Compost::default());
+                let root = java_json::parse(name("data")).unwrap();
+                slot.as_mut().unwrap().parse(w, &root)?;
+                Value::Null
+            }
+            "binPulse" => {
+                let index = num("index") as usize;
+                let mut pulse = w.bin_pulses.get(index).ok_or(Error::Index)?.clone();
+                let done = pulse.pulse(w);
+                let delay = pulse.delay;
+                w.bin_pulses[index] = pulse;
+                json!([done?, delay])
+            }
+            other => panic!("unknown op {other}"),
+        })
+    })();
+    w.compost = slot;
+    result
 }
 
 fn failure(e: &Error) -> String {
@@ -603,6 +768,7 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
                 .clone();
             Ok(json!(actions::script(w, c, &script, num("stage") as i32)?))
         }
+        other if other.starts_with("bin") => bin_step(op, w),
         other => panic!("unknown op {other}"),
     }
 }
@@ -639,7 +805,10 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
         defs,
         pulses: Vec::new(),
         scripts: Vec::new(),
+        bin_pulses: Vec::new(),
+        compost: None,
     };
+    let mut bin_order: Vec<i64> = Vec::new();
     let mut slot: Option<Crops> = None;
     let mut out = Vec::new();
     let expected = case["expected"].as_array().unwrap();
@@ -647,6 +816,14 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
     for (n, op) in case["ops"].as_array().unwrap().iter().enumerate() {
         if let Some(c) = slot.as_mut() {
             reorder(c, &order);
+        }
+        if let Some(c) = w.compost.as_mut() {
+            c.bins.sort_by_key(|(b, _)| {
+                bin_order
+                    .iter()
+                    .position(|o| *o == i64::from(b.ordinal()))
+                    .unwrap_or(usize::MAX)
+            });
         }
         w.trace.clear();
         let mut row = Map::new();
@@ -665,8 +842,21 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
                 Value::Array(c.values().map(fields).collect())
             }),
         );
+        if let Some(c) = w.compost.as_ref() {
+            let mut bins: Vec<Value> = c
+                .bins
+                .iter()
+                .map(|(_, b)| bin_fields(&compost::lock(b)))
+                .collect();
+            bins.sort_by_key(|b| b["bin"].as_i64().unwrap());
+            row.insert("bins".into(), Value::Array(bins));
+        }
         row.insert("varbits".into(), w.state["varbits"].clone());
         let mut e = expected[n].clone();
+        if let Some(rows) = e.get_mut("bins").and_then(Value::as_array_mut) {
+            bin_order = rows.iter().map(|r| r["bin"].as_i64().unwrap()).collect();
+            rows.sort_by_key(|r| r["bin"].as_i64().unwrap());
+        }
         if let Some(rows) = e["patches"].as_array() {
             order = rows.iter().map(|r| r["patch"].as_i64().unwrap()).collect();
         }
