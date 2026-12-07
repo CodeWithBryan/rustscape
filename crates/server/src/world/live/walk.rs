@@ -214,6 +214,13 @@ pub enum Deferred {
     /// A ported content NPC option handler (its scanned class) reached by
     /// the legacy arrival (super::ported).
     ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
+    /// HunterPlugin's option on a ground item (a trap's "lay"), run with
+    /// the whole world (super::items::hunter).
+    HunterGround {
+        player: Node,
+        item: crate::world::ground_item::Handle,
+        option: String,
+    },
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
@@ -976,6 +983,37 @@ impl player_walk::Services for WalkHost<'_> {
                 || super::host::Live::content_npc_handler_class(&handler).is_some())
         {
             return Ok(None);
+        }
+        // HunterPlugin.getDestination(node, n) of a ground trap: from a bird
+        // snare's own tile, the tile one step the player's way.
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && let Ok(item) = state.ground(target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && super::host::Live::is_hunter_plugin(&handler)
+        {
+            let (name, at) = {
+                let g = item.read();
+                let id = g.item.read().id();
+                let name = self.walk.ground.definitions.for_id(id).read().name.clone();
+                let name = name.unwrap_or_else(|| "null".into());
+                (name, g.location.clone().ok_or(player_walk::Error::Null)?)
+            };
+            let Some(mover) = mover else {
+                return Err(player_walk::Error::Binding(
+                    "HunterPlugin.getDestination without an entity".into(),
+                ));
+            };
+            if !name.starts_with("Bird")
+                || state.node_location(mover)?.map(|l| l.coordinates()) != Some(at.coordinates())
+            {
+                return Ok(None);
+            }
+            let actor = state.actor(mover)?;
+            let direction = actor.queue.state.read().entity.direction;
+            let (dx, dy) = direction.ok_or(player_walk::Error::Null)?.step();
+            let [x, y, z] = at.coordinates();
+            return Ok(Some(Location::new(x + dx, y + dy, z)));
         }
         // OptionHandler.getDestination: PickupPlugin's is null (the default
         // destination); no other handler is installed.

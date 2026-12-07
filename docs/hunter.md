@@ -22,7 +22,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 198 cases of fixtures/hunter; add cases at the end of
+  Preserve the 203 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -50,6 +50,7 @@ what must be preserved.
 - For the live binding (world/live/items/hunter.rs and its hooks in
   npc.rs, npc_walk.rs, npc_death.rs, live/regions.rs, live/npcs.rs,
   live/walk.rs, live/host.rs, live/scenery.rs, live/global.rs, live/items.rs,
+  live/ground_items.rs (a ground trap's "lay"),
   live/ported/npc_options.rs, items/milking.rs, items/pickpocket.rs `has_clue`, live/boot.rs)
   run `RS09_LIVE_SCENARIOS=hunter cargo test --release -p rs09-server
   --test live_world -- --nocapture` (under `flock /tmp/live_world.lock`
@@ -59,7 +60,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (198 cases, 1,778 operations, 8,207
+- `fixtures/hunter/oracle.jsonl` (203 cases, 1,802 operations, 8,321
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -100,8 +101,11 @@ what must be preserved.
   a caught kebbit checked from either side and an unsprung deadfall
   dismantled; rabbit snares (group 4): laid below and at level 27,
   investigated, dismantled, a bird walking onto one (RABBIT_SNARE lists
-  no NPC, so nothing is caught), the time-up and logout with two laid.
-  ImplingJarListener.kt, WeightedItem, IntType and
+  no NPC, so nothing is caught), the time-up and logout with two laid;
+  a ground trap's "lay" (group 4): a box trap, a rabbit snare and a magic
+  box from the ground at the player's tile, a snare below its level and a
+  box whose ground item is a tile away (nothing is laid: TrapCreatePulse
+  lays at the player's tile). ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
   recording adapters (as in oracle/thieving).
@@ -144,7 +148,13 @@ what must be preserved.
   (10113), bones (526) and 128 experience with the young tree back and
   the knife kept. Its `rabbitman` part lays a rabbit snare (10031) in
   Lumbridge (19333 on the player's tile) and "dismantle"s it for the
-  snare back with no experience. No live check asserts an impling
+  snare back with no experience. Its `groundman` part drops a bird snare
+  in Lumbridge and asks the ground item's "lay" (its fourth ground
+  option) while standing on it: HunterPlugin.getDestination sends the
+  player a step off and nothing is laid (TrapCreatePulse lays at the
+  player's tile, so the original silently does nothing there); asked
+  again, the player walks onto the snare, the ground item is taken, the
+  snare set (19175) and "dismantle" hands it back. No live check asserts an impling
   catch (no implings are spawned outside Puro Puro, where the zone is
   refused), a missed catch, a chinchompa release or a clue roll.
 
@@ -189,8 +199,11 @@ Deviations, by name:
   and Summoning levels and worn hunter gear from a snapshot taken right
   before the NPC's tick (the NPC walks over the walking host, which has no
   player skills or equipment); nothing changes them in between.
-- A ground item trap's "lay" is not reachable: ground items' option
-  dispatch answers only PickupPlugin here.
+- A ground trap's "lay" runs HunterPlugin from the ground items' option
+  dispatch (`ground_items.rs` `ground_hunter`: isWalk() false,
+  isWalk(player, node) true, delayed) with the whole world right after
+  the walking call returns (`Deferred::HunterGround`), as the scenery
+  handlers are; its getDestination is `walk.rs`'s ground branch.
 - BNetPulse's NPC "dead" and "looting" attributes are kept in the hunter
   state (as the `hunter` attribute is), not the NPC's attribute map.
 - ImplingLoot's tables (with their random insert positions) are made at

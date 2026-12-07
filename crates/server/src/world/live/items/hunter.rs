@@ -15,7 +15,8 @@
 //! as plain synth sounds; HunterPlugin.getDestination from the trap's own
 //! tile (one step the player's way) answers the default destination.
 //! HuntingItemUseWithHandler (bait or a lit torch used on a set trap) is a
-//! use-with handler keyed by the set traps' ids.
+//! use-with handler keyed by the set traps' ids. A ground trap's "lay" comes
+//! from the ground items' option dispatch (`hunter_ground_option`).
 //! HunterNetPlugin ("catch" on the butterflies and implings, a content NPC
 //! handler) runs BNetPulse as a content pulse; HunterItemPlugin ("release",
 //! a global item option, and "loot" on the butterfly and impling jars) is an
@@ -651,6 +652,43 @@ impl Live {
     /// The plugin's handler object.
     pub fn is_hunter_plugin(handle: &option_handler::Handle) -> bool {
         handle.read().value::<HunterPlugin>().is_some()
+    }
+
+    /// HunterPlugin.handle(player, node, option) of a ground item (a trap's
+    /// "lay"), reached by the ground item's option dispatch; a false answer
+    /// is InteractPlugin's "Nothing interesting happens."
+    pub fn hunter_ground_option(
+        &mut self,
+        player: crate::world::player_walk::Node,
+        item: Ground,
+        option: &str,
+    ) {
+        let Some(p) = self.player_of(player) else {
+            return;
+        };
+        let target = {
+            let g = item.read();
+            let id = g.item.read().id();
+            g.location
+                .clone()
+                .map(|at| Target::Ground(item.clone(), id, at.coordinates()))
+        };
+        let result = match target {
+            Some(target) => self.hunter_item_option(&p, target, option),
+            None => Err(Error::Null),
+        };
+        match result {
+            Ok(false) => {
+                let _ = self
+                    .inner
+                    .message(&p, crate::world::legacy_interaction::NOTHING);
+            }
+            Ok(true) => {}
+            Err(e) => self
+                .inner
+                .log_line(format!("{} failed: {e:?}", hunter::PLUGIN_CLASS)),
+        }
+        self.inner.drain(&p);
     }
 
     /// HunterPlugin.handle(player, node, option) of an inventory item.

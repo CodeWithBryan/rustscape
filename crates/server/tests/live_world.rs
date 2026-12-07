@@ -9231,6 +9231,7 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     impling_jar_part(address, &players).await;
     deadfall_part(address, &players).await;
     rabbit_snare_part(address, &players).await;
+    ground_lay_part(address, &players).await;
 }
 
 fn hunter_amount(c: &Client, id: i32) -> i32 {
@@ -9446,6 +9447,82 @@ async fn hunter_login(
         })
         .await;
     hunter
+}
+
+/// HunterPlugin's "lay" on a ground item: a bird snare (10006) dropped in
+/// Lumbridge is laid from the ground (GROUND_ITEM_ACTION 33, its fourth
+/// option). Asked while standing on it, HunterPlugin.getDestination sends
+/// the player one step off the snare's tile and TrapCreatePulse, which lays
+/// at the player's tile, silently does nothing (the original's quirk);
+/// asked again from there, the player walks onto the snare, the ground item
+/// is taken and the snare set (19175), and "dismantle" hands it back.
+async fn ground_lay_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "groundman",
+        [3224, 3225, 0],
+        &[(0, 10006, 1)],
+    )
+    .await;
+    let at = hunter.position();
+    hunter.send(item_option5(10006, 0)).await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the bird snare dropped", |c| {
+            c.ground_ids(at).contains(&10006) && c.slot_of(93, 10006).is_none()
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let from = hunter.messages.len();
+    hunter.send(ground_option4(10006, at[0], at[1])).await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the step off the snare", |c| {
+            c.position() != at
+        })
+        .await;
+    hunter.pump(Duration::from_secs(3)).await;
+    assert!(
+        hunter.ground_ids(at).contains(&10006)
+            && !hunter_said(&hunter, from, "You begin setting up the trap."),
+        "nothing laid from the snare's own tile"
+    );
+    let (frame, from) = (hunter.frames.len(), hunter.messages.len());
+    hunter.send(ground_option4(10006, at[0], at[1])).await;
+    hunter
+        .until_pinging(
+            Duration::from_secs(15),
+            "the bird snare laid from the ground",
+            |c| {
+                hunter_said(c, from, "You begin setting up the trap.")
+                    && hunter_added(c, frame, at, 19175)
+            },
+        )
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    assert!(
+        !hunter.ground_ids(at).contains(&10006),
+        "the ground snare taken"
+    );
+    assert_ne!(
+        hunter.position(),
+        at,
+        "the player stepped off the snare's tile"
+    );
+    let from = hunter.messages.len();
+    hunter.send(scenery_option1(19175, at[0], at[1])).await;
+    hunter
+        .until_pinging(Duration::from_secs(15), "the bird snare dismantled", |c| {
+            hunter_amount(c, 10006) == 1 && hunter_said(c, from, "You dismantle the trap.")
+        })
+        .await;
+    eprintln!("groundman laid a dropped bird snare at {at:?} from the ground");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// GROUND_ITEM_ACTION (33): a ground item's fourth option.
+fn ground_option4(id: i32, x: i32, y: i32) -> Frame {
+    frame(33, &[&be16(id), &be16(x), &le16(y)])
 }
 
 /// HunterPlugin's "lay" on a rabbit snare (10031) in Lumbridge: the snare

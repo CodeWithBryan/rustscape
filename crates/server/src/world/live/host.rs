@@ -260,6 +260,14 @@ impl Live {
                     self.run_handler_calls(vec![call]);
                     None
                 }
+                Deferred::HunterGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    self.hunter_ground_option(player, item, &option);
+                    None
+                }
                 Deferred::RegionMove(node, from, to) => Some(
                     self.region_move(&node, from, to)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),

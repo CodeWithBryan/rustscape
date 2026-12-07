@@ -306,6 +306,13 @@ def requests():
     cases.append(dict(state=state(levels={"21": 27}, inv={"10031": 2}), ops=rabbit + [
         op("set", state=dict(loc=[2601, 2900, 0])), op("create", item=10031), UPDATE, UPDATE, WRAPPERS, op("logout"),
         WRAPPERS]))
+    # A ground trap's "lay" (group 4): a box trap and a rabbit snare from the ground at the player's tile, a
+    # snare below its level, and a snare whose ground item lies one tile away (nothing is laid).
+    for item, levels in [(10008, {"21": 27}), (10031, {"21": 27}), (10006, {"21": 0}), (10025, {"21": 71})]:
+        cases.append(dict(state=state(levels=levels, inv={}), ops=[
+            op("login"), op("create", ground=item, at=AT), UPDATE, UPDATE, WRAPPERS]))
+    cases.append(dict(state=state(levels={"21": 27}, inv={}), ops=[
+        op("login"), op("create", ground=10008, at=[2600, 2901, 0]), UPDATE, WRAPPERS]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases
