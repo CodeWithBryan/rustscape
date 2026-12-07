@@ -84,6 +84,55 @@ MONKEY = [(29375, [3120, 9964, 0], r, at) for r in range(4) for at in ([3120, 99
          [(2321, [2599, 9494, 0], 2, [2600, 9495, 0])]
 
 
+# The Agility Pyramid: id, option, where it is, places a player stands.
+PYRAMID = [
+    (16535, "climb", [3338, 2829, 0], [[3337, 2829, 0], [3339, 2829, 0], [3338, 2833, 0]]),
+    (16536, "climb", [3346, 2829, 0], [[3345, 2829, 0], [3347, 2829, 0]]),
+    (10865, "climb-over", [3355, 2849, 1], [[3355, 2848, 1], [3355, 2850, 1], [3354, 2849, 1], [3356, 2849, 1]]),
+    (10865, "climb-over", [3359, 2839, 3], [[3359, 2838, 3], [3359, 2840, 3]]),
+    (10865, "climb-over", [3047, 4694, 2], [[3046, 4694, 2], [3048, 4694, 2]]),
+    (10865, "climb-over", [3042, 4702, 2], [[3041, 4702, 2], [3043, 4702, 2]]),
+    (10865, "climb-over", [3370, 2834, 2], [[3369, 2834, 2], [3371, 2834, 2]]),
+    (10860, "cross", [3366, 2851, 1], [[3367, 2851, 1], [3364, 2851, 1]]),
+    (10886, "cross", [3362, 2831, 1], [[3360, 2832, 1], [3363, 2832, 1]]),
+    (10887, "cross", [3372, 2837, 2], [[3372, 2837, 2], [3372, 2840, 2]]),
+    (10888, "cross", [3358, 2843, 3], [[3359, 2846, 3], [3359, 2843, 3]]),
+    (10889, "cross", [3364, 2851, 1], [[3364, 2851, 1]]),
+    (10867, "cross", [3365, 2835, 3], [[3364, 2835, 3], [3366, 2835, 3]]),
+    (10868, "cross", [3370, 2835, 3], [[3369, 2835, 3], [3371, 2835, 3]]),
+    (10868, "cross", [3375, 2840, 2], [[3375, 2839, 2], [3375, 2841, 2]]),
+    (10882, "cross", [3368, 2831, 1], [[3371, 2832, 1], [3368, 2832, 1], [3367, 2832, 1], [3372, 2832, 1]]),
+    (10883, "cross", [3370, 2831, 1], [[3371, 2832, 1], [3368, 2832, 1]]),
+    (10884, "cross", [3356, 2837, 2], [[3357, 2840, 2], [3357, 2837, 2], [3357, 2841, 2]]),
+    (10885, "cross", [3360, 2849, 2], [[3363, 2849, 2], [3360, 2849, 2], [3359, 2849, 2]]),
+    (10863, "cross", [3372, 2832, 1], [[3372, 2832, 1], [3371, 2832, 1]]),
+    (10859, "jump", [3356, 2847, 2], [[3356, 2849, 2], [3357, 2846, 2]]),
+    (10859, "jump", [3364, 2833, 2], [[3363, 2834, 2], [3366, 2834, 2]]),
+    (10859, "jump", [3370, 2841, 3], [[3370, 2843, 3], [3371, 2840, 3]]),
+    (10859, "jump", [3040, 4697, 2], [[3041, 4699, 2], [3040, 4696, 2]]),
+    (10859, "jump", [3048, 4695, 2], [[3048, 4697, 2], [3049, 4694, 2]]),
+    (10859, "jump", [3046, 4697, 3], [[3046, 4699, 3], [3047, 4696, 3]]),
+    (10857, "climb-up", [3360, 2837, 3], [[3360, 2836, 3], [3360, 2839, 3]]),
+    (10858, "climb-down", [3040, 4693, 2], [[3040, 4695, 2], [3040, 4692, 2]]),
+    (10857, "climb-up", [3354, 2831, 0], [[3354, 2830, 0], [3354, 2833, 0]]),
+    (10857, "climb-up", [3365, 2840, 1], [[3365, 2839, 1], [3365, 2842, 1], [3364, 2840, 1]]),
+    (10851, "climb", [3042, 4697, 3], [[3043, 4697, 3]]),
+    (10855, "enter", [3044, 4700, 3], [[3044, 4701, 3]]),
+    (10999, "x", [3044, 4700, 3], [[3044, 4701, 3], [3050, 4701, 3]]),
+]
+# The obstacles whose rotation the course reads.
+ROTATED = {10860, 10886, 10887, 10888, 10889, 10882, 10883, 10884, 10885, 10863, 10859, 10867, 10868}
+VARBIT_STATE = dict(object_varbits={"10869": 1550, "10872": 1551, "10873": 1552}, start_bits={"1550": 0, "1551": 1, "1552": 3},
+                    varbits={"1550": 0, "1551": 1, "1552": 0}, varps={"640": 6})
+# RollingBlock.BlockSets: the block's location and its tiles.
+BLOCK_SETS = [([3354, 2841, 0], [[3354, 2842, 1], [3355, 2842, 1]]), ([3374, 2835, 0], [[3374, 2835, 1], [3375, 2836, 1]]),
+              ([3368, 2849, 1], [[3368, 2849, 2], [3369, 2850, 2]]), ([3048, 4699, 1], [[3048, 4700, 2], [3049, 4699, 2]]),
+              ([3044, 4699, 2], [[3044, 4700, 3], [3045, 4699, 3]])]
+# MovingBlockNPC: id, spawn, its tile locations.
+MOVING_BLOCKS = [(3124, [3372, 2847, 1], [[3374, 2847, 1], [3374, 2848, 1], [3375, 2848, 1], [3375, 2847, 1], [3374, 2849, 1], [3375, 2849, 1]]),
+                 (3125, [3366, 2845, 3], [[3366, 2847, 3], [3367, 2847, 3], [3367, 2848, 3], [3366, 2848, 3], [3365, 2847, 3], [3365, 2848, 3]])]
+
+
 def op(name, **fields):
     return dict(op=name, **fields)
 
@@ -425,6 +474,73 @@ def requests():
         add(st, [op("listener_define", **{"class": cls}), op("listener_on", id=handlers[0][0], loc=loc, option="grapple", rot=0),
                  set_(at=stands[-1]), op("listener_on", id=handlers[0][0], loc=loc, option="grapple", rot=0)]
             + [op("script", k=k, stage=s) for k in (0, 1) for s in range(17)])
+    # The Agility Pyramid: configure and the zone, each obstacle from its places at each rotation and level, failing
+    # and not, with its pulses run out; the top and the way down by the varps; the rolling blocks and the moving
+    # blocks through the zone's traps.
+    add(state(), [op("configure", pyramid=True), op("zone_configure")])
+    for id, option, loc, stands in PYRAMID:
+        for at in stands:
+            for level in [1, 50, 99] if id not in (16536,) else [29, 30]:
+                for rot in [0, 1, 2, 3] if id in ROTATED else [0]:
+                    for seed in [1, 2] if level == 50 else [1]:
+                        st = state(at=at, level=level, seed=seed, durations={"3068": 2, "761": 3, "760": 2, "3056": 2, "3055": 2})
+                        st.update(VARBIT_STATE)
+                        ops = [op("extension", pyramid=True)] if seed == 1 else []
+                        ops += [op("handle", pyramid=True, id=id, loc=loc, option=option, rot=rot)]
+                        ops += pulses(0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6) + [op("stop", k=k) for k in range(7)] + pulses(4, 5, 6)
+                        ops += [op("logout", key="agility"), op("logout", key="forcewalk")]
+                        add(st, ops)
+        for at in stands + [[loc[0] + 4, loc[1], loc[2]], [loc[0] - 4, loc[1] + 1, loc[2]]]:
+            add(state(at=at), [op("destination", pyramid=True, id=id, loc=loc, rot=1)])
+    for varp in [0, 505, 515, 520]:
+        for top in [False, True]:
+            for id in [10851, 10855, 10856]:
+                st = state(at=[3043, 4697, 3])
+                st.update(VARBIT_STATE)
+                st.update(varps={"640": varp}, top=top)
+                add(st, [op("handle", pyramid=True, id=id, loc=[3042, 4697, 3], option="x"), op("pulse", k=0), op("pulse", k=0)])
+    add(state(at=[3043, 4697, 3]), [op("handle", pyramid=True, id=10851, loc=[3042, 4697, 3], option="x"), op("pulse", k=0)])
+    for value in [0, 1, 3, 7]:
+        for start in [0, 1, 3]:
+            for save in [False, True]:
+                st = state()
+                st.update(object_varbits={"10869": 1550, "10872": 1551}, start_bits={"1550": start, "1551": 2},
+                          varbits={"1550": value % 2, "1551": 1}, varps={"640": 505})
+                add(st, [op("add_config", id=10869, value=value, save=save), op("add_config", id=10872, value=value, save=save)])
+    for loc in [[3354, 2841, 2], [3354, 2841, 1], [3300, 2841, 2], [3040, 4697, 2], [3040, 4697, 0], [3364, 2833, 3]]:
+        add(state(), [op("transform_level", loc=loc)])
+    st = state()
+    st.update(VARBIT_STATE)
+    add(st, [op("zone_enter")])
+    # The rolling blocks: each set's tiles, entered from each side, the stone at each rotation, failing and not.
+    for block, tiles in BLOCK_SETS:
+        for tile in tiles[:2]:
+            for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                for rot in [0, 1, 2, 3]:
+                    for level in [1, 99]:
+                        for locked in [False, True] if rot == 0 and level == 99 and dx == 1 else [False]:
+                            st = state(at=tile, level=level, seed=rot + 1, durations={})
+                            st.update(VARBIT_STATE)
+                            st.update(objects={",".join(map(str, block)): [10872, rot]}, locked=locked)
+                            ops = [op("zone_move", loc=tile, dest=[tile[0] + dx, tile[1] + dy, tile[2]])]
+                            ops += pulses(0, 1, 2, 0, 1, 2, 3) + [op("stop", k=k) for k in range(4)] + pulses(3)
+                            ops += [op("logout", key="rolling-block"), op("logout", key="forcewalk")]
+                            add(st, ops)
+    add(state(at=[3360, 2840, 1]), [op("zone_move", loc=[3360, 2840, 1], dest=[3361, 2840, 1])])
+    # The moving blocks: made and initialised, ticked at each world tick, the players under them hit, the traps.
+    for id, spawn, tiles in MOVING_BLOCKS:
+        for at in tiles[:4] + [tiles[5], spawn]:
+            for local in [False, True]:
+                for ticks in [0, 100]:
+                    st = state(at=at, ticks=ticks, durations={})
+                    st.update(local=local)
+                    ops = [op("block_npc", id=id, loc=spawn), op("zone_move", loc=tiles[0], dest=tiles[1]),
+                           op("npc_tick", k=0), op("zone_move", loc=tiles[0], dest=tiles[1])]
+                    ops += pulses(0, 1, 0, 0, 0, 0, 2, 3) + [op("check_block", k=0)] + pulses(4, 5)
+                    ops += [set_(attributes={"block-move": 103}, ticks=100), op("check_block", k=0), op("npc_tick", k=0),
+                            set_(npc_at=[spawn[0] + 2, spawn[1], spawn[2]]), op("check_block", k=0)] + pulses(6, 7)
+                    add(st, ops)
+    add(state(), [op("block_npc", id=3126, loc=[3366, 2845, 3])])
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

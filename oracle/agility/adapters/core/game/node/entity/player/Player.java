@@ -26,17 +26,36 @@ public class Player extends core.game.node.entity.Entity {
         public void setAnimations(Animation animation) { oracle.W.emit("render", animation.getId()); }
         public void setAnimations() { oracle.W.emit("render", (Object) null); }
         public void sync() { oracle.W.emit("sync"); }
+        public void setDefaultAnimations() { oracle.W.emit("default_animations"); }
     }
     public final class Settings {
         public void setRunEnergy(double energy) { oracle.W.emit("run_energy", oracle.W.bits(energy)); }
     }
     // The containers BarbarianGuardDialogue compiles against (never run).
     public final class Items {
-        public boolean add(Object item, Player player) { return true; }
+        // AgilityPyramidCourse's add(item, player) is recorded and answered true.
+        public boolean add(Object item, Player player) {
+            oracle.W.emit("inventory_add", ((core.game.node.Node) item).getId());
+            return true;
+        }
         public boolean remove(Object item) { return true; }
         public boolean containsItem(Object item) { return false; }
     }
     private final Items items = new Items();
+    // getSavedData().getActivityData()'s topGrabbed: recorded, the case's "top".
+    public final class ActivityData {
+        public boolean isTopGrabbed() {
+            oracle.W.emit("top_grabbed");
+            return Boolean.TRUE.equals(oracle.W.state.get("top"));
+        }
+        public void setTopGrabbed(boolean grabbed) { oracle.W.emit("set_top_grabbed", grabbed); }
+    }
+    public final class SavedData {
+        private final ActivityData activity = new ActivityData();
+        public ActivityData getActivityData() { return activity; }
+    }
+    private final SavedData savedData = new SavedData();
+    public SavedData getSavedData() { return savedData; }
     private final core.game.dialogue.DialogueInterpreter interpreter = new core.game.dialogue.DialogueInterpreter();
     public Items getInventory() { return items; }
     public Items getBank() { return items; }

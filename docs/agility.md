@@ -1,4 +1,4 @@
-# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
@@ -14,10 +14,11 @@ InteractionListeners StileShortcut and `shortcuts/grapple` (AlKharidGrapple,
 CatherbyGrappleShortcut, FaladorGrappleNorth and -South, KaramjaGrapple,
 WaterOrbGrapple, YanilleGrapple over AbstractGrappleShortcut,
 AbstractOneWayGrapple, AbstractTwoWayGrapple and WallGrappleInterfaceImpl,
-with `core/api/utils/Vector`'s `betweenLocs` and `toDirection`). The other
-courses (the Brimhaven arena, the Agility Pyramid, the Werewolf course and
-skullball; the pinned source has no Ape Atoll course) and
-BarbarianGuardDialogue are not ported.
+with `core/api/utils/Vector`'s `betweenLocs` and `toDirection`), and the Agility
+Pyramid (`pyramid/`: AgilityPyramidCourse, AgilityPyramidZone,
+MovingBlockNPC and RollingBlock). The other courses (the Brimhaven arena,
+the Werewolf course and skullball; the pinned source has no Ape Atoll
+course) and BarbarianGuardDialogue are not ported.
 
 | original | here |
 |---|---|
@@ -38,14 +39,19 @@ BarbarianGuardDialogue are not ported.
 | StileShortcut's and the grapples' construction and `defineListeners`, their `on` lambdas, the stile's `setDest` lambda and the queued lambdas | `agility_grapples::{construct, define_listeners, handle, stile_destination, script}` (`Class`, `Handler`, `Script`, `Instance`) |
 | AbstractGrappleShortcut `canGrapple`, `grapple`, `isPlayerInRangeToGrapple` (and the overrides), each class's `animation`, `setStartEndSide`, `getGrappleScenery`, `updateDiary`; WallGrappleInterfaceImpl's `jump`, `fadeToBlack`, `showGame` | `can_grapple`, `grapple_option`, `in_range`, `animation`, `set_start_end_side`, `update_diary`, `jump`, `fade_to_black`, `show_game` |
 | `Vector.betweenLocs(...).toDirection()` | `vector_direction` |
+| AgilityPyramidCourse `handle` (and its `handleStairs`, `handleRockClimb`, `handleLowWall`, `handleLedge`, `handlePlank`, `handleJumpGap`, `handleGapCross`, `handlePyramidTop`), `getDestination`, `configure`, `addConfig`, `transformLevel`, its anonymous Pulses | `agility_pyramid::{handle, destination, configure, add_config, transform_level, pulse}` (`PyramidPulse`, `PYRAMID_OPTIONS`, `GAP_LOCATIONS`, `LEDGE_LOCATIONS`, `GAP_CROSS_LOCATIONS`) |
+| AgilityPyramidZone `configure`, `enter`, `move` and `LOCATION_TRAPS` | `zone_configure`, `zone_enter`, `zone_move`, `PyramidHost::{trap, put_trap}` |
+| RollingBlock `handle`, `isBackwards`, `BlockSets` and its Pulses | `rolling_block`, `BLOCK_SETS`, `PyramidPulse::{RollFail, RollReset}` |
+| MovingBlockNPC `init`, `tick`, `checkBlock` and its Pulses | `block_init`, `block_tick`, `check_block` (`MovingBlock`, `BlockHandle`, `BLOCK_TILES`), `PyramidPulse::{BlockMove, BlockHit}` |
 
 The bodies are functions over `agility::Host`, which extends
-`force_movement::Host`; every call the original makes outside these
-classes is a required method with no default.
+`force_movement::Host` (the pyramid's over `agility_pyramid::PyramidHost`,
+which extends the shortcuts' host); every call the original makes outside
+these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (6461 cases) is recorded from the
+- `fixtures/agility/oracle.jsonl` (7807 cases) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -55,7 +61,9 @@ classes is a required method with no default.
   call in order. `Math.random` is the JDK's own, seeded per case. The
   static `Animation` objects `ForceMovement.run` raises (ForceMovement's
   `WALK_ANIMATION` and the shortcuts' statics) are put back to their
-  first priority before each case, as the replay makes them fresh.
+  first priority before each case, as the replay makes them fresh, and
+  the zone's static `LOCATION_TRAPS` is put back to its snapshot after
+  class initialisation (the rolling blocks' tiles) before each case.
 - What the corpus does not establish (see `scope` in
   `fixtures/agility/provenance.json`): the player, the walking queue, the
   masks, the NPCs, the scenery definitions, the pulser and ContentAPI are
@@ -224,6 +232,30 @@ classes is a required method with no default.
   side the last click chose on the shared listener object. Diaries:
   Falador (1, 2), Karamja (2, 6), Seers' Village (2, 10).
 
+- The pyramid: every option is refused with "I can't reach that!" from
+  three tiles (`getDistance`) or more, after `getCourse` has set the
+  extension. `addConfig` changes varp 640 by the object's varbit (its
+  start bit from the varbit definition, its current value read through
+  the player's varbits); the stairs at (3354, 2831, 0) clear the passage's
+  config, (3360, 2837, 3) and (3040, 4693, 2) lead to and from the
+  pyramid's top floor, and climbing is `ClimbActionHandler.climb` with a
+  null animation. The rocks 16536 want static Agility 30 ("You must be
+  level 30 agility or higher to climb down the rocks."). The low wall
+  never fails at Agility 75 or above. The top 10851 ("You've already claimed this!" once
+  grabbed) gives 1000 experience three ticks on and, unless varp 640 is
+  505 or 515 ("You find nothing on top of the pyramid."), the golden
+  pyramid 6970 with its item message and jingle 151; the passage down
+  (10855, 10856) clears the flag (with 300 experience when varp 640 is 505
+  or 515). The zone's `move`
+  asks the trap at the tile being left (`loc`), not the one entered: a
+  rolling block (`BlockSets`) needs the rotated stone `getObject`
+  answers and fails backwards or by `hasFailed(player, 2, 0.3)`; a moving
+  block's tile refuses while it moves. The moving blocks (3124 east, 3125
+  north) start a move two tiles on whenever their next-move tick has
+  passed, checking the players within four tiles of their first tile
+  (`checkBlock`: a player on one of its four tiles, without a later
+  "block-move" attribute, is hit by a pulse of its own).
+
 ## Live world
 
 `world/live/items/agility.rs` runs `newInstance` for each course the class
@@ -360,6 +392,34 @@ option handler of its ids.
   Karamja, the water orb, Falador's south wall, Yanille) and the other
   stiles are not run live.
 
+- AgilityPyramidCourse is installed in the same scan (`CoursePlugin::Pyramid`).
+  `configure`'s `definePlugin(new MovingBlockNPC())` maps the spawned
+  NPCs 3124 and 3125 to moving blocks (`MovingBlock`, kept by node;
+  `npc_class_tick` runs their `tick` first and `NPC.tick` as the super
+  call; `NPC.init` already ran at the spawn, so the super `init` adds
+  nothing) and `definePlugin(new AgilityPyramidZone())` makes and
+  registers the zone over its two borders (`world::zones`; `enter` of a
+  player runs the course's `addConfig`). The walking host's zone-move
+  query answers the trap at the tile being left: a movement lock lets the
+  step through, a moving block's tile answers `!moving` after
+  `setDirection`, and a rolling block's tile stops the step and runs
+  `RollingBlock.handle` after the walking call with the whole world
+  (`Deferred::PyramidTrap`). `ClimbActionHandler.climb` with a null
+  animation is lock(2) and a one-tick pulse to the destination
+  (`Kept::Climb`). Not bound, and refused by name: the ground drop of the
+  top's 6970 when the inventory is full (Container.add's
+  GroundItemManager.create). `pyramid_part`
+  (`RS09_LIVE_SCENARIOS=agilitymore`) climbs the stairs 10857 at
+  (3354, 2831, 0) to (3354, 2833, 1) at Agility 99, walks north to the low
+  wall 10865 at (3354, 2849, 1) over the rolling block's tiles (the walk
+  stops, the forceWalk takes the player on with 12 experience, and the
+  interaction's walk then goes on to (3354, 2848, 1)), climbs the wall to
+  (3354, 2850, 1) ("... and make it over.", 8 experience), edges along the
+  ledge 10860 at (3364, 2851, 1) to (3368, 2851, 1) ("You skillfully edge
+  across the gap.", 52 experience), and is refused the rocks 16536 at
+  (3351, 2828, 0) at Agility 29. The planks, gaps, moving blocks, the top,
+  the passage down and every failure are not run live.
+
 ## Rules for changes
 
 - Each original class joins the one corpus (`oracle/agility`): add it to
@@ -370,6 +430,9 @@ option handler of its ids.
   registered by `install_agility_listeners` (`ListenerFn` in the
   registry, dispatched from `invoke_on`; a destination override from
   `listener_movement`); its queued scripts are `Queued::AgilityListener`.
+- A pyramid trap is an entry of the live `PyramidTraps` (read by the
+  walking host's zone-move query); its Java side is the zone's
+  `LOCATION_TRAPS`, which the oracle resets per case.
 - A course is a `CoursePlugin` variant of `world/live/items/agility.rs`
   installed by its class name from the scan, with its `getDestination`
   arm in `world/live/walk.rs`; a queued script is a `scripts::Queued`

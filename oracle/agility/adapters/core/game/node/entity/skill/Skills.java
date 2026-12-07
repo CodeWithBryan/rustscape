@@ -11,10 +11,20 @@ public final class Skills {
         oracle.W.emit("has_level", skill, level);
         return oracle.W.number("level") >= level;
     }
+    // getStaticLevel: recorded, the case's "static" else its "level".
+    public int getStaticLevel(int skill) {
+        oracle.W.emit("static_level", skill);
+        Object v = oracle.W.state.get("static");
+        return v == null ? oracle.W.number("level") : ((Number) v).intValue();
+    }
     public int getLifepoints() {
         oracle.W.emit("lifepoints");
         return oracle.W.number("lifepoints");
     }
+    // addExperience(slot, experience) is pinned: addExperience(slot, experience, false).
+    public void addExperience(final int slot, double experience) {
+		addExperience(slot, experience, false);
+	}
     public void addExperience(int skill, double experience, boolean playerMod) {
         oracle.W.emit("experience", skill, oracle.W.bits(experience), playerMod);
     }

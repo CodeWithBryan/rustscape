@@ -74,6 +74,11 @@ UNMODIFIED = [
     AGILITY + "shortcuts/grapple/WallGrappleInterface.kt",
     AGILITY + "shortcuts/grapple/WaterOrbGrapple.kt",
     AGILITY + "shortcuts/grapple/YanilleGrapple.kt",
+    AGILITY + "pyramid/AgilityPyramidCourse.java",
+    AGILITY + "pyramid/AgilityPyramidZone.java",
+    AGILITY + "pyramid/MovingBlockNPC.java",
+    AGILITY + "pyramid/RollingBlock.java",
+    "core/game/system/task/MovementHook.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -114,6 +119,10 @@ OBSERVED = [
     "core/net/packet/PacketRepository.java",
     "core/net/packet/context/MinimapStateContext.java",
     "core/game/world/map/zone/ZoneBorders.java",
+    "core/game/world/map/zone/ZoneBuilder.java",
+    "core/game/world/map/zone/MapZone.java",
+    "core/game/node/entity/npc/AbstractNPC.java",
+    "core/cache/def/impl/VarbitDefinition.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -123,11 +132,12 @@ SCOPE = (
     "PipeShortcut, MonkeyBarShortcut, TunnelShortcut, RockClimbShortcut, BarSqueezeShortcut, BasaltRockShortcut, "
     "SteppingStoneShortcut, RopeSwing, StileShortcut, AbstractGrappleShortcut, AbstractOneWayGrapple, AbstractTwoWayGrapple, "
     "AlKharidGrapple, CatherbyGrappleShortcut, FaladorGrapple (AbstractFaladorGrapple, FaladorGrappleNorth and -South), "
-    "KaramjaGrapple, WallGrappleInterface (WallGrappleInterfaceImpl), WaterOrbGrapple, YanilleGrapple, IntType, "
+    "KaramjaGrapple, WallGrappleInterface (WallGrappleInterfaceImpl), WaterOrbGrapple, YanilleGrapple, AgilityPyramidCourse, "
+    "AgilityPyramidZone, MovingBlockNPC, RollingBlock, MovementHook, IntType, "
     "core/api/utils/Vector, Quests.kt, MapDistance, ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin, Initializable and Script.kt (QueueStrength), "
     "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP, TeleportManager.WILDY_TELEPORT, "
-    "Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
+    "ZoneBuilder.configure, Location's regionId, Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
     "hashCode, transform(x, y, z), equals(x, y, z) and withinDistance(other, dist), UseWithHandler's type constants, Animator.Priority and the Skills constants are pinned text spliced into adapter "
     "shells (and Skills.SKILL_NAME). Math.random is the JDK's own, its generator seeded per case by reflection. The player (location, setLocation, "
     "animate, the animator's forceAnimation, the impact handler's setDisabledTicks, the update masks, the walking queue's "
@@ -147,13 +157,20 @@ SCOPE = (
     "declared location), forceWalk, sendDialogue, sendDialogueLines, replaceScenery, face, visualize, getScenery (the case's "
     "\"objects\"), closeOverlay and closeInterface, the walking queue's addPath(x, y), the interface manager's getSingleTab "
     "(the case's \"single_tab\"), openOverlay, removeTabs, restoreTabs and openTab, PacketRepository.send of MinimapState, "
-    "ActivityManager's start and getActivity(...).leave, and what the sources print (System.out, recorded at the end of "
+    "ActivityManager's start and getActivity(...).leave, the pyramid's "
+    "service inputs (RegionManager.getObject's rotation and getLocalPlayers (the case's \"local\"), SceneryDefinition's getVarbitID "
+    "and VarbitDefinition's forObjectID, getValue and getStartBit (the case's \"object_varbits\", \"varbits\" and \"start_bits\"), "
+    "the skills' getStaticLevel (the case's \"static\"), ContentAPI's getVarp, setVarp, playAudio and playJingle, the dialogue "
+    "interpreter's sendItemMessage, ClimbActionHandler.climb, the inventory's add, the activity data's isTopGrabbed and "
+    "setTopGrabbed, the appearance's setDefaultAnimations, the entity's setDirection, getDirection, getAttribute and setAttribute, "
+    "the locks' isMovementLocked, NPC.tick (super), the NPC properties' getSpawnLocation and the AbstractNPC and MapZone shells), and what the sources print (System.out, recorded at the end of "
     "its operation), MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
     "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
     "each shortcut class's newInstance(null) and the handle and getDestination of the handler it put on a definition, "
-    "getCourse, flag and the logout listeners, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
+    "getCourse, flag and the logout listeners, the pyramid zone's configure, enter and move, the course's addConfig and transformLevel, "
+    "and the MovingBlockNPC's init, tick and checkBlock, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
     "or a pulse runner (each case starts with the static Animation objects ForceMovement.run raises at their first "
     "priority): nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
     "MovementPulse does, how an option reaches the course, or what a lock does."
@@ -215,6 +232,8 @@ def splices():
         "/* USE_WITH_TYPES */": "\n".join(line(read(SERVER / "core/game/interaction/UseWithHandler.java"), f"public static final int {t}_TYPE") for t in ["ITEM", "NPC", "OBJECT", "PLAYER"]),
         "/* WILDY_TELEPORT */": line(read(SERVER / "core/game/node/entity/player/link/TeleportManager.java"), "public static final int WILDY_TELEPORT"),
         "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
+        "/* LOCATION_REGION_ID */": line(location, "val regionId: Int get()"),
+        "/* ZONE_CONFIGURE */": c.method(read(SERVER / "core/game/world/map/zone/ZoneBuilder.java"), "public static void configure(MapZone zone)"),
     }
 
 

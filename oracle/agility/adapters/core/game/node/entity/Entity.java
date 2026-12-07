@@ -20,6 +20,7 @@ public abstract class Entity extends Node {
         oracle.W.emit("location", oracle.W.label(this));
         return oracle.W.at();
     }
+    public boolean isPlayer() { return this instanceof core.game.node.entity.player.Player; }
     public void setLocation(Location location) { oracle.W.emit("set_location", oracle.W.label(this), oracle.W.loc(location)); }
     public boolean animate(Animation animation) {
         oracle.W.emit("animate", oracle.W.label(this), oracle.W.anim(animation));
@@ -39,7 +40,32 @@ public abstract class Entity extends Node {
     public UpdateMasks getUpdateMasks() { return updateMasks; }
     public WalkingQueue getWalkingQueue() { return walkingQueue; }
     public Properties getProperties() { return properties; }
+    // The entity's direction: set is recorded and kept, get recorded (the case's "facing" until set).
+    private core.game.world.map.Direction facing;
+    public void setDirection(core.game.world.map.Direction direction) {
+        oracle.W.emit("set_direction", oracle.W.label(this), direction.name());
+        facing = direction;
+    }
+    @Override public core.game.world.map.Direction getDirection() {
+        oracle.W.emit("direction", oracle.W.label(this));
+        if (facing != null) return facing;
+        Object f = oracle.W.state.get("facing");
+        return f == null ? null : core.game.world.map.Direction.valueOf((String) f);
+    }
+    // getAttribute(key, fail): the case's "attributes" by key, else fail; setAttribute is recorded.
+    @SuppressWarnings("unchecked")
+    public <T> T getAttribute(String key, T fail) {
+        oracle.W.emit("attribute", oracle.W.label(this), key);
+        Object all = oracle.W.state.get("attributes");
+        Object v = all == null ? null : ((org.json.simple.JSONObject) all).get(key);
+        return v == null ? fail : (T) (Object) ((Number) v).intValue();
+    }
+    public void setAttribute(String key, Object value) { oracle.W.emit("set_attribute", oracle.W.label(this), key, value); }
     public final class Locks {
+        public boolean isMovementLocked() {
+            oracle.W.emit("movement_locked", oracle.W.label(Entity.this));
+            return Boolean.TRUE.equals(oracle.W.state.get("locked"));
+        }
         public void lockTeleport(int ticks) { oracle.W.emit("lock_teleport", oracle.W.label(Entity.this), ticks); }
     }
     private final Locks locks = new Locks();

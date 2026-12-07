@@ -8719,9 +8719,74 @@ async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path
 /// The agility courses and shortcuts after the first shortcuts
 /// (`RS09_LIVE_SCENARIOS=agilitymore` runs them alone).
 async fn agility_more_parts(address: std::net::SocketAddr, players: &std::path::Path) {
+    pyramid_part(address, players).await;
     wilderness_course_part(address, players).await;
     shortcuts_more_part(address, players).await;
     listeners_part(address, players).await;
+}
+
+/// AgilityPyramidCourse at Agility 99 (which never fails): the stairs 10857
+/// at (3354, 2831, 0) up to (3354, 2833, 1); the walk north to the low wall
+/// 10865, whose path enters the rolling block's tiles at (3354, 2841, 1)
+/// (the zone's move hook stops the walk and RollingBlock's forceWalk takes
+/// the player two tiles on with 12 experience); the low wall to
+/// (3354, 2850, 1) with 8 more; the ledge 10860 at (3364, 2851, 1) with 52.
+/// Then the rocks 16536 refuse a player at Agility 29.
+async fn pyramid_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let mut run = agile_login(address, players, "pyrrun", [3354, 2829, 0], "99", &[]).await;
+    let from = run.messages.len();
+    run.send(scenery_option1(10857, 3354, 2831)).await;
+    run.until_pinging(Duration::from_secs(30), "up the pyramid's stairs", |c| {
+        stands(c, [3354, 2833, 1])
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    run.send(scenery_option1(10865, 3354, 2849)).await;
+    run.until_pinging(Duration::from_secs(40), "over the rolling block", |c| {
+        agility_xp(c) == Some(12)
+    })
+    .await;
+    run.pump(Duration::from_millis(3000)).await;
+    eprintln!("pyrrun passed the rolling block to {:?}", run.position());
+    run.send(scenery_option1(10865, 3354, 2849)).await;
+    run.until_pinging(Duration::from_secs(40), "over the low wall", |c| {
+        stands(c, [3354, 2850, 1]) && said(c, from, "... and make it over.")
+    })
+    .await;
+    run.pump(Duration::from_millis(2000)).await;
+    assert_eq!(
+        agility_xp(&run),
+        Some(20),
+        "the block's 12 and the wall's 8"
+    );
+    run.send(scenery_option1(10860, 3364, 2851)).await;
+    run.until_pinging(Duration::from_secs(40), "along the ledge", |c| {
+        said(c, from, "You skillfully edge across the gap.") && agility_xp(c) == Some(72)
+    })
+    .await;
+    run.pump(Duration::from_millis(3000)).await;
+    eprintln!("pyrrun crossed the ledge to {:?}", run.position());
+    assert!(said(&run, from, "You climb the low wall..."));
+    run.writer.close(1000, "logout").await.unwrap();
+
+    let mut low = agile_login(address, players, "pyrlow", [3352, 2828, 0], "29", &[]).await;
+    let from = low.messages.len();
+    low.send(scenery_option1(16536, 3351, 2828)).await;
+    low.until_pinging(Duration::from_secs(20), "the rocks' level message", |c| {
+        said(
+            c,
+            from,
+            "You must be level 30 agility or higher to climb down the rocks.",
+        )
+    })
+    .await;
+    low.pump(Duration::from_millis(1500)).await;
+    assert_eq!(low.position()[0], 3352, "pyrlow stays east of the rocks");
+    eprintln!("pyrlow was refused the rocks below Agility 30");
+    low.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// A grappler's save: the mithril grapple and a crossbow worn (unless

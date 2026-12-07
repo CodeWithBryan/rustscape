@@ -91,6 +91,10 @@ pub struct Walk {
     /// its size this tick: the canonical state's runner is the rest of that
     /// one queue, so a movement a world pulse submits waits a tick.
     pub pulses_queued: Option<usize>,
+    /// AgilityPyramidZone.LOCATION_TRAPS' moving block entries and whether
+    /// the zone is configured (super::items::agility): the zone's `move`
+    /// is asked from the walking queue.
+    pub pyramid: super::items::agility::PyramidTraps,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -230,6 +234,10 @@ pub enum Deferred {
         option: Vec<u16>,
         object: crate::world::doors::Handle,
     },
+    /// AgilityPyramidZone.move reached a RollingBlock: the hook's `handle`
+    /// with the whole world, right after the walking call (its answer,
+    /// false, was given to the queue).
+    PyramidTrap(NodeHandle, Location, Location),
 }
 
 /// `player_walk::Services` and `script_runtime::Bindings` over disjoint parts
@@ -447,6 +455,42 @@ impl player_walk::Services for WalkHost<'_> {
                 // meanwhile (super::talk).
                 self.deferred.push(Deferred::CloseDialogue(n));
                 true
+            }
+            Query::ZoneMove(n, from, to)
+                if self.players.contains_key(&n)
+                    && self.walk.pyramid.inside(&from.coordinates()) =>
+            {
+                // AgilityPyramidZone.move: `!isMovementLocked() && player`,
+                // then LOCATION_TRAPS.get(loc).
+                let owner = state.retain_node(n)?;
+                let locked = state
+                    .locks(&owner)?
+                    .is_kind_locked(
+                        action_locks::Kind::Movement,
+                        state,
+                        &mut action_locks::Clock,
+                    )
+                    .map_err(binding)?;
+                let at = from.coordinates();
+                if locked {
+                    true
+                } else if let Some(block) = self.walk.pyramid.moving.get(&at).cloned() {
+                    // MovingBlockTrap: setDirection, then `!moving`.
+                    let d = crate::world::agility_pyramid::logical_direction(at, to.coordinates());
+                    state.actor(n)?.queue.state.write().entity.direction =
+                        rs09_game_core::direction::Direction::from_code(d.to_integer());
+                    !block.read().moving
+                } else if crate::world::agility_pyramid::BLOCK_SETS
+                    .iter()
+                    .any(|(_, tiles)| tiles.contains(&at))
+                {
+                    // RollingBlock.handle needs the whole world; it answers
+                    // false.
+                    self.deferred.push(Deferred::PyramidTrap(owner, from, to));
+                    false
+                } else {
+                    true
+                }
             }
             Query::ZoneMove(_, _, _) => {
                 // ZoneMonitor.move: true unless a zone the entity is in
@@ -797,6 +841,34 @@ impl player_walk::Services for WalkHost<'_> {
                     let target = crate::world::agility::Target::Scenery(scenery);
                     return Ok(crate::world::agility::barbarian_destination(target)
                         .map(|[x, y, z]| Location::new(x, y, z)));
+                }
+                // AgilityPyramidCourse.getDestination(node, n).
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Pyramid,
+                ) => {
+                    let object = {
+                        let o = object.read();
+                        crate::world::agility_pyramid::Object {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                            rotation: o.rotation,
+                        }
+                    };
+                    let player = || {
+                        let Some(mover) = mover else {
+                            return Err(crate::world::agility::Error::Binding(
+                                "AgilityPyramidCourse.getDestination without a player".into(),
+                            ));
+                        };
+                        state
+                            .node_location(mover)
+                            .map_err(|e| crate::world::agility::Error::Binding(format!("{e:?}")))?
+                            .map(|l| l.coordinates())
+                            .ok_or(crate::world::agility::Error::Null)
+                    };
+                    return crate::world::agility_pyramid::destination_with(player, object)
+                        .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
+                        .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 // WildernessCourse.getDestination(node, n).
                 super::scenery::SceneryPlugin::Agility(

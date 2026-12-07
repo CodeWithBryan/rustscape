@@ -33,6 +33,12 @@
 //! as its own pulse, stopped by its own `stop`), their anonymous pulses too,
 //! `sendDialogue` opens the interpreter's one-line dialogue and the diary
 //! calls read and change the player's diaries.
+//!
+//! AgilityPyramidCourse (`world::agility_pyramid`) is a course of the same
+//! scan: its zone is registered with the others, the walking host asks
+//! [`PyramidTraps`] for the zone's `move`, its moving blocks are the
+//! spawned NPCs 3124 and 3125, and the ground drop of a full inventory's
+//! golden pyramid is refused by name.
 use super::{
     super::host::Live,
     P,
@@ -48,6 +54,9 @@ use crate::{
             Scenery,
         },
         agility_grapples as gr,
+        agility_pyramid::{
+            self as py, BlockHandle, MovingBlock, Object, PyramidHost, PyramidPulse, Trap,
+        },
         agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse},
         animation::{Animation, Priority as AnimPriority},
         chunk_sync::{self, Buffer, Flag},
@@ -83,6 +92,8 @@ pub enum CoursePlugin {
     Barbarian,
     /// WildernessCourse.
     Wilderness,
+    /// AgilityPyramidCourse.
+    Pyramid,
     /// One AgilityShortcut object.
     Shortcut(Shortcut),
 }
@@ -93,6 +104,7 @@ impl CoursePlugin {
             Self::Gnome => ag::GNOME_CLASS,
             Self::Barbarian => ag::BARB_CLASS,
             Self::Wilderness => ag::WILD_CLASS,
+            Self::Pyramid => py::PYRAMID_CLASS,
             Self::Shortcut(s) => s.class(),
         }
     }
@@ -113,6 +125,53 @@ enum Kept {
     Shortcut(ShortcutPulse),
     /// `Entity.animate(animation, delay)`'s Pulse.
     Animate(AnimationHandle),
+    /// One of the pyramid's anonymous Pulses.
+    Pyramid(PyramidPulse),
+    /// `ClimbActionHandler.climb`'s `Pulse(1)`: the destination.
+    Climb(Option<fm::Location>),
+}
+
+/// AgilityPyramidZone's state the walking queue reads: whether the zone is
+/// configured and LOCATION_TRAPS' moving block entries (the rolling blocks'
+/// are `agility_pyramid::BLOCK_SETS`).
+#[derive(Default)]
+pub struct PyramidTraps {
+    pub configured: bool,
+    pub moving: HashMap<fm::Location, BlockHandle>,
+}
+impl PyramidTraps {
+    /// Inside one of the zone's borders (`ZoneBorders(swX, swY, neX, neY)`:
+    /// any plane).
+    pub fn inside(&self, [x, y, _]: &fm::Location) -> bool {
+        self.configured
+            && py::ZONE_BORDERS
+                .iter()
+                .any(|[a, b, c, d]| (*a..=*c).contains(x) && (*b..=*d).contains(y))
+    }
+}
+
+/// AgilityPyramidZone as a MapZone of the live world.
+pub struct PyramidZone;
+impl crate::world::zones::Behavior<Live> for PyramidZone {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn enter(
+        &self,
+        _: &crate::world::zones::Zone<Live>,
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+    ) -> crate::world::zones::Result<bool> {
+        // MapZone.enter of an NPC: no restriction here, true.
+        if !host.inner.players.contains_key(&entity.node) {
+            return Ok(true);
+        }
+        let p = P(entity.clone());
+        let mut h = Agile::new(host, Some(p.clone()));
+        let result = py::zone_enter(&mut h);
+        host.inner.drain(&p);
+        result.map_err(|e| crate::world::zones::Error::Binding(format!("{e:?}")))
+    }
 }
 
 /// The state of agility in this world.
@@ -151,6 +210,12 @@ pub struct AgilityWorld {
     logout: BTreeMap<usize, BTreeMap<String, Logout>>,
     /// The world pulses with their player.
     pulses: Vec<(pulses::Handle, usize, Kept)>,
+    /// The AgilityPyramidCourse plugin.
+    pub pyramid: Option<option_handler::Handle>,
+    /// AgilityPyramidZone, once configured.
+    pyramid_zone: Option<crate::world::zones::Zone<Live>>,
+    /// The moving block NPCs by node.
+    pub blocks: BTreeMap<usize, BlockHandle>,
     /// StileShortcut's and the grapples' listener objects.
     listeners: Vec<gr::Instance>,
     /// The scenery the grapples' `getScenery` answered, by id and location.
@@ -1105,6 +1170,7 @@ impl Live {
                 ag::GNOME_CLASS => CoursePlugin::Gnome,
                 ag::BARB_CLASS => CoursePlugin::Barbarian,
                 ag::WILD_CLASS => CoursePlugin::Wilderness,
+                py::PYRAMID_CLASS => CoursePlugin::Pyramid,
                 c if sc::CLASSES.contains(&c) => {
                     if c == sc::CLASSES[8] {
                         // The tunnel objects' `offset` fields.
@@ -1122,6 +1188,7 @@ impl Live {
             match course {
                 CoursePlugin::Gnome => world.plugin = Some(plugin.clone()),
                 CoursePlugin::Barbarian => world.barbarian = Some(plugin.clone()),
+                CoursePlugin::Pyramid => world.pyramid = Some(plugin.clone()),
                 _ => world.wilderness = Some(plugin.clone()),
             }
             let mut host = Agile::new(self, None);
@@ -1129,6 +1196,7 @@ impl Live {
             match course {
                 CoursePlugin::Gnome => ag::gnome_configure(&mut host),
                 CoursePlugin::Barbarian => ag::barbarian_configure(&mut host),
+                CoursePlugin::Pyramid => py::configure(&mut host),
                 _ => ag::wild_configure(&mut host),
             }
             .map_err(|e| format!("{class}.configure: {e:?}"))?;
@@ -1158,6 +1226,17 @@ impl Live {
                 ag::barbarian_handle(&mut host, ag::Target::Scenery(scenery))
             }
             CoursePlugin::Wilderness => ag::wild_handle(&mut host, scenery),
+            CoursePlugin::Pyramid => {
+                let rotation = object.read().rotation;
+                py::handle(
+                    &mut host,
+                    Object {
+                        id: scenery.id,
+                        location: scenery.location,
+                        rotation,
+                    },
+                )
+            }
             CoursePlugin::Shortcut(s) => {
                 let rotation = object.read().rotation;
                 sc::handle(&mut host, s, scenery, rotation)
@@ -1180,6 +1259,9 @@ impl Live {
         let pulses = &mut self.round.agility.pulses;
         let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
         let (handle, owner, kept) = pulses[at].clone();
+        if let Kept::Pyramid(PyramidPulse::BlockMove { .. }) = &kept {
+            return Some(self.pyramid_npc_pulse(&handle, kept));
+        }
         let Some(p) = self.agility_owner(owner) else {
             // The player left: its logout listeners already placed it.
             self.round.agility.pulses.remove(at);
@@ -1221,6 +1303,29 @@ impl Live {
                     }
                 }
                 done
+            }
+            Kept::Pyramid(mut task) => {
+                let done = py::pulse(&mut host, &mut task);
+                let pulses = &mut self.round.agility.pulses;
+                if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                    if matches!(done, Ok(false)) {
+                        pulses[at].2 = Kept::Pyramid(task);
+                    } else {
+                        pulses.remove(at);
+                    }
+                }
+                done
+            }
+            Kept::Climb(destination) => {
+                // The climb pulse: the teleport location (the messages are
+                // none here), finished.
+                let node = p.node();
+                let set = fm::Host::set_teleport_location(&mut host, node, destination);
+                let pulses = &mut self.round.agility.pulses;
+                if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                    pulses.remove(at);
+                }
+                set.map(|_| true).map_err(Error::from)
             }
             Kept::Animate(animation) => {
                 let node = p.node();
@@ -1308,7 +1413,14 @@ impl Live {
         let pulses = &mut self.round.agility.pulses;
         let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
         let kept = pulses[at].2.clone();
-        if matches!(kept, Kept::Pulse(_) | Kept::Shortcut(_) | Kept::Animate(_)) {
+        if matches!(
+            kept,
+            Kept::Pulse(_)
+                | Kept::Shortcut(_)
+                | Kept::Animate(_)
+                | Kept::Pyramid(_)
+                | Kept::Climb(_)
+        ) {
             // An agility Pulse keeps the base stop.
             pulses.remove(at);
             pulses::stop_base(pulse);
@@ -1325,7 +1437,11 @@ impl Live {
             // ForceMovement.stop() itself.
             Kept::Plain(m) => fm::stop(&mut host, m).map_err(Error::from),
             // Handled above.
-            Kept::Pulse(_) | Kept::Shortcut(_) | Kept::Animate(_) => Ok(()),
+            Kept::Pulse(_)
+            | Kept::Shortcut(_)
+            | Kept::Animate(_)
+            | Kept::Pyramid(_)
+            | Kept::Climb(_) => Ok(()),
         };
         self.inner.drain(&p);
         Some(stopped.map_err(bind))
@@ -1882,4 +1998,434 @@ fn force_move_run(h: &mut Agile<'_>, m: &mut ForceMove) -> Result<bool> {
     // player.properties.teleportLocation = dest.
     fm::Host::set_teleport_location(h, p.node(), Some(m.dest)).map_err(fail)?;
     h.stop_executing()
+}
+
+impl Agile<'_> {
+    /// The pyramid's player for a call: the player, or the one a moving
+    /// block's local players loop switched to.
+    fn pyramid_player(&self) -> Result<P> {
+        self.p()
+    }
+    fn variables<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut crate::player::owned::VariableServices<
+                '_,
+                std::sync::Arc<rs09_cache::archive::Archive>,
+            >,
+            &crate::world::player_walk::NodeHandle,
+        ) -> crate::player::variables::Result<T>,
+    ) -> Result<T> {
+        let p = self.pyramid_player()?;
+        self.live.inner.variables(&p, f).map_err(fail)
+    }
+    fn npc_handle(&mut self, npc: Node) -> Result<P> {
+        self.live.inner.state.retain_node(npc).map(P).map_err(fail)
+    }
+}
+
+impl PyramidHost for Agile<'_> {
+    fn play_audio(&mut self, id: i32, delay: i32, loops: i32) -> Result<()> {
+        // ContentAPI.playAudio: the AudioPacket (no location).
+        let p = self.pyramid_player()?;
+        self.live.inner.queue_native(
+            &p,
+            rs09_protocol::game::updates::synth_sound(id, loops, delay),
+        );
+        Ok(())
+    }
+    fn varp(&mut self, index: i32) -> Result<i32> {
+        self.variables(|ctx, owner| crate::player::variables::get_varp(ctx, Some(owner), index))
+    }
+    fn set_varp(&mut self, index: i32, value: i32, save: bool) -> Result<()> {
+        self.variables(|ctx, owner| {
+            crate::player::variables::set_varp(ctx, Some(owner), index, value, save)
+        })
+    }
+    fn scenery_varbit(&mut self, object_id: i32) -> Result<i32> {
+        // SceneryDefinition.forId(id).getVarbitID().
+        let definition = self.live.walk.scene.definitions.for_id(object_id);
+        Ok(definition.read().config_file_id)
+    }
+    fn varbit_value(&mut self, varbit: i32) -> Result<i32> {
+        self.variables(|ctx, owner| crate::player::variables::get_varbit(ctx, Some(owner), varbit))
+    }
+    fn varbit_start_bit(&mut self, varbit: i32) -> Result<i32> {
+        self.variables(|ctx, _| {
+            let definition = crate::player::variables::Context::definition(ctx, varbit)?;
+            definition
+                .map(|d| d.read().start_bit)
+                .ok_or(crate::player::variables::Error::Null)
+        })
+    }
+    fn static_level(&mut self, skill: i32) -> Result<i32> {
+        let p = self.pyramid_player()?;
+        combat_swing::Host::static_level(self.live, &p, skill).map_err(fail)
+    }
+    fn add_experience_unmodified(&mut self, skill: i32, xp: f64) -> Result<()> {
+        let p = self.pyramid_player()?;
+        let added = cp::Host::add_experience(self.live, &p, skill, xp, false);
+        self.live.inner.drain(&p);
+        added.map_err(fail)
+    }
+    fn send_dialogue_lines(&mut self, lines: &[&str]) -> Result<()> {
+        // `getDialogueInterpreter().sendDialogue(lines...)`.
+        let p = self.pyramid_player()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let lines = crate::world::dialogue::Lines::new(
+            lines
+                .iter()
+                .map(|l| Some(l.encode_utf16().collect()))
+                .collect(),
+        );
+        let sent = interpreter.send_dialogue(self.live, Some(&lines));
+        self.live.inner.drain(&p);
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn climb_to(&mut self, destination: Option<fm::Location>) -> Result<()> {
+        // ClimbActionHandler.climb(player, null, destination): lock(2),
+        // animate(null) (no animation), and a `Pulse(1)` that sets the
+        // teleport location.
+        let p = self.pyramid_player()?;
+        self.lock_for(2)?;
+        let handle = Shared::new(pulses::Pulse::new(
+            1,
+            None,
+            pulses::Class::Other,
+            "core.game.global.action.ClimbActionHandler$1".into(),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        let kept = &mut self.live.round.agility.pulses;
+        kept.push((handle, p.node(), Kept::Climb(destination)));
+        Ok(())
+    }
+    fn top_grabbed(&mut self) -> Result<bool> {
+        let p = self.pyramid_player()?;
+        self.live
+            .inner
+            .with_profile(&p, |profile| profile.saved.activity.top_grabbed)
+            .map_err(fail)
+    }
+    fn set_top_grabbed(&mut self, grabbed: bool) -> Result<()> {
+        let p = self.pyramid_player()?;
+        self.live
+            .inner
+            .with_profile(&p, |profile| profile.saved.activity.top_grabbed = grabbed)
+            .map_err(fail)
+    }
+    fn inventory_add(&mut self, id: i32) -> Result<bool> {
+        // getInventory().add(item, player): `add(item, true, -1)`; the
+        // ground fallback of a full inventory is refused by name.
+        let p = self.pyramid_player()?;
+        let item = Shared::new(crate::inventory::item::Item::new(
+            id,
+            1,
+            1000,
+            &self.live.inner.items,
+        ));
+        let player = super::Node::Player(p.0.clone());
+        let added = super::Ctx(self.live).with_container(
+            &player,
+            crate::world::packet_handlers::Container::Inventory,
+            |c, defs, ctx| c.add(Some(&item), true, -1, defs, ctx),
+        );
+        self.live.inner.drain(&p);
+        if !added.map_err(fail)? {
+            return unbound(
+                "Container.add(item, player)'s GroundItemManager.create (a full inventory)",
+            );
+        }
+        Ok(true)
+    }
+    fn item_message(&mut self, id: i32, lines: &[&str]) -> Result<()> {
+        let p = self.pyramid_player()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let lines = crate::world::dialogue::Lines::new(
+            lines
+                .iter()
+                .map(|l| Some(l.encode_utf16().collect()))
+                .collect(),
+        );
+        let sent = interpreter.send_item_message_id(self.live, id, &lines);
+        self.live.inner.drain(&p);
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn play_jingle(&mut self, id: i32) -> Result<()> {
+        // ContentAPI.playJingle: the secondary MusicPacket.
+        let p = self.pyramid_player()?;
+        self.live
+            .inner
+            .queue_native(&p, super::super::tabs::music_frame(id, true));
+        Ok(())
+    }
+    fn default_animations(&mut self) -> Result<()> {
+        let p = self.pyramid_player()?;
+        self.live
+            .inner
+            .canonical(&p)
+            .player
+            .appearance()
+            .default_animations();
+        Ok(())
+    }
+    fn set_direction(&mut self, direction: fm::Direction) -> Result<()> {
+        let p = self.pyramid_player()?;
+        let actor = self.live.inner.state.actor(p.node()).map_err(fail)?;
+        actor.queue.state.write().entity.direction =
+            rs09_game_core::direction::Direction::from_code(direction.to_integer());
+        Ok(())
+    }
+    fn direction(&mut self) -> Result<Option<fm::Direction>> {
+        let p = self.pyramid_player()?;
+        let actor = self.live.inner.state.actor(p.node()).map_err(fail)?;
+        let d = actor.queue.state.read().entity.direction;
+        Ok(d.and_then(|d| {
+            fm::Direction::ALL
+                .into_iter()
+                .find(|f| f.to_integer() == d.code())
+        }))
+    }
+    fn attribute_int(&mut self, key: &str, fail_: i32) -> Result<i32> {
+        let p = self.pyramid_player()?;
+        match self.live.inner.attribute(p.node(), key) {
+            None => Ok(fail_),
+            Some(super::super::combat::Attr::Int(v)) => Ok(v),
+            Some(_) => Err(Error::Cast),
+        }
+    }
+    fn set_attribute_int(&mut self, key: &str, value: i32) -> Result<()> {
+        let p = self.pyramid_player()?;
+        self.live
+            .inner
+            .set_attribute(p.node(), key, super::super::combat::Attr::Int(value));
+        Ok(())
+    }
+    fn movement_locked(&mut self) -> Result<bool> {
+        let p = self.pyramid_player()?;
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&p.0).map_err(fail)?;
+        locks
+            .is_kind_locked(
+                action_locks::Kind::Movement,
+                state,
+                &mut action_locks::Clock,
+            )
+            .map_err(fail)
+    }
+    fn local_players(&mut self, [x, y, z]: fm::Location, distance: i32) -> Result<Vec<Node>> {
+        let players = self
+            .live
+            .local(
+                Location::new(x, y, z),
+                distance,
+                crate::world::entity_regions::Select::Players,
+            )
+            .map_err(fail)?;
+        Ok(players.into_iter().map(|n| n.node).collect())
+    }
+    fn switch_player(&mut self, player: Node) -> Result<Node> {
+        let before = self.player();
+        self.p = if self.live.inner.players.contains_key(&player) {
+            Some(self.npc_handle(player)?)
+        } else {
+            None
+        };
+        Ok(before)
+    }
+    fn rotated_object(&mut self, [x, y, z]: fm::Location) -> Result<Option<Object>> {
+        let walk = &mut self.live.walk;
+        let object = walk
+            .scene
+            .context(&mut walk.maps)
+            .object(Location::new(x, y, z), -1, -1)
+            .map_err(fail)?;
+        Ok(object.map(|o| {
+            let o = o.read();
+            Object {
+                id: o.id,
+                location: o.location.coordinates(),
+                rotation: o.rotation,
+            }
+        }))
+    }
+    fn submit_pyramid_pulse(&mut self, pulse: PyramidPulse) -> Result<()> {
+        let owner = match &pulse {
+            PyramidPulse::BlockMove { block, .. } => block.read().node,
+            _ => self.pyramid_player()?.node(),
+        };
+        // A player pulse checks its player; the moving block's checks its
+        // NPC, which is always active here (the spawned block never
+        // leaves), so it is made without checks.
+        let checks = pulse
+            .player()
+            .or(match &pulse {
+                PyramidPulse::BlockMove { .. } => None,
+                _ => Some(owner),
+            })
+            .map(|n| Shared::new(vec![Some(n)]));
+        let handle = Shared::new(pulses::Pulse::new(
+            pulse.delay(),
+            checks,
+            pulses::Class::Other,
+            pulse.class().into(),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        let kept = &mut self.live.round.agility.pulses;
+        kept.push((handle, owner, Kept::Pyramid(pulse)));
+        Ok(())
+    }
+    fn trap(&mut self, at: fm::Location) -> Result<Option<Trap>> {
+        if let Some(b) = self.live.walk.pyramid.moving.get(&at) {
+            return Ok(Some(Trap::Moving(b.clone())));
+        }
+        Ok(py::BLOCK_SETS
+            .iter()
+            .any(|(_, tiles)| tiles.contains(&at))
+            .then_some(Trap::Rolling))
+    }
+    fn put_trap(&mut self, at: fm::Location, trap: Trap) -> Result<()> {
+        if let Trap::Moving(b) = trap {
+            self.live.walk.pyramid.moving.insert(at, b);
+        }
+        Ok(())
+    }
+    fn npc_location(&mut self, npc: Node) -> Result<Option<fm::Location>> {
+        Ok(self
+            .live
+            .inner
+            .state
+            .node_location(npc)
+            .map_err(fail)?
+            .map(|l| l.coordinates()))
+    }
+    fn npc_spawn(&mut self, npc: Node) -> Result<Option<fm::Location>> {
+        let row = self.live.inner.npcs.rows.get(&npc).ok_or(Error::Null)?;
+        Ok(row.properties.spawn.as_ref().map(|l| l.coordinates()))
+    }
+    fn npc_walk_reset(&mut self, npc: Node) -> Result<()> {
+        self.live
+            .with_walk(|world| crate::world::movement::Context::walk_reset(world, None, npc, None))
+            .map_err(fail)
+    }
+    fn npc_add_path(&mut self, npc: Node, x: i32, y: i32) -> Result<()> {
+        self.live
+            .with_walk(|world| world.queue_add(npc, x, y))
+            .map_err(fail)
+    }
+    fn npc_tick_super(&mut self, npc: Node) -> Result<()> {
+        let npc = self.npc_handle(npc)?;
+        self.live.npc_tick_of(&npc).map_err(fail)
+    }
+    fn npc_init_super(&mut self, _: Node) -> Result<()> {
+        // NPC.init() ran when the spawner made the NPC (super::npcs).
+        Ok(())
+    }
+    fn define_plugin(&mut self, class: &str) -> Result<()> {
+        match class {
+            py::BLOCK_NPC_CLASS => {
+                // AbstractNPC's mapping: the spawned 3124 and 3125 are
+                // MovingBlockNPCs; `init`'s traps are put now.
+                let nodes: Vec<(usize, i32)> = self
+                    .live
+                    .inner
+                    .npcs
+                    .rows
+                    .iter()
+                    .filter(|(_, row)| py::BLOCK_IDS.contains(&row.id))
+                    .map(|(n, row)| (*n, row.id))
+                    .collect();
+                for (node, id) in nodes {
+                    let block = Shared::new(MovingBlock {
+                        node,
+                        id,
+                        next_move: 0,
+                        moving: false,
+                    });
+                    self.live.round.agility.blocks.insert(node, block.clone());
+                    py::block_init(self, &block)?;
+                }
+                Ok(())
+            }
+            py::ZONE_CLASS => {
+                let zone =
+                    crate::world::zones::Zone::new(Some(py::ZONE_NAME), true, &[], PyramidZone);
+                self.live.round.agility.pyramid_zone = Some(zone);
+                py::zone_configure(self)?;
+                self.live.walk.pyramid.configured = true;
+                Ok(())
+            }
+            other => unbound(&format!("ClassScanner.definePlugin({other})")),
+        }
+    }
+    fn zone_uid(&mut self, uid: i32) -> Result<()> {
+        let zone = self
+            .live
+            .round
+            .agility
+            .pyramid_zone
+            .clone()
+            .ok_or(Error::Null)?;
+        zone.set_uid(uid);
+        Ok(())
+    }
+    fn zone_register(&mut self, [a, b, c, d]: [i32; 4]) -> Result<()> {
+        let zone = self
+            .live
+            .round
+            .agility
+            .pyramid_zone
+            .clone()
+            .ok_or(Error::Null)?;
+        zone.register(self.live, &crate::world::zones::Borders::new(a, b, c, d))
+            .map_err(fail)
+    }
+}
+
+impl Live {
+    /// A moving block's own `Pulse(1, this)`, with no player.
+    fn pyramid_npc_pulse(&mut self, handle: &pulses::Handle, kept: Kept) -> Bound<bool> {
+        let Kept::Pyramid(mut task) = kept else {
+            return Err(bind("not a pyramid pulse"));
+        };
+        let mut host = Agile::new(self, None);
+        let done = py::pulse(&mut host, &mut task);
+        let pulses = &mut self.round.agility.pulses;
+        if let Some(at) = pulses.iter().position(|(h, ..)| h.same(handle)) {
+            if matches!(done, Ok(false)) {
+                pulses[at].2 = Kept::Pyramid(task);
+            } else {
+                pulses.remove(at);
+            }
+        }
+        self.drain_all();
+        done.map_err(bind)
+    }
+
+    /// AgilityPyramidZone.move's RollingBlock: `setDirection`, then the
+    /// hook's `handle(player, loc)`.
+    pub fn pyramid_trap(&mut self, p: &P, at: fm::Location, dest: fm::Location) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = host
+            .set_direction(py::logical_direction(at, dest))
+            .and_then(|()| py::rolling_block(&mut host, at).map(|_| ()));
+        self.inner.drain(p);
+        result
+    }
+
+    /// `NPC.tick()` of a MovingBlockNPC: `Some` when the NPC is one.
+    pub fn pyramid_block_tick(&mut self, npc: &P) -> Option<crate::world::npc::Result<()>> {
+        let block = self.round.agility.blocks.get(&npc.node()).cloned()?;
+        let mut host = Agile::new(self, None);
+        let result = py::block_tick(&mut host, &block);
+        self.drain_all();
+        Some(result.map_err(|e| crate::world::npc::Error::Binding(format!("{e:?}"))))
+    }
 }

@@ -14,6 +14,9 @@ use rs09_server::world::agility::{
     CourseHandle, Error, GNOME_CLASS, Host, Logout, Result, Scenery, Target, WILD_CLASS, Walk,
 };
 use rs09_server::world::agility_grapples::{self as gr, Class, Handler, Instance, Listen};
+use rs09_server::world::agility_pyramid::{
+    self as py, BlockHandle, MovingBlock, Object, PyramidHost, PyramidPulse, Trap,
+};
 use rs09_server::world::agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse};
 use rs09_server::world::force_movement::{
     self as fm, AnimationHandle, Direction, ForceMoveCtx, Location, Node, Priority, Statics,
@@ -48,6 +51,8 @@ enum Kept {
     /// A ForceMovement submitted by its own `run`.
     Plain(fm::Handle),
     Shortcut(ShortcutPulse),
+    /// One of the pyramid's anonymous Pulses.
+    Pyramid(PyramidPulse),
 }
 
 pub struct World {
@@ -81,7 +86,18 @@ pub struct World {
     listeners: BTreeMap<String, Handler>,
     /// What the sources printed this operation.
     printed: String,
+    /// The moving blocks the case made (node `NPC_BASE + i`).
+    blocks: Vec<BlockHandle>,
+    /// AgilityPyramidZone.LOCATION_TRAPS' moving block entries.
+    traps: BTreeMap<Location, BlockHandle>,
+    /// The player's direction once set.
+    facing: Option<Direction>,
+    /// The spawn of each moving block.
+    spawns: Vec<Location>,
 }
+
+/// The nodes of the NPCs a case makes.
+const NPC_BASE: Node = 100;
 
 /// A queued script's lambda.
 #[derive(Clone, Copy)]
@@ -119,8 +135,18 @@ impl World {
             .is_some_and(|e| e.iter().any(|v| v == id))
     }
     fn label(&self, node: Node) -> Value {
+        if node >= NPC_BASE {
+            return json!(format!("n{}", node - NPC_BASE));
+        }
         assert_eq!(node, PLAYER, "only the player is an entity here");
         json!("p")
+    }
+    fn int_entry(&self, key: &str, id: i32, fail: i32) -> i32 {
+        self.state
+            .get(key)
+            .and_then(|m| m.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map_or(fail, |v| v as i32)
     }
     fn keep(&mut self, kept: Kept) -> String {
         if let Kept::Movement(m) = &kept
@@ -183,6 +209,10 @@ impl World {
                         ])
                     }
                     Kept::Shortcut(p) => json!([p.class(), p.delay()]),
+                    Kept::Pyramid(p) => match p.counter() {
+                        Some(c) => json!([p.class(), p.delay(), c]),
+                        None => json!([p.class(), p.delay()]),
+                    },
                     Kept::Movement(m) => {
                         let n = match m.after {
                             After::FailWalk { .. } => 1,
@@ -634,10 +664,70 @@ fn target(op: &Value) -> Target {
     }
 }
 
+fn object(op: &Value) -> Object {
+    Object {
+        id: n(op, "id"),
+        location: place(&op["loc"]).unwrap(),
+        rotation: op["rot"].as_i64().unwrap_or(0) as i32,
+    }
+}
+
 fn step(w: &mut World, op: &Value) -> Result<Value> {
     let barb = op["barb"] == true;
     let wild = op["wild"] == true;
+    let pyramid = op["pyramid"] == true;
     Ok(match op["op"].as_str().unwrap() {
+        "configure" if pyramid => {
+            w.registrar = py::PYRAMID_CLASS;
+            py::configure(w)?;
+            json!(py::PYRAMID_CLASS)
+        }
+        "handle" if pyramid => json!(py::handle(w, object(op))?),
+        "destination" if pyramid => loc(py::destination(w, object(op))?),
+        "getCourse" if pyramid => json!(ag::get_course(w, py::PYRAMID_CLASS)?.read().class),
+        "extension" if pyramid => {
+            w.course = Some(Shared::new(py::course()));
+            Value::Null
+        }
+        "zone_configure" => {
+            py::zone_configure(w)?;
+            json!(true)
+        }
+        "zone_enter" => json!(py::zone_enter(w)?),
+        "zone_move" => json!(py::zone_move(
+            w,
+            place(&op["loc"]).unwrap(),
+            place(&op["dest"]).unwrap()
+        )?),
+        "add_config" => {
+            py::add_config(w, n(op, "id"), n(op, "value"), op["save"] == true)?;
+            Value::Null
+        }
+        "transform_level" => loc(Some(py::transform_level(place(&op["loc"]).unwrap()))),
+        "block_npc" => {
+            let node = NPC_BASE + w.blocks.len();
+            let block = Shared::new(MovingBlock {
+                node,
+                id: n(op, "id"),
+                next_move: 0,
+                moving: false,
+            });
+            w.blocks.push(block.clone());
+            w.spawns.push(place(&op["loc"]).unwrap());
+            py::block_init(w, &block)?;
+            w.label(node)
+        }
+        "npc_tick" | "check_block" => {
+            let Some(block) = w.blocks.get(n(op, "k") as usize).cloned() else {
+                return Ok(json!("no npc"));
+            };
+            if op["op"] == "npc_tick" {
+                py::block_tick(w, &block)?;
+            } else {
+                py::check_block(w, &block)?;
+            }
+            Value::Null
+        }
         "configure" if wild => {
             w.registrar = WILD_CLASS;
             ag::wild_configure(w)?;
@@ -845,6 +935,11 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                     w.kept[k] = Kept::Shortcut(p);
                     json!(done?)
                 }
+                Kept::Pyramid(mut p) => {
+                    let done = py::pulse(w, &mut p);
+                    w.kept[k] = Kept::Pyramid(p);
+                    json!(done?)
+                }
             }
         }
         "stop" => {
@@ -854,7 +949,7 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             };
             match kept {
                 // Pulse.stop(): the running flag only, which these pulses do not show.
-                Kept::Pulse(_) | Kept::Shortcut(_) => {}
+                Kept::Pulse(_) | Kept::Shortcut(_) | Kept::Pyramid(_) => {}
                 Kept::Movement(m) => ag::movement_stop(w, &m)?,
                 Kept::Plain(m) => fm::stop(&mut Fm(w), &m).map_err(Error::from)?,
             }
@@ -1258,6 +1353,10 @@ pub fn replay(case: &Value) -> Value {
         listener: None,
         listeners: BTreeMap::new(),
         printed: String::new(),
+        blocks: Vec::new(),
+        traps: BTreeMap::new(),
+        facing: None,
+        spawns: Vec::new(),
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {
@@ -1281,4 +1380,198 @@ pub fn replay(case: &Value) -> Value {
         out.push(Value::Object(result));
     }
     Value::Array(out)
+}
+
+impl PyramidHost for World {
+    fn play_audio(&mut self, id: i32, delay: i32, loops: i32) -> Result<()> {
+        self.emit(json!(["audio", "p", id, delay, loops]));
+        Ok(())
+    }
+    fn varp(&mut self, index: i32) -> Result<i32> {
+        self.emit(json!(["varp", index]));
+        Ok(self.int_entry("varps", index, 0))
+    }
+    fn set_varp(&mut self, index: i32, value: i32, save: bool) -> Result<()> {
+        self.emit(json!(["set_varp", index, value, save]));
+        Ok(())
+    }
+    fn scenery_varbit(&mut self, object_id: i32) -> Result<i32> {
+        self.emit(json!(["scenery_varbit", object_id]));
+        Ok(self.int_entry("object_varbits", object_id, -1))
+    }
+    fn varbit_value(&mut self, varbit: i32) -> Result<i32> {
+        self.emit(json!(["varbit", varbit]));
+        Ok(self.int_entry("varbits", varbit, 0))
+    }
+    fn varbit_start_bit(&mut self, varbit: i32) -> Result<i32> {
+        Ok(self.int_entry("start_bits", varbit, 0))
+    }
+    fn static_level(&mut self, skill: i32) -> Result<i32> {
+        self.emit(json!(["static_level", skill]));
+        Ok(self
+            .state
+            .get("static")
+            .and_then(Value::as_i64)
+            .map_or_else(|| self.number("level"), |v| v as i32))
+    }
+    fn add_experience_unmodified(&mut self, skill: i32, xp: f64) -> Result<()> {
+        self.emit(json!(["experience", skill, bits(xp), false]));
+        Ok(())
+    }
+    fn send_dialogue_lines(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["send_dialogue", lines]));
+        Ok(())
+    }
+    fn climb_to(&mut self, destination: Option<Location>) -> Result<()> {
+        self.emit(json!(["climb", null, loc(destination), []]));
+        Ok(())
+    }
+    fn top_grabbed(&mut self) -> Result<bool> {
+        self.emit(json!(["top_grabbed"]));
+        Ok(self.state.get("top") == Some(&json!(true)))
+    }
+    fn set_top_grabbed(&mut self, grabbed: bool) -> Result<()> {
+        self.emit(json!(["set_top_grabbed", grabbed]));
+        Ok(())
+    }
+    fn inventory_add(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["inventory_add", id]));
+        Ok(true)
+    }
+    fn item_message(&mut self, id: i32, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["item_message", id, lines]));
+        Ok(())
+    }
+    fn play_jingle(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["jingle", id]));
+        Ok(())
+    }
+    fn default_animations(&mut self) -> Result<()> {
+        self.emit(json!(["default_animations"]));
+        Ok(())
+    }
+    fn set_direction(&mut self, direction: Direction) -> Result<()> {
+        self.emit(json!(["set_direction", "p", direction.name()]));
+        self.facing = Some(direction);
+        Ok(())
+    }
+    fn direction(&mut self) -> Result<Option<Direction>> {
+        self.emit(json!(["direction", "p"]));
+        Ok(self.facing.or_else(|| {
+            self.state
+                .get("facing")
+                .and_then(Value::as_str)
+                .and_then(Direction::value_of)
+        }))
+    }
+    fn attribute_int(&mut self, key: &str, fail: i32) -> Result<i32> {
+        self.emit(json!(["attribute", "p", key]));
+        Ok(self
+            .state
+            .get("attributes")
+            .and_then(|a| a.get(key))
+            .and_then(Value::as_i64)
+            .map_or(fail, |v| v as i32))
+    }
+    fn set_attribute_int(&mut self, key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["set_attribute", "p", key, value]));
+        Ok(())
+    }
+    fn movement_locked(&mut self) -> Result<bool> {
+        self.emit(json!(["movement_locked", "p"]));
+        Ok(self.state.get("locked") == Some(&json!(true)))
+    }
+    fn local_players(&mut self, at: Location, distance: i32) -> Result<Vec<Node>> {
+        self.emit(json!(["local_players", at, distance]));
+        Ok(if self.state.get("local") == Some(&json!(true)) {
+            vec![PLAYER]
+        } else {
+            Vec::new()
+        })
+    }
+    fn switch_player(&mut self, _: Node) -> Result<Node> {
+        Ok(PLAYER)
+    }
+    fn rotated_object(&mut self, at: Location) -> Result<Option<Object>> {
+        self.emit(json!(["get_object", at]));
+        let key = format!("{},{},{}", at[0], at[1], at[2]);
+        let Some(v) = self.state.get("objects").and_then(|o| o.get(&key)) else {
+            return Ok(None);
+        };
+        Ok(Some(match v.as_array() {
+            Some(a) => Object {
+                id: a[0].as_i64().unwrap() as i32,
+                location: at,
+                rotation: a[1].as_i64().unwrap() as i32,
+            },
+            // Scenery(id, location): no rotation given leaves the direction null.
+            None => return Err(Error::Null),
+        }))
+    }
+    fn submit_pyramid_pulse(&mut self, pulse: PyramidPulse) -> Result<()> {
+        let k = self.keep(Kept::Pyramid(pulse));
+        self.emit(json!(["submit", k]));
+        Ok(())
+    }
+    fn trap(&mut self, at: Location) -> Result<Option<Trap>> {
+        if let Some(b) = self.traps.get(&at) {
+            return Ok(Some(Trap::Moving(b.clone())));
+        }
+        Ok(py::BLOCK_SETS
+            .iter()
+            .any(|(_, tiles)| tiles.contains(&at))
+            .then_some(Trap::Rolling))
+    }
+    fn put_trap(&mut self, at: Location, trap: Trap) -> Result<()> {
+        if let Trap::Moving(b) = trap {
+            self.traps.insert(at, b);
+        }
+        Ok(())
+    }
+    fn npc_location(&mut self, npc: Node) -> Result<Option<Location>> {
+        self.emit(json!(["location", self.label(npc)]));
+        Ok(Some(match self.state.get("npc_at") {
+            Some(at) => place(at).unwrap(),
+            None => self.spawn(npc),
+        }))
+    }
+    fn npc_spawn(&mut self, npc: Node) -> Result<Option<Location>> {
+        self.emit(json!(["spawn_location", self.label(npc)]));
+        Ok(Some(self.spawn(npc)))
+    }
+    fn npc_walk_reset(&mut self, _: Node) -> Result<()> {
+        self.emit(json!(["walk_reset"]));
+        Ok(())
+    }
+    fn npc_add_path(&mut self, _: Node, x: i32, y: i32) -> Result<()> {
+        self.emit(json!(["add_path_own", x, y]));
+        Ok(())
+    }
+    fn npc_tick_super(&mut self, npc: Node) -> Result<()> {
+        self.emit(json!(["npc_tick", self.label(npc)]));
+        Ok(())
+    }
+    fn npc_init_super(&mut self, npc: Node) -> Result<()> {
+        self.emit(json!(["npc_init", self.label(npc)]));
+        Ok(())
+    }
+    fn define_plugin(&mut self, class: &str) -> Result<()> {
+        self.emit(json!(["define_plugin", class]));
+        Ok(())
+    }
+    fn zone_uid(&mut self, uid: i32) -> Result<()> {
+        self.emit(json!(["zone_uid", uid]));
+        Ok(())
+    }
+    fn zone_register(&mut self, borders: [i32; 4]) -> Result<()> {
+        self.emit(json!(["zone_register", borders]));
+        Ok(())
+    }
+}
+
+impl World {
+    /// The spawn each "block_npc" op gave, by its node.
+    fn spawn(&self, npc: Node) -> Location {
+        self.spawns[npc - NPC_BASE]
+    }
 }

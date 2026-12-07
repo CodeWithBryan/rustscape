@@ -5,6 +5,9 @@ import content.global.skill.agility.AgilityHandler;
 import content.global.skill.agility.BarbarianOutpostCourse;
 import content.global.skill.agility.GnomeStrongholdCourse;
 import content.global.skill.agility.WildernessCourse;
+import content.global.skill.agility.pyramid.AgilityPyramidCourse;
+import content.global.skill.agility.pyramid.AgilityPyramidZone;
+import content.global.skill.agility.pyramid.MovingBlockNPC;
 import core.game.node.entity.impl.Animator.Priority;
 import core.game.node.entity.player.Player;
 import core.game.node.scenery.Scenery;
@@ -26,6 +29,10 @@ public final class Oracle {
     private static GnomeStrongholdCourse course;
     private static BarbarianOutpostCourse barbarian;
     private static WildernessCourse wilderness;
+    private static AgilityPyramidCourse pyramid;
+    private static AgilityPyramidZone zone;
+    /** AgilityPyramidZone.LOCATION_TRAPS as RollingBlock.BlockSets' static block made it. */
+    private static java.util.Map<Location, core.game.system.task.MovementHook> pristineTraps;
     private static Random random;
     private static final java.io.ByteArrayOutputStream PRINTED = new java.io.ByteArrayOutputStream();
     /** The listener object the case's "listener_define" made. */
@@ -77,10 +84,20 @@ public final class Oracle {
         wildRope.setAccessible(true);
         wildRope.setInt(null, 0);
         restoreStaticAnimations();
+        // The traps map is static: each case starts with the rolling blocks' entries only (the moving blocks' are
+        // put by the NPCs a case makes).
+        if (pristineTraps == null) {
+            content.global.skill.agility.pyramid.RollingBlock.BlockSets.values();
+            pristineTraps = new java.util.HashMap<>(AgilityPyramidZone.LOCATION_TRAPS);
+        }
+        AgilityPyramidZone.LOCATION_TRAPS.clear();
+        AgilityPyramidZone.LOCATION_TRAPS.putAll(pristineTraps);
         random.setSeed(((Number) W.state.get("seed")).longValue());
         course = new GnomeStrongholdCourse();
         barbarian = new BarbarianOutpostCourse();
         wilderness = new WildernessCourse();
+        pyramid = new AgilityPyramidCourse();
+        zone = new AgilityPyramidZone();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -159,6 +176,10 @@ public final class Oracle {
 
     private static boolean barb(JSONObject op) { return Boolean.TRUE.equals(op.get("barb")); }
     private static boolean wild(JSONObject op) { return Boolean.TRUE.equals(op.get("wild")); }
+    private static boolean pyr(JSONObject op) { return Boolean.TRUE.equals(op.get("pyramid")); }
+    private static Scenery rotated(JSONObject op) {
+        return new Scenery(n(op, "id"), at(op, "loc"), op.containsKey("rot") ? n(op, "rot") : 0);
+    }
     /** The node of a barbarian handle: a scenery, or an item or NPC of the declared id. */
     private static core.game.node.Node node(JSONObject op) {
         String kind = (String) op.get("node");
@@ -176,17 +197,21 @@ public final class Oracle {
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
                 return null;
             case "configure":
+                if (pyr(op)) return pyramid.newInstance(null).getClass().getName();
                 if (wild(op)) return wilderness.newInstance(null).getClass().getName();
                 return (barb(op) ? barbarian.newInstance(null) : course.newInstance(null)).getClass().getName();
             case "handle":
+                if (pyr(op)) return pyramid.handle(p, rotated(op), text(op, "option"));
                 if (wild(op)) return wilderness.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
                 return barb(op) ? barbarian.handle(p, node(op), text(op, "option"))
                         : course.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
             case "destination":
+                if (pyr(op)) return W.loc(pyramid.getDestination(p, rotated(op)));
                 if (wild(op)) return W.loc(wilderness.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
                 return W.loc(barb(op) ? barbarian.getDestination(p, node(op))
                         : course.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
             case "getCourse":
+                if (pyr(op)) return pyramid.getCourse(p).getClass().getName();
                 if (wild(op)) return wilderness.getCourse(p).getClass().getName();
                 return (barb(op) ? barbarian.getCourse(p) : course.getCourse(p)).getClass().getName();
             case "shortcut_configure":
@@ -224,10 +249,36 @@ public final class Oracle {
             case "extension":
                 W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p)
                         : Boolean.TRUE.equals(op.get("barb")) ? new BarbarianOutpostCourse(p)
-                        : wild(op) ? new WildernessCourse(p) : null;
+                        : wild(op) ? new WildernessCourse(p) : pyr(op) ? new AgilityPyramidCourse(p) : null;
                 return null;
             case "flag":
                 ((AgilityCourse) W.extension).flag(n(op, "index"));
+                return null;
+            case "zone_configure":
+                return zone.newInstance(null) == zone;
+            case "zone_enter":
+                return zone.enter(p);
+            case "zone_move":
+                return zone.move(p, at(op, "loc"), at(op, "dest"));
+            case "add_config":
+                AgilityPyramidCourse.addConfig(p, n(op, "id"), n(op, "value"), Boolean.TRUE.equals(op.get("save")));
+                return null;
+            case "transform_level":
+                return W.loc(AgilityPyramidCourse.transformLevel(at(op, "loc")));
+            case "block_npc": {
+                // MovingBlockNPC's construct and init, as the NPC spawner makes the class's NPCs.
+                MovingBlockNPC npc = (MovingBlockNPC) new MovingBlockNPC().construct(n(op, "id"), at(op, "loc"));
+                W.npcs.add(npc);
+                npc.init();
+                return W.label(npc);
+            }
+            case "npc_tick":
+                if (n(op, "k") >= W.npcs.size()) return "no npc";
+                W.npcs.get(n(op, "k")).tick();
+                return null;
+            case "check_block":
+                if (n(op, "k") >= W.npcs.size()) return "no npc";
+                ((MovingBlockNPC) W.npcs.get(n(op, "k"))).checkBlock(p);
                 return null;
             case "hit": {
                 Method m = AgilityCourse.class.getDeclaredMethod("getHitAmount", Player.class);

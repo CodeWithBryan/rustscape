@@ -78,6 +78,21 @@ public final class W {
         Object all = state.get("quests");
         return all != null && ((JSONArray) all).contains(name);
     }
+    /** RegionManager.getObject of a rotated object: the case's "objects" entry [id, rotation], else null. */
+    public static int[] rotatedObjectAt(Location l) {
+        Object all = state.get("objects");
+        if (all == null) return null;
+        Object v = ((JSONObject) all).get(l.getX() + "," + l.getY() + "," + l.getZ());
+        if (!(v instanceof JSONArray)) return null;
+        JSONArray a = (JSONArray) v;
+        return new int[] { ((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue() };
+    }
+    /** The case's map `key` by the id, else `fail`. */
+    public static int intEntry(String key, int id, int fail) {
+        Object all = state.get(key);
+        Object v = all == null ? null : ((JSONObject) all).get(Integer.toString(id));
+        return v == null ? fail : ((Number) v).intValue();
+    }
     /** RegionManager.getObject: the case's declared "objects" ("x,y,z" to an id). */
     public static Integer objectAt(Location l) {
         Object all = state.get("objects");

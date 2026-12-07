@@ -289,6 +289,10 @@ impl Live {
                     self.scenery_listener_run(player, id, &option, object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::PyramidTrap(player, from, to) => Some(
+                    self.pyramid_trap(&P(player), from.coordinates(), to.coordinates())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::CloseDialogue(node) => self.player_of(node).map(|p| {
                     self.close_dialogue_of(&p)
                         .map(|_| ())

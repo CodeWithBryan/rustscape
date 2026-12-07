@@ -96,3 +96,15 @@ fun getScenery(loc: Location): core.game.node.scenery.Scenery? {
 }
 fun closeOverlay(player: Player) { oracle.W.emit("close_overlay", oracle.W.label(player)) }
 fun closeInterface(player: Player) { oracle.W.emit("close_interface", oracle.W.label(player)) }
+// The pyramid's ContentAPI members, each recorded: the varps (getVarp answered from the case's "varps", else 0), the
+// audio and the jingle.
+fun getVarp(player: Player, varpIndex: Int): Int {
+    oracle.W.emit("varp", varpIndex)
+    return oracle.W.intEntry("varps", varpIndex, 0)
+}
+@JvmOverloads fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) { oracle.W.emit("set_varp", varpIndex, value, save) }
+// The pyramid passes no location and the default radius.
+@JvmOverloads fun playAudio(player: Player, id: Int, delay: Int = 0, loops: Int = 1, location: Location? = null, radius: Int = 8) {
+    oracle.W.emit("audio", oracle.W.label(player), id, delay, loops)
+}
+fun playJingle(player: Player, jingleId: Int) { oracle.W.emit("jingle", jingleId) }

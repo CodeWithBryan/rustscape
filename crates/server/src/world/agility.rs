@@ -209,6 +209,9 @@ pub fn get_course<H: Host + ?Sized>(h: &mut H, class: &'static str) -> Result<Co
                 GNOME_CLASS => AgilityCourse::gnome(),
                 BARB_CLASS => AgilityCourse::barbarian(),
                 WILD_CLASS => AgilityCourse::wilderness(),
+                crate::world::agility_pyramid::PYRAMID_CLASS => {
+                    crate::world::agility_pyramid::course()
+                }
                 other => return Err(Error::Binding(format!("no course {other}"))),
             });
             h.set_course(course.clone())?;
