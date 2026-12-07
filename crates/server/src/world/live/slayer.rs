@@ -483,9 +483,18 @@ impl combat::Host for LiveCombat<'_> {
             .get(&npc.node())
             .and_then(|row| row.brain.fields.read().spawn.clone())
             .ok_or(Error::Null)?;
+        // forceWalk(npc, spawn, "smart"): Pathfinder.find(npc, spawn, true,
+        // SMART).walk(npc), through the live walk (ContentAPI's Pathfinder
+        // and Path members are not bound live).
         let [x, y, z] = spawn.coordinates();
-        let dest = api::Location::new(x, y, z);
-        self.api(npc, |h, n| api::world::force_walk(h, n, dest, "smart"))
+        let dest = crate::world::doors::Location::new(x, y, z);
+        let node = npc.node();
+        self.live
+            .with_walk(|world| {
+                let path = world.find_path(node, dest, crate::world::movement::SMART, true)?;
+                world.walk_path(node, path)
+            })
+            .map_err(host)
     }
     fn remove_item(&mut self, player: &P, id: i32) -> Result<bool> {
         self.api(player, |h, n| {

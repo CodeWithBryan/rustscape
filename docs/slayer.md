@@ -162,7 +162,8 @@ manager itself is the caller's argument).
   for their ids; the rockslug's `tick` runs from `Live::npc_tick_of` (as
   FishingNPC's does), its `shouldRun` attribute kept in
   `SlayerWorld.npc_attributes` (the live world has no other NPC attribute
-  store). `RockHammerHandler` and `IcecoolerPlugin` are use-with
+  store) and its `forceWalk` home the live walk's SMART `find_path` and
+  `walk_path`. `RockHammerHandler` and `IcecoolerPlugin` are use-with
   handlers 23 and 24 keyed by the NPC ids (when the scan names
   `GargoyleNPC`/`DesertLizardPlugin`); the salt is RockSlug's `onUseWith`
   listener (when the scan names `RockSlug`). The use-with packet's
