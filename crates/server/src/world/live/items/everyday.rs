@@ -18,6 +18,7 @@
 //! `GameWorld.Pulser` and dispatched by identity ([`EverydayWorld`]): a walk
 //! stops them, as it does the original's.
 use super::{Ctx, Node};
+use crate::world::dialogue::{self as d, File, FileBody};
 use crate::{
     definitions::item::Shared,
     inventory::item::Item as NativeItem,
@@ -35,6 +36,7 @@ use crate::{
 };
 use rs09_game_core::java_lower::lowercase_root;
 use rs09_protocol::game::updates;
+use std::sync::Mutex;
 
 /// A content callback of the dig registries: no content registers one here.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,9 +58,12 @@ pub struct EverydayWorld {
 
 /// The `global_items2` classes this world installs: the use-with listeners
 /// whose every service is joined (ChestKeyListener's `replaceScenery` is
-/// `SceneryBuilder.replace` over the scene).
-pub const INSTALLED: [registry::Class; 5] = [
+/// `SceneryBuilder.replace` over the scene) and EnchantedGemListener (its
+/// dialogue file on the native interpreter, [`EverydayFile`], with the
+/// player's slayer manager).
+pub const INSTALLED: [registry::Class; 6] = [
     registry::Class::ChestKey,
+    registry::Class::EnchantedGem,
     registry::Class::HatStand,
     registry::Class::SackOnHay,
     registry::Class::SandSource,
@@ -72,6 +77,82 @@ fn refuse<T>(what: &str) -> Result<T> {
 }
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(Some(format!("{e:?}")))
+}
+
+/// A `global_items2` FacialExpression as the dialogue library's.
+fn facial(expression: Option<Expression>) -> Result<Option<d::FacialExpression>> {
+    expression
+        .map(|e| d::FacialExpression::value_of(e.name()).ok_or(Error::Null))
+        .transpose()
+}
+fn slayer_error(e: crate::world::slayer::Error) -> Error {
+    use crate::world::slayer::Error as S;
+    match e {
+        S::Null => Error::Null,
+        S::Index => Error::Index,
+        S::Number => Error::Number,
+        S::Cast => Error::Cast,
+        S::Host(text) => Error::Binding(Some(text)),
+    }
+}
+
+/// A `global_items2` dialogue file (EnchantedGemDialogue, PetRockDialogue)
+/// as a DialogueFile of the native interpreter: its `handle` is
+/// [`registry::run_dialogue`] with the live host, and its stage is the
+/// file's own (the interpreter sets it for a chosen topic).
+pub struct EverydayFile(Mutex<Dialogue<Node>>);
+
+impl EverydayFile {
+    fn state(&self) -> std::sync::MutexGuard<'_, Dialogue<Node>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl FileBody<super::super::host::Live> for EverydayFile {
+    fn class_name(&self) -> &str {
+        match &*self.state() {
+            Dialogue::Gem { .. } => "content.global.handlers.item.EnchantedGemDialogue",
+            Dialogue::PetRock { .. } => "content.global.handlers.item.PetRockDialogue",
+        }
+    }
+    fn handle(
+        &self,
+        host: &mut super::super::host::Live,
+        this: &File<super::super::host::Live>,
+        component: i32,
+        button: i32,
+    ) -> d::Result<()> {
+        let player = Node::Player(this.player().ok_or(d::Error::Null)?);
+        let mut state = self.state().clone();
+        let result = registry::run_dialogue(
+            &mut Everyday(Ctx(host)),
+            &mut state,
+            &player,
+            component,
+            button,
+        );
+        *self.state() = state;
+        result.map_err(|e| d::Error::Binding(format!("{e:?}")))
+    }
+    fn stage(
+        &self,
+        _: &mut super::super::host::Live,
+        _: &File<super::super::host::Live>,
+    ) -> d::Result<i32> {
+        Ok(self.state().stage())
+    }
+    fn set_stage(
+        &self,
+        _: &mut super::super::host::Live,
+        _: &File<super::super::host::Live>,
+        value: i32,
+    ) -> d::Result<()> {
+        self.state().set_stage(value);
+        Ok(())
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
 }
 
 impl std::fmt::Debug for Node {
@@ -124,6 +205,12 @@ impl Everyday<'_> {
     }
     pub(super) fn native(&self, id: i32, amount: i32) -> crate::inventory::item::Handle {
         Shared::new(NativeItem::new(id, amount, 1000, &self.0.0.inner.items))
+    }
+    /// `SlayerManager.getInstance(player)`: a fresh manager's for a player
+    /// the login listener never reached.
+    fn slayer_manager(&mut self, player: &Node) -> Result<crate::world::slayer::Manager> {
+        let p = self.player(player)?;
+        Ok(self.0.0.slayer_manager(&p).unwrap_or_default())
     }
     fn node_name(&mut self, node: &Node) -> Result<Option<String>> {
         match node {
@@ -687,53 +774,155 @@ impl gi::Host for Everyday<'_> {
     fn run_dig_action(&mut self, _: &Self::Node, _: &Self::Callback) -> Result<()> {
         refuse("run_dig_action")
     }
-    fn username(&mut self, _: &Self::Node) -> Result<String> {
-        refuse("username")
+    fn username(&mut self, player: &Self::Node) -> Result<String> {
+        // `player.username`: the details' username.
+        let p = self.player(player)?;
+        Ok(self.0.0.inner.slot(&p).name.clone())
     }
-    fn open_dialogue(&mut self, _: &Self::Node, _: Dialogue<Self::Node>) -> Result<()> {
-        refuse("open_dialogue")
+    fn open_dialogue(&mut self, player: &Self::Node, dialogue: Dialogue<Self::Node>) -> Result<()> {
+        // ContentAPI openDialogue(player, file): the interpreter closes, then
+        // `open(file)` (EmptyPlugin over the file, its first handle).
+        let p = self.player(player)?;
+        let live = &mut *self.0.0;
+        let interpreter = live.interpreter_of(&p);
+        let opened = interpreter.close(live).and_then(|_| {
+            let file = File::new(EverydayFile(Mutex::new(dialogue)));
+            interpreter.open_file(live, Some(&file), &[])
+        });
+        live.inner.drain(&p);
+        opened.map_err(bind)
     }
     fn send_dialogues(
         &mut self,
-        _: &Self::Node,
-        _: Speaker<Self::Node>,
-        _: Option<Expression>,
-        _: &[String],
+        player: &Self::Node,
+        speaker: Speaker<Self::Node>,
+        expression: Option<Expression>,
+        lines: &[String],
     ) -> Result<()> {
-        refuse("send_dialogues")
+        // The interpreter's sendDialogues: an Entity speaker shows as the
+        // player (-1) or the NPC's shown id; an int speaker as itself.
+        let p = self.player(player)?;
+        let expression = d::FacialExpression::or_unset(facial(expression)?);
+        let lines = d::Lines::new(lines.iter().map(|l| Some(d::text(l))).collect());
+        let live = &mut *self.0.0;
+        let interpreter = live.interpreter_of(&p);
+        let sent = match speaker {
+            Speaker::Node(Node::Player(h)) => interpreter.send_dialogues_for(
+                live,
+                Some(&d::Entity::Player(h)),
+                expression,
+                &lines,
+            ),
+            Speaker::Node(Node::Npc(h)) => interpreter.send_dialogues_for(
+                live,
+                Some(&d::Entity::Npc(super::P(h))),
+                expression,
+                &lines,
+            ),
+            Speaker::Node(_) => Err(d::Error::Cast),
+            Speaker::Id(id) => interpreter.send_dialogues(live, id, expression, false, &lines),
+        };
+        live.inner.drain(&p);
+        sent.map(|_| ()).map_err(bind)
     }
-    fn add_topic(&mut self, _: &Self::Node, _: Expression, _: &str, _: i32) -> Result<()> {
-        refuse("add_topic")
+    fn add_topic(
+        &mut self,
+        player: &Self::Node,
+        expression: Expression,
+        text: &str,
+        stage: i32,
+    ) -> Result<()> {
+        // `interpreter.activeTopics.add(topic)`: the interpreter moves the
+        // file to the topic's stage when it is chosen.
+        let p = self.player(player)?;
+        let expr = facial(Some(expression))?.ok_or(Error::Null)?;
+        let topic = d::Topic::new(d::TopicData {
+            expr,
+            text: d::text(text),
+            to_stage: d::Target::Stage(stage),
+            skip_player: false,
+            show_condition: None,
+        });
+        let interpreter = self.0.0.interpreter_of(&p);
+        interpreter.active_topics().write().push(topic);
+        Ok(())
     }
-    fn clear_topics(&mut self, _: &Self::Node) -> Result<()> {
-        refuse("clear_topics")
+    fn clear_topics(&mut self, player: &Self::Node) -> Result<()> {
+        let p = self.player(player)?;
+        let interpreter = self.0.0.interpreter_of(&p);
+        let old = std::mem::take(&mut *interpreter.active_topics().write());
+        drop(old);
+        Ok(())
     }
-    fn send_options(&mut self, _: &Self::Node, _: &str, _: &[&str]) -> Result<()> {
-        refuse("send_options")
+    fn send_options(&mut self, player: &Self::Node, title: &str, options: &[&str]) -> Result<()> {
+        // `interpreter.sendOptions(title, options...)`.
+        let p = self.player(player)?;
+        let lines = d::Lines::new(options.iter().map(|o| Some(d::text(o))).collect());
+        let live = &mut *self.0.0;
+        let interpreter = live.interpreter_of(&p);
+        let sent = interpreter.send_options(live, Some(d::text(title)), &lines);
+        live.inner.drain(&p);
+        sent.map(|_| ()).map_err(bind)
     }
-    fn interpreter_close(&mut self, _: &Self::Node) -> Result<bool> {
-        refuse("interpreter_close")
+    fn interpreter_close(&mut self, player: &Self::Node) -> Result<bool> {
+        let p = self.player(player)?;
+        let live = &mut *self.0.0;
+        let interpreter = live.interpreter_of(&p);
+        let closed = interpreter.close(live);
+        live.inner.drain(&p);
+        closed.map_err(bind)
     }
-    fn slayer_master(&mut self, _: &Self::Node) -> Result<Option<Self::Node>> {
-        refuse("slayer_master")
+    fn slayer_master(&mut self, player: &Self::Node) -> Result<Option<Self::Node>> {
+        // ContentAPI getSlayerMaster: `findNPC(master.npc)`, the first NPC
+        // of the repository with the master's id.
+        let manager = self.slayer_manager(player)?;
+        let master = manager.flags.master().map_err(|_| Error::Index)?;
+        let live = &mut *self.0.0;
+        let repository = live.repository.clone();
+        let found = repository.find_npc(live, master.row().npc).map_err(bind)?;
+        Ok(found.map(|npc| Node::Npc(npc.0)))
     }
-    fn slayer_tip(&mut self, _: &Self::Node) -> Result<Vec<String>> {
-        refuse("slayer_tip")
+    fn slayer_tip(&mut self, player: &Self::Node) -> Result<Vec<String>> {
+        // ContentAPI getSlayerTip: the active task's tip, or one line.
+        let manager = self.slayer_manager(player)?;
+        if !manager.has_task() {
+            return Ok(vec!["You need something new to hunt.".to_owned()]);
+        }
+        let task = manager
+            .active_task()
+            .map_err(|_| Error::Index)?
+            .ok_or(Error::Null)?;
+        Ok(task.row().info.iter().map(|l| (*l).to_owned()).collect())
     }
-    fn has_slayer_task(&mut self, _: &Self::Node) -> Result<bool> {
-        refuse("has_slayer_task")
+    fn has_slayer_task(&mut self, player: &Self::Node) -> Result<bool> {
+        Ok(self.slayer_manager(player)?.has_task())
     }
-    fn slayer_task_name(&mut self, _: &Self::Node) -> Result<String> {
-        refuse("slayer_task_name")
+    fn slayer_task_name(&mut self, player: &Self::Node) -> Result<String> {
+        // SlayerManager.getTaskName(): the task's first NPC's name.
+        let p = self.player(player)?;
+        self.0
+            .0
+            .with_slayer(&p, None, |m, h| m.task_name(h))
+            .map_err(slayer_error)
     }
-    fn slayer_kills_remaining(&mut self, _: &Self::Node) -> Result<i32> {
-        refuse("slayer_kills_remaining")
+    fn slayer_kills_remaining(&mut self, player: &Self::Node) -> Result<i32> {
+        Ok(self.slayer_manager(player)?.amount())
     }
-    fn slayer_task_flags(&mut self, _: &Self::Node) -> Result<i32> {
-        refuse("slayer_task_flags")
+    fn slayer_task_flags(&mut self, player: &Self::Node) -> Result<i32> {
+        Ok(self.slayer_manager(player)?.flags.task_flags)
     }
-    fn set_varp(&mut self, _: &Self::Node, _: i32, _: i32, _: bool) -> Result<()> {
-        refuse("set_varp")
+    fn set_varp(&mut self, player: &Self::Node, index: i32, value: i32, save: bool) -> Result<()> {
+        // ContentAPI setVarp: the player's varp maps and the varp packet.
+        let p = self.player(player)?;
+        let live = &mut *self.0.0;
+        let set = live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::world::content_api::vars::set_varp(ctx, owner, index, value, save)
+            })
+            .map_err(bind);
+        live.inner.drain(&p);
+        set
     }
     fn queue_script(
         &mut self,
@@ -920,13 +1109,17 @@ impl super::super::host::Live {
         let mut firemaking = false;
         let mut bones = false;
         let mut altar = false;
+        let mut ruins = false;
+        let mut enchanting = false;
         let mut herb_clean = false;
         let mut potion_mixing = false;
+        let mut recipes: Vec<&str> = Vec::new();
         let mut barbarian_mix = false;
         let mut silver_stringing = false;
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
         let mut leprechaun_interface = false;
         let mut silver_crafting = false;
+        let mut rockslug = false;
         let mut log_fletching = false;
         let (mut stringing, mut arrows) = (false, false);
         let mut ammo = Vec::new();
@@ -989,6 +1182,9 @@ impl super::super::host::Live {
             if name == crate::world::crafting_stations::SILVER_CLASS {
                 silver_crafting = true;
             }
+            if name == super::super::slayer::ROCKSLUG_CLASS {
+                rockslug = true;
+            }
             if name == crate::world::herblore_tools::MIX_CLASS {
                 barbarian_mix = true;
             }
@@ -998,8 +1194,22 @@ impl super::super::host::Live {
             if name == crate::world::herblore::MIXING_CLASS {
                 potion_mixing = true;
             }
+            if let Some(class) = crate::world::cooking_recipes::Listener::ALL
+                .iter()
+                .map(|l| l.class())
+                .find(|class| *class == name)
+                && !recipes.contains(&class)
+            {
+                recipes.push(class);
+            }
             if name == crate::world::prayer_altar::LISTENER_CLASS {
                 altar = true;
+            }
+            if name == crate::world::runecrafting::enchant::LISTENER_CLASS {
+                enchanting = true;
+            }
+            if name == crate::world::runecrafting::ruins::LISTENER_CLASS {
+                ruins = true;
             }
             if name == crate::world::bone_burying::LISTENER_CLASS {
                 bones = true;
@@ -1217,6 +1427,10 @@ impl super::super::host::Live {
             // after GlassMakeListener.
             self.define_silver_crafting_listener()?;
         }
+        if rockslug {
+            // RockSlug.defineListeners (super::super::slayer).
+            self.define_rockslug_listener()?;
+        }
         if silver_stringing {
             // SilverStringingListener.defineListeners
             // (super::crafting_tools): scanned before the herblore
@@ -1237,9 +1451,22 @@ impl super::super::host::Live {
             // PotionMixingListener.defineListeners (super::herblore).
             self.define_potion_mixing_listener()?;
         }
+        if !recipes.is_empty() {
+            // The cooking recipe listeners (super::cooking_recipes), in the
+            // scan's order among themselves; their keys are their own.
+            self.define_cooking_recipe_listeners(&recipes)?;
+        }
         if altar {
             // PrayerAltarListener.defineListeners (super::altar).
             self.define_prayer_altar_listener()?;
+        }
+        if ruins {
+            // MysteriousRuinListener.defineListeners (super::runecrafting).
+            self.define_ruin_listener()?;
+        }
+        if enchanting {
+            // TalismanEnchantingListener.defineListeners (super::runecrafting).
+            self.define_enchant_listener()?;
         }
         if bones {
             // BoneBuryListener.defineListeners (super::bones).
@@ -1344,6 +1571,24 @@ impl super::super::host::Live {
         if let Some(which) = f.value::<super::seedlings::SeedUse>() {
             return Some(self.seed_use(*which, player, used, with).map_err(bind));
         }
+        if f.value::<super::super::slayer::SaltUse>().is_some() {
+            // RockSlug.handleSaltUsage (super::super::slayer).
+            let Node::Player(p) = player else {
+                return Some(Err(Error::Cast));
+            };
+            let used = match used {
+                Node::Item(item) => item.read().id(),
+                _ => return Some(Err(Error::Cast)),
+            };
+            let with = match with {
+                Node::Npc(npc) => Some(super::super::P(npc.clone())),
+                _ => None,
+            };
+            return Some(
+                self.salt_use(&super::super::P(p.clone()), used, with.as_ref())
+                    .map_err(bind),
+            );
+        }
         if f.value::<crate::world::cooking::Interaction>().is_some() {
             return Some(self.cooking_use(player, used, with));
         }
@@ -1356,6 +1601,12 @@ impl super::super::host::Live {
         if let Some(assembly) = f.value::<super::fletching_assembly::Assembly>() {
             return Some(
                 self.fletching_assembly_use(*assembly, player, used, with)
+                    .map_err(bind),
+            );
+        }
+        if let Some(recipe) = f.value::<super::cooking_recipes::Recipe>() {
+            return Some(
+                self.cooking_recipe_use(*recipe, player, used, with)
                     .map_err(bind),
             );
         }

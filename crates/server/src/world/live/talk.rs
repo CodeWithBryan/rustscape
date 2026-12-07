@@ -672,11 +672,17 @@ impl dsl::Host for Live {
     fn dispatch_message(&mut self, p: P, message: Text) -> d::Result<()> {
         self.inner.message(&p, &string(&message)).map_err(bind)
     }
-    fn slayer_started(&mut self, _: &NodeHandle) -> d::Result<bool> {
-        refuse("SlayerManager (slayer content)")
+    fn slayer_started(&mut self, player: &NodeHandle) -> d::Result<bool> {
+        // SlayerManager.getInstance(player).hasStarted(): a fresh manager's
+        // for a player the login listener never reached.
+        let p = self.talk_player(player)?;
+        Ok(self.slayer_manager(&p).unwrap_or_default().has_started())
     }
     fn register_item_option(&mut self, _: i32, _: &str) -> d::Result<()> {
-        refuse("ActivateEnchantedGem's item option registration (slayer content)")
+        // The live world has no item definition option handlers yet; the
+        // gem's "activate" is EnchantedGemListener's (everyday), which the
+        // original also runs first, so this handler is never reached there.
+        refuse("ActivateEnchantedGem's item option registration (item definition option handlers)")
     }
 }
 
@@ -1520,7 +1526,19 @@ impl Live {
                         let [x, y, z] = self.ported_dest(&ported, &player, &target)?;
                         Some(Location::new(x, y, z))
                     }
-                    None => self.listener_destination(&function, &target)?,
+                    None => match function.value::<super::items::agility::ListenerFn>() {
+                        // StileShortcut's override (super::items::agility).
+                        Some(_) => {
+                            let INode::Scenery(object) = &target else {
+                                return Err(listeners::Error::Type);
+                            };
+                            let [x, y, z] = self
+                                .agility_listener_dest(&P(player.clone()), object)
+                                .map_err(lerr)?;
+                            Some(Location::new(x, y, z))
+                        }
+                        None => self.listener_destination(&function, &target)?,
+                    },
                 };
                 let approaches = &mut self.walk.approaches;
                 approaches.next_token = approaches.next_token.wrapping_add(1);

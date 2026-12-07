@@ -139,6 +139,11 @@ pub struct Task {
 
 /// Services of systems that are not ported. Each method is one original call.
 pub trait Host: drop::Host {
+    /// A content NPC class's `handleDrops` override that withholds the
+    /// drops (HunterNPC's, for a caught NPC); false for NPC's own.
+    fn npc_withholds_drops(&mut self, _: &NodeHandle) -> Result<bool> {
+        Ok(false)
+    }
     /// `entity instanceof NPC`.
     fn is_npc(&mut self, entity: &NodeHandle) -> bool;
     /// `source.hashCode()` of a non-player damage source: a platform input.
@@ -515,7 +520,9 @@ pub fn npc_finalize_death<H: Host>(
         let original_id = host.npc_original_id(npc)?;
         host.increment_kills(player, original_id)?;
     }
-    handle_drops(host, npc, player, killer)?;
+    if !host.npc_withholds_drops(npc)? {
+        handle_drops(host, npc, player, killer)?;
+    }
     if !host.npc_respawns(npc)? {
         host.npc_clear(npc)?;
     }

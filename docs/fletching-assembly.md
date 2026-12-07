@@ -70,8 +70,9 @@ Flesh Eaters fletching listeners.
 
 `world/live/items/fletching_assembly.rs` registers the four listeners at
 boot when `StringingListeners` and `ArrowListeners` are in the scan, over
-the same host as the logs (`items/fletching.rs`). `SlayerFlags` is not
-ported: `isBroadsUnlocked()` answers false and is counted by name
-(`SlayerFlags.isBroadsUnlocked`), so broad arrows are always refused with
-the original's dialogue. The Zogre Flesh Eaters stage is the one the save
+the same host as the logs (`items/fletching.rs`). `isBroadsUnlocked()`
+reads the player's slayer flags (`world::slayer`, docs/slayer.md): broad
+arrows are refused with the original's dialogue until the reward flag is
+set (the rewards interface that sets it is not ported, so only a save that
+holds the flag unlocks them). The Zogre Flesh Eaters stage is the one the save
 holds; nothing in this world advances it.

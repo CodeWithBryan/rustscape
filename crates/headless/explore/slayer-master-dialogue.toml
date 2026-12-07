@@ -1,0 +1,43 @@
+# The slayer masters (SlayerMasterDialogue, docs/slayer-master-dialogue.md).
+# The save holds no Slayer task, so each master offers the first conversation;
+# the assignment depends on the combat level each master asks (Turael 3,
+# Mazchna 20, Vannaka 40, Chaeldar 70, Sumona 85, Duradel 100) and on the
+# quest the master's requirements name. Vannaka's diary option, his
+# assignment's diary task and the skillcape purchase refuse by name.
+[[target]]
+npc = 8273
+label = "Turael, first task"
+reach = ["'Ello, and what are you after, then?", "I'm the lowest level Slayer Master available."]
+
+[[target]]
+npc = 8274
+label = "Mazchna, combat 3"
+
+[[target]]
+npc = 8274
+label = "Mazchna, combat 40"
+skills = [[0, 40], [1, 40], [2, 40], [3, 40]]
+
+[[target]]
+npc = 1597
+label = "Vannaka, combat 3"
+
+[[target]]
+npc = 1597
+label = "Vannaka, combat 60"
+skills = [[0, 60], [1, 60], [2, 60], [3, 60]]
+
+[[target]]
+npc = 1598
+label = "Chaeldar, combat 99"
+skills = [[0, 99], [1, 99], [2, 99], [3, 99], [4, 99], [5, 99], [6, 99]]
+
+[[target]]
+npc = 7780
+label = "Sumona, combat 99"
+skills = [[0, 99], [1, 99], [2, 99], [3, 99], [4, 99], [5, 99], [6, 99]]
+
+[[target]]
+npc = 8275
+label = "Duradel, combat 99"
+skills = [[0, 99], [1, 99], [2, 99], [3, 99], [4, 99], [5, 99], [6, 99]]

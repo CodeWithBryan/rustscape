@@ -51,8 +51,14 @@ impl Live {
                     f.allow_tolerance,
                 )
             });
-            let mut ai = Ai::new(Arc::new(DefaultBehaviour), Arc::new(PlainNpc));
+            // behavior = NPCBehavior.forId(id) (the slayer behaviours of
+            // super::super::slayer); task = Tasks.forId(id) (configure).
+            let id = self.inner.npcs.rows.get(&node).map(|row| row.id)?;
+            let behaviour = super::super::slayer::behaviour_for(id)
+                .unwrap_or_else(|| Arc::new(DefaultBehaviour));
+            let mut ai = Ai::new(behaviour, Arc::new(PlainNpc));
             ai.invisible = invisible;
+            ai.task = super::super::slayer::npc_task_level(id);
             if let Some((radius, switching, chance, tolerance)) = fields {
                 let behaviour: Arc<dyn AggressiveBehaviour<Live>> =
                     if self.inner.combat.wilderness_aggressors.contains(&node) {

@@ -93,6 +93,22 @@ pub enum Queued {
     Ammo(crate::world::fletching_ammo::Script, i32),
     /// A farming handler's script (super::items::farming).
     Farming(crate::world::farming::actions::Script),
+    /// WildernessCourse's stepping stones: the `fail` the script captured.
+    WildStones(bool),
+    /// SteppingStoneShortcut's: the destination and the offset.
+    SteppingStones([i32; 3], (i32, i32)),
+    /// StileShortcut's and the grapples' scripts.
+    AgilityListener(crate::world::agility_grapples::Script),
+    /// ContentAPI forceMove's script (StileShortcut's).
+    ForceMove(crate::definitions::item::Shared<super::items::agility::ForceMove>),
+    /// A queued lambda of the standard book's listeners
+    /// (`world::spells::modern`): home teleport and orb charging.
+    ModernSpell(std::sync::Mutex<crate::world::spells::modern::Script>),
+    /// MixScript's script (`world::cooking_recipes`): the mix and its sets.
+    CookingMix(crate::world::cooking_recipes::Mix, i32),
+    /// MysteriousRuinListener's scripts (the teleport into the altar, the
+    /// equipment's varbits).
+    Ruin(crate::world::runecrafting::ruins::Script),
 }
 impl NativeObject for Queued {}
 
@@ -110,6 +126,11 @@ pub enum ScriptCall {
     Clear,
     /// `queueScript(player, delay, strength, persist, script)`.
     Queue(Function, i32, Strength, bool),
+    /// `player.scripts.removeWeakScripts()`.
+    RemoveWeak,
+    /// `setCurrentScriptState(player, state)`: one below on the active
+    /// script; without one, the warning and (in dev mode) the failure.
+    SetState(i32),
 }
 
 fn refused(what: &str) -> scripts::Error {
@@ -435,6 +456,19 @@ impl Live {
                 }
                 Some(Queued::BoneBury(id, item)) => self.bone_bury_queued(&p, *id, item),
                 Some(Queued::AltarTrap) => self.altar_trap_queued(&p),
+                Some(Queued::WildStones(fail)) => self.agility_stones_queued(&p, *fail, stage),
+                Some(Queued::SteppingStones(dest, offset)) => {
+                    self.agility_stepping_queued(&p, *dest, *offset)
+                }
+                Some(Queued::AgilityListener(script)) => {
+                    self.agility_listener_queued(&p, *script, stage)
+                }
+                Some(Queued::ForceMove(m)) => {
+                    let mut body = m.read().clone();
+                    let result = self.agility_force_move_queued(&p, &mut body);
+                    *m.write() = body;
+                    result
+                }
                 Some(Queued::LogCraft(craft, amount)) => {
                     self.log_fletching_queued(&p, *craft, *amount, stage)
                 }
@@ -445,6 +479,11 @@ impl Live {
                     self.fletching_ammo_queued(&p, script, *amount, stage)
                 }
                 Some(Queued::Farming(script)) => self.farming_queued(&p, script, stage),
+                Some(Queued::ModernSpell(script)) => self.modern_spell_script(&p, script, stage),
+                Some(Queued::CookingMix(mix, sets)) => {
+                    self.cooking_mix_queued(&p, mix, *sets, stage)
+                }
+                Some(Queued::Ruin(script)) => self.ruin_script(&p, *script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),
@@ -456,6 +495,40 @@ impl Live {
     /// A call of a content body into its player's `ScriptProcessor`.
     pub fn script_call(&mut self, p: &P, call: ScriptCall) -> scripts::Result<bool> {
         let owner = p.0.clone();
+        if let ScriptCall::SetState(value) = call {
+            let processor = self
+                .inner
+                .state
+                .scripts(&owner)
+                .map_err(script_runtime::error)?;
+            match processor.active() {
+                Some(script) => {
+                    script.write().state = value.wrapping_sub(1);
+                    return Ok(true);
+                }
+                None => {
+                    self.inner.log_line(
+                        "[WARN] ContentAPI: Tried to set a script state when no script was being ran!"
+                            .into(),
+                    );
+                    if !self.inner.settings.dev_mode {
+                        return Ok(false);
+                    }
+                    return Err(scripts::Error::Binding(
+                        "java.lang.IllegalStateException: Script execution mistake - check stack trace and above warning log!".into(),
+                    ));
+                }
+            }
+        }
+        if let ScriptCall::RemoveWeak = call {
+            let processor = self
+                .inner
+                .state
+                .scripts(&owner)
+                .map_err(script_runtime::error)?;
+            processor.remove_weak();
+            return Ok(true);
+        }
         self.with_walk_host(|state, host| {
             let processor = state.scripts(&owner).map_err(script_runtime::error)?;
             let mut ctx = script_runtime::Context::new(state, host, &processor)?;
@@ -468,6 +541,7 @@ impl Live {
                     processor.reset(state, &mut ctx)?;
                     Ok(true)
                 }
+                ScriptCall::RemoveWeak | ScriptCall::SetState(_) => Ok(true),
                 ScriptCall::Queue(function, delay, strength, persist) => {
                     processor.queue_script(
                         Some(function),

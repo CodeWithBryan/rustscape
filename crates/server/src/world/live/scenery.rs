@@ -116,12 +116,18 @@ pub enum SceneryPlugin {
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
     Oven,
+    /// DairyChurnOptionPlugin (super::items::cooking_recipes).
+    Churn,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
     Loom,
     /// CropHarvester and InspectionHandler (super::items::farming).
     Patch(super::items::farming::PatchPlugin),
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
     Agility(super::items::agility::CoursePlugin),
+    /// HunterPlugin (super::items::hunter).
+    Hunter,
+    /// RunecraftingPlugin (super::items::runecrafting).
+    Runecrafting,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -136,9 +142,12 @@ impl SceneryPlugin {
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
+            Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Patch(plugin) => plugin.class(),
             Self::Agility(course) => course.class(),
+            Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
+            Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -154,9 +163,14 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::Wheel
             | Self::Oven
+            | Self::Churn
             | Self::Loom
             | Self::Patch(_)
             | Self::Agility(_) => true,
+            // HunterPlugin.isWalk(): false.
+            Self::Hunter => false,
+            // RunecraftingPlugin.isWalk(): false.
+            Self::Runecrafting => false,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -172,9 +186,14 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::Wheel
             | Self::Oven
+            | Self::Churn
             | Self::Loom
             | Self::Patch(_)
             | Self::Agility(_) => false,
+            // HunterPlugin.isWalk(player, node): a scenery is not an Item.
+            Self::Hunter => true,
+            // RunecraftingPlugin.isWalk(player, node): not an item.
+            Self::Runecrafting => true,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -190,9 +209,12 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::Wheel
             | Self::Oven
+            | Self::Churn
             | Self::Loom
             | Self::Patch(_)
-            | Self::Agility(_) => true,
+            | Self::Agility(_)
+            | Self::Hunter => true,
+            Self::Runecrafting => true,
         }
     }
 }
@@ -267,13 +289,31 @@ impl WalkHost<'_> {
             return Ok(SceneryPlugin::Oven);
         }
         if handler
+            .value::<super::items::cooking_recipes::ChurnPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Churn);
+        }
+        if handler
             .value::<super::items::crafting_weaving::WeavePlugin>()
             .is_some()
         {
             return Ok(SceneryPlugin::Loom);
         }
+        if handler
+            .value::<super::items::hunter::HunterPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Hunter);
+        }
         if let Some(course) = handler.value::<super::items::agility::CoursePlugin>() {
             return Ok(SceneryPlugin::Agility(*course));
+        }
+        if handler
+            .value::<super::items::runecrafting::RunecraftingPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Runecrafting);
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

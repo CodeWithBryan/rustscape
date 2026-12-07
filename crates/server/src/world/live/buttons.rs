@@ -192,12 +192,27 @@ impl interface_packets::Context for Buttons<'_> {
         if plugin.value::<crate::world::trade::TradePlugin>().is_some() {
             return self.live.trade_button(p, c, b).map_err(ui);
         }
+        // SlayerRewardPlugin on 161, 163 and 164 (super::slayer).
+        if plugin.value::<super::slayer::SlayerRewards>().is_some() {
+            let id = c.read().id;
+            return self
+                .live
+                .slayer_reward_button(&Self::p(p), id, b.button)
+                .map_err(ui);
+        }
         // SmeltingInterface on 311 (super::items::smelting).
         if plugin
             .value::<super::items::smelting::SmeltPlugin>()
             .is_some()
         {
             return self.live.smelting_button(&Self::p(p), b.button).map_err(ui);
+        }
+        // BoltEnchantingInterface on 432 (super::magic_plugins).
+        if plugin.value::<super::magic_plugins::BoltPlugin>().is_some() {
+            return self
+                .live
+                .bolt_button(&Self::p(p), b.button)
+                .map_err(interfaces::Error::Binding);
         }
         // SmithingInterface on 300 (super::items::smithing).
         if plugin
@@ -226,6 +241,16 @@ impl interface_packets::Context for Buttons<'_> {
             .is_some()
         {
             return self.live.spin_button(&Self::p(p), b).map_err(ui);
+        }
+        // AgilityTicketInterface on 6 (super::items::agility).
+        if plugin
+            .value::<super::items::agility::TicketPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .agility_ticket_button(&Self::p(p), b.button)
+                .map_err(ui);
         }
         let Some(plugin) = plugin.value::<registry::ComponentPlugin>().map(|p| *p) else {
             return Err(interfaces::Error::Binding(

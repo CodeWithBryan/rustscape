@@ -194,7 +194,12 @@ list of what else to run.
 | Grand Exchange | `world/grand_exchange` | [docs/grand-exchange.md](docs/grand-exchange.md) | `suite::grand_exchange::`, `grand-exchange-oracle` |
 | Gathering, and the skills listed in its Rules (firemaking, fletching, thieving, herblore, crafting, agility, ...) | `world/gathering`, `world/live/items` | [docs/gathering.md](docs/gathering.md) | `suite::gathering::`, `gathering-oracle` |
 | Farming (patches, CropGrowth, the patch handlers, compost bins, tool leprechauns, farmers, dig-up, sacks, seedlings and stumps) | `world/farming`, `world/live/farming.rs`, `world/live/items/farming.rs`, `world/live/items/leprechaun.rs`, `world/live/items/farmers.rs`, `world/live/items/dig.rs`, `world/live/items/sacks.rs`, `world/live/items/seedlings.rs`, `oracle/farming` | [docs/farming.md](docs/farming.md) | `suite::farming::`, `farming-oracle`, live_world `farming`, `toolleprechaun` |
+| Agility courses and shortcuts | `world/agility.rs`, `world/agility_shortcuts.rs`, `world/agility_grapples.rs`, `world/agility_pyramid.rs`, `world/agility_brimhaven.rs`, `world/live/items/agility.rs` | [docs/agility.md](docs/agility.md) | `suite::agility::`, `agility-oracle` |
+| Hunter (trap framework; bird snares, box and net traps, deadfalls, rabbit snares, ground "lay", bait on traps, butterfly netting, releases and impling jars live) | `world/hunter`, `world/live/items/hunter.rs` | [docs/hunter.md](docs/hunter.md) | `suite::hunter::`, `hunter-oracle`, live_world `hunter` |
+| Slayer (manager, flags, tasks, masters, kill hook, equipment flags, slayer NPC classes, rewards, the enchanted gem) | `world/slayer`, `world/live/slayer.rs` | [docs/slayer.md](docs/slayer.md) | `suite::slayer::`, `slayer-oracle` |
+| Runecrafting (essence teleport, RunecraftingPlugin, the altars, tiaras, combination runes, essence pouches) | `world/runecrafting`, `world/live/items/runecrafting.rs` | [docs/runecrafting.md](docs/runecrafting.md) | `suite::runecrafting::`, `runecrafting-oracle`, live_world `runecrafting` |
 | Cooking | `world/cooking.rs` | [docs/cooking.md](docs/cooking.md) | `suite::cooking::` (no corpus) |
+| Cooking recipes, dough, wine, churns | `world/cooking_recipes.rs`, `world/live/items/cooking_recipes.rs` | [docs/cooking-recipes.md](docs/cooking-recipes.md) | `suite::cooking_recipes::`, `cooking-recipes-oracle`, live_world `cookrecipes` |
 | Smelting | `world/smelting.rs` | [docs/smelting.md](docs/smelting.md) | `suite::smelting::` (no corpus) |
 | Smithing | `world/smithing.rs` | [docs/smithing.md](docs/smithing.md) | `suite::smithing::` (no corpus) |
 | Equipment registers, creatures, cow milking | `world/equipment_registers`, `world/creatures`, `world/live/items/milking.rs` | [docs/equipment-registers.md](docs/equipment-registers.md) | `suite::equipment_registers::`, `equipment-registers-oracle` |
@@ -204,7 +209,7 @@ list of what else to run.
 | Special attacks | `world/special_attacks` | [docs/special-attacks.md](docs/special-attacks.md) | `suite::special_attacks::`, `special-attacks-oracle` |
 | Dragonfire and switching attacks | `world/dragonfire` | [docs/dragonfire.md](docs/dragonfire.md) | `suite::dragonfire::`, `dragonfire-oracle` |
 | Prayer | `world/prayer` | [docs/prayer.md](docs/prayer.md) | `suite::prayer::`, `prayer-oracle` |
-| Spells | `world/spells` | [docs/spells.md](docs/spells.md) | `suite::spells::`, `suite::spell_effects::`, `spells-oracle` |
+| Spells | `world/spells` | [docs/spells.md](docs/spells.md) | `suite::spells::`, `suite::spell_effects::`, `suite::modern_spells::`, `spells-oracle`, `modern-spells-oracle` |
 | Projectile paths and line of sight | `world/pathfinding/projectile.rs` | [docs/projectile.md](docs/projectile.md) | `suite::projectile::`, `projectile-oracle` |
 | Projectiles and their chunk flag | `world/projectiles.rs` | [docs/projectiles.md](docs/projectiles.md) | `suite::projectiles::`, `projectiles-oracle` |
 | Familiars | `world/familiars` | [docs/familiars.md](docs/familiars.md) | `suite::familiars::`, `familiars-oracle` |

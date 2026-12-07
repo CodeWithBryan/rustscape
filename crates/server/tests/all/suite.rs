@@ -112,6 +112,9 @@ pub mod content_timers;
 #[path = "../cooking.rs"]
 pub mod cooking;
 
+#[path = "../cooking_recipes.rs"]
+pub mod cooking_recipes;
+
 #[path = "../core_data.rs"]
 pub mod core_data;
 
@@ -241,6 +244,9 @@ pub mod herblore;
 #[path = "../herblore_tools.rs"]
 pub mod herblore_tools;
 
+#[path = "../hunter.rs"]
+pub mod hunter;
+
 #[path = "../input_prompt.rs"]
 pub mod input_prompt;
 
@@ -303,6 +309,9 @@ pub mod map_chunk_render;
 
 #[path = "../mapscape.rs"]
 pub mod mapscape;
+
+#[path = "../modern_spells.rs"]
+pub mod modern_spells;
 
 #[path = "../movement.rs"]
 pub mod movement;
@@ -421,6 +430,9 @@ pub mod region_queries;
 #[path = "../repository.rs"]
 pub mod repository;
 
+#[path = "../runecrafting.rs"]
+pub mod runecrafting;
+
 #[path = "../saved_data.rs"]
 pub mod saved_data;
 
@@ -462,6 +474,9 @@ pub mod shops;
 
 #[path = "../skills.rs"]
 pub mod skills;
+
+#[path = "../slayer.rs"]
+pub mod slayer;
 
 #[path = "../smelting.rs"]
 pub mod smelting;

@@ -12,31 +12,64 @@ public class Player extends core.game.node.entity.Entity {
         public void sendMessage(String message) { oracle.W.emit("message", message); }
         // sendMessages(String...) is pinned: one sendMessage per message, in order.
         public void sendMessages(final String... messages) { for (String message : messages) sendMessage(message); }
+        // sendSceneryAnimation(object, animation) is the global form (the three-argument form with global true calls it).
+        public void sendSceneryAnimation(core.game.node.scenery.Scenery object, Animation animation) { sendSceneryAnimation(object, animation, true); }
         public void sendSceneryAnimation(core.game.node.scenery.Scenery object, Animation animation, boolean global) {
             oracle.W.emit("scenery_animation", object.getId(), oracle.W.loc(object.getLocation()), oracle.W.anim(animation), global);
-        }
-    }
-    public final class Manager {
-        public boolean run(Pulse pulse, PulseType type) {
-            oracle.W.emit("run_pulse", oracle.W.keep(pulse), type.name());
-            return true;
         }
     }
     public final class Looks {
         public void setAnimations(Animation animation) { oracle.W.emit("render", animation.getId()); }
         public void setAnimations() { oracle.W.emit("render", (Object) null); }
         public void sync() { oracle.W.emit("sync"); }
+        public void setDefaultAnimations() { oracle.W.emit("default_animations"); }
     }
     public final class Settings {
         public void setRunEnergy(double energy) { oracle.W.emit("run_energy", oracle.W.bits(energy)); }
     }
     // The containers BarbarianGuardDialogue compiles against (never run).
     public final class Items {
-        public boolean add(Object item, Player player) { return true; }
+        // AgilityPyramidCourse's add(item, player) is recorded and answered true.
+        public boolean add(Object item, Player player) {
+            oracle.W.emit("inventory_add", ((core.game.node.Node) item).getId());
+            return true;
+        }
         public boolean remove(Object item) { return true; }
         public boolean containsItem(Object item) { return false; }
+        // The arena's and the ticket exchange's calls, recorded: add answers the case's "add" (else true), the others
+        // compare with the case's "tickets".
+        public boolean add(core.game.node.item.Item... items) {
+            for (core.game.node.item.Item item : items) oracle.W.emit("inventory_add", item.getId(), item.getAmount());
+            return !Boolean.FALSE.equals(oracle.W.state.get("add"));
+        }
+        public boolean contains(int id, int amount) {
+            oracle.W.emit("inventory_contains", id, amount);
+            return oracle.W.tickets() >= amount;
+        }
+        public boolean containsItem(core.game.node.item.Item item) {
+            oracle.W.emit("inventory_contains_item", item.getId(), item.getAmount());
+            return oracle.W.tickets() >= item.getAmount();
+        }
+        public boolean remove(core.game.node.item.Item item) {
+            oracle.W.emit("inventory_remove", item.getId(), item.getAmount());
+            return !Boolean.FALSE.equals(oracle.W.state.get("remove"));
+        }
     }
     private final Items items = new Items();
+    // getSavedData().getActivityData()'s topGrabbed: recorded, the case's "top".
+    public final class ActivityData {
+        public boolean isTopGrabbed() {
+            oracle.W.emit("top_grabbed");
+            return Boolean.TRUE.equals(oracle.W.state.get("top"));
+        }
+        public void setTopGrabbed(boolean grabbed) { oracle.W.emit("set_top_grabbed", grabbed); }
+    }
+    public final class SavedData {
+        private final ActivityData activity = new ActivityData();
+        public ActivityData getActivityData() { return activity; }
+    }
+    private final SavedData savedData = new SavedData();
+    public SavedData getSavedData() { return savedData; }
     private final core.game.dialogue.DialogueInterpreter interpreter = new core.game.dialogue.DialogueInterpreter();
     public Items getInventory() { return items; }
     public Items getBank() { return items; }
@@ -45,7 +78,6 @@ public class Player extends core.game.node.entity.Entity {
     public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     private final Skills skills = new Skills();
     private final Dispatch dispatch = new Dispatch();
-    private final Manager manager = new Manager();
     private final Looks looks = new Looks();
     private final Settings settings = new Settings();
     /** put and remove are recorded; the listeners are kept for the driver's "logout". */
@@ -59,9 +91,22 @@ public class Player extends core.game.node.entity.Entity {
             return super.remove(key);
         }
     };
+    private final core.game.node.entity.player.link.InterfaceManager interfaceManager = new core.game.node.entity.player.link.InterfaceManager();
+    public core.game.node.entity.player.link.InterfaceManager getInterfaceManager() { return interfaceManager; }
     public Skills getSkills() { return skills; }
+    // Player.sendMessage is sendMessages(message): the packet dispatch's, recorded.
+    public void sendMessage(String message) { dispatch.sendMessage(message); }
+    public void debug(String text) { oracle.W.emit("debug", text); }
+    /** The quest repository's isComplete, answered from the case's "quests". */
+    public final class Quests {
+        public boolean isComplete(content.data.Quests quest) {
+            oracle.W.emit("quest_complete", quest.name());
+            return oracle.W.quest(quest.name());
+        }
+    }
+    private final Quests quests = new Quests();
+    public Quests getQuestRepository() { return quests; }
     public Dispatch getPacketDispatch() { return dispatch; }
-    public Manager getPulseManager() { return manager; }
     public Looks getAppearance() { return looks; }
     public Settings getSettings() { return settings; }
     @SuppressWarnings("unchecked")

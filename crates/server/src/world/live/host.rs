@@ -235,6 +235,10 @@ impl Live {
                     self.follow_arrival(&option);
                     None
                 }
+                Deferred::SpellMotion(option, overridden) => Some(
+                    self.spell_motion_arrival(&option, overridden)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::CloseChatbox(node) => self.player_of(node).map(|p| {
                     let (ui, manager) = self.ui_of(&p);
                     interfaces::close_chatbox(ui, &manager)
@@ -262,10 +266,23 @@ impl Live {
                     self.run_handler_calls(vec![call]);
                     None
                 }
+                Deferred::HunterGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    self.hunter_ground_option(player, item, &option);
+                    None
+                }
                 Deferred::RegionMove(node, from, to) => Some(
                     self.region_move(&node, from, to)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::HunterTick(node) => self.player_of(node).map(|p| {
+                    self.hunter_player_tick(&p).map_err(|e| {
+                        interfaces::Error::Binding(format!("HunterManager.process: {e:?}"))
+                    })
+                }),
                 Deferred::SelectTarget(node) => self.combat_entity(node).map(|npc| {
                     self.npc_select_target(&npc)
                         .map(|_| ())
@@ -289,6 +306,18 @@ impl Live {
                     object,
                 } => Some(
                     self.scenery_listener_run(player, id, &option, object)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
+                Deferred::PyramidTrap(player, from, to) => Some(
+                    self.pyramid_trap(&P(player), from.coordinates(), to.coordinates())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
+                Deferred::BrimTrap(player, from, to) => Some(
+                    self.brim_trap(&P(player), from.coordinates(), to.coordinates())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
+                Deferred::BrimInteract(player, object) => Some(
+                    self.brim_interact(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
                 Deferred::CloseDialogue(node) => self.player_of(node).map(|p| {
@@ -536,8 +565,17 @@ impl repository::Host<P> for Live {
             .map(|_| ())
             .map_err(repository::Error::from)
     }
-    fn world_logout_listeners(&mut self, _: &P) -> repository::Result<()> {
-        for _ in 0..self.logout_listeners.len() {
+    fn world_logout_listeners(&mut self, p: &P) -> repository::Result<()> {
+        for i in 0..self.logout_listeners.len() {
+            // HunterManager (super::items::hunter).
+            if self.logout_listeners[i] == crate::world::hunter::MANAGER_CLASS
+                && self.walk.hunter.installed
+            {
+                self.hunter_logout(p).map_err(|e| {
+                    repository::Error::Exception(format!("HunterManager.logout: {e:?}"))
+                })?;
+                continue;
+            }
             self.inner
                 .not_ported
                 .skip("GameWorld.logoutListeners (content listeners by class name)");
@@ -1074,7 +1112,19 @@ impl login::Host<P> for Live {
         self.inner
             .with_profile(p, |profile| profile.properties.spawn_location = location)
     }
-    fn login_listener(&mut self, _: &str, _: &P) -> login::Result<()> {
+    fn login_listener(&mut self, class: &str, p: &P) -> login::Result<()> {
+        // HunterManager (super::items::hunter).
+        if class == crate::world::hunter::MANAGER_CLASS && self.walk.hunter.installed {
+            return self.hunter_login(p).map_err(|e| match e {
+                crate::world::hunter::Error::Binding(m) => login::Error::Native(m),
+                e => login::Error::Exception(format!("HunterManager.login: {e:?}")),
+            });
+        }
+        if class == super::slayer::CLASS {
+            // SlayerManager.login (super::slayer).
+            self.slayer_login(p);
+            return Ok(());
+        }
         self.inner
             .not_ported
             .skip("GameWorld.loginListeners (content listeners by class name)");
@@ -1750,6 +1800,19 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.stall_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // TrapCreatePulse and TrapDismantlePulse (super::items::hunter).
+            if let Some(result) = self.hunter_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BNetPulse (super::items::hunter).
+            if let Some(result) = self.hunter_net_body(pulse) {
+                return result.map_err(fail);
+            }
+            // EssenceTeleport's and RunecraftingPlugin's pulses
+            // (super::items::runecrafting).
+            if let Some(result) = self.runecrafting_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // SmithingPulse (super::items::smithing).
             if let Some(result) = self.smithing_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -1771,6 +1834,11 @@ impl driver::Host<P> for Live {
             }
             // HerblorePulse (super::items::herblore).
             if let Some(result) = self.herblore_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The cooking recipes' pulses and WineFermentingPulse
+            // (super::items::cooking_recipes).
+            if let Some(result) = self.cooking_recipe_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // GemCutPulse and ChiselLimestonePulse
@@ -1903,6 +1971,9 @@ impl driver::Host<P> for Live {
             None => world.pulses(),
         })
         .map_err(fail)?;
+        // The trap catch pulses GameWorld.Pulser holds (super::items::hunter):
+        // after the world runner's other pulses.
+        self.hunter_tick().map_err(fail)?;
         // GameWorld.tickListeners: the installed ones (super::content).
         self.content_tick_listeners().map_err(fail)?;
         // Shops.tick() (after GraveController in the scan's order).

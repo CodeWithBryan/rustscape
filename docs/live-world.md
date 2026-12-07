@@ -94,10 +94,22 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   Treasure) through MagicSpell.castSpell and the combat pulse, the
   spell-on-entity packets (items/component_use.rs), a TeleportManager per
   entity whose pulses run on the world runner with their stop override
-  through driver::Host::pulse_stop, and ModernListeners' Varrock, Lumbridge
-  and Falador teleports from the magic tab; the live_world magic, effects
-  and teleport scenarios cover them. Content, NPC spells, the other spell
-  listeners and teleports, ForceMovement,
+  through driver::Host::pulse_stop, and SpellListeners.run with every
+  ModernListeners listener (world/live/modern_spells.rs over
+  spells::modern) from the magic tab and the spell packets (the charge
+  orbs' movement pulse on the live walk and their skill dialogue), and the
+  non-combat MagicSpell plugins (world/live/magic_plugins.rs over
+  spells::plugins: enchanting, bolt enchanting with interface 432, Charge
+  with its SpellCharge timer, Telekinetic grab, Bounty locate); the
+  live_world magic, effects, teleport, modernteleports, alchemy,
+  superheat, bonesto, chargeorb, enchant, bolts, charge, telegrab and
+  bountylocate scenarios cover them. A listener movement pulse runs on the
+  walk: keep `player_walk::Services::movement_update` answering only an
+  approach whose option is in `walk.spell_motions`, the range before the
+  line of sight, and the step (`Deferred::SpellMotion`) run with the whole
+  world. Content, NPC spells, the house teleport, TeleotherSpells, the Mage
+  Training Arena (MTAListeners and the plugins' MTA parts), Bounty Hunter,
+  the lunar book, ForceMovement,
   quick chat, the Grand Exchange and region unloading remain open; commands
   are world/live/commands.rs (`::setlevel` there is ported without a
   corpus; the refusals and what any player can do under dev = true are in
@@ -238,8 +250,8 @@ listeners, quests, tutorial, content item, NPC and scenery handlers other
 than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
-other than the Gnome Stronghold and Barbarian Outpost courses' and the first
-eight agility shortcuts' (docs/agility.md),
+other than the Gnome Stronghold, Barbarian Outpost and Wilderness courses'
+and the agility shortcuts', the stile's and the grapples' (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.
@@ -293,6 +305,7 @@ modes of `rs09-server` are unchanged.
 | small item-on-object listeners | `SapCollectListener`, `PoisonFountainListener`, `HairdresserCheeseListener`, `FishEasterEgg`, `GWDEntranceRopeListener`, `CoalTruckListener`, `KaramjaBananaCrateListener`, `SwampHoleRopeListener` | `items/withobject.rs`: `world::item_on_object` (ported without a JVM corpus, docs/item-on-object.md), registered at boot by `install_content_use` when the class scan names the class, with `WithObject` as its `Host` over `Everyday`'s services (the canonical inventory with its listeners, the animator, messages) plus `Container.replace` on the inventory, the action locks (`lock`, `unlock`), the player's attributes (a `/save:` key is saved), the persisted Falador diary (`finishTask`), `setVarbit`, and for the coal truck `sendDialogue`, the inventory's free slots and amounts, and the persisted Seers' Village diary (`isComplete`, `updateTask`, `finishTask`; an Int `setAttribute` runs the diary's coal truck `onAttributeSet` branch only, not the other diaries' attribute hooks). The truck's two options are scenery `on` listeners: `scenery.rs` defers `InteractionListeners.run` to `Live::scenery_listener_run` (the walk and the arrival's lambda); its `ZoneMonitor.interact` for a scenery answers false (of `ZoneBuilder.startup`'s six zones only WildernessZone and DarkZone override `interact`, for a Revenant NPC and for an Item). The banana crate and the swamp rope read and write the canonical player's `savedData.globalData` (`luthasTask`, `karamjaBananas`, `lumbridgeRope`), and the rope's `sendItemDialogue` is the interpreter's `sendItemMessage`. The use-with lambdas run at the arrival of `run_use`; the sap bucket's "empty" is an `on` listener run from the item option path (`items.rs` `invoke_on`). The three pulses are STANDARD pulses of the player's canonical pulse manager on `GameWorld.Pulser`, dispatched by identity (`WithObjectWorld`) |
 | woodcutting pulse | `AxeOnTree`, `WoodcuttingSkillPulse` | `items/woodcutting.rs`: AxeOnTree (registered with the listeners above) runs `gathering::woodcutting::Pulse` (verified by the gathering corpus) as a STANDARD pulse of the player's canonical pulse manager, dispatched by identity (`WoodcuttingWorld`); `Pulse.update`'s inactive-node check reads the tree's active flag, and `stop()` (the animation reset) also runs when the manager stops it. `Chop` is its `service::Context` over the live world, written without a corpus of its own: the tree's id and active flag, `Scenery.transform` and `SceneryBuilder.replace` (the stump for the respawn duration, restored by the scene's pulse), the player's location, animator, messages, attributes, Skills, the canonical inventory and equipment, the Seers' Village diary, the interpreter's plain dialogue, item names, the local players, the player count, the synth sound, `RandomFunction.RANDOM` and `ThreadLocalRandom`. Skipped or defaulted by name: skillcape perks, bird nests, the adze's projectile. A farmed tree's fall is farming's (`forObject`, `getPatchFor`, the patch state, StumpGrowth) |
 | cooking | `CookingRewrite` (the use-with listener, `cook`), `StandardCookingPulse`, `PieCookingPulse`, `PizzaCookingPulse`, `IntentionalBurnPulse`, `CookingDialogue`, `CookableItems` | `items/cooking.rs`: `world::cooking` with `Cook` as its `Host` (the canonical inventory and equipment, the native Skills for the level and the experience, `RandomFunction.RANDOM` for the burn roll and the spit, messages, the synth sound, the animator at HIGH priority, the ground manager for a spit or cake tin that does not fit, the `stats_manager:food_cooked` attribute); registered in the native InteractionListeners at boot with the other content use-with classes; a cooking pulse is a STANDARD pulse of the player's canonical pulse manager on `GameWorld.Pulser` (`start()` runs inside `PulseManager.run`; `reward`'s `setDelay` is copied to the pulse object), dispatched by identity; CookingDialogue is a DialogueFile of the player's native interpreter (the chatbox 307 with its item, text and child positions, the sinew options) and Cook-X is an input prompt (`world::input_prompt`) whose script is the dialogue's handler |
+| cooking recipes | CakeListener, CoconutListener, DoughMakingListener (DoughMakeDialogue), NettleTeaListener, SaucyKebabListener, SkeweredFoodListener, TeaInteraction, WatermelonSliceListener, WineFermentListener (WineFermentingPulse), the `recipe` package (`standardMix`, MixHandler, MixScript), ChocolateBarCutter, MakeStewPlugin, DairyChurnOptionPlugin, DairyChurnDialogue, DairyChurnPulse | `items/cooking_recipes.rs`: `world::cooking_recipes` (cooking-recipes-oracle, docs/cooking-recipes.md) with `Chef` as its `Host`; the listener classes defined at their place in the class scan, the two `UseWithHandler`s 21 and 22, the churns' "churn" option as `SceneryPlugin::Churn`, DoughMakeDialogue a native DialogueFile, MixScript a WEAK queued script, WineFermentingPulse on the world pulser. Refused by name: `TutorialStage.load` (dough before the tutorial is complete). |
 | cow milking | `CowMilkingPlugin`, its `BucketHandler`; `UseWithHandler.HANDLERS`, `UseWithHandler$3` | `items/milking.rs`: `world::creatures::cow_milking` (replayed against the equipment-registers oracle) with the live world as `equipment_registers::Host` and `creatures::Host`, joined for this class only (the canonical inventory, the animator, the synth sound, messages; every service of the other creature and equipment-register classes refuses by name). `newInstance` runs at boot when the class scan names the plugin: "option:milk" on the definitions of the dairy cows 8689 and 12111 and "steal-cowbell" on scenery's option handlers (a `scenery::SceneryPlugin` beside the global handlers', run after the legacy walk and arrival), and the BucketHandler for the two cows in the world's `use_with::Registry`, which `processUseWith` now reads: its MovementPulse is the two-argument one (no `getDestination` override), its arrival faces the cow (`Node.getFaceLocation`) and runs `handle`. The milking pulse is a `CreaturePulse` run by the player's pulse manager (STANDARD), updated every tick by the world's runner; its `stop()` override (the animation reset) also runs when the manager stops it (`Deferred::ContentStop`). Without a bucket or a pail, `open(3807, true, true)` opens the ported GillieGroatsDialogue through the player's interpreter (docs/gillie-groats-dialogue.md, live_world `nomilk`); 70099 ("steal-cowbell") refuses by name |
 | smelting | `FurnaceOptionPlugin`, its `SmeltUseWithHandler`, `SmeltingInterface`, `SmeltingPulse`, `Bar` | `items/smelting.rs`: `world::smelting` (ported without a JVM corpus, docs/smelting.md) with `Smelt` as its `Host` (the canonical inventory and equipment, the native Skills, the persisted diaries, `RandomFunction.RANDOM`, the animator, the synth sound, attributes, the numeric input prompt). `newInstance` runs at boot when the class scan names the plugin: "smelt" and "smelt-ore" on scenery's option handlers and "option:use" on 3044 and 21303 (a `scenery::SceneryPlugin`, whose `getDestination` is null: no "Donator Zone" is registered), and the SmeltUseWithHandler for the thirteen furnaces in the world's `use_with::Registry` (the two-argument MovementPulse). SmeltingInterface is the component plugin of 311 when the scan names it (`buttons.rs`); Smelt-X is a script of the input prompt (`talk.rs`). A smelting pulse is a STANDARD pulse of the player's canonical pulse manager on `GameWorld.Pulser`, dispatched by identity, whose `stop()` also runs when the manager stops it |
 | smithing | `SmithingPlugin` and its anonymous `OptionHandler`, `SmithingBuilder`, `SmithingInterface`, `SmithingPulse`, `Bars`, `BarType`, `SmithingType`; `InterfaceContainer.generateItems` | `items/smithing.rs`: `world::smithing` (ported without a JVM corpus, docs/smithing.md) with `Smith` as its `Host` (the canonical inventory, the native Skills, the interpreter's plain dialogue, the interface manager, the persisted diaries, the animator, the numeric input prompt; `generateItems` as the client script 150, the access mask and the item container with the key counter in `SmithingWorld`; the three game attributes kept per player). `newInstance` runs at boot when the class scan names the plugin: the handler for the nine anvils in the world's `use_with::Registry` (the two-argument MovementPulse) and the OptionHandler on 42027's "option:smith" (a `scenery::SceneryPlugin`). SmithingInterface is the component plugin of 300 when the scan names it (`buttons.rs`); Make-X is a script of the input prompt (`talk.rs`). A smithing pulse is a STANDARD pulse of the player's canonical pulse manager on `GameWorld.Pulser` (`reward`'s `setDelay` is copied to the pulse object), dispatched by identity, whose `stop()` also runs when the manager stops it |
@@ -315,6 +328,7 @@ modes of `rs09-server` are unchanged.
 | dialogue | `DialogueInterpreter` (one per player), `DialoguePlugin`/`DialogueFile`, DialogueLabeller/DialogueBuilder, the ContinueOption branch | `talk.rs`: `world::dialogue` and `world::dialogue_dsl` with the live world as `dialogue::Host`, `dialogue_dsl::Host` and `banker::BankHost` (interface packets through the player's packet counter, the chatbox through the native InterfaceManager, attributes, NPC id, `setDialoguePlayer`, the NPC's walking queue reset and pulse clear, definitions); an interpreter made the first time a player's is asked for; `interface_packets::continue_option` over it (`buttons.rs`); `DialogueInterpreter.close()` from IfAction, the walk request (right after the request returns) and the trade; `DialogueClosed` hooks run from the close event; `Component.setUnclosable`'s close event. The plugin registry holds SkillDialoguePlugin (`items/fletching.rs`), LeatherCraftDialogue (`items/crafting_leather.rs`) and the ported content plugins marked live (its `PORT`, `live: true`) (registered by `ported/mod.rs` in scan order among themselves, after the other installs; a failing `init()` is printed and skipped as in ClassScanner.definePlugin: Donie, docs/donie-dialogue.md; the Lumbridge combat tutors Harlan, Nemarti and Mikasi, docs/combat-tutors.md; the six Lumbridge skill tutors and the Lumbridge Guide, docs/lumbridge-tutors.md; SmithingApparenticeDialogue for the Lumbridge Smelting tutor 4904 and the Varrock Smithing apprentice 7959 (`world::content::varrock`, no outside call, nothing refused; docs/lumbridge-tutors.md; LumbridgeInstructorNPC, the tutors' AbstractNPC, is still not ported); docs/content-porting.md) |
 | farming growth | `CropGrowth` (`PersistTimer` "farming:crops": `run`, `onRegister`, `getInitialRunDelay`, `save`, `parse`), `Patch`, the farming varbits | `farming.rs` (docs/farming.md): `world::farming` over the player's varbits (cache layouts), the clock, `LocalTime` minute (UTC) and the shared random; `Farmed` answers the timer in the tick, at login and at save. `items/farming.rs`: UseWithPatchHandler (items on a patch), PatchRaker, CropHarvester ("harvest", "pick"), InspectionHandler ("inspect"), HealthChecker ("check-health"), FruitAndBerryPicker and FruitTreeChopper over `world::farming::actions`, their pulses STANDARD pulses of the player's pulse manager and their scripts WEAK scripts. Scenario `farming` (a saved patch through login, `::grow` and the logout save; then rake, plant, `::grow` and harvest on the Falador allotment; then `::diseasecrops`, inspect and plant cure). The compost bins (CompostBinOptionHandler, UseWithBinHandler, the `Compost` timer) and the tool leprechauns (`items/leprechaun.rs`: ToolLeprechaunInterface's listeners on 125 and 126, the amount prompts, LeprechaunNoter, ToolLeprechaunHandler's "exchange"; their three dialogues through the content kit) are bound too; the farmers' protection (`items/farmers.rs`: FarmerPayOptionHandler's "pay" options, FarmerPayOptionDialogue as a native DialogueFile) is bound too; DigUpPatchDialogue is a native DialoguePlugin (`items/dig.rs`); SackBasketOptionHandler is on the sacks' and baskets' item definitions (`items/sacks.rs`); SeedlingListener's use-with lambdas and the SeedlingGrowth and StumpGrowth timers (`items/seedlings.rs`, `farming.rs`) are bound too; the `farming` scenario ends with the shed, pay, dig, sack, seed and stump parts and `toolleprechaun` (tests/live_dialogues) walks the dialogue. Refused by name: the Vinesweeper teleport. Not bound: FarmingPatchZone, GardenerDialoguePlugin |
 | content's everyday services | ContentAPI's item, attribute, varp, animation, chat, interface, message, skill and openNpcShop functions; `Container.add/remove/contains/containsItem/freeSlots/hasSpaceFor/getAmount/get`, `Entity.sendChat/animate/graphics/visualize`, `Animator.forceAnimation`, `Player.get/set/removeAttribute`, `Skills.addExperience` | `ported/everyday.rs` (`content::Services`, docs/content-porting.md "Shared services"): the ContentAPI functions run the ported bodies of `world::content_api` over the live binding `ported/content_api.rs` (`LiveApi`, docs/content-api.md), every member it does not bind refused by name; the other calls go to the canonical containers through their listeners, the NPC's ForceChat mask, the player's or NPC's `Animator`, the canonical GameAttributes and skills. Refused by name: a player's `sendChat`. A test-only probe dialogue (world/content/probe.rs, `boot::Options::content_probe`, never set by `rs09-server`) checks them live in the `everyday` scenario |
+| slayer | `SlayerManager` (its login listener, save section and `NPCKilled` hook), `SlayerFlags`, `SlayerUtils`, `Master`, `Tasks`; `SlayerMasterDialogue` | `slayer.rs` (`world::slayer`, docs/slayer.md) and `ported/slayer_master_dialogue.rs` (docs/slayer-master-dialogue.md): one manager per player made at login, saved and parsed in the save's `slayer` section, a kill of a task NPC rewarding Slayer experience, the task varp 2502 and completion; the six masters assign tasks and the gem. Refused by name: `AchievementDiary.finishTask` (Vannaka's and Duradel's assignments), `FOGGlovesManager.updateCharges`, the Varrock diary statics, Animal Magnetism's `setStage`. Combat (`slayer::combat`): `SlayerEquipmentFlags` (equip, unequip, death), the black mask/slayer helmet bonus and the task for the combat handlers, `NPC.task` (the Slayer level to wound a task monster), BansheeNPC, GargoyleNPC and its rock hammer, KuraskNPC, DesertLizardPlugin and its ice cooler, TurothBehavior and RockSlug with its salt. Rewards (`slayer::rewards`): SlayerRewardPlugin on 161, 163 and 164, the masters' "rewards" (SlayerMasterPlugin), SlayerHelmCraftPlugin. The enchanted gem: EnchantedGemListener's dialogue file on the native interpreter (`items/everyday.rs`, `EverydayFile`) with the manager's answers. Not ported: the helm's "disassemble" (item definition option handlers), the other slayer NPC classes |
 | Lumbridge combat tutors | `HarlanDialogue` (705), `RangedTutorDialogue` (Nemarti, 1861), `MagicTutorDialogue` (Mikasi, 4707), `GameInstructorPlugin` (Claim) | `ported/` (`world::content::lumbridge`, docs/combat-tutors.md): the three plugins in the live `content::PORTS` (Talk-to through NPCTalkListener); GameInstructorPlugin in `content::LIVE_NPC_OPTION_HANDLERS`, its `newInstance` run at boot in scan order, storing one handler under "option:claim" in the definitions of 4707 and 1861 (`walk.npc_definition_handlers`, read by the NPC InteractPlugin before OPTION_HANDLERS); the legacy walk to the NPC (OptionHandler's null `getDestination` for an NPC option handler without an override) and its `handle` deferred to run with the whole world (`Deferred::ContentNpcHandler`, `ported/npc_options.rs`); the shared `tutors::Host` (`ported/tutors.rs`): the canonical inventory, bank and equipment through their listeners, the canonical skills, the saved `GlobalData.tutor_claim`, the wall clock, the ground item manager. Refused by name: `Skillcape.purchase` (Harlan's Defence cape at 99). Not ported: `LumbridgeInstructorNPC` (the tutors keep the start-up's NPC behaviour). Checked live by the `harlan`, `nemarti` and `mikasi` scenarios |
 | Ported listeners (the listener kit) | `BurthorpeBusySoldierListener` (Talk-to on 1061-1064, 1066-1068, 1073, 1074, 1076, 1077), `SawmillListener` (4250: Talk-to, Buy-plank, Trade, the counter destination), `FredChestListener` (37009/37010: Open, Shut, Search) | `ported/listeners.rs` (`world::content`, docs/content-porting.md "The listener kit"): the live `content::LISTENERS` registered at boot in `scan.contentInterfaces` order (defineListeners, then defineDestinationOverrides) into the world's InteractionListeners registry, each handler run at the listener's arrival (`invoke_on`/`invoke_use`) and each override at the walk (`listener_movement`) with the whole world; a class that fails to register is logged ("Error loading content") and the scan goes on. Refused by name: `DialogueInterpreter.open(4250)` from the sawmill's Talk-to (SawmillOperator, its dialogue plugin, is not ported; counted as "DialogueInterpreter.open of a key with no ported dialogue plugin, from a ported listener"), and a ground item node for a ported listener (`listener_node`: the kit has no ground item node). Not ported: SawmillPlankInterface (the plank interface's buttons). Checked live by the `busysoldiers`, `sawmill` and `fredchest` scenarios (tests/live_listeners) |
 | shared content services | `content::Services`, `content::random_between`/`random_below`, the shared `lumbridge::tutors::Host` | `ported/mod.rs` and `ported/tutors.rs`: `GameWorld.settings?.name` and `ServerConstants.SERVER_NAME` (the configured server name), `RandomFunction.RANDOM.nextInt` (the world's shared generator; `IllegalArgumentException` for a bound below 1), the Woodsman's and the candle seller's skill level, mastered skills, inventory `contains` and `remove` (the canonical player); `NPC.openShop(player)` as `Live::npc_open_shop` (`shopping.rs`, **no corpus**: an NPC whose name contains "assistant" opens the shop of the keeper `getId() - 1` that `RegionManager.getNpc(location, id, 16)` finds among the local NPCs, otherwise the NPC's own shop from `Shops.getShopsByNpc()`, false without one, then the open dialogue's `end()`). Refused by name (the dead-end rule closes the dialogue): `AchievementDiary.isComplete`/`updateTask` from content. The live ports on them: Gee (2237) and the candle seller (1834), docs/gee-dialogue.md and docs/candle-seller-dialogue.md, checked live by the `gee` and `candleseller` scenarios (tests/live_dialogues). The Cook (278, `LumbridgeCookDialogue`, docs/cooks-assistant.md, `ported/lumbridge_cook_dialogue.rs`) is live too: its quest calls go through the quest framework (`inner.quest_call`) and its saved attributes through the dialogue host's `setAttribute`; it is walked by the `cooks_assistant` quest scenario (tests/live_quests). Rune Mysteries' Duke Horacio (741), Sedridor (300) and Aubury (553) (docs/rune-mysteries.md, `ported/rune_mysteries.rs`) are live too, registered when the scan reaches the classes that define them (DragonSlayer, WizardTowerPlugin: `content::DEFINED_BY`): quest calls through `inner.quest_call` (RuneMysteries is in `live::quests::PORTED`), a full inventory's item through the ground item manager's `create(item, location, player)`, `player.lock(ticks)` through the action locks, `Skillcape.isMaster` as its one line over the canonical skills; walked by the `rune_mysteries` quest scenario |
@@ -327,7 +341,9 @@ modes of `rs09-server` are unchanged.
 | requests, trade | `RequestManager`, `RequestType`, `TradeModule`, `TradeContainer`, `TradeCloseEvent`, `TradeInterfacePlugin` | `trading.rs`: `world::trade` with `TradeHost` over the whole world; the global handlers' RequestOption listeners ("trade with", "req assist") through the native InteractionListeners; TradeInterfacePlugin on 334/335/336 from IfAction; `trade::ui::Ui<TradeHost>` is the interface context of the Close packet and of a walk's interface close; the alert pulse on `GameWorld.Pulser`, dispatched by identity |
 | player options | `Option._P_ATTACK`/`_P_FOLLOW.setHandler`, `AttackOptionPlugin`, `FollowOptionPlugin` | `follow.rs`: the handlers bound into the option constants (ids of a player handler arena the legacy runtime resolves for a player target); the legacy walk and arrival, the handler run with the whole world right after; FollowOptionPlugin's `MovementPulse(player, target, FOLLOW_ENTITY)` is a movement of the canonical state whose body (`follow_pulse`: face the target, never finish) runs right after the walking call that reached it |
 | spells | `SpellBook.register` of the combat spells, `MagicSpell.castSpell`, `CombatSpell.cast`/`visualize`/`visualizeImpact`/`getMaximumImpact`/`getTargets`/`addExperience`, `meetsRequirements`, `SpellUtils.hasRunes`, `processComponentUseWith`, the magic swing's spell services | `magic.rs`, `items/component_use.rs`: the 53 combat spells of `world::spells::table` in a registry the world owns (`MagicWorld`); `SpellHost` is `world::spells::Host` over the canonical player (skills, inventory, equipment, attributes, the spell book, the persisted autocast spell), the NPC rows, the animators, the live projectiles (`Projectile.transform(...).send()`) and the combat pulse; the combat hosts' spell services answer through `spells::combat`; the spell-on-NPC/player/item/ground item packet (239 and the others of `ComponentUseWith`) runs `world::packet_handlers::component` with the item handlers' context; `WeaponInterface.selectAutoSpell`/`updateInterface` and the weapon tab's `SpellBook.getSpell` lookup answer from the same table. Every one of the 53 is cast, the binds, curses, god spells, Teleblock and the ancient spells through `spells::effects` (ported without a JVM corpus, see below); no player reaches the ancient book yet, so its spells are exercised in process only |
-| teleports | `TeleportManager`, `TeleportPulse` (`pulse`, `stop`), `Entity.isTeleporting`, `SpellListeners.run`, ModernListeners' Varrock, Lumbridge and Falador teleports (`requires`, `sendTeleport`, `removeRunes`, `addXP`, `setDelay`) | `magic.rs`: one `teleport::Manager` per entity; its pulses submitted to `GameWorld.Pulser` and dispatched by identity, their `stop()` override run through the driver's `pulse_stop` hook (`TeleportPulse.stop`: unlock, the `tele-pulse` attribute, the end animation); the destination written to the walking queue's teleport location; the zone monitor's teleport check and `isTeleBlocked`; the magic tab (192) reaches the listeners through the global handlers' `tabs::magic`. The three teleports are ported from the pinned `ModernListeners.kt`/`SpellListener.kt` without a differential corpus of the listeners themselves (the teleport and spell libraries are differentially tested) |
+| teleports | `TeleportManager`, `TeleportPulse` (`pulse`, `stop`), `Entity.isTeleporting` | `magic.rs`: one `teleport::Manager` per entity; its pulses submitted to `GameWorld.Pulser` and dispatched by identity, their `stop()` override run through the driver's `pulse_stop` hook (`TeleportPulse.stop`: unlock, the `tele-pulse` attribute, the end animation); the destination written to the walking queue's teleport location; the zone monitor's teleport check and `isTeleBlocked` |
+| spell listeners | `SpellListeners.run`, `SpellListener` (`requires`, `removeRunes`, `addXP`, `setDelay`), `ModernListeners` (teleports, alchemy, superheat, bones to bananas/peaches, charge orbs), `HomeTeleportHelper` | `modern_spells.rs`: `ModernHost` is `world::spells::modern::Host` (verified by modern-spells-oracle) over the canonical player (attributes, skills, inventory and equipment with their listeners, the walking queue, the pulse manager, timers, locks, the zone monitor, the saved bones-to-peaches unlock), the teleporters above, the quest framework's `hasRequirement`, the diaries (`finishTask`, the completed level), the script processor (the home teleport's and the orb charge's lambdas as `Queued::ModernSpell`; `removeWeakScripts`; `setCurrentScriptState`), the smelting pulse (superheat), the update masks (`sendGraphic`, `sendAnimation`), `visualize`, the synth and area sounds and `ItemAlchemizationEvent`/`SpellCastEvent`/`TeleportEvent`/`ResourceProducedEvent`. The magic tab (192) reaches `run` through the global handlers' `tabs::magic` with no node; `processComponentUseWith` passes the slot's item or the node. The movement pulse of a listener with a scenery node (the charge orbs) is an option approach on the live walk (`walk.spell_motions`; `player_walk::Services::movement_update` stops it in range and sight, `Deferred::SpellMotion` runs `movement_arrive`/`movement_pulse`); `sendSkillDialogue` is a `dialogue_dsl::skill` handler (`OrbHandler`); `object_at` answers the scenery at the tile. Refused by name: the house teleport (`HouseManager`), a movement pulse to a node other than scenery, MTAListeners' playground alchemy and every LunarListeners key (looked up first, as their id-specific keys are). Checked live by `chargeorb` |
+| non-combat spells | `MagicSpell.castSpell` (non-combat), `EnchantSpell`, `EnchantCrossbowSpell` with `BoltEnchantingInterface`, `ChargeSpell` with `SpellCharge`, `TelekineticGrabSpell`, `BountyLocateSpell` | `magic_plugins.rs`: `ModernHost` is also `world::spells::plugins::Host` (verified by modern-spells-oracle); `magic::cast_spell` routes `plugins::registered` spells to `Live::cast_plugin` with a `PluginTarget`; component 432's plugin is `BoltPlugin`; the bolt pulse (player's pulse manager) and grab pulse (world pulser) are tracked in `MagicWorld.plugin_pulses` and dispatched by identity; `SpellCharge` is a content timer (`timers::register_all`, saved as `magic:spellcharge`); the grab's landing graphic is `updates::positioned_graphic`. Answered from the world: `SpellBlocks` (BallInteraction's item 2407), Ahab's beer, the Bounty Hunter extension (none). Refused by name: `PlayerMonitor.log`, the Mage Training Arena's shapes, points and statue, Ahab's dialogue, the bounty services after the extension. Checked live by `enchant`, `bolts`, `charge`, `telegrab`, `bountylocate` |
 | eating, drinking | `ConsumableListener`, `Consumable.consume` of every class, the effects, the potion's dose script | `eating.rs`: `world::consumables` with `Eating` as its `Host` for one player (native Skills taken out of the profile for the call, Settings, the player's clocks, the canonical inventory, the animator, `consumables::join` over the engine timers, the combat pulse's `delayNextAttack`, `manualHit`); the dose message is a SOFT script kept by the world and run at the player's tick once due |
 | lobby | `LoginConfiguration.sendLobbyScreen`, `LastLoginInfo`, `LoginInterface` (378), `configureGameWorld` | a returning character with `tutorial:complete`: the login library's lobby with `LastLoginInfo` (164: the IPv4 address, written at once); the welcome screen's play button (140) through the global handlers (`player.locks.lock("login", 2)`, `closeInterface`, `runTask(1, 0)`) and `configure_game_world` over the live world; `LoginInterface`'s `onClose(378)` (`locks.isLocked("login")`) answers the interface context's `runClose`, so the Close packet the visual client sends before the button leaves the screen open |
 | commands | the `Command` branch of `PacketProcessor.process` (`Decoders530.COMMAND`, `PlayerMonitor.log`, `CommandSystem.parse`), `CommandMapping` from the class scan, `Command.attemptHandling`, the legacy `CommandSet`s, the Moderation, System, Teleport, PlayerAttribute, Misc, Spawn and Stats sets, `DevelopmentCommandSet`'s `setlevel` | `commands.rs`: `world::commands::handle_packet` over the registry `registration::register_all` builds at boot (the class scan's order; `EasterEvent`'s commands only when its `checkActive` is true at boot: April in UTC or `FORCE_EASTER_EVENTS`); `CommandHost` is `commands::Host` and `commands::sets::Host` over the live world. The rights rules are the library's: the account record's rights, `PLAYER_COMMANDS`, `I_AM_A_CHEATER` and `isDevMode` from the configuration (the shipped development configuration has `dev = true`, so every player may run every command, as in the original). Answered natively: messages, the account record and account storage, the location, attributes, `TeleportManager.send` (the live teleporters), `properties.teleportLocation`, `ZoneMonitor.parseCommand`, the canonical inventory, equipment and banks with their listeners, item definitions, the repository's name lookup and players, the saved-data fields the sets read. `setlevel` is content logic ported in the host (`commands.rs`, `CommandHost::setlevel`) from the pinned `DevelopmentCommandSet.kt` over the native Skills (`setStaticLevel`, `setLevel`, `updateCombatLevel`): ported without a corpus, so it is not differentially verified (only the live_world `commands` scenario runs it). `::ban`, `::ipban` and `::jail` are withheld: at boot their registry entries are re-registered in place with their own origin as a content body, so the rights check runs as in the original and the body is refused before any of it runs |
@@ -826,8 +842,9 @@ persists, and `::shutdown`/`::update` were refused.
 - The container listeners of a dying player's inventory and equipment answer
   through that player's context (`CombatWorld.death_subject`) for the length
   of `finalizeDeath`.
-- `SlayerEquipmentFlags.updateFlags` after a death computes nothing: the
-  SlayerManager that keeps the flags is not ported (named skip).- The daily restart is not run: `daily_restart = false` in the pinned
+- `SlayerEquipmentFlags.updateFlags` after a death recomputes the
+  player's slayer equipment flags (docs/slayer.md).
+- The daily restart is not run: `daily_restart = false` in the pinned
   configuration and its ServerStore daily/weekly clears are store archive
   writes that are not ported. `Server.heartbeat` (watchdog off) and the
   network reachability check are not run.
@@ -901,7 +918,7 @@ the termination's `AIRepository.clearAllBots` is a default answer (no bots);
 `addAutoTimers`' GrandExchangeTimer and HolidayRandoms,
 `AggressiveHandler`'s tolerance calls from the NPC renderer,
 `GlobalStats.incrementDeathCount`,
-`SlayerEquipmentFlags.updateFlags` after a death, `PlayerMonitor.log` PK
+`PlayerMonitor.log` PK
 (logged only), `Repository.sendNews` (permadeath),
 `checkForWealthUpdate`,
 BankerNPC's prototype construction, `PlayerMonitor.logTrade` (logged only),
@@ -935,9 +952,7 @@ the classes of the live `content::PORTS` are registered), `DialogueInterpreter.c
 event content), `hasAwaitingGrandExchangeCollections` (false: no offer
 records without the Grand Exchange), `AIRepository.PulseRepository` (no
 bot),
-`SlayerManager.getTask` (no task), `NPC.getTask` outside the timers (null;
-Poison's `onRegister` reads `Tasks.forId(id).levelReq` from
-`world::slayer_tasks`), `DegradableEquipment.checkWeaponDegrades`/`checkArmourDegrades`/
+`DegradableEquipment.checkWeaponDegrades`/`checkArmourDegrades`/
 `degrade` (nothing: no degradable equipment registered),
 `ClueScrollPlugin.ORGANIZED` in a drop roll (none registered),
 the Marathon perk (false), `Player.logoutListeners` (empty),
@@ -962,7 +977,7 @@ SmithingPlugin, GrindItemPlugin and HerbTarPlugin are installed),
 (false),
 `DegradableEquipment.getDropReplacement` (the item's own id: no degradable
 equipment registered),
-`SlayerEquipmentFlags.isSlayerEq` (false), `DialogueInterpreter.close` after
+`DialogueInterpreter.close` after
 an equip (true).
 
 Refused by zone (`content_zones.rs`, each named "not ported in the live
@@ -1006,9 +1021,7 @@ the dialogue has ended, no teleport) and its `Graphics.send` at a location
 the mode changes and the dialogue closes; `ported/lumbridge_guide_dialogue.rs`,
 docs/lumbridge-tutors.md); Harlan's `Skillcape.purchase` (`ported/tutors.rs`:
 no skillcape content, the dialogue closes before the cape; Aubury's too);
-Rune Mysteries' `EssenceTeleport.teleport` (Sedridor's and Aubury's essence
-mine teleport after the quest: EssenceTeleport.kt is not ported; Sedridor's
-dialogue has ended first, so his diary task is not reached), Sedridor's
+Sedridor's
 retrieval pulse for a lost research package (`GameWorld.Pulser.submit` at
 stage 806, after the close, the graphic and the 3-tick lock: the package is
 not given back) and Duke Horacio's Dragon Slayer and Lost Tribe files
@@ -1073,10 +1086,10 @@ item and NPC option handlers and listeners (`InteractionListeners`
 functions other than DropListener, EquipHandler, AttackListener,
 GraveController's, ConsumableListener, NPCTalkListener's, BankerNPC's,
 Shops', the global handlers' RequestOption listeners and the content
-use-with listeners of `items/everyday.rs`; wildcard use-with predicates;
-every `global_items2::Host` service the installed use-with lambdas do not
-reach ("everyday item handler service NAME": the quest, slayer and POH
-tables, the dig registries, interfaces, teleports, impacts, skills,
+use-with listeners and EnchantedGemListener of `items/everyday.rs`;
+wildcard use-with predicates; every `global_items2::Host` service the
+installed lambdas do not reach ("everyday item handler service NAME": the
+quest and POH tables, the dig registries, interfaces, teleports, impacts, skills,
 scenery replacement, `playAudio` at a location, `removeItem`/`addItem`
 outside the inventory, an animation with a delay or a priority other than
 MID, force chat on a player); cooking before the tutorial is complete
@@ -1086,7 +1099,7 @@ to an item; `defineInteraction` scripts other than the gathering listeners'
 world did not register), item plugins (`ItemPlugin.remove`, `canPickUp`), the guild items'
 dialogue, `EquipHandler.unequip`'s caller other than the global equipment
 tab, equipment plugins' `fireEvent`, brawling gloves, autocast clearing on a
-weapon change, `SlayerEquipmentFlags.updateFlags`, the destroy dialogue
+weapon change, the destroy dialogue
 (`sendDestroyItem`, `addDialogueAction`: not bound to the interpreter), `NPC.getShownNPC` of a
 morphing NPC, `Lock.getMessage`, the scenery examine varbit lookup,
 `NPCDefinition.forId` of an id no spawned NPC uses, `ZoneMonitor.interact`
@@ -1119,7 +1132,7 @@ and item containers' other calls (`get`, `add`, `refresh`,
 settings, BankInterface's help and deposit dialogues, a transfer's after
 callback other than the deposit box's refresh,
 buying the secondary bank account, the Grand Exchange collection box,
-`new NPC(id)`, the slayer gem in a dialogue DSL, the
+`new NPC(id)`, ActivateEnchantedGem's item option registration, the
 Lunar Isle seal, a morphing NPC's shown NPC, random event and holiday NPC
 conversations, the barcrawl and gnome cooking dialogues, a
 TradeCloseEvent reached by an interface close without the world (deaths
@@ -1199,20 +1212,19 @@ covered by the recording-host test only.
 
 Spells and teleports refused by name (`magic.rs`): NPC casters'
 `DefaultCombatSpell` (`Projectile.magic`); the
-non-combat `MagicSpell` plugins (EnchantSpell, EnchantCrossbowSpell,
-TelekineticGrabSpell, TeleotherSpells, ChargeSpell, BountyLocateSpell,
-AncientTeleportPlugin, and the lunar MagicImbue, Vengeance, StatBoost,
-StatRestore and Heal spells); every other `SpellListener` (home teleport,
-Camelot (diary task), Ardougne, Watchtower, Trollheim and Ape Atoll (their
-listener bodies), house teleport, alchemy (and MTA's), superheat, bones to
-bananas/peaches, charge orb, the whole lunar book); a combat spell cast on
-an item or ground item; spells on scenery (charge orbs: scenery is not a
-node of the item handlers); familiar specials; the autocast selection tab
+non-combat `MagicSpell` plugins TeleotherSpells (its PvP prerequisites are
+not ported), AncientTeleportPlugin, and the lunar MagicImbue, Vengeance,
+StatBoost, StatRestore and Heal spells; in `magic_plugins.rs`,
+`PlayerMonitor.log`, the Mage Training Arena's parts of the plugins,
+Ahab's dialogue and the bounty services after the extension; in
+`modern_spells.rs`, the house teleport (`HouseManager`), a listener's
+movement pulse to a node other than scenery, MTAListeners' playground
+alchemy and the whole lunar book (LunarListeners); a combat spell cast on
+an item, a ground item or scenery; familiar specials; the autocast selection tab
 (`openAutocastSelect`'s `openTab`) and the combat pulse's autocast
 component close (`interfaceManager.close`, `openTab(weaponInterface)`);
 `playAudio` with a location; the spell classes' `openTab`, `setVarbit`,
-`setComponentVisibility` and `setAttackStyle`. Skipped by name:
-`removeWeakScripts` in `SpellListeners.run`.
+`setComponentVisibility` and `setAttackStyle`.
 
 ## Verification
 
@@ -1707,8 +1719,9 @@ reach with `dev = false`.
 
 - Content use-with: of the pinned source's 157 listener files that call
   `onUseWith`/`onUseAnyWith`/`onUseWithWildcard` and 36 `UseWithHandler`
-  classes, nineteen listener classes are installed (above; CookingRewrite
-  and the nine of docs/item-on-object.md are ported without a JVM corpus).
+  classes, thirty-eight listener classes are installed (above; CookingRewrite
+  and the nine of docs/item-on-object.md are ported without a JVM corpus;
+  the nineteen cooking recipe classes are docs/cooking-recipes.md).
   Not installed:
   the `UseWithHandler` classes
   other than CowMilkingPlugin's BucketHandler, FurnaceOptionPlugin's
@@ -1717,15 +1730,17 @@ reach with `dev = false`.
   SpikyVambraces (docs/crafting-wares.md), JewelleryCraftPlugin
   (docs/crafting-jewellery.md), LeatherCraftPlugin
   (docs/crafting-leather.md), PotteryPlugin and its FireUseHandler
-  (docs/crafting-pottery.md)
-  (the thirteen handlers in `UseWithHandler.HANDLERS` here; smelting and
+  (docs/crafting-pottery.md), ChocolateBarCutter and MakeStewPlugin
+  (docs/cooking-recipes.md)
+  (the fifteen handlers in `UseWithHandler.HANDLERS` here; smelting and
   smithing are ported without a JVM corpus, docs/smelting.md and
   docs/smithing.md; the two herblore plugins are docs/herblore-tools.md
   and the three crafting plugins docs/crafting-tools.md),
   the
   enchanted-tablet and ectophial use-withs of `world::global_items`, and
-  everything not ported at all: the rest of the cooking package (recipes,
-  dough, dairy, fermenting, the tutorial branch; docs/cooking.md),
+  everything not ported at all: the brewing classes of the cooking
+  package's `fermenting/` and its tutorial branches (docs/cooking.md,
+  docs/cooking-recipes.md),
   the other furnace use (AmmoMouldOnFurnace), the shield and godsword dialogues of the anvils, the rest of `withobject`
   (CauldronOfThunder, DragonPlatebody,
   SpiritShieldBless; the God Wars hole
@@ -1796,7 +1811,29 @@ reach with `dev = false`.
   ThievingOptionPlugin's three option names run StallThiefPulse, which
   empties the stall through the cache scene; the Rellekka fur and fish
   stalls ask `isQuestComplete(The Fremennik Trials)` of the save's stage
-  (docs/quests.md). Thieving chests are
+  (docs/quests.md). Hunter's trap framework is installed
+  (`items/hunter.rs` over `world/hunter`, docs/hunter.md; the library is
+  replayed against the JVM corpus `fixtures/hunter`, the live binding is
+  not): HunterPlugin's options on the trap items and scenery,
+  HunterManager as login and logout listener with its tick hook (run
+  right after the player's walking call), the trap pulses, the catch
+  pulses (after the world runner's other pulses) and HunterNPC's
+  `updateLocation`, `getMovementDestination` and `handleDrops`, and
+  HuntingItemUseWithHandler on the set traps; trap
+  sounds are plain synth sounds. HunterNetPlugin's "catch" (a content NPC
+  handler running BNetPulse as a content pulse), HunterItemPlugin
+  ("release", a global item option, and "loot" on the jars) and
+  ImplingJarListener's "loot" (an InteractionListener, before the option
+  handler) are installed; the NPC "dead"/"looting" attributes BNetPulse
+  uses are kept in the hunter state and ImplingLoot's tables are made at
+  the first loot (the original makes them at the class scan).
+  FalconryActivityPlugin, pitfalls, tracking and the impling spawner
+  (ImplingController) are not ported; an NPC's `faceLocation`
+  (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
+  HunterPlugin from the ground items' option dispatch (deferred to the
+  whole world); the magic box's positioned graphic, the imp teleport and
+  the "puro puro" zone (PuroPuroPlugin, asked for an impling's experience
+  inside Puro Puro's region) are refused by name. Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):
@@ -1915,8 +1952,16 @@ reach with `dev = false`.
   Kharid pit, Zanaris squeeze, strange floor, pipes, monkey bars) are their objects' option
   handlers, with their ForceMovements and pulses on the world pulser, the
   level dialogue and the diary tasks; the card's and the
-  scorpions' item and NPC options are not registered. The other courses
-  and the shortcuts are not ported.
+  scorpions' item and NPC options are not registered. The Wilderness
+  course is installed too (its gates' autowalk, the pipe's
+  WILDY_TELEPORT, the stepping stones' queued script), and so are the
+  other shortcut classes, StileShortcut and the grapples
+  (InteractionListeners in the world's registry, with flagInstant and
+  the stile's destination override; ContentAPI forceMove's queued script;
+  ActivityManager's falconry, reached by the Falconry stile 19222, is
+  refused by name). The Agility Pyramid and the Brimhaven arena (its
+  course, zone, traps, ticket exchange and BrimhavenListeners) are
+  installed too (docs/agility.md); the Werewolf course is not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a
