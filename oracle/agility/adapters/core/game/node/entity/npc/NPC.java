@@ -1,6 +1,6 @@
 package core.game.node.entity.npc;
 import core.game.world.map.Location;
-// NPC.create, init, the walk radius and sendChat are recorded, the NPC labelled by its creation order.
+// NPC.create, init, tick, the walk radius and sendChat are recorded, the NPC labelled by its creation order.
 public class NPC extends core.game.node.entity.Entity {
     private int walkRadius;
     public static NPC create(int id, Location location) {
@@ -9,6 +9,7 @@ public class NPC extends core.game.node.entity.Entity {
         oracle.W.emit("npc_create", id, oracle.W.loc(location));
         return npc;
     }
+    public void tick() { oracle.W.emit("npc_tick", oracle.W.label(this)); }
     public void init() { oracle.W.emit("npc_init", oracle.W.label(this)); }
     public int getWalkRadius() { return walkRadius; }
     public void setWalkRadius(int radius) { walkRadius = radius; oracle.W.emit("walk_radius", oracle.W.label(this), radius); }

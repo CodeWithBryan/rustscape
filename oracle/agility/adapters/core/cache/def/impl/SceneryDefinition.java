@@ -6,6 +6,11 @@ public class SceneryDefinition {
     private final int id;
     private SceneryDefinition(int id) { this.id = id; }
     public static SceneryDefinition forId(int id) { return new SceneryDefinition(id); }
+    // getVarbitID(): recorded, the case's "object_varbits" by id, else -1.
+    public int getVarbitID() {
+        oracle.W.emit("scenery_varbit", id);
+        return oracle.W.intEntry("object_varbits", id, -1);
+    }
     public Map<String, Object> getHandlers() {
         final int at = id;
         return new HashMap<String, Object>() {

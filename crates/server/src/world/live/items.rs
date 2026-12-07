@@ -1692,6 +1692,22 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);
         }
+        // StileShortcut's and the grapples' handlers (super::agility).
+        if let Some(listener) = f.value::<agility::ListenerFn>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(object) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self
+                .0
+                .agility_listener_on(&listener, &player, object)
+                .map_err(lerr);
+        }
+        // BrimhavenListeners' handlers (super::agility).
+        if let Some(listener) = f.value::<agility::BrimListener>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self.0.brim_listener_on(*listener, &player, n).map_err(lerr);
+        }
         // The installed global_items2 `on` listeners: EnchantedGemListener's
         // "activate" (everyday).
         if let Some(interaction) = f.value::<crate::world::global_items2::registry::Interaction>() {
@@ -1838,6 +1854,7 @@ impl listeners::Context for Ctx<'_> {
                     &location,
                     object,
                     &option,
+                    None,
                 )
                 .map_err(listeners::Error::Binding);
             }

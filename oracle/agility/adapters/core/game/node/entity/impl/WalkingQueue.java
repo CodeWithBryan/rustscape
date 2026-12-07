@@ -12,6 +12,8 @@ public class WalkingQueue {
         return true;
     }
     public void reset() { oracle.W.emit("walk_reset"); }
+    // addPath(x, y) passes the queue's own runDisabled: recorded on its own.
+    public void addPath(int x, int y) { oracle.W.emit("add_path_own", x, y); }
     public void addPath(int x, int y, boolean runDisabled) { oracle.W.emit("add_path", x, y, runDisabled); }
     public List<Object> getQueue() {
         int size = oracle.W.number("queue");
