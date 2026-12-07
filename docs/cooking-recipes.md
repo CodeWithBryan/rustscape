@@ -65,7 +65,7 @@ The corpus does not cover CookingRewrite (docs/cooking.md).
 Bound in `world/live/items/cooking_recipes.rs`: the listener classes are
 defined at their place in the class scan (`items/everyday.rs`, after the
 herblore classes); ChocolateBarCutter and MakeStewPlugin are
-`UseWithHandler`s 20 and 21; DairyChurnOptionPlugin's "churn" option is
+`UseWithHandler`s 21 and 22; DairyChurnOptionPlugin's "churn" option is
 `SceneryPlugin::Churn`; DoughMakeDialogue is a native DialogueFile;
 MixHandler is a skill dialogue handler and MixScript a WEAK queued script;
 the `runTask` pulses run in the player's pulse manager and
