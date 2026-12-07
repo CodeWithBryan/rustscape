@@ -826,6 +826,16 @@ impl Live {
         }
         kept.append(&mut self.walk.hunter.catches);
         self.walk.hunter.catches = kept;
+        // The wrappers of dismantled, expired and logged-out traps that no
+        // pulse still holds.
+        let state = &mut self.walk.hunter;
+        let catches = state.catches.iter().map(|c| c.wrapper);
+        let dismantles = state.pulses.iter().filter_map(|(_, _, p)| match p.kind {
+            hunter::pulses::Kind::Dismantle { wrapper, .. } => wrapper,
+            hunter::pulses::Kind::Create { .. } => None,
+        });
+        let pinned: Vec<u64> = catches.chain(dismantles).collect();
+        state.hunting.reclaim(pinned);
         Ok(())
     }
 

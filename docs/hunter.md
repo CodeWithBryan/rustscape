@@ -185,6 +185,10 @@ HuntingItemUseWithHandler is use-with handler 26 (`items/hunter.rs`
 `USE_HANDLER`), keyed by every trap's set-trap ids (OBJECT_TYPE) with the
 bait ids and the lit torch allowed; it has no `getDestination`, so the
 player walks to the trap first.
+A wrapper (the original's TrapWrapper) is dropped from the world's hunting
+state at the end of each tick once no manager's trap list, no hook list and
+no running catch or dismantle pulse holds it (`Hunting::reclaim`), as the
+original's garbage collector would.
 
 Deviations, by name:
 

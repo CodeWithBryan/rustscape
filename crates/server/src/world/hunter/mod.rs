@@ -276,6 +276,17 @@ impl<P: PartialEq, S> Hunting<P, S> {
     pub fn manager_of(&self, p: &P) -> Option<usize> {
         self.attribute.iter().find(|(q, _)| q == p).map(|(_, m)| *m)
     }
+
+    /// Drops the wrappers nothing holds any more: the original's
+    /// TrapWrapper is garbage once no manager's trap list, no hook list and
+    /// no running pulse (`pinned`: the catch and dismantle pulses' wrappers)
+    /// refers to it.
+    pub fn reclaim(&mut self, pinned: impl IntoIterator<Item = u64>) {
+        let mut held: std::collections::BTreeSet<u64> = pinned.into_iter().collect();
+        held.extend(self.managers.iter().flat_map(|m| m.traps.iter().copied()));
+        held.extend(self.hooks.iter().flatten().map(|k| k.wrapper));
+        self.wrappers.retain(|id, _| held.contains(id));
+    }
 }
 
 fn wrapper<H: Host>(h: &mut H, id: u64) -> Result<Wrapper<H::Player, H::Scenery>> {
