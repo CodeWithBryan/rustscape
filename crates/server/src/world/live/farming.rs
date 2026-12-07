@@ -28,23 +28,13 @@ use crate::{
 };
 use std::{collections::HashMap, sync::Arc};
 
-/// `FarmingPatch.nodeMap` over the cache's scenery definitions, the farming
-/// varbits' layouts and each patch object's varbit (a wrapper's
-/// `configFileId`, which its children share).
+/// `FarmingPatch.nodeMap` over the cache's scenery definitions and the
+/// farming varbits' layouts.
 #[derive(Default)]
 pub struct FarmingDefs {
     pub by_varbit: HashMap<i32, PatchDefinition>,
     /// varbit -> (varp, start bit, mask).
     pub layouts: HashMap<i32, (i32, i32, i32)>,
-    /// A patch object's id (wrapper or child) -> its varbit.
-    pub objects: HashMap<i32, i32>,
-}
-
-impl FarmingDefs {
-    /// `FarmingPatch.forObjectID(id)`.
-    pub fn for_object(&self, id: i32) -> Option<FarmingPatch> {
-        FarmingPatch::for_varbit(*self.objects.get(&id)?)
-    }
 }
 
 fn binding(e: impl std::fmt::Debug) -> farming::Error {
@@ -100,12 +90,6 @@ impl Live {
                     })
                     .collect::<Vec<_>>()
             });
-            defs.objects.insert(node, varbit);
-            for (id, _) in children.iter().flatten() {
-                if *id != -1 {
-                    defs.objects.entry(*id).or_insert(varbit);
-                }
-            }
             defs.by_varbit
                 .insert(varbit, PatchDefinition { name, children });
         }

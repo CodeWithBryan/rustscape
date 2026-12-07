@@ -10,6 +10,7 @@
 //! generator (`RandomFunction.RANDOM`), `core.api.log`, the patch
 //! definitions (`FarmingPatch.getSceneryDefByVarbit`) and the player's name
 //! and debug messages.
+pub mod actions;
 pub mod crops;
 pub mod data;
 pub mod patch;

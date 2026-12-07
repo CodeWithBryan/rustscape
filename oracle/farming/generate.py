@@ -33,6 +33,10 @@ UNMODIFIED = [
     "content/global/skill/farming/FarmingPatch.kt",
     "content/global/skill/farming/timers/CropGrowth.kt",
     "core/tools/TickUtils.kt",
+    "content/global/skill/farming/UseWithPatchHandler.kt",
+    "content/global/skill/farming/PatchRaker.kt",
+    "content/global/skill/farming/CropHarvester.kt",
+    "content/global/skill/farming/InspectionHandler.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -44,6 +48,16 @@ OBSERVED = [
     "core/game/system/timer/PersistTimer.kt",
     "core/game/node/entity/player/Player.java",
     "core/game/node/item/Item.java",
+    "core/api/ApiExtensions.kt",
+    "core/tools/Globals.kt",
+    "core/tools/StringUtils.java",
+    "content/global/skill/summoning/familiar/GiantEntNPC.java",
+    "core/game/system/task/Pulse.java",
+    "core/game/interaction/InteractionListener.kt",
+    "core/game/interaction/OptionHandler.java",
+    "content/data/Quests.kt",
+    "core/game/node/entity/player/link/diary/AchievementDiaryManager.java",
+    "core/game/world/update/flag/context/Animation.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -57,8 +71,14 @@ SCOPE = (
     "and java.time.LocalTime.now are shadowed by same-package adapter objects that answer the case's clock. RSTimer and "
     "PersistTimer are adapter shells without the timer manager: registration order, the manager's process loop, soft "
     "timers and the save file around the timer's own JSON are not covered. The HashMap order of the patch map is the "
-    "original's and is recorded; the native replay iterates in that order. No live world, scenery interaction, item, "
-    "experience or dialogue behaviour is established by this corpus."
+    "original's and is recorded; the native replay iterates in that order. UseWithPatchHandler, PatchRaker, CropHarvester "
+    "and InspectionHandler are unchanged too; prependArticle, StringUtils.plusS, Int.asItem, submitIndividualPulse, "
+    "runTask and GiantEntNPC.modifyFarmingReward are pinned text spliced into adapter shells. Their services are "
+    "recording adapters: messages, dialogue, animation (durations declared), audio, faceLocation, the inventory (held "
+    "amounts; hasSpaceFor a declared flag), experience, the level, hasRequirement (a declared flag, its messages not "
+    "covered), openDialogue, the Seers' diary, the familiar, queueScript/delayScript/stopExecuting and the pulse "
+    "manager. The driver calls each pulse's pulse() and each script's stages itself: the pulse runner, the script "
+    "processor's timing and the walk to the patch are not covered, nor is any live world behaviour."
 )
 
 
@@ -82,9 +102,16 @@ def artifact(lock, name, candidates):
 
 def splices():
     random = read(SERVER / "core/tools/RandomFunction.java")
+    api = read(SERVER / "core/api/ContentAPI.kt")
     return {
         "/* RANDOM_MAX */": c.method(random, "public static final int random(int maxValue)"),
         "/* ROLL */": c.method(random, "public static boolean roll(int chance)"),
+        "/* MODIFY_FARMING_REWARD */": c.method(read(SERVER / "content/global/skill/summoning/familiar/GiantEntNPC.java"), "public void modifyFarmingReward(FarmingPatch fPatch, Item reward)"),
+        "/* PLUS_S */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static String plusS(String word)"),
+        "/* PREPEND_ARTICLE */": c.method(read(SERVER / "core/tools/Globals.kt"), "fun prependArticle(noun : String) : String"),
+        "/* AS_ITEM */": c.method(read(SERVER / "core/api/ApiExtensions.kt"), "fun Int.asItem() : Item"),
+        "/* SUBMIT_INDIVIDUAL_PULSE */": c.method(api, "fun submitIndividualPulse(entity: Entity, pulse: Pulse)"),
+        "/* RUN_TASK */": c.method(api, "fun runTask(entity: Entity, delay: Int = 0, repeatTimes: Int = 1, task: () -> Unit)"),
         "/* CHILD_AT_INDEX */": c.method(read(SERVER / "core/cache/def/impl/SceneryDefinition.java"), "public SceneryDefinition getChildObjectAtIndex (int index)"),
     }
 

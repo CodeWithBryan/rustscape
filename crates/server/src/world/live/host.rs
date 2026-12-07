@@ -1712,6 +1712,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.with_object_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // The farming handlers' pulses (super::items::farming).
+            if let Some(result) = self.farming_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // The cooking pulses (super::items::cooking).
             if let Some(result) = self.cooking_pulse_body(pulse) {
                 return result.map_err(fail);

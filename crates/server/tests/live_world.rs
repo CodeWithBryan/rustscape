@@ -15863,4 +15863,86 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         "farmload's saved potatoes"
     );
     eprintln!("farming: farmload's saved potatoes grew a stage with ::grow ({allotment:?})");
+
+    // UseWithPatchHandler, PatchRaker and CropHarvester: a fresh player
+    // rakes the Falador north-west allotment (8550) clear of weeds, plants
+    // three potato seeds with the seed dibber, grows them with ::grow (the
+    // growth timer runs in real time; ::grow is the original's admin
+    // command) and harvests them with the spade. Grown marigolds in the
+    // Falador flower patch protect the potatoes from disease, so the
+    // shared random generator cannot make the crop sick.
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let patch = [FALADOR_ALLOTMENT_X, FALADOR_ALLOTMENT_Y];
+    write_save_with(
+        &players,
+        "traceone",
+        "farmhand",
+        [patch[0], patch[1] - 2, 0],
+        &[(0, 5341, 1), (1, 5343, 1), (2, 952, 1), (3, 5318, 3)],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 14, "patch-plantable-ordinal": 0, "patch-watered": false,
+            "patch-diseased": false, "patch-dead": false, "patch-stage": 4, "patch-state": 12,
+            "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+    );
+    let mut hand = enter(address, "farmhand").await;
+    let from = hand.messages.len();
+    hand.send(use_with_scenery(5341, 0, 8550, patch[0], patch[1]))
+        .await;
+    hand.until_pinging(Duration::from_secs(40), "the allotment raked clear", |c| {
+        client_varbit(c, allotment) == Some(3) && amount(c, 6055) == 3
+    })
+    .await;
+    hand.pump(Duration::from_secs(2)).await;
+    hand.send(use_with_scenery(5318, 3, 8550, patch[0], patch[1]))
+        .await;
+    hand.until_pinging(Duration::from_secs(20), "the potatoes planted", |c| {
+        client_varbit(c, allotment) == Some(6)
+            && amount(c, 5318) == 0
+            && said(c, from, "You plant 3 potato seeds in the allotment.")
+    })
+    .await;
+    for state in 7..=10 {
+        hand.send(command("grow")).await;
+        hand.until(Duration::from_secs(10), "::grow grows a stage", |c| {
+            client_varbit(c, allotment) == Some(state)
+        })
+        .await;
+    }
+    let from = hand.messages.len();
+    hand.send(scenery_option(HARVEST_OPTION, 8550, patch[0], patch[1]))
+        .await;
+    hand.until_pinging(Duration::from_secs(60), "the potatoes harvested", |c| {
+        said(c, from, "The allotment is now empty.") && client_varbit(c, allotment) == Some(3)
+    })
+    .await;
+    let potatoes = amount(&hand, 1942);
+    assert!(potatoes >= 1, "farmhand harvested {potatoes} potatoes");
+    assert!(said(&hand, from, "You begin to harvest the allotment."));
+    eprintln!(
+        "farming: farmhand raked the Falador allotment, planted potatoes, grew them with ::grow and harvested {potatoes}"
+    );
+    hand.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
+
+/// The Falador north-west allotment's scenery (8550) and the option of its
+/// grown potatoes' child that is "Harvest".
+const FALADOR_ALLOTMENT_X: i32 = 3050;
+const FALADOR_ALLOTMENT_Y: i32 = 3307;
+const HARVEST_OPTION: i32 = 1;

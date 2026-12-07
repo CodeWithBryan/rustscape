@@ -17,5 +17,6 @@ public final class SceneryDefinition {
     public int getId() { return id; }
     public String getName() { return name; }
     public int getVarbitID() { return varbit; }
+    public static void setOptionHandler(String name, core.game.interaction.OptionHandler handler) { oracle.W.emit("setOptionHandler", name); }
     /* CHILD_AT_INDEX */
 }

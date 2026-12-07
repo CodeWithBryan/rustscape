@@ -10,7 +10,9 @@ use rs09_server::{
     definitions::item_config::json::{self as java_json, Json},
     world::farming::{
         CompostType, Crops, Error, FarmingPatch, Host, Level, Patch, PatchDefinition, PatchType,
-        Plantable, Result, data,
+        Plantable, Result,
+        actions::{self, Actions, FarmPulse, Script},
+        data,
     },
 };
 use serde_json::{Map, Value, json};
@@ -24,6 +26,10 @@ fn bits(v: f64) -> String {
 /// last node of `patchNodes` that carries it.
 pub struct Defs {
     by_varbit: HashMap<i32, PatchDefinition>,
+    /// A node's declared varbit (`SceneryDefinition.varbitID`).
+    varbits: HashMap<i32, i32>,
+    items: Map<String, Value>,
+    durations: Map<String, Value>,
 }
 impl Defs {
     pub fn new(defs: &Value) -> Self {
@@ -40,6 +46,10 @@ impl Defs {
                 .into()
         };
         let mut by_varbit = HashMap::new();
+        let varbits = nodes
+            .iter()
+            .map(|(id, n)| (id.parse().unwrap(), n["varbit"].as_i64().unwrap() as i32))
+            .collect();
         for node in data::patch_nodes() {
             let (varbit, name, children) = match nodes.get(&node.to_string()) {
                 Some(n) => (
@@ -58,7 +68,12 @@ impl Defs {
             };
             by_varbit.insert(varbit, PatchDefinition { name, children });
         }
-        Self { by_varbit }
+        Self {
+            by_varbit,
+            varbits,
+            items: defs["items"].as_object().cloned().unwrap_or_default(),
+            durations: defs["durations"].as_object().cloned().unwrap_or_default(),
+        }
     }
 }
 
@@ -66,6 +81,8 @@ pub struct World<'d> {
     state: Map<String, Value>,
     trace: Vec<Value>,
     defs: &'d Defs,
+    pulses: Vec<FarmPulse>,
+    scripts: Vec<Script>,
 }
 impl World<'_> {
     fn emit(&mut self, row: Value) {
@@ -121,6 +138,147 @@ impl Host for World<'_> {
     }
     fn patch_definition(&mut self, varbit: i32) -> Result<Option<PatchDefinition>> {
         Ok(self.defs.by_varbit.get(&varbit).cloned())
+    }
+}
+
+impl World<'_> {
+    fn held(&mut self) -> &mut Map<String, Value> {
+        self.state.get_mut("held").unwrap().as_object_mut().unwrap()
+    }
+    fn amount(&mut self, id: i32) -> i32 {
+        self.held()
+            .get(&id.to_string())
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32
+    }
+    fn take(&mut self, id: i32, amount: i32) -> bool {
+        let held = self.amount(id);
+        let ok = held >= amount;
+        if ok {
+            self.held().insert(id.to_string(), json!(held - amount));
+        }
+        ok
+    }
+    fn flag(&self, key: &str) -> bool {
+        self.state.get(key) == Some(&Value::Bool(true))
+    }
+}
+
+impl Actions for World<'_> {
+    fn message(&mut self, text: &str) -> Result<()> {
+        self.emit(json!(["message", text]));
+        Ok(())
+    }
+    fn dialogue(&mut self, text: &str) -> Result<()> {
+        self.emit(json!(["dialogue", text]));
+        Ok(())
+    }
+    fn animate(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["animate", id]));
+        Ok(())
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(self
+            .defs
+            .durations
+            .get(&id.to_string())
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32)
+    }
+    fn reset_animator(&mut self) -> Result<()> {
+        self.emit(json!(["resetAnimator"]));
+        Ok(())
+    }
+    fn audio(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["audio", id]));
+        Ok(())
+    }
+    fn face_patch(&mut self) -> Result<()> {
+        self.emit(json!(["face"]));
+        Ok(())
+    }
+    fn add_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let held = self.amount(id);
+        self.held().insert(id.to_string(), json!(held + amount));
+        self.emit(json!(["add", id, amount]));
+        Ok(true)
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["addOrDrop", id, amount]));
+        Ok(())
+    }
+    fn remove_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let ok = self.take(id, amount);
+        self.emit(json!(["remove", id, amount, ok]));
+        Ok(ok)
+    }
+    fn inventory_remove(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let ok = self.take(id, amount);
+        self.emit(json!(["inventoryRemove", id, amount, ok]));
+        Ok(ok)
+    }
+    fn in_inventory(&mut self, id: i32, amount: i32) -> Result<bool> {
+        Ok(self.amount(id) >= amount)
+    }
+    fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
+        Ok(self.amount(id))
+    }
+    fn has_space_for(&mut self, _: i32, _: i32) -> Result<bool> {
+        Ok(self.flag("space"))
+    }
+    fn reward_xp(&mut self, xp: f64) -> Result<()> {
+        self.emit(json!(["xp", actions::FARMING, bits(xp)]));
+        Ok(())
+    }
+    fn level(&mut self) -> Result<i32> {
+        Ok(self.state["level"].as_i64().unwrap() as i32)
+    }
+    fn my_arms_requirement(&mut self) -> Result<bool> {
+        Ok(self.flag("myArms"))
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        Ok(self
+            .defs
+            .items
+            .get(&id.to_string())
+            .and_then(Value::as_str)
+            .unwrap_or("null")
+            .into())
+    }
+    fn object_varbit(&mut self, id: i32) -> Result<i32> {
+        Ok(*self.defs.varbits.get(&id).unwrap_or(&-1))
+    }
+    fn seers_task_done(&mut self, _: i32, _: i32) -> Result<bool> {
+        Ok(self.flag("taskDone"))
+    }
+    fn finish_seers_task(&mut self, level: i32, task: i32) -> Result<()> {
+        self.emit(json!(["finishTask", "SEERS_VILLAGE", level, task]));
+        Ok(())
+    }
+    fn giant_ent(&mut self) -> Result<bool> {
+        Ok(self.flag("ent"))
+    }
+    fn dig_up_dialogue(&mut self, _: FarmingPatch) -> Result<()> {
+        self.emit(json!(["openDialogue", actions::DIG_UP_DIALOGUE]));
+        Ok(())
+    }
+    fn queue(&mut self, script: Script) -> Result<()> {
+        self.emit(json!(["queue", 0, "WEAK", false]));
+        self.scripts.push(script);
+        Ok(())
+    }
+    fn submit(&mut self, pulse: FarmPulse) -> Result<()> {
+        self.emit(json!(["pulse", pulse.delay]));
+        self.pulses.push(pulse);
+        Ok(())
+    }
+    fn delay_script(&mut self, ticks: i32) -> Result<bool> {
+        self.emit(json!(["delayScript", ticks]));
+        Ok(false)
+    }
+    fn stop_executing(&mut self) -> Result<bool> {
+        self.emit(json!(["stopExecuting"]));
+        Ok(true)
     }
 }
 
@@ -367,6 +525,58 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
                 other => panic!("unknown method {other}"),
             })
         }
+        "hold" => {
+            let id = op["id"].to_string();
+            w.held().insert(id, op["amount"].clone());
+            Ok(Value::Null)
+        }
+        "state" => {
+            w.state.insert(name("key").into(), op["value"].clone());
+            Ok(Value::Null)
+        }
+        "listen" => {
+            // UseWithPatchHandler.defineListeners, then the two
+            // OptionHandlers' newInstance.
+            let used = actions::allowed_nodes();
+            let with = data::patch_nodes();
+            w.emit(json!(["register", "SCENERY", used.len(), with.len()]));
+            for option in actions::HARVEST_OPTIONS {
+                w.emit(json!(["setOptionHandler", option]));
+            }
+            w.emit(json!(["setOptionHandler", "inspect"]));
+            Ok(json!([used, with]))
+        }
+        "use" => {
+            let c = crops(slot, w)?;
+            let used = (num("item") as i32, num("amount") as i32);
+            Ok(json!(actions::use_with(w, c, used, num("object") as i32)?))
+        }
+        "harvest" => {
+            let c = crops(slot, w)?;
+            Ok(json!(actions::harvest(w, c, num("object") as i32)?))
+        }
+        "inspect" => {
+            let c = crops(slot, w)?;
+            Ok(json!(actions::inspect(w, c, num("object") as i32)?))
+        }
+        "pulse" => {
+            let c = crops(slot, w)?;
+            let index = num("index") as usize;
+            let mut pulse = w.pulses.get(index).ok_or(Error::Index)?.clone();
+            let done = pulse.pulse(w, c);
+            let delay = pulse.delay;
+            w.pulses[index] = pulse;
+            Ok(json!([done?, delay]))
+        }
+        "script" => {
+            let c = crops(slot, w)?;
+            let script = w
+                .scripts
+                .get(num("index") as usize)
+                .ok_or(Error::Index)?
+                .clone();
+            Ok(json!(actions::script(w, c, &script, num("stage") as i32)?))
+        }
         other => panic!("unknown op {other}"),
     }
 }
@@ -401,6 +611,8 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
         state: case["state"].as_object().unwrap().clone(),
         trace: Vec::new(),
         defs,
+        pulses: Vec::new(),
+        scripts: Vec::new(),
     };
     let mut slot: Option<Crops> = None;
     let mut out = Vec::new();

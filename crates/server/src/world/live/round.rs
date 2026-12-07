@@ -114,6 +114,8 @@ pub struct Round {
     pub pick_doors: Option<crate::definitions::option_handler::Handle>,
     /// ThievingOptionPlugin and StallThiefPulse (super::items::stalls).
     pub stalls: super::items::stalls::StallWorld,
+    /// The farming handlers' pulses (super::items::farming).
+    pub farming: super::items::farming::FarmWorld,
     /// FurnaceOptionPlugin and SmeltingInterface (super::items::smelting).
     pub smelting: super::items::smelting::SmeltingWorld,
     /// SmithingPlugin and SmithingInterface (super::items::smithing).

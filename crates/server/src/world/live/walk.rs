@@ -857,6 +857,7 @@ impl player_walk::Services for WalkHost<'_> {
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
+                super::scenery::SceneryPlugin::Patch(_) => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",

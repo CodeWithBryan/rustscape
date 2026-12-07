@@ -2097,6 +2097,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // CropHarvester.handle and InspectionHandler.handle.
+                super::scenery::SceneryPlugin::Patch(plugin) => match call.target.as_ref() {
+                    Some(patch) => self
+                        .patch_option(&p, plugin, patch)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // ThievingOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Stall => match call.target.as_ref() {
                     Some(stall) => self

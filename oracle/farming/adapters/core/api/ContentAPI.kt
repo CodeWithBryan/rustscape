@@ -1,6 +1,12 @@
 package core.api
 
+import content.data.Quests
+import core.game.interaction.QueueStrength
 import core.game.node.entity.Entity
+import core.game.node.item.Item
+import core.game.system.task.Pulse
+import core.game.world.map.Location
+import core.game.world.update.flag.context.Animation
 import core.game.node.entity.player.Player
 import core.game.system.timer.RSTimer
 import core.tools.Log
@@ -30,3 +36,48 @@ inline fun <reified T : RSTimer> getOrStartTimer(entity: Entity, vararg args: An
     timer.onRegister(entity)
     return timer
 }
+
+// The handlers' services: each answers from the case's declared state or records its call.
+enum class Container { INVENTORY, BANK, EQUIPMENT }
+
+fun sendMessage(player: Player, message: String) { W.emit("message", message) }
+fun sendDialogue(player: Player, message: String) { W.emit("dialogue", message) }
+fun getAnimation(id: Int): Animation = Animation(id)
+fun <T> animate(entity: Entity, anim: T, forced: Boolean = false) {
+    val animation = when (anim) {
+        is Int -> Animation(anim)
+        is Animation -> anim
+        else -> throw IllegalStateException("Invalid value passed for anim")
+    }
+    W.emit("animate", animation.id)
+}
+fun resetAnimator(player: Player) { W.emit("resetAnimator") }
+fun playAudio(player: Player, id: Int, delay: Int = 0, loops: Int = 1, location: Location? = null, radius: Int = 8) { W.emit("audio", id) }
+fun addItem(player: Player, id: Int, amount: Int = 1, container: Container = Container.INVENTORY): Boolean = W.add(id, amount)
+fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) { W.emit("addOrDrop", id, amount) }
+fun <T> removeItem(player: Player, item: T, container: Container = Container.INVENTORY): Boolean {
+    item ?: return false
+    val it = when (item) {
+        is Item -> item
+        is Int -> Item(item)
+        else -> throw IllegalStateException("Invalid value passed for item")
+    }
+    return W.remove(it.id, it.amount)
+}
+fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean = W.amount(id) >= amount
+fun amountInInventory(player: Player, id: Int): Int = W.amount(id)
+fun hasSpaceFor(player: Player, item: Item): Boolean = W.flag("space")
+fun rewardXP(player: Player, skill: Int, amount: Double) { W.emit("xp", skill, W.bits(amount)) }
+fun hasLevelDyn(player: Player, skill: Int, level: Int): Boolean = W.number("level") >= level
+fun getDynLevel(entity: Entity, skill: Int): Int = W.number("level")
+fun hasRequirement(player: Player, quest: Quests, message: Boolean = true): Boolean = W.flag("myArms")
+fun openDialogue(player: Player, dialogue: Any, vararg args: Any) { W.emit("openDialogue", dialogue) }
+fun queueScript(entity: Entity, delay: Int = 1, strength: QueueStrength = QueueStrength.WEAK, persist: Boolean = false, script: (stage: Int) -> Boolean) {
+    W.queue(delay, strength.name, persist, script)
+}
+fun delayScript(entity: Entity, ticks: Int): Boolean { W.emit("delayScript", ticks); return false }
+fun stopExecuting(entity: Entity): Boolean { W.emit("stopExecuting"); return true }
+
+/* SUBMIT_INDIVIDUAL_PULSE */
+
+/* RUN_TASK */

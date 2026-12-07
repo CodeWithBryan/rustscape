@@ -1026,6 +1026,21 @@ impl super::super::host::Live {
                 item_on_npc::define(&registry, class).map_err(|e| format!("{name}: {e:?}"))?;
                 npc_registered.push(class);
             }
+            if name == crate::world::farming::actions::USE_CLASS {
+                // UseWithPatchHandler.defineListeners (super::farming).
+                registry
+                    .add_use_arrays(
+                        listeners::Kind::Scenery.ordinal(),
+                        &crate::world::farming::actions::allowed_nodes(),
+                        &crate::world::farming::data::patch_nodes(),
+                        listeners::Function::new(
+                            listeners::FunctionKind::UseWith,
+                            name,
+                            super::farming::PatchUse,
+                        ),
+                    )
+                    .map_err(|e| format!("{name}: {e:?}"))?;
+            }
             if let Some(class) = item_on_object::Class::named(name) {
                 // super::withobject.
                 item_on_object::define(&registry, &casing, class)
@@ -1229,6 +1244,9 @@ impl super::super::host::Live {
                 used,
                 Some(with),
             ));
+        }
+        if f.value::<super::farming::PatchUse>().is_some() {
+            return Some(self.patch_use(player, used, with).map_err(bind));
         }
         if f.value::<crate::world::cooking::Interaction>().is_some() {
             return Some(self.cooking_use(player, used, with));

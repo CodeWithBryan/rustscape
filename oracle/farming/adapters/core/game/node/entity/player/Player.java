@@ -1,8 +1,17 @@
 package core.game.node.entity.player;
 
 import core.game.node.entity.Entity;
+import core.game.node.entity.player.link.diary.AchievementDiaryManager;
+import core.game.world.map.Location;
 
 public class Player extends Entity {
+    private final oracle.W.Inventory inventory = new oracle.W.Inventory();
+    private final AchievementDiaryManager diaries = new AchievementDiaryManager();
+    private final oracle.W.Familiars familiars = new oracle.W.Familiars();
     public String getUsername() { return (String) oracle.W.state.get("username"); }
     public void debug(String message) { oracle.W.emit("debug", message); }
+    public void faceLocation(Location location) { oracle.W.emit("face"); }
+    public oracle.W.Inventory getInventory() { return inventory; }
+    public AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
+    public oracle.W.Familiars getFamiliarManager() { return familiars; }
 }

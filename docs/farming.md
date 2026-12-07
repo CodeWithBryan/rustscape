@@ -9,8 +9,9 @@ what must be preserved.
   xtask farming-oracle --check` (Python, JDK 11) after any change under
   `world/farming`, `oracle/farming` or `fixtures/farming`, and the live
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
-  change to `world/live/farming.rs`, the CropGrowth arms of the command
-  host or the timers' `Farmed` wrapper. Preserve the 1,756 cases.
+  change to `world/live/farming.rs`, `world/live/items/farming.rs`, the
+  CropGrowth arms of the command host or the timers' `Farmed` wrapper.
+  Preserve the 3,385 cases.
 - `world/farming/data.rs` is generated from the pinned Kotlin enums by
   hand-checked script output: keep every constant's order (the ordinals are
   saved in the player file and are the patch map's keys), and keep
@@ -23,10 +24,15 @@ what must be preserved.
   `::diseasecrops` commands, never with a test-only hook.
 - A farming call this port does not bind is refused by name
   (`farming::Error::Binding`), never answered with a default.
+- The handlers' pulses and scripts are values (`actions::FarmPulse`,
+  `actions::Script`) that capture the `FarmingPatch` and look the patch up
+  again; a pulse body's `delay = n` is written back to the live pulse. Keep
+  every handler's call order: the corpus compares each recorded call.
 
 ## Scope
 
-Group 1 of the farming port: the data, the patch state and the growth timer.
+The data, the patch state, the growth timer, and the handlers that work on
+a patch with an item or the "harvest", "pick" and "inspect" options.
 
 | original (`content/global/skill/farming`) | here |
 |---|---|
@@ -37,6 +43,11 @@ Group 1 of the farming port: the data, the patch state and the growth timer.
 | `Patch` (every method: state, visual state, growth, disease, watering, protection, harvest amount and lives, `update`, `plant`, `clear`, `cureDisease`, `regrowIfTreeStump`, `isFlowerProtected`, `getStageGrowthMinutes`, ...) | `patch::Patch` |
 | `timers/CropGrowth` (`PersistTimer(500, "farming:crops", isSoft = true)`: `run`, `onRegister`'s offline catch-up, `getInitialRunDelay`, `save`, `parse`, `getPatch`, `getPatches`) | `crops::Crops` |
 | `core.tools.TickUtils` (`minutesToTicks`, `secondsToTicks`) | `farming::minutes_to_millis`, `farming::seconds_to_ticks` |
+| `UseWithPatchHandler` (every branch: rake, seed dibber, spade, secateurs, trowel and plant pots, plant cure, watering cans, compost and supercompost, every plantable with its checks and its queued planting script) | `actions::use_with`, `actions::script`, `actions::FarmPulse` |
+| `PatchRaker` | `actions::rake`, `PulseKind::Rake` |
+| `CropHarvester` (`handle`, `harvestPulse`, with `GiantEntNPC.modifyFarmingReward`) | `actions::harvest`, `actions::harvest_pulse`, `PulseKind::Harvest` |
+| `InspectionHandler` | `actions::inspect` |
+| `core.tools.prependArticle`, `StringUtils.plusS` | `actions::prepend_article`, `actions::plus_s` |
 
 The bodies are functions over `farming::Host` (the player's varbits, the
 clock, `LocalTime.now().minute`, `RandomFunction.random`, `log`, the
@@ -45,7 +56,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (1,756 cases, about 12,100 operations) is
+- `fixtures/farming/oracle.jsonl` (3,385 cases, 24,348 operations) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -54,13 +65,29 @@ call outside these classes is a required method with no default.
   every throw) in order. The cases cover every constant's fields, the
   lookups, every Patch method over generated states, the timer's run,
   registration with offline catch-up, initial delay at every minute, save
-  and parse round trips, and malformed save data.
+  and parse round trips, and malformed save data; and the handlers: the
+  rake on every patch at every weed state with its pulse to the end, every
+  plantable on its own patch type (both script stages) and on the wrong
+  ones, every planting refusal (level, weeds, a crop growing, seeds, tools,
+  the spirit tree, the Troll Stronghold quest, the Seers' diary jute task),
+  watering cans in every patch state, compost on every state, the spade on
+  a dead and a living patch, secateurs on every trimmable type, the trowel
+  and pots, plant cure, harvest of every plantable on its patch type to the
+  end (with magic secateurs, a Giant entity, no space, no tool) and inspect
+  of every patch in every state.
 - What the corpus does not establish (`scope` in
   `fixtures/farming/provenance.json`): the varbit masks of the variables
   library (a plain store per varbit there; the live world uses the cache's
   layouts), the scenery definitions (a synthetic table), the timer manager
   (registration order, the process loop, soft timers) and the save file
-  around the timer's own JSON.
+  around the timer's own JSON. For the handlers: the pulses' and scripts'
+  runners (the driver calls `pulse()` and the script's stages itself; the
+  pulse manager, the script processor's timing, `delayScript` and the walk
+  to the patch are not covered), the inventory (a map of held amounts:
+  `hasSpaceFor` is a declared flag), the item names and animation durations
+  (declared), `hasRequirement` (a declared flag; its messages are not
+  covered), the diary (declared completion, recorded `finishTask`) and the
+  familiar (a declared Giant entity).
 - The patch map is a `HashMap<FarmingPatch, Patch>` in the original, whose
   iteration order follows the enum constants' identity hashes and so
   differs between runs. The corpus records the original's order and the
@@ -72,7 +99,16 @@ call outside these classes is a required method with no default.
   time far in the future): after login varbit 708 reads 7 in the client's
   varps (the timer was parsed and the patch's `update` set it), `::grow`
   moves it to 8, and the logout's save holds `patch-state` 8 and
-  `patch-stage` 2.
+  `patch-stage` 2. Then a fresh player (`farmhand`) uses a rake on the
+  Falador north-west allotment (8550 at 3050, 3307): the varbit goes from
+  weeds to 3 and three weeds are in the inventory; uses three potato seeds
+  on it ("You plant 3 potato seeds in the allotment.", varbit 6); `::grow`
+  four times (varbit 7 to 10); then the grown patch's "Harvest" option: "You
+  begin to harvest the allotment.", potatoes in the inventory and "The
+  allotment is now empty." with the varbit back at 3. Grown marigolds in
+  the Falador flower patch (from the save) keep the disease roll from
+  making the crop sick. No live check covers the other tools, other patch
+  types, inspect or the refusals.
 
 ## Live world
 
@@ -87,6 +123,16 @@ call outside these classes is a required method with no default.
 - `LocalTime.now().minute` is the clock's minute in UTC: the original's
   server zone is the host's, and the two agree for every zone whose offset
   is a whole number of hours.
+- `items/farming.rs` installs UseWithPatchHandler's use-with lambda in the
+  class scan's order (super::everyday), CropHarvester and
+  InspectionHandler on the scenery definitions' "harvest", "pick" and
+  "inspect" options, runs the pulses as STANDARD pulses of the player's
+  pulse manager and the scripts as WEAK scripts of the ScriptProcessor.
+  `familiarManager.familiar is GiantEntNPC` answers false (no Giant entity
+  can be summoned in the live world); DigUpPatchDialogue is refused by
+  name; `hasRequirement` is the live quest framework's.
+- `FarmingPatch.forObjectID` reads the cache definition's varbit
+  (`configFileId`).
 - The command host binds `getOrStartTimer<CropGrowth>`, `getPatches`,
   `nextGrowth`, `diseaseMod` and `run` (`::grow`, `::diseasecrops`).
   Compost bins and the brewing vats stay refused by name.
@@ -94,11 +140,15 @@ call outside these classes is a required method with no default.
 ## Not ported
 
 Everything of `content/global/skill/farming` outside the table above:
-`UseWithPatchHandler` (rake, seeds, water, compost, spade, plant cure,
-trowel, pots), `PatchRaker`, `CropHarvester`, `InspectionHandler`,
-`HealthChecker`, the fruit tree and tree options, `FarmingPatchZone`, the
-tool leprechaun and its store (`ToolLeprechaunInterface`, `ToolLeprechaun`
-dialogues), the farmers' protection dialogues and payments, `CompostBin`,
-`CompostBins`, the `Compost` timer, `SackBasketFiller` and the seedling
-and sapling handlers. A patch object's options are not bound: clicking a
-patch does what the live world does for unhandled scenery.
+`DigUpPatchDialogue` (refused by name), `HealthChecker` ("check-health"),
+`FruitAndBerryPicker`, `FruitTreeChopper`, `FarmingPatchZone` (Githan),
+the tool leprechaun and its store (`ToolLeprechaunInterface`,
+`ToolLeprechaunHandler`, `LeprechaunNoter`, the leprechaun dialogues), the
+farmers' protection (`Farmers`, `FarmerPayOptionHandler`,
+`FarmerPayOptionDialogue`), `CompostBin`, `CompostBins`,
+`CompostBinOptionHandler`, `UseWithBinHandler`, the `Compost` timer, the
+sacks and baskets (`BasketsAndSacks`, `SackBasketOptionHandler`) and the
+seedlings and saplings (`SeedOnPlantPot`, `SeedlingListener`, the
+`SeedlingGrowth` and `StumpGrowth` timers). The other options of a patch
+("Guide", "Check-health", "Pick" of a fruit tree's berries, "Chop down")
+do what the live world does for an option without a handler.

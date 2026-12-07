@@ -70,4 +70,73 @@ public final class W {
         for (int i = 0; i < out.length; i++) out[i] = ((Number) children.get(i)).intValue();
         return out;
     }
+
+    /** The pulses the case's handlers ran (PulseManager.run), in order. */
+    public static final java.util.List<core.game.system.task.Pulse> pulses = new java.util.ArrayList<>();
+    /** The scripts the case's handlers queued, in order. */
+    public static final java.util.List<kotlin.jvm.functions.Function1<Integer, Boolean>> scripts = new java.util.ArrayList<>();
+    /** The use-with handler UseWithPatchHandler registered. */
+    public static kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> useWith;
+    public static int[] useWithUsed, useWithWith;
+
+    public static void register(String type, int[] used, int[] with,
+            kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> handler) {
+        emit("register", type, used.length, with.length);
+        useWith = handler; useWithUsed = used; useWithWith = with;
+    }
+    public static void queue(int delay, String strength, boolean persist, kotlin.jvm.functions.Function1<Integer, Boolean> script) {
+        emit("queue", delay, strength, persist);
+        scripts.add(script);
+    }
+    /** entity.pulseManager. */
+    public static final class Pulses {
+        public void run(core.game.system.task.Pulse pulse) {
+            emit("pulse", pulse.getDelay());
+            pulses.add(pulse);
+        }
+    }
+    /** player.inventory: the case's held amounts. */
+    public static final class Inventory {
+        public boolean containsItem(core.game.node.item.Item item) { return amount(item.getId()) >= item.getAmount(); }
+        public boolean remove(core.game.node.item.Item item, boolean fire) {
+            boolean ok = take(item.getId(), item.getAmount());
+            emit("inventoryRemove", item.getId(), item.getAmount(), ok);
+            return ok;
+        }
+    }
+    /** player.familiarManager: a Giant entity when the case says so. */
+    public static final class Familiars {
+        public Object getFamiliar() { return flag("ent") ? new content.global.skill.summoning.familiar.GiantEntNPC() : null; }
+    }
+    public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
+    public static int amount(int id) {
+        Object v = ((JSONObject) state.get("held")).get(Integer.toString(id));
+        return v == null ? 0 : ((Number) v).intValue();
+    }
+    @SuppressWarnings("unchecked")
+    private static boolean take(int id, int amount) {
+        int held = amount(id);
+        boolean ok = held >= amount;
+        if (ok) ((JSONObject) state.get("held")).put(Integer.toString(id), (long) (held - amount));
+        return ok;
+    }
+    public static boolean remove(int id, int amount) {
+        boolean ok = take(id, amount);
+        emit("remove", id, amount, ok);
+        return ok;
+    }
+    @SuppressWarnings("unchecked")
+    public static boolean add(int id, int amount) {
+        ((JSONObject) state.get("held")).put(Integer.toString(id), (long) (amount(id) + amount));
+        emit("add", id, amount);
+        return true;
+    }
+    public static String itemName(int id) {
+        Object v = ((JSONObject) defs.get("items")).get(Integer.toString(id));
+        return v == null ? "null" : (String) v;
+    }
+    public static int duration(int id) {
+        Object v = ((JSONObject) defs.get("durations")).get(Integer.toString(id));
+        return v == null ? 0 : ((Number) v).intValue();
+    }
 }

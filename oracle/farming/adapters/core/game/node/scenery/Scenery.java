@@ -1,7 +1,7 @@
 package core.game.node.scenery;
 
-public class Scenery {
+public class Scenery extends core.game.node.Node {
     private final int id;
     public Scenery(int id) { this.id = id; }
-    public int getId() { return id; }
+    @Override public int getId() { return id; }
 }

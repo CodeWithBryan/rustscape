@@ -91,6 +91,8 @@ pub enum Queued {
     /// A bolt, dart, limb, gem or grapple script of `fletching_ammo` with
     /// its amount.
     Ammo(crate::world::fletching_ammo::Script, i32),
+    /// A farming handler's script (super::items::farming).
+    Farming(crate::world::farming::actions::Script),
 }
 impl NativeObject for Queued {}
 
@@ -442,6 +444,7 @@ impl Live {
                 Some(Queued::Ammo(script, amount)) => {
                     self.fletching_ammo_queued(&p, script, *amount, stage)
                 }
+                Some(Queued::Farming(script)) => self.farming_queued(&p, script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

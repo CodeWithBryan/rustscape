@@ -55,7 +55,209 @@ def defs():
     nodes[str(NODES[12])]["children"] = None
     # The Ardougne bush: a -1 child and a -1 last child.
     nodes[str(NODES[41])]["children"] = [1000, 1001, 1002, 1003, -1, -1]
-    return dict(nodes=nodes, names=names)
+    return dict(nodes=nodes, names=names, items=ITEM_NAMES, durations=DURATIONS)
+
+
+# The item names and animation durations the handlers read (declared case state, as the definitions answer).
+ITEM_NAMES = {"5341": "Rake", "5343": "Seed dibber", "952": "Spade", "6032": "Compost", "6034": "Supercompost",
+              "5325": "Gardening trowel"}
+DURATIONS = {"830": 3, "2272": 2, "2288": 5, "2291": 1}
+
+
+def seed_items():
+    """Each plantable's item id, from the pinned enum's Items constant."""
+    body = text("Plantable.kt").split("enum class Plantable", 1)[1].split(";\n", 1)[0]
+    out = {m.group(1): int(m.group(2)) for m in re.finditer(r"^\s*([A-Z_]+)\(\s*Items\.\w+?_(\d+)\s*,", body, re.M)}
+    if len(out) != 61:
+        raise RuntimeError("Plantable item ids differ from the 61 constants this corpus expects")
+    return out
+
+
+def node_of(patch):
+    """The synthetic node carrying the patch's varbit."""
+    i = next(i for i, p in enumerate(patches()) if p["name"] == patch)
+    return NODES[i]
+
+
+TOOLS = {"5341": 1, "5343": 1, "952": 1, "5329": 1, "5325": 1}
+
+
+def act_state(held=None, **changes):
+    base = dict(held=dict(TOOLS if held is None else held), level=99, space=True, myArms=True, taskDone=False,
+                ent=False)
+    base.update(changes)
+    return state(**base)
+
+
+def action_cases():
+    """UseWithPatchHandler, PatchRaker, CropHarvester and InspectionHandler over every patch type."""
+    ps = patches()
+    pl = plantables()
+    seeds = seed_items()
+    cases = []
+    live = [p for p in ps if node_of(p["name"]) is not None and ps.index(p) < 43]
+
+    def start(patch, value):
+        return [op("get", patch=patch, add=True), op("varbit", id=next(p["varbit"] for p in ps if p["name"] == patch), value=value)]
+
+    cases.append(dict(state=act_state(), ops=[op("listen")]))
+    # The rake on every patch at every weed state, the pulse run to its end, then once more on the weeded patch.
+    for p in live:
+        for value in [0, 1, 2, 3]:
+            ops = start(p["name"], value) + [put(p["name"], stage=value), op("use", item=5341, amount=1, object=node_of(p["name"]))]
+            ops += [op("pulse", index=0)] * (5 - value if value < 3 else 0)
+            ops += [op("use", item=5341, amount=1, object=node_of(p["name"]))]
+            cases.append(dict(state=act_state(), ops=ops))
+    # Every plantable used on every live patch: its own patch type plants (both script stages), the others refuse.
+    for plant in pl:
+        for p in live:
+            if p["type"] != plant["type"] and p["name"] not in ("S_FALADOR_ALLOTMENT_NW", "S_FALADOR_HERB_NE", "LUMBRIDGE_TREE"):
+                continue
+            held = dict(TOOLS); held[str(seeds[plant["name"]])] = 4
+            ops = start(p["name"], 3) + [put(p["name"], stage=3),
+                   op("use", item=seeds[plant["name"]], amount=1, object=node_of(p["name"])),
+                   op("script", index=0, stage=0), op("script", index=0, stage=1), op("script", index=0, stage=2)]
+            cases.append(dict(state=act_state(held=held), ops=ops))
+    # The plant refusals: level, weeds, something growing, seeds missing, tools missing, the spirit tree, the diary.
+    def plant_case(patch, plant, value=3, held=None, ops_after=(), **st):
+        h = dict(TOOLS) if held is None else held
+        h.setdefault(str(seeds[plant]), 4)
+        ops = start(patch, value) + [op("use", item=seeds[plant], amount=1, object=node_of(patch)),
+                                     op("script", index=0, stage=0), op("script", index=0, stage=1)]
+        cases.append(dict(state=act_state(held=h, **st), ops=list(ops_after) + ops))
+    plant_case("S_FALADOR_ALLOTMENT_NW", "POTATO_SEED", level=0)
+    plant_case("S_FALADOR_ALLOTMENT_NW", "WATERMELON_SEED", level=46)
+    for value in [0, 1, 2, 4, 10]:
+        plant_case("S_FALADOR_ALLOTMENT_NW", "POTATO_SEED", value=value)
+    plant_case("S_FALADOR_ALLOTMENT_NW", "POTATO_SEED", held={"5318": 2, "5343": 1})
+    plant_case("S_FALADOR_HERB_NE", "GUAM_SEED", held={"5291": 0, "5343": 1})
+    plant_case("S_FALADOR_ALLOTMENT_NW", "POTATO_SEED", held={"5318": 3})
+    plant_case("LUMBRIDGE_TREE", "OAK_SAPLING", held={"5370": 1, "5343": 1})
+    plant_case("S_FALADOR_FLOWER_C", "SCARECROW", held={"6059": 1})
+    plant_case("S_FALADOR_FLOWER_C", "MARIGOLD_SEED", held={"5096": 1})
+    for varbit in [720, 722, 724]:
+        plant_case("ETCETERIA_SPIRIT_TREE", "SPIRIT_SAPLING", ops_after=[op("varbit", id=varbit, value=4)])
+    plant_case("PORT_SARIM_SPIRIT_TREE", "SPIRIT_SAPLING", ops_after=[op("varbit", id=724, value=3)])
+    for done in [False, True]:
+        plant_case("MCGRUBOR_HOPS", "JUTE_SEED", taskDone=done)
+        plant_case("LUMBRIDGE_HOPS", "JUTE_SEED", taskDone=done)
+    plant_case("LUMBRIDGE_HOPS", "HAMMERSTONE_SEED", held={"5307": 3, "5343": 1})
+    for my_arms in [False, True]:
+        plant_case("TROLL_STRONGHOLD_HERB", "GUAM_SEED", myArms=my_arms)
+    # The seed dibber, an item that is not a plantable, an object that is no patch.
+    for item in [5343, 995, 5329, 7409]:
+        cases.append(dict(state=act_state(), ops=start("S_FALADOR_ALLOTMENT_NW", 3) + [op("use", item=item, amount=1, object=8550)]))
+    cases.append(dict(state=act_state(), ops=start("S_FALADOR_ALLOTMENT_NW", 3) + [op("use", item=5341, amount=1, object=1000)]))
+    # Watering cans on allotments, flowers, hops and a herb patch in every state.
+    for patch, plant in [("S_FALADOR_ALLOTMENT_NW", "POTATO_SEED"), ("S_FALADOR_FLOWER_C", "MARIGOLD_SEED"),
+                         ("S_FALADOR_FLOWER_C", "SCARECROW"), ("LUMBRIDGE_HOPS", "HAMMERSTONE_SEED"),
+                         ("S_FALADOR_HERB_NE", "GUAM_SEED")]:
+        for can in [5331, 5333, 5334, 5340]:
+            for setup in [None, "weedy", "empty", dict(watered=True), dict(diseased=True), dict(dead=True), "grown"]:
+                ops = start(patch, 3)
+                if setup == "weedy":
+                    ops.append(op("varbit", id=next(p["varbit"] for p in ps if p["name"] == patch), value=1))
+                elif setup != "empty":
+                    ops.append(call(patch, "plant", arg=plant))
+                    if isinstance(setup, dict):
+                        ops.append(put(patch, **setup))
+                    elif setup == "grown":
+                        stages = next(x["stages"] for x in pl if x["name"] == plant)
+                        ops.append(put(patch, stage=stages))
+                held = dict(TOOLS); held[str(can)] = 1
+                ops += [op("use", item=can, amount=1, object=node_of(patch)), op("pulse", index=0)]
+                cases.append(dict(state=act_state(held=held), ops=ops))
+    # Compost and supercompost: on a weeded patch, a planted one, a treated one, a flower patch, without the bucket.
+    for item in [6032, 6034]:
+        for patch in ["S_FALADOR_ALLOTMENT_NW", "S_FALADOR_FLOWER_C", "S_FALADOR_HERB_NE", "LUMBRIDGE_TREE"]:
+            for setup in ["weeded", "planted", "treated", "plantable", "missing", "weedy"]:
+                held = dict(TOOLS); held[str(item)] = 0 if setup == "missing" else 2
+                ops = start(patch, 1 if setup == "weedy" else 3)
+                if setup == "planted":
+                    ops.append(call(patch, "plant", arg=next(x["name"] for x in pl if x["type"] == next(p["type"] for p in ps if p["name"] == patch))))
+                if setup == "treated":
+                    ops.append(put(patch, compost="SUPERCOMPOST" if item == 6032 else "COMPOST"))
+                if setup == "plantable":
+                    ops.append(put(patch, plantable="POTATO_SEED" if patch != "S_FALADOR_FLOWER_C" else "MARIGOLD_SEED", harvestAmt=3, cropLives=2))
+                ops += [op("use", item=item, amount=1, object=node_of(patch)), op("pulse", index=0)]
+                ops += [op("use", item=item, amount=1, object=node_of(patch))]
+                cases.append(dict(state=act_state(held=held), ops=ops))
+    # The spade: a dead patch dug clear through every script stage, a living one opens DigUpPatchDialogue.
+    for patch in ["S_FALADOR_ALLOTMENT_NW", "LUMBRIDGE_TREE", "S_FALADOR_HERB_NE"]:
+        for dead in [True, False]:
+            ops = start(patch, 3) + [put(patch, dead=dead, diseased=dead)]
+            ops += [op("use", item=952, amount=1, object=node_of(patch))]
+            if dead:
+                ops += [op("script", index=0, stage=s) for s in range(4)]
+            cases.append(dict(state=act_state(), ops=ops))
+    # Secateurs on every trimmable patch type and an allotment: diseased, dead, the willow's branches.
+    for patch in ["LUMBRIDGE_TREE", "RIMMINGTON_BUSH", "CATHERBY_FRUIT_TREE", "PORT_SARIM_SPIRIT_TREE", "S_FALADOR_ALLOTMENT_NW"]:
+        for item in [5329, 7409]:
+            for setup in [dict(diseased=True), dict(diseased=True, dead=True), dict(plantable="WILLOW_SAPLING", harvestAmt=2),
+                          dict(plantable="WILLOW_SAPLING", harvestAmt=0), dict()]:
+                ops = start(patch, 3) + [put(patch, **setup), op("use", item=item, amount=1, object=node_of(patch)),
+                                         op("pulse", index=0), op("pulse", index=0)]
+                held = dict(TOOLS); held[str(item)] = 1
+                cases.append(dict(state=act_state(held=held, draws=[NO_DISEASE] * 4), ops=ops))
+    # The trowel and plant pots.
+    for held in [{"5350": 2}, {"5325": 1, "5350": 2}, {"5325": 1, "5350": 0}, {"5325": 1, "5350": 3}]:
+        for value, stage in [(3, 3), (0, 0), (3, 1), (10, 3)]:
+            for item in [5325, 5350]:
+                ops = start("S_FALADOR_ALLOTMENT_NW", value) + [put("S_FALADOR_ALLOTMENT_NW", stage=stage),
+                       op("use", item=item, amount=1, object=8550)] + [op("pulse", index=0)] * 4
+                cases.append(dict(state=act_state(held=held), ops=ops))
+    # Plant cure: a diseased allotment cured through both stages, a dead one, a healthy one, a tree, the cure gone.
+    for patch in ["S_FALADOR_ALLOTMENT_NW", "LUMBRIDGE_TREE", "S_FALADOR_HERB_NE"]:
+        for setup, cures in [(dict(diseased=True), 1), (dict(diseased=True, dead=True), 1), (dict(), 1), (dict(diseased=True), 0)]:
+            ops = start(patch, 3) + [call(patch, "plant", arg=next(x["name"] for x in pl if x["type"] == next(p["type"] for p in ps if p["name"] == patch))),
+                                     put(patch, **setup), op("use", item=6036, amount=1, object=node_of(patch)),
+                                     op("script", index=0, stage=0), op("script", index=0, stage=1), op("script", index=0, stage=2)]
+            held = dict(TOOLS); held["6036"] = cures
+            cases.append(dict(state=act_state(held=held), ops=ops))
+    # Harvest every plantable on its first live patch, grown: each pulse until it empties, with lives rolls.
+    for plant in pl:
+        patch = next((p for p in live if p["type"] == plant["type"]), None)
+        if patch is None:
+            continue
+        n = patch["name"]
+        for variant in ["plain", "magic", "ent", "nospace", "notool"]:
+            held = dict(TOOLS)
+            if variant == "magic":
+                held["7409"] = 1
+            if variant == "notool":
+                held.pop("952"); held.pop("5329")
+            ops = start(n, 3) + [call(n, "plant", arg=plant["name"]), put(n, stage=max(plant["stages"], 0)),
+                                 call(n, "setNewHarvestAmount"), op("harvest", object=node_of(n), option="harvest")]
+            ops += [op("pulse", index=0)] * 8
+            cases.append(dict(state=act_state(held=held, level=60, space=variant != "nospace", ent=variant == "ent",
+                                              draws=[0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0] * 3), ops=ops))
+    # Harvest refusals: weedy, empty, nothing planted, no space, an object that is no patch.
+    for setup in ["weedy", "empty", "none", "nospace", "nopatch"]:
+        ops = start("S_FALADOR_ALLOTMENT_NW", 1 if setup == "weedy" else 3)
+        if setup in ("weedy", "empty"):
+            ops.append(put("S_FALADOR_ALLOTMENT_NW", plantable="POTATO_SEED"))
+        if setup == "nospace":
+            ops += [call("S_FALADOR_ALLOTMENT_NW", "plant", arg="POTATO_SEED")]
+        ops.append(op("harvest", object=1000 if setup == "nopatch" else 8550, option="pick"))
+        cases.append(dict(state=act_state(space=setup != "nospace"), ops=ops))
+    # Inspect: every live patch in each state.
+    for p in live:
+        n = p["name"]
+        first = next(x["name"] for x in pl if x["type"] == p["type"])
+        for setup in ["weedy", "empty", "growing", "diseased", "dead", "grown", "compost", "paid", "scarecrow"]:
+            ops = start(n, 1 if setup == "weedy" else 3)
+            if setup not in ("weedy", "empty"):
+                ops.append(call(n, "plant", arg="SCARECROW" if setup == "scarecrow" else first))
+            fields = dict(diseased=dict(diseased=True), dead=dict(diseased=True, dead=True), compost=dict(compost="COMPOST"),
+                          paid=dict(protectionPaid=True, compost="SUPERCOMPOST"),
+                          grown=dict(stage=next(x["stages"] for x in pl if x["name"] == first))).get(setup)
+            if fields:
+                ops.append(put(n, **fields))
+            ops.append(op("inspect", object=node_of(n)))
+            cases.append(dict(state=act_state(), ops=ops))
+    cases.append(dict(state=act_state(), ops=start("S_FALADOR_ALLOTMENT_NW", 3) + [op("inspect", object=1000)]))
+    return cases
+
 
 
 def state(**changes):
@@ -287,6 +489,7 @@ def requests():
     cases.append(dict(state=state(draws=[NO_DISEASE]), ops=ops))
     for i, case in enumerate(cases):
         case["id"] = i
+    cases += action_cases()
     return cases
 
 

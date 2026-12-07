@@ -118,6 +118,8 @@ pub enum SceneryPlugin {
     Oven,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
     Loom,
+    /// CropHarvester and InspectionHandler (super::items::farming).
+    Patch(super::items::farming::PatchPlugin),
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
     Agility(super::items::agility::CoursePlugin),
 }
@@ -135,6 +137,7 @@ impl SceneryPlugin {
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
+            Self::Patch(plugin) => plugin.class(),
             Self::Agility(course) => course.class(),
         }
     }
@@ -152,6 +155,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::Loom
+            | Self::Patch(_)
             | Self::Agility(_) => true,
         }
     }
@@ -169,6 +173,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::Loom
+            | Self::Patch(_)
             | Self::Agility(_) => false,
         }
     }
@@ -186,6 +191,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::Loom
+            | Self::Patch(_)
             | Self::Agility(_) => true,
         }
     }
@@ -220,6 +226,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Anvil);
+        }
+        if let Some(plugin) = handler.value::<super::items::farming::PatchPlugin>() {
+            return Ok(SceneryPlugin::Patch(*plugin));
         }
         if handler
             .value::<super::items::stalls::StallPlugin>()

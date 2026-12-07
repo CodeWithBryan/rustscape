@@ -59,6 +59,7 @@ pub mod crafting_wares;
 pub mod crafting_weaving;
 pub mod doors;
 pub mod everyday;
+pub mod farming;
 pub mod firemaking;
 pub mod fishing;
 pub mod fletching;

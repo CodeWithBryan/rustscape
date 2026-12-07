@@ -44,9 +44,11 @@ public final class Oracle {
     }
 
     @SuppressWarnings("unchecked")
-    private static JSONArray run(JSONObject c, JSONParser parser) throws Exception {
+    private static JSONArray run(JSONObject c, JSONParser parser) throws Throwable {
         W.state = (JSONObject) copy(c.get("state"), parser);
         W.timers.clear();
+        W.pulses.clear();
+        W.scripts.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -109,7 +111,7 @@ public final class Oracle {
     private static int num(JSONObject op, String key) { return ((Number) op.get(key)).intValue(); }
 
     @SuppressWarnings("unchecked")
-    private static Object step(JSONObject op, JSONParser parser) throws Exception {
+    private static Object step(JSONObject op, JSONParser parser) throws Throwable {
         String kind = (String) op.get("op");
         switch (kind) {
             case "data": return data();
@@ -138,6 +140,32 @@ public final class Oracle {
             }
             case "set": return set(op);
             case "call": return call(op);
+            case "hold": ((JSONObject) W.state.get("held")).put(op.get("id").toString(), op.get("amount")); return null;
+            case "state": W.state.put(op.get("key"), op.get("value")); return null;
+            case "listen": {
+                new content.global.skill.farming.UseWithPatchHandler().defineListeners();
+                new content.global.skill.farming.CropHarvester().newInstance(null);
+                new content.global.skill.farming.InspectionHandler().newInstance(null);
+                JSONArray r = new JSONArray();
+                JSONArray used = new JSONArray();
+                for (int i : W.useWithUsed) used.add(i);
+                JSONArray with = new JSONArray();
+                for (int i : W.useWithWith) with.add(i);
+                r.add(used); r.add(with);
+                return r;
+            }
+            case "use": return W.useWith.invoke(PLAYER, new core.game.node.item.Item(num(op, "item"), num(op, "amount")),
+                    new core.game.node.scenery.Scenery(num(op, "object")));
+            case "harvest": return new content.global.skill.farming.CropHarvester().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), (String) op.get("option"));
+            case "inspect": return new content.global.skill.farming.InspectionHandler().handle(PLAYER, new core.game.node.scenery.Scenery(num(op, "object")), "inspect");
+            case "pulse": {
+                core.game.system.task.Pulse pulse = W.pulses.get(num(op, "index"));
+                boolean done = pulse.pulse();
+                JSONArray r = new JSONArray();
+                r.add(done); r.add(pulse.getDelay());
+                return r;
+            }
+            case "script": return W.scripts.get(num(op, "index")).invoke(num(op, "stage"));
             default: throw new RuntimeException("unknown op " + kind);
         }
     }
