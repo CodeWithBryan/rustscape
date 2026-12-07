@@ -29,7 +29,11 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   (content_registry fails while its module keeps a "not ported yet" stub);
   live classes register in scan.initializable order after the other
   installs, through ClassScanner's branch for their type (DIALOGUE: init(),
-  a failure printed, not fatal). A dialogue that reaches a named refusal
+  a failure printed, not fatal). A class the scan does not list but a
+  scanned class's `newInstance` defines (`ClassScanner.definePlugin`)
+  declares that class as `pub const DEFINED_BY` next to its `PORT`
+  (content_registry checks the scanned class instead) and registers when the
+  scan reaches it. A dialogue that reaches a named refusal
   (`content::refused`) is closed with DialogueInterpreter.close() and the
   refusal is listed in docs/live-world.md ("Dead ends" below).
 - Before handing a port over, run the dialogue explorer on it (recipe step 8, docs/dialogue-explorer.md):
@@ -149,7 +153,12 @@ and `tools/run_oracles.py` finds its runs/ folder from the generator's `RUN` lin
    in docs/live-world.md; never answer with a fabricated success. Then set `live: true` in the module's `PORT` (the
    scaffold writes `false`): `Live::install_ported` walks `scan.initializable` and initialises the live ports' classes
    in that order among themselves, after the world's other installs (the original registers every scanned plugin in
-   one pass). As in ClassScanner.definePlugin, a failing `init()` is printed and skipped, not fatal. The
+   one pass). A dialogue class that is not scanned itself but defined from a scanned class's `newInstance`
+   (`ClassScanner.definePlugin(new X())`, as DragonSlayer defines Duke Horacio's and WizardTowerPlugin Sedridor's and
+   Aubury's) declares `pub const DEFINED_BY: &str = "<the scanned class>"` beside its `PORT`: build.rs lists it in
+   `content::DEFINED_BY`, `install_ported` initialises it when the scan reaches that class (only the definition;
+   the scanned class's other registrations are not run), and content_registry checks the scanned class is in
+   scan.initializable. As in ClassScanner.definePlugin, a failing `init()` is printed and skipped, not fatal. The
    `content_registry` test fails while a live port's module still has a scaffold stub ("not ported yet"), or when a
    port lacks its oracle, fixture or `oracle/ci.d` fragment. Until it is live, Talk-to on the NPC keeps the named
    not_ported answer.
