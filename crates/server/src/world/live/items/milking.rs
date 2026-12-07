@@ -122,6 +122,13 @@ impl Live {
             super::crafting_leather::LEATHER_HANDLER => {
                 Some(self.leather_handle(player, event).map_err(bind))
             }
+            // ChocolateBarCutter.handle and MakeStewPlugin.handle.
+            super::cooking_recipes::CHOCOLATE_HANDLER | super::cooking_recipes::STEW_HANDLER => {
+                Some(
+                    self.cooking_recipe_handle(handler, player, event)
+                        .map_err(bind),
+                )
+            }
             // PotteryPlugin.handle.
             super::crafting_pottery::WHEEL_HANDLER => {
                 Some(self.pottery_wheel_handle(player, event).map_err(bind))
@@ -153,6 +160,10 @@ impl Live {
                 self.herblore_tool_handle(handler, player, event)
                     .map_err(bind),
             ),
+            // CombinationRunePlugin.handle.
+            super::runecrafting::COMBINATION_HANDLER => {
+                Some(self.combination_rune_handle(player, event).map_err(bind))
+            }
             _ => None,
         }
     }
@@ -189,6 +200,10 @@ impl Live {
             if let Some(result) = self.stall_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // RuneCraftPulse: SkillPulse.stop() (no animation reset).
+            if self.rune_craft_stopped(pulse) {
+                return Ok(());
+            }
             // BarbFishingPulse: SkillPulse.stop().
             if let Some(result) = self.barbarian_pulse_stopped(pulse) {
                 return result.map_err(bind);
@@ -199,6 +214,11 @@ impl Live {
             }
             // HerblorePulse: SkillPulse.stop().
             if let Some(result) = self.herblore_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // DairyChurnPulse: SkillPulse.stop(); the anonymous pulses: the
+            // base stop().
+            if let Some(result) = self.cooking_recipe_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // GemCutPulse and ChiselLimestonePulse: SkillPulse.stop().

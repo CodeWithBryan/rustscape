@@ -1,0 +1,41 @@
+# Sedridor (docs/rune-mysteries.md): each Rune Mysteries stage band. The
+# talisman, the package and the notes are handed over only when held; the
+# essence teleport after the quest and the lost package's retrieval pulse
+# refuse by name (the dialogue is closed).
+[[target]]
+npc = 300
+label = "not started"
+reach = ["Perhaphs I will see you later"]
+
+[[target]]
+npc = 300
+label = "stage 10 with the talisman"
+quests = [[27, 10]]
+inventory = [[0, 1438, 1]]
+reach = ["You hand the Talisman to the wizard.", "The head wizard gives you a package."]
+
+[[target]]
+npc = 300
+label = "stage 10 without the talisman"
+quests = [[27, 10]]
+reach = ["...except I don't have it with me..."]
+
+[[target]]
+npc = 300
+label = "stage 30 with the package"
+quests = [[27, 30]]
+inventory = [[0, 290, 1]]
+reach = ["It is vital he receives this package."]
+
+[[target]]
+npc = 300
+label = "stage 50 with the notes"
+quests = [[27, 50]]
+inventory = [[0, 291, 1]]
+reach = ["Now... my research notes please?"]
+
+[[target]]
+npc = 300
+label = "complete"
+quests = [[27, 100]]
+reach = ["Strange and powerful magicks lurk here,"]

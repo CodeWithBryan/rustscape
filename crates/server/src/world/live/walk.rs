@@ -259,6 +259,8 @@ pub struct WalkHost<'a> {
     pub combat: &'a mut super::combat::CombatWorld,
     /// `Entity.hooks` of every entity ([`super::events`]).
     pub entity_hooks: &'a mut super::events::EntityHooks,
+    /// The cache's varbit definitions (a morphing scenery's child).
+    pub varbits: &'a std::sync::Arc<rs09_cache::archive::Archive>,
 }
 
 impl WalkHost<'_> {
@@ -845,6 +847,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Wheel => return Ok(None),
                 // FireOvenPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Oven => return Ok(None),
+                // DairyChurnOptionPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::Churn => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Loom => return Ok(None),
                 // BarbarianOutpostCourse.getDestination(node, n).
@@ -919,6 +923,8 @@ impl player_walk::Services for WalkHost<'_> {
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
+                // RunecraftingPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::Runecrafting => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
@@ -989,13 +995,15 @@ impl player_walk::Services for WalkHost<'_> {
         }
         // An NPC option handler's getDestination: OptionHandler's null.
         // FamiliarNPCOptionPlugin (super::familiars) and the ported content
-        // handlers (super::ported, GameInstructorPlugin) do not override it.
+        // handlers (super::ported, GameInstructorPlugin) and RunecraftingPlugin
+        // (Aubury's and Cromperty's Teleport) do not override it.
         if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
             (&service, target)
             && self.npcs.rows.contains_key(&target)
             && let Ok(handler) = self.walk.ground.options.handler(*id)
             && (super::host::Live::is_familiar_npc_plugin(&handler)
-                || super::host::Live::content_npc_handler_class(&handler).is_some())
+                || super::host::Live::content_npc_handler_class(&handler).is_some()
+                || super::host::Live::is_runecrafting_plugin(&handler))
         {
             return Ok(None);
         }

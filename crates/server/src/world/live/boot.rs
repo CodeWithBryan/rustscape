@@ -595,12 +595,18 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_jewellery()?;
     live.install_crafting_leather()?;
     live.install_crafting_pottery()?;
+    live.install_cooking_recipes()?;
     live.install_crafting_weaving()?;
     live.install_agility()?;
     live.install_crafting_armour()?;
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_runecrafting()?;
+    live.round.runecrafting.formula_revision =
+        configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
+            .as_i64()
+            .ok_or("configuration has no RUNECRAFTING_FORMULA_REVISION")? as i32;
     live.install_chests()?;
     live.install_pick_doors()?;
     live.install_familiars()?;

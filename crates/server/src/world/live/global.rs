@@ -2077,6 +2077,10 @@ impl Live {
                 super::scenery::SceneryPlugin::Oven => self
                     .pottery_oven_handle(&p)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // DairyChurnOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Churn => self
+                    .churn_handle(&p)
+                    .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                 // FurnaceOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Furnace => match call.target.clone() {
                     Some(furnace) => self
@@ -2113,6 +2117,22 @@ impl Live {
                     Some(door) => self
                         .door_handle(&p, door, &call.option)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // RunecraftingPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Runecrafting => match call.target.as_ref() {
+                    Some(object) => {
+                        let node = {
+                            let o = object.read();
+                            crate::world::runecrafting::Node {
+                                kind: crate::world::runecrafting::Kind::Scenery,
+                                id: o.id,
+                                location: Some(o.location.coordinates()),
+                            }
+                        };
+                        self.runecrafting_handle(&p, &node, None, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
                     None => Err(Error::Null),
                 },
                 // ThievingOptionPlugin.handle(player, node, option).

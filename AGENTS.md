@@ -168,7 +168,7 @@ list of what else to run.
 | Animate/SpotAnim payloads | `world/appearance.rs` | [docs/player-spot-probe.md](docs/player-spot-probe.md) | `suite::appearance::`, `appearance-oracle` |
 | Block animation | `player/properties.rs` | [docs/defence-animation.md](docs/defence-animation.md) | `suite::defence_animation::`, `defence-animation-oracle` |
 | Player tabs | `world/player_tabs` | [docs/player-tabs.md](docs/player-tabs.md) | `suite::player_tabs::`, `player-tabs-oracle` |
-| Quest framework and the quest-content kit | `world/quests`, `world/content/lumbridge/cooks_assistant.rs`, `world/live/quests.rs`, `oracle/quest-kit`, `crates/server/tests/live_quests` | [docs/quests.md](docs/quests.md), [docs/quest-kit.md](docs/quest-kit.md) | `suite::quests::`, `quests-oracle`, `tools/port_quests.py --check`, live_world `quests` and `tests/live_quests` |
+| Quest framework and the quest-content kit | `world/quests`, `world/content/lumbridge/cooks_assistant.rs`, `world/content/lumbridge/rune_mysteries.rs`, `world/live/quests.rs`, `oracle/quest-kit`, `crates/server/tests/live_quests` | [docs/quests.md](docs/quests.md), [docs/quest-kit.md](docs/quest-kit.md), [docs/rune-mysteries.md](docs/rune-mysteries.md) | `suite::quests::`, `quests-oracle`, `tools/port_quests.py --check`, live_world `quests` and `tests/live_quests` |
 | Player managers (skull, hint icons, diaries) | `world/player_managers` | [docs/player-managers.md](docs/player-managers.md) | `suite::player_managers::`, `player-managers-oracle` |
 | Social | `world/social` | [docs/social.md](docs/social.md) | `suite::social::`, `social-oracle` |
 | Repository and disconnection | `world/repository`, `world/disconnection.rs` | [docs/repository.md](docs/repository.md) | `suite::repository::`, `repository-oracle` |
@@ -193,7 +193,9 @@ list of what else to run.
 | Shops | `world/shops` | [docs/shops.md](docs/shops.md) | `suite::shops::`, `shops-oracle` |
 | Grand Exchange | `world/grand_exchange` | [docs/grand-exchange.md](docs/grand-exchange.md) | `suite::grand_exchange::`, `grand-exchange-oracle` |
 | Gathering, and the skills listed in its Rules (firemaking, fletching, thieving, herblore, crafting, agility, ...) | `world/gathering`, `world/live/items` | [docs/gathering.md](docs/gathering.md) | `suite::gathering::`, `gathering-oracle` |
+| Runecrafting (essence teleport, RunecraftingPlugin, the altars, tiaras, combination runes, essence pouches) | `world/runecrafting`, `world/live/items/runecrafting.rs` | [docs/runecrafting.md](docs/runecrafting.md) | `suite::runecrafting::`, `runecrafting-oracle`, live_world `runecrafting` |
 | Cooking | `world/cooking.rs` | [docs/cooking.md](docs/cooking.md) | `suite::cooking::` (no corpus) |
+| Cooking recipes, dough, wine, churns | `world/cooking_recipes.rs`, `world/live/items/cooking_recipes.rs` | [docs/cooking-recipes.md](docs/cooking-recipes.md) | `suite::cooking_recipes::`, `cooking-recipes-oracle`, live_world `cookrecipes` |
 | Smelting | `world/smelting.rs` | [docs/smelting.md](docs/smelting.md) | `suite::smelting::` (no corpus) |
 | Smithing | `world/smithing.rs` | [docs/smithing.md](docs/smithing.md) | `suite::smithing::` (no corpus) |
 | Equipment registers, creatures, cow milking | `world/equipment_registers`, `world/creatures`, `world/live/items/milking.rs` | [docs/equipment-registers.md](docs/equipment-registers.md) | `suite::equipment_registers::`, `equipment-registers-oracle` |

@@ -15,6 +15,10 @@ def cooks(when='before'):
     return dict(kind='cooks', quest='COOKS_ASSISTANT', when=when)
 
 
+def rune(when='before'):
+    return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
+
+
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
     if levels:
@@ -251,6 +255,21 @@ def cooks_cases():
                                   op('get_config', quest='COOKS_ASSISTANT', stage=10), op('to_string', quest='COOKS_ASSISTANT')]), None
 
 
+def rune_cases():
+    # RuneMysteries (the unchanged class): the journal at every stage it draws and between them (each block reads
+    # getStage again; the last tests the stage argument, so stage 100 with another argument draws no ending), the
+    # finish with its reward texts and the talisman, and the start.
+    for stage, argument, sweep in [(0, 0, 0), (5, 5, None), (10, 10, 0), (20, 20, None), (30, 30, None), (40, 40, None),
+                                   (50, 50, 0), (100, 100, 0), (100, 50, None), (50, 100, None), (99, 99, None)]:
+        yield case([rune(), DORIC], [op('draw_journal', quest='RUNE_MYSTERIES', stage=argument)],
+                   [player(stages=[(27, stage)])]), sweep
+    yield case([rune(), DORIC], [op('finish', quest='RUNE_MYSTERIES'), op('close_reward'), op('draw_journal', quest='RUNE_MYSTERIES', stage=100)],
+               [player(stages=[(27, 50)], points=1)]), 0
+    yield case([rune(), DORIC], [op('start', quest='RUNE_MYSTERIES'), op('draw_journal', quest='RUNE_MYSTERIES', stage=10),
+                                 op('get_config', quest='RUNE_MYSTERIES', stage=10), op('to_string', quest='RUNE_MYSTERIES')]), 0
+
+
 def cases():
-    for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases]:
+    for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
+                  rune_cases]:
         yield from group()
