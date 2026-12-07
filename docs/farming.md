@@ -33,7 +33,9 @@ what must be preserved.
   view each call, because hashing a class object (`W.timers.get(Class)`),
   loading one (`instanceof`) or one more `Player` field at start-up moved
   145-285 of the older rows. Compare the regenerated corpus's first rows
-  with the old ones before committing.
+  with the old ones before committing. The identity hashes also follow the
+  processor count (a 2-processor machine records another order), so the
+  oracle runs the JVM with `-XX:ActiveProcessorCount=4`: keep that flag.
 - `world/farming/data.rs` is generated from the pinned Kotlin enums by
   hand-checked script output: keep every constant's order (the ordinals are
   saved in the player file and are the patch map's keys), and keep
