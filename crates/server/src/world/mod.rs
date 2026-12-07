@@ -125,6 +125,7 @@ pub mod region;
 pub mod region_activity;
 pub mod region_queries;
 pub mod repository;
+pub mod runecrafting;
 pub mod scene;
 pub mod scenery;
 pub mod scenery_action;

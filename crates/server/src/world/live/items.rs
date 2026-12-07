@@ -72,6 +72,7 @@ pub mod mining;
 pub mod otto;
 pub mod pick_doors;
 pub mod pickpocket;
+pub mod runecrafting;
 mod slots;
 pub mod smelting;
 pub mod smithing;
@@ -1041,12 +1042,35 @@ impl item_option::Context for Ctx<'_> {
         handler: usize,
         player: &Node,
         node: &Node,
-        _: &str,
+        option: &str,
     ) -> Result<bool> {
         // SummonFamiliarPlugin ("summon", super::familiars) and
         // LightSourceExtinguisher ("extinguish", crafting_lights) are the
         // item option handlers installed.
         let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
+        if Live::is_runecrafting_plugin(&h) {
+            // RunecraftingPlugin's "locate" (super::runecrafting).
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            let node = crate::world::runecrafting::Node {
+                kind: crate::world::runecrafting::Kind::Item,
+                id,
+                location: None,
+            };
+            return self
+                .0
+                .runecrafting_handle(&p, &node, None, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_rune_pouch_plugin(&h) {
+            // RunePouchPlugin's "fill", "empty", "check" and "drop".
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .rune_pouch_handle(&p, id, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         let extinguish = Live::is_extinguish_plugin(&h);
         if !Live::is_summon_plugin(&h) && !extinguish {
             return refused(&format!(
@@ -1647,6 +1671,14 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<barbarian::UseRod>().is_some() {
             return self.0.barbarian_use_rod(p, n).map_err(lerr);
         }
+        // MysteriousRuinListener's "enter" and its equip and unequip
+        // lambdas (super::runecrafting).
+        if f.value::<runecrafting::RuinEnter>().is_some() {
+            return self.0.ruin_enter(p, n).map_err(lerr);
+        }
+        if f.value::<runecrafting::RuinEquip>().is_some() {
+            return self.0.ruin_equip(p).map_err(lerr);
+        }
         // PrayerAltarListener's "pray" and "pray-at" (super::altar).
         if f.value::<altar::Pray>().is_some() {
             return self.0.altar_pray(p, n).map_err(lerr);
@@ -1696,6 +1728,15 @@ impl listeners::Context for Ctx<'_> {
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedUse>() {
             return self.0.ported_use(&ported, p, used, with);
+        }
+        // MysteriousRuinListener's talisman on the ruins (super::runecrafting).
+        if f.value::<runecrafting::RuinUse>().is_some() {
+            return self.0.ruin_use(p, used, with).map_err(lerr);
+        }
+        // TalismanEnchantingListener's talisman, tiara or staff on an altar.
+        if let Some(enchant) = f.value::<runecrafting::EnchantUse>() {
+            let altar = enchant.0;
+            return self.0.enchant_use(altar, p, used).map_err(lerr);
         }
         // The installed content use-with lambdas (everyday).
         match self.0.content_use(&f, p, used, with) {

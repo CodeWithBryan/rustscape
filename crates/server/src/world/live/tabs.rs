@@ -266,6 +266,7 @@ impl<'a> Tabs<'a> {
             generators,
             combat,
             entity_hooks,
+            varbits,
             ..
         } = &mut *self.inner;
         let mut lines = Vec::new();
@@ -281,6 +282,7 @@ impl<'a> Tabs<'a> {
             npc_views: None,
             combat,
             entity_hooks,
+            varbits,
         };
         let result = state.context(&mut host).clear_pulses(node).map_err(binding);
         for line in lines {

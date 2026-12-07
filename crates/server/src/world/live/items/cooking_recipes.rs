@@ -60,8 +60,8 @@ impl crate::world::component_objects::NativeObject for Recipe {}
 
 /// ChocolateBarCutter's and MakeStewPlugin's handler ids in this world
 /// (`UseWithHandler.handle`, super::milking's `use_handler_handle`).
-pub const CHOCOLATE_HANDLER: usize = 20;
-pub const STEW_HANDLER: usize = 21;
+pub const CHOCOLATE_HANDLER: usize = 21;
+pub const STEW_HANDLER: usize = 22;
 
 /// The DairyChurnOptionPlugin object on the churns' definitions.
 #[derive(Clone, Copy, Debug)]

@@ -600,6 +600,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_runecrafting()?;
+    live.round.runecrafting.formula_revision =
+        configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
+            .as_i64()
+            .ok_or("configuration has no RUNECRAFTING_FORMULA_REVISION")? as i32;
     live.install_chests()?;
     live.install_pick_doors()?;
     live.install_familiars()?;

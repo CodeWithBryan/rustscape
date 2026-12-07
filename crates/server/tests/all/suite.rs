@@ -421,6 +421,9 @@ pub mod region_queries;
 #[path = "../repository.rs"]
 pub mod repository;
 
+#[path = "../runecrafting.rs"]
+pub mod runecrafting;
+
 #[path = "../saved_data.rs"]
 pub mod saved_data;
 

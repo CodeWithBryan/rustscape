@@ -160,6 +160,10 @@ impl Live {
                 self.herblore_tool_handle(handler, player, event)
                     .map_err(bind),
             ),
+            // CombinationRunePlugin.handle.
+            super::runecrafting::COMBINATION_HANDLER => {
+                Some(self.combination_rune_handle(player, event).map_err(bind))
+            }
             _ => None,
         }
     }
@@ -195,6 +199,10 @@ impl Live {
             // StallThiefPulse: SkillPulse.stop().
             if let Some(result) = self.stall_pulse_stopped(pulse) {
                 return result.map_err(bind);
+            }
+            // RuneCraftPulse: SkillPulse.stop() (no animation reset).
+            if self.rune_craft_stopped(pulse) {
+                return Ok(());
             }
             // BarbFishingPulse: SkillPulse.stop().
             if let Some(result) = self.barbarian_pulse_stopped(pulse) {

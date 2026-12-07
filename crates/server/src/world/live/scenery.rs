@@ -21,19 +21,58 @@ fn binding(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
 }
 
-/// A player context for `Scenery.getChild(player)`: varbit- and
-/// varp-configured scenery (morphs) is refused by name.
-pub(super) struct NoMorphs;
-impl crate::definitions::scenery::PlayerContext for NoMorphs {
-    fn varbit(&mut self, _: i32, _: usize) -> crate::definitions::scenery::Result<Option<i32>> {
-        Err(crate::definitions::scenery::Error::Binding(
-            "not ported in the live world: varbit-configured scenery (morphs)".into(),
-        ))
+/// A player context for `Scenery.getChild(player)`: the player's varbit
+/// (`VarbitDefinition.getValue`, `None` without a definition) or varp, read
+/// through the canonical player's variables.
+pub(super) struct Morphs<'a> {
+    pub state: &'a mut State,
+    pub frames: &'a mut std::collections::BTreeMap<Node, Vec<rs09_protocol::game::Frame>>,
+    pub players: &'a std::collections::BTreeMap<Node, super::inner::Slot>,
+    pub varbits: &'a std::sync::Arc<rs09_cache::archive::Archive>,
+}
+impl Morphs<'_> {
+    fn read<T>(
+        &mut self,
+        player: usize,
+        f: impl FnOnce(
+            &mut crate::player::owned::VariableServices<
+                '_,
+                std::sync::Arc<rs09_cache::archive::Archive>,
+            >,
+            &crate::world::player_walk::NodeHandle,
+        ) -> crate::player::variables::Result<T>,
+    ) -> crate::definitions::scenery::Result<T> {
+        let fail = |e: String| crate::definitions::scenery::Error::Binding(e);
+        let slot = self
+            .players
+            .get(&player)
+            .ok_or_else(|| fail(format!("Scenery.getChild: no player {player}")))?;
+        let owner = slot.canonical.owner.clone();
+        let mut assets = self.varbits.clone();
+        slot.canonical
+            .player
+            .apply_variables(self.state, self.frames, &mut assets, |ctx| f(ctx, &owner))
+            .map_err(|e| fail(format!("{e:?}")))
     }
-    fn varp(&mut self, _: i32, _: usize) -> crate::definitions::scenery::Result<i32> {
-        Err(crate::definitions::scenery::Error::Binding(
-            "not ported in the live world: varp-configured scenery (morphs)".into(),
-        ))
+}
+impl crate::definitions::scenery::PlayerContext for Morphs<'_> {
+    fn varbit(
+        &mut self,
+        id: i32,
+        player: usize,
+    ) -> crate::definitions::scenery::Result<Option<i32>> {
+        use crate::player::variables::{self, Context};
+        self.read(player, |ctx, owner| {
+            let Some(definition) = ctx.definition(id)? else {
+                return Ok(None);
+            };
+            variables::get_varbit_definition(ctx, Some(owner), Some(&definition)).map(Some)
+        })
+    }
+    fn varp(&mut self, id: i32, player: usize) -> crate::definitions::scenery::Result<i32> {
+        self.read(player, |ctx, owner| {
+            crate::player::variables::get_varp(ctx, Some(owner), id)
+        })
     }
 }
 
@@ -83,6 +122,8 @@ pub enum SceneryPlugin {
     Loom,
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
     Agility(super::items::agility::CoursePlugin),
+    /// RunecraftingPlugin (super::items::runecrafting).
+    Runecrafting,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -100,6 +141,7 @@ impl SceneryPlugin {
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Agility(course) => course.class(),
+            Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -118,6 +160,8 @@ impl SceneryPlugin {
             | Self::Churn
             | Self::Loom
             | Self::Agility(_) => true,
+            // RunecraftingPlugin.isWalk(): false.
+            Self::Runecrafting => false,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -136,6 +180,8 @@ impl SceneryPlugin {
             | Self::Churn
             | Self::Loom
             | Self::Agility(_) => false,
+            // RunecraftingPlugin.isWalk(player, node): not an item.
+            Self::Runecrafting => true,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -153,7 +199,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
-            | Self::Agility(_) => true,
+            | Self::Agility(_)
+            | Self::Runecrafting => true,
         }
     }
 }
@@ -239,6 +286,12 @@ impl WalkHost<'_> {
         if let Some(course) = handler.value::<super::items::agility::CoursePlugin>() {
             return Ok(SceneryPlugin::Agility(*course));
         }
+        if handler
+            .value::<super::items::runecrafting::RunecraftingPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Runecrafting);
+        }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),
         )))
@@ -268,13 +321,19 @@ impl scenery_runtime::Bindings for WalkHost<'_> {
     }
     fn scenery_child(
         &mut self,
-        _: &mut State,
+        state: &mut State,
         object: &Handle,
         player: Node,
     ) -> Result<Option<Handle>> {
+        let mut morphs = Morphs {
+            state,
+            frames: self.frames,
+            players: self.players,
+            varbits: self.varbits,
+        };
         scenery_node::child(
             &mut self.walk.scene.definitions,
-            &mut NoMorphs,
+            &mut morphs,
             object,
             Some(player),
         )
@@ -294,10 +353,15 @@ impl scenery_runtime::Bindings for WalkHost<'_> {
             .map_err(binding)?;
         registry.capture(state, object).map_err(binding)
     }
-    fn scenery_varbit(&mut self, _: &mut State, _: i32) -> Result<Option<i32>> {
-        Err(Error::Binding(
-            "not ported in the live world: VarbitDefinition.forObjectID (debug of morphs)".into(),
-        ))
+    fn scenery_varbit(&mut self, state: &mut State, id: i32) -> Result<Option<i32>> {
+        // VarbitDefinition.forObjectID: the cache's definition, by its own id.
+        let mut assets = self.varbits.clone();
+        let definition = state
+            .identity()
+            .varbits()
+            .for_object_id(id, &mut assets)
+            .map_err(binding)?;
+        Ok(Some(definition.read().id))
     }
     fn scenery_listeners(
         &mut self,

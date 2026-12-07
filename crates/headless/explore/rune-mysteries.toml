@@ -1,0 +1,27 @@
+# Duke Horacio with Rune Mysteries' file (docs/rune-mysteries.md). The file
+# depends on the quest's stage: the offer (0), the reminder (10), the castle
+# line past it, and no file once the quest is complete. Dragon Slayer's and
+# The Lost Tribe's files are those quests' content and refuse by name.
+[[target]]
+npc = 741
+label = "not started"
+reach = ["The Duke hands you an", "awfully grateful."]
+gains = [[1438, 1]]
+
+[[target]]
+npc = 741
+label = "stage 10"
+quests = [[27, 10]]
+reach = ["I suggest you deliver it to him as"]
+
+[[target]]
+npc = 741
+label = "stage 30"
+quests = [[27, 30]]
+reach = ["in the castle at the moment."]
+
+[[target]]
+npc = 741
+label = "complete"
+quests = [[27, 100]]
+reach = ["in the castle at the moment."]

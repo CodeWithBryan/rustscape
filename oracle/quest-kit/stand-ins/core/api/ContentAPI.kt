@@ -41,6 +41,7 @@ fun openGrandExchangeCollectionBox(player: Player) { Rec.emit("collectionBox", p
 fun activateSecondaryBankAccount(player: Player): SecondaryBankAccountActivationResult { Rec.emit("activate", player.oid); return SecondaryBankAccountActivationResult.valueOf(oracle.Oracle.text("activation")) }
 fun hasActivatedSecondaryBankAccount(player: Player): Boolean { Rec.emit("activated", player.oid); return oracle.Oracle.flag("activated") }
 fun isUsingSecondaryBankAccount(player: Player): Boolean { Rec.emit("usingSecondary", player.oid); return oracle.Oracle.flag("secondary") }
+fun handleDoor(entity: Entity, door: core.game.node.scenery.Scenery) { throw IllegalStateException("handleDoor is not modelled by the quest kit") }
 fun toggleBankAccount(player: Player) { Rec.emit("toggleBank", player.oid); oracle.Oracle.toggle("secondary") }
 
 /* ORIGINAL_LINE core/api/ContentAPI.kt :: private class ContentAPI */

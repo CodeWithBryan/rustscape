@@ -45,6 +45,7 @@ UNCHANGED = [
     'core/game/system/command/sets/CommandSet.kt',
     'core/game/system/command/sets/QuestCommandSet.kt',
     'content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt',
+    'content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',
@@ -64,7 +65,7 @@ API = [
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet and CooksAssistant on JDK 11 with Kotlin 1.8.20 and the '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant and RuneMysteries on JDK 11 with Kotlin 1.8.20 and the '
     'published ConstLib 1.4.28. Original text inserted into adapters at generation time: the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
     'hasRequirement overloads and requireQuest; ClassScanner\'s QUEST branch; the Log enum; the Skills constants and SKILL_NAME. '

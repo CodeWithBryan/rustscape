@@ -1,0 +1,8 @@
+package core.net.packet.context;
+import core.game.node.entity.player.Player;
+/** Adapter: the player and the state. */
+public final class MinimapStateContext {
+    private final int state;
+    public MinimapStateContext(Player player, int state) { this.state = state; }
+    public int getState() { return state; }
+}
