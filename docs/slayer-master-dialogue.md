@@ -58,7 +58,9 @@ trees" talk is refused after its lines). `npc.openShop` opens the master's shop 
 ## Not covered
 
 The bodies behind the stand-ins (world::slayer's corpus covers them), packet bytes, real interfaces or definitions.
-The dialogue explorer has no target file for this port yet.
+The dialogue explorer's target file is `crates/headless/explore/slayer-master-dialogue.toml` (every master, by
+combat level): every path ends; Vannaka's diary option and his assignment's diary task are the named refusals
+(the chatbox closed).
 
 ## Rules for changes
 
