@@ -42,7 +42,7 @@ use std::collections::HashMap;
 
 /// ObeliskHandler's handler id in this world (`UseWithHandler.handle`,
 /// super::milking's `use_handler_handle`).
-pub const OBELISK_HANDLER: usize = 26;
+pub const OBELISK_HANDLER: usize = 28;
 
 /// SummoningCreationPlugin, the component plugin of 669 and 673.
 pub struct CreationPlugin;

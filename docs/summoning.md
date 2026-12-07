@@ -40,7 +40,7 @@
   container's whole amount of the id; 234 (X) prompts and answers false, a
   text answer is a ClassCastException; any other opcode answers false.
 - The live world installs the classes the class scan names: the component
-  plugin of 669 and 673, ObeliskHandler as `UseWithHandler` 26 on the seven
+  plugin of 669 and 673, ObeliskHandler as `UseWithHandler` 28 on the seven
   ids, ObeliskOptionPlugin through `SceneryDefinition.setOptionHandler`, and
   decodes `CS2Mapping.forId(1186)` from the cache's archive 17 at boot.
   `SummoningPointsRechargeEvent` is dispatched; no hook of this world listens
@@ -93,7 +93,7 @@ recorded calls.
 corpus of its own): "Infuse-pouch" and "Renew-points" on every obelisk whose
 definition has them (`SceneryPlugin::Obelisk`, walk true, no destination
 override), the buttons of 669 and 673 (`buttons.rs`), the Infuse-X prompt
-(`Script::Summoning`, `talk.rs`), ObeliskHandler (handler 26, the
+(`Script::Summoning`, `talk.rs`), ObeliskHandler (handler 28, the
 two-argument MovementPulse), CreatePulse on the player's pulse manager with
 `setDelay(4)` copied to the pulse object and `stop()` also when the manager
 stops it, the obelisk animation as an AnimateObjectUpdateFlag on the chunk of

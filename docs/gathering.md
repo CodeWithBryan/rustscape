@@ -136,12 +136,13 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   world/live/items/crafting_lights.rs; replayed against the JVM corpus
   fixtures/crafting-lights from oracle/crafting-lights, the live binding
   is not; tanning and the rest of the crafting package are not ported;
-  docs/crafting-lights.md), agility's Gnome Stronghold and Barbarian
-  Outpost courses (world/agility.rs over world/force_movement.rs, run live by
+  docs/crafting-lights.md), agility's Gnome Stronghold, Barbarian
+  Outpost and Wilderness courses (world/agility.rs over world/force_movement.rs, run live by
   world/live/items/agility.rs with the players' ForceMove mask; replayed
   against the JVM corpus fixtures/agility from oracle/agility, the live
   binding is not; BarcrawlManager and the guard's dialogue are refused
-  by name; the other courses and shortcuts are not ported;
+  by name; the stile and the grapples are ported (falconry refused); the other
+  courses are not ported;
   docs/agility.md) and Otto
   Godblessed's barbarian
   training conversation (dialogue_dsl/otto.rs, run live by

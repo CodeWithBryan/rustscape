@@ -172,6 +172,12 @@ impl super::host::Live {
             }
             *owner != node
         });
+        self.walk.hunter.pulses.retain(|(handle, owner, _)| {
+            if *owner == node {
+                crate::pulses::stop_base(handle);
+            }
+            *owner != node
+        });
         self.round.stalls.pulses.retain(|(handle, owner, _, _)| {
             if *owner == node {
                 crate::pulses::stop_base(handle);

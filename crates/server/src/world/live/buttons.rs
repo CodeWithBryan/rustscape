@@ -250,6 +250,16 @@ impl interface_packets::Context for Buttons<'_> {
         {
             return self.live.spin_button(&Self::p(p), b).map_err(ui);
         }
+        // AgilityTicketInterface on 6 (super::items::agility).
+        if plugin
+            .value::<super::items::agility::TicketPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .agility_ticket_button(&Self::p(p), b.button)
+                .map_err(ui);
+        }
         let Some(plugin) = plugin.value::<registry::ComponentPlugin>().map(|p| *p) else {
             return Err(interfaces::Error::Binding(
                 "a component plugin this world did not register".into(),

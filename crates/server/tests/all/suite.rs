@@ -241,6 +241,9 @@ pub mod herblore;
 #[path = "../herblore_tools.rs"]
 pub mod herblore_tools;
 
+#[path = "../hunter.rs"]
+pub mod hunter;
+
 #[path = "../input_prompt.rs"]
 pub mod input_prompt;
 

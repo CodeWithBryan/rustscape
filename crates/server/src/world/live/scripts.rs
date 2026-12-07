@@ -91,6 +91,14 @@ pub enum Queued {
     /// A bolt, dart, limb, gem or grapple script of `fletching_ammo` with
     /// its amount.
     Ammo(crate::world::fletching_ammo::Script, i32),
+    /// WildernessCourse's stepping stones: the `fail` the script captured.
+    WildStones(bool),
+    /// SteppingStoneShortcut's: the destination and the offset.
+    SteppingStones([i32; 3], (i32, i32)),
+    /// StileShortcut's and the grapples' scripts.
+    AgilityListener(crate::world::agility_grapples::Script),
+    /// ContentAPI forceMove's script (StileShortcut's).
+    ForceMove(crate::definitions::item::Shared<super::items::agility::ForceMove>),
     /// A queued lambda of the standard book's listeners
     /// (`world::spells::modern`): home teleport and orb charging.
     ModernSpell(std::sync::Mutex<crate::world::spells::modern::Script>),
@@ -446,6 +454,19 @@ impl Live {
                 }
                 Some(Queued::BoneBury(id, item)) => self.bone_bury_queued(&p, *id, item),
                 Some(Queued::AltarTrap) => self.altar_trap_queued(&p),
+                Some(Queued::WildStones(fail)) => self.agility_stones_queued(&p, *fail, stage),
+                Some(Queued::SteppingStones(dest, offset)) => {
+                    self.agility_stepping_queued(&p, *dest, *offset)
+                }
+                Some(Queued::AgilityListener(script)) => {
+                    self.agility_listener_queued(&p, *script, stage)
+                }
+                Some(Queued::ForceMove(m)) => {
+                    let mut body = m.read().clone();
+                    let result = self.agility_force_move_queued(&p, &mut body);
+                    *m.write() = body;
+                    result
+                }
                 Some(Queued::LogCraft(craft, amount)) => {
                     self.log_fletching_queued(&p, *craft, *amount, stage)
                 }

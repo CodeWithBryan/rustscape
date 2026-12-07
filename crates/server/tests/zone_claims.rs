@@ -136,6 +136,16 @@ fn decisions() {
         content_zones::decide(3210, 3450, 0, &t(11775, "Door"), "Open"),
         Decision::False
     );
+    // BrimhavenArena takes its dispensers and its rope under every option
+    // (its body runs with the whole world, super::items::agility).
+    assert_eq!(
+        content_zones::decide(2805, 9589, 3, &t(3608, "Ticket Dispenser"), "Tag"),
+        Decision::Arena
+    );
+    assert_eq!(
+        content_zones::decide(2805, 9589, 3, &t(3618, "Ladder"), "Climb-up"),
+        Decision::False
+    );
     // A duel area takes every scenery option.
     let duel = zone_claims::rows()
         .iter()

@@ -122,6 +122,8 @@ pub enum SceneryPlugin {
     Loom,
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
     Agility(super::items::agility::CoursePlugin),
+    /// HunterPlugin (super::items::hunter).
+    Hunter,
     /// RunecraftingPlugin (super::items::runecrafting).
     Runecrafting,
     /// ObeliskOptionPlugin (super::items::summoning).
@@ -143,6 +145,7 @@ impl SceneryPlugin {
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Agility(course) => course.class(),
+            Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
         }
@@ -164,6 +167,8 @@ impl SceneryPlugin {
             | Self::Loom
             | Self::Obelisk
             | Self::Agility(_) => true,
+            // HunterPlugin.isWalk(): false.
+            Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
             Self::Runecrafting => false,
         }
@@ -185,6 +190,8 @@ impl SceneryPlugin {
             | Self::Loom
             | Self::Obelisk
             | Self::Agility(_) => false,
+            // HunterPlugin.isWalk(player, node): a scenery is not an Item.
+            Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
             Self::Runecrafting => true,
         }
@@ -205,8 +212,9 @@ impl SceneryPlugin {
             | Self::Churn
             | Self::Loom
             | Self::Agility(_)
-            | Self::Runecrafting
+            | Self::Hunter
             | Self::Obelisk => true,
+            Self::Runecrafting => true,
         }
     }
 }
@@ -288,6 +296,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Loom);
+        }
+        if handler
+            .value::<super::items::hunter::HunterPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Hunter);
         }
         if let Some(course) = handler.value::<super::items::agility::CoursePlugin>() {
             return Ok(SceneryPlugin::Agility(*course));
