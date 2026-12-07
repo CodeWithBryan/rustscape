@@ -140,6 +140,7 @@ impl ScriptHost<'_> {
             generators,
             combat,
             entity_hooks,
+            varbits,
             ..
         } = inner;
         WalkHost {
@@ -154,6 +155,7 @@ impl ScriptHost<'_> {
             npc_views: Some(npc_views),
             combat,
             entity_hooks,
+            varbits,
         }
     }
 }
