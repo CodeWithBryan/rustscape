@@ -73,6 +73,7 @@ pub mod mining;
 pub mod otto;
 pub mod pick_doors;
 pub mod pickpocket;
+pub mod pitfall;
 pub mod runecrafting;
 mod slots;
 pub mod smelting;
@@ -1688,6 +1689,10 @@ impl listeners::Context for Ctx<'_> {
                 (item.id(), item.amount())
             };
             return self.0.impling_jar_loot(&player, id, amount).map_err(lerr);
+        }
+        // PitfallListeners' `on` handlers (super::pitfall).
+        if let Some(handler) = f.value::<pitfall::PitfallListener>() {
+            return self.0.pitfall_on(*handler, p, n).map_err(lerr);
         }
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);

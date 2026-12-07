@@ -32,6 +32,8 @@ public final class Player extends Entity {
             return true;
         }
     }
+    private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries = new core.game.node.entity.player.link.diary.AchievementDiaryManager();
+    public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     public ZoneMonitor getZoneMonitor() { return new ZoneMonitor(); }
     public static final class Equipment {
         public boolean containsItem(Item item) { W.emit("equipped", item.getId()); return W.equipped(item.getId()); }

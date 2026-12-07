@@ -92,6 +92,8 @@ pub struct HunterState {
     /// What an NPC's movement destination reads of the trap owners, taken
     /// right before the NPC's tick (`Live::hunter_npc_snapshot`).
     pub owners: std::collections::HashMap<usize, Owner>,
+    /// The pitfalls (`items::pitfall`).
+    pub pitfall: super::pitfall::PitfallState,
 }
 
 /// A trap owner's static Hunter and Summoning levels and which of the
@@ -451,7 +453,8 @@ impl Host for Hunt<'_> {
         )
         .x - 1.0;
         let r = radius.min(crate::world::content_api::java_double_to_int(max));
-        let [sw_x, sw_y, _] = hunter::transform(center, r.wrapping_neg(), r.wrapping_neg(), center[2]);
+        let [sw_x, sw_y, _] =
+            hunter::transform(center, r.wrapping_neg(), r.wrapping_neg(), center[2]);
         let [ne_x, ne_y, _] = hunter::transform(center, r, r, center[2]);
         let size = self.live.inner.state.node_size(*n).map_err(fail)?;
         for _ in 0..3 {
@@ -828,6 +831,7 @@ impl Live {
         let state = &mut self.walk.hunter.hunting;
         state.attribute.retain(|(q, _)| *q != node);
         state.tick_hooks.retain(|(q, _)| *q != node);
+        self.pitfall_logout(node);
         result
     }
 
@@ -869,6 +873,7 @@ impl Live {
         }
         kept.append(&mut self.walk.hunter.catches);
         self.walk.hunter.catches = kept;
+        self.pitfall_tick();
         Ok(())
     }
 

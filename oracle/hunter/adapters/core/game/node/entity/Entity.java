@@ -24,6 +24,14 @@ public abstract class Entity extends Node {
         W.emit("visualize", W.label(this), animation.getId(), graphics.getId());
         return true;
     }
+    public void attack(Node node) { W.emit("attack", W.label(this), W.label(node)); }
+    public void startDeath(Entity killer) { W.emit("startDeath", W.label(this), W.label(killer)); }
+    public void removeAttribute(String key) { getAttributes().removeAttribute(key); }
+    /** The original's body: attributes.setAttribute(key, attributes.getAttribute(key, 0) + amount). */
+    public void incrementAttribute(String key, int amount) {
+        getAttributes().setAttribute(key, getAttributes().getAttribute(key, 0) + amount);
+    }
+    public void incrementAttribute(String key) { incrementAttribute(key, 1); }
     public void finalizeDeath(Entity killer) { W.emit("finalizeDeath", W.label(this), W.label(killer)); }
     public Animator getAnimator() { return animator; }
     public WalkingQueue getWalkingQueue() { return walking; }

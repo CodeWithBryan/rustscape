@@ -1,7 +1,7 @@
 package core.game.world.map
 import kotlin.math.*
 // The original LocationHash packing, constructors, coordinate properties, create, getDistance, getDelta, equals,
-// hashCode, transform(x, y, z) and transform(dir, steps).
+// hashCode, toString, transform(x, y, z) and transform(dir, steps).
 class Location(var hash: LocationHash) : core.game.node.Node(null, null) {
     /* LOCATION_CONSTRUCTORS */
 
@@ -17,6 +17,7 @@ class Location(var hash: LocationHash) : core.game.node.Node(null, null) {
 
     /* LOCATION_EQUALS */
     /* LOCATION_HASHCODE */
+    /* LOCATION_TOSTRING */
 
     /* LOCATION_TRANSFORM */
     /* LOCATION_TRANSFORM_DIRECTION */

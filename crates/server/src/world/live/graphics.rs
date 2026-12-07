@@ -59,7 +59,8 @@ impl Live {
         self.round.graphics.next += 1;
         self.round.graphics.flags.insert(key, (at, graphic));
         let [x, y, z] = at;
-        let chunk = gm::Context::chunk(self, Location::new(x, y, z)).map_err(|e| format!("{e:?}"))?;
+        let chunk =
+            gm::Context::chunk(self, Location::new(x, y, z)).map_err(|e| format!("{e:?}"))?;
         let live = &mut *self;
         chunk_sync::flag_with(
             &chunk,

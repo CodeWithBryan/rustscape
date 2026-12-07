@@ -24,7 +24,10 @@ SCOPE = (
     "handleDrops, tick and checkImpact; no pulse runner, option dispatch, NPC walking, live world, scenery or "
     "ground item behaviour is established by this corpus. BNetPulse.isSuccessful and ImplingNode.isBroken divide by an "
     "unseeded new Random() draw and RandomFunction.getChanceItem shuffles with Collections.shuffle: the cases are "
-    "designed so that no outcome depends on them (a failed catch and an opened ImplingNode jar are not covered)."
+    "designed so that no outcome depends on them (a failed catch and an opened ImplingNode jar are not covered). "
+    "HunterPitfall.kt (PitfallListeners, PitfallNPC) is compiled unchanged; ForceMovement, CombatStyle and the diary "
+    "manager are recording adapters, and the pitfalls' System.currentTimeMillis() stamps are compared only far from "
+    "the wall clock."
 )
 
 ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
@@ -330,6 +333,85 @@ def requests():
     cases.append(dict(state=state(npcs=[npc(id=708)], levels={"21": 99, "23": 1}, inv={"10025": 1, "1470": 1},
                                   draws=[0]), ops=magic + [
         op("move", npc=0, to=AT), WORLD, WORLD, WORLD, WRAPPERS, op("bait", object=3, item=1470), WRAPPERS]))
+    # Pitfalls (group 6): HunterPitfall.kt's PitfallListeners and PitfallNPC.
+    G = [2766, 3010, 0]  # a graahk pit (vertical: jump spots north and south)
+    L = [2565, 2888, 0]  # a larupia pit (horizontal: jump spots east and west)
+    K = [2700, 3795, 0]  # a kyatt pit (horizontal)
+    names = {"5103": "Sabre-toothed kyatt", "5104": "Spined larupia", "5105": "Horned graahk",
+             "5106": "Horned graahk", "7497": "Sabre-toothed kyatt", "5079": "Grey chinchompa"}
+    def pit(**changes):
+        base = state(levels={"21": 99}, inv={"946": 1, "1511": 2, "10029": 1}, npcNames=names, doubles=[],
+                     now=1700000000000)
+        base.update(changes)
+        return base
+    beast = lambda i, at: dict(id=i, loc=at, spawn=at)
+    cases.append(dict(state=pit(), ops=[op("pitDefine")]))
+    D = op("pitDefine")
+    # setDest: the nearest jump spot (HashMap order on ties), an unknown pit's "Unimplemented" message.
+    for where, obj in [([2766, 3005, 0], 19227), ([2770, 3011, 0], 19228), ([2766, 3010, 0], 19228),
+                       ([2767, 3016, 0], 19231), ([2560, 2890, 0], 19232), ([2566, 2888, 0], 19228),
+                       ([2701, 3797, 0], 19233), ([2600, 2900, 0], 19227), ([2767, 3010, 0], 19227),
+                       ([2564, 2888, 0], 19228)]:
+        at = G if where[1] > 2950 and where[0] > 2750 else L if where[0] < 2590 else K if where[1] > 3700 else [2601, 2901, 0]
+        for option in ["trap", "jump", "dismantle"]:
+            cases.append(dict(state=pit(loc=where, objects=[dict(id=obj, loc=at, rot=0)]),
+                              ops=[D, op("pitDest", object=0, option=option)]))
+    # "trap": the level, the limit, the knife and logs, no manager, and the collapse pulse.
+    trap = lambda: [D, op("login"), op("pitOn", object=0, option="trap")]
+    for levels, inv in [({"21": 30}, {"946": 1, "1511": 1}), ({"21": 31}, {"946": 1, "1511": 1}),
+                        ({"21": 31}, {"1511": 1}), ({"21": 31}, {"946": 1}), ({"21": 99}, {"946": 1, "1511": 2})]:
+        cases.append(dict(state=pit(levels=levels, inv=inv, objects=[dict(id=19227, loc=G, rot=0)]),
+                          ops=trap() + [op("pitOn", object=0, option="trap"), op("pulses", n=201)]))
+    cases.append(dict(state=pit(objects=[dict(id=19227, loc=G, rot=0)]),
+                      ops=[D, op("pitOn", object=0, option="trap")]))
+    for count, level in [(1, 31), (2, 40), (4, 80), (5, 80)]:
+        cases.append(dict(state=pit(levels={"21": level}, objects=[dict(id=19227, loc=L, rot=0)]), ops=[
+            D, op("login"), op("attr", key="pitfall:count", value=count, kind="int"),
+            op("pitOn", object=0, option="trap")]))
+    cases.append(dict(state=pit(objects=[dict(id=19227, loc=K, rot=0)]), ops=trap() + [
+        op("attr", key="pitfall:timestamp:2700:3795", value=0, kind="long"), op("pulses", n=200), op("pulses", n=1)]))
+    cases.append(dict(state=pit(objects=[dict(id=19227, loc=K, rot=0)]), ops=trap() + [
+        op("attr", key="pitfall:timestamp:2700:3795", value=1699999880000, kind="long"), op("pulses", n=201)]))
+    # System.currentTimeMillis() is the oracle's wall clock (the replay's is the state's "now"):
+    # only stamps far from both are compared, one long past and one in the year 2100.
+    cases.append(dict(state=pit(objects=[dict(id=19227, loc=K, rot=0)]), ops=trap() + [
+        op("attr", key="pitfall:timestamp:2700:3795", value=4102444800000, kind="long"), op("pulses", n=201)]))
+    # "tease": the level, the stick, an unknown name, the beast's attack.
+    for n, levels, inv in [(5105, {"21": 40}, {"10029": 1}), (5105, {"21": 41}, {}), (5105, {"21": 41}, {"10029": 1}),
+                           (5104, {"21": 31}, {"10029": 1}), (5103, {"21": 54}, {"10029": 1}),
+                           (7497, {"21": 55}, {"10029": 1}), (5079, {"21": 99}, {"10029": 1})]:
+        cases.append(dict(state=pit(levels=levels, inv=inv, npcs=[beast(n, [2766, 3014, 0])]),
+                          ops=[D, op("tease", npc=0)]))
+    # "jump": from each spot, off the spots, without a teased beast, a far beast, the same pit twice, a catch and a
+    # miss (the miss's landing tile), and an unknown pit.
+    spiked = lambda at: [dict(id=19228, loc=at, rot=0)]
+    for where in [[2766, 3009, 0], [2767, 3009, 0], [2766, 3012, 0], [2767, 3012, 0], [2766, 3008, 0]]:
+        cases.append(dict(state=pit(loc=where, objects=spiked(G)), ops=[D, op("pitOn", object=0, option="jump")]))
+    for where in [[2564, 2888, 0], [2564, 2889, 0], [2567, 2888, 0], [2567, 2889, 0]]:
+        for d in [0.0, 99.99]:
+            cases.append(dict(state=pit(loc=where, objects=spiked(L), npcs=[beast(5104, where)], doubles=[d]), ops=[
+                D, op("login"), op("tease", npc=0), op("pitOn", object=0, option="jump"), op("pitOn", object=0, option="jump")]))
+    for where in [[2766, 3009, 0], [2766, 3012, 0]]:
+        for d, level in [(0.0, 41), (37.5, 41), (60.0, 41), (99.0, 99), (99.7, 99)]:
+            cases.append(dict(state=pit(levels={"21": level}, loc=where, objects=spiked(G), doubles=[d],
+                                        npcs=[beast(5105, [where[0] + 1, where[1] + 1, 0])]), ops=[
+                D, op("login"), op("tease", npc=0), op("pitOn", object=0, option="jump")]))
+    cases.append(dict(state=pit(loc=[2766, 3009, 0], objects=spiked(G), npcs=[beast(5105, [2766, 3006, 0])]), ops=[
+        D, op("tease", npc=0), op("pitOn", object=0, option="jump"), op("place", npc=0, to=[2766, 3007, 0]),
+        op("pitOn", object=0, option="jump")]))
+    cases.append(dict(state=pit(loc=[2766, 3009, 0], objects=spiked(G), npcs=[beast(5105, [2766, 3008, 0])]), ops=[
+        D, op("tease", npc=0), op("npcAttr", npc=0, key="last_pit_loc", value=G), op("pitOn", object=0, option="jump")]))
+    cases.append(dict(state=pit(loc=[2600, 2900, 0], objects=spiked([2601, 2900, 0])),
+                      ops=[D, op("pitOn", object=0, option="jump")]))
+    # "dismantle": a spiked pit, and the caught beasts' corpses (fur or tatty fur, the space, the diary task).
+    cases.append(dict(state=pit(objects=spiked(G)), ops=[D, op("pitOn", object=0, option="dismantle")]))
+    for obj, at in [(19231, G), (19232, L), (19233, K)]:
+        for d, free, level in [(0.0, 28, 99), (99.9, 28, 99), (0.0, 1, 99), (40.0, 2, 41)]:
+            cases.append(dict(state=pit(levels={"21": level}, objects=[dict(id=obj, loc=at, rot=0)], doubles=[d],
+                                        free=free), ops=[D, op("pitOn", object=0, option="dismantle")]))
+    # PitfallNPC.
+    for i in [5103, 5104, 5105, 5108, 7497]:
+        cases.append(dict(state=pit(), ops=[op("pitNpc", id=i, at=G)]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases

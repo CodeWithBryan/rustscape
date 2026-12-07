@@ -1825,8 +1825,12 @@ reach with `dev = false`.
   handler) are installed; the NPC "dead"/"looting" attributes BNetPulse
   uses are kept in the hunter state and ImplingLoot's tables are made at
   the first loot (the original makes them at the class scan).
-  FalconryActivityPlugin, pitfalls, tracking and the impling spawner
-  (ImplingController) are not ported; an NPC's `faceLocation`
+  PitfallListeners (`items/pitfall.rs` over `world/hunter/pitfall.rs`:
+  its `on` handlers and `setDest` in the InteractionListeners registry,
+  the collapse pulses after the catch pulses, PitfallNPC as the beasts'
+  NPC class, the jump as `ForceMovement.run`, the attributes in the
+  pitfall state) is installed. FalconryActivityPlugin, tracking and the
+  impling spawner (ImplingController) are not ported; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
   whole world); the magic box's positioned graphic is

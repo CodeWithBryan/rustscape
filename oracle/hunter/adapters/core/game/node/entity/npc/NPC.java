@@ -12,6 +12,11 @@ public class NPC extends Entity {
     public void handleDrops(Player p, Entity killer) { W.emit("baseDrops", W.label(this)); }
     public void checkImpact(core.game.node.entity.combat.BattleState state) { W.emit("baseCheckImpact", W.label(this)); }
     public void tick() { W.emit("baseTick", W.label(this)); }
+    /** The declared definition name (the case's "npcNames"), or the node's own when none are declared. */
+    @Override public String getName() { return W.state.get("npcNames") == null ? name : W.name("npcNames", id); }
+    public boolean isAttackable(Entity entity, core.game.node.entity.combat.CombatStyle style, boolean message) { return true; }
+    public boolean isIgnoreAttackRestrictions(Entity victim) { return false; }
+    public int walkRadius() { return walkRadius; }
     public void setWalks(boolean walks) {}
     public void updateLocation(Location last) {}
 }

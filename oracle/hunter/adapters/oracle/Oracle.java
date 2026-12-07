@@ -381,8 +381,78 @@ public final class Oracle {
                 NodeUsageEvent event = new NodeUsageEvent(W.player, 0, new Item(num(op, "item")), scenery(op));
                 return new HunterPlugin.HuntingItemUseWithHandler().handle(event);
             }
+            // Pitfalls (HunterPitfall.kt, in the default package: reached by reflection).
+            case "pitDefine": {
+                core.game.interaction.InteractionListener l = (core.game.interaction.InteractionListener) instance("PitfallListeners");
+                l.defineListeners();
+                JSONArray a = new JSONArray();
+                a.addAll(W.registered);
+                return a;
+            }
+            case "pitDest": {
+                Scenery s = scenery(op);
+                kotlin.jvm.functions.Function2<core.game.node.entity.Entity, Node, Location> d =
+                    W.destinations.get("SCENERY|" + s.getId() + "|" + op.get("option"));
+                return W.loc(d.invoke(W.player, s));
+            }
+            case "pitOn": {
+                Scenery s = scenery(op);
+                return W.handlers.get("SCENERY|" + s.getId() + "|" + op.get("option")).invoke(W.player, s);
+            }
+            case "tease": {
+                NPC n = W.npcs.get(num(op, "npc"));
+                return W.handlers.get("NPC|" + n.getId() + "|tease").invoke(W.player, n);
+            }
+            case "pulses": {
+                JSONArray done = new JSONArray();
+                for (int i = 0; i < num(op, "n"); i++) {
+                    for (Pulse p : new java.util.ArrayList<>(W.world)) {
+                        boolean d = p.update();
+                        if (d) { W.world.remove(p); done.add(i); }
+                    }
+                }
+                return done;
+            }
+            case "place": {
+                W.npcs.get(num(op, "npc")).setLocation(W.location(op.get("to")));
+                return null;
+            }
+            case "attr": {
+                Object v = op.get("value");
+                W.player.getAttributes().put((String) op.get("key"), "long".equals(op.get("kind")) ? (Object) ((Number) v).longValue() : (Object) ((Number) v).intValue());
+                return null;
+            }
+            case "npcAttr": {
+                W.npcs.get(num(op, "npc")).getAttributes().put((String) op.get("key"), W.location(op.get("value")));
+                return null;
+            }
+            case "pitNpc": {
+                core.game.node.entity.npc.AbstractNPC proto = (core.game.node.entity.npc.AbstractNPC) instance("PitfallNPC");
+                core.game.node.entity.npc.AbstractNPC n = proto.construct(num(op, "id"), W.location(op.get("at")));
+                JSONObject r = new JSONObject();
+                r.put("ids", ints(n.getIds()));
+                r.put("attackable", n.isAttackable(W.player, core.game.node.entity.combat.CombatStyle.MELEE, true));
+                r.put("ignorePlayer", n.isIgnoreAttackRestrictions(W.player));
+                r.put("ignoreNpc", n.isIgnoreAttackRestrictions(n));
+                r.put("walkRadius", n.walkRadius());
+                return r;
+            }
             default:
                 throw new IllegalStateException(kind);
+        }
+    }
+
+    /** A new instance of a default-package class (HunterPitfall.kt's). */
+    private static Object instance(String name) {
+        try {
+            java.lang.reflect.Constructor<?> c = Class.forName(name).getDeclaredConstructor();
+            c.setAccessible(true);
+            return c.newInstance();
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException) throw (RuntimeException) e.getCause();
+            throw new IllegalStateException(e);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 

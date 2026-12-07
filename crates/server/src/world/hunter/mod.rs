@@ -12,6 +12,7 @@
 //! original keeps in the enum constants) is [`Hunting`].
 pub mod bnet;
 pub mod data;
+pub mod pitfall;
 pub mod pulses;
 
 pub use data::{NetTrap, NodeClass, SettingClass, Trap};
