@@ -1,4 +1,4 @@
-"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses, AgilityShortcut and eight shortcuts) over a recording world.
+"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold, Barbarian Outpost and Wilderness courses, AgilityShortcut and its shortcuts, StileShortcut and the grapples) over a recording world.
 
 Java/Kotlin are the test oracle only. --check never rewrites the fixture.
 """
@@ -31,6 +31,7 @@ UNMODIFIED = [
     AGILITY + "AgilityCourse.java",
     AGILITY + "GnomeStrongholdCourse.kt",
     AGILITY + "BarbarianOutpostCourse.kt",
+    AGILITY + "WildernessCourse.kt",
     AGILITY + "AgilityShortcut.java",
     AGILITY + "shortcuts/CrumblingWallShortcut.java",
     AGILITY + "shortcuts/LogBalanceShortcut.java",
@@ -51,6 +52,41 @@ UNMODIFIED = [
     "core/game/node/entity/impl/PulseType.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
+    "core/game/interaction/Script.kt",
+    AGILITY + "shortcuts/TunnelShortcut.java",
+    AGILITY + "shortcuts/RockClimbShortcut.kt",
+    AGILITY + "shortcuts/BarSqueezeShortcut.java",
+    AGILITY + "shortcuts/BasaltRockShortcut.kt",
+    AGILITY + "shortcuts/SteppingStoneShortcut.kt",
+    AGILITY + "shortcuts/RopeSwing.java",
+    "content/data/Quests.kt",
+    "core/game/world/map/MapDistance.java",
+    "core/game/interaction/IntType.kt",
+    "core/api/utils/Vector.kt",
+    AGILITY + "shortcuts/StileShortcut.kt",
+    AGILITY + "shortcuts/grapple/AbstractGrappleShortcut.kt",
+    AGILITY + "shortcuts/grapple/AbstractOneWayGrapple.kt",
+    AGILITY + "shortcuts/grapple/AbstractTwoWayGrapple.kt",
+    AGILITY + "shortcuts/grapple/AlKharidGrapple.kt",
+    AGILITY + "shortcuts/grapple/CatherbyGrappleShortcut.kt",
+    AGILITY + "shortcuts/grapple/FaladorGrapple.kt",
+    AGILITY + "shortcuts/grapple/KaramjaGrapple.kt",
+    AGILITY + "shortcuts/grapple/WallGrappleInterface.kt",
+    AGILITY + "shortcuts/grapple/WaterOrbGrapple.kt",
+    AGILITY + "shortcuts/grapple/YanilleGrapple.kt",
+    AGILITY + "pyramid/AgilityPyramidCourse.java",
+    AGILITY + "pyramid/AgilityPyramidZone.java",
+    AGILITY + "pyramid/MovingBlockNPC.java",
+    AGILITY + "pyramid/RollingBlock.java",
+    "core/game/system/task/MovementHook.java",
+    AGILITY + "brimhaven/BrimhavenCourse.java",
+    AGILITY + "brimhaven/BrimhavenArena.java",
+    AGILITY + "brimhaven/FloorSpikes.java",
+    AGILITY + "brimhaven/SpinningBlades.java",
+    AGILITY + "brimhaven/BladeTrap.java",
+    AGILITY + "brimhaven/DartTrap.java",
+    AGILITY + "brimhaven/PressurePad.java",
+    "content/global/handlers/iface/AgilityTicketInterface.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -83,18 +119,45 @@ OBSERVED = [
     "core/game/node/entity/player/link/diary/AchievementDiary.java",
     "core/game/node/entity/player/link/diary/DiaryType.java",
     "core/tools/RandomFunction.java",
+    "core/game/interaction/InteractionListener.kt",
+    "core/game/component/Component.java",
+    "core/game/activity/ActivityManager.java",
+    "core/game/activity/ActivityPlugin.java",
+    "core/game/node/entity/player/link/InterfaceManager.java",
+    "core/net/packet/PacketRepository.java",
+    "core/net/packet/context/MinimapStateContext.java",
+    "core/game/world/map/zone/ZoneBorders.java",
+    "core/game/world/map/zone/ZoneBuilder.java",
+    "core/game/world/map/zone/MapZone.java",
+    "core/game/node/entity/npc/AbstractNPC.java",
+    "core/cache/def/impl/VarbitDefinition.java",
+    "core/tools/StringUtils.java",
+    "core/game/component/ComponentPlugin.java",
+    "core/game/component/ComponentDefinition.java",
+    "core/game/node/scenery/SceneryBuilder.java",
+    "core/game/node/entity/player/link/HintIconManager.java",
+    "core/game/node/item/GroundItemManager.java",
+    "core/game/node/entity/impl/Projectile.java",
+    "core/net/packet/context/CameraContext.java",
+    "core/game/world/map/Region.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged AgilityHandler, AgilityCourse, GnomeStrongholdCourse, BarbarianOutpostCourse (its "
-    "BarbarianGuardDialogue compiled, registered and never run), AgilityShortcut, CrumblingWallShortcut, "
+    "BarbarianGuardDialogue compiled, registered and never run), WildernessCourse, AgilityShortcut, CrumblingWallShortcut, "
     "LogBalanceShortcut, FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut, StrangeFloorShortcut, "
-    "PipeShortcut, MonkeyBarShortcut, ForceMovement, Pulse, Direction, Point, "
-    "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled with Kotlin 1.8.20/JDK 11. "
-    "ClimbActionHandler.CLIMB_UP, "
-    "Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
-    "hashCode and transform(x, y, z), Animator.Priority and the Skills constants are pinned text spliced into adapter "
-    "shells. Math.random is the JDK's own, its generator seeded per case by reflection. The player (location, setLocation, "
+    "PipeShortcut, MonkeyBarShortcut, TunnelShortcut, RockClimbShortcut, BarSqueezeShortcut, BasaltRockShortcut, "
+    "SteppingStoneShortcut, RopeSwing, StileShortcut, AbstractGrappleShortcut, AbstractOneWayGrapple, AbstractTwoWayGrapple, "
+    "AlKharidGrapple, CatherbyGrappleShortcut, FaladorGrapple (AbstractFaladorGrapple, FaladorGrappleNorth and -South), "
+    "KaramjaGrapple, WallGrappleInterface (WallGrappleInterfaceImpl), WaterOrbGrapple, YanilleGrapple, AgilityPyramidCourse, "
+    "AgilityPyramidZone, MovingBlockNPC, RollingBlock, MovementHook, BrimhavenCourse, BrimhavenArena, FloorSpikes, "
+    "SpinningBlades, BladeTrap, DartTrap, PressurePad, AgilityTicketInterface, IntType, "
+    "core/api/utils/Vector, Quests.kt, MapDistance, ForceMovement, Pulse, Direction, Point, "
+    "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin, Initializable and Script.kt (QueueStrength), "
+    "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP, TeleportManager.WILDY_TELEPORT, "
+    "ZoneBuilder.configure, Location's regionId, Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
+    "hashCode, transform(x, y, z), equals(x, y, z) and withinDistance(other, dist), UseWithHandler's type constants, Animator.Priority and the Skills constants are pinned text spliced into adapter "
+    "shells (and Skills.SKILL_NAME). Math.random is the JDK's own, its generator seeded per case by reflection. The player (location, setLocation, "
     "animate, the animator's forceAnimation, the impact handler's setDisabledTicks, the update masks, the walking queue's "
     "updateRegion, reset, addPath and queue size, the properties' teleport location, lock, unlock, faceLocation, the "
     "skills' getLevel, getLifepoints and addExperience, the packet dispatch's sendMessage, the pulse manager's run, the "
@@ -103,13 +166,41 @@ SCOPE = (
     "the impact handler's manualHit, graphics, the packet dispatch's sendSceneryAnimation (sendMessages is pinned "
     "text), the achievement diaries (finishTask, getDiary's isComplete and updateTask; DiaryType's constant order), "
     "the dialogue interpreter's sendDialogue, Entity.animate(animation, delay) (its Pulse recorded, not run), "
-    "RandomFunction.random(a, b) (the case's \"rf\"), the scenery's rotation, ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
+    "RandomFunction.random(a, b) (the case's \"rf\"), the scenery's rotation, the teleporter's send, "
+    "RegionManager.getObject (the case's \"objects\"), the animator's reset, ContentAPI's queueScript (the script kept for "
+    "the driver's \"script\" operation, the processor not driven), delayScript, stopExecuting and unlock, ContentAPI's hasRequirement and closeAllInterfaces, the quest repository's isComplete (the case's \"quests\"), the skills' hasLevel, the player's debug and sendMessage, the locks' lockTeleport, UseWithHandler's addHandler, NodeUsageEvent and Item (shells), ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, "
+    "InteractionListener's on, setDest and flagInstant (each registration recorded, the handlers kept for the driver's "
+    "\"listener_on\" and \"listener_dest\"), ContentAPI's forceMove, animationCycles (the case's \"cycles\"), inEquipment and "
+    "anyInEquipment (the case's \"equipped\"), hasLevelDyn (the case's \"levels\"), inBorders (answered by the box over the "
+    "declared location), forceWalk, sendDialogue, sendDialogueLines, replaceScenery, face, visualize, getScenery (the case's "
+    "\"objects\"), closeOverlay and closeInterface, the walking queue's addPath(x, y), the interface manager's getSingleTab "
+    "(the case's \"single_tab\"), openOverlay, removeTabs, restoreTabs and openTab, PacketRepository.send of MinimapState, "
+    "ActivityManager's start and getActivity(...).leave, the pyramid's "
+    "service inputs (RegionManager.getObject's rotation and getLocalPlayers (the case's \"local\"), SceneryDefinition's getVarbitID "
+    "and VarbitDefinition's forObjectID, getValue and getStartBit (the case's \"object_varbits\", \"varbits\" and \"start_bits\"), "
+    "the skills' getStaticLevel (the case's \"static\"), ContentAPI's getVarp, setVarp, playAudio and playJingle, the dialogue "
+    "interpreter's sendItemMessage, ClimbActionHandler.climb, the inventory's add, the activity data's isTopGrabbed and "
+    "setTopGrabbed, the appearance's setDefaultAnimations, the entity's setDirection, getDirection, getAttribute and setAttribute, "
+    "the locks' isMovementLocked, NPC.tick (super), the NPC properties' getSpawnLocation and the AbstractNPC and MapZone shells), the "
+    "Brimhaven arena's service inputs (the achievement diaries' getKaramjaGlove (the case's \"glove\"), RandomFunction.randomize "
+    "(the case's \"rz\" in order, then 0), HintIconManager's registerHeightHintIcon (the case's \"icon\") and removeHintIcon, the "
+    "interface manager's openOverlay and closeOverlay, the entity's removeAttribute, the inventory's add, contains, containsItem "
+    "and remove (the case's \"tickets\", \"add\" and \"remove\"), Item.getName (the case's \"names\"), GroundItemManager.create, "
+    "MapZone.registerRegion, Region.isActive and assemblePlayerList (the case's \"active\" and \"planes\"), RegionManager.getObject "
+    "with the object's type, SceneryBuilder.replace, the scenery's getCharge and setCharge (the case's \"charges\"), the pulse "
+    "manager's clear and isMovingPulse (the case's \"moving\"), PacketRepository.send of ClearMinimapFlag and CameraViewPacket, "
+    "Projectile.create(start, end, ...).send, Graphics.send at a location, the skills' updateLevel and ComponentDefinition's "
+    "setPlugin; StringUtils.formatDisplayName is pinned text), and what the sources print (System.out, recorded at the end of "
+    "its operation), MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
     "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
     "each shortcut class's newInstance(null) and the handle and getDestination of the handler it put on a definition, "
-    "getCourse, flag and the logout listeners, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
-    "or a pulse runner: nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
+    "getCourse, flag and the logout listeners, the pyramid zone's configure, enter and move, the course's addConfig and transformLevel, "
+    "the Brimhaven arena's configure, enter, leave, interact, move and locationUpdate, the ticket interface's newInstance and handle, "
+    "and the MovingBlockNPC's init, tick and checkBlock, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
+    "or a pulse runner (each case starts with the static Animation objects ForceMovement.run raises at their first "
+    "priority): nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
     "MovementPulse does, how an option reaches the course, or what a lock does."
 )
 
@@ -150,6 +241,7 @@ def splices():
     animator = read(SERVER / "core/game/node/entity/impl/Animator.java")
     hash_start = location.index("    @JvmInline\n    value class LocationHash")
     return {
+        "/* SKILL_NAMES */": line(read(SERVER / "core/game/node/entity/skill/Skills.java"), "public static final String[] SKILL_NAME"),
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* LOCATION_CONSTRUCTORS */": between(location, "    @JvmOverloads\n    constructor(x: Int, y: Int, z: Int = 0)", "    constructor(location: Location)"),
         "/* LOCATION_PROPERTIES */": between(location, "    var x: Int", "    companion object {"),
@@ -163,7 +255,14 @@ def splices():
         "/* LOCATION_TRANSFORM_DIRECTION */": line(location, "@JvmOverloads fun transform(dir: Direction, steps: Int = 1): Location"),
         "/* LOCATION_HASH */": c.method(location[hash_start:], "@JvmInline\n    value class LocationHash(val hash: Int) {"),
         "/* PRIORITY */": c.method(animator, "public static enum Priority"),
+        "/* LOCATION_EQUALS_XYZ */": line(location, "fun equals(x: Int, y: Int, z: Int): Boolean"),
+        "/* LOCATION_WITHIN_DISTANCE */": c.method(location, "@JvmOverloads fun withinDistance(other: Location, dist: Int = MapDistance.RENDERING.distance): Boolean"),
+        "/* USE_WITH_TYPES */": "\n".join(line(read(SERVER / "core/game/interaction/UseWithHandler.java"), f"public static final int {t}_TYPE") for t in ["ITEM", "NPC", "OBJECT", "PLAYER"]),
+        "/* WILDY_TELEPORT */": line(read(SERVER / "core/game/node/entity/player/link/TeleportManager.java"), "public static final int WILDY_TELEPORT"),
         "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
+        "/* LOCATION_REGION_ID */": line(location, "val regionId: Int get()"),
+        "/* FORMAT_DISPLAY_NAME */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static String formatDisplayName(String name)"),
+        "/* ZONE_CONFIGURE */": c.method(read(SERVER / "core/game/world/map/zone/ZoneBuilder.java"), "public static void configure(MapZone zone)"),
     }
 
 

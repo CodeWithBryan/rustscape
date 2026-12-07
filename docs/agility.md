@@ -1,16 +1,27 @@
-# Agility: the Gnome Stronghold and Barbarian Outpost courses and the first shortcuts (`world::agility`, `world::agility_shortcuts`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid, the Brimhaven arena and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`, `world::agility_brimhaven`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
-`AgilityCourse.java`, `GnomeStrongholdCourse.kt` and
-`BarbarianOutpostCourse.kt`, `AgilityShortcut.java` and eight of its
+`AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
+`BarbarianOutpostCourse.kt` and `WildernessCourse.kt`, `AgilityShortcut.java` and thirteen of its
 subclasses in `shortcuts/` (CrumblingWallShortcut, LogBalanceShortcut,
 FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut,
-StrangeFloorShortcut, PipeShortcut and MonkeyBarShortcut), over the ported ForceMovement
-(`world::force_movement`, docs/force-movement.md). The other courses
-(Wilderness, Ape Atoll, the brimhaven arena, Werewolf and the rest of the
-package), BarbarianGuardDialogue and the other shortcuts (the bar squeeze,
-tunnels, stepping stones, rock climbs, basalt rocks, the stile, the rope
-swing and the grapples) are not ported.
+StrangeFloorShortcut, PipeShortcut, MonkeyBarShortcut, TunnelShortcut,
+RockClimbShortcut, BarSqueezeShortcut, BasaltRockShortcut and
+SteppingStoneShortcut; the last is a plain OptionHandler) and the RopeSwing
+UseWithHandler, over the ported ForceMovement
+(`world::force_movement`, docs/force-movement.md), and the
+InteractionListeners StileShortcut and `shortcuts/grapple` (AlKharidGrapple,
+CatherbyGrappleShortcut, FaladorGrappleNorth and -South, KaramjaGrapple,
+WaterOrbGrapple, YanilleGrapple over AbstractGrappleShortcut,
+AbstractOneWayGrapple, AbstractTwoWayGrapple and WallGrappleInterfaceImpl,
+with `core/api/utils/Vector`'s `betweenLocs` and `toDirection`), and the Agility
+Pyramid (`pyramid/`: AgilityPyramidCourse, AgilityPyramidZone,
+MovingBlockNPC and RollingBlock), and the Brimhaven arena (`brimhaven/`:
+BrimhavenCourse, BrimhavenArena, FloorSpikes, SpinningBlades, BladeTrap,
+DartTrap and PressurePad, with `content/global/handlers/iface/AgilityTicketInterface.java`,
+the ticket exchange). The Werewolf course and skullball (the pinned
+source has no Ape Atoll course) and BarbarianGuardDialogue are not
+ported.
 
 | original | here |
 |---|---|
@@ -21,24 +32,50 @@ swing and the grapples) are not ported.
 | the anonymous Pulses' and the MovementPulse's `pulse` | `AgilityPulse`, `pulse` |
 | `GnomeStrongholdCourse.handle`, `getDestination`, `configure` | `gnome_handle`, `gnome_destination`, `gnome_configure` (`TRAINERS`, `GNOME_OPTIONS`) |
 | `BarbarianOutpostCourse.handle` (and its `handleRopeSwing`, `handleLogBalance`, `handleLedgeBalance`), `getDestination`, `configure`, `getSwimPulse`, the companion `ropeDelay` | `barbarian_handle`, `barbarian_destination`, `barbarian_configure`, `AgilityPulse::Swim`, `Host::rope_delay` (`BARB_SCENERY_OPTIONS`, `BARCRAWL_CARD`, `SCORPIONS`) |
+| `WildernessCourse.handle` (and its `handleEntrance`, `handleEntranceObstacle`, `handlePipe`, `handleRopeSwing`, `handleSteppingStones`, `handleLogBalance`, `handleRockClimb`), `getDestination`, `configure`, the companion `ropeDelay` | `wild_handle`, `wild_destination`, `wild_configure`, `AgilityPulse::{WildEntrance, WildPipe, WildLogFail, WildRockReset}`, `wild_stones` (the queued script), `Host::wild_rope_delay` (`WILD_OPTIONS`) |
 | the "forcewalk" and "agility" logout listeners | `Logout`, `logout` |
 | `AgilityShortcut.handle`, `checkRequirements`, each subclass's `run`, `getDestination` and `newInstance`/`configure` | `agility_shortcuts::handle`, `configure`, `destination` (`Shortcut`, `LOG_BALANCES`, `CLASSES`) |
-| FenceJumpShortcut's, StrangeFloorShortcut's, PipeShortcut's and MonkeyBarShortcut's anonymous Pulses | `ShortcutPulse`, `agility_shortcuts::pulse` (`PIPES`, `MONKEY_BARS`) |
+| FenceJumpShortcut's, StrangeFloorShortcut's, PipeShortcut's, MonkeyBarShortcut's, TunnelShortcut's and BasaltRockShortcut's anonymous Pulses | `ShortcutPulse`, `agility_shortcuts::pulse` (`PIPES`, `MONKEY_BARS`, `TUNNELS`, `BASALT_ROCKS`) |
+| RockClimbShortcut's and BarSqueezeShortcut's `run` (and the bar squeeze's `checkRequirements`) | `agility_shortcuts::run` (`ROCK_CLIMBS`, `BAR_SQUEEZES`) |
+| SteppingStoneShortcut's `handle` and its queued script | `agility_shortcuts::handle`, `stepping_script` (`STEPPING_STONES`) |
+| RopeSwing's `handle(event)` | `rope_swing_use` |
+| StileShortcut's and the grapples' construction and `defineListeners`, their `on` lambdas, the stile's `setDest` lambda and the queued lambdas | `agility_grapples::{construct, define_listeners, handle, stile_destination, script}` (`Class`, `Handler`, `Script`, `Instance`) |
+| AbstractGrappleShortcut `canGrapple`, `grapple`, `isPlayerInRangeToGrapple` (and the overrides), each class's `animation`, `setStartEndSide`, `getGrappleScenery`, `updateDiary`; WallGrappleInterfaceImpl's `jump`, `fadeToBlack`, `showGame` | `can_grapple`, `grapple_option`, `in_range`, `animation`, `set_start_end_side`, `update_diary`, `jump`, `fade_to_black`, `show_game` |
+| `Vector.betweenLocs(...).toDirection()` | `vector_direction` |
+| AgilityPyramidCourse `handle` (and its `handleStairs`, `handleRockClimb`, `handleLowWall`, `handleLedge`, `handlePlank`, `handleJumpGap`, `handleGapCross`, `handlePyramidTop`), `getDestination`, `configure`, `addConfig`, `transformLevel`, its anonymous Pulses | `agility_pyramid::{handle, destination, configure, add_config, transform_level, pulse}` (`PyramidPulse`, `PYRAMID_OPTIONS`, `GAP_LOCATIONS`, `LEDGE_LOCATIONS`, `GAP_CROSS_LOCATIONS`) |
+| AgilityPyramidZone `configure`, `enter`, `move` and `LOCATION_TRAPS` | `zone_configure`, `zone_enter`, `zone_move`, `PyramidHost::{trap, put_trap}` |
+| RollingBlock `handle`, `isBackwards`, `BlockSets` and its Pulses | `rolling_block`, `BLOCK_SETS`, `PyramidPulse::{RollFail, RollReset}` |
+| MovingBlockNPC `init`, `tick`, `checkBlock` and its Pulses | `block_init`, `block_tick`, `check_block` (`MovingBlock`, `BlockHandle`, `BLOCK_TILES`), `PyramidPulse::{BlockMove, BlockHit}` |
+| BrimhavenCourse `handle` (every obstacle's branch), `getDestination`, `configure`, `getExp`, its eight anonymous Pulses | `agility_brimhaven::{course_handle, course_destination, course_configure, pulse}` (`BrimPulse`, `COURSE_OPTIONS`) |
+| BrimhavenArena `configure`, `enter`, `leave`, `interact`, `move`, `locationUpdate`, `setDispenser`, `handlePlankSwitching`, `PlankSet`, `DISPENSERS`, `LOCATION_TRAPS`, `sawBladeActive` and its Pulse | `arena_configure`, `arena_enter`, `arena_leave`, `arena_interact`, `arena_move`, `arena_location_update`, `set_dispenser`, `PLANK_SETS`, `dispensers`, `TRAPS`, `BrimHost::{dispenser, brim_trap, saw_blade_active}`, `BrimPulse::Arena` |
+| FloorSpikes, SpinningBlades, BladeTrap, DartTrap and PressurePad `handle` and their Pulses | `trap_handle` (`Trap`), `BrimPulse::{Spikes, Blades, Saw, Darts, Pad}` |
+| AgilityTicketInterface `newInstance` and `handle`, StringUtils.formatDisplayName | `ticket_configure`, `ticket_handle`, `format_display_name` |
 
 The bodies are functions over `agility::Host`, which extends
-`force_movement::Host`; every call the original makes outside these
-classes is a required method with no default.
+`force_movement::Host` (the pyramid's over `agility_pyramid::PyramidHost`,
+which extends the shortcuts' host, and Brimhaven's over
+`agility_brimhaven::BrimHost`, which extends the pyramid's); every call the original makes outside
+these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (3037 cases) is recorded from the
+- `fixtures/agility/oracle.jsonl` (9394 cases; the Brimhaven arena's are
+  the last 1587) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
   with Kotlin 1.8.20/JDK 11 (`oracle/agility/generate.py`, `cargo xtask
   agility-oracle`), and `cargo test -p rs09-server --test all suite::agility::` replays
   every case over this module and compares each result and each recorded
-  call in order. `Math.random` is the JDK's own, seeded per case.
+  call in order. `Math.random` is the JDK's own, seeded per case. The
+  static `Animation` objects `ForceMovement.run` raises (ForceMovement's
+  `WALK_ANIMATION` and the shortcuts' statics) are put back to their
+  first priority before each case, as the replay makes them fresh, and
+  the zone's static `LOCATION_TRAPS` is put back to its snapshot after
+  class initialisation (the rolling blocks' tiles) before each case;
+  BrimhavenArena's static `LOCATION_TRAPS`, `DISPENSERS` and
+  `sawBladeActive` are emptied before each case too, and
+  `RandomFunction.randomize` answers the case's declared draws in order.
 - What the corpus does not establish (see `scope` in
   `fixtures/agility/provenance.json`): the player, the walking queue, the
   masks, the NPCs, the scenery definitions, the pulser and ContentAPI are
@@ -117,6 +154,120 @@ classes is a required method with no default.
   Yanille bars draw `hasFailed(57, 0.01)`: a failure animates 743 and falls
   to (2599, 9564) for `RandomFunction.random(1, 3)`.
 
+- The Wilderness course's `handle` always answers true. The entrance
+  gate (2309, "open") at Agility 52, or from north of y 3916, runs
+  `handleAutowalkDoor`; from the south it also submits the entrance
+  pulse, which draws `hasFailed(1, 0.3)` when it is made: at its second
+  tick the message and a walk over the ridge from (2998, 3917) to
+  (2998, 3930) paying 15 (a failure walks to (2998, 3924), pays nothing
+  and at the ninth tick falls two tiles aside with animation 771 and the
+  course's hit), a three-tick lock at the fifteenth and the far gate's
+  autowalk (`RegionManager.getObject(2998, 3931)`) at the sixteenth. Below
+  Agility 52 the dialogue "You need an Agility level of at least 52 to
+  enter." The north gates (2307, 2308) autowalk and run the same pulse
+  back south. The message's "fail into the wolf pit" is kept.
+- The pipe (2288, Agility 49, "You need an Agility level of at least 49
+  to do this.") locks 10 and its pulse runs once (`when (counter++)`
+  answers true in its first branch): a forceWalk of (3004, 3937) to
+  (3004, 3940) delayed 1, an instant `teleporter.send(WILDY_TELEPORT)` to
+  (3004, 3947), and a forceWalk of (3004, 3948) to (3004, 3950) delayed
+  5 paying 12.5 and flagging obstacle 0. The northern end says "You can't
+  do that from here.".
+- The rope swing (2283, flag 1) is the Barbarian Outpost's with its own
+  `ropeDelay`, (3005, 3958) and 20 experience; its "y < 3554" side check
+  is copied from the outpost and never refuses here. The stepping stones
+  (37704) lock 50, draw `hasFailed(1, 0.3)` and queue a SOFT script:
+  six one-tile forceWalks west, two ticks apart; a failure at stage 2
+  falls to (3001, 3963) for 26% of the lifepoints, and stage 5 flags
+  obstacle 2, pays 20 and unlocks. The log (2297, flag 3) is a walk paying
+  20, or a walk to its middle and, five ticks later, a fall to (2998,
+  10345) with animation 770. The rocks (2328, flag 4) are a forceWalk of
+  (2994, 3937) to (2994, 3933) and a four-tick pulse that resets the
+  animator; the lap pays 499.
+- `getDestination`: the rope (3005, 3953), the stones (3002, 3960), the
+  log (3002, 3945) and the tile north of a rock; otherwise none.
+
+- TunnelShortcut (9309/9310 Falador, 26; 9302/9301 Yanille, 16; 14922,
+  1): a six-tick pulse that crawls in, teleports `2 + offset` tiles
+  along the object's direction and climbs out `4 + offset` tiles from the
+  start; the offset is the static the class keeps per instance, written
+  by `configure`. Falador's tunnel finishes the Falador diary task (1, 1).
+- RockClimbShortcut (level 1 in the handler) checks its own levels in
+  `run`: 60 for the Trollheim rocks, 25 for 19849, and for 9296/9297 the
+  level of the spot the player stands on (59, 85 or 68; anywhere else
+  the dialogue reads "at least 0").
+- BarSqueezeShortcut: 9334/9337 (66, 1 experience) and 2186 (1) refuse a
+  player without Priest in Peril unless the player stands at y 3159 to
+  3161 ("You need to have completed Priest in Peril in order to do
+  this."), before the level check.
+- SteppingStoneShortcut answers false for a player on neither end tile;
+  below its level it is a message (not a dialogue), then a script queued
+  two ticks later hops one tile a time to the far end.
+- RopeSwing: the rope (954) on the swing (2327) within two tiles swings to
+  (2505, 3087) for 22 experience; farther away "I can't reach that.". The
+  class has no constructor, so its `allowedNodes` is UseWithHandler's
+  empty array and `nodeAllowed(954)` is false: in the running server the
+  handler is never asked and the rope gives "Nothing interesting
+  happens." The corpus calls `handle` directly.
+
+- StileShortcut registers `on(ids, SCENERY, "climb-over")` and a
+  `setDest` on the twelve stile ids. The destination is the tile before
+  or after the stile on the axis its rotation gives (EAST/WEST rotations
+  horizontal, every other vertical), on the player's side. The handler
+  takes the direction from the player to the stile by
+  `Vector.toDirection` (a player on the stile's own tile gets NaN
+  components and SOUTH_WEST, kept), walks to one tile on, runs
+  `forceMove` over two tiles with animation 839 and its cycles, and
+  queues a SOFT script five ticks on that walks one tile past the end;
+  the Falconry stile 19222 starts the falconry activity when the end is
+  at y 3619 and otherwise asks the activity to let the player leave.
+- The grapples are flagInstant except Yanille's (whose player walks to the
+  wall first). `canGrapple` reads the player against a box around the
+  start tile (two tiles for Al Kharid, one for Catherby, the water orb and
+  Karamja, four for the walls; the walls' box is only on the near side),
+  walks there by the smart pathfinder, then needs the mithril grapple and
+  one of four crossbows worn ("You need a Mithril crossbow and a Mithril
+  grapple in order to do this.") and the levels, checked in the
+  REQUIREMENTS HashMap's order (Agility, Strength, Ranged): the two-line
+  dialogue names Agility and Ranged then Strength. Out of the box:
+  "Nothing interesting happens.". A grapple locks for its duration (9, the
+  Falador walls 14) and queues a SOFT script: the face and animation at
+  stage 1, the scenery's model swap (id + 1 for ten ticks; Al Kharid
+  skips its raft) at stage 5, the teleport at stage 5 + duration and the
+  unlock and diary at the next. A `getScenery` that answered null makes
+  the swap throw (kept). The walls (Falador's two, Yanille's) visualize
+  4455 with graphics 760 at height 100, fade to black at stage 8 (overlay
+  115, the minimap hidden, tabs 0 to 6, 11 and 12 removed, "Panic"
+  printed when no single tab was open, as always), teleport at 13 and
+  restore at 14; their "jump" walks to the start tile and teleports there
+  two ticks later after animation 7268. The two-way grapples keep the
+  side the last click chose on the shared listener object. Diaries:
+  Falador (1, 2), Karamja (2, 6), Seers' Village (2, 10).
+
+- The pyramid: every option is refused with "I can't reach that!" from
+  three tiles (`getDistance`) or more, after `getCourse` has set the
+  extension. `addConfig` changes varp 640 by the object's varbit (its
+  start bit from the varbit definition, its current value read through
+  the player's varbits); the stairs at (3354, 2831, 0) clear the passage's
+  config, (3360, 2837, 3) and (3040, 4693, 2) lead to and from the
+  pyramid's top floor, and climbing is `ClimbActionHandler.climb` with a
+  null animation. The rocks 16536 want static Agility 30 ("You must be
+  level 30 agility or higher to climb down the rocks."). The low wall
+  never fails at Agility 75 or above. The top 10851 ("You've already claimed this!" once
+  grabbed) gives 1000 experience three ticks on and, unless varp 640 is
+  505 or 515 ("You find nothing on top of the pyramid."), the golden
+  pyramid 6970 with its item message and jingle 151; the passage down
+  (10855, 10856) clears the flag (with 300 experience when varp 640 is 505
+  or 515). The zone's `move`
+  asks the trap at the tile being left (`loc`), not the one entered: a
+  rolling block (`BlockSets`) needs the rotated stone `getObject`
+  answers and fails backwards or by `hasFailed(player, 2, 0.3)`; a moving
+  block's tile refuses while it moves. The moving blocks (3124 east, 3125
+  north) start a move two tiles on whenever their next-move tick has
+  passed, checking the players within four tiles of their first tile
+  (`checkBlock`: a player on one of its four tiles, without a later
+  "block-move" attribute, is hit by a pulse of its own).
+
 ## Live world
 
 `world/live/items/agility.rs` runs `newInstance` for each course the class
@@ -166,6 +317,22 @@ option handler of its ids.
   hundred: the swim pulse's messages and its end at (2545, 3542) (the rare
   success is accepted and reported). The ledge's fall and the gates are
   not run live.
+- WildernessCourse is installed in the same scan. ContentAPI
+  `handleAutowalkDoor` is DoorActionHandler's end location and
+  walk-through (`world::doors`, the pick-lock doors' binding) over the
+  option's node or the object `RegionManager.getObject` answered (the
+  scene's object at the tile); `teleporter.send` is the ported
+  TeleportManager (`world::teleport`) with the INSTANT type and
+  `WILDY_TELEPORT`; the stepping stones' script is queued on the player's
+  ScriptProcessor (`Queued::WildStones`) and its `delayScript` and
+  `stopExecuting` are the processor's. `wilderness_course_part`
+  (`RS09_LIVE_SCENARIOS=agilitymore`, and the gather scenario) runs a lap
+  at Agility 99 with the tutorial complete: the gate from (2998, 3916)
+  to the far gate's tile (2998, 3931) with 15 experience, the pipe to
+  (3004, 3950), the rope to (3005, 3958), the stones to (2996, 3960), the
+  log to (2994, 3945) and the rocks to (2994, 3933), 586.5 experience in
+  all; at Agility 51 the gate's level dialogue. The failures (the wolf
+  pit, the rope's fall, the lava, the spikes) are not run live.
 - The shortcuts' ForceMovements go on the world pulser as their own
   pulses (`ForceMovement.pulse` and `stop`), their anonymous Pulses too;
   `sendDialogue` is the interpreter's one-line dialogue and the diary
@@ -190,3 +357,148 @@ option handler of its ids.
   the update masks were not. The other pipes and the Yanille bars
   (and their fall) are not run live. `Entity.animate(animation, delay)`
   is a pulse of its own on the world pulser.
+
+- The second shortcut batch is installed in the same scan: the tunnels'
+  offsets live in the shortcut world, the stepping stones' script is
+  `Queued::SteppingStones` on the player's ScriptProcessor, RopeSwing is a
+  UseWithHandler on 2327 (dispatched with the other use-with handlers,
+  after the walk to the swing), `hasRequirement` and the quest
+  repository's `isComplete` are the quest framework's. `shortcuts_more_part`
+  (`RS09_LIVE_SCENARIOS=agilitymore`) jumps the basalt rocks 4550 at
+  (2522, 3595) and back over 4551, crosses the river Lum stones 9315 from
+  (3149, 3363) to (3154, 3363) at Agility 31 (refused with the message at
+  30), climbs the Trollheim rocks 26327 at (2949, 3767) to (2942, 3768) at
+  60 (the dialogue at 59), crawls through Falador's tunnel 9309 at
+  (2948, 3310) from (2948, 3309) to (2948, 3313), is refused Morytania's
+  bars 9334 at (3424, 3476) at Agility 99 without Priest in Peril, and
+  uses a rope on the rope swing 2327 at (2512, 3092): no handler allows
+  the rope, so "Nothing interesting happens." as in the original. The bar squeeze 2186 has no scenery at
+  the tile its code names in this cache (none in the region of
+  (3245, 3160)), so it is not run live; nor are the other tunnels, rock
+  climbs and stones.
+
+- StileShortcut and the grapples are installed after the course scan:
+  each class of `scan.contentInterfaces` this module names is constructed
+  (Catherby's and the water orb's `getScenery` at boot) and its
+  `defineListeners` registers into the world's InteractionListeners
+  registry (`ListenerFn`, the Kotlin lambda's class; flagInstant into
+  `instant_classes`). The stile's override is answered in
+  `listener_movement`, evaluated once when the walk is made (the answer
+  depends only on the player's side of the stile). ContentAPI forceMove
+  runs as its own SOFT queued script (`Queued::ForceMove`: the movement
+  clock, the ForceMove mask, the animation while `animationFinished`, the
+  teleport location at the end) after delayEntity's script delay and lock;
+  `replaceScenery` replaces the object `getScenery` answered; the fade's
+  overlay, tabs and MinimapState frame are the interface manager's and the
+  packet's; `openTab` of a kept single tab is refused by name (the fade
+  never finds one open in this world's flows), and so is the falconry
+  activity (ActivityManager is not ported) reached by the Falconry stile.
+  `listeners_part` (`RS09_LIVE_SCENARIOS=agilitymore`) grapples Catherby's
+  rocks 17042 from (2866, 3429) to (2869, 3430) with a rune crossbow and
+  the mithril grapple at Agility 32, Ranged 35 and Strength 35, is refused
+  without the gear (the dialogue), at Ranged 34 (the two lines) and from
+  (2863, 3429) ("Nothing interesting happens."), grapples up Falador's
+  north wall 17049 at (3033, 3390) to (3033, 3389, 1) and jumps down over
+  17051 to (3033, 3390, 0), and climbs the stile 33842 at (3197, 3276)
+  from (3197, 3272) to (3197, 3278). The other grapples (Al Kharid,
+  Karamja, the water orb, Falador's south wall, Yanille) and the other
+  stiles are not run live.
+
+- AgilityPyramidCourse is installed in the same scan (`CoursePlugin::Pyramid`).
+  `configure`'s `definePlugin(new MovingBlockNPC())` maps the spawned
+  NPCs 3124 and 3125 to moving blocks (`MovingBlock`, kept by node;
+  `npc_class_tick` runs their `tick` first and `NPC.tick` as the super
+  call; `NPC.init` already ran at the spawn, so the super `init` adds
+  nothing) and `definePlugin(new AgilityPyramidZone())` makes and
+  registers the zone over its two borders (`world::zones`; `enter` of a
+  player runs the course's `addConfig`). The walking host's zone-move
+  query answers the trap at the tile being left: a movement lock lets the
+  step through, a moving block's tile answers `!moving` after
+  `setDirection`, and a rolling block's tile stops the step and runs
+  `RollingBlock.handle` after the walking call with the whole world
+  (`Deferred::PyramidTrap`). `ClimbActionHandler.climb` with a null
+  animation is lock(2) and a one-tick pulse to the destination
+  (`Kept::Climb`). Not bound, and refused by name: the ground drop of the
+  top's 6970 when the inventory is full (Container.add's
+  GroundItemManager.create). `pyramid_part`
+  (`RS09_LIVE_SCENARIOS=agilitymore`) climbs the stairs 10857 at
+  (3354, 2831, 0) to (3354, 2833, 1) at Agility 99, walks north to the low
+  wall 10865 at (3354, 2849, 1) over the rolling block's tiles (the walk
+  stops, the forceWalk takes the player on with 12 experience, and the
+  interaction's walk then goes on to (3354, 2848, 1)), climbs the wall to
+  (3354, 2850, 1) ("... and make it over.", 8 experience), edges along the
+  ledge 10860 at (3364, 2851, 1) to (3368, 2851, 1) ("You skillfully edge
+  across the gap.", 52 experience), and is refused the rocks 16536 at
+  (3351, 2828, 0) at Agility 29. The planks, gaps, moving blocks, the top,
+  the passage down and every failure are not run live.
+- BrimhavenCourse, BrimhavenArena and AgilityTicketInterface are
+  installed from the same scan. The course is `CoursePlugin::Brimhaven`
+  (its `getDestination` arm in the walk host). The arena's
+  `ZoneBuilder.configure` makes the zone (`BrimZone`: `enter`, `leave`
+  and `locationUpdate` of a player run the port with the whole world),
+  registers region 11157, puts its traps in the live `BrimTraps` and
+  submits its pulse with no player (`Kept::Brim(BrimPulse::Arena)`, owner
+  `usize::MAX`). `move` is the walking host's zone-move query for a tile
+  of the region: a movement lock or a tile with no trap lets the step
+  through, the blade trap while the saw is still answers true after
+  `setDirection`, and every other trap stops the step and runs
+  `arena_move` after the walking call (`Deferred::BrimTrap`).
+  `interact` is `content_zones`' `Decision::Arena` for 3610, 3608 and
+  3581: the scenery option is taken (true) and its body runs right after
+  the call (`Deferred::BrimInteract`); reached from an
+  InteractionListeners arrival instead it is refused by name. The
+  dispenser's arrow is HintIconManager's height icon over the location;
+  `RandomFunction.randomize` is the shared RANDOM; `Region.assemblePlayerList(z)`
+  is the live players standing in the region on that plane, in node
+  order (the original's order is the order they entered it). The saw
+  blade and plank swaps are `SceneryBuilder.replace` on the scene
+  (temporary for the saw's three ticks); the plank charge is the scene
+  object's `charge`. The darts' camera is CameraViewPacket
+  (`command_packets::camera`), their projectile a located `Projectile`.
+  The exchange is a component plugin of interface 6 (`TicketPlugin`,
+  dispatched from `buttons.rs`). BrimhavenListeners (`scan.contentInterfaces`)
+  registers its eight `on` handlers (`BrimListener`): the two ladders'
+  climbs (`ClimbActionHandler.climb` with its animation), Pirate Jackie's
+  "trade" (interface 6) and the restaurant door's two messages run.
+  Not bound, and refused by name: `Graphics.send` at a location (the
+  pressure pads' rocks, before their jump), CapnIzzyDialogue (Cap'n
+  Izzy's "talk-to" and "pay", and the entrance ladder without the
+  "capn_izzy" attribute), PirateJackieDialogue (her "talk-to") and the
+  karambwan spot's `sendNPCDialogue`. `brimhaven_part`
+  (`RS09_LIVE_SCENARIOS=agilitymore`) logs in on the ladder's platform
+  (2805, 9589, 3) at Agility 99 (overlay 5 and the arrow), swings across
+  the rope swing 3566 at (2806, 9585) to (2806, 9582) for 20, tags the
+  dispenser 3608 at (2805, 9579) (the arrow's line or the first tag's,
+  as the arrow points), jumps the pillars from 3578 at (2805, 9576) to
+  (2805, 9570) for 18, walks west onto the floor spikes at (2800, 9568)
+  (the jump lands on (2798, 9568) for 26), tags the dispenser 3581 at
+  (2794, 9568), and sees the saw blade 3567 swapped in at (2788, 9579);
+  a second player trades with Pirate Jackie (interface 6) and buys
+  Agility experience for one ticket and a toadflax for three; a third
+  climbs the exit ladder 3618 to the hut at (2809, 3193, 0). The other
+  obstacles, the blades, darts and pads, the ticket of a second tag in a
+  row, the plank switching and every failure are not run live.
+
+## Rules for changes
+
+- Each original class joins the one corpus (`oracle/agility`): add it to
+  `UNMODIFIED`, adapt only what it calls outside the package (recorded,
+  answered from case state), append its cases at the end of `cases.py`
+  and check that no earlier case's expectation changes.
+- An agility InteractionListener is a `Class` of `world/agility_grapples.rs`
+  registered by `install_agility_listeners` (`ListenerFn` in the
+  registry, dispatched from `invoke_on`; a destination override from
+  `listener_movement`); its queued scripts are `Queued::AgilityListener`.
+- A pyramid trap is an entry of the live `PyramidTraps` (read by the
+  walking host's zone-move query); its Java side is the zone's
+  `LOCATION_TRAPS`, which the oracle resets per case.
+- A Brimhaven trap is an entry of the live `BrimTraps` (read by the
+  walking host's zone-move query, with `sawBladeActive`); a scenery id
+  BrimhavenArena takes is `content_zones`' `ARENA_IDS`, whose body runs as
+  `Deferred::BrimInteract`.
+- A course is a `CoursePlugin` variant of `world/live/items/agility.rs`
+  installed by its class name from the scan, with its `getDestination`
+  arm in `world/live/walk.rs`; a queued script is a `scripts::Queued`
+  variant whose body runs with the whole world.
+- Run `RS09_LIVE_SCENARIOS=agilitymore` (and the gather scenario's earlier
+  agility parts) after touching the live binding.

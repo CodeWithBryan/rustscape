@@ -250,8 +250,8 @@ listeners, quests, tutorial, content item, NPC and scenery handlers other
 than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
-other than the Gnome Stronghold and Barbarian Outpost courses' and the first
-eight agility shortcuts' (docs/agility.md),
+other than the Gnome Stronghold, Barbarian Outpost and Wilderness courses'
+and the agility shortcuts', the stile's and the grapples' (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.
@@ -1811,7 +1811,29 @@ reach with `dev = false`.
   ThievingOptionPlugin's three option names run StallThiefPulse, which
   empties the stall through the cache scene; the Rellekka fur and fish
   stalls ask `isQuestComplete(The Fremennik Trials)` of the save's stage
-  (docs/quests.md). Thieving chests are
+  (docs/quests.md). Hunter's trap framework is installed
+  (`items/hunter.rs` over `world/hunter`, docs/hunter.md; the library is
+  replayed against the JVM corpus `fixtures/hunter`, the live binding is
+  not): HunterPlugin's options on the trap items and scenery,
+  HunterManager as login and logout listener with its tick hook (run
+  right after the player's walking call), the trap pulses, the catch
+  pulses (after the world runner's other pulses) and HunterNPC's
+  `updateLocation`, `getMovementDestination` and `handleDrops`, and
+  HuntingItemUseWithHandler on the set traps; trap
+  sounds are plain synth sounds. HunterNetPlugin's "catch" (a content NPC
+  handler running BNetPulse as a content pulse), HunterItemPlugin
+  ("release", a global item option, and "loot" on the jars) and
+  ImplingJarListener's "loot" (an InteractionListener, before the option
+  handler) are installed; the NPC "dead"/"looting" attributes BNetPulse
+  uses are kept in the hunter state and ImplingLoot's tables are made at
+  the first loot (the original makes them at the class scan).
+  FalconryActivityPlugin, pitfalls, tracking and the impling spawner
+  (ImplingController) are not ported; an NPC's `faceLocation`
+  (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
+  HunterPlugin from the ground items' option dispatch (deferred to the
+  whole world); the magic box's positioned graphic, the imp teleport and
+  the "puro puro" zone (PuroPuroPlugin, asked for an impling's experience
+  inside Puro Puro's region) are refused by name. Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):
@@ -1930,8 +1952,16 @@ reach with `dev = false`.
   Kharid pit, Zanaris squeeze, strange floor, pipes, monkey bars) are their objects' option
   handlers, with their ForceMovements and pulses on the world pulser, the
   level dialogue and the diary tasks; the card's and the
-  scorpions' item and NPC options are not registered. The other courses
-  and the shortcuts are not ported.
+  scorpions' item and NPC options are not registered. The Wilderness
+  course is installed too (its gates' autowalk, the pipe's
+  WILDY_TELEPORT, the stepping stones' queued script), and so are the
+  other shortcut classes, StileShortcut and the grapples
+  (InteractionListeners in the world's registry, with flagInstant and
+  the stile's destination override; ContentAPI forceMove's queued script;
+  ActivityManager's falconry, reached by the Falconry stile 19222, is
+  refused by name). The Agility Pyramid and the Brimhaven arena (its
+  course, zone, traps, ticket exchange and BrimhavenListeners) are
+  installed too (docs/agility.md); the Werewolf course is not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a

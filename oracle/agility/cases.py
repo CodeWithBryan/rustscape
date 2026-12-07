@@ -24,6 +24,19 @@ BARB = [(2115, "open", [2545, 3569, 0], [2545, 3570, 0]), (2116, "open", [2546, 
         (1948, "climb-over", [2542, 3553, 0], [2541, 3553, 0]), (999, "x", [0, 0, 0], [0, 0, 0])]
 
 
+# The Wilderness course: id, option, where it is, and where a player stands to use it.
+WILD = [(2309, "open", [2998, 3917, 0], [[2998, 3916, 0], [2998, 3918, 0]]),
+        (2308, "open", [2998, 3931, 0], [[2998, 3932, 0], [2998, 3930, 0]]),
+        (2307, "open", [2997, 3931, 0], [[2997, 3932, 0]]),
+        (2288, "squeeze-through", [3004, 3938, 0], [[3004, 3937, 0]]),
+        (2288, "squeeze-through", [3004, 3948, 0], [[3004, 3949, 0]]),
+        (2283, "swing-on", [3005, 3952, 0], [[3005, 3953, 0], [3005, 3550, 0]]),
+        (37704, "cross", [3001, 3960, 0], [[3002, 3960, 0]]),
+        (2297, "walk-across", [3001, 3945, 0], [[3002, 3945, 0]]),
+        (2328, "climb", [2994, 3936, 0], [[2994, 3937, 0]]),
+        (999, "x", [0, 0, 0], [[0, 0, 0]])]
+
+
 SC = "content.global.skill.agility.shortcuts."
 # Each shortcut class, the objects its handlers sit on (id, option, where it is) and places a player stands.
 SHORTCUTS = [
@@ -45,10 +58,116 @@ SHORTCUTS = [
      [[2578, 9506, 0], [2576, 9506, 0], [2577, 9508, 0], [2698, 9500, 0], [2552, 3558, 0], [2553, 3558, 0], [3148, 9906, 0],
       [3152, 9905, 0], [2887, 9797, 0], [2655, 9565, 0]]),
 ]
+SHORTCUTS2 = [
+    (SC + "TunnelShortcut", [(9309, "climb-into", [2948, 3310, 0]), (9310, "climb-into", [2948, 3313, 0]),
+                             (9302, "climb-into", [2575, 3108, 0]), (9301, "climb-under", [2575, 3111, 0]),
+                             (14922, "enter", [2343, 3651, 0]), (9309, "x", [1, 1, 0])],
+     [[2948, 3309, 0], [2948, 3314, 0], [2575, 3107, 0], [2575, 3112, 0], [2344, 3651, 0]], [1, 16, 26], True),
+    (SC + "RockClimbShortcut", [(id, "climb", [2343, 3297, 0]) for id in [9335, 9336, 26327, 26328, 26324, 26323, 9296, 9297]]
+     + [(2231, "climb", [2790, 3319, 0]), (19849, "climb", [2323, 3500, 0])],
+     [[2346, 3300, 0], [2344, 3294, 0], [2338, 3281, 0], [2338, 3286, 0], [2332, 3252, 0], [2338, 3253, 0],
+      [2791, 3319, 0], [2794, 3319, 0], [2322, 3500, 0], [2324, 3500, 0]], [1, 25, 59, 60, 68, 85], False),
+    (SC + "BarSqueezeShortcut", [(9334, "squeeze-through", [3424, 3477, 0]), (9337, "squeeze-through", [3425, 3484, 0]),
+                                 (2186, "squeeze-through", [3245, 3160, 0])],
+     [[3424, 3476, 0], [3425, 3483, 0], [3425, 3485, 0], [3423, 3477, 0], [3245, 3161, 0], [3245, 3159, 0], [3245, 3158, 0]],
+     [1, 66], True),
+    (SC + "BasaltRockShortcut", [(id, "jump-to" if id in (4550, 4559) else "jump-across", [2520, 3600, 0]) for id in range(4550, 4561)],
+     [[2522, 3597, 0], [2522, 3595, 0], [2522, 3602, 0], [2522, 3600, 0], [2516, 3611, 0], [2518, 3611, 0], [2514, 3615, 0],
+      [2514, 3613, 0], [2514, 3619, 0], [2514, 3617, 0], [2522, 3596, 0], [2514, 3618, 0]], [1], False),
+    (SC + "SteppingStoneShortcut", [(2335, "cross", [2925, 2949, 0]), (2333, "cross", [2925, 2950, 0]),
+                                    (9315, "jump-onto", [3151, 3363, 0]), (2335, "jump-onto", [2925, 2949, 0])],
+     [[2925, 2947, 0], [2925, 2951, 0], [3149, 3363, 0], [3154, 3363, 0], [3150, 3363, 0]], [1, 30, 31], False),
+]
 # The monkey bars: id, where each is, its rotation, and where a player stands.
 MONKEY = [(29375, [3120, 9964, 0], r, at) for r in range(4) for at in ([3120, 9963, 0], [3120, 9969, 0], [3121, 9969, 0])] + \
          [(2321, [2598, 9489, 0], r, at) for r in (0, 1) for at in ([2597, 9488, 0], [2598, 9495, 0], [2600, 9495, 0])] + \
          [(2321, [2599, 9494, 0], 2, [2600, 9495, 0])]
+
+
+# The Agility Pyramid: id, option, where it is, places a player stands.
+PYRAMID = [
+    (16535, "climb", [3338, 2829, 0], [[3337, 2829, 0], [3339, 2829, 0], [3338, 2833, 0]]),
+    (16536, "climb", [3346, 2829, 0], [[3345, 2829, 0], [3347, 2829, 0]]),
+    (10865, "climb-over", [3355, 2849, 1], [[3355, 2848, 1], [3355, 2850, 1], [3354, 2849, 1], [3356, 2849, 1]]),
+    (10865, "climb-over", [3359, 2839, 3], [[3359, 2838, 3], [3359, 2840, 3]]),
+    (10865, "climb-over", [3047, 4694, 2], [[3046, 4694, 2], [3048, 4694, 2]]),
+    (10865, "climb-over", [3042, 4702, 2], [[3041, 4702, 2], [3043, 4702, 2]]),
+    (10865, "climb-over", [3370, 2834, 2], [[3369, 2834, 2], [3371, 2834, 2]]),
+    (10860, "cross", [3366, 2851, 1], [[3367, 2851, 1], [3364, 2851, 1]]),
+    (10886, "cross", [3362, 2831, 1], [[3360, 2832, 1], [3363, 2832, 1]]),
+    (10887, "cross", [3372, 2837, 2], [[3372, 2837, 2], [3372, 2840, 2]]),
+    (10888, "cross", [3358, 2843, 3], [[3359, 2846, 3], [3359, 2843, 3]]),
+    (10889, "cross", [3364, 2851, 1], [[3364, 2851, 1]]),
+    (10867, "cross", [3365, 2835, 3], [[3364, 2835, 3], [3366, 2835, 3]]),
+    (10868, "cross", [3370, 2835, 3], [[3369, 2835, 3], [3371, 2835, 3]]),
+    (10868, "cross", [3375, 2840, 2], [[3375, 2839, 2], [3375, 2841, 2]]),
+    (10882, "cross", [3368, 2831, 1], [[3371, 2832, 1], [3368, 2832, 1], [3367, 2832, 1], [3372, 2832, 1]]),
+    (10883, "cross", [3370, 2831, 1], [[3371, 2832, 1], [3368, 2832, 1]]),
+    (10884, "cross", [3356, 2837, 2], [[3357, 2840, 2], [3357, 2837, 2], [3357, 2841, 2]]),
+    (10885, "cross", [3360, 2849, 2], [[3363, 2849, 2], [3360, 2849, 2], [3359, 2849, 2]]),
+    (10863, "cross", [3372, 2832, 1], [[3372, 2832, 1], [3371, 2832, 1]]),
+    (10859, "jump", [3356, 2847, 2], [[3356, 2849, 2], [3357, 2846, 2]]),
+    (10859, "jump", [3364, 2833, 2], [[3363, 2834, 2], [3366, 2834, 2]]),
+    (10859, "jump", [3370, 2841, 3], [[3370, 2843, 3], [3371, 2840, 3]]),
+    (10859, "jump", [3040, 4697, 2], [[3041, 4699, 2], [3040, 4696, 2]]),
+    (10859, "jump", [3048, 4695, 2], [[3048, 4697, 2], [3049, 4694, 2]]),
+    (10859, "jump", [3046, 4697, 3], [[3046, 4699, 3], [3047, 4696, 3]]),
+    (10857, "climb-up", [3360, 2837, 3], [[3360, 2836, 3], [3360, 2839, 3]]),
+    (10858, "climb-down", [3040, 4693, 2], [[3040, 4695, 2], [3040, 4692, 2]]),
+    (10857, "climb-up", [3354, 2831, 0], [[3354, 2830, 0], [3354, 2833, 0]]),
+    (10857, "climb-up", [3365, 2840, 1], [[3365, 2839, 1], [3365, 2842, 1], [3364, 2840, 1]]),
+    (10851, "climb", [3042, 4697, 3], [[3043, 4697, 3]]),
+    (10855, "enter", [3044, 4700, 3], [[3044, 4701, 3]]),
+    (10999, "x", [3044, 4700, 3], [[3044, 4701, 3], [3050, 4701, 3]]),
+]
+# The obstacles whose rotation the course reads.
+ROTATED = {10860, 10886, 10887, 10888, 10889, 10882, 10883, 10884, 10885, 10863, 10859, 10867, 10868}
+VARBIT_STATE = dict(object_varbits={"10869": 1550, "10872": 1551, "10873": 1552}, start_bits={"1550": 0, "1551": 1, "1552": 3},
+                    varbits={"1550": 0, "1551": 1, "1552": 0}, varps={"640": 6})
+# RollingBlock.BlockSets: the block's location and its tiles.
+BLOCK_SETS = [([3354, 2841, 0], [[3354, 2842, 1], [3355, 2842, 1]]), ([3374, 2835, 0], [[3374, 2835, 1], [3375, 2836, 1]]),
+              ([3368, 2849, 1], [[3368, 2849, 2], [3369, 2850, 2]]), ([3048, 4699, 1], [[3048, 4700, 2], [3049, 4699, 2]]),
+              ([3044, 4699, 2], [[3044, 4700, 3], [3045, 4699, 3]])]
+# MovingBlockNPC: id, spawn, its tile locations.
+MOVING_BLOCKS = [(3124, [3372, 2847, 1], [[3374, 2847, 1], [3374, 2848, 1], [3375, 2848, 1], [3375, 2847, 1], [3374, 2849, 1], [3375, 2849, 1]]),
+                 (3125, [3366, 2845, 3], [[3366, 2847, 3], [3367, 2847, 3], [3367, 2848, 3], [3366, 2848, 3], [3365, 2847, 3], [3365, 2848, 3]])]
+
+
+# The Brimhaven arena's obstacles: id, option, where it is, places a player stands.
+BRIM = [
+    (3566, "swing-on", [2805, 9579, 3], [[2805, 9581, 3], [2803, 9579, 3]]),
+    (3578, "jump-on", [2793, 9578, 3], [[2793, 9577, 3], [2792, 9578, 3]]),
+    (3565, "climb-over", [2777, 9590, 3], [[2776, 9590, 3], [2777, 9589, 3]]),
+    (3553, "walk-on", [2803, 9546, 3], [[2804, 9546, 3], [2803, 9547, 3]]),
+    (3557, "walk-on", [2784, 9546, 3], [[2785, 9546, 3]]),
+    (3570, "walk-on", [2798, 9590, 3], [[2797, 9590, 3], [2803, 9590, 3]]),
+    (3571, "walk-on", [2765, 9557, 3], [[2764, 9557, 3]]),
+    (3572, "walk-on", [2765, 9556, 3], [[2764, 9556, 3]]),
+    (3559, "walk-across", [2783, 9590, 3], [[2783, 9591, 3], [2782, 9590, 3]]),
+    (3561, "walk-across", [2783, 9563, 3], [[2783, 9564, 3]]),
+    (3564, "swing-across", [2771, 9570, 3], [[2772, 9569, 3]]),
+    (3564, "swing-across", [2781, 9545, 3], [[2782, 9546, 3]]),
+    (3564, "swing-across", [2760, 9560, 3], [[2760, 9561, 3]]),
+    (3551, "walk-on", [2790, 9568, 3], [[2790, 9568, 3]]),
+    (3583, "climb-across", [2785, 9544, 3], [[2785, 9544, 3]]),
+    (3583, "climb-across", [2765, 9590, 3], [[2765, 9590, 3]]),
+    (3999, "x", [2765, 9590, 3], [[2765, 9590, 3]]),
+]
+# One tile of each trap's pair and its kind.
+BRIM_TRAPS = [([2800, 9579, 3], "pad"), ([2772, 9584, 3], "pad"), ([2800, 9568, 3], "spikes"), ([2761, 9574, 3], "spikes"),
+              ([2788, 9557, 3], "darts"), ([2794, 9573, 3], "darts"), ([2777, 9568, 3], "darts"),
+              ([2778, 9579, 3], "blades"), ([2783, 9574, 3], "blades"), ([2778, 9557, 3], "blades"),
+              ([2788, 9579, 3], "blade"), ([2783, 9552, 3], "blade"), ([2761, 9585, 3], "blade")]
+# The objects the traps animate and the saw blades ahead of a player.
+TRAP_OBJECTS = {"2800,9579,3": 3581, "2800,9568,3": 3582, "2761,9574,3": 3582, "2777,9580,3": 3580, "2782,9573,3": 3580,
+                "2788,9579,3": [3568, 1, 22], "2789,9579,3": [3568, 1, 22], "2783,9551,3": [3568, 0, 22],
+                "2783,9552,3": [3568, 0, 22], "2761,9584,3": [3568, 2, 22], "2761,9585,3": [3568, 2, 22],
+                "2762,9585,3": 1}
+# The planks' tiles (a gap at one of them) and the saw blades.
+PLANK_OBJECTS = dict({f"{x},{y},3": [3572, 1, 22] for x in range(2797, 2803) for y in (9589, 9590, 9591) if (x, y) != (2799, 9590)},
+                     **{f"{x},{y},3": [3571, 3, 22] for x in range(2764, 2770) for y in (9556, 9557, 9558)},
+                     **{k: v for k, v in TRAP_OBJECTS.items() if isinstance(v, list)})
+NAMES = {"2998": "Clean toadflax", "3000": "Clean snapdragon", "2997": "Pirate's hook"}
 
 
 def op(name, **fields):
@@ -236,6 +355,317 @@ def requests():
     add(state(at=[2578, 9506, 0], level=99), [op("shortcut_configure", **{"class": SC + "PipeShortcut"}),
                                               op("shortcut_handle", id=2290, loc=[2577, 9506, 0], option="squeeze-through")]
         + pulses(0, 0, 1, 2))
+    # The Wilderness course: configure, each obstacle from each side, at each level, failing and not, with its
+    # pulses and queued script run out.
+    add(state(), [op("configure", wild=True)])
+    doors = {"2998,3917,0": 2309, "2998,3931,0": 2308}
+    for id, option, loc, stands in WILD:
+        for seed in [1, 2, 3, 4]:
+            for level in [1, 49, 52, 99]:
+                for at in stands:
+                    st = state(at=at, level=level, seed=seed, durations={"771": 3, "770": 2})
+                    if seed != 4:
+                        st["objects"] = doors
+                    ops = [op("extension", wild=True)] if seed % 2 else []
+                    ops += [op("handle", wild=True, id=id, loc=loc, option=option)]
+                    ops += pulses(*([0] * 17)) + pulses(1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7)
+                    ops += [op("script", k=0, stage=stage) for stage in range(7)]
+                    ops += [op("stop", k=k) for k in range(8)] + pulses(1, 2, 3, 4, 5, 6, 7)
+                    ops += [op("logout", key="agility"), op("logout", key="forcewalk")]
+                    add(st, ops)
+    # The entrance from the south with the player on the walk's start when the walk begins.
+    for seed in range(1, 7):
+        for level in [1, 99]:
+            st = state(at=[2998, 3916, 0], level=level, seed=seed, durations={"771": 3})
+            st["objects"] = doors
+            add(st, [op("extension", wild=True), op("handle", wild=True, id=2309, loc=[2998, 3917, 0], option="open"),
+                     op("pulse", k=0), set_(at=[2998, 3917, 0])] + pulses(*([0] * 16)) + pulses(1, 2, 3, 1, 2, 3)
+                + [op("stop", k=k) for k in range(4)] + [op("logout", key="agility")])
+    for id, option, loc, stands in WILD:
+        for at in stands:
+            add(state(at=at), [op("destination", wild=True, id=id, loc=loc)])
+    # The rope in use, and the hit of a fall at each lifepoints.
+    for ticks, delay_set in [(100, 99), (100, 101), (100, 102)]:
+        add(state(at=[3005, 3953, 0], ticks=ticks, seed=7, level=99),
+            [op("handle", wild=True, id=2283, loc=[3005, 3952, 0], option="swing-on"), set_(ticks=delay_set),
+             op("handle", wild=True, id=2283, loc=[3005, 3952, 0], option="swing-on")])
+    for lifepoints in [1, 10, 50, 99]:
+        for seed in range(1, 9):
+            add(state(at=[3002, 3960, 0], level=1, seed=seed, lifepoints=lifepoints),
+                [op("handle", wild=True, id=37704, loc=[3001, 3960, 0], option="cross")]
+                + [op("script", k=0, stage=stage) for stage in range(6)] + pulses(*range(6)))
+    # A lap of flags: the pipe's 0, the rope's 1, the stones' 2, the log's 3 and the rock's 4 pay the lap.
+    add(state(), [op("extension", wild=True)] + [op("setObstacleFlag", index=i) for i in range(5)]
+        + [op("getCourse", wild=True), op("getCourse"), op("getCourse", wild=True)])
+    # The second shortcuts: each class's handlers, then every object from each place, at each level, with and
+    # without the quests, at each rotation, with its pulses and queued scripts run out.
+    for cls, objects, stands, levels, quested in SHORTCUTS2:
+        add(state(), [op("shortcut_configure", **{"class": cls})])
+        for id, option, loc in objects:
+            for at in stands:
+                for level in levels:
+                    for quests in ([], ["PRIEST_IN_PERIL", "SWAN_SONG"]) if quested else ([],):
+                        st = state(at=at, level=level)
+                        st["quests"] = quests
+                        ops = [op("shortcut_configure", **{"class": cls}),
+                               op("shortcut_handle", id=id, loc=loc, option=option, rot=level % 4)]
+                        ops += pulses(0, 1, 0, 1, 0, 1, 0, 2, 3) + [op("stop", k=k) for k in range(4)]
+                        ops += [op("script", k=0, stage=0), set_(at=loc), op("script", k=0, stage=1)]
+                        ops += [op("logout", key="forcewalk")]
+                        add(st, ops)
+                for rot in range(4):
+                    add(state(at=at), [op("shortcut_configure", **{"class": cls}),
+                                       op("shortcut_destination", id=id, loc=loc, option=option, rot=rot)])
+    # A tunnel at x 2575 sets its object's offset for the next use of the same object.
+    add(state(at=[2575, 3107, 0], level=99), [op("shortcut_configure", **{"class": SC + "TunnelShortcut"}),
+        op("shortcut_handle", id=9309, loc=[2575, 3110, 0], option="climb-into"),
+        op("shortcut_handle", id=9310, loc=[2580, 3110, 0], option="climb-into")] + pulses(*([1] * 6)) + [
+        op("shortcut_configure", **{"class": SC + "TunnelShortcut"}),
+        op("shortcut_handle", id=9310, loc=[2580, 3110, 0], option="climb-into")] + pulses(*([2] * 6)))
+    for diary in [False, True]:
+        st = state(at=[2948, 3309, 0], level=99)
+        st["diary"] = diary
+        add(st, [op("shortcut_configure", **{"class": SC + "TunnelShortcut"}),
+                 op("shortcut_handle", id=9309, loc=[2948, 3310, 0], option="climb-into")] + pulses(*([1] * 6)))
+    # The rope swing: the rope on the swing near and far, another item, another node.
+    add(state(), [op("shortcut_configure", **{"class": SC + "RopeSwing"})])
+    for at in [[2511, 3092, 0], [2511, 3093, 0], [2513, 3092, 0], [2514, 3093, 0], [2511, 3092, 1]]:
+        for item in [954, 955]:
+            for extension in [False, True]:
+                ops = [op("shortcut_configure", **{"class": SC + "RopeSwing"})]
+                ops += [op("extension", gnome=True)] if extension else []
+                ops += [op("shortcut_use", id=2327, loc=[2511, 3090, 0], item=item)] + pulses(0, 1, 0) + [op("stop", k=1)]
+                add(state(at=at), ops)
+        add(state(at=at), [op("shortcut_configure", **{"class": SC + "RopeSwing"}),
+                           op("shortcut_use", id=2327, item=954, **{"with": "npc"}), op("shortcut_use", id=2328, loc=[0, 0, 0], item=954)])
+    # StileShortcut and the grapples (InteractionListeners): each class defined, then its handlers on their scenery
+    # from each place, with and without the gear and the levels, with the queued scripts run out stage by stage.
+    stile = SC + "StileShortcut"
+    add(state(), [op("listener_define", **{"class": stile})])
+    for id in [993, 19222, 39510, 12345]:
+        for rot in range(4):
+            for dx, dy in [(-1, 0), (2, 0), (0, -1), (0, 2), (0, 0), (1, 1), (-2, -1), (1, -3)]:
+                loc = [2905, 3617, 0] if id == 19222 else [3197, 3277, 0]
+                ops = [op("listener_define", **{"class": stile}),
+                       op("listener_dest", id=id, loc=loc, option="climb-over", rot=rot),
+                       op("listener_on", id=id, loc=loc, option="climb-over", rot=rot)]
+                ops += [op("script", k=0, stage=s) for s in range(2)]
+                st = state(at=[loc[0] + dx, loc[1] + dy, 0])
+                st["cycles"] = {"839": 30 + rot}
+                add(st, ops)
+    # The stile at Falconry from the north (the end at y 3619 starts the activity) and the south.
+    for at in [[2905, 3616, 0], [2905, 3617, 0], [2905, 3620, 0], [2905, 3621, 0], [2905, 3618, 0]]:
+        add(state(at=at), [op("listener_define", **{"class": stile}),
+                           op("listener_on", id=19222, loc=[2905, 3618 if at[1] in (3617, 3621) else 3617, 0], option="climb-over", rot=1),
+                           op("script", k=0, stage=0), op("script", k=0, stage=1)])
+    add(state(), [op("listener_on", id=993, loc=[1, 1, 0], option="climb-over", rot=0),
+                  op("listener_define", **{"class": stile}), op("listener_on", id=993, loc=[1, 1, 0], option="x", rot=0)])
+    G = SC + "grapple."
+    GEAR = [[], [9419], [9419, 9181], [9419, 9183], [9419, 9185], [9419, 8880], [9185], [9419, 9174]]
+    # Each grapple class: its id and option, where the scenery is, places to stand, the levels it needs and the
+    # scenery its getScenery calls ask for.
+    GRAPPLES = [
+        (G + "AlKharidGrapple", [(17068, "grapple")], [3252, 3179, 0],
+         [[3246, 3179, 0], [3247, 3180, 0], [3249, 3179, 0], [3251, 3179, 0], [3259, 3179, 0], [3258, 3178, 0], [3262, 3179, 0], [3240, 3179, 0]],
+         {"16": 8, "4": 37, "2": 19}, {"3244,3179,0": 17074, "3260,3178,0": 17074, "3252,3179,0": 17068}),
+        (G + "CatherbyGrappleShortcut", [(17042, "grapple")], [2869, 3429, 0],
+         [[2866, 3429, 0], [2867, 3430, 0], [2865, 3428, 0], [2864, 3429, 0], [2869, 3430, 0]],
+         {"16": 32, "4": 35, "2": 35}, {"2869,3429,0": 17042}),
+        (G + "FaladorGrappleNorth", [(17049, "grapple"), (17051, "jump")], [3033, 3389, 0],
+         [[3033, 3390, 0], [3029, 3392, 0], [3037, 3390, 0], [3038, 3390, 0], [3033, 3393, 0], [3033, 3389, 0], [3033, 3389, 1]],
+         {"16": 11, "4": 19, "2": 37}, {}),
+        (G + "FaladorGrappleSouth", [(17050, "grapple"), (17052, "jump")], [3032, 3389, 0],
+         [[3032, 3388, 0], [3028, 3386, 0], [3036, 3388, 0], [3037, 3388, 0], [3032, 3385, 0], [3032, 3389, 0], [3032, 3389, 1]],
+         {"16": 11, "4": 19, "2": 37}, {}),
+        (G + "KaramjaGrapple", [(17074, "grapple")], [2873, 3134, 0],
+         [[2874, 3127, 0], [2875, 3128, 0], [2874, 3125, 0], [2874, 3142, 0], [2873, 3141, 0], [2874, 3138, 0], [2874, 3137, 0]],
+         {"16": 53, "4": 42, "2": 21}, {"2874,3144,0": 17074, "2873,3125,0": 17074, "2873,3134,0": 17074}),
+        (G + "WaterOrbGrapple", [(17062, "grapple")], [2841, 3434, 0],
+         [[2841, 3427, 0], [2842, 3428, 0], [2840, 3426, 0], [2843, 3427, 0]],
+         {"16": 36, "4": 39, "2": 22}, {"2841,3426,0": 17042, "2841,3434,0": 17062}),
+        (G + "YanilleGrapple", [(17047, "grapple"), (17048, "jump")], [2556, 3073, 0],
+         [[2556, 3072, 0], [2552, 3070, 0], [2556, 3075, 0], [2560, 3077, 0], [2561, 3072, 0], [2556, 3074, 1], [2556, 3073, 1]],
+         {"16": 11, "4": 19, "2": 37}, {}),
+    ]
+    for cls, handlers, loc, stands, needs, objects in GRAPPLES:
+        add(state(), [op("listener_define", **{"class": cls})])
+        for id, option in handlers:
+            for at in stands:
+                for gear in GEAR if option == "grapple" else [[]]:
+                    for levels in ([needs] + [{k: v - 1 if k == short else v for k, v in needs.items()} for short in needs]
+                                   if gear == [9419, 9185] and option == "grapple" else [needs]):
+                        for declared in [objects, {}] if objects and gear == [9419, 9185] else [objects]:
+                            for tab in [None, 548] if gear == [9419, 9185] and not objects else [None]:
+                                st = state(at=at)
+                                st.update(equipped=gear, levels=levels, objects=declared, single_tab=tab)
+                                ops = [op("listener_define", **{"class": cls}),
+                                       op("listener_on", id=id, loc=loc, option=option, rot=0)]
+                                ops += [op("script", k=0, stage=s) for s in range(17)]
+                                add(st, ops)
+        # An option the class does not register, and its handler used again from the other side.
+        add(state(at=stands[0]), [op("listener_define", **{"class": cls}),
+                                  op("listener_on", id=handlers[0][0], loc=loc, option="x", rot=0),
+                                  op("listener_on", id=1, loc=loc, option=handlers[0][1], rot=0)])
+        st = state(at=stands[0])
+        st.update(equipped=[9419, 9185], levels=needs, objects=objects)
+        add(st, [op("listener_define", **{"class": cls}), op("listener_on", id=handlers[0][0], loc=loc, option="grapple", rot=0),
+                 set_(at=stands[-1]), op("listener_on", id=handlers[0][0], loc=loc, option="grapple", rot=0)]
+            + [op("script", k=k, stage=s) for k in (0, 1) for s in range(17)])
+    # The Agility Pyramid: configure and the zone, each obstacle from its places at each rotation and level, failing
+    # and not, with its pulses run out; the top and the way down by the varps; the rolling blocks and the moving
+    # blocks through the zone's traps.
+    add(state(), [op("configure", pyramid=True), op("zone_configure")])
+    for id, option, loc, stands in PYRAMID:
+        for at in stands:
+            for level in [1, 50, 99] if id not in (16536,) else [29, 30]:
+                for rot in [0, 1, 2, 3] if id in ROTATED else [0]:
+                    for seed in [1, 2] if level == 50 else [1]:
+                        st = state(at=at, level=level, seed=seed, durations={"3068": 2, "761": 3, "760": 2, "3056": 2, "3055": 2})
+                        st.update(VARBIT_STATE)
+                        ops = [op("extension", pyramid=True)] if seed == 1 else []
+                        ops += [op("handle", pyramid=True, id=id, loc=loc, option=option, rot=rot)]
+                        ops += pulses(0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6) + [op("stop", k=k) for k in range(7)] + pulses(4, 5, 6)
+                        ops += [op("logout", key="agility"), op("logout", key="forcewalk")]
+                        add(st, ops)
+        for at in stands + [[loc[0] + 4, loc[1], loc[2]], [loc[0] - 4, loc[1] + 1, loc[2]]]:
+            add(state(at=at), [op("destination", pyramid=True, id=id, loc=loc, rot=1)])
+    for varp in [0, 505, 515, 520]:
+        for top in [False, True]:
+            for id in [10851, 10855, 10856]:
+                st = state(at=[3043, 4697, 3])
+                st.update(VARBIT_STATE)
+                st.update(varps={"640": varp}, top=top)
+                add(st, [op("handle", pyramid=True, id=id, loc=[3042, 4697, 3], option="x"), op("pulse", k=0), op("pulse", k=0)])
+    add(state(at=[3043, 4697, 3]), [op("handle", pyramid=True, id=10851, loc=[3042, 4697, 3], option="x"), op("pulse", k=0)])
+    for value in [0, 1, 3, 7]:
+        for start in [0, 1, 3]:
+            for save in [False, True]:
+                st = state()
+                st.update(object_varbits={"10869": 1550, "10872": 1551}, start_bits={"1550": start, "1551": 2},
+                          varbits={"1550": value % 2, "1551": 1}, varps={"640": 505})
+                add(st, [op("add_config", id=10869, value=value, save=save), op("add_config", id=10872, value=value, save=save)])
+    for loc in [[3354, 2841, 2], [3354, 2841, 1], [3300, 2841, 2], [3040, 4697, 2], [3040, 4697, 0], [3364, 2833, 3]]:
+        add(state(), [op("transform_level", loc=loc)])
+    st = state()
+    st.update(VARBIT_STATE)
+    add(st, [op("zone_enter")])
+    # The rolling blocks: each set's tiles, entered from each side, the stone at each rotation, failing and not.
+    for block, tiles in BLOCK_SETS:
+        for tile in tiles[:2]:
+            for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                for rot in [0, 1, 2, 3]:
+                    for level in [1, 99]:
+                        for locked in [False, True] if rot == 0 and level == 99 and dx == 1 else [False]:
+                            st = state(at=tile, level=level, seed=rot + 1, durations={})
+                            st.update(VARBIT_STATE)
+                            st.update(objects={",".join(map(str, block)): [10872, rot]}, locked=locked)
+                            ops = [op("zone_move", loc=tile, dest=[tile[0] + dx, tile[1] + dy, tile[2]])]
+                            ops += pulses(0, 1, 2, 0, 1, 2, 3) + [op("stop", k=k) for k in range(4)] + pulses(3)
+                            ops += [op("logout", key="rolling-block"), op("logout", key="forcewalk")]
+                            add(st, ops)
+    add(state(at=[3360, 2840, 1]), [op("zone_move", loc=[3360, 2840, 1], dest=[3361, 2840, 1])])
+    # The moving blocks: made and initialised, ticked at each world tick, the players under them hit, the traps.
+    for id, spawn, tiles in MOVING_BLOCKS:
+        for at in tiles[:4] + [tiles[5], spawn]:
+            for local in [False, True]:
+                for ticks in [0, 100]:
+                    st = state(at=at, ticks=ticks, durations={})
+                    st.update(local=local)
+                    ops = [op("block_npc", id=id, loc=spawn), op("zone_move", loc=tiles[0], dest=tiles[1]),
+                           op("npc_tick", k=0), op("zone_move", loc=tiles[0], dest=tiles[1])]
+                    ops += pulses(0, 1, 0, 0, 0, 0, 2, 3) + [op("check_block", k=0)] + pulses(4, 5)
+                    ops += [set_(attributes={"block-move": 103}, ticks=100), op("check_block", k=0), op("npc_tick", k=0),
+                            set_(npc_at=[spawn[0] + 2, spawn[1], spawn[2]]), op("check_block", k=0)] + pulses(6, 7)
+                    add(st, ops)
+    add(state(), [op("block_npc", id=3126, loc=[3366, 2845, 3])])
+    # The Brimhaven arena: the course's configure, each obstacle from its places at each rotation and level, failing
+    # and not, with and without the Karamja gloves, its pulses run out; the plank's broken charge.
+    add(state(), [op("configure", brim=True)])
+    run_out = pulses(0, 1, 0, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8) + [op("stop", k=k) for k in range(9)] + pulses(9, 10, 11)
+    run_out += [op("logout", key=key) for key in ["brimcourse", "agility", "forcewalk"]]
+    for id, option, loc, stands in BRIM:
+        for at in stands:
+            for level in ([19, 20, 99] if id == 3583 else [1, 50, 99]):
+                for rot in range(4):
+                    for seed in ([1, 2, 3] if level == 50 else [1]):
+                        for glove in ([-1, 1, 2] if level == 99 and rot == 0 else [-1]):
+                            for charge in ([1000, 500] if id in (3570, 3571, 3572) and seed == 1 else [1000]):
+                                st = state(at=at, level=level, seed=seed, durations={"1119": 2, "1123": 3, "764": 2, "768": 2})
+                                st.update(glove=glove, charges={",".join(map(str, loc)): charge})
+                                add(st, [op("handle", brim=True, id=id, loc=loc, option=option, rot=rot)] + run_out)
+        for at in stands + [[loc[0] + 3, loc[1], loc[2]]]:
+            for rot in range(4):
+                add(state(at=at), [op("destination", brim=True, id=id, loc=loc, rot=rot)])
+    # The arena zone: configure, enter and leave with the tag attributes, the pillars and the climb.
+    add(state(), [op("arena_configure")])
+    for attrs in [{}, {"brim-tagged": True, "brim-tag": 5, "brim-icon": 3}, {"brim-tagged": False, "brim-tag": 23, "brim-icon": -1}]:
+        for rz in [[5], [23], [0]]:
+            for configured in [False, True]:
+                st = state(at=[2780, 9570, 3])
+                st.update(attributes=attrs, rz=rz, icon=2)
+                add(st, ([op("arena_configure")] if configured else []) + [op("arena_enter")])
+        for logout in [False, True]:
+            st = state()
+            st.update(attributes=attrs)
+            add(st, [op("arena_leave", logout=logout)])
+    for id in [3608, 3581, 3610, 3609]:
+        for tag in [0, 5, 23, 24]:
+            for tagged in [False, True]:
+                for count in [0, 1, 4]:
+                    for added in [True, False] if count == 1 and not tagged else [True]:
+                        for configured in [True, False] if tag == 0 and count == 0 else [True]:
+                            st = state(at=[2783, 9560, 3])
+                            st.update(attributes={"brim-tag": tag, "brim-tagged": tagged, "brim-tagcount": count}, add=added)
+                            ops = ([op("arena_configure")] if configured else [])
+                            ops += [op("arena_interact", id=id, loc=[2761 + 11 * (tag // 5 % 5), 9546 + 11 * (tag % 5), 3], rot=0)]
+                            add(st, ops)
+    add(state(), [op("arena_interact")])
+    # The traps: each trap's tiles entered from each side, the saw blades still and turning, failing and not, with
+    # the pulses run out; the location update over a trap.
+    for at, kind in BRIM_TRAPS:
+        for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            for level in [1, 50, 99]:
+                for seed in ([1, 2] if level == 50 else [1]):
+                    for locked in [False, True] if dx == 1 and level == 99 else [False]:
+                        for active in [False, True] if kind == "blade" else [False]:
+                            st = state(at=at, level=level, seed=seed, ticks=3, durations={})
+                            st.update(locked=locked, rz=[1], objects=TRAP_OBJECTS, active=active)
+                            ops = [op("arena_configure")]
+                            if active:
+                                ops += [op("pulse", k=0)]
+                            ops += [op("arena_move", loc=at, dest=[at[0] + dx, at[1] + dy, at[2]])]
+                            ops += pulses(1, 2, 1, 1, 1, 1, 3, 4) + [op("stop", k=k) for k in range(1, 5)] + pulses(5)
+                            ops += [op("logout", key=k) for k in ["floor-spikes", "spin-blades", "blade-trap", "dart-trap", "pressure-pad", "agility", "forcewalk"]]
+                            add(st, ops)
+        for moving in [False, True]:
+            st = state(at=at, level=99, durations={})
+            st.update(moving=moving, facing="EAST", objects=TRAP_OBJECTS)
+            add(st, [op("arena_configure"), op("arena_update")])
+    for locked in [False, True]:
+        st = state(at=[2780, 9570, 3])
+        st.update(locked=locked)
+        add(st, [op("arena_configure"), op("arena_update"), op("arena_move", loc=[2780, 9570, 3], dest=[2781, 9570, 3])])
+    st = state(at=[2800, 9568, 3])
+    add(st, [op("arena_move", loc=[2800, 9568, 3], dest=[2801, 9568, 3])])
+    # The arena's pulse: the region asleep, the dispensers and the planks every hundred ticks, the saw blades every
+    # third tick.
+    for active in [False, True]:
+        for ticks in [99, 100, 102, 300, 301]:
+            for planes in [[], [3]]:
+                for objects in [PLANK_OBJECTS, {}] if ticks == 300 else [PLANK_OBJECTS]:
+                    for rz in [[0, 2, 1], [1, 0, 2, 2], [2, 1]]:
+                        st = state(ticks=ticks)
+                        st.update(active=active, planes=planes, objects=objects, rz=rz)
+                        add(st, [op("arena_configure"), op("pulse", k=0), set_(ticks=ticks + 3), op("pulse", k=0), op("pulse", k=0)])
+    # The ticket exchange: every button with each count of tickets, the gloves and the removal refused.
+    add(state(), [op("ticket_configure")])
+    for button in [21, 22, 23, 24, 25, 8, 9, 10, 1]:
+        for tickets in [0, 1, 3, 10, 25, 100, 800, 1000]:
+            for glove in [-1, 0, 1, 2]:
+                for removed in [True, False] if glove == -1 else [True]:
+                    st = state()
+                    st.update(tickets=tickets, glove=glove, remove=removed, names=NAMES)
+                    add(st, [op("ticket_handle", button=button)])
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

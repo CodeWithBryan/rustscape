@@ -141,6 +141,9 @@ pub struct Facts {
     pub item_value: Option<i64>,
 }
 
+/// The scenery ids BrimhavenArena.interact takes.
+const ARENA_IDS: [i32; 3] = [3610, 3608, 3581];
+
 /// `NPCs.GHOST_BANKER_1702`, for which PhasmatysZone answers false first.
 const GHOST_BANKER: i32 = 1702;
 
@@ -351,6 +354,10 @@ pub enum Decision {
     /// Every zone answers false after an effect this world does not keep
     /// (a named skip): the handler runs.
     Skipped(&'static str),
+    /// BrimhavenArena takes the target (3610, 3608 or 3581, every option)
+    /// and answers true: its `interact` runs with the whole world
+    /// (super::items::agility), right after the caller.
+    Arena,
 }
 
 /// VarrockGuardSignpost's zone's effect, a named skip.
@@ -422,6 +429,16 @@ pub fn decide_for(
                 }
             }
             continue;
+        }
+        // BrimhavenArena is ported (super::items::agility): it answers true
+        // for its three scenery ids under every option.
+        if scenery
+            && row.interact == crate::world::agility_brimhaven::ARENA_CLASS
+            && ARENA_IDS
+                .iter()
+                .any(|&id| id == target.id || target.wrapper == Some(id))
+        {
+            return Decision::Arena;
         }
         let Some(rule) = rule(row.interact) else {
             return Decision::Refused(format!(
@@ -579,6 +596,10 @@ pub fn scenery_interact(
     player: &Location,
     object: &Handle,
     option: &str,
+    arena: Option<(
+        &mut Vec<super::walk::Deferred>,
+        crate::world::player_walk::NodeHandle,
+    )>,
 ) -> Result<bool, String> {
     let [x, y, z] = player.coordinates();
     let (id, name) = {
@@ -602,6 +623,16 @@ pub fn scenery_interact(
             not_ported.skip(what);
             Ok(false)
         }
+        Decision::Arena => match arena {
+            Some((deferred, player)) => {
+                deferred.push(super::walk::Deferred::BrimInteract(player, object.clone()));
+                Ok(true)
+            }
+            None => Err(
+                "not ported in the live world: BrimhavenArena.interact from an InteractionListeners arrival"
+                    .into(),
+            ),
+        },
     }
 }
 
@@ -650,6 +681,9 @@ pub fn entity_interact(
         }
         Decision::Refused(what) => Err(what),
         Decision::Swap(_) => Err(format!("unexpected trapdoor swap for a {kind:?} target")),
+        Decision::Arena => Err(format!(
+            "unexpected BrimhavenArena take of a {kind:?} target"
+        )),
     }
 }
 

@@ -21,10 +21,101 @@ public final class W {
     public static final class Thing extends core.game.node.Node {
         public Thing(int id) { super(null, null); this.id = id; }
     }
+    /** The listener handlers registered this case, by "TYPE:id:option" ("dest:" first for an override). */
+    public static final java.util.Map<String, Object> listeners = new java.util.HashMap<>();
+    /** InteractionListener's on/setDest: recorded with the class, the type, the ids, the options and the handler's class. */
+    @SuppressWarnings("unchecked")
+    public static void listen(String kind, Object owner, String type, int[] ids, String[] options, Object handler) {
+        JSONArray opts = new JSONArray();
+        for (String o : options) opts.add(o);
+        emit("listen", kind, owner.getClass().getName(), type, ints(ids), opts, handler.getClass().getName());
+        for (int id : ids)
+            for (String o : options)
+                listeners.put((kind.startsWith("dest") ? "dest:" : "") + type + ":" + id + ":" + o.toLowerCase(), handler);
+    }
+    @SuppressWarnings("unchecked")
+    public static JSONArray ints(int[] values) {
+        JSONArray all = new JSONArray();
+        for (int v : values) all.add(v);
+        return all;
+    }
+    /** AnimationDefinition's cycles: the case's "cycles" by id, else 1. */
+    public static int cycles(int id) {
+        Object all = state.get("cycles");
+        Object v = all == null ? null : ((JSONObject) all).get(Integer.toString(id));
+        return v == null ? 1 : ((Number) v).intValue();
+    }
+    /** Whether the case's "equipped" lists the item. */
+    public static boolean equipped(int id) {
+        Object all = state.get("equipped");
+        if (all == null) return false;
+        for (Object o : (JSONArray) all) if (((Number) o).intValue() == id) return true;
+        return false;
+    }
+    /** A skill's dynamic level: the case's "levels" by skill, else its "level". */
+    public static int levelOf(int skill) {
+        Object all = state.get("levels");
+        Object v = all == null ? null : ((JSONObject) all).get(Integer.toString(skill));
+        return v == null ? number("level") : ((Number) v).intValue();
+    }
+    /** A packet context: MinimapStateContext's player and state. */
+    public static Object describeContext(Object c) {
+        if (c instanceof core.net.packet.context.PlayerContext)
+            return list(label(((core.net.packet.context.PlayerContext) c).getPlayer()));
+        if (c instanceof core.net.packet.context.CameraContext) {
+            core.net.packet.context.CameraContext k = (core.net.packet.context.CameraContext) c;
+            return list(label(k.player), k.type.name(), k.x, k.y, k.height, k.speed, k.zoomSpeed);
+        }
+        core.net.packet.context.MinimapStateContext m = (core.net.packet.context.MinimapStateContext) c;
+        return list(label(m.getPlayer()), m.getState());
+    }
+    /** The case's "tickets": the inventory's ticket count. */
+    public static int tickets() { return state.containsKey("tickets") ? number("tickets") : 0; }
+    /** RandomFunction.randomize's answers: the case's "rz" in order, then 0. */
+    public static int randomized;
+    public static int nextRandomize() {
+        Object all = state.get("rz");
+        if (!(all instanceof JSONArray) || randomized >= ((JSONArray) all).size()) return 0;
+        return ((Number) ((JSONArray) all).get(randomized++)).intValue();
+    }
     public static Player player;
     public static final List<NPC> npcs = new ArrayList<>();
     public static final List<Pulse> pulses = new ArrayList<>();
     public static Object extension;
+    /** The scripts queueScript was given this case, by "sI". */
+    public static final List<kotlin.jvm.functions.Function1<Integer, Boolean>> scripts = new ArrayList<>();
+    public static String script(kotlin.jvm.functions.Function1<Integer, Boolean> s) {
+        scripts.add(s);
+        return "s" + (scripts.size() - 1);
+    }
+    /** Whether the case's "quests" lists the quest as complete. */
+    public static boolean quest(String name) {
+        Object all = state.get("quests");
+        return all != null && ((JSONArray) all).contains(name);
+    }
+    /** RegionManager.getObject of a rotated object: the case's "objects" entry [id, rotation], else null. */
+    public static int[] rotatedObjectAt(Location l) {
+        Object all = state.get("objects");
+        if (all == null) return null;
+        Object v = ((JSONObject) all).get(l.getX() + "," + l.getY() + "," + l.getZ());
+        if (!(v instanceof JSONArray)) return null;
+        JSONArray a = (JSONArray) v;
+        if (a.size() > 2) return new int[] { ((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue(), ((Number) a.get(2)).intValue() };
+        return new int[] { ((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue() };
+    }
+    /** The case's map `key` by the id, else `fail`. */
+    public static int intEntry(String key, int id, int fail) {
+        Object all = state.get(key);
+        Object v = all == null ? null : ((JSONObject) all).get(Integer.toString(id));
+        return v == null ? fail : ((Number) v).intValue();
+    }
+    /** RegionManager.getObject: the case's declared "objects" ("x,y,z" to an id). */
+    public static Integer objectAt(Location l) {
+        Object all = state.get("objects");
+        if (all == null) return null;
+        Object id = ((JSONObject) all).get(l.getX() + "," + l.getY() + "," + l.getZ());
+        return id == null ? null : ((Number) id).intValue();
+    }
     /** The option handlers put on scenery definitions this case, by "id:option:name". */
     public static final java.util.Map<String, Object> handlers = new java.util.HashMap<>();
     public static JSONObject state;
@@ -81,6 +172,14 @@ public final class W {
         f.setAccessible(true);
         return f.get(of);
     }
+    private static boolean hasCounter(Class<?> c) {
+        try {
+            c.getDeclaredField("counter");
+            return true;
+        } catch (NoSuchFieldException e) {
+            return false;
+        }
+    }
     /** Each kept pulse: its class, its delay and, for a movement, whether it runs, its speeds and direction. */
     @SuppressWarnings("unchecked")
     public static JSONArray describe() {
@@ -97,7 +196,7 @@ public final class W {
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalStateException(e);
                 }
-            } else if (p.getClass().getName().contains("getSwimPulse")) {
+            } else if (hasCounter(p.getClass())) {
                 try {
                     row.add(field(p.getClass(), p, "counter"));
                 } catch (ReflectiveOperationException e) {

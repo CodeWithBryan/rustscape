@@ -27,6 +27,11 @@ pub trait Services: player_walk::Services {
         node: Node,
         location: Option<Location>,
     ) -> npc::Result<bool>;
+    /// A content NPC class's `getMovementDestination()` override
+    /// (`npc::Context::content_destination`).
+    fn npc_content_destination(&mut self, _: &mut State, _: Node) -> npc::Result<Option<Location>> {
+        Ok(None)
+    }
     fn npc_water_path(
         &mut self,
         _: &mut State,
@@ -141,6 +146,9 @@ impl<S: Services> npc::Context for Bridge<'_, S> {
     }
     fn can_move(&mut self, _: &npc::State, location: Option<Location>) -> npc::Result<bool> {
         self.services.npc_can_move(self.state, self.node, location)
+    }
+    fn content_destination(&mut self, _: &npc::State) -> npc::Result<Option<Location>> {
+        self.services.npc_content_destination(self.state, self.node)
     }
     fn walk(&mut self, _: &npc::State, location: Option<Location>, water: bool) -> npc::Result<()> {
         let location = location.ok_or(npc::Error::Null)?;

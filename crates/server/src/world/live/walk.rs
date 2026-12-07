@@ -94,6 +94,17 @@ pub struct Walk {
     /// its size this tick: the canonical state's runner is the rest of that
     /// one queue, so a movement a world pulse submits waits a tick.
     pub pulses_queued: Option<usize>,
+    /// AgilityPyramidZone.LOCATION_TRAPS' moving block entries and whether
+    /// the zone is configured (super::items::agility): the zone's `move`
+    /// is asked from the walking queue.
+    pub pyramid: super::items::agility::PyramidTraps,
+    /// BrimhavenArena.LOCATION_TRAPS and `sawBladeActive`
+    /// (super::items::agility): the zone's `move` is asked from the
+    /// walking queue too.
+    pub brim: super::items::agility::BrimTraps,
+    /// Hunter's trap framework (super::items::hunter): with the scene, so
+    /// the NPC movement hooks reach it.
+    pub hunter: super::items::hunter::HunterState,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -214,6 +225,13 @@ pub enum Deferred {
     /// A ported content NPC option handler (its scanned class) reached by
     /// the legacy arrival (super::ported).
     ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
+    /// HunterPlugin's option on a ground item (a trap's "lay"), run with
+    /// the whole world (super::items::hunter).
+    HunterGround {
+        player: Node,
+        item: crate::world::ground_item::Handle,
+        option: String,
+    },
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
     /// `SpellListeners.run`'s movement pulse reached its node
@@ -224,6 +242,10 @@ pub enum Deferred {
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
     /// `Live::npc_tick_of` right after the walking call returns.
     NpcTimers(Node),
+    /// HunterManager's tick hook (`process(entity, TickEvent)`) of a
+    /// player's `Entity.tick`, run with the whole world right after the
+    /// walking call returns (super::items::hunter).
+    HunterTick(Node),
     /// `Entity.fullRestore()`'s `timers.removeTimer("poison")` and
     /// `("poison:immunity")` of an NPC.
     NpcRestoreTimers(Node),
@@ -238,6 +260,17 @@ pub enum Deferred {
         option: Vec<u16>,
         object: crate::world::doors::Handle,
     },
+    /// AgilityPyramidZone.move reached a RollingBlock: the hook's `handle`
+    /// with the whole world, right after the walking call (its answer,
+    /// false, was given to the queue).
+    PyramidTrap(NodeHandle, Location, Location),
+    /// BrimhavenArena.move reached one of its traps: `setDirection` and the
+    /// trap's `handle` with the whole world, right after the walking call
+    /// (its answer, false, was given to the queue).
+    BrimTrap(NodeHandle, Location, Location),
+    /// BrimhavenArena.interact took a scenery option (it answered true):
+    /// its body with the whole world.
+    BrimInteract(NodeHandle, crate::world::doors::Handle),
 }
 
 /// `player_walk::Services` and `script_runtime::Bindings` over disjoint parts
@@ -502,6 +535,77 @@ impl player_walk::Services for WalkHost<'_> {
                 self.deferred.push(Deferred::CloseDialogue(n));
                 true
             }
+            Query::ZoneMove(n, from, to)
+                if self.players.contains_key(&n)
+                    && self.walk.pyramid.inside(&from.coordinates()) =>
+            {
+                // AgilityPyramidZone.move: `!isMovementLocked() && player`,
+                // then LOCATION_TRAPS.get(loc).
+                let owner = state.retain_node(n)?;
+                let locked = state
+                    .locks(&owner)?
+                    .is_kind_locked(
+                        action_locks::Kind::Movement,
+                        state,
+                        &mut action_locks::Clock,
+                    )
+                    .map_err(binding)?;
+                let at = from.coordinates();
+                if locked {
+                    true
+                } else if let Some(block) = self.walk.pyramid.moving.get(&at).cloned() {
+                    // MovingBlockTrap: setDirection, then `!moving`.
+                    let d = crate::world::agility_pyramid::logical_direction(at, to.coordinates());
+                    state.actor(n)?.queue.state.write().entity.direction =
+                        rs09_game_core::direction::Direction::from_code(d.to_integer());
+                    !block.read().moving
+                } else if crate::world::agility_pyramid::BLOCK_SETS
+                    .iter()
+                    .any(|(_, tiles)| tiles.contains(&at))
+                {
+                    // RollingBlock.handle needs the whole world; it answers
+                    // false.
+                    self.deferred.push(Deferred::PyramidTrap(owner, from, to));
+                    false
+                } else {
+                    true
+                }
+            }
+            Query::ZoneMove(n, from, to)
+                if self.players.contains_key(&n) && self.walk.brim.inside(&from.coordinates()) =>
+            {
+                // BrimhavenArena.move: `!isMovementLocked() && player`, then
+                // LOCATION_TRAPS.get(loc); BladeTrap answers true while the
+                // saw is still, every other trap false after its handle.
+                let owner = state.retain_node(n)?;
+                let locked = state
+                    .locks(&owner)?
+                    .is_kind_locked(
+                        action_locks::Kind::Movement,
+                        state,
+                        &mut action_locks::Clock,
+                    )
+                    .map_err(binding)?;
+                let at = from.coordinates();
+                match self.walk.brim.traps.get(&at) {
+                    _ if locked => true,
+                    None => true,
+                    Some(crate::world::agility_brimhaven::Trap::BladeTrap)
+                        if !self.walk.brim.saw =>
+                    {
+                        // setDirection, then BladeTrap.handle's `true`.
+                        let d =
+                            crate::world::agility_pyramid::logical_direction(at, to.coordinates());
+                        state.actor(n)?.queue.state.write().entity.direction =
+                            rs09_game_core::direction::Direction::from_code(d.to_integer());
+                        true
+                    }
+                    Some(_) => {
+                        self.deferred.push(Deferred::BrimTrap(owner, from, to));
+                        false
+                    }
+                }
+            }
             Query::ZoneMove(_, _, _) => {
                 // ZoneMonitor.move: true unless a zone the entity is in
                 // refuses; none of the installed zones (ZoneBuilder.startup's
@@ -572,7 +676,18 @@ impl player_walk::Services for WalkHost<'_> {
                     crate::world::entity_events::EventClass::Tick,
                     || super::events::LiveEvent::Tick { ticks },
                 )
-                .map_err(binding)?
+                .map_err(binding)?;
+                // HunterManager's hook (super::items::hunter).
+                if self
+                    .walk
+                    .hunter
+                    .hunting
+                    .tick_hooks
+                    .iter()
+                    .any(|(q, _)| *q == n)
+                {
+                    self.deferred.push(Deferred::HunterTick(n));
+                }
             }
             Event::Skills(n) => {
                 // Skills.pulse(): returns at once (restoration is the
@@ -866,6 +981,64 @@ impl player_walk::Services for WalkHost<'_> {
                     return Ok(crate::world::agility::barbarian_destination(target)
                         .map(|[x, y, z]| Location::new(x, y, z)));
                 }
+                // BrimhavenCourse.getDestination(node, n).
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Brimhaven,
+                ) => {
+                    let object = {
+                        let o = object.read();
+                        crate::world::agility_brimhaven::Object {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                            rotation: o.rotation,
+                        }
+                    };
+                    return crate::world::agility_brimhaven::course_destination(object)
+                        .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
+                        .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
+                }
+                // AgilityPyramidCourse.getDestination(node, n).
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Pyramid,
+                ) => {
+                    let object = {
+                        let o = object.read();
+                        crate::world::agility_pyramid::Object {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                            rotation: o.rotation,
+                        }
+                    };
+                    let player = || {
+                        let Some(mover) = mover else {
+                            return Err(crate::world::agility::Error::Binding(
+                                "AgilityPyramidCourse.getDestination without a player".into(),
+                            ));
+                        };
+                        state
+                            .node_location(mover)
+                            .map_err(|e| crate::world::agility::Error::Binding(format!("{e:?}")))?
+                            .map(|l| l.coordinates())
+                            .ok_or(crate::world::agility::Error::Null)
+                    };
+                    return crate::world::agility_pyramid::destination_with(player, object)
+                        .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
+                        .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
+                }
+                // WildernessCourse.getDestination(node, n).
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Wilderness,
+                ) => {
+                    let scenery = {
+                        let o = object.read();
+                        crate::world::agility::Scenery {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                        }
+                    };
+                    return Ok(crate::world::agility::wild_destination(scenery)
+                        .map(|[x, y, z]| Location::new(x, y, z)));
+                }
                 // GnomeStrongholdCourse.getDestination(player, node).
                 super::scenery::SceneryPlugin::Agility(
                     super::items::agility::CoursePlugin::Gnome,
@@ -916,13 +1089,38 @@ impl player_walk::Services for WalkHost<'_> {
                             .map(|l| l.coordinates())
                             .ok_or(crate::world::agility::Error::Null)
                     };
+                    let rotation = object.read().rotation;
                     return crate::world::agility_shortcuts::destination_with(
-                        player, shortcut, scenery,
+                        player, shortcut, scenery, rotation,
                     )
                     .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
+                // HunterPlugin.getDestination(node, n): from a bird snare's
+                // own tile, the tile one step the player's way.
+                super::scenery::SceneryPlugin::Hunter => {
+                    let (name, at) = {
+                        let o = object.read();
+                        (o.name.clone().unwrap_or_default(), o.location.clone())
+                    };
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "HunterPlugin.getDestination without an entity".into(),
+                        ));
+                    };
+                    if !name.starts_with("Bird")
+                        || state.node_location(mover)?.map(|l| l.coordinates())
+                            != Some(at.coordinates())
+                    {
+                        return Ok(None);
+                    }
+                    let actor = state.actor(mover)?;
+                    let direction = actor.queue.state.read().entity.direction;
+                    let (dx, dy) = direction.ok_or(player_walk::Error::Null)?.step();
+                    let [x, y, z] = at.coordinates();
+                    return Ok(Some(Location::new(x + dx, y + dy, z)));
+                }
                 // RunecraftingPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Runecrafting => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
@@ -1006,6 +1204,37 @@ impl player_walk::Services for WalkHost<'_> {
                 || super::host::Live::is_runecrafting_plugin(&handler))
         {
             return Ok(None);
+        }
+        // HunterPlugin.getDestination(node, n) of a ground trap: from a bird
+        // snare's own tile, the tile one step the player's way.
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && let Ok(item) = state.ground(target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && super::host::Live::is_hunter_plugin(&handler)
+        {
+            let (name, at) = {
+                let g = item.read();
+                let id = g.item.read().id();
+                let name = self.walk.ground.definitions.for_id(id).read().name.clone();
+                let name = name.unwrap_or_else(|| "null".into());
+                (name, g.location.clone().ok_or(player_walk::Error::Null)?)
+            };
+            let Some(mover) = mover else {
+                return Err(player_walk::Error::Binding(
+                    "HunterPlugin.getDestination without an entity".into(),
+                ));
+            };
+            if !name.starts_with("Bird")
+                || state.node_location(mover)?.map(|l| l.coordinates()) != Some(at.coordinates())
+            {
+                return Ok(None);
+            }
+            let actor = state.actor(mover)?;
+            let direction = actor.queue.state.read().entity.direction;
+            let (dx, dy) = direction.ok_or(player_walk::Error::Null)?.step();
+            let [x, y, z] = at.coordinates();
+            return Ok(Some(Location::new(x + dx, y + dy, z)));
         }
         // OptionHandler.getDestination: PickupPlugin's is null (the default
         // destination); no other handler is installed.

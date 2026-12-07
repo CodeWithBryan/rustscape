@@ -477,6 +477,10 @@ impl drop::Host for Live {
 }
 
 impl npc_death::Host for Live {
+    fn npc_withholds_drops(&mut self, npc: &NodeHandle) -> npc_death::Result<bool> {
+        // HunterNPC.handleDrops (super::super::items::hunter).
+        Ok(self.hunter_withholds_drops(npc.node))
+    }
     fn is_npc(&mut self, entity: &NodeHandle) -> bool {
         self.inner.is_npc_node(entity.node)
     }

@@ -1485,7 +1485,19 @@ impl Live {
                         let [x, y, z] = self.ported_dest(&ported, &player, &target)?;
                         Some(Location::new(x, y, z))
                     }
-                    None => self.listener_destination(&function, &target)?,
+                    None => match function.value::<super::items::agility::ListenerFn>() {
+                        // StileShortcut's override (super::items::agility).
+                        Some(_) => {
+                            let INode::Scenery(object) = &target else {
+                                return Err(listeners::Error::Type);
+                            };
+                            let [x, y, z] = self
+                                .agility_listener_dest(&P(player.clone()), object)
+                                .map_err(lerr)?;
+                            Some(Location::new(x, y, z))
+                        }
+                        None => self.listener_destination(&function, &target)?,
+                    },
                 };
                 let approaches = &mut self.walk.approaches;
                 approaches.next_token = approaches.next_token.wrapping_add(1);
