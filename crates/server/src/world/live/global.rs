@@ -2142,6 +2142,15 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // PortalOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::HousePortal => match call.target.as_ref() {
+                    Some(object) => {
+                        let id = object.read().id;
+                        self.portal_handle(&p, id, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
+                    None => Err(Error::Null),
+                },
                 // ThievingOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Stall => match call.target.as_ref() {
                     Some(stall) => self

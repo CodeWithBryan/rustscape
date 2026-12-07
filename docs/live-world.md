@@ -942,8 +942,12 @@ the region activity pulse (no unloading),
 `WalkingQueue.reset` at logout; in saves:
 `AttributeSetEvent` (the parse holds no world),
 persist-player content hooks. `HouseManager.parse` and `leave` are ported
-(world/live/construction.rs, docs/construction.md): the parsed manager is the
-player's after the load, and `leave` returns as no house region is built.
+(world/live/construction.rs, world/live/house.rs, docs/construction.md): the
+parsed manager is the player's after the load, and `leave` at logout leaves
+the house the player is in (HouseZone's logout listener). The scene
+rebuild is `dynamic_scene::update_scene_graph` (BuildDynamicScene inside a
+house's DynamicRegion, the normal rebuild elsewhere) and region activation
+goes through `dynamic_region::*` (docs/dynamic-regions.md).
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

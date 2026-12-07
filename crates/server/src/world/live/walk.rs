@@ -1123,6 +1123,8 @@ impl player_walk::Services for WalkHost<'_> {
                 }
                 // RunecraftingPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Runecrafting => return Ok(None),
+                // PortalOptionPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::HousePortal => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",

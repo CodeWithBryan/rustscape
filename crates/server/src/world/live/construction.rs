@@ -14,7 +14,7 @@ use super::{P, host::Live};
 use crate::{
     player::save,
     world::{
-        construction::{self, Error, Host, house::Manager},
+        construction::{self, Error, Host, house::Manager, visit::House},
         player_walk::Node,
     },
 };
@@ -26,10 +26,12 @@ use std::collections::BTreeMap;
 pub struct HouseWorld {
     /// `player.getHouseManager()` of each player whose manager was parsed
     /// or changed (absent: a new HouseManager).
-    pub managers: BTreeMap<Node, Manager>,
+    pub managers: BTreeMap<Node, House>,
     /// A manager parsed by a load, with the template regions its rooms
     /// load, installed once the load ends.
     pub pending: BTreeMap<Node, (Manager, Vec<i32>)>,
+    /// The houses' zones, logout listeners and pulses (super::house).
+    pub visits: super::house::Visits,
 }
 
 /// The parse's host inside a load: the regions are kept for the world.
@@ -110,7 +112,10 @@ impl Live {
             for region in regions {
                 self.region(region);
             }
-            self.inner.houses.managers.insert(p.node(), manager);
+            self.inner
+                .houses
+                .managers
+                .insert(p.node(), House::new(manager));
         }
     }
 
@@ -121,8 +126,8 @@ impl Live {
         p: &P,
         f: impl FnOnce(&mut Manager, &mut LiveHouse<'_>) -> construction::Result<T>,
     ) -> construction::Result<T> {
-        let node = p.node();
-        let mut manager = self.inner.houses.managers.remove(&node).unwrap_or_default();
+        let house = self.house_of(p);
+        let mut manager = house.manager.read().clone();
         let out = f(
             &mut manager,
             &mut LiveHouse {
@@ -131,7 +136,7 @@ impl Live {
             },
         );
         let saved = manager.saved();
-        self.inner.houses.managers.insert(node, manager);
+        *house.manager.write() = manager;
         self.inner
             .with_profile(p, |profile| profile.persisted.house = saved)
             .map_err(|e| Error::Service(format!("{e:?}")))?;
@@ -141,7 +146,7 @@ impl Live {
     /// Reads the player's HouseManager (a new one if the player has none).
     pub fn house_read<T>(&self, p: &P, f: impl FnOnce(&Manager) -> T) -> T {
         match self.inner.houses.managers.get(&p.node()) {
-            Some(manager) => f(manager),
+            Some(house) => f(&house.manager.read()),
             None => f(&Manager::default()),
         }
     }

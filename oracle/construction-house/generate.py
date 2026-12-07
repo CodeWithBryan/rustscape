@@ -1,0 +1,233 @@
+"""Run the unchanged HouseManager, Room and HouseZone over the region specification DSL and DynamicRegion on JDK 11.
+
+Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration,
+HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, RegionSpecification and the regionspec contracts,
+Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
+dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
+Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
+at generation time: the dynamic-regions markers, ContentAPI getAttribute, setAttribute, removeAttribute,
+registerLogoutListener, clearLogoutListener, ZoneBuilder.configure, BuildingUtils.isDoorHotspot and its animations. Everything else is a recording adapter
+(adapters.py).
+
+The cache input (map and landscape bytes, scenery definitions and XTEA keys of every region the corpus reaches:
+the house style templates 7503 and 7759 among them) is exported from the pinned cache by `cargo xtask
+construction-house-oracle`; this script never reads the cache itself. Every case runs in a class loader of its
+own (oracle/global-items2/Boot.java). --check never rewrites a fixture.
+"""
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+HERE = pathlib.Path(__file__).resolve().parent
+RUN = ROOT / 'runs/construction-house-oracle'
+SERVER = ROOT / 'reference/server/Server/src/main'
+FIXTURES = ROOT / 'fixtures/construction-house'
+BOOT = ROOT / 'oracle/global-items2/Boot.java'
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+c = load('compiler', ROOT / 'oracle/login/generate.py')
+activities = load('construction_house_activities', ROOT / 'oracle/activities/generate.py')
+adapters = load('construction_house_adapters', HERE / 'adapters.py')
+corpus = load('construction_house_cases', HERE / 'cases.py')
+
+CONSTRUCTION = 'content/global/skill/construction/'
+ACTIVITY_ONLY = {
+    'core/game/activity/ActivityManager.java', 'core/game/activity/ActivityPlugin.java', 'core/game/activity/CutscenePlugin.java',
+    'core/game/activity/Cutscene.kt', 'core/api/utils/CameraUtils.kt', 'core/plugin/Plugin.java', 'core/plugin/PluginManifest.java',
+    'core/plugin/PluginType.java',
+}
+ORIGINAL = [
+    CONSTRUCTION + 'HouseManager.java',
+    CONSTRUCTION + 'Room.java',
+    CONSTRUCTION + 'RoomProperties.java',
+    CONSTRUCTION + 'Hotspot.kt',
+    CONSTRUCTION + 'BuildHotspot.java',
+    CONSTRUCTION + 'BuildHotspotType.java',
+    CONSTRUCTION + 'Decoration.java',
+    CONSTRUCTION + 'HousingStyle.java',
+    CONSTRUCTION + 'HouseLocation.java',
+    CONSTRUCTION + 'CrestType.kt',
+    CONSTRUCTION + 'ServantType.java',
+    CONSTRUCTION + 'HouseZone.java',
+    'core/api/regionspec/RegionSpecification.kt',
+    'core/api/regionspec/contracts/ChunkSpecContract.kt',
+    'core/api/regionspec/contracts/CloneRegionContract.kt',
+    'core/api/regionspec/contracts/EmptyChunkContract.kt',
+    'core/api/regionspec/contracts/EmptyRegionContract.kt',
+    'core/api/regionspec/contracts/FillChunkContract.kt',
+    'core/api/regionspec/contracts/RegionSpecContract.kt',
+    'core/api/regionspec/contracts/UseExistingRegionContract.kt',
+    'core/api/Container.kt',
+] + [name for name in activities.ORIGINAL if name not in ACTIVITY_ONLY]
+SCOPE = (
+    'Unchanged HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration, HousingStyle, '
+    'HouseLocation, CrestType, ServantType, HouseZone, RegionSpecification with its contracts and Container on JDK 11 with '
+    'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
+    'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
+    'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
+    'dynamic-regions markers, ContentAPI getAttribute/setAttribute/removeAttribute/registerLogoutListener/'
+    'clearLogoutListener and ZoneBuilder.configure. Recording adapters: Player and Entity members (house manager, '
+    'attributes, properties, locks, animation, walking queue, pulse manager, interface manager, packet dispatch, dialogue '
+    'interpreter, music player, skills, logout listeners), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
+    'submitWorldPulse/log, StaySeated, Servant (never spawned), Animation, GameWorld (a fixed-order pulser), the session '
+    'and the zone monitor. Players are placed into chunk player lists directly (RegionManager.move is not run).'
+)
+
+
+def markers():
+    read = lambda name: c.read(SERVER / name)
+    inserted = activities.markers()
+    c.SOURCES.update(activities.c.SOURCES)
+    api = read('core/api/ContentAPI.kt')
+    inserted.update({
+        'ORIGINAL_REGISTER_LOGOUT_LISTENER': c.method(api, 'fun registerLogoutListener(player: Player, key: String, handler: (p: Player) -> Unit) {'),
+        'ORIGINAL_CLEAR_LOGOUT_LISTENER': c.method(api, 'fun clearLogoutListener(player: Player, key: String) {'),
+        'ORIGINAL_FORMAT_DISPLAY_NAME': c.method(read('core/tools/StringUtils.java'), 'public static String formatDisplayName(String name) {'),
+        'ORIGINAL_IS_DOOR_HOTSPOT': c.method(read(CONSTRUCTION + 'BuildingUtils.java'), 'public static boolean isDoorHotspot(Scenery object) {'),
+        'ORIGINAL_ZONE_BUILDER_CONFIGURE': c.method(read('core/game/world/map/zone/ZoneBuilder.java'), 'public static void configure(MapZone zone) {'),
+    })
+    return inserted
+
+
+def build():
+    lock = activities.regions.verify_pins()
+    RUN.mkdir(parents=True, exist_ok=True)
+    jars = c.artifacts()
+    stdlib = next(path for path in jars if path.name.startswith('kotlin-stdlib-'))
+    libs = [stdlib]
+    for name, lock_path in [('json-simple-1.1.1.jar', 'oracle/auth/json.lock.json'), ('ConstLib-1.4.28.jar', 'oracle/bank/constants.lock.json')]:
+        pin = json.loads(c.read(ROOT / lock_path))['sha256']
+        jar = RUN / name
+        # Pinned by hash; this generator never downloads. Place the artifact here from another oracle's run directory.
+        if not jar.is_file() or hashlib.sha256(jar.read_bytes()).hexdigest() != pin:
+            raise RuntimeError(f'{jar} is missing or differs from its pin')
+        libs.append(jar)
+    kotlin, java = [], []
+    for name in ORIGINAL:
+        path = SERVER / name
+        c.read(path)
+        (kotlin if path.suffix == '.kt' else java).append(path)
+    inserted = markers()
+    folder = RUN / 'adapters'
+    if folder.exists():
+        shutil.rmtree(folder)
+    for name, text in sorted(adapters.ADAPTERS.items()):
+        for marker, original in inserted.items():
+            text = text.replace(f'/* {marker} */', original)
+        if 'ORIGINAL_' in text:
+            raise RuntimeError(f'Unfilled marker in {name}')
+        target = folder / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding='utf-8', newline='\n')
+        (kotlin if target.suffix == '.kt' else java).append(target)
+    for name in ['oracle/construction-house/adapters.py', 'oracle/construction-house/cases.py', 'oracle/activities/adapters.py',
+                 'oracle/dynamic-regions/adapters.py', 'oracle/activities/generate.py', 'oracle/dynamic-regions/generate.py']:
+        c.read(ROOT / name)
+    c.read(HERE / 'Support.java')
+    java.append(HERE / 'Support.java')
+    c.read(BOOT)
+    classes = RUN / 'classes'
+    if classes.exists():
+        shutil.rmtree(classes)
+    classes.mkdir()
+    c.run(['java', '-Xmx1g', '-cp', os.pathsep.join(map(str, jars)), 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', '-no-stdlib', '-no-reflect',
+           '-jvm-target', '11', '-nowarn', '-classpath', os.pathsep.join(map(str, libs)), '-d', classes, *kotlin, *java])
+    classpath = os.pathsep.join(map(str, [classes, *libs]))
+    c.run(['javac', '--release', '11', '-encoding', 'UTF-8', '-nowarn', '-cp', classpath, '-d', classes, *java])
+    boot = RUN / 'boot'
+    if boot.exists():
+        shutil.rmtree(boot)
+    boot.mkdir()
+    c.run(['javac', '--release', '11', '-encoding', 'UTF-8', '-nowarn', '-d', boot, BOOT])
+    return lock, os.pathsep.join(map(str, [boot, *libs])), classes
+
+
+def execute(classpath, classes, cases, cache, discover):
+    executable = c.JAVA_HOME / 'bin' / ('java.exe' if os.name == 'nt' else 'java') if c.JAVA_HOME else 'java'
+    payload = ''.join(json.dumps(case) + '\n' for case in cases).encode()
+    result = subprocess.run([str(executable), '-Xmx2g', f'-Doracle.cache={cache}', f'-Doracle.discover={str(bool(discover)).lower()}',
+                             '-Dfile.encoding=UTF-8', '-Duser.language=en', '-Duser.country=US', '-Djava.awt.headless=true',
+                             '-cp', classpath, 'oracle.boot.Boot', str(classes)], input=payload, cwd=ROOT, capture_output=True, timeout=3600)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors='replace') + result.stdout.decode(errors='replace')[-2000:])
+    rows = [json.loads(text) for text in result.stdout.decode('utf-8').splitlines() if text]
+    if len(rows) != len(cases):
+        raise RuntimeError(f'{len(rows)} results for {len(cases)} cases')
+    return rows
+
+
+def generate(check, cache, discover):
+    if cache is None:
+        raise RuntimeError('--cache-input is required: run `cargo xtask construction-house-oracle`')
+    cache_bytes = cache.read_bytes()
+    lock, classpath, classes = build()
+    cases = list(corpus.cases())
+    rows = execute(classpath, classes, cases, cache, discover)
+    if discover:
+        missing = sorted({name for row in rows for name in row})
+        discover.write_text(json.dumps(missing) + '\n', encoding='utf-8')
+        print(f'{len(missing)} unsupplied cache archives.')
+        return
+    for row, case in zip(rows, cases):
+        if {k: v for k, v in row.items() if k != 'expected'} != case:
+            raise RuntimeError('the oracle transport changed a case')
+    (RUN / 'last.jsonl').write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in rows), encoding='utf-8')
+    data = ''.join(json.dumps(row, sort_keys=True, separators=(',', ':'), ensure_ascii=False) + '\n' for row in rows).encode('utf-8')
+    c.read(pathlib.Path(__file__))
+    c.read(ROOT / 'oracle/login/generate.py')
+    operations, events, errors = {}, {}, {}
+    for row in rows:
+        for op, step in zip(row['ops'], row['expected']):
+            operations[op['op']] = operations.get(op['op'], 0) + 1
+            if 'error' in step['result']:
+                errors[step['result']['error']] = errors.get(step['result']['error'], 0) + 1
+            for event in step['events']:
+                events[event[0]] = events.get(event[0], 0) + 1
+    coverage = dict(actions=sum(operations.values()), operations=dict(sorted(operations.items())), events=dict(sorted(events.items())),
+                    errors=dict(sorted(errors.items())), groups=corpus.groups(cases))
+    for needed in corpus.NEEDED_EVENTS:
+        if needed not in events:
+            raise RuntimeError(f'the corpus never reaches {needed}')
+    provenance = dict(
+        format=1, upstream=lock, sources=dict(sorted(c.SOURCES.items())), caseCount=len(rows), fixtureSha256=hashlib.sha256(data).hexdigest(),
+        cacheSha256=hashlib.sha256(cache_bytes).hexdigest(), coverage=coverage, sourceHashAlgorithm='sha256, CR removed', kotlinCompiler='1.8.20',
+        locale='en-US', original=ORIGINAL, scope=SCOPE)
+    summary = f'{len(rows)} original construction house cases ({coverage["actions"]} actions)'
+    if check:
+        if ((FIXTURES / 'oracle.jsonl').read_bytes() != data or (FIXTURES / 'cache.json').read_bytes() != cache_bytes
+                or json.loads((FIXTURES / 'provenance.json').read_text(encoding='utf-8')) != provenance):
+            raise RuntimeError('construction house fixtures/provenance differ; inspect before regeneration')
+        print(f'{summary} reproduced.')
+    else:
+        FIXTURES.mkdir(parents=True, exist_ok=True)
+        (FIXTURES / 'oracle.jsonl').write_bytes(data)
+        (FIXTURES / 'cache.json').write_bytes(cache_bytes)
+        (FIXTURES / 'provenance.json').write_text(json.dumps(provenance, sort_keys=True, indent=2) + '\n', encoding='utf-8')
+        print(f'Generated {summary}.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true')
+    parser.add_argument('--java-home', type=pathlib.Path)
+    parser.add_argument('--cache-input', type=pathlib.Path)
+    parser.add_argument('--discover', type=pathlib.Path, help='write the cache archives the corpus reaches but the input lacks')
+    parser.add_argument('--skip-compile', action='store_true', help='accepted for the shared exporter; the classes are rebuilt')
+    args = parser.parse_args()
+    c.JAVA_HOME = args.java_home or (pathlib.Path(os.environ['RS09_ORACLE_JAVA_HOME']) if 'RS09_ORACLE_JAVA_HOME' in os.environ else None)
+    activities.c.JAVA_HOME = c.JAVA_HOME
+    activities.regions.c.JAVA_HOME = c.JAVA_HOME
+    generate(args.check, args.cache_input, args.discover)

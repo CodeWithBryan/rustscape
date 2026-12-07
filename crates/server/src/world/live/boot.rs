@@ -618,6 +618,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // ImplingJarListener (an InteractionListener of the contentInterfaces scan).
     live.install_impling_jars()?;
     live.install_runecrafting()?;
+    live.install_houses()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
             .as_i64()

@@ -108,6 +108,10 @@ struct Client {
     locs: Vec<(usize, bool, [i32; 2], i32, i32)>,
     /// The last zone origin (26/112), relative to the scene base.
     zone_origin: [i32; 2],
+    /// BuildDynamicScene (214) frames: (frame number, each copied chunk's
+    /// absolute [chunk x, chunk y, plane] -> its source [chunk x, chunk y,
+    /// plane, rotation]).
+    scenes: Vec<(usize, SceneChunks)>,
 }
 
 /// Item metadata for the ground reducer: the test reads lists, not piles.
@@ -220,6 +224,7 @@ impl Client {
                 texts: Vec::new(),
                 locs: Vec::new(),
                 zone_origin: [0, 0],
+                scenes: Vec::new(),
             }),
         )
     }
@@ -253,6 +258,15 @@ impl Client {
         while let Some(frame) = self.decoder.next_frame().expect("a server frame") {
             let n = self.frames.len();
             match frame.opcode {
+                214 => {
+                    let (base, local, chunks) = dynamic_scene(&frame.payload);
+                    self.base = Some(base);
+                    self.players = players::State::new(local[0], local[1]);
+                    self.ground = ground::State::default();
+                    self.ground.plane = base[2];
+                    self.ground.self_id = self.index;
+                    self.scenes.push((n, chunks));
+                }
                 162 => {
                     let (base, local) = rebuild_base(&frame.payload);
                     self.base = Some(base);
@@ -511,6 +525,57 @@ fn rebuild_base(payload: &[u8]) -> ([i32; 3], [i32; 2]) {
     (
         [(chunk_x - 6) * 8, (chunk_y - 6) * 8, z],
         [local_x, local_y],
+    )
+}
+
+/// A dynamic scene's copied chunks: absolute [chunk x, chunk y, plane] ->
+/// source [chunk x, chunk y, plane, rotation].
+type SceneChunks = HashMap<[i32; 3], [i32; 4]>;
+
+/// BuildDynamicScene (214): the absolute scene base, the local position
+/// and the copied chunks of the 13 by 13 build area (absolute [chunk x,
+/// chunk y, plane] -> source [chunk x, chunk y, plane, rotation]).
+fn dynamic_scene(payload: &[u8]) -> ([i32; 3], [i32; 2], SceneChunks) {
+    let ip2add = |lo: u8, hi: u8| (i32::from(hi) << 8) | i32::from(lo.wrapping_sub(128));
+    let local_x = ip2add(payload[0], payload[1]);
+    let zone_x = ip2add(payload[2], payload[3]);
+    let plane = i32::from(128u8.wrapping_sub(payload[4]));
+    let local_y = ip2add(payload[5], payload[6]);
+    let tail = &payload[payload.len() - 2..];
+    let zone_y = (i32::from(tail[0]) << 8) | i32::from(tail[1]);
+    let mut position = 7 * 8;
+    let mut bits = |n: usize| {
+        let mut value = 0i32;
+        for _ in 0..n {
+            let bit = (payload[position / 8] >> (7 - position % 8)) & 1;
+            value = (value << 1) | i32::from(bit);
+            position += 1;
+        }
+        value
+    };
+    let mut chunks = HashMap::new();
+    for z in 0..4 {
+        for x in 0..13 {
+            for y in 0..13 {
+                if bits(1) == 1 {
+                    let v = bits(26);
+                    chunks.insert(
+                        [zone_x - 6 + x, zone_y - 6 + y, z],
+                        [
+                            (v >> 14) & 0x3ff,
+                            (v >> 3) & 0x7ff,
+                            (v >> 24) & 3,
+                            (v >> 1) & 3,
+                        ],
+                    );
+                }
+            }
+        }
+    }
+    (
+        [(zone_x - 6) * 8, (zone_y - 6) * 8, plane],
+        [local_x, local_y],
+        chunks,
     )
 }
 
@@ -1861,6 +1926,7 @@ async fn drive(
                 }
                 "combat" => combat_scenario(address, saves).await,
                 "runecrafting" => runecrafting_scenario(address, saves, accounts).await,
+                "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
                 "goblins" => goblins_scenario(address, saves).await,
@@ -19033,6 +19099,158 @@ async fn slayer_save_part(address: std::net::SocketAddr, saves: &std::path::Path
         "a file without the section gets a fresh manager's"
     );
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A player-owned house (docs/construction.md): a character buys the
+/// starter house from the Varrock estate agent (4247), is moved by its save
+/// to Rimmington and enters through the house portal (15478 at 2951,
+/// 3222: PortalOptionPlugin, the "con:portal" dialogue's "Go to your
+/// house"). The house is a dynamic region built from the saved rooms
+/// (BuildDynamicScene, 214): the player stands in a copy of the basic wood
+/// style's garden chunk (232, 633), behind the load interface (399), with
+/// varps 261 (building mode) and 262 (rooms). The settings tab's House
+/// button (261:8) opens the house options (398), whose building mode
+/// button (14) rebuilds the house with varp 261 = 1, and Leave House (13)
+/// returns to the portal's exit (2953, 3224).
+async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let name = "housebuyer";
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        name,
+        [3240, 3476, 0],
+        &[(0, 995, 1500)],
+        |_| {},
+        4247,
+    )
+    .await;
+    talk_to_any(&mut one, &[4247], "Housing Agency! What", 242).await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "How can I get a house?", 228),
+        (
+            Press::Pick("How can I get a house?"),
+            "How can I get a house?",
+            64,
+        ),
+        (
+            Press::Next,
+            "I can sell you a starting house in Rimmington for",
+            244,
+        ),
+        (Press::Next, "Do you want to buy a starter house?", 241),
+        (Press::Next, "Yes please!", 228),
+        (Press::Pick("Yes please!"), "Yes please!", 64),
+        (
+            Press::Next,
+            "Thank you. Go through the Rimmington house portal",
+            243,
+        ),
+    ] {
+        converse(&mut one, npc, press, expect, chatbox).await;
+    }
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the bought house", None, |s| {
+        s["houseData"]["location"] == "1"
+    })
+    .await;
+    // The same save, moved beside the Rimmington portal.
+    let exit = [2953, 3224, 0];
+    write_save_with(&players, name, name, exit, &[], |_| {});
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house")
+    })
+    .await;
+    let (frames, scenes) = (one.frames.len(), one.scenes.len());
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    assert_eq!(at >> 16, 232, "{name}: four options");
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the house's scene", |c| {
+        c.scenes.len() > scenes
+            && c.updates
+                .last()
+                .is_some_and(|(n, _)| *n > c.scenes[scenes].0)
+    })
+    .await;
+    let garden = |c: &Client| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+    };
+    let entered = one.position();
+    eprintln!("{name}: in the house at {entered:?}");
+    assert_eq!(
+        garden(&one).map(|c| [c[0], c[1], c[2]]),
+        Some([232, 633, 0]),
+        "{name}: the entry tile is in a copy of the garden chunk"
+    );
+    assert!(
+        one.opened[..]
+            .iter()
+            .any(|(n, id)| *n >= frames && *id == 399),
+        "{name}: the load interface (399)"
+    );
+    let set = |c: &Client, from: usize, id: i32| {
+        varps(c)
+            .into_iter()
+            .filter(|(n, i, _)| *n >= from && *i == id)
+            .map(|(_, _, v)| v)
+            .next_back()
+    };
+    assert_eq!(set(&one, frames, 261), Some(0), "{name}: building mode off");
+    assert_eq!(set(&one, frames, 262), Some(1), "{name}: one room");
+
+    // The house options: building mode on.
+    let (frames, messages) = (one.frames.len(), one.messages.len());
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options (398)", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    let scenes = one.scenes.len();
+    one.send(button(398, 14)).await;
+    one.until_pinging(Duration::from_secs(20), "building mode", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m == "Building mode is now on.")
+            && c.scenes.len() > scenes
+    })
+    .await;
+    assert_eq!(set(&one, frames, 261), Some(1), "{name}: building mode on");
+    assert_eq!(
+        garden(&one).map(|c| [c[0], c[1], c[2]]),
+        Some([232, 633, 0]),
+        "{name}: still in the garden"
+    );
+
+    // Leave House: back to the portal's exit.
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the exit after leaving",
+        None,
+        |s| s["core_data"]["location"] == "2953,3224,0" && s["houseData"]["location"] == "1",
+    )
+    .await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

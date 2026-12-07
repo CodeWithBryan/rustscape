@@ -4,7 +4,9 @@ The original Construction skill is `content/global/skill/construction` (about 12
 HouseManager, the player-owned house as a dynamic region, rooms, hotspots and building mode, the estate agent, the
 house portals, building and removing furniture, the build interface, servants and the room content. This doc
 covers what is ported of it so far: the data (`world::construction`), the saved house in the live world
-(`world/live/construction.rs`) and the estate agent (docs/estate-agent-dialogue.md, a content-kit port). The sawmill
+(`world/live/construction.rs`), the estate agent (docs/estate-agent-dialogue.md, a content-kit port) and the house
+itself: the house region built from the saved rooms, HouseZone, entering and leaving through the town portals and
+building mode (`world/construction/build.rs`, `visit.rs`, `world/regionspec.rs`, `world/live/house.rs`). The sawmill
 was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 
 ## What is ported
@@ -26,8 +28,30 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 - Live (`world/live/construction.rs`): `PlayerSaveParser.parseHouse` runs inside the load and keeps the parsed
   manager (a failure is the load's failure, as in the original); once the load ends the template regions it
   loaded are loaded and the manager is the player's. Every change goes through `Live::house_run`, which writes
-  the manager back to `profile.persisted.house`, so the next save holds it. `HouseManager.leave` at logout
-  returns at `getHouseRegion() == null`: the live world builds no house region yet.
+  the manager back to `profile.persisted.house`, so the next save holds it.
+- `world/regionspec.rs`: the region specification DSL (`core.api.regionspec`): RegionSpecification, the region
+  contracts (existing, empty, `copyOf`) and FillChunkContract with `fillWith`, `from`, `onPlanes`,
+  `onCondition`, over `dynamic_region`.
+- `world/construction/build.rs`: `HouseManager.construct` (an 8 by 8 chunk instance reserved and filled from
+  the style's template region through the DSL, the dungeon instance linked to it, both zoned as HouseZone),
+  `Room.loadDecorations` (built decorations replacing their hotspots, the style's windows, the chunk rotated,
+  outside building mode the doors placed and the bare hotspots removed), `getEnterLocation`, `getRoom`,
+  `getHotspot`, `hasExit` and `RoomProperties.getExits`. The `Builder` trait is the host: its world, region
+  activation, linking and the zone.
+- `world/construction/visit.rs`: a house is a `House` (the owner's manager and the region state, both shared,
+  so a guest's `poh_entry` reaches the house it entered). `preEnter`, `enter`, `postEnter` (varps 261 and 262,
+  music 454), `leave`, `toggleBuildingMode`, `reload`, `expelGuests`, `enterDungeon`, `isInHouse`, `isLoaded`,
+  and HouseZone's `configure`, `enter` (the logout listener, `/save:original-loc`), `move`, `death`, `leave`
+  (the PoH tea and beer items removed) and its teardown pulse (the regions removed once no player is in
+  them, else "Players still in region"). The `Visit` trait is the player host.
+- Live (`world/live/house.rs`): `Visitor` is the `Visit` host over the live world. The town portals
+  (PortalOptionPlugin: "enter", "lock" and the "con:portal" dialogue with its four options) are a scenery
+  option handler classified as `SceneryPlugin::HousePortal`; the house's own exit portal (13405) leaves.
+  ConstructionInterface's 398 buttons (building mode on 14 and off 1, expel guests 15, leave 13) are an
+  interface listener; the settings tab's House button opens 398. The load interface 399 closes and the house
+  teardown runs from live pulses (`house_pulse_body`). The house is real DynamicRegions of the live scene:
+  the live world installs `dynamic_region` (docs/dynamic-regions.md). The manager is written back to the save
+  view after every visit.
 
 ## The corpus
 
@@ -40,12 +64,40 @@ createNewHouseAt, redecorate, Room.create), the whole manager dumped after each 
 rs09-server --test all suite::construction::` replays them over the native library and checks the fixture's
 provenance hash.
 
+`cargo xtask construction-house-oracle --check` (JDK 11) exports the map, landscape, scenery definitions and
+XTEA keys of every region the cases reach from the pinned cache, then runs HouseManager, Room, HouseZone, the
+regionspec DSL and the whole dynamic-regions set unchanged over recording adapters
+(`oracle/construction-house`) and reproduces `fixtures/construction-house`: 23 cases, 449 actions (the starter
+house built, entered, left, toggled into and out of building mode and logged out in it; the garden and parlours
+in every rotation; every room; the combat room crests; every style; the dungeon; guests and expelling them;
+hotspot lookups; refusals). After each action the snapshot holds the houses, every dynamic region with hashes
+of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
+events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
+native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
+bindings) and checks the provenance.
+
+Live, the `house` scenario of `--test live_world` buys the starter house at the Varrock estate agent, enters
+through the Rimmington portal (15478 at 2951, 3222), checks the BuildDynamicScene (the player stands in a copy
+of the basic wood garden chunk 232, 633), the load interface and varps 261 and 262, opens the house options from
+the settings tab, turns building mode on (the house rebuilt, varp 261 = 1, "Building mode is now on.") and
+leaves through Leave House to the portal's exit (2953, 3224).
+
 ## Rules for changes
 
 - Run `cargo test -p rs09-server --test all suite::construction::`, `cargo xtask construction-oracle --check`
   (JDK 11), `python tools/port_construction_tables.py --check` and, for the live part, the estate agent's
   `suite::content_dialogues::global::estate_agent_dialogue` and live_world `estateagent` scenario. Preserve the
   74 construction cases.
+- For the house region, the visits and the live house also run `cargo test -p rs09-server --test all
+  suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
+  (JDK 11) and the live_world `house` scenario. Preserve the 23 cases and 449 actions.
+- The house corpus pins: `construct` reserves a fresh area each time (the old regions are torn down by the zone's
+  pulse, not by `construct`); the dungeon is built only with a room on z 3 and linked to the house; doors are
+  placed and bare hotspots removed only outside building mode; `toggleBuildingMode` expels guests before turning
+  it on, re-enters (a new build) and messages only when the mode changed; `reload` keeps the region-local tile;
+  HouseZone.leave between the house and its own dungeon is no leave; the teardown pulse waits while a player is
+  in either region.
+- No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
 - Keep the quirks the corpus pins:
@@ -64,11 +116,12 @@ provenance hash.
 
 ## Not ported
 
-Everything of the skill outside the data and the estate agent: building the house region
-(`HouseManager.construct`, `enter`, `leave` with a region, the house portals and their dialogue, the house
-zone), building mode, the build interface, building and removing furniture (BuildingUtils' building half,
-RemovalDialogue, the hotspot options), doors and walls, the room interface and room creation in the world,
-servants (spawning, tasks), the house teleport and tablets (refused by name in `world/live/modern_spells.rs`),
-the room content (altars, portals, the costume room, the games room, the dungeon) and the other construction
-NPCs. The live world does not install dynamic regions yet (docs/dynamic-regions.md), which entering a house
-needs.
+Everything of the skill outside the data, the estate agent, the house region and the visits: the build interface,
+building and removing furniture (BuildingUtils' building half, RemovalDialogue, the hotspot options), doors and
+walls being built, the room interface and room creation in the world, servants (spawning, tasks; a saved servant
+is refused by name at `postEnter`), StaySeated (a seated player's move is refused by name), a friend's house (the
+portal dialogue's third option, refused by name: the name input prompt), the house teleport and tablets (refused
+by name in `world/live/modern_spells.rs`), the room content (altars, portals, the costume room, the games room,
+the dungeon's content) and the other construction NPCs. HouseZone.leave's removal from a beast of burden is
+refused by name when the player has a familiar (with none it removes nothing, as in the original). Unloading an
+instance that still holds an NPC, a familiar or a ground item is refused by name (docs/dynamic-regions.md).

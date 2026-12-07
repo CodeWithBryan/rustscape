@@ -597,6 +597,9 @@ impl repository::Host<P> for Live {
         // other content of this world adds one.
         self.door_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("autowalk logout listener: {e}")))?;
+        // HouseZone's "houselogout" listener (super::house).
+        self.house_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("houselogout listener: {e}")))?;
         self.agility_logout_listeners(p)
             .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))
     }
@@ -637,10 +640,10 @@ impl repository::Host<P> for Live {
         let monitor = self.monitor(&p.0);
         monitor.clear(self).map(|_| ()).map_err(rfail)
     }
-    fn house_leave(&mut self, _: &P) -> repository::Result<()> {
-        // HouseManager.leave: `getHouseRegion() == null` returns, and the
-        // live world builds no house region (docs/construction.md).
-        Ok(())
+    fn house_leave(&mut self, p: &P) -> repository::Result<()> {
+        // HouseManager.leave (super::house).
+        self.house_leave_of(p)
+            .map_err(|e| repository::Error::Exception(format!("HouseManager.leave: {e:?}")))
     }
     fn publish_player_status(
         &mut self,
@@ -1229,7 +1232,15 @@ impl login::Host<P> for Live {
             keys: &self.inner.keys,
             frames: Vec::new(),
         };
-        rebuild::send(&mut keys, &render).map_err(native)?;
+        // Player.updateSceneGraph: BuildDynamicScene in a DynamicRegion (a
+        // construction house), the normal rebuild elsewhere.
+        crate::world::dynamic_scene::update_scene_graph(
+            &mut self.walk.scene,
+            &mut keys,
+            &render,
+            false,
+        )
+        .map_err(native)?;
         let last = render.read().last_scene.clone();
         self.inner
             .state
@@ -1809,6 +1820,10 @@ impl driver::Host<P> for Live {
             }
             // BNetPulse (super::items::hunter).
             if let Some(result) = self.hunter_net_body(pulse) {
+                return result.map_err(fail);
+            }
+            // HouseManager's and HouseZone's pulses (super::house).
+            if let Some(result) = self.house_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // EssenceTeleport's and RunecraftingPlugin's pulses
