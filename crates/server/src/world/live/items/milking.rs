@@ -114,6 +114,10 @@ impl Live {
                         .map_err(bind),
                 )
             }
+            // SlayerHelmCraftPlugin.handle (super::super::slayer).
+            super::super::slayer::HELM_CRAFT_HANDLER => {
+                Some(self.slayer_helm_craft(player).map_err(bind))
+            }
             // SmeltUseWithHandler.handle: FurnaceOptionPlugin's handle.
             super::smelting::SMELT_HANDLER => {
                 Some(self.furnace_handle(player, &event.with).map_err(bind))

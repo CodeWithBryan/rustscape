@@ -25,6 +25,20 @@ public final class W {
     }
 
     public static JSONObject state;
+    /** ComponentDefinition plugins (setPlugin), by component id. */
+    public static final Map<Integer, core.game.component.ComponentPlugin> componentPlugins = new HashMap<>();
+    /** The definitions' handlers (Handlers.put), by "kind:id:key". */
+    public static final Map<String, Object> handlers = new HashMap<>();
+    /** The plugins ClassScanner.definePlugin ran, in order. */
+    public static final java.util.List<Object> plugins = new java.util.ArrayList<>();
+    /** InterfaceManager's opened component. */
+    public static core.game.component.Component opened;
+    @SuppressWarnings("unchecked")
+    public static JSONArray intList(int[] values) {
+        JSONArray all = new JSONArray();
+        for (int v : values) all.add(v);
+        return all;
+    }
     public static JSONArray trace;
     /** The player's attributes ("slayer-manager"). */
     public static final Map<String, Object> attributes = new HashMap<>();

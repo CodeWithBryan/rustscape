@@ -15761,6 +15761,289 @@ async fn slayer_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     slayer_save_part(address, saves).await;
     slayer_kill_part(address, saves).await;
     slayer_next_task_part(address, saves).await;
+    slayer_gem_part(address, saves).await;
+    slayer_rewards_part(address, saves).await;
+}
+
+/// SlayerRewardPlugin (slayer::rewards, live/slayer.rs): a character who
+/// meets Smoking Kills' requirements (every skill 99, The Restless Ghost and
+/// Gertrude's Cat complete, 18 quest points) with
+/// 500 Slayer points takes Turael's "Rewards" (SlayerMasterPlugin): the buy
+/// tab opens with its points text; 10,000 Slayer experience costs 400; the
+/// assignment tab's cancel costs 30 and clears the task; a second purchase
+/// of the experience is refused for want of points; the save keeps the
+/// points left.
+async fn slayer_rewards_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    // Master TURAEL (0), task GOBLINS (37), 12 left; 500 points.
+    let task_flags = (37 << 4) | (12 << 11);
+    let reward_flags = 500 << 15;
+    write_save_with(
+        &players,
+        "traceone",
+        "slayerbuy",
+        [2931, 3533, 0],
+        &[],
+        |save| {
+            for skill in 0..24 {
+                save["skills"][skill]["static"] = Value::String("99".into());
+                save["skills"][skill]["dynamic"] = Value::String("99".into());
+                save["skills"][skill]["experience"] = Value::String("13034431.0".into());
+            }
+            // Smoking Kills' registered prerequisites, The Restless Ghost
+            // (25) and Gertrude's Cat (67), complete; with Goblin Diplomacy
+            // (20), The Grand Tree (71) and Merlin's Crystal (87) the stages
+            // sync to 18 quest points, above the 12 the cumulative
+            // requirements ask for.
+            save["quests"]["questStages"] = serde_json::json!([
+                {"questId": "25", "questStage": "100"},
+                {"questId": "67", "questStage": "100"},
+                {"questId": "20", "questStage": "100"},
+                {"questId": "71", "questStage": "100"},
+                {"questId": "87", "questStage": "100"},
+            ]);
+            save["quests"]["points"] = Value::String("18".into());
+            // Before the tutorial is complete addExperience caps a skill at
+            // 175 experience.
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(
+                    serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}),
+                );
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "0", "totalTasks": "5", "equipmentFlags": 0,
+                "taskFlags": task_flags, "rewardFlags": reward_flags,
+            });
+        },
+    );
+    let (code, one) = Client::login(address, "slayerbuy").await;
+    assert_eq!(code, 2, "slayerbuy's login");
+    let mut one = one.unwrap();
+    // tutorial:complete: the welcome screen (378) first; its play button.
+    one.until(Duration::from_secs(10), "slayerbuy's lobby", |c| {
+        c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+    })
+    .await;
+    one.send(button(378, 140)).await;
+    one.until(Duration::from_secs(10), "slayerbuy's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty() && !c.npcs.actors.is_empty()
+    })
+    .await;
+    one.until(Duration::from_secs(15), "Turael in view", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 8273)
+    })
+    .await;
+    let text_at = |c: &Client, from: usize, interface: i32, child: i32| {
+        c.texts[from..]
+            .iter()
+            .rev()
+            .find(|(_, at, _)| *at == (interface << 16) | child)
+            .map(|(_, _, t)| t.clone())
+    };
+    let from = one.texts.len();
+    let opened = one.opened.len();
+    let said = one.messages.len();
+    // Turael's options: Talk-to, Get-task, Trade, Rewards (the fifth slot).
+    npc_action_until(
+        &mut one,
+        "slayerbuy: Turael's Rewards",
+        |c| {
+            c.npcs
+                .actors
+                .iter()
+                .find(|(_, n)| n.type_id == 8273)
+                .map(|(i, _)| *i as i32)
+        },
+        |index| npc_option(5, index),
+        |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 164)
+                || c.messages[said..]
+                    .iter()
+                    .any(|(_, m)| m.contains("to access"))
+        },
+    )
+    .await;
+    assert!(
+        one.opened[opened..].iter().any(|(_, id)| *id == 164),
+        "slayerbuy: the buy tab; messages {:?}",
+        &one.messages[said..]
+    );
+    one.until(Duration::from_secs(5), "the buy tab's points", |c| {
+        text_at(c, from, 164, 20).as_deref() == Some("   500")
+    })
+    .await;
+    let xp_before = one.skills.get(&18).map_or(0, |s| s.1);
+    let from = one.texts.len();
+    one.send(button(164, 24)).await;
+    one.until_pinging(Duration::from_secs(10), "400 points spent", |c| {
+        text_at(c, from, 164, 20).as_deref() == Some("   100")
+    })
+    .await;
+    one.until(Duration::from_secs(5), "the Slayer experience", |c| {
+        c.skills.get(&18).is_some_and(|s| s.1 > xp_before)
+    })
+    .await;
+    // The assignment tab, then the cancel (30 points).
+    let (from, opened) = (one.texts.len(), one.opened.len());
+    one.send(button(164, 17)).await;
+    one.until_pinging(Duration::from_secs(10), "the assignment tab", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 161)
+            && text_at(c, from, 161, 19).as_deref() == Some("   100")
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(button(161, 23)).await;
+    let cancelled = "You have canceled your current task.";
+    one.until_pinging(Duration::from_secs(10), cancelled, |c| {
+        c.messages[from..].iter().any(|(_, m)| m == cancelled)
+    })
+    .await;
+    // Back to the buy tab: 70 points are not enough for 400.
+    one.send(button(161, 15)).await;
+    one.until_pinging(Duration::from_secs(10), "the buy tab again", |c| {
+        c.opened.last().is_some_and(|(_, id)| *id == 164)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(button(164, 32)).await;
+    let refused = "You need 400 slayer points in order to purchase this reward.";
+    one.until_pinging(Duration::from_secs(10), refused, |c| {
+        c.messages[from..].iter().any(|(_, m)| m == refused)
+    })
+    .await;
+    eprintln!("slayerbuy: 500 points -> experience (100) -> cancel (70) -> refused");
+    let before = save_stamp(&players, "slayerbuy");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayerbuy",
+        before,
+        "the slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    let slayer = &save["slayer"];
+    let flags = slayer["rewardFlags"].as_i64().unwrap();
+    assert_eq!((flags >> 15) & 0xFFFF, 70, "the points left: {slayer}");
+    let task = slayer["taskFlags"].as_i64().unwrap();
+    assert_eq!((task >> 11) & 0xFF, 0, "the task cancelled: {slayer}");
+}
+
+/// EnchantedGemListener's "activate" (global_items2, live/items/everyday.rs):
+/// a character holding Turael's task of 9 birds activates the gem; Turael
+/// (found in the world: getSlayerMaster's findNPC) greets it by name, offers
+/// the five first-run topics, answers "How am I doing so far?" from the
+/// player's manager (the count, and the task varp 2502), "Where are you?"
+/// and "Got any tips for me?" with the task's tip; "That's all thanks."
+/// ends the conversation.
+async fn slayer_gem_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    // Master TURAEL (0), task BIRDS (7), 9 left.
+    let task_flags = (7 << 4) | (9 << 11);
+    write_save_with(
+        &players,
+        "traceone",
+        "slayergem",
+        [2931, 3533, 0],
+        &[(0, 4155, 1)],
+        |save| {
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "0", "totalTasks": "0", "equipmentFlags": 0,
+                "taskFlags": task_flags, "rewardFlags": 0,
+            });
+        },
+    );
+    let mut one = enter(address, "slayergem").await;
+    one.until(Duration::from_secs(15), "the rebuild", |c| c.base.is_some())
+        .await;
+    let from = one.texts.len();
+    one.send(item_option1(4155, 0)).await;
+    let hello = "Hello there slayergem, what can I help you with?";
+    one.until_pinging(Duration::from_secs(20), hello, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(hello))
+    })
+    .await;
+    converse(&mut one, 0, Press::Next, "How am I doing so far?", 234).await;
+    for topic in [
+        "Who are you?",
+        "Where are you?",
+        "Got any tips for me?",
+        "Nothing really.",
+    ] {
+        assert!(
+            one.texts[from..].iter().any(|(_, _, t)| t == topic),
+            "slayergem: the topic {topic:?} is offered"
+        );
+    }
+    let pick = Press::Pick("How am I doing so far?");
+    converse(&mut one, 0, pick, "How am I doing so far?", 64).await;
+    let said = one.texts.len();
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "You're currently assigned to kill birds;",
+        242,
+    )
+    .await;
+    let answer = said_since(&one, said).join(" ");
+    assert!(
+        answer.contains("You're currently assigned to kill birds; only 9 more to go."),
+        "slayergem: the task answer {answer:?}"
+    );
+    one.until(Duration::from_secs(5), "the task varp", |c| {
+        varps(c)
+            .iter()
+            .rev()
+            .find(|(_, v, _)| *v == 2502)
+            .is_some_and(|(_, _, value)| *value == task_flags >> 4)
+    })
+    .await;
+    // Back at the topics: no longer the first run.
+    converse(&mut one, 0, Press::Next, "That's all thanks.", 234).await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("Where are you?"),
+        "Where are you?",
+        64,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "You'll find me in Taverley", 242).await;
+    converse(&mut one, 0, Press::Next, "Got any tips for me?", 234).await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("Got any tips for me?"),
+        "Got any tips for me?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Birds aren't the most intelligent of creatures, but",
+        242,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "Great, thanks!", 64).await;
+    converse(&mut one, 0, Press::Next, "That's all thanks.", 234).await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("That's all thanks."),
+        "That's all thanks.",
+        64,
+    )
+    .await;
+    eprintln!("slayergem: the gem answers from Turael and the player's task");
+    conversation_ends(one).await;
 }
 
 /// The slayer package's combat (slayer::combat, live/slayer.rs): the

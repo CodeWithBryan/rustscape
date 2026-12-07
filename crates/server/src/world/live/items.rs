@@ -1624,6 +1624,18 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);
         }
+        // The installed global_items2 `on` listeners: EnchantedGemListener's
+        // "activate" (everyday).
+        if let Some(interaction) = f.value::<crate::world::global_items2::registry::Interaction>() {
+            let result = crate::world::global_items2::registry::run_interaction(
+                &mut everyday::Everyday(Ctx(self.0)),
+                *interaction,
+                p,
+                n,
+                None,
+            );
+            return result.map_err(lerr);
+        }
         // SapCollectListener's "empty" and CoalTruckListener's options
         // (super::withobject).
         if let Some(interaction) = f.value::<crate::world::item_on_object::Interaction>() {

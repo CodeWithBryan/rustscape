@@ -6,6 +6,7 @@ public final class Skills {
     private final boolean npc;
     public Skills(boolean npc) { this.npc = npc; }
     public int getLevel(int skill) { W.emit("level", skill); return W.level(skill); }
+    public void addExperience(int skill, double experience, boolean playerMod) { W.emit("addExperience", skill, W.bits(experience), playerMod); }
     public int getStaticLevel(int skill) { W.emit("staticLevel", skill); return W.level(skill); }
     public void updateLevel(int skill, int amount, int maximum) { W.emit("updateLevel", skill, amount, maximum); }
     public int getMaximumLifepoints() { W.emit("maxLifepoints"); return W.number("npcLifepoints"); }

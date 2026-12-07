@@ -35,8 +35,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   service with no default; quests, slayer, POH storage, random reachable
   locations and the dig callbacks are named content services. The global
   books are world/books (docs/books.md); `--world` installs only the water,
-  sand, hay sack and hat stand use-with listeners
-  (world/live/items/everyday.rs; the full binding is described in
+  sand, hay sack, hat stand and chest key use-with listeners and
+  EnchantedGemListener (world/live/items/everyday.rs; the full binding is described in
   docs/global-items2.md).
 
 ## Overview
@@ -184,8 +184,8 @@ an equip through the same with the equipped item, an `InterfaceFn` through
 `registry::run_selection`, and a component button through
 `registry::run_component`. Each `Task` handed over is stored with its pulse,
 script or close event and run with `registry::run_task`; each opened
-`Dialogue` with `registry::run_dialogue`. Nothing in `--world` installs these
-yet.
+`Dialogue` with `registry::run_dialogue`. In `--world` only the enchanted
+gem's dialogue is installed (docs/slayer.md, Live binding).
 
 ## Reference tests
 
@@ -272,9 +272,10 @@ the same order in tables of 16 and 32, so no reachable state tells them apart.
   StrongholdNotes) and BookInterface are `world/books` (docs/books.md).
 - The content services named above (quest tables, slayer, POH storage,
   random reachable locations, the content's dig callbacks).
-- `rs09-server --world` installs five classes only: WaterSourceListener,
-  SandSourceListener, SackOnHay, HatStand and ChestKeyListener
-  (`registry::define` for each, `world/live/items/everyday.rs`;
-  docs/live-world.md lists the services bound and refused). Every item
-  option, plugin, dialogue and login listener of the library is not
-  installed there.
+- `rs09-server --world` installs six classes only: WaterSourceListener,
+  SandSourceListener, SackOnHay, HatStand, ChestKeyListener and
+  EnchantedGemListener (`registry::define` for each,
+  `world/live/items/everyday.rs`; docs/live-world.md lists the services
+  bound and refused; the gem's dialogue file and the slayer answers are
+  docs/slayer.md's). Every other item option, plugin, dialogue and login
+  listener of the library is not installed there.

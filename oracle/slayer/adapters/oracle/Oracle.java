@@ -7,6 +7,8 @@ import content.global.skill.slayer.KuraskNPC;
 import content.global.skill.slayer.Master;
 import content.global.skill.slayer.RockSlug;
 import content.global.skill.slayer.SlayerEquipmentFlags;
+import content.global.skill.slayer.SlayerRewardPlugin;
+import core.game.interaction.OptionHandler;
 import content.global.skill.slayer.TurothBehavior;
 import core.game.interaction.NodeUsageEvent;
 import core.game.node.Node;
@@ -34,6 +36,12 @@ import org.json.simple.parser.JSONParser;
 /** Drives the unmodified slayer sources over the recording world, one JSON case per line. */
 public final class Oracle {
     private static final Player PLAYER = new Player();
+    private static SlayerRewardPlugin rewards;
+
+    private static SlayerRewardPlugin rewards() {
+        if (rewards == null) rewards = new SlayerRewardPlugin();
+        return rewards;
+    }
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -55,6 +63,12 @@ public final class Oracle {
         if (W.state.get("attributes") != null) W.attributes.putAll((JSONObject) W.state.get("attributes"));
         W.useWith = null;
         W.hook = null;
+        W.componentPlugins.clear();
+        W.handlers.clear();
+        W.plugins.clear();
+        Object opened = W.state.get("opened");
+        W.opened = opened == null ? null : new core.game.component.Component(((Number) opened).intValue());
+        rewards = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -93,6 +107,24 @@ public final class Oracle {
     private static Object step(JSONObject op) throws RuntimeException {
         String kind = (String) op.get("op");
         switch (kind) {
+            case "rewardsDefine":
+                try { rewards().newInstance(null); } catch (Throwable t) { throw new IllegalStateException(t); }
+                return null;
+            case "rewardsOpen":
+                rewards().open(PLAYER, new core.game.component.Component(num(op, "component")));
+                return null;
+            case "rewardsHandle":
+                return rewards().handle(PLAYER, new core.game.component.Component(num(op, "component")), 0, num(op, "button"), 0, 0);
+            case "rewardsOption": {
+                OptionHandler h = (OptionHandler) W.handlers.get("npc:" + num(op, "npc") + ":option:rewards");
+                return h.handle(PLAYER, null, "rewards");
+            }
+            case "helmCraft":
+                return new SlayerRewardPlugin.SlayerHelmCraftPlugin().handle(new NodeUsageEvent(PLAYER, new Item(num(op, "used")), new Item(4551)));
+            case "helmDisassemble": {
+                OptionHandler h = (OptionHandler) W.handlers.get("item:13263:option:disassemble");
+                return h.handle(PLAYER, new Item(13263), "disassemble");
+            }
             case "set":
                 W.state.putAll((JSONObject) copy(op.get("state")));
                 return null;

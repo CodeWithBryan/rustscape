@@ -110,6 +110,41 @@ fn refuse<T>(what: &str) -> Result<T> {
     Err(dialogue_error(content::refused(what)))
 }
 
+/// A `Requirement` argument (`Requirement::arg`) as the quest framework's.
+fn quest_requirement(arg: &Arg<Node>) -> Result<crate::world::quests::requirements::Requirement> {
+    use crate::world::quests::requirements::{Requirement as Q, position};
+    let Arg::List(parts) = arg else {
+        return Err(Error::Cast);
+    };
+    Ok(match text(parts, 0)?.as_str() {
+        "SkillReq" => Q::Skill {
+            skill: int(parts, 1)?,
+            level: int(parts, 2)?,
+            soft: matches!(parts.get(3), Some(Arg::Bool(true))),
+        },
+        "QuestReq" => Q::Quest {
+            requirement: position(&text(parts, 1)?).ok_or(Error::Null)?,
+            stage: int(parts, 2)?,
+        },
+        "QPReq" => Q::Qp(int(parts, 1)?),
+        "QPCumulative" => Q::QpCumulative(int(parts, 1)?),
+        _ => return Err(Error::Cast),
+    })
+}
+/// The quest framework's `Requirement` as ContentAPI's.
+fn api_requirement(req: &crate::world::quests::requirements::Requirement) -> api::Requirement {
+    use crate::world::quests::requirements::{Requirement as Q, row};
+    match *req {
+        Q::Skill { skill, level, soft } => api::Requirement::Skill { skill, level, soft },
+        Q::Quest { requirement, stage } => api::Requirement::Quest {
+            requirement: row(requirement).0.to_owned(),
+            stage,
+        },
+        Q::Qp(a) => api::Requirement::QpReq(a),
+        Q::QpCumulative(a) => api::Requirement::QpCumulative(a),
+    }
+}
+
 fn node(args: &[Arg<Node>], i: usize) -> Result<&Node> {
     match args.get(i) {
         Some(Arg::Node(n)) => Ok(n),
@@ -437,6 +472,41 @@ impl LiveApi<'_> {
                     .map_err(bind)?;
                 Reply::Unit
             }
+            M::Evaluate => {
+                // Requirement.evaluate(player) over the quest framework.
+                let req = quest_requirement(a.first().ok_or(Error::Null)?)?;
+                let p = self.player(node(a, 1)?)?;
+                let (met, unmet) = super::super::quests::QuestHost::run(
+                    &mut self.live.inner,
+                    &p,
+                    None,
+                    |h, me| crate::world::quests::requirements::evaluate(h, me, &req),
+                )
+                .map_err(bind)?;
+                let unmet = unmet.iter().map(api_requirement).collect();
+                Reply::Evaluation(Some((met, unmet)))
+            }
+            M::QuestAvailablePoints => {
+                let p = self.player(node(a, 0)?)?;
+                Reply::Int(
+                    super::super::quests::QuestHost::run(&mut self.live.inner, &p, None, |h, _| {
+                        Ok(crate::world::quests::repository::available_points(h))
+                    })
+                    .map_err(bind)?,
+                )
+            }
+            M::QuestPoints => {
+                let p = self.player(node(a, 0)?)?;
+                Reply::Int(
+                    super::super::quests::QuestHost::run(
+                        &mut self.live.inner,
+                        &p,
+                        None,
+                        |h, me| crate::world::quests::repository::points(h, me),
+                    )
+                    .map_err(bind)?,
+                )
+            }
             other => {
                 return refuse(&format!(
                     "ContentAPI member {} (not bound live)",
@@ -682,10 +752,15 @@ impl api::Host for LiveApi<'_> {
         &mut self.zones
     }
     fn quest_name(&self, quest: &str) -> String {
-        quest.to_owned()
+        // `Quests.toString()`: its questName.
+        crate::world::quests::table::QUESTS
+            .iter()
+            .find(|(constant, _)| *constant == quest)
+            .map_or_else(|| quest.to_owned(), |(_, name)| (*name).to_owned())
     }
-    fn master_npc(&self, _: &str) -> i32 {
-        -1
+    fn master_npc(&self, master: &str) -> i32 {
+        // `Master.npc` (world::slayer).
+        crate::world::slayer::Master::by_name(master).map_or(-1, |m| m.row().npc)
     }
 }
 

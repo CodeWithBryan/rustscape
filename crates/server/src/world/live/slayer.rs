@@ -15,7 +15,7 @@ use super::{P, host::Live};
 use crate::world::{
     combat_pulse as cp, combat_swing as cs, content_api as api, npc_behaviour as nb,
     player_walk::Node,
-    slayer::{self, Error, Manager, Master, Result, combat, combat::Hits},
+    slayer::{self, Error, Manager, Master, Result, combat, combat::Hits, rewards},
 };
 use std::collections::HashMap;
 
@@ -815,5 +815,219 @@ impl Live {
     /// `RockSlug.handleSaltUsage(player, used, with)`.
     pub fn salt_use(&mut self, player: &P, used: i32, with: Option<&P>) -> Result<bool> {
         combat::salt(&mut LiveCombat { live: self }, player, used, with)
+    }
+}
+
+// ---------------------------------------------------------------- rewards
+
+/// SlayerMasterPlugin's class: the masters' "option:rewards" handler object.
+pub const REWARDS_MASTER_CLASS: &str =
+    "content.global.skill.slayer.SlayerRewardPlugin$SlayerMasterPlugin";
+/// The use-with handler slot of SlayerHelmCraftPlugin (milking.rs dispatch).
+pub const HELM_CRAFT_HANDLER: usize = 22;
+
+/// SlayerRewardPlugin, the component plugin of 161, 163 and 164.
+pub struct SlayerRewards;
+impl crate::world::component_objects::NativeObject for SlayerRewards {}
+
+/// The reward plugin's host over the live world, for one player.
+struct LiveRewards<'a> {
+    live: &'a mut Live,
+    p: P,
+}
+
+impl LiveRewards<'_> {
+    fn api<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut super::ported::content_api::LiveApi<'_>,
+            &super::ported::content_api::Node,
+        ) -> api::Result<T>,
+    ) -> Result<T> {
+        let node = self.live.content_api_player(&self.p.0).map_err(host)?;
+        self.live.with_content_api(|h| f(h, &node)).map_err(host)
+    }
+}
+
+impl rewards::Host for LiveRewards<'_> {
+    fn instance(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn send_message(&mut self, text: &str) -> Result<()> {
+        self.live.inner.message(&self.p, text).map_err(host)
+    }
+    fn send_messages(&mut self, lines: &[&str]) -> Result<()> {
+        for line in lines {
+            self.live.inner.message(&self.p, line).map_err(host)?;
+        }
+        Ok(())
+    }
+    fn is_admin(&mut self) -> Result<bool> {
+        let rights = self
+            .live
+            .inner
+            .with_profile(&self.p, |profile| profile.details.rights())
+            .map_err(host)?
+            .map_err(host)?;
+        Ok(rights == crate::player::details::Rights::Administrator)
+    }
+    fn available_quest_points(&mut self) -> Result<i32> {
+        // QuestRepository.getAvailablePoints(): every quest's points, not
+        // the player's.
+        super::quests::QuestHost::run(&mut self.live.inner, &self.p, None, |h, _| {
+            Ok(crate::world::quests::repository::available_points(h))
+        })
+        .map_err(host)
+    }
+    fn opened(&mut self) -> Result<Option<i32>> {
+        let manager = self.live.inner.canonical(&self.p).player.manager();
+        let opened = manager.fields.read().opened.clone();
+        Ok(opened.map(|c| c.read().id))
+    }
+    fn open(&mut self, id: i32) -> Result<bool> {
+        // InterfaceManager.open(Component(id)); Component.open runs the
+        // plugin's open, which the caller does (rewards::open_tab).
+        let p = self.p.clone();
+        self.live
+            .with_world_ui(&p, |ui, m| {
+                crate::world::interfaces::open_id(ui, m, id).map(|_| ())
+            })
+            .map_err(host)?;
+        let plugin = self.live.inner.registry.for_id(id).read().plugin.clone();
+        Ok(plugin.is_some_and(|plugin| plugin.value::<SlayerRewards>().is_some()))
+    }
+    fn send_string(&mut self, text: Option<&str>, interface: i32, child: i32) -> Result<()> {
+        let text = text.ok_or(Error::Null)?;
+        self.live
+            .inner
+            .text(&self.p, text, interface, child)
+            .map_err(host)
+    }
+    fn send_interface_config(&mut self, interface: i32, child: i32, hidden: bool) -> Result<()> {
+        crate::world::dialogue::Host::send_interface_config(
+            self.live,
+            self.p.clone(),
+            interface,
+            child,
+            hidden,
+        )
+        .map_err(host)
+    }
+    fn npc_name(&mut self, id: i32) -> Result<Option<String>> {
+        self.live.npc_definition_name(id).map_err(host)
+    }
+    fn add_experience(&mut self, skill: i32, experience: f64, multiply: bool) -> Result<()> {
+        cp::Host::add_experience(self.live, &self.p, skill, experience, multiply).map_err(host)
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        self.api(|h, n| api::items::free_slots(h, n))
+    }
+    fn add_or_drop(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // Container.add(item, player): ContentAPI addItemOrDrop is that
+        // call for the stackable runes, bolts and arrows and the one ring.
+        self.api(|h, n| api::items::add_item_or_drop(h, n, id, amount))?;
+        Ok(true)
+    }
+    fn add(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.api(|h, n| api::items::add_item(h, n, id, amount, api::Container::Inventory))
+    }
+    fn remove(&mut self, id: i32, _: i32) -> Result<bool> {
+        // remove(new Item(id)): ContentAPI removeItem of an id.
+        self.api(|h, n| {
+            api::items::remove_item(h, n, &api::Value::Int(id), api::Container::Inventory)
+        })
+    }
+    fn remove_node(&mut self) -> Result<bool> {
+        refused("the Slayer helm's \"disassemble\" (item definition option handlers)")
+    }
+    fn contains_items(&mut self, ids: &[i32]) -> Result<bool> {
+        // Container.containItems(ids...): each id once.
+        for &id in ids {
+            if !self.api(|h, n| api::items::in_inventory(h, n, id, 1))? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+    fn static_level(&mut self, skill: i32) -> Result<i32> {
+        self.api(|h, n| api::services::get_stat_level(h, n, skill))
+    }
+    fn lock(&mut self, ticks: i32) -> Result<()> {
+        self.api(|h, n| api::state::lock(h, n, ticks))
+    }
+    fn has_requirement(&mut self, quest: &str, message: bool) -> Result<bool> {
+        self.api(|h, n| api::quests::has_quest_requirement(h, n, quest, message))
+    }
+}
+
+impl Live {
+    /// Runs `f` on the player's manager with the reward plugin's host (a
+    /// fresh manager, dropped, for a player the login listener never
+    /// reached), then sends what it queued.
+    fn with_rewards<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut Manager, &mut LiveRewards<'_>) -> Result<T>,
+    ) -> Result<T> {
+        let node = p.node();
+        let stored = self.inner.slayer.managers.remove(&node);
+        let had = stored.is_some();
+        let mut manager = stored.unwrap_or_default();
+        let result = f(
+            &mut manager,
+            &mut LiveRewards {
+                live: self,
+                p: p.clone(),
+            },
+        );
+        if had {
+            self.inner.slayer.managers.insert(node, manager);
+        }
+        self.inner.drain(p);
+        result
+    }
+
+    /// `SlayerRewardPlugin.newInstance`: the plugin on 161, 163 and 164,
+    /// SlayerMasterPlugin's "option:rewards" on every master and
+    /// SlayerHelmCraftPlugin's use-with handler on the spiny helmet. The
+    /// helm's "disassemble" (an item definition option handler) has no
+    /// live registry: not installed.
+    pub fn install_slayer_rewards(&mut self) {
+        use crate::world::component_objects::Plugin as ComponentPlugin;
+        for id in [rewards::ASSIGNMENT, rewards::LEARN, rewards::BUY] {
+            self.inner.registry.for_id(id).write().plugin =
+                Some(ComponentPlugin::new(SlayerRewards));
+        }
+        for master in slayer::data::MASTERS {
+            self.put_content_npc_handler(master.npc, "option:rewards", REWARDS_MASTER_CLASS);
+        }
+        let handler = crate::definitions::item::Shared::new(
+            crate::world::packet_handlers::use_with::HandlerData {
+                name: "SlayerHelmCraftPlugin".into(),
+                allowed_nodes: Some(rewards::INGREDIENTS.to_vec()),
+                dynamic: false,
+                handler: HELM_CRAFT_HANDLER,
+            },
+        );
+        self.item_actions.use_handlers.add_handler(
+            rewards::SPINY_HELMET,
+            crate::world::packet_handlers::use_with::ITEM_TYPE,
+            &handler,
+        );
+        self.inner
+            .not_ported
+            .skip("the Slayer helm's \"disassemble\" (item definition option handlers)");
+    }
+    /// A button of the reward interfaces: `handle(player, component, ...)`.
+    pub fn slayer_reward_button(&mut self, p: &P, component: i32, button: i32) -> Result<bool> {
+        self.with_rewards(p, |m, h| rewards::handle(h, m, component, button))
+    }
+    /// SlayerMasterPlugin's "rewards".
+    pub fn slayer_master_rewards(&mut self, p: &P) -> Result<bool> {
+        self.with_rewards(p, |m, h| rewards::master_rewards(h, m))
+    }
+    /// SlayerHelmCraftPlugin: a part used on the spiny helmet.
+    pub fn slayer_helm_craft(&mut self, p: &P) -> Result<bool> {
+        self.with_rewards(p, |m, h| rewards::craft_helm(h, m))
     }
 }

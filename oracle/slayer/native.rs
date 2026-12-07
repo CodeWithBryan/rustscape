@@ -9,6 +9,7 @@ use rs09_server::world::slayer::{
     combat::{self as c, Hits, Protection},
     data::{MASTERS, TASKS},
     manager::{self as m, Host},
+    rewards as r,
 };
 use serde_json::{Map, Value, json};
 
@@ -21,6 +22,11 @@ struct World {
     trace: Vec<Value>,
     /// The player's and NPC's attribute map (`W.attributes`).
     attributes: Map<String, Value>,
+    /// SlayerRewardPlugin.newInstance ran: its components, masters and helm
+    /// handlers are registered.
+    defined: bool,
+    /// InterfaceManager's opened component.
+    opened: Option<i32>,
 }
 
 impl World {
@@ -111,6 +117,130 @@ impl Host for World {
     fn spell_book(&mut self) -> Result<i32> {
         self.emit(json!(["spellBook"]));
         Ok(self.number("spellBook"))
+    }
+}
+
+impl World {
+    fn flag_of(&self, key: &str) -> bool {
+        self.state.get(key) == Some(&Value::Bool(true))
+    }
+}
+
+impl r::Registrar for World {
+    fn set_component_plugin(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["setPlugin", id]));
+        Ok(())
+    }
+    fn define_plugin(&mut self, name: &str) -> Result<()> {
+        self.emit(json!(["definePlugin", name]));
+        Ok(())
+    }
+    fn put_npc_handler(&mut self, id: i32, key: &str) -> Result<()> {
+        self.emit(json!(["putHandler", "npc", id, key, "SlayerMasterPlugin"]));
+        Ok(())
+    }
+    fn add_use_handler(&mut self, id: i32, kind: i32) -> Result<()> {
+        // The recording addHandler also logs the first allowed node.
+        self.emit(json!(["addHandler", id, kind, r::INGREDIENTS[0]]));
+        Ok(())
+    }
+    fn put_item_handler(&mut self, id: i32, key: &str) -> Result<()> {
+        self.emit(json!(["putHandler", "item", id, key, ""]));
+        Ok(())
+    }
+}
+
+impl r::Host for World {
+    fn instance(&mut self) -> Result<()> {
+        self.emit(json!(["getAttribute", "slayer-manager"]));
+        Ok(())
+    }
+    fn send_message(&mut self, text: &str) -> Result<()> {
+        self.emit(json!(["message", text]));
+        Ok(())
+    }
+    fn send_messages(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["messages", lines]));
+        Ok(())
+    }
+    fn is_admin(&mut self) -> Result<bool> {
+        self.emit(json!(["isAdmin"]));
+        Ok(self.flag_of("admin"))
+    }
+    fn available_quest_points(&mut self) -> Result<i32> {
+        self.emit(json!(["questPoints"]));
+        Ok(self.number("qp"))
+    }
+    fn opened(&mut self) -> Result<Option<i32>> {
+        self.emit(json!(["opened"]));
+        Ok(self.opened)
+    }
+    fn open(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["openInterface", id]));
+        self.opened = Some(id);
+        Ok(self.defined && [r::ASSIGNMENT, r::LEARN, r::BUY].contains(&id))
+    }
+    fn send_string(&mut self, text: Option<&str>, interface: i32, child: i32) -> Result<()> {
+        self.emit(json!(["sendString", text, interface, child]));
+        Ok(())
+    }
+    fn send_interface_config(&mut self, interface: i32, child: i32, hidden: bool) -> Result<()> {
+        self.emit(json!(["interfaceConfig", interface, child, hidden]));
+        Ok(())
+    }
+    fn npc_name(&mut self, id: i32) -> Result<Option<String>> {
+        Host::npc_name(self, id)
+    }
+    fn add_experience(&mut self, skill: i32, experience: f64, multiply: bool) -> Result<()> {
+        self.emit(json!(["addExperience", skill, bits(experience), multiply]));
+        Ok(())
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        self.emit(json!(["freeSlots"]));
+        Ok(self.number("freeSlots"))
+    }
+    fn add_or_drop(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventoryAdd", id, amount, true]));
+        Ok(self.flag_of("adds"))
+    }
+    fn add(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventoryAdd", id, amount, false]));
+        Ok(self.flag_of("adds"))
+    }
+    fn remove(&mut self, id: i32, _: i32) -> Result<bool> {
+        self.emit(json!(["inventoryRemove", id]));
+        let fails = self
+            .state
+            .get("removeFails")
+            .and_then(Value::as_array)
+            .is_some_and(|f| f.iter().any(|v| v.as_i64() == Some(id as i64)));
+        Ok(!fails && self.flag_of("removes"))
+    }
+    fn remove_node(&mut self) -> Result<bool> {
+        r::Host::remove(self, r::SLAYER_HELM, 1)
+    }
+    fn contains_items(&mut self, ids: &[i32]) -> Result<bool> {
+        self.emit(json!(["containItems", ids]));
+        Ok(self.flag_of("contains"))
+    }
+    fn static_level(&mut self, skill: i32) -> Result<i32> {
+        self.emit(json!(["staticLevel", skill]));
+        Ok(self.state["levels"]
+            .get(skill.to_string())
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as i32)
+    }
+    fn lock(&mut self, ticks: i32) -> Result<()> {
+        self.emit(json!(["lock", ticks]));
+        Ok(())
+    }
+    fn has_requirement(&mut self, quest: &str, message: bool) -> Result<bool> {
+        self.emit(json!(["hasRequirement", quest, message]));
+        Ok(self.state["quests"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|q| q.as_str() == Some(quest)))
     }
 }
 
@@ -249,10 +379,16 @@ pub fn replay(case: &Value) -> Value {
         .and_then(Value::as_object)
         .cloned()
         .unwrap_or_default();
+    let opened = state
+        .get("opened")
+        .and_then(Value::as_i64)
+        .map(|v| v as i32);
     let mut world = World {
         state,
         trace: Vec::new(),
         attributes,
+        defined: false,
+        opened,
     };
     let mut stored: Option<Manager> = None;
     let mut out = Vec::new();
@@ -372,6 +508,35 @@ fn step(w: &mut World, mgr: &mut Manager, logged_in: bool, op: &Value) -> Result
             instance(w)?;
             mgr.decrement_amount(w, op["amount"].as_i64().unwrap() as i32)?;
             Value::Null
+        }
+        "rewardsDefine" => {
+            r::define(w)?;
+            w.defined = true;
+            Value::Null
+        }
+        "rewardsOpen" => {
+            r::open(w, mgr, op["component"].as_i64().unwrap() as i32)?;
+            Value::Null
+        }
+        "rewardsHandle" => {
+            let component = op["component"].as_i64().unwrap() as i32;
+            let button = op["button"].as_i64().unwrap() as i32;
+            json!(r::handle(w, mgr, component, button)?)
+        }
+        "rewardsOption" => {
+            let npc = op["npc"].as_i64().unwrap() as i32;
+            // The handler map holds the masters' ids once defined.
+            if !w.defined || !MASTERS.iter().any(|m| m.npc == npc) {
+                return Err(Error::Null);
+            }
+            json!(r::master_rewards(w, mgr)?)
+        }
+        "helmCraft" => json!(r::craft_helm(w, mgr)?),
+        "helmDisassemble" => {
+            if !w.defined {
+                return Err(Error::Null);
+            }
+            json!(r::disassemble(w)?)
         }
         "flag" => {
             instance(w)?;

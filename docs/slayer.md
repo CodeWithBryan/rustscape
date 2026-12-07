@@ -7,7 +7,9 @@ assignment, `pluralise`, `hasBroadWeaponEquipped`), `Master` and `Tasks`;
 and its combat members (`combat`): `SlayerEquipmentFlags`, `BansheeNPC`,
 `GargoyleNPC` with its `RockHammerHandler`, `KuraskNPC`,
 `DesertLizardPlugin` (`DezertLizardNPC`, `IcecoolerPlugin`),
-`TurothBehavior` and `RockSlug`.
+`TurothBehavior` and `RockSlug`; and its rewards (`rewards`):
+`SlayerRewardPlugin` with `SlayerMasterPlugin` (the masters' "rewards")
+and `SlayerHelmCraftPlugin` (the helm from its parts, and "disassemble").
 
 | original | here |
 |---|---|
@@ -17,6 +19,7 @@ and its combat members (`combat`): `SlayerEquipmentFlags`, `BansheeNPC`,
 | `SlayerManager` (`savePlayer`, `parsePlayer`, `process`, `generate`, the task accessors) | `manager::Manager` |
 | `SlayerUtils.generate`, `canBeAssigned`, `assign`, `pluralise`, `hasBroadWeaponEquipped` | `manager::generate`, `can_be_assigned`, `assign`, `pluralise`, `has_broad_weapon_equipped` |
 | `SlayerEquipmentFlags` (`updateFlags`, `has*`, `getDamAccBonus`, `isSlayerEq`) | `combat::update_flags`, `has_flag`, `dam_acc_bonus`, `is_slayer_equipment` |
+| `SlayerRewardPlugin` (`newInstance`, `open`, `handle`, `purchase`, `openTab`, `updateInterface`), `SlayerMasterPlugin.handle`, `SlayerHelmCraftPlugin.handle` and the helm's "disassemble" | `rewards::define`, `open`, `handle`, `purchase`, `open_tab`, `update_interface`, `master_rewards`, `craft_helm`, `disassemble` (its own `rewards::Host` and `Registrar`) |
 | the slayer NPC classes' bodies (the table in `combat`'s module comment) | `combat::banshee_impact`, `banshee_on_impact`, `gargoyle_check_impact`, `rock_hammer`, `kurask_check_impact`, `turoth_before_damage`, `rockslug_before_damage`, `rockslug_tick`, `salt`, `lizard_check_impact`, `ice_cooler` |
 
 Every call the original makes outside these classes is a method of
@@ -26,12 +29,13 @@ manager itself is the caller's argument).
 
 ## Evidence, and what it does not show
 
-- `fixtures/slayer/oracle.jsonl` (414 cases, 3,636 operations, 123 of them throws) is
+- `fixtures/slayer/oracle.jsonl` (1,282 cases, 7,943 operations, 132 of them throws) is
   recorded from the unmodified `SlayerFlags.kt`, `SlayerManager.kt`,
   `SlayerUtils.kt`, `Master.java`, `Tasks.java`, `Quests.kt`,
   `SlayerEquipmentFlags.kt`, `BansheeNPC.java`, `GargoyleNPC.java`,
   `KuraskNPC.java`, `DesertLizardPlugin.java`, `RockSlug.kt`,
-  `TurothBehavior.kt` and `core/api/EquipmentSlot.kt`, compiled
+  `TurothBehavior.kt`, `SlayerRewardPlugin.java` and
+  `core/api/EquipmentSlot.kt`, compiled
   with Kotlin 1.8.20/JDK 11 over recording adapters
   (`oracle/slayer/generate.py`, `cargo xtask slayer-oracle`; CI:
   `oracle/ci.d/slayer.toml`). `cargo test -p rs09-server --test all
@@ -95,6 +99,35 @@ manager itself is the caller's argument).
   weak enough to be harmed by the hammer."; a whip deals 95 damage and
   more (the gargoyle's 105 lifepoints, plus what it regains) without
   killing it, and the hammer then sends "The gargoyle cracks apart.").
+- The rewards cases (868 of them): the registrations (the three
+  components, every master's "option:rewards", the helm's use-with handler
+  and "disassemble"); every button of the three tabs, unused ones
+  included, over 0, 34 and 450 points and three opened tabs; the block's
+  quest-point gates for 0 to 4 blocked tasks, admins and too few points; a
+  cancel or block without a task and with a task ordinal past the table;
+  unblocking each slot of 0 to 4 blocked tasks twice; the learn tab over
+  every unlock state; the ring with a full inventory; the points text's
+  padding; the masters' option with and without Smoking Kills (and on
+  non-master ids); the helm over Crafting, the unlock, the parts and each
+  part's removal failing; disassembling with 3, 4 and 28 free slots.
+- live_world's `slayer` scenario also runs `slayer_gem_part` (a character
+  with Turael's task of 9 birds activates the enchanted gem: Turael, found
+  in the world, greets it by name and offers the five first-run topics;
+  "How am I doing so far?" answers "You're currently assigned to kill
+  birds; only 9 more to go." and sends varp 2502; "Where are you?" answers
+  Taverley; "Got any tips for me?" sends the birds' tip; "That's all
+  thanks." ends it) and `slayer_rewards_part` (a character meeting Smoking
+  Kills' requirements, with 500 points, takes Turael's "Rewards": the buy
+  tab opens with "   500"; 10,000 Slayer experience costs 400; the
+  assignment tab's cancel costs 30 and clears the task; a second
+  experience purchase is refused; the save keeps 70 points and no task).
+  Smoking Kills is not a registered quest, so `hasRequirement` walks its
+  prerequisites: The Restless Ghost and Gertrude's Cat must be complete,
+  and the cumulative quest points (12 here) are checked against the
+  player's points, which `QuestRepository.parse` recomputes from the
+  completed stages (the save's `points` value is overwritten). The
+  character also has `tutorial:complete`, without which `addExperience`
+  caps the skill at 175 experience.
 
 ## Live binding
 
@@ -133,6 +166,27 @@ manager itself is the caller's argument).
   listener (when the scan names `RockSlug`). The use-with packet's
   `getFaceLocation` now answers an NPC or player target (its location and
   size) instead of refusing.
+- Rewards: `SlayerRewardPlugin` is installed when the scan names it: the
+  component plugin of 161, 163 and 164 (`SlayerRewards`, dispatched by the
+  button handler), SlayerMasterPlugin as every master's "option:rewards"
+  definition handler (`put_content_npc_handler`, run by the deferred NPC
+  option handler), SlayerHelmCraftPlugin as use-with handler 22 on the
+  spiny helmet. `LiveRewards` answers with the player's manager, the
+  interface manager (`open_id`; `getOpened`), interface texts and configs,
+  the quest framework (`getAvailablePoints`: every quest's points, as the
+  original reads it), ContentAPI's items, lock, stat level and
+  `hasRequirement`, and the combat host's `addExperience`.
+- The enchanted gem: EnchantedGemListener (global_items2) is installed
+  with the everyday listeners; its "activate" opens
+  `EnchantedGemDialogue` as a DialogueFile of the native interpreter
+  (`EverydayFile`, live/items/everyday.rs) whose `handle` runs
+  `global_items2::registry::run_dialogue` and whose stage is the file's
+  own (the interpreter sets it for a chosen topic). The everyday host's
+  dialogue services (`openDialogue`, `sendDialogues`, the active topics,
+  `sendOptions`, `close`) go through the player's interpreter;
+  `getSlayerMaster` is `Repository.findNPC(master's id)`; the tip, task
+  name, count and flags come from the player's manager; `setVarp` from the
+  player's varps. ActivateEnchantedGem's `hasStarted` reads the manager.
 - Refused by name: `AchievementDiaryManager.finishTask` (an assignment from
   Vannaka or Duradel: the task is already set when the refusal ends the
   call, as a failing original call would leave it) and
@@ -165,6 +219,17 @@ manager itself is the caller's argument).
   perks are not ported, as for the combat handlers' perks), so the cape's
   stored helmet never sets the flags to 0x3F live.
 
+- `SlayerRewardPlugin.open` (`updateInterface`) runs from the plugin's
+  own `openTab` after the open (`rewards::Host::open` answers whether the
+  component's plugin is this one), not from `Component.open`: the live
+  component plugins' `open` is not dispatched, and the plugin is the only
+  opener of 161, 163 and 164 in this world.
+- `Container.add(item, player)` (the bought ring, runes, bolts and arrows)
+  runs as ContentAPI `addItemOrDrop`, the same call for one item or a
+  stackable one; its answer, which the plugin ignores, is reported true.
+- A null NPC name in the blocked-task list is refused (Null) rather than
+  sent as a null string.
+
 - A save file without a `slayer` section (every file the live world wrote
   before this port) is loaded with a fresh manager instead of failing the
   login as the original's `data["slayer"] as JSONObject` would; the
@@ -173,9 +238,15 @@ manager itself is the caller's argument).
 
 ## Not ported
 
-- The rewards interface
-  (`SlayerRewardPlugin`: buying, learning and
-  removing tasks) and the enchanted gem's live answers.
+- The Slayer helm's "disassemble" live: item definition option handlers
+  have no live registry (the corpus covers it; the live install counts it
+  as not ported), and ActivateEnchantedGem's item option registration is
+  refused for the same reason (EnchantedGemListener answers "activate"
+  first, in the original too). PetRockListener is not installed (its
+  dialogue file would run on the same `EverydayFile`).
+- The slayer master shops: the package has no shop code; a master's
+  "Trade" is the shop system's (`shops.json` rows by NPC id,
+  docs/shops.md), not checked here.
 - The other slayer NPC classes and handlers: `AberrantSpectreNPC`,
   `AbyssalDemonNPC`, `BasiliskNPC`, `BrutalDragonNPC`, `BugSwarmNPC`,
   `CaveBugNPC`, `CaveHorrorNPC`, `CockatriceNPC`, `DustDevilNPC`,
@@ -191,7 +262,8 @@ manager itself is the caller's argument).
 ## Rules for changes
 
 - Run `cargo xtask slayer-oracle --check` (JDK 11) and `cargo test -p
-  rs09-server --test all suite::slayer::`, and live_world's `slayer` and
+  rs09-server --test all suite::slayer::`, and live_world's `slayer` (it
+  includes the gem and the rewards) and
   `slayercombat` scenarios (`RS09_LIVE_SCENARIOS=slayer,slayercombat`)
   for any change to the live binding; a change to the combat hooks also
   runs `suite::combat_pulse::` and `suite::npc_behaviour::`.
@@ -205,5 +277,7 @@ manager itself is the caller's argument).
   included in `Tasks`.
 - Keep `Host::instance` calls where the original calls
   `SlayerManager.getInstance`: the corpus records them.
+- A change to the gem's binding (live/items/everyday.rs) also runs
+  `suite::global_items2::` and live_world's `usewith` scenario.
 - A refusal stays a named refusal; never answer a diary or the Fist of
   Guthix gloves with a success.

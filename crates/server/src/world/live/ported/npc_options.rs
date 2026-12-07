@@ -41,6 +41,14 @@ impl Live {
         if !self.inner.players.contains_key(&p.node()) {
             return;
         }
+        if class == super::super::slayer::REWARDS_MASTER_CLASS {
+            // SlayerMasterPlugin (super::super::slayer): always true.
+            if let Err(e) = self.slayer_master_rewards(&p) {
+                self.inner
+                    .log_line(format!("SlayerMasterPlugin failed: {e:?}"));
+            }
+            return;
+        }
         let Some(handler) = content::npc_option_handler::<Live>(class) else {
             self.inner
                 .log_line(format!("{class}: no native port of the NPC option handler"));

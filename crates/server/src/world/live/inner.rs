@@ -614,9 +614,15 @@ impl interfaces::Context for Inner {
     }
     fn plugin_open(
         &mut self,
-        _: interfaces::Plugin,
+        plugin: interfaces::Plugin,
         _: &interfaces::Handle,
     ) -> interfaces::Result<()> {
+        if plugin.value::<super::slayer::SlayerRewards>().is_some() {
+            // SlayerRewardPlugin.open (updateInterface) runs after the open
+            // in the plugin's own openTab (super::slayer), the only opener
+            // of its components in this world.
+            return Ok(());
+        }
         self.not_ported
             .skip("ComponentPlugin.open (content component plugins)");
         Ok(())

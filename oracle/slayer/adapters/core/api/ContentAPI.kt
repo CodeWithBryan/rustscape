@@ -26,6 +26,7 @@ fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
 fun rewardXP(player: Player, skill: Int, amount: Double) { W.emit("rewardXP", skill, W.bits(amount)) }
 
 /** Adapter: the declared answer for the quest's requirements. */
+@JvmOverloads
 fun hasRequirement(player: Player, quest: Quests, message: Boolean = true): Boolean {
     W.emit("hasRequirement", quest.name, message)
     return W.questMet(quest.name)

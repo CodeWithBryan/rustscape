@@ -45,6 +45,7 @@ UNMODIFIED = [
     "content/global/skill/slayer/DesertLizardPlugin.java",
     "content/global/skill/slayer/RockSlug.kt",
     "content/global/skill/slayer/TurothBehavior.kt",
+    "content/global/skill/slayer/SlayerRewardPlugin.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -85,6 +86,14 @@ OBSERVED = [
     "core/game/interaction/NodeUsageEvent.java",
     "core/game/interaction/IntType.kt",
     "core/game/interaction/InteractionListener.kt",
+    "core/game/component/Component.java",
+    "core/game/component/ComponentDefinition.java",
+    "core/game/component/ComponentPlugin.java",
+    "core/game/interaction/OptionHandler.java",
+    "core/cache/def/impl/ItemDefinition.java",
+    "core/game/node/entity/player/link/InterfaceManager.java",
+    "core/game/node/entity/player/link/quest/QuestRepository.java",
+    "core/game/container/Container.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -107,6 +116,13 @@ SCOPE = (
     "skills, inventory, attributes, forceWalk, SkillcapePerks, UseWithHandler and InteractionListener registration. "
     "Covered there: the equipment flags of every head-slot branch with the icon, shield and cape perk, every has*, "
     "getDamAccBonus and isSlayerEq; the classes' bodies over declared hits, lifepoints, draws, ticks and weapons. "
+    "Also complete and unchanged: SlayerRewardPlugin with SlayerMasterPlugin, SlayerHelmCraftPlugin and the helm's "
+    "disassemble handler, over recording stand-ins for ComponentDefinition.setPlugin, the definitions' handler maps, "
+    "ClassScanner.definePlugin(s), InterfaceManager.open/getOpened (open runs the component's registered plugin), the "
+    "packet dispatch's sendString/sendInterfaceConfig, the inventory (freeSlots, add with and without the player, remove, "
+    "containItems), addExperience, lock, isAdmin and the quest points. Covered there: the registrations, every button "
+    "of the three tabs over points, opened tabs, tasks, blocked lists, quest points, admins and unlocks, the point text's "
+    "padding, the masters' rewards option with and without Smoking Kills, the helm's craft and disassemble. "
     "Not covered: the dialogue, the live world, diaries, quests, experience, varps, the equipment and the super "
     "bodies, which are recorded calls here."
 )

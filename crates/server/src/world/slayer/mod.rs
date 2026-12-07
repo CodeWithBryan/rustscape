@@ -8,6 +8,7 @@ pub mod combat;
 pub mod data;
 pub mod flags;
 pub mod manager;
+pub mod rewards;
 
 pub use data::{Master, Task};
 pub use flags::Flags;

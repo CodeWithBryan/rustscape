@@ -3,4 +3,5 @@ package core.game.node;
 public abstract class Node {
     protected int id;
     public int getId() { return id; }
+    public core.game.node.item.Item asItem() { return (core.game.node.item.Item) this; }
 }

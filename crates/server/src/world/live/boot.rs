@@ -598,6 +598,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_agility()?;
     live.install_crafting_armour()?;
     live.install_slayer_handlers()?;
+    if crate::startup::scan::section("scan.initializable")
+        .contains(&crate::world::slayer::rewards::CLASS)
+    {
+        live.install_slayer_rewards();
+    }
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;

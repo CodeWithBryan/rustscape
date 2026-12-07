@@ -289,7 +289,98 @@ def requests():
             for removes in [True, False]:
                 add(f"ice-{lp}-{slayer_level}-{removes}", [op("ice")],
                     **dict(combat, lp=lp, removes=removes, levels={SLAYER: slayer_level}))
+    rewards(add)
     return cases
+
+
+def rewards(add):
+    """SlayerRewardPlugin: its registrations, the three tabs' buttons, the master option and the helm."""
+    reward = dict(qp=0, admin=False, freeSlots=28, adds=True, removes=True, contains=True)
+
+    def manager(points=0, task=(0, GOBLINS, 12), unlocked=0, removed=()):
+        data = slayer(totalTasks="5", taskFlags=task_flags(*task), rewardFlags=unlocked | (points << 15),
+                      removedTasks=[str(t) for t in removed])
+        return [LOGIN, op("parse", data=data)]
+
+    define = op("rewardsDefine")
+    add("rewards-define", [define, op("rewardsOpen", component=161), op("rewardsOpen", component=163),
+                           op("rewardsOpen", component=164), op("rewardsOpen", component=100)], **reward)
+    add("rewards-open-unregistered", [op("rewardsOpen", component=164)], **reward)
+    add("rewards-handle-unregistered", [op("rewardsHandle", component=161, button=26)], **reward)
+    # Every button of every tab, with points to spare, none and a few, on each opened tab.
+    buttons = {161: [14, 15, 23, 24, 26, 27, 36, 37, 38, 39, 0, 25, 40],
+               163: [14, 15, 22, 23, 24, 29, 30, 31, 0, 16, 25],
+               164: [16, 17, 24, 26, 28, 32, 33, 34, 35, 36, 37, 39, 0, 25, 38]}
+    for component, ids in buttons.items():
+        for points in [0, 34, 450]:
+            for button in ids:
+                for opened in [component, None, 164]:
+                    add(f"rewards-{component}-{button}-{points}-{opened}",
+                        [*manager(points=points), define, op("rewardsHandle", component=component, button=button),
+                         STATE], **dict(reward, opened=opened))
+    add("rewards-other-component", [*manager(points=500), define, op("rewardsHandle", component=100, button=24),
+                                    STATE], **reward)
+    # The assignment tab: no task, blocks with each quest-point gate, admins, four blocked, unblocking.
+    for points in [29, 100, 400]:
+        for qp in [0, 49, 50, 100, 150, 199, 200]:
+            for admin in [False, True]:
+                for blocked in range(5):
+                    removed = [BIRDS, BANSHEE, BLACK_DRAGONS, BLUE_DRAGONS, GOBLINS][:blocked]
+                    add(f"rewards-block-{points}-{qp}-{admin}-{blocked}",
+                        [*manager(points=points, removed=removed), define,
+                         op("rewardsHandle", component=161, button=24), STATE],
+                        **dict(reward, qp=qp, admin=admin, opened=161))
+    for task in [(0, GOBLINS, 0), (0, GOBLINS, 1), (0, 127, 3), (0, 100, 0)]:
+        for button in [23, 24]:
+            add(f"rewards-task-{task[1]}-{task[2]}-{button}",
+                [*manager(points=200, task=task), define, op("rewardsHandle", component=161, button=button), STATE],
+                **dict(reward, qp=300, opened=161))
+    for blocked in range(5):
+        removed = [GOBLINS, BIRDS, GOBLINS, BANSHEE][:blocked]
+        for button in [36, 37, 38, 39]:
+            add(f"rewards-unblock-{blocked}-{button}",
+                [*manager(points=10, removed=removed), define, op("rewardsHandle", component=161, button=button),
+                 op("rewardsHandle", component=161, button=button), STATE], **dict(reward, opened=161))
+    # The learn tab over each unlock state.
+    for unlocked in range(8):
+        for button in [22, 23, 24, 29, 30, 31]:
+            for points in [299, 300, 400, 1000]:
+                add(f"rewards-learn-{unlocked}-{button}-{points}",
+                    [*manager(points=points, unlocked=unlocked), define,
+                     op("rewardsHandle", component=163, button=button), STATE], **dict(reward, opened=163))
+    # The buy tab's ring with a full inventory, and every add refused (dropped).
+    for slots in [0, 1]:
+        for points in [74, 75]:
+            for button in [26, 33, 28, 34, 35]:
+                add(f"rewards-full-{slots}-{points}-{button}",
+                    [*manager(points=points), define, op("rewardsHandle", component=164, button=button), STATE],
+                    **dict(reward, freeSlots=slots, adds=False, opened=164))
+    # Point-text padding over several widths, and a points value past the 16 bits.
+    for points in [0, 1, 9, 10, 99, 100, 999, 1000, 9999, 10000, 65535]:
+        add(f"rewards-padding-{points}", [*manager(points=points), define, op("rewardsOpen", component=161),
+                                          op("rewardsOpen", component=163), op("rewardsOpen", component=164)],
+            **reward)
+    # The masters' "rewards" option: Smoking Kills or not.
+    for npc in [70, 1596, 1597, 1598, 1599, 8273, 8274, 8275]:
+        for met in [False, True]:
+            add(f"rewards-option-{npc}-{met}", [*manager(points=20), define, op("rewardsOption", npc=npc), STATE],
+                **dict(reward, quests=["SMOKING_KILLS"] if met else []))
+    add("rewards-option-unregistered", [op("rewardsOption", npc=8273)], **reward)
+    # The helm: Crafting, the unlock, the parts, each part's removal, then disassembling.
+    for crafting in [54, 55, 99]:
+        for unlocked in [0, 4]:
+            for contains in [False, True]:
+                for removes in [False, True]:
+                    add(f"helm-{crafting}-{unlocked}-{contains}-{removes}",
+                        [*manager(unlocked=unlocked), op("helmCraft", used=4168), STATE],
+                        **dict(reward, levels={"12": crafting}, contains=contains, removes=removes))
+    for fails in [4551, 4168, 4166, 4164, 8921]:
+        add(f"helm-part-{fails}", [*manager(unlocked=4), op("helmCraft", used=8921)],
+            **dict(reward, levels={"12": 60}, removeFails=[fails]))
+    for slots in [3, 4, 28]:
+        for removes in [False, True]:
+            add(f"helm-disassemble-{slots}-{removes}", [define, op("helmDisassemble")],
+                **dict(reward, freeSlots=slots, removes=removes))
 
 
 def census(out):
