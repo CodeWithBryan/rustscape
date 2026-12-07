@@ -2097,6 +2097,22 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // RunecraftingPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Runecrafting => match call.target.as_ref() {
+                    Some(object) => {
+                        let node = {
+                            let o = object.read();
+                            crate::world::runecrafting::Node {
+                                kind: crate::world::runecrafting::Kind::Scenery,
+                                id: o.id,
+                                location: Some(o.location.coordinates()),
+                            }
+                        };
+                        self.runecrafting_handle(&p, &node, None, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
+                    None => Err(Error::Null),
+                },
                 // ThievingOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Stall => match call.target.as_ref() {
                     Some(stall) => self

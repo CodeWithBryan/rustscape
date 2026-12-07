@@ -475,8 +475,10 @@ close = true
 [[step]]
 journal = ["QUEST COMPLETE!"]
 
-# After the quest: the essence mine teleport is refused by name (EssenceTeleport.teleport is not
-# ported, docs/rune-mysteries.md): stage 405's end() closes the chatbox, then the refusal.
+# After the quest: Sedridor offers the essence mine. The Continue that follows (stage 405's end(),
+# then EssenceTeleport.teleport and the music unlock in the mine) is not pressed here: the runner's
+# "end" step requires nothing to be sent after it. The runecrafting scenario checks the teleport
+# through Aubury, the mine and the exit portal (docs/runecrafting.md).
 [[step]]
 press = "talk"
 expect = "Welcome adventurer, to the world renowned"
@@ -502,6 +504,3 @@ press = "pick"
 option = "Can you teleport me to the Rune Essence?"
 expect = "Can you teleport me to the Rune Essence?"
 chatbox = 64
-
-[[step]]
-press = "end"

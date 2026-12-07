@@ -1,6 +1,6 @@
 //! PouchManager's four runecrafting pouches as persisted: charges, current
 //! capacity and the essence each holds. Filling, emptying, decay and repair
-//! are not ported.
+//! are `world::runecrafting::pouch`, over this state.
 use super::{kotlin_array, kotlin_object, kotlin_text, parse_int};
 use crate::{
     definitions::item::{Registry, Shared},
@@ -107,6 +107,21 @@ impl Manager {
         pouch
             .container
             .add(Some(&item), true, -1, definitions, &mut Unbound)
+            .map_err(Error::Inventory)
+    }
+    /// `container.remove(Item(id, amount))` (its result).
+    pub fn remove(pouch: &mut Pouch, id: i32, amount: i32, definitions: &Registry) -> Result<bool> {
+        let item = Shared::new(Item::new(id, amount, 1000, definitions));
+        pouch
+            .container
+            .remove(Some(&item), None, true, definitions, &mut Unbound)
+            .map_err(Error::Inventory)
+    }
+    /// `container.shift()`.
+    pub fn shift(pouch: &mut Pouch, definitions: &Registry) -> Result<()> {
+        pouch
+            .container
+            .shift(definitions, &mut Unbound)
             .map_err(Error::Inventory)
     }
     /// PouchManager.save: writes the root's `pouches` key itself.

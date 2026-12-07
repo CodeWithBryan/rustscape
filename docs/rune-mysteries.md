@@ -54,10 +54,9 @@ All three `PORT`s are live: Talk-to on the Duke, Sedridor or Aubury opens them.
 
 ## Refused by name in the live world
 
-- `EssenceTeleport.teleport` (content/global/travel/EssenceTeleport.kt: the NPC's animation, graphics and
-  projectile, the teleport pulse, the rune essence mine's random location, the scrying orb's charges): Sedridor's
-  stage 405 ends the dialogue and then refuses, so the diary task after it is not reached; Aubury's stage 11 refuses
-  before its `end()`.
+`EssenceTeleport.teleport` (Sedridor's stage 405 and Aubury's stage 11) is ported with Runecrafting
+(`world/runecrafting/essence.rs`, docs/runecrafting.md) and runs live; it is no longer refused.
+
 - Sedridor's retrieval pulse (stage 806: `GameWorld.Pulser.submit` of a pulse that talks on in the dialogue two
   ticks later): the chatbox closes, Sedridor's graphic plays and the player is locked for 3 ticks, then the submit
   refuses; the package is not given back (stage 807 is reached only from that pulse).
@@ -99,8 +98,9 @@ Lumbridge Castle reads the journal at stage 0, asks the Duke for a quest and get
 journal), goes (`goto`, `::tele`) to the Wizards' Tower basement and hands Sedridor the talisman (stage 20) and takes
 his package (stage 30), goes to Aubury in Varrock and hands it over (stage 40), talks again for his notes (stage 50),
 goes back to Sedridor for the secret, hands the notes over and gets the talisman back with the reward screen (stage
-100, one quest point, the completed journal), then asks Sedridor for the essence mine: the chatbox closes and the
-teleport is refused by name. The save keeps stage 100 and the point, and the inventory holds the talisman.
+100, one quest point, the completed journal), then picks Sedridor's essence mine option; the Continue that would
+end the dialogue and teleport is not pressed (the runner's "end" step requires nothing sent after it; the teleport
+is checked by the `runecrafting` scenario through Aubury, docs/runecrafting.md). The save keeps stage 100 and the point, and the inventory holds the talisman.
 
 ## Rules for changes
 
@@ -116,12 +116,12 @@ teleport is refused by name. The save keeps stage 100 and the point, and the inv
   (stage 11); the bank checked before the inventory at 950, the inventory before the bank at Sedridor's 801.
 - Every quest call goes through `rune_mysteries::Host::rune_quest` and the quest framework; never read a stage from
   the save. The dialogues read `getStage` again for each test, as the original does.
-- The essence teleport, the retrieval pulse and `Skillcape.purchase` stay refusals by name until their systems are
+- The retrieval pulse and `Skillcape.purchase` stay refusals by name until their systems are
   ported; never answer them with a success.
 
 ## Not covered
 
 Packet bytes, real interfaces or definitions, and the reward screen's close event (the corpora; the quests corpus
-covers the close event). Not ported: `EssenceTeleport` (the essence mine teleport), the retrieval pulse's body
+covers the close event). Not ported: the retrieval pulse's body
 (stage 807's package), skillcape content, Dragon Slayer's and The Lost Tribe's Duke dialogue, DragonSlayer itself,
 and the rest of WizardTowerPlugin. The live scenario moves between the three NPCs with `::tele`, not by walking.

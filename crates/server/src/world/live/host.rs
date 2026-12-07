@@ -173,6 +173,7 @@ impl Live {
             generators,
             combat,
             entity_hooks,
+            varbits,
             ..
         } = &mut self.inner;
         let mut lines = Vec::new();
@@ -188,6 +189,7 @@ impl Live {
             npc_views: Some(&self.npc_views),
             combat,
             entity_hooks,
+            varbits,
         };
         let result = f(state, &mut host);
         self.after_walk(lines);
@@ -1742,6 +1744,11 @@ impl driver::Host<P> for Live {
             }
             // StallThiefPulse (super::items::stalls).
             if let Some(result) = self.stall_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // EssenceTeleport's and RunecraftingPlugin's pulses
+            // (super::items::runecrafting).
+            if let Some(result) = self.runecrafting_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // SmithingPulse (super::items::smithing).

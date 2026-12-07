@@ -91,6 +91,9 @@ pub enum Queued {
     /// A bolt, dart, limb, gem or grapple script of `fletching_ammo` with
     /// its amount.
     Ammo(crate::world::fletching_ammo::Script, i32),
+    /// MysteriousRuinListener's scripts (the teleport into the altar, the
+    /// equipment's varbits).
+    Ruin(crate::world::runecrafting::ruins::Script),
 }
 impl NativeObject for Queued {}
 
@@ -140,6 +143,7 @@ impl ScriptHost<'_> {
             generators,
             combat,
             entity_hooks,
+            varbits,
             ..
         } = inner;
         WalkHost {
@@ -154,6 +158,7 @@ impl ScriptHost<'_> {
             npc_views: Some(npc_views),
             combat,
             entity_hooks,
+            varbits,
         }
     }
 }
@@ -440,6 +445,7 @@ impl Live {
                 Some(Queued::Ammo(script, amount)) => {
                     self.fletching_ammo_queued(&p, script, *amount, stage)
                 }
+                Some(Queued::Ruin(script)) => self.ruin_script(&p, *script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),
