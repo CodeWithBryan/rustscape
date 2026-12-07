@@ -22,7 +22,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 158 cases of fixtures/hunter; add cases at the end of
+  Preserve the 194 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -59,7 +59,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (158 cases, 1,313 operations, 5,985
+- `fixtures/hunter/oracle.jsonl` (194 cases, 1,731 operations, 8,014
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -92,7 +92,13 @@ what must be preserved.
   HunterItemPlugin's "loot" (the cast failure, the null, a full
   inventory); ImplingJarListener's loot with and without a clue
   (`excluding`), an empty roll, a missing jar, two jars, a non-jar and
-  before registration. ImplingJarListener.kt, WeightedItem, IntType and
+  before registration; deadfalls (group 4): a young tree's set-trap
+  with a knife and logs at each of the four facings, a wild kebbit on
+  each candidate side (DeadfallSetting.canCatch's `faceLocation` and
+  "kebbit-dir", the fall on the kebbit's side, the final object), the
+  missing knife or logs, the level, the one-deadfall limit, the time-up,
+  a caught kebbit checked from either side and an unsprung deadfall
+  dismantled. ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
   recording adapters (as in oracle/thieving).
@@ -127,7 +133,13 @@ what must be preserved.
   butterfly jar for a ruby harvest jar 10020) and "release"s it (the
   butterfly jar back); its `jarman` part "loot"s baby impling jars
   (11238) through ImplingJarListener until one opens (a roll of nothing
-  keeps the jar) and sees one jar gone and the impling jar back. No live check asserts an impling
+  keeps the jar) and sees one jar gone and the impling jar back. Its `fallman` part
+  sets the Piscatoris young tree (19205) at 2316,3523 with a knife and
+  logs (the deadfall 19206, a log used), waits for a wild kebbit (5089)
+  to walk in (it faces the trap through its face mask) and fall the
+  trap (19213 or 19214, then 19218), and "check"s it for kebbit fur
+  (10113), bones (526) and 128 experience with the young tree back and
+  the knife kept. No live check asserts an impling
   catch (no implings are spawned outside Puro Puro, where the zone is
   refused), a missed catch, a chinchompa release or a clue roll.
 
@@ -181,16 +193,17 @@ Deviations, by name:
 - The "puro puro" zone (PuroPuroPlugin) is not registered: an impling
   caught inside Puro Puro's region (10307) is refused by name where its
   experience asks the zone.
-- `Entity.faceLocation` of an NPC (`DeadfallSetting.canCatch`), the magic
-  box's positioned graphic and HunterNPC's imp teleport are refused by name
-  if reached; no bird snare reaches them.
+- The magic box's positioned graphic and HunterNPC's imp teleport are
+  refused by name if reached. `Entity.faceLocation` of an NPC
+  (`DeadfallSetting.canCatch`) registers the NPC's face-location mask
+  (`Live::npc_face_location`).
 
 ## Not ported
 
 FalconryActivityPlugin, pitfalls (`pitfall`), tracking (`tracking`) and
 `ImpBoxListener`, the impling spawner and behaviour (`implings`:
 ImplingController, ImplingBehavior, ImplingSpawnerBehavior), so no impling
-walks outside Puro Puro's NPC spawns. Rabbit snares, deadfalls and imp boxes are in the
+walks outside Puro Puro's NPC spawns. Rabbit snares and imp boxes are in the
 library and its corpus, and their option handlers are installed, but no
 live scenario plays them. A successful bait or smoke (`TrapWrapper.bait`,
 `smoke`) is not reachable through HuntingItemUseWithHandler in the

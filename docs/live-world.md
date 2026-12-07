@@ -1813,8 +1813,9 @@ reach with `dev = false`.
   uses are kept in the hunter state and ImplingLoot's tables are made at
   the first loot (the original makes them at the class scan).
   FalconryActivityPlugin, pitfalls, tracking and the impling spawner
-  (ImplingController) are not ported; a ground trap's "lay", an NPC's
-  `faceLocation`, the magic box's positioned graphic, the imp teleport and
+  (ImplingController) are not ported; an NPC's `faceLocation`
+  (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay", the
+  magic box's positioned graphic, the imp teleport and
   the "puro puro" zone (PuroPuroPlugin, asked for an impling's experience
   inside Puro Puro's region) are refused by name. Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,

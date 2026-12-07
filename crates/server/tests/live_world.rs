@@ -9229,6 +9229,7 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     trap_bait_part(address, &players).await;
     butterfly_net_part(address, &players).await;
     impling_jar_part(address, &players).await;
+    deadfall_part(address, &players).await;
 }
 
 fn hunter_amount(c: &Client, id: i32) -> i32 {
@@ -9444,6 +9445,91 @@ async fn hunter_login(
         })
         .await;
     hunter
+}
+
+/// HunterPlugin's "set-trap" on the Piscatoris young tree (19205) at
+/// 2316,3523 (facing so that its hooks are the tiles west and east of it)
+/// with a knife (946) and logs (1511): the deadfall is set (19206) and a log
+/// used, a wild kebbit (5089, spawned on the west hook) walks in, faces the
+/// trap (DeadfallSetting.canCatch's `faceLocation`, an NPC's face mask) and
+/// is caught (19213 or 19214, then 19218), and "check" hands over kebbit fur
+/// (10113), bones (526) and 128 Hunter experience with the young tree back.
+/// A deadfall that collapses (100 ticks, the tree back) is set again.
+async fn deadfall_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let tree = [2316, 3523, 0];
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "fallman",
+        [2318, 3524, 0],
+        &[
+            (0, 946, 1),
+            (1, 1511, 1),
+            (2, 1511, 1),
+            (3, 1511, 1),
+            (4, 1511, 1),
+        ],
+    )
+    .await;
+    let before = hunter.skills.get(&21).map(|s| s.1);
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut tries = 0;
+    loop {
+        assert!(
+            Instant::now() < deadline,
+            "no wild kebbit was caught in five minutes"
+        );
+        tries += 1;
+        let logs = hunter_amount(&hunter, 1511);
+        assert!(logs > 0, "a log to set the deadfall with");
+        let (frame, from) = (hunter.frames.len(), hunter.messages.len());
+        hunter.send(scenery_option1(19205, tree[0], tree[1])).await;
+        hunter
+            .until_pinging(Duration::from_secs(15), "the deadfall set", |c| {
+                hunter_said(c, from, "You begin setting up the trap.")
+                    && hunter_added(c, frame, tree, 19206)
+            })
+            .await;
+        assert_eq!(hunter_amount(&hunter, 1511), logs - 1, "a log used");
+        let set = hunter.frames.len();
+        let mut ping = Instant::now();
+        while !hunter_added(&hunter, set, tree, 19218) && !hunter_added(&hunter, set, tree, 19205) {
+            assert!(!hunter.closed, "fallman was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if hunter_added(&hunter, set, tree, 19218) {
+            assert!(
+                hunter_added(&hunter, set, tree, 19213) || hunter_added(&hunter, set, tree, 19214),
+                "the deadfall fell on the kebbit's side first"
+            );
+            break;
+        }
+        hunter.pump(Duration::from_secs(1)).await;
+    }
+    let frame = hunter.frames.len();
+    hunter.send(scenery_option1(19218, tree[0], tree[1])).await;
+    hunter
+        .until_pinging(Duration::from_secs(15), "the deadfall checked", |c| {
+            hunter_amount(c, 10113) == 1
+                && hunter_amount(c, 526) == 1
+                && hunter_added(c, frame, tree, 19205)
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let after = hunter.skills.get(&21).map(|s| s.1);
+    assert_eq!(
+        after.zip(before).map(|(a, b)| a - b),
+        Some(128),
+        "fallman's hunter experience"
+    );
+    assert_eq!(hunter_amount(&hunter, 946), 1, "the knife kept");
+    eprintln!(
+        "fallman caught a wild kebbit in a deadfall at {tree:?} (set {tries} time(s)) for 128 xp"
+    );
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// HunterPlugin's "lay" on a box trap among the Piscatoris ferrets (5081):

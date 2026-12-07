@@ -358,8 +358,15 @@ impl Host for Hunt<'_> {
         self.walk_step(Self::node(who))
     }
     fn face(&mut self, who: &Who<usize, usize>, at: Loc) -> Result<()> {
-        let Who::Player(node) = who else {
-            return refuse("Entity.faceLocation of an NPC (DeadfallSetting.canCatch)");
+        let node = match who {
+            Who::Player(node) => node,
+            Who::Npc(node) => {
+                // `Entity.faceLocation` of an NPC (DeadfallSetting.canCatch).
+                self.live
+                    .npc_face_location(*node, Some(location(at)))
+                    .map_err(fail)?;
+                return Ok(());
+            }
         };
         let p = self.p(*node)?;
         let player = self.live.inner.canonical(&p).player.clone();

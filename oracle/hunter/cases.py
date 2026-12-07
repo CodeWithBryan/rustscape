@@ -271,6 +271,29 @@ def requests():
                                          (10014, True, [[1, 1]], {"10014": 1}, 1)]:
         cases.append(dict(state=bnet(hasClue=clue, loot=loot, inv=inv), ops=[op("jarDefine"), op("jarLoot", item=jar, amount=amount)]))
     cases.append(dict(state=bnet(loot=[[1, 1]], inv={"11238": 1}), ops=[op("jarLoot", item=11238, amount=1)]))
+    # Deadfalls (group 4): a young tree's set-trap with a knife and logs, a kebbit walking in from either side
+    # of each facing (DeadfallSetting.canCatch's faceLocation and kebbit-dir), the requirements and the limit.
+    fall = [op("login"), op("create", object=0), UPDATE, UPDATE, UPDATE]
+    for rot in [0, 1, 2, 3]:
+        for side in [[1, -1], [1, 1], [0, 1], [0, -1], [-1, 1], [-1, 0], [1, 0]]:
+            at = [2601 + side[0], 2900 + side[1], 0]
+            cases.append(dict(state=state(npcs=[npc(id=5089)], objects=[dict(id=19205, loc=[2601, 2900, 0], rot=rot)],
+                                          levels={"21": 23}, inv={"946": 1, "1511": 2}, draws=[0, 0, 0, 0]),
+                              ops=fall + [WRAPPERS, op("move", npc=0, to=at), WRAPPERS, WORLD, WORLD, WORLD, WRAPPERS]))
+    for inv, levels in [({"1511": 1}, {"21": 23}), ({"946": 1}, {"21": 23}), ({"946": 1, "1521": 1}, {"21": 22}),
+                        ({"946": 1, "1519": 1}, {"21": 23})]:
+        cases.append(dict(state=state(objects=[dict(id=28935, loc=[2601, 2900, 0], rot=0)], levels=levels, inv=inv),
+                          ops=fall + [WRAPPERS]))
+    # The caught kebbit checked (from either side), and an unsprung deadfall dismantled.
+    for side, obj in [([1, -1], 6), ([1, 1], 6), (None, 2)]:
+        moves = [op("move", npc=0, to=[2601 + side[0], 2900 + side[1], 0]), WORLD, WORLD, WORLD] if side else []
+        cases.append(dict(state=state(npcs=[npc(id=5089)], objects=[dict(id=19205, loc=[2601, 2900, 0], rot=0)],
+                                      levels={"21": 23}, inv={"946": 1, "1511": 2}, draws=[0, 0, 0, 0]),
+                          ops=fall + moves + [op("investigate", object=obj), op("dismantle", object=obj), UPDATE,
+                                              UPDATE, UPDATE, UPDATE, WRAPPERS, op("drops", npc=0)]))
+    two = [dict(id=19205, loc=[2601, 2900, 0], rot=0), dict(id=19205, loc=[2601, 2902, 0], rot=0)]
+    cases.append(dict(state=state(objects=two, levels={"21": 99}, inv={"946": 1, "1511": 2}),
+                      ops=fall + [op("create", object=1), UPDATE, WRAPPERS, op("tick", n=101), op("process"), WRAPPERS]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases
