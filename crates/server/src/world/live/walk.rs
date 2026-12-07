@@ -798,6 +798,20 @@ impl player_walk::Services for WalkHost<'_> {
                     return Ok(crate::world::agility::barbarian_destination(target)
                         .map(|[x, y, z]| Location::new(x, y, z)));
                 }
+                // WildernessCourse.getDestination(node, n).
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Wilderness,
+                ) => {
+                    let scenery = {
+                        let o = object.read();
+                        crate::world::agility::Scenery {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                        }
+                    };
+                    return Ok(crate::world::agility::wild_destination(scenery)
+                        .map(|[x, y, z]| Location::new(x, y, z)));
+                }
                 // GnomeStrongholdCourse.getDestination(player, node).
                 super::scenery::SceneryPlugin::Agility(
                     super::items::agility::CoursePlugin::Gnome,

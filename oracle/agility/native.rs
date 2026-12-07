@@ -1,5 +1,5 @@
 //! Native replay of the agility corpus (AgilityHandler, AgilityCourse, the
-//! Gnome Stronghold course, the Barbarian Outpost course and the first
+//! Gnome Stronghold, Barbarian Outpost and Wilderness courses and the first
 //! AgilityShortcut classes).
 //!
 //! The case's declared state answers every query, exactly as the oracle's
@@ -11,7 +11,7 @@ use rs09_server::definitions::item::Shared;
 use rs09_server::pulses;
 use rs09_server::world::agility::{
     self as ag, After, AgilityCourse, AgilityMovement, AgilityPulse, BARB_CLASS, BARB_GUARD_CLASS,
-    CourseHandle, Error, GNOME_CLASS, Host, Logout, Result, Scenery, Target, Walk,
+    CourseHandle, Error, GNOME_CLASS, Host, Logout, Result, Scenery, Target, WILD_CLASS, Walk,
 };
 use rs09_server::world::agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse};
 use rs09_server::world::force_movement::{
@@ -66,6 +66,10 @@ pub struct World {
     /// The shortcuts put on scenery definitions, by id and option.
     shortcuts: BTreeMap<(i32, String), Shortcut>,
     shortcut_statics: sc::Statics,
+    /// WildernessCourse's companion `ropeDelay`, 0 in each case.
+    wild_rope: i32,
+    /// The scripts queued this case: the stepping stones' captured `fail`.
+    scripts: Vec<bool>,
 }
 
 impl World {
@@ -116,6 +120,18 @@ impl World {
                         AgilityPulse::Walk { delay, .. } => json!([class(8), delay]),
                         AgilityPulse::Swim { counter } => {
                             json!([format!("{BARB_CLASS}$getSwimPulse$1"), 1, counter])
+                        }
+                        AgilityPulse::WildEntrance { counter, .. } => {
+                            json!([format!("{WILD_CLASS}$handleEntranceObstacle$1"), 1, counter])
+                        }
+                        AgilityPulse::WildPipe { counter } => {
+                            json!([format!("{WILD_CLASS}$handlePipe$1"), 1, counter])
+                        }
+                        AgilityPulse::WildLogFail => {
+                            json!([format!("{WILD_CLASS}$handleLogBalance$1"), 5])
+                        }
+                        AgilityPulse::WildRockReset => {
+                            json!([format!("{WILD_CLASS}$handleRockClimb$1"), 4])
                         }
                     },
                     Kept::Plain(m) => {
@@ -491,6 +507,52 @@ impl Host for World {
         self.emit(json!(["define_plugin", BARB_GUARD_CLASS]));
         Ok(())
     }
+    fn send_dialogue(&mut self, text: &str) -> Result<()> {
+        self.emit(json!(["send_dialogue", [text]]));
+        Ok(())
+    }
+    fn wild_rope_delay(&mut self) -> Result<i32> {
+        Ok(self.wild_rope)
+    }
+    fn set_wild_rope_delay(&mut self, value: i32) -> Result<()> {
+        self.wild_rope = value;
+        Ok(())
+    }
+    fn teleport_wildy(&mut self, at: Location) -> Result<bool> {
+        self.emit(json!(["teleporter_send", "p", at, "INSTANT", 1 << 16 | 8]));
+        Ok(true)
+    }
+    fn region_object(&mut self, at: Location) -> Result<Option<Scenery>> {
+        self.emit(json!(["get_object", at]));
+        let key = format!("{},{},{}", at[0], at[1], at[2]);
+        Ok(self
+            .state
+            .get("objects")
+            .and_then(|o| o.get(&key))
+            .and_then(Value::as_i64)
+            .map(|id| Scenery {
+                id: id as i32,
+                location: at,
+            }))
+    }
+    fn animator_reset(&mut self) -> Result<()> {
+        self.emit(json!(["animator_reset", "p"]));
+        Ok(())
+    }
+    fn queue_stones(&mut self, delay: i32, fail: bool) -> Result<()> {
+        self.scripts.push(fail);
+        let s = format!("s{}", self.scripts.len() - 1);
+        self.emit(json!(["queue_script", "p", delay, "SOFT", false, s]));
+        Ok(())
+    }
+    fn delay_script(&mut self, ticks: i32) -> Result<bool> {
+        self.emit(json!(["delay_script", "p", ticks]));
+        Ok(false)
+    }
+    fn stop_executing(&mut self) -> Result<bool> {
+        self.emit(json!(["stop_executing", "p"]));
+        Ok(true)
+    }
 }
 
 fn failure(e: &Error) -> &'static str {
@@ -538,7 +600,26 @@ fn target(op: &Value) -> Target {
 
 fn step(w: &mut World, op: &Value) -> Result<Value> {
     let barb = op["barb"] == true;
+    let wild = op["wild"] == true;
     Ok(match op["op"].as_str().unwrap() {
+        "configure" if wild => {
+            w.registrar = WILD_CLASS;
+            ag::wild_configure(w)?;
+            json!(WILD_CLASS)
+        }
+        "handle" if wild => json!(ag::wild_handle(w, scenery(op))?),
+        "destination" if wild => loc(ag::wild_destination(scenery(op))),
+        "getCourse" if wild => json!(ag::get_course(w, WILD_CLASS)?.read().class),
+        "extension" if wild => {
+            w.course = Some(Shared::new(AgilityCourse::wilderness()));
+            Value::Null
+        }
+        "script" => {
+            let Some(&fail) = w.scripts.get(n(op, "k") as usize) else {
+                return Ok(json!("no script"));
+            };
+            json!(ag::wild_stones(w, n(op, "stage"), fail)?)
+        }
         "set" => {
             for (k, v) in op["state"].as_object().unwrap() {
                 w.state.insert(k.clone(), v.clone());
@@ -729,10 +810,6 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
 }
 
 impl ShortcutHost for World {
-    fn send_dialogue(&mut self, text: &str) -> Result<()> {
-        self.emit(json!(["send_dialogue", [text]]));
-        Ok(())
-    }
     fn diary_finish(&mut self, kind: usize, level: i32, index: i32) -> Result<()> {
         self.emit(json!(["diary_finish", kind, level, index]));
         Ok(())
@@ -845,6 +922,8 @@ pub fn replay(case: &Value) -> Value {
         registrar: GNOME_CLASS,
         shortcuts: BTreeMap::new(),
         shortcut_statics: sc::Statics::default(),
+        wild_rope: 0,
+        scripts: Vec::new(),
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {

@@ -13,6 +13,8 @@ public abstract class Entity extends Node {
     private final WalkingQueue walkingQueue = new WalkingQueue(this);
     private final Properties properties = new Properties(this);
     private final Animator animator = new Animator(this);
+    private final core.game.node.entity.player.link.TeleportManager teleporter = new core.game.node.entity.player.link.TeleportManager(this);
+    public core.game.node.entity.player.link.TeleportManager getTeleporter() { return teleporter; }
     public Entity() { super(null, null); }
     @Override public Location getLocation() {
         oracle.W.emit("location", oracle.W.label(this));

@@ -1,4 +1,4 @@
-"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold and Barbarian Outpost courses, AgilityShortcut and eight shortcuts) over a recording world.
+"""Unmodified agility sources (AgilityHandler, AgilityCourse, the Gnome Stronghold, Barbarian Outpost and Wilderness courses, AgilityShortcut and eight shortcuts) over a recording world.
 
 Java/Kotlin are the test oracle only. --check never rewrites the fixture.
 """
@@ -31,6 +31,7 @@ UNMODIFIED = [
     AGILITY + "AgilityCourse.java",
     AGILITY + "GnomeStrongholdCourse.kt",
     AGILITY + "BarbarianOutpostCourse.kt",
+    AGILITY + "WildernessCourse.kt",
     AGILITY + "AgilityShortcut.java",
     AGILITY + "shortcuts/CrumblingWallShortcut.java",
     AGILITY + "shortcuts/LogBalanceShortcut.java",
@@ -51,6 +52,7 @@ UNMODIFIED = [
     "core/game/node/entity/impl/PulseType.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
+    "core/game/interaction/Script.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -87,11 +89,11 @@ OBSERVED = [
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged AgilityHandler, AgilityCourse, GnomeStrongholdCourse, BarbarianOutpostCourse (its "
-    "BarbarianGuardDialogue compiled, registered and never run), AgilityShortcut, CrumblingWallShortcut, "
+    "BarbarianGuardDialogue compiled, registered and never run), WildernessCourse, AgilityShortcut, CrumblingWallShortcut, "
     "LogBalanceShortcut, FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut, StrangeFloorShortcut, "
     "PipeShortcut, MonkeyBarShortcut, ForceMovement, Pulse, Direction, Point, "
-    "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled with Kotlin 1.8.20/JDK 11. "
-    "ClimbActionHandler.CLIMB_UP, "
+    "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin, Initializable and Script.kt (QueueStrength), "
+    "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP, TeleportManager.WILDY_TELEPORT, "
     "Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
     "hashCode and transform(x, y, z), Animator.Priority and the Skills constants are pinned text spliced into adapter "
     "shells. Math.random is the JDK's own, its generator seeded per case by reflection. The player (location, setLocation, "
@@ -103,13 +105,16 @@ SCOPE = (
     "the impact handler's manualHit, graphics, the packet dispatch's sendSceneryAnimation (sendMessages is pinned "
     "text), the achievement diaries (finishTask, getDiary's isComplete and updateTask; DiaryType's constant order), "
     "the dialogue interpreter's sendDialogue, Entity.animate(animation, delay) (its Pulse recorded, not run), "
-    "RandomFunction.random(a, b) (the case's \"rf\"), the scenery's rotation, ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
+    "RandomFunction.random(a, b) (the case's \"rf\"), the scenery's rotation, the teleporter's send, "
+    "RegionManager.getObject (the case's \"objects\"), the animator's reset, ContentAPI's queueScript (the script kept for "
+    "the driver's \"script\" operation, the processor not driven), delayScript, stopExecuting and unlock, ContentAPI's handleAutowalkDoor, ClassScanner.definePlugin, Scenery-, Item- and NPCDefinition's handlers, GameWorld's ticks and pulser, MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
     "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
     "each shortcut class's newInstance(null) and the handle and getDestination of the handler it put on a definition, "
     "getCourse, flag and the logout listeners, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
-    "or a pulse runner: nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
+    "or a pulse runner (each case starts with the static Animation objects ForceMovement.run raises at their first "
+    "priority): nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
     "MovementPulse does, how an option reaches the course, or what a lock does."
 )
 
@@ -163,6 +168,7 @@ def splices():
         "/* LOCATION_TRANSFORM_DIRECTION */": line(location, "@JvmOverloads fun transform(dir: Direction, steps: Int = 1): Location"),
         "/* LOCATION_HASH */": c.method(location[hash_start:], "@JvmInline\n    value class LocationHash(val hash: Int) {"),
         "/* PRIORITY */": c.method(animator, "public static enum Priority"),
+        "/* WILDY_TELEPORT */": line(read(SERVER / "core/game/node/entity/player/link/TeleportManager.java"), "public static final int WILDY_TELEPORT"),
         "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
     }
 

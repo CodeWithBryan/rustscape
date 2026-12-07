@@ -298,8 +298,6 @@ impl ShortcutPulse {
 
 /// Everything the shortcuts reach outside these classes.
 pub trait ShortcutHost: Host {
-    /// `player.getDialogueInterpreter().sendDialogue(text)`.
-    fn send_dialogue(&mut self, text: &str) -> Result<()>;
     /// `getAchievementDiaryManager().finishTask(player, type, level, index)`.
     fn diary_finish(&mut self, kind: usize, level: i32, index: i32) -> Result<()>;
     /// `getAchievementDiaryManager().getDiary(type).isComplete(level, index)`.

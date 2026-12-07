@@ -1,7 +1,7 @@
 //! Agility: the pinned `content/global/skill/agility/AgilityHandler.java`,
-//! `AgilityCourse.java`, `GnomeStrongholdCourse.kt` and
+//! `AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
 //! `BarbarianOutpostCourse.kt` (its `BarbarianGuardDialogue` is only
-//! registered here, not ported).
+//! registered here, not ported) and `WildernessCourse.kt`.
 //!
 //! The bodies are functions over [`Host`], which extends
 //! `force_movement::Host` (the obstacles drive the ported ForceMovement and
@@ -27,6 +27,21 @@ pub const GNOME_COMPLETION: f64 = 39.0;
 pub const BARB_CLASS: &str = "content.global.skill.agility.BarbarianOutpostCourse";
 pub const BARB_SIZE: usize = 6;
 pub const BARB_COMPLETION: f64 = 46.2;
+/// `WildernessCourse`'s class name, obstacle count and lap experience.
+pub const WILD_CLASS: &str = "content.global.skill.agility.WildernessCourse";
+pub const WILD_SIZE: usize = 5;
+pub const WILD_COMPLETION: f64 = 499.0;
+/// `WildernessCourse.configure()`'s handlers, in order.
+pub const WILD_OPTIONS: [(i32, &str); 8] = [
+    (2309, "open"),
+    (2308, "open"),
+    (2307, "open"),
+    (2288, "squeeze-through"),
+    (2283, "swing-on"),
+    (37704, "cross"),
+    (2297, "walk-across"),
+    (2328, "climb"),
+];
 /// `BarbarianGuardDialogue`'s class name and its dialogue id.
 pub const BARB_GUARD_CLASS: &str =
     "content.global.skill.agility.BarbarianOutpostCourse$BarbarianGuardDialogue";
@@ -134,6 +149,14 @@ impl AgilityCourse {
             completion_experience: BARB_COMPLETION,
         }
     }
+    /// `WildernessCourse(player)`.
+    pub fn wilderness() -> Self {
+        Self {
+            class: WILD_CLASS,
+            passed: vec![false; WILD_SIZE],
+            completion_experience: WILD_COMPLETION,
+        }
+    }
     /// `isCompleted()`.
     pub fn is_completed(&self) -> bool {
         self.passed.iter().all(|p| *p)
@@ -185,6 +208,7 @@ pub fn get_course<H: Host + ?Sized>(h: &mut H, class: &'static str) -> Result<Co
             let course = Shared::new(match class {
                 GNOME_CLASS => AgilityCourse::gnome(),
                 BARB_CLASS => AgilityCourse::barbarian(),
+                WILD_CLASS => AgilityCourse::wilderness(),
                 other => return Err(Error::Binding(format!("no course {other}"))),
             });
             h.set_course(course.clone())?;
@@ -289,6 +313,19 @@ pub enum AgilityPulse {
     /// BarbarianOutpostCourse's `getSwimPulse`: `Pulse(1, player)` with its
     /// counter.
     Swim { counter: i32 },
+    /// WildernessCourse's `handleEntranceObstacle` `Pulse(1, player)`: its
+    /// counter, its `fail` (drawn when the pulse is made) and the gate.
+    WildEntrance {
+        counter: i32,
+        fail: bool,
+        object_id: i32,
+    },
+    /// WildernessCourse's `handlePipe` `Pulse(1, player)` and its counter.
+    WildPipe { counter: i32 },
+    /// WildernessCourse's `handleLogBalance` `Pulse(5, player)`.
+    WildLogFail,
+    /// WildernessCourse's `handleRockClimb` `Pulse(4, player)`.
+    WildRockReset,
 }
 
 /// An `AgilityMovement` inside a pulse value.
@@ -426,6 +463,24 @@ pub trait Host: fm::Host {
     fn register_npc_option(&mut self, id: i32, option: &str) -> Result<()>;
     /// `ClassScanner.definePlugin(new BarbarianGuardDialogue())`.
     fn define_guard_dialogue(&mut self) -> Result<()>;
+    /// `player.getDialogueInterpreter().sendDialogue(text)`.
+    fn send_dialogue(&mut self, text: &str) -> Result<()>;
+    /// WildernessCourse's companion `ropeDelay`.
+    fn wild_rope_delay(&mut self) -> Result<i32>;
+    fn set_wild_rope_delay(&mut self, value: i32) -> Result<()>;
+    /// `player.teleporter.send(at, INSTANT, TeleportManager.WILDY_TELEPORT)`.
+    fn teleport_wildy(&mut self, at: Location) -> Result<bool>;
+    /// `RegionManager.getObject(at)`.
+    fn region_object(&mut self, at: Location) -> Result<Option<Scenery>>;
+    /// `player.animator.reset()`.
+    fn animator_reset(&mut self) -> Result<()>;
+    /// `queueScript(player, delay, QueueStrength.SOFT) { stage -> ... }` of
+    /// WildernessCourse's stepping stones, with the `fail` it captured.
+    fn queue_stones(&mut self, delay: i32, fail: bool) -> Result<()>;
+    /// ContentAPI `delayScript(player, ticks)`.
+    fn delay_script(&mut self, ticks: i32) -> Result<bool>;
+    /// ContentAPI `stopExecuting(player)`.
+    fn stop_executing(&mut self) -> Result<bool>;
 }
 
 /// The host as a `force_movement::Host` for the ported movement's bodies.
@@ -821,6 +876,134 @@ pub fn pulse<H: Host + ?Sized>(h: &mut H, p: &mut AgilityPulse) -> Result<bool> 
                 _ => {}
             }
             Ok(false)
+        }
+        AgilityPulse::WildEntrance {
+            counter,
+            fail: failed,
+            object_id,
+        } => {
+            *counter = counter.wrapping_add(1);
+            let north = *object_id < 2309;
+            match *counter {
+                2 => {
+                    let end = if *failed {
+                        location(2998, 3924, 0)
+                    } else if north {
+                        location(2998, 3917, 0)
+                    } else {
+                        location(2998, 3930, 0)
+                    };
+                    let start = if north {
+                        h.player_location()?
+                    } else {
+                        location(2998, 3917, 0)
+                    };
+                    h.api_message("You go through the gate and try to edge over the ridge...")?;
+                    walk(
+                        h,
+                        Walk {
+                            course_index: -1,
+                            start,
+                            end,
+                            animation: Some(155),
+                            experience: if *failed { 0.0 } else { 15.0 },
+                            message: Some(
+                                if *failed {
+                                    "You lose your footing and fail into the wolf pit."
+                                } else {
+                                    "You skillfully balance across the ridge..."
+                                }
+                                .into(),
+                            ),
+                            infinite_run: false,
+                        },
+                    )?;
+                }
+                9 => {
+                    if *failed {
+                        let at = h.player_location()?;
+                        let dest = transform(at, if north { -2 } else { 2 }, 0, 0);
+                        let hit = hit_amount(h)?;
+                        fail(h, dest, Some((771, Priority::Mid)), hit, None)?;
+                    }
+                    return Ok(*failed);
+                }
+                15 => h.lock_for(3)?,
+                16 => {
+                    let door = if north {
+                        location(2998, 3917, 0)
+                    } else {
+                        location(2998, 3931, 0)
+                    };
+                    let object = h.region_object(door)?;
+                    h.autowalk_door(required(object)?)?;
+                    return Ok(true);
+                }
+                _ => {}
+            }
+            Ok(false)
+        }
+        AgilityPulse::WildPipe { counter } => {
+            let current = *counter;
+            *counter = counter.wrapping_add(1);
+            let x = 3004;
+            let out = |h: &mut H| {
+                force_walk_delayed(
+                    h,
+                    0,
+                    Some(location(x, 3948, 0)),
+                    Some(location(x, 3950, 0)),
+                    Some(animation(10579)),
+                    20,
+                    12.5,
+                    None,
+                    5,
+                )
+            };
+            match current {
+                0 => {
+                    force_walk_delayed(
+                        h,
+                        -1,
+                        Some(location(x, 3937, 0)),
+                        Some(location(x, 3940, 0)),
+                        Some(animation(10580)),
+                        15,
+                        0.0,
+                        None,
+                        1,
+                    )?;
+                    h.teleport_wildy(location(3004, 3947, 0))?;
+                    *counter = counter.wrapping_add(1);
+                    out(h)?;
+                }
+                2 => {
+                    h.teleport_wildy(location(3004, 3947, 0))?;
+                    *counter = counter.wrapping_add(1);
+                    out(h)?;
+                }
+                3 => {
+                    out(h)?;
+                }
+                _ => {}
+            }
+            Ok(true)
+        }
+        AgilityPulse::WildLogFail => {
+            h.face_location(location(2998, 3944, 0))?;
+            let hit = hit_amount(h)?;
+            fail(
+                h,
+                location(2998, 10345, 0),
+                Some((770, Priority::Mid)),
+                hit,
+                Some("You slip and fall onto the spikes below."),
+            )?;
+            Ok(true)
+        }
+        AgilityPulse::WildRockReset => {
+            h.animator_reset()?;
+            Ok(true)
         }
     }
 }
@@ -1261,6 +1444,190 @@ pub fn barbarian_configure<H: Host + ?Sized>(h: &mut H) -> Result<()> {
         h.register_npc_option(id, "pick-up")?;
     }
     h.define_guard_dialogue()
+}
+
+/// `WildernessCourse.handle(player, node, option)`: always true.
+pub fn wild_handle<H: Host + ?Sized>(h: &mut H, object: Scenery) -> Result<bool> {
+    get_course(h, WILD_CLASS)?;
+    match object.id {
+        2309 => {
+            if h.player_location()?[1] > 3916 || h.level(AGILITY)? >= 52 {
+                h.autowalk_door(object)?;
+                if h.player_location()?[1] <= 3916 {
+                    wild_entrance_obstacle(h, object)?;
+                }
+            } else {
+                h.send_dialogue("You need an Agility level of at least 52 to enter.")?;
+            }
+        }
+        2307 | 2308 => {
+            h.autowalk_door(object)?;
+            wild_entrance_obstacle(h, object)?;
+        }
+        2288 => {
+            if object.location[1] == 3948 {
+                h.api_message("You can't do that from here.")?;
+                return Ok(true);
+            }
+            if h.level(AGILITY)? < 49 {
+                h.send_dialogue("You need an Agility level of at least 49 to do this.")?;
+                return Ok(true);
+            }
+            h.lock_for(10)?;
+            h.submit_pulse(AgilityPulse::WildPipe { counter: 0 })?;
+        }
+        2283 => wild_rope_swing(h, object)?,
+        37704 => {
+            h.lock_for(50)?;
+            let failed = has_failed(h, 1, 0.3)?;
+            h.queue_stones(0, failed)?;
+        }
+        2297 => {
+            let failed = has_failed(h, 1, 0.5)?;
+            let end = if failed {
+                location(2998, 3945, 0)
+            } else {
+                location(2994, 3945, 0)
+            };
+            h.api_message("You walk carefully across the slippery log...")?;
+            let start = h.player_location()?;
+            walk(
+                h,
+                Walk {
+                    course_index: if failed { -1 } else { 3 },
+                    start,
+                    end,
+                    animation: Some(155),
+                    experience: if failed { 0.0 } else { 20.0 },
+                    message: (!failed).then(|| "You skillfully edge across the gap.".into()),
+                    infinite_run: false,
+                },
+            )?;
+            if failed {
+                h.submit_pulse(AgilityPulse::WildLogFail)?;
+            }
+        }
+        2328 => {
+            force_walk(
+                h,
+                4,
+                Some(location(2994, 3937, 0)),
+                Some(location(2994, 3933, 0)),
+                Some(animation(740)),
+                8,
+                0.0,
+                Some("You reach the top."),
+                None,
+            )?;
+            h.submit_pulse(AgilityPulse::WildRockReset)?;
+        }
+        _ => {}
+    }
+    Ok(true)
+}
+
+/// `handleEntranceObstacle(player, object)`: the pulse draws its `fail`
+/// when it is made.
+fn wild_entrance_obstacle<H: Host + ?Sized>(h: &mut H, object: Scenery) -> Result<()> {
+    let failed = has_failed(h, 1, 0.3)?;
+    h.submit_pulse(AgilityPulse::WildEntrance {
+        counter: 0,
+        fail: failed,
+        object_id: object.id,
+    })
+}
+
+/// WildernessCourse's `handleRopeSwing(player, object)`.
+fn wild_rope_swing<H: Host + ?Sized>(h: &mut H, object: Scenery) -> Result<()> {
+    if h.player_location()?[1] < 3554 {
+        return h.api_message("You cannot do that from here.");
+    }
+    if h.wild_rope_delay()? > h.world_ticks()? {
+        return h.api_message("The rope is being used.");
+    }
+    if has_failed(h, 1, 0.1)? {
+        let hit = hit_amount(h)?;
+        return fail(
+            h,
+            location(3005, 10357, 0),
+            None,
+            hit,
+            Some("You slip and fall to the pit below."),
+        );
+    }
+    let ticks = h.world_ticks()?;
+    h.set_wild_rope_delay(ticks.wrapping_add(2))?;
+    h.scenery_animation(object, 497)?;
+    let at = h.player_location()?;
+    force_walk_delayed(
+        h,
+        1,
+        Some(at),
+        Some(location(3005, 3958, 0)),
+        Some(animation(751)),
+        50,
+        20.0,
+        Some("You skillfully swing across."),
+        1,
+    )?;
+    Ok(())
+}
+
+/// The stepping stones' queued script at `stage`, with the `fail` it
+/// captured: the script's answer.
+pub fn wild_stones<H: Host + ?Sized>(h: &mut H, stage: i32, failed: bool) -> Result<bool> {
+    let course_index = if stage == 5 { 2 } else { -1 };
+    let start = h.player_location()?;
+    let end = transform(h.player_location()?, -1, 0, 0);
+    let xp = if stage == 5 { 20.0 } else { 0.0 };
+    let message = (stage == 0).then_some("You carefully start crossing the stepping stones...");
+    force_walk(
+        h,
+        course_index,
+        Some(start),
+        Some(end),
+        Some(animation(741)),
+        10,
+        xp,
+        message,
+        None,
+    )?;
+    if stage == 2 && failed {
+        let hit = (f64::from(h.lifepoints()?) * 0.26) as i32;
+        fail(
+            h,
+            location(3001, 3963, 0),
+            Some((771, Priority::Mid)),
+            hit,
+            Some("... You lose your footing and fall into the lava."),
+        )?;
+        return h.stop_executing();
+    }
+    if stage == 5 {
+        let player = h.player();
+        h.unlock(player)?;
+        return h.stop_executing();
+    }
+    h.delay_script(2)
+}
+
+/// `WildernessCourse.getDestination(node, n)`.
+pub fn wild_destination(n: Scenery) -> Option<Location> {
+    match n.id {
+        2283 => Some(location(3005, 3953, 0)),
+        37704 => Some(location(3002, 3960, 0)),
+        2297 => Some(location(3002, 3945, 0)),
+        2328 => Some(transform(n.location, 0, 1, 0)),
+        _ => None,
+    }
+}
+
+/// `WildernessCourse.configure()`.
+pub fn wild_configure<H: Host + ?Sized>(h: &mut H) -> Result<()> {
+    for (id, option) in WILD_OPTIONS {
+        h.register_option(id, option)?;
+    }
+    Ok(())
 }
 
 /// A logout listener's body.

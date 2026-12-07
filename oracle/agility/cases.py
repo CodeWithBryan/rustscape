@@ -24,6 +24,19 @@ BARB = [(2115, "open", [2545, 3569, 0], [2545, 3570, 0]), (2116, "open", [2546, 
         (1948, "climb-over", [2542, 3553, 0], [2541, 3553, 0]), (999, "x", [0, 0, 0], [0, 0, 0])]
 
 
+# The Wilderness course: id, option, where it is, and where a player stands to use it.
+WILD = [(2309, "open", [2998, 3917, 0], [[2998, 3916, 0], [2998, 3918, 0]]),
+        (2308, "open", [2998, 3931, 0], [[2998, 3932, 0], [2998, 3930, 0]]),
+        (2307, "open", [2997, 3931, 0], [[2997, 3932, 0]]),
+        (2288, "squeeze-through", [3004, 3938, 0], [[3004, 3937, 0]]),
+        (2288, "squeeze-through", [3004, 3948, 0], [[3004, 3949, 0]]),
+        (2283, "swing-on", [3005, 3952, 0], [[3005, 3953, 0], [3005, 3550, 0]]),
+        (37704, "cross", [3001, 3960, 0], [[3002, 3960, 0]]),
+        (2297, "walk-across", [3001, 3945, 0], [[3002, 3945, 0]]),
+        (2328, "climb", [2994, 3936, 0], [[2994, 3937, 0]]),
+        (999, "x", [0, 0, 0], [[0, 0, 0]])]
+
+
 SC = "content.global.skill.agility.shortcuts."
 # Each shortcut class, the objects its handlers sit on (id, option, where it is) and places a player stands.
 SHORTCUTS = [
@@ -236,6 +249,48 @@ def requests():
     add(state(at=[2578, 9506, 0], level=99), [op("shortcut_configure", **{"class": SC + "PipeShortcut"}),
                                               op("shortcut_handle", id=2290, loc=[2577, 9506, 0], option="squeeze-through")]
         + pulses(0, 0, 1, 2))
+    # The Wilderness course: configure, each obstacle from each side, at each level, failing and not, with its
+    # pulses and queued script run out.
+    add(state(), [op("configure", wild=True)])
+    doors = {"2998,3917,0": 2309, "2998,3931,0": 2308}
+    for id, option, loc, stands in WILD:
+        for seed in [1, 2, 3, 4]:
+            for level in [1, 49, 52, 99]:
+                for at in stands:
+                    st = state(at=at, level=level, seed=seed, durations={"771": 3, "770": 2})
+                    if seed != 4:
+                        st["objects"] = doors
+                    ops = [op("extension", wild=True)] if seed % 2 else []
+                    ops += [op("handle", wild=True, id=id, loc=loc, option=option)]
+                    ops += pulses(*([0] * 17)) + pulses(1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7)
+                    ops += [op("script", k=0, stage=stage) for stage in range(7)]
+                    ops += [op("stop", k=k) for k in range(8)] + pulses(1, 2, 3, 4, 5, 6, 7)
+                    ops += [op("logout", key="agility"), op("logout", key="forcewalk")]
+                    add(st, ops)
+    # The entrance from the south with the player on the walk's start when the walk begins.
+    for seed in range(1, 7):
+        for level in [1, 99]:
+            st = state(at=[2998, 3916, 0], level=level, seed=seed, durations={"771": 3})
+            st["objects"] = doors
+            add(st, [op("extension", wild=True), op("handle", wild=True, id=2309, loc=[2998, 3917, 0], option="open"),
+                     op("pulse", k=0), set_(at=[2998, 3917, 0])] + pulses(*([0] * 16)) + pulses(1, 2, 3, 1, 2, 3)
+                + [op("stop", k=k) for k in range(4)] + [op("logout", key="agility")])
+    for id, option, loc, stands in WILD:
+        for at in stands:
+            add(state(at=at), [op("destination", wild=True, id=id, loc=loc)])
+    # The rope in use, and the hit of a fall at each lifepoints.
+    for ticks, delay_set in [(100, 99), (100, 101), (100, 102)]:
+        add(state(at=[3005, 3953, 0], ticks=ticks, seed=7, level=99),
+            [op("handle", wild=True, id=2283, loc=[3005, 3952, 0], option="swing-on"), set_(ticks=delay_set),
+             op("handle", wild=True, id=2283, loc=[3005, 3952, 0], option="swing-on")])
+    for lifepoints in [1, 10, 50, 99]:
+        for seed in range(1, 9):
+            add(state(at=[3002, 3960, 0], level=1, seed=seed, lifepoints=lifepoints),
+                [op("handle", wild=True, id=37704, loc=[3001, 3960, 0], option="cross")]
+                + [op("script", k=0, stage=stage) for stage in range(6)] + pulses(*range(6)))
+    # A lap of flags: the pipe's 0, the rope's 1, the stones' 2, the log's 3 and the rock's 4 pay the lap.
+    add(state(), [op("extension", wild=True)] + [op("setObstacleFlag", index=i) for i in range(5)]
+        + [op("getCourse", wild=True), op("getCourse"), op("getCourse", wild=True)])
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

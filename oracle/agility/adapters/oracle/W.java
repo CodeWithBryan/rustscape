@@ -25,6 +25,19 @@ public final class W {
     public static final List<NPC> npcs = new ArrayList<>();
     public static final List<Pulse> pulses = new ArrayList<>();
     public static Object extension;
+    /** The scripts queueScript was given this case, by "sI". */
+    public static final List<kotlin.jvm.functions.Function1<Integer, Boolean>> scripts = new ArrayList<>();
+    public static String script(kotlin.jvm.functions.Function1<Integer, Boolean> s) {
+        scripts.add(s);
+        return "s" + (scripts.size() - 1);
+    }
+    /** RegionManager.getObject: the case's declared "objects" ("x,y,z" to an id). */
+    public static Integer objectAt(Location l) {
+        Object all = state.get("objects");
+        if (all == null) return null;
+        Object id = ((JSONObject) all).get(l.getX() + "," + l.getY() + "," + l.getZ());
+        return id == null ? null : ((Number) id).intValue();
+    }
     /** The option handlers put on scenery definitions this case, by "id:option:name". */
     public static final java.util.Map<String, Object> handlers = new java.util.HashMap<>();
     public static JSONObject state;
@@ -81,6 +94,14 @@ public final class W {
         f.setAccessible(true);
         return f.get(of);
     }
+    private static boolean hasCounter(Class<?> c) {
+        try {
+            c.getDeclaredField("counter");
+            return true;
+        } catch (NoSuchFieldException e) {
+            return false;
+        }
+    }
     /** Each kept pulse: its class, its delay and, for a movement, whether it runs, its speeds and direction. */
     @SuppressWarnings("unchecked")
     public static JSONArray describe() {
@@ -97,7 +118,7 @@ public final class W {
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalStateException(e);
                 }
-            } else if (p.getClass().getName().contains("getSwimPulse")) {
+            } else if (hasCounter(p.getClass())) {
                 try {
                     row.add(field(p.getClass(), p, "counter"));
                 } catch (ReflectiveOperationException e) {

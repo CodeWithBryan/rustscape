@@ -238,8 +238,8 @@ listeners, quests, tutorial, content item, NPC and scenery handlers other
 than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
-other than the Gnome Stronghold and Barbarian Outpost courses' and the first
-eight agility shortcuts' (docs/agility.md),
+other than the Gnome Stronghold, Barbarian Outpost and Wilderness courses'
+and the first eight agility shortcuts' (docs/agility.md),
 the command bodies listed below as refused, quick chat, abuse reports, the
 Grand Exchange and every handler listed below as refused are not installed,
 and every such call is answered by name below.
@@ -1906,7 +1906,9 @@ reach with `dev = false`.
   Kharid pit, Zanaris squeeze, strange floor, pipes, monkey bars) are their objects' option
   handlers, with their ForceMovements and pulses on the world pulser, the
   level dialogue and the diary tasks; the card's and the
-  scorpions' item and NPC options are not registered. The other courses
+  scorpions' item and NPC options are not registered. The Wilderness
+  course is installed too (its gates' autowalk, the pipe's
+  WILDY_TELEPORT, the stepping stones' queued script). The other courses
   and the shortcuts are not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with

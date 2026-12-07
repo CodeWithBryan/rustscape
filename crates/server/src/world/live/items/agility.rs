@@ -63,6 +63,9 @@ use std::collections::{BTreeMap, HashMap};
 /// The anonymous classes' names (`getClass().getName()`), for the pulse
 /// runner's metrics.
 const HANDLER: &str = "content.global.skill.agility.AgilityHandler";
+/// The stepping stones' queued lambda.
+const WILD_STONES_LAMBDA: &str =
+    "content.global.skill.agility.WildernessCourse$handleSteppingStones$1";
 
 /// The course object on its obstacles' scenery definitions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +74,8 @@ pub enum CoursePlugin {
     Gnome,
     /// BarbarianOutpostCourse.
     Barbarian,
+    /// WildernessCourse.
+    Wilderness,
     /// One AgilityShortcut object.
     Shortcut(Shortcut),
 }
@@ -80,6 +85,7 @@ impl CoursePlugin {
         match self {
             Self::Gnome => ag::GNOME_CLASS,
             Self::Barbarian => ag::BARB_CLASS,
+            Self::Wilderness => ag::WILD_CLASS,
             Self::Shortcut(s) => s.class(),
         }
     }
@@ -109,8 +115,12 @@ pub struct AgilityWorld {
     pub plugin: Option<option_handler::Handle>,
     /// The BarbarianOutpostCourse plugin.
     pub barbarian: Option<option_handler::Handle>,
+    /// The WildernessCourse plugin.
+    pub wilderness: Option<option_handler::Handle>,
     /// BarbarianOutpostCourse's companion `ropeDelay`.
     rope_delay: i32,
+    /// WildernessCourse's companion `ropeDelay`.
+    wild_rope_delay: i32,
     /// The scenery animations flagged on chunks this tick
     /// (`AnimateObjectUpdateFlag`): the object's location, type and
     /// rotation and the animation id.
@@ -166,6 +176,8 @@ struct Agile<'a> {
     plugin: Option<option_handler::Handle>,
     /// The scenery node of `handle`.
     object: Option<doors::Handle>,
+    /// The scene objects `RegionManager.getObject` answered.
+    region_objects: Vec<doors::Handle>,
 }
 impl<'a> Agile<'a> {
     fn new(live: &'a mut Live, p: Option<P>) -> Self {
@@ -174,6 +186,7 @@ impl<'a> Agile<'a> {
             p,
             plugin: None,
             object: None,
+            region_objects: Vec::new(),
         }
     }
     fn p(&self) -> Result<P> {
@@ -430,12 +443,18 @@ impl Host for Agile<'_> {
             AgilityPulse::Walk { delay, .. } => (*delay, true, "$8"),
             // BarbarianOutpostCourse.getSwimPulse: `Pulse(1, player)`.
             AgilityPulse::Swim { .. } => (1, true, "$swim"),
+            AgilityPulse::WildEntrance { .. } => (1, true, "$handleEntranceObstacle$1"),
+            AgilityPulse::WildPipe { .. } => (1, true, "$handlePipe$1"),
+            AgilityPulse::WildLogFail => (5, true, "$handleLogBalance$1"),
+            AgilityPulse::WildRockReset => (4, true, "$handleRockClimb$1"),
             AgilityPulse::Approach { .. } => {
                 return unbound("AgilityHandler.walk's MovementPulse as a world pulse");
             }
         };
         let name = if class == "$swim" {
             format!("{}$getSwimPulse$1", ag::BARB_CLASS)
+        } else if class.starts_with("$handle") {
+            format!("{}{class}", ag::WILD_CLASS)
         } else {
             format!("{HANDLER}{class}")
         };
@@ -705,8 +724,28 @@ impl Host for Agile<'_> {
     fn open_dialogue(&mut self, _: i32) -> Result<()> {
         unbound("BarbarianGuardDialogue (dialogue 384)")
     }
-    fn autowalk_door(&mut self, _: Scenery) -> Result<()> {
-        unbound("ContentAPI.handleAutowalkDoor of the Barbarian Outpost gates (BarcrawlManager)")
+    fn autowalk_door(&mut self, door: Scenery) -> Result<()> {
+        // ContentAPI handleAutowalkDoor(player, door): DoorActionHandler's
+        // end location, then the walk-through (super::doors); the answer is
+        // not read. The door is the option's node or an object
+        // `RegionManager.getObject` answered.
+        let p = self.p()?;
+        let same = |o: &doors::Handle| {
+            let o = o.read();
+            o.id == door.id && o.location.coordinates() == door.location
+        };
+        let handle = self
+            .object
+            .iter()
+            .chain(self.region_objects.iter())
+            .find(|o| same(o))
+            .cloned()
+            .ok_or_else(|| Error::Binding("an autowalk door that is not a scene object".into()))?;
+        let mut opener = super::doors::Opener { live: self.live };
+        let end = doors::end_location(&mut opener, p.node(), &handle).map_err(fail)?;
+        doors::autowalk(&mut opener, p.node(), &handle, end)
+            .map(|_| ())
+            .map_err(fail)
     }
     fn rope_delay(&mut self) -> Result<i32> {
         Ok(self.live.round.agility.rope_delay)
@@ -735,9 +774,6 @@ impl Host for Agile<'_> {
             .skip("ClassScanner.definePlugin(BarbarianGuardDialogue)");
         Ok(())
     }
-}
-
-impl ShortcutHost for Agile<'_> {
     fn send_dialogue(&mut self, text: &str) -> Result<()> {
         // `getDialogueInterpreter().sendDialogue(text)`: one line.
         let p = self.p()?;
@@ -748,6 +784,82 @@ impl ShortcutHost for Agile<'_> {
         self.live.inner.drain(&p);
         sent.map(|_| ()).map_err(fail)
     }
+    fn wild_rope_delay(&mut self) -> Result<i32> {
+        Ok(self.live.round.agility.wild_rope_delay)
+    }
+    fn set_wild_rope_delay(&mut self, value: i32) -> Result<()> {
+        self.live.round.agility.wild_rope_delay = value;
+        Ok(())
+    }
+    fn teleport_wildy(&mut self, [x, y, z]: fm::Location) -> Result<bool> {
+        // `player.teleporter.send(location, INSTANT, WILDY_TELEPORT)`.
+        let p = self.p()?;
+        let at = Location::new(x, y, z);
+        self.live
+            .with_teleports(|t| {
+                let manager = crate::world::teleport::Host::teleporter(t, &p)?;
+                manager.send(
+                    t,
+                    Some(&at),
+                    Some(crate::world::teleport::TeleportType::Instant),
+                    crate::world::teleport::WILDY_TELEPORT,
+                )
+            })
+            .map_err(fail)
+    }
+    fn region_object(&mut self, [x, y, z]: fm::Location) -> Result<Option<Scenery>> {
+        // RegionManager.getObject(location): the scene's object there.
+        let walk = &mut self.live.walk;
+        let object = walk
+            .scene
+            .context(&mut walk.maps)
+            .object(Location::new(x, y, z), -1, -1)
+            .map_err(fail)?;
+        Ok(object.map(|o| {
+            self.region_objects.push(o.clone());
+            let o = o.read();
+            Scenery {
+                id: o.id,
+                location: o.location.coordinates(),
+            }
+        }))
+    }
+    fn animator_reset(&mut self) -> Result<()> {
+        let p = self.p()?;
+        let animator = self.live.inner.canonical(&p).animator.clone();
+        animator.reset(&mut self.live.walk.animations).map_err(fail)
+    }
+    fn queue_stones(&mut self, delay: i32, fail_: bool) -> Result<()> {
+        // `queueScript(player, delay, QueueStrength.SOFT) { stage -> ... }`.
+        let p = self.p()?;
+        let function = crate::world::interaction_listeners::Function::new(
+            crate::world::interaction_listeners::FunctionKind::Void,
+            WILD_STONES_LAMBDA,
+            super::super::scripts::Queued::WildStones(fail_),
+        );
+        let call = super::super::scripts::ScriptCall::Queue(
+            function,
+            delay,
+            crate::scripts::Strength::Soft,
+            false,
+        );
+        self.live.script_call(&p, call).map(|_| ()).map_err(fail)
+    }
+    fn delay_script(&mut self, ticks: i32) -> Result<bool> {
+        let p = self.p()?;
+        self.live
+            .script_call(&p, super::super::scripts::ScriptCall::Delay(ticks))
+            .map_err(fail)
+    }
+    fn stop_executing(&mut self) -> Result<bool> {
+        let p = self.p()?;
+        self.live
+            .script_call(&p, super::super::scripts::ScriptCall::Stop)
+            .map_err(fail)
+    }
+}
+
+impl ShortcutHost for Agile<'_> {
     fn diary_finish(&mut self, kind: usize, level: i32, index: i32) -> Result<()> {
         let p = self.p()?;
         super::super::subclasses::with_diaries(self.live, &p, |h, owner| {
@@ -861,6 +973,7 @@ impl Live {
             let course = match class {
                 ag::GNOME_CLASS => CoursePlugin::Gnome,
                 ag::BARB_CLASS => CoursePlugin::Barbarian,
+                ag::WILD_CLASS => CoursePlugin::Wilderness,
                 c if sc::CLASSES.contains(&c) => {
                     // The shortcut class's `newInstance(null)`.
                     let mut host = Agile::new(self, None);
@@ -871,17 +984,17 @@ impl Live {
             };
             let plugin = option_handler::Handler::new(class, course);
             let world = &mut self.round.agility;
-            if course == CoursePlugin::Gnome {
-                world.plugin = Some(plugin.clone());
-            } else {
-                world.barbarian = Some(plugin.clone());
+            match course {
+                CoursePlugin::Gnome => world.plugin = Some(plugin.clone()),
+                CoursePlugin::Barbarian => world.barbarian = Some(plugin.clone()),
+                _ => world.wilderness = Some(plugin.clone()),
             }
             let mut host = Agile::new(self, None);
             host.plugin = Some(plugin);
-            if course == CoursePlugin::Gnome {
-                ag::gnome_configure(&mut host)
-            } else {
-                ag::barbarian_configure(&mut host)
+            match course {
+                CoursePlugin::Gnome => ag::gnome_configure(&mut host),
+                CoursePlugin::Barbarian => ag::barbarian_configure(&mut host),
+                _ => ag::wild_configure(&mut host),
             }
             .map_err(|e| format!("{class}.configure: {e:?}"))?;
         }
@@ -909,6 +1022,7 @@ impl Live {
             CoursePlugin::Barbarian => {
                 ag::barbarian_handle(&mut host, ag::Target::Scenery(scenery))
             }
+            CoursePlugin::Wilderness => ag::wild_handle(&mut host, scenery),
             CoursePlugin::Shortcut(s) => {
                 let rotation = object.read().rotation;
                 sc::handle(&mut host, s, scenery, rotation)
@@ -985,6 +1099,19 @@ impl Live {
         };
         self.inner.drain(&p);
         Some(result.map_err(bind))
+    }
+
+    /// WildernessCourse's stepping stones' queued script at `stage`.
+    pub fn agility_stones_queued(
+        &mut self,
+        p: &P,
+        fail: bool,
+        stage: i32,
+    ) -> crate::scripts::Result<bool> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = ag::wild_stones(&mut host, stage, fail);
+        self.inner.drain(p);
+        result.map_err(|e| crate::scripts::Error::Binding(format!("WildernessCourse: {e:?}")))
     }
 
     /// AgilityHandler.walk's MovementPulse arrived: `walk(...)` again,

@@ -4,6 +4,7 @@ import content.global.skill.agility.AgilityCourse;
 import content.global.skill.agility.AgilityHandler;
 import content.global.skill.agility.BarbarianOutpostCourse;
 import content.global.skill.agility.GnomeStrongholdCourse;
+import content.global.skill.agility.WildernessCourse;
 import core.game.node.entity.impl.Animator.Priority;
 import core.game.node.entity.player.Player;
 import core.game.node.scenery.Scenery;
@@ -24,6 +25,7 @@ import org.json.simple.parser.JSONParser;
 public final class Oracle {
     private static GnomeStrongholdCourse course;
     private static BarbarianOutpostCourse barbarian;
+    private static WildernessCourse wilderness;
     private static Random random;
 
     public static void main(String[] args) throws Throwable {
@@ -50,6 +52,7 @@ public final class Oracle {
         W.pulses.clear();
         W.extension = null;
         W.handlers.clear();
+        W.scripts.clear();
         // The course's statics: USED_PIPES and TRAINERS start empty in each case.
         java.lang.reflect.Field companion = GnomeStrongholdCourse.class.getDeclaredField("USED_PIPES");
         companion.setAccessible(true);
@@ -63,9 +66,14 @@ public final class Oracle {
         java.lang.reflect.Field rope = BarbarianOutpostCourse.class.getDeclaredField("ropeDelay");
         rope.setAccessible(true);
         rope.setInt(null, 0);
+        java.lang.reflect.Field wildRope = WildernessCourse.class.getDeclaredField("ropeDelay");
+        wildRope.setAccessible(true);
+        wildRope.setInt(null, 0);
+        restoreStaticAnimations();
         random.setSeed(((Number) W.state.get("seed")).longValue());
         course = new GnomeStrongholdCourse();
         barbarian = new BarbarianOutpostCourse();
+        wilderness = new WildernessCourse();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -82,6 +90,29 @@ public final class Oracle {
             results.add(result);
         }
         return results;
+    }
+
+    /** The classes whose static Animation objects ForceMovement.run may raise. */
+    private static final String[] ANIMATION_OWNERS = {
+        "core.game.node.entity.impl.ForceMovement",
+        "content.global.skill.agility.shortcuts.FenceJumpShortcut",
+        "content.global.skill.agility.shortcuts.StrangeFloorShortcut",
+        "content.global.skill.agility.shortcuts.AlKharidPitShortcut",
+        "content.global.skill.agility.shortcuts.ZanarisSqueezeShortcut",
+    };
+    private static final java.util.Map<java.lang.reflect.Field, Priority> PRISTINE = new java.util.HashMap<>();
+    /** Each case starts with the static animations' priorities as the classes made them. */
+    private static void restoreStaticAnimations() throws Throwable {
+        for (String name : ANIMATION_OWNERS) {
+            for (java.lang.reflect.Field f : Class.forName(name).getDeclaredFields()) {
+                if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType() != Animation.class) continue;
+                f.setAccessible(true);
+                Animation a = (Animation) f.get(null);
+                if (a == null) continue;
+                Priority p = PRISTINE.putIfAbsent(f, a.getPriority());
+                if (p != null) a.setPriority(p);
+            }
+        }
     }
 
     private static Object courseState() {
@@ -114,6 +145,7 @@ public final class Oracle {
     }
 
     private static boolean barb(JSONObject op) { return Boolean.TRUE.equals(op.get("barb")); }
+    private static boolean wild(JSONObject op) { return Boolean.TRUE.equals(op.get("wild")); }
     /** The node of a barbarian handle: a scenery, or an item or NPC of the declared id. */
     private static core.game.node.Node node(JSONObject op) {
         String kind = (String) op.get("node");
@@ -131,14 +163,18 @@ public final class Oracle {
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
                 return null;
             case "configure":
+                if (wild(op)) return wilderness.newInstance(null).getClass().getName();
                 return (barb(op) ? barbarian.newInstance(null) : course.newInstance(null)).getClass().getName();
             case "handle":
+                if (wild(op)) return wilderness.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
                 return barb(op) ? barbarian.handle(p, node(op), text(op, "option"))
                         : course.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
             case "destination":
+                if (wild(op)) return W.loc(wilderness.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
                 return W.loc(barb(op) ? barbarian.getDestination(p, node(op))
                         : course.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
             case "getCourse":
+                if (wild(op)) return wilderness.getCourse(p).getClass().getName();
                 return (barb(op) ? barbarian.getCourse(p) : course.getCourse(p)).getClass().getName();
             case "shortcut_configure":
                 ((core.plugin.Plugin<?>) Class.forName(text(op, "class")).getDeclaredConstructor().newInstance()).newInstance(null);
@@ -153,7 +189,8 @@ public final class Oracle {
             }
             case "extension":
                 W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p)
-                        : Boolean.TRUE.equals(op.get("barb")) ? new BarbarianOutpostCourse(p) : null;
+                        : Boolean.TRUE.equals(op.get("barb")) ? new BarbarianOutpostCourse(p)
+                        : wild(op) ? new WildernessCourse(p) : null;
                 return null;
             case "flag":
                 ((AgilityCourse) W.extension).flag(n(op, "index"));
@@ -206,6 +243,9 @@ public final class Oracle {
                 if (n(op, "k") >= W.pulses.size()) return "no pulse";
                 W.pulses.get(n(op, "k")).stop();
                 return null;
+            case "script":
+                if (n(op, "k") >= W.scripts.size()) return "no script";
+                return W.scripts.get(n(op, "k")).invoke(n(op, "stage"));
             case "logout": {
                 kotlin.jvm.functions.Function1<Player, kotlin.Unit> listener = p.logoutListeners.get(text(op, "key"));
                 if (listener == null) return "none";

@@ -91,6 +91,8 @@ pub enum Queued {
     /// A bolt, dart, limb, gem or grapple script of `fletching_ammo` with
     /// its amount.
     Ammo(crate::world::fletching_ammo::Script, i32),
+    /// WildernessCourse's stepping stones: the `fail` the script captured.
+    WildStones(bool),
 }
 impl NativeObject for Queued {}
 
@@ -431,6 +433,7 @@ impl Live {
                 }
                 Some(Queued::BoneBury(id, item)) => self.bone_bury_queued(&p, *id, item),
                 Some(Queued::AltarTrap) => self.altar_trap_queued(&p),
+                Some(Queued::WildStones(fail)) => self.agility_stones_queued(&p, *fail, stage),
                 Some(Queued::LogCraft(craft, amount)) => {
                     self.log_fletching_queued(&p, *craft, *amount, stage)
                 }

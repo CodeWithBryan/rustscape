@@ -1886,6 +1886,7 @@ async fn drive(
                 "usewith" => use_with_scenario(address, saves).await,
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
+                "agilitymore" => agility_more_parts(address, &saves.join("players")).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
@@ -6644,6 +6645,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     agility_part(address, &players).await;
     barbarian_part(address, &players).await;
     shortcuts_part(address, &players).await;
+    agility_more_parts(address, &players).await;
 }
 
 /// The chest part of the gather scenario: ThievableChestPlugin on the
@@ -8711,6 +8713,151 @@ async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path
     .await;
     eprintln!("barsrun swung across the Edgeville monkey bars to (3120, 9964)");
     bars.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The agility courses and shortcuts after the first shortcuts
+/// (`RS09_LIVE_SCENARIOS=agilitymore` runs them alone).
+async fn agility_more_parts(address: std::net::SocketAddr, players: &std::path::Path) {
+    wilderness_course_part(address, players).await;
+}
+
+/// A saved character at Agility `level` with the tutorial complete (so the
+/// experience is not capped at 175), logged in past the welcome screen.
+async fn agile_login(
+    address: std::net::SocketAddr,
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    level: &str,
+    inventory: &[(i32, i32, i32)],
+) -> Client {
+    write_save_with(players, "traceone", name, at, inventory, |save| {
+        save["skills"][16]["static"] = Value::String(level.into());
+        save["skills"][16]["dynamic"] = Value::String(level.into());
+        save["skills"][16]["experience"] = Value::String("0.0".into());
+        save.as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+    });
+    let (code, client) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut client = client.unwrap();
+    client
+        .until(Duration::from_secs(10), "the agility player's lobby", |c| {
+            c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+        })
+        .await;
+    client.send(button(378, 140)).await;
+    client
+        .until(
+            Duration::from_secs(10),
+            "the agility player's rebuild",
+            |c| c.base.is_some() && !c.updates.is_empty(),
+        )
+        .await;
+    client
+}
+
+/// Whether the client stands on `to`.
+fn stands(c: &Client, to: [i32; 3]) -> bool {
+    c.base.is_some() && {
+        let [x, y, _] = c.position();
+        [x, y, c.players.plane] == to
+    }
+}
+
+/// The agility experience the client was last told (whole points).
+fn agility_xp(c: &Client) -> Option<i32> {
+    c.skills.get(&16).map(|s| s.1)
+}
+
+/// WildernessCourse, a lap at Agility 99 (which never fails): the
+/// entrance gate 2309 from the south (its autowalk, the ridge walk and the
+/// far gate's autowalk at the pulse's sixteenth tick), the pipe 2288 (its
+/// two delayed forceWalks and the instant WILDY_TELEPORT between them), the
+/// rope swing 2283, the stepping stones 37704 (the queued script's six
+/// hops), the log 2297 and the rocks 2328, whose last forceWalk flags the
+/// fifth obstacle and pays the lap's 499. A player at Agility 51 is refused
+/// the gate.
+async fn wilderness_course_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let mut run = agile_login(address, players, "wildrun", [2998, 3916, 0], "99", &[]).await;
+    let from = run.messages.len();
+    run.send(scenery_option1(2309, 2998, 3917)).await;
+    run.until_pinging(Duration::from_secs(40), "over the ridge", |c| {
+        said(c, from, "You skillfully balance across the ridge...") && c.position()[1] >= 3931
+    })
+    .await;
+    run.pump(Duration::from_millis(3000)).await;
+    eprintln!("wildrun crossed the ridge to {:?}", run.position());
+    assert_eq!(agility_xp(&run), Some(15), "the ridge's 15 experience");
+    run.send(scenery_option1(2288, 3004, 3938)).await;
+    run.until_pinging(Duration::from_secs(40), "through the pipe", |c| {
+        stands(c, [3004, 3950, 0]) && agility_xp(c) == Some(27)
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    run.send(scenery_option1(2283, 3005, 3952)).await;
+    run.until_pinging(Duration::from_secs(40), "over the rope swing", |c| {
+        stands(c, [3005, 3958, 0]) && said(c, from, "You skillfully swing across.")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    run.send(scenery_option1(37704, 3001, 3960)).await;
+    run.until_pinging(Duration::from_secs(40), "over the stepping stones", |c| {
+        stands(c, [2996, 3960, 0])
+            && said(
+                c,
+                from,
+                "You carefully start crossing the stepping stones...",
+            )
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    run.send(scenery_option1(2297, 3001, 3945)).await;
+    run.until_pinging(Duration::from_secs(40), "across the log", |c| {
+        stands(c, [2994, 3945, 0]) && said(c, from, "You skillfully edge across the gap.")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    assert_eq!(
+        agility_xp(&run),
+        Some(87),
+        "the course's experience before the rocks (87.5)"
+    );
+    run.send(scenery_option1(2328, 2994, 3936)).await;
+    run.until_pinging(Duration::from_secs(40), "up the rocks", |c| {
+        stands(c, [2994, 3933, 0]) && said(c, from, "You reach the top.")
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    assert_eq!(agility_xp(&run), Some(586), "a lap's experience (586.5)");
+    eprintln!("wildrun ran a lap of the Wilderness course");
+    run.writer.close(1000, "logout").await.unwrap();
+
+    let mut low = agile_login(address, players, "wildlow", [2998, 3916, 0], "51", &[]).await;
+    let from = low.texts.len();
+    low.send(scenery_option1(2309, 2998, 3917)).await;
+    low.until_pinging(Duration::from_secs(20), "the gate's level dialogue", |c| {
+        let joined: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        joined
+            .join(" ")
+            .contains("You need an Agility level of at least 52 to enter.")
+    })
+    .await;
+    low.pump(Duration::from_millis(1500)).await;
+    assert!(
+        stands(&low, [2998, 3916, 0]),
+        "wildlow stays south of the gate"
+    );
+    eprintln!("wildlow was refused the Wilderness course gate below Agility 52");
+    low.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

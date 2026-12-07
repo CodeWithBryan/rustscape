@@ -1,14 +1,14 @@
-# Agility: the Gnome Stronghold and Barbarian Outpost courses and the first shortcuts (`world::agility`, `world::agility_shortcuts`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses and the first shortcuts (`world::agility`, `world::agility_shortcuts`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
-`AgilityCourse.java`, `GnomeStrongholdCourse.kt` and
-`BarbarianOutpostCourse.kt`, `AgilityShortcut.java` and eight of its
+`AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
+`BarbarianOutpostCourse.kt` and `WildernessCourse.kt`, `AgilityShortcut.java` and eight of its
 subclasses in `shortcuts/` (CrumblingWallShortcut, LogBalanceShortcut,
 FenceJumpShortcut, AlKharidPitShortcut, ZanarisSqueezeShortcut,
 StrangeFloorShortcut, PipeShortcut and MonkeyBarShortcut), over the ported ForceMovement
 (`world::force_movement`, docs/force-movement.md). The other courses
-(Wilderness, Ape Atoll, the brimhaven arena, Werewolf and the rest of the
-package), BarbarianGuardDialogue and the other shortcuts (the bar squeeze,
+(the Brimhaven arena, the Agility Pyramid, the Werewolf course and
+skullball; the pinned source has no Ape Atoll course), BarbarianGuardDialogue and the other shortcuts (the bar squeeze,
 tunnels, stepping stones, rock climbs, basalt rocks, the stile, the rope
 swing and the grapples) are not ported.
 
@@ -21,6 +21,7 @@ swing and the grapples) are not ported.
 | the anonymous Pulses' and the MovementPulse's `pulse` | `AgilityPulse`, `pulse` |
 | `GnomeStrongholdCourse.handle`, `getDestination`, `configure` | `gnome_handle`, `gnome_destination`, `gnome_configure` (`TRAINERS`, `GNOME_OPTIONS`) |
 | `BarbarianOutpostCourse.handle` (and its `handleRopeSwing`, `handleLogBalance`, `handleLedgeBalance`), `getDestination`, `configure`, `getSwimPulse`, the companion `ropeDelay` | `barbarian_handle`, `barbarian_destination`, `barbarian_configure`, `AgilityPulse::Swim`, `Host::rope_delay` (`BARB_SCENERY_OPTIONS`, `BARCRAWL_CARD`, `SCORPIONS`) |
+| `WildernessCourse.handle` (and its `handleEntrance`, `handleEntranceObstacle`, `handlePipe`, `handleRopeSwing`, `handleSteppingStones`, `handleLogBalance`, `handleRockClimb`), `getDestination`, `configure`, the companion `ropeDelay` | `wild_handle`, `wild_destination`, `wild_configure`, `AgilityPulse::{WildEntrance, WildPipe, WildLogFail, WildRockReset}`, `wild_stones` (the queued script), `Host::wild_rope_delay` (`WILD_OPTIONS`) |
 | the "forcewalk" and "agility" logout listeners | `Logout`, `logout` |
 | `AgilityShortcut.handle`, `checkRequirements`, each subclass's `run`, `getDestination` and `newInstance`/`configure` | `agility_shortcuts::handle`, `configure`, `destination` (`Shortcut`, `LOG_BALANCES`, `CLASSES`) |
 | FenceJumpShortcut's, StrangeFloorShortcut's, PipeShortcut's and MonkeyBarShortcut's anonymous Pulses | `ShortcutPulse`, `agility_shortcuts::pulse` (`PIPES`, `MONKEY_BARS`) |
@@ -31,14 +32,17 @@ classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (3037 cases) is recorded from the
+- `fixtures/agility/oracle.jsonl` (3307 cases) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
   with Kotlin 1.8.20/JDK 11 (`oracle/agility/generate.py`, `cargo xtask
   agility-oracle`), and `cargo test -p rs09-server --test all suite::agility::` replays
   every case over this module and compares each result and each recorded
-  call in order. `Math.random` is the JDK's own, seeded per case.
+  call in order. `Math.random` is the JDK's own, seeded per case. The
+  static `Animation` objects `ForceMovement.run` raises (ForceMovement's
+  `WALK_ANIMATION` and the shortcuts' statics) are put back to their
+  first priority before each case, as the replay makes them fresh.
 - What the corpus does not establish (see `scope` in
   `fixtures/agility/provenance.json`): the player, the walking queue, the
   masks, the NPCs, the scenery definitions, the pulser and ContentAPI are
@@ -117,6 +121,39 @@ classes is a required method with no default.
   Yanille bars draw `hasFailed(57, 0.01)`: a failure animates 743 and falls
   to (2599, 9564) for `RandomFunction.random(1, 3)`.
 
+- The Wilderness course's `handle` always answers true. The entrance
+  gate (2309, "open") at Agility 52, or from north of y 3916, runs
+  `handleAutowalkDoor`; from the south it also submits the entrance
+  pulse, which draws `hasFailed(1, 0.3)` when it is made: at its second
+  tick the message and a walk over the ridge from (2998, 3917) to
+  (2998, 3930) paying 15 (a failure walks to (2998, 3924), pays nothing
+  and at the ninth tick falls two tiles aside with animation 771 and the
+  course's hit), a three-tick lock at the fifteenth and the far gate's
+  autowalk (`RegionManager.getObject(2998, 3931)`) at the sixteenth. Below
+  Agility 52 the dialogue "You need an Agility level of at least 52 to
+  enter." The north gates (2307, 2308) autowalk and run the same pulse
+  back south. The message's "fail into the wolf pit" is kept.
+- The pipe (2288, Agility 49, "You need an Agility level of at least 49
+  to do this.") locks 10 and its pulse runs once (`when (counter++)`
+  answers true in its first branch): a forceWalk of (3004, 3937) to
+  (3004, 3940) delayed 1, an instant `teleporter.send(WILDY_TELEPORT)` to
+  (3004, 3947), and a forceWalk of (3004, 3948) to (3004, 3950) delayed
+  5 paying 12.5 and flagging obstacle 0. The northern end says "You can't
+  do that from here.".
+- The rope swing (2283, flag 1) is the Barbarian Outpost's with its own
+  `ropeDelay`, (3005, 3958) and 20 experience; its "y < 3554" side check
+  is copied from the outpost and never refuses here. The stepping stones
+  (37704) lock 50, draw `hasFailed(1, 0.3)` and queue a SOFT script:
+  six one-tile forceWalks west, two ticks apart; a failure at stage 2
+  falls to (3001, 3963) for 26% of the lifepoints, and stage 5 flags
+  obstacle 2, pays 20 and unlocks. The log (2297, flag 3) is a walk paying
+  20, or a walk to its middle and, five ticks later, a fall to (2998,
+  10345) with animation 770. The rocks (2328, flag 4) are a forceWalk of
+  (2994, 3937) to (2994, 3933) and a four-tick pulse that resets the
+  animator; the lap pays 499.
+- `getDestination`: the rope (3005, 3953), the stones (3002, 3960), the
+  log (3002, 3945) and the tile north of a rock; otherwise none.
+
 ## Live world
 
 `world/live/items/agility.rs` runs `newInstance` for each course the class
@@ -166,6 +203,22 @@ option handler of its ids.
   hundred: the swim pulse's messages and its end at (2545, 3542) (the rare
   success is accepted and reported). The ledge's fall and the gates are
   not run live.
+- WildernessCourse is installed in the same scan. ContentAPI
+  `handleAutowalkDoor` is DoorActionHandler's end location and
+  walk-through (`world::doors`, the pick-lock doors' binding) over the
+  option's node or the object `RegionManager.getObject` answered (the
+  scene's object at the tile); `teleporter.send` is the ported
+  TeleportManager (`world::teleport`) with the INSTANT type and
+  `WILDY_TELEPORT`; the stepping stones' script is queued on the player's
+  ScriptProcessor (`Queued::WildStones`) and its `delayScript` and
+  `stopExecuting` are the processor's. `wilderness_course_part`
+  (`RS09_LIVE_SCENARIOS=agilitymore`, and the gather scenario) runs a lap
+  at Agility 99 with the tutorial complete: the gate from (2998, 3916)
+  to the far gate's tile (2998, 3931) with 15 experience, the pipe to
+  (3004, 3950), the rope to (3005, 3958), the stones to (2996, 3960), the
+  log to (2994, 3945) and the rocks to (2994, 3933), 586.5 experience in
+  all; at Agility 51 the gate's level dialogue. The failures (the wolf
+  pit, the rope's fall, the lava, the spikes) are not run live.
 - The shortcuts' ForceMovements go on the world pulser as their own
   pulses (`ForceMovement.pulse` and `stop`), their anonymous Pulses too;
   `sendDialogue` is the interpreter's one-line dialogue and the diary
@@ -190,3 +243,16 @@ option handler of its ids.
   the update masks were not. The other pipes and the Yanille bars
   (and their fall) are not run live. `Entity.animate(animation, delay)`
   is a pulse of its own on the world pulser.
+
+## Rules for changes
+
+- Each original class joins the one corpus (`oracle/agility`): add it to
+  `UNMODIFIED`, adapt only what it calls outside the package (recorded,
+  answered from case state), append its cases at the end of `cases.py`
+  and check that no earlier case's expectation changes.
+- A course is a `CoursePlugin` variant of `world/live/items/agility.rs`
+  installed by its class name from the scan, with its `getDestination`
+  arm in `world/live/walk.rs`; a queued script is a `scripts::Queued`
+  variant whose body runs with the whole world.
+- Run `RS09_LIVE_SCENARIOS=agilitymore` (and the gather scenario's earlier
+  agility parts) after touching the live binding.

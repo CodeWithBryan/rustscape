@@ -28,4 +28,17 @@ fun handleAutowalkDoor(entity: Entity?, door: core.game.node.scenery.Scenery?): 
     return true
 }
 fun lock(entity: Entity, duration: Int) { entity.lock(duration) }
+fun unlock(entity: Entity) { entity.unlock() }
+// The queued scripts are kept for the driver's "script" operation; the processor is not driven.
+fun queueScript(entity: Entity, delay: Int = 1, strength: core.game.interaction.QueueStrength = core.game.interaction.QueueStrength.WEAK, persist: Boolean = false, script: (stage: Int) -> Boolean) {
+    oracle.W.emit("queue_script", oracle.W.label(entity), delay, strength.name, persist, oracle.W.script(script))
+}
+fun delayScript(entity: Entity, ticks: Int): Boolean {
+    oracle.W.emit("delay_script", oracle.W.label(entity), ticks)
+    return false
+}
+fun stopExecuting(entity: Entity): Boolean {
+    oracle.W.emit("stop_executing", oracle.W.label(entity))
+    return true
+}
 fun submitWorldPulse(pulse: Pulse) { oracle.W.emit("world_pulse", oracle.W.keep(pulse)) }
