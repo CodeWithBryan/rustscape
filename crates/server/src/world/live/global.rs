@@ -2069,6 +2069,15 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // ObeliskOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Obelisk => match call.target.as_ref() {
+                    Some(obelisk) => {
+                        let id = obelisk.read().id;
+                        self.obelisk_option(&p, id, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
+                    None => Err(Error::Null),
+                },
                 // WeaveOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Loom => self
                     .weave_handle(&p, call.target.as_ref().map(|loom| loom.read().id))

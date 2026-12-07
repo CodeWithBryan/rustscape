@@ -1906,6 +1906,7 @@ async fn drive(
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
                 "familiar" => familiar_scenario(address, saves).await,
+                "summoning" => summoning_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 "events" => events_scenario(address, saves).await,
@@ -2020,6 +2021,7 @@ async fn drive(
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
     familiar_scenario(address, saves).await;
+    summoning_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
@@ -14334,6 +14336,180 @@ async fn eat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
         "eatone: ate the shrimps (hitpoints 4 -> 7), drank a dose (Strength {} of 1, three doses left)",
         one.skills[&2].0
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Summoning creation at the obelisk 28731 at [2716, 3211, 0]
+/// (ObeliskOptionPlugin, SummoningCreationPlugin, ObeliskHandler and
+/// CreatePulse), played as a player would:
+/// - "Renew-points" (option 2) at Summoning 5 of 10 restores the points; a
+///   second time answers that they are full.
+/// - "Infuse-pouch" (option 1) opens 669; "Infuse-5" (opcode 196) of the
+///   spirit wolf pouch (slot 0) with the items of two makes two pouches,
+///   4.8 experience each, after the obelisk's four-tick wait.
+/// - A pouch used on the obelisk opens 673; "Transform" (155) of the howl
+///   scroll (slot 0) turns one pouch into ten scrolls.
+/// - "Infuse-X" (234) of the dreadfowl pouch (slot 1, level 4) asks for the
+///   amount and, at level 10 with no gold charm left, refuses.
+/// - "Infuse" of the thorny snail pouch (slot 3, level 13) refuses the
+///   level.
+async fn summoning_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let obelisk = (28731, 2716, 3211);
+    let inventory = [
+        (0, 12158, 2),
+        (1, 12183, 20),
+        (2, 12155, 1),
+        (3, 12155, 1),
+        (4, 2859, 1),
+        (5, 2859, 1),
+    ];
+    write_save_with(
+        &players,
+        "traceone",
+        "summoner",
+        [2719, 3211, 0],
+        &inventory,
+        |save| {
+            save["skills"][23]["static"] = Value::String("10".into());
+            save["skills"][23]["dynamic"] = Value::String("5".into());
+            // The experience stays under the 175 an unfinished tutorial caps it at.
+            save["skills"][23]["experience"] = Value::String("0.0".into());
+        },
+    );
+    let mut one = enter(address, "summoner").await;
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+
+    // Renew-points: 5 of 10, then full.
+    let from = one.messages.len();
+    one.send(scenery_option(2, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the points renewed", |c| {
+        said(c, from, "You renew your summoning points.")
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "Summoning back at 10", |c| {
+        c.skills.get(&23).map(|s| s.0) == Some(10)
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(scenery_option(2, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the points already full", |c| {
+        said(c, from, "You already have full summoning points.")
+    })
+    .await;
+    eprintln!(
+        "summoner renewed the summoning points at {:?}",
+        one.position()
+    );
+
+    // Infuse-pouch, then Infuse-5 of the spirit wolf pouch: two are made.
+    let opened = one.opened.len();
+    one.send(scenery_option(1, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the pouch interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 669)
+    })
+    .await;
+    one.send(if_button(196, 669, 15, 0)).await;
+    one.until_pinging(Duration::from_secs(20), "two spirit wolf pouches", |c| {
+        amount(c, 12047) == 2
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        (
+            amount(&one, 12158),
+            amount(&one, 12183),
+            amount(&one, 12155),
+            amount(&one, 2859)
+        ),
+        (0, 6, 0, 0),
+        "the charms, 14 shards, the pouches and the bones are used"
+    );
+    assert_eq!(
+        one.skills.get(&23).map(|s| s.1),
+        Some(9),
+        "two pouches are 9.6 experience"
+    );
+
+    // A pouch used on the obelisk opens 673; Transform makes ten scrolls.
+    let opened = one.opened.len();
+    let slot = (0..28)
+        .find(|&s| {
+            one.containers
+                .get(&93)
+                .and_then(|slots| slots.get(&s))
+                .is_some_and(|(id, _)| *id == 12047)
+        })
+        .expect("a spirit wolf pouch");
+    one.send(use_with_scenery(
+        12047, slot, obelisk.0, obelisk.1, obelisk.2,
+    ))
+    .await;
+    one.until_pinging(Duration::from_secs(20), "the scroll interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 673)
+    })
+    .await;
+    one.send(if_button(155, 673, 15, 0)).await;
+    one.until_pinging(Duration::from_secs(20), "ten howl scrolls", |c| {
+        amount(c, 12425) == 10
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(amount(&one, 12047), 1, "one pouch is transformed");
+
+    // Infuse-X of the dreadfowl pouch: the prompt, then the refusal.
+    let from = one.messages.len();
+    let opened = one.opened.len();
+    one.send(scenery_option(1, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the pouch interface again", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 669)
+    })
+    .await;
+    one.send(if_button(234, 669, 15, 1)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(frame(23, &[&3i32.to_be_bytes()])).await;
+    one.until_pinging(Duration::from_secs(20), "the missing items", |c| {
+        said(c, from, "You don't have the required item(s) to make this.")
+    })
+    .await;
+    // Thorny snail at level 10: the level.
+    let opened = one.opened.len();
+    one.send(scenery_option(1, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the pouch interface a third time",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 669),
+    )
+    .await;
+    one.send(if_button(155, 669, 15, 3)).await;
+    one.until_pinging(Duration::from_secs(20), "the thorny snail's level", |c| {
+        said(
+            c,
+            from,
+            "You need a Summoning level of at least 13 in order to do this.",
+        )
+    })
+    .await;
+    eprintln!("summoner infused two spirit wolf pouches and transformed one into ten howl scrolls");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

@@ -220,6 +220,14 @@ impl interface_packets::Context for Buttons<'_> {
         {
             return self.live.jewellery_button(&Self::p(p), b).map_err(ui);
         }
+        // SummoningCreationPlugin on 669 and 673 (super::items::summoning).
+        if plugin
+            .value::<super::items::summoning::CreationPlugin>()
+            .is_some()
+        {
+            let id = c.read().id;
+            return self.live.summoning_button(&Self::p(p), id, b).map_err(ui);
+        }
         // LeatherCraftInterface on 154 (super::items::crafting_leather).
         if plugin
             .value::<super::items::crafting_leather::LeatherInterface>()

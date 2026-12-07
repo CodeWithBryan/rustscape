@@ -124,6 +124,8 @@ pub enum SceneryPlugin {
     Agility(super::items::agility::CoursePlugin),
     /// RunecraftingPlugin (super::items::runecrafting).
     Runecrafting,
+    /// ObeliskOptionPlugin (super::items::summoning).
+    Obelisk,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -142,6 +144,7 @@ impl SceneryPlugin {
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Agility(course) => course.class(),
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
+            Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -159,6 +162,7 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
+            | Self::Obelisk
             | Self::Agility(_) => true,
             // RunecraftingPlugin.isWalk(): false.
             Self::Runecrafting => false,
@@ -179,6 +183,7 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
+            | Self::Obelisk
             | Self::Agility(_) => false,
             // RunecraftingPlugin.isWalk(player, node): not an item.
             Self::Runecrafting => true,
@@ -200,7 +205,8 @@ impl SceneryPlugin {
             | Self::Churn
             | Self::Loom
             | Self::Agility(_)
-            | Self::Runecrafting => true,
+            | Self::Runecrafting
+            | Self::Obelisk => true,
         }
     }
 }
@@ -291,6 +297,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Runecrafting);
+        }
+        if handler
+            .value::<super::items::summoning::ObeliskPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Obelisk);
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

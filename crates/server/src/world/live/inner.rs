@@ -811,6 +811,15 @@ impl interfaces::Context for Inner {
             .get("runscript")
             .is_some())
     }
+    fn remove_runscript(&mut self) -> interfaces::Result<()> {
+        // `player.removeAttribute("runscript")`: InterfaceManager.close()
+        // inside an amount prompt's handler (the packet's `finally` removes
+        // it again); a DSL callback the attribute marks stays with the
+        // talk state, which the response has already taken.
+        let p = self.current()?;
+        self.canonical(&p).player.attributes().remove("runscript");
+        Ok(())
+    }
 }
 
 impl Inner {

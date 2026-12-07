@@ -1,0 +1,142 @@
+package oracle;
+
+import content.global.skill.summoning.ObeliskOptionPlugin;
+import content.global.skill.summoning.SummoningCreationPlugin;
+import content.global.skill.summoning.SummoningPouch;
+import content.global.skill.summoning.SummoningScroll;
+import core.game.component.Component;
+import core.game.interaction.NodeUsageEvent;
+import core.game.node.item.Item;
+import core.game.node.scenery.Scenery;
+import core.game.world.map.Location;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+
+/** Drives the unmodified summoning creation sources over the recording world, one JSON case per line. */
+public final class Oracle {
+    private static SummoningCreationPlugin creation;
+    private static ObeliskOptionPlugin obelisk;
+
+    public static void main(String[] args) throws Throwable {
+        JSONParser parser = new JSONParser();
+        W.trace = new JSONArray();
+        creation = new SummoningCreationPlugin();
+        creation.newInstance(null);
+        obelisk = new ObeliskOptionPlugin();
+        obelisk.newInstance(null);
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        PrintStream out = new PrintStream(System.out, false, "UTF-8");
+        for (String line; (line = in.readLine()) != null; ) {
+            if (line.isEmpty()) continue;
+            JSONObject c = (JSONObject) parser.parse(line);
+            c.put("expected", run(c));
+            out.println(c.toJSONString());
+        }
+        out.flush();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray run(JSONObject c) throws Exception {
+        W.state = (JSONObject) new JSONParser().parse(((JSONObject) c.get("state")).toJSONString());
+        W.pulse = null;
+        W.input = null;
+        JSONArray results = new JSONArray();
+        for (Object o : (JSONArray) c.get("ops")) {
+            JSONObject op = (JSONObject) o;
+            W.trace = new JSONArray();
+            JSONObject result = new JSONObject();
+            try {
+                result.put("result", step(op));
+            } catch (RuntimeException e) {
+                result.put("throws", failure(e));
+            }
+            result.put("trace", W.trace);
+            results.add(result);
+        }
+        return results;
+    }
+
+    private static String failure(RuntimeException e) {
+        if (e instanceof NullPointerException) return "Null";
+        if (e instanceof ClassCastException) return "Cast";
+        return e.getClass().getName();
+    }
+
+    private static int number(JSONObject op, String key) { return ((Number) op.get(key)).intValue(); }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray ints(int[] values) {
+        JSONArray row = new JSONArray();
+        for (int v : values) row.add(v);
+        return row;
+    }
+
+    private static Object name(Enum<?> e) { return e == null ? null : e.name(); }
+
+    @SuppressWarnings("unchecked")
+    private static Object step(JSONObject op) throws Exception {
+        String kind = (String) op.get("op");
+        switch (kind) {
+            case "registrations": {
+                JSONArray all = new JSONArray();
+                for (String d : W.defined) all.add(W.list("defined", d));
+                for (W.Handler h : W.handlers)
+                    all.add(W.list("addHandler", h.handler.getClass().getName(), h.id, h.type, ints(h.handler.allowedNodes)));
+                for (W.Plugin p : W.plugins)
+                    all.add(W.list("component", p.id, p.plugin.getClass().getName()));
+                for (W.Option o : W.options)
+                    all.add(W.list("option", o.name, o.handler.getClass().getName()));
+                return all;
+            }
+            case "tables": {
+                JSONArray pouches = new JSONArray();
+                for (SummoningPouch p : SummoningPouch.values())
+                    pouches.add(W.list(p.name(), p.getSlot(), p.getPouchId(), p.getLevelRequired(), W.bits(p.getCreateExperience()), W.items(p.getItems())));
+                JSONArray scrolls = new JSONArray();
+                for (SummoningScroll s : SummoningScroll.values())
+                    scrolls.add(W.list(s.name(), s.getSlotId(), s.getItemId(), W.bits(s.getExperience()), s.getLevel(), ints(s.getItems())));
+                JSONArray lookups = new JSONArray();
+                for (int i = -2; i <= 80; i++)
+                    lookups.add(W.list(i, name(SummoningPouch.forSlot(i)), name(SummoningScroll.forId(i))));
+                return W.list(pouches, scrolls, lookups);
+            }
+            case "set":
+                W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
+                return null;
+            case "button":
+                return creation.handle(W.player, new Component(number(op, "component")), number(op, "opcode"), number(op, "button"),
+                                       number(op, "slot"), 0);
+            case "option":
+                return obelisk.handle(W.player, new Scenery(number(op, "id"), new Location(2209, 5344, 0)), (String) op.get("option"));
+            case "use": {
+                // ObeliskHandler.handle with a pouch used on an obelisk, not UseWithHandler.run.
+                W.Handler h = W.handlers.get(0);
+                return h.handler.handle(new NodeUsageEvent(W.player, 0, new Item(number(op, "used")),
+                                                           new Scenery(number(op, "with"), new Location(0, 0, 0))));
+            }
+            case "input": {
+                if (W.input == null) return "no input";
+                Object value = op.get("value");
+                W.input.invoke(value instanceof Number ? (Object) ((Number) value).intValue() : value);
+                return null;
+            }
+            case "pulse": {
+                if (W.pulse == null) return "no pulse";
+                boolean done = W.pulse.pulse();
+                return W.list(done, W.pulse.getDelay(), W.pulse.isRunning());
+            }
+            case "stop": {
+                if (W.pulse == null) return "no pulse";
+                W.pulse.stop();
+                return W.pulse.isRunning();
+            }
+            default:
+                throw new IllegalArgumentException(kind);
+        }
+    }
+}

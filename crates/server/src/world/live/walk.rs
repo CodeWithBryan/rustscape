@@ -851,6 +851,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Churn => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Loom => return Ok(None),
+                // ObeliskOptionPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::Obelisk => return Ok(None),
                 // BarbarianOutpostCourse.getDestination(node, n).
                 super::scenery::SceneryPlugin::Agility(
                     super::items::agility::CoursePlugin::Barbarian,

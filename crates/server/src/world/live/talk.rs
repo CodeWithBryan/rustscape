@@ -835,6 +835,9 @@ pub enum Script {
     Glass(super::items::crafting_wares::GlassScript),
     /// JewelleryInterface's amount handler (`crafting_jewellery::input`).
     Jewellery(super::items::crafting_jewellery::JewelleryScript),
+    /// SummoningCreationPlugin's Infuse-X / Transform-X handler
+    /// (`summoning::creation::input`).
+    Summoning(super::items::summoning::SummoningScript),
     /// LeatherCraftInterface's and LeatherCraftDialogue's amount handlers
     /// (`crafting_leather::input`).
     Leather(super::items::crafting_leather::LeatherScript),
@@ -1018,6 +1021,14 @@ impl input::Context for Prompt<'_> {
                     Response::Text(text) => Input::Text(String::from_utf16_lossy(text)),
                 };
                 self.live.jewellery_amount(&script, &value).map_err(ierror)
+            }
+            Script::Summoning(script) => {
+                use crate::world::summoning::creation::Input;
+                let value = match &value {
+                    Response::Int(n) => Input::Int(*n),
+                    Response::Text(text) => Input::Text(String::from_utf16_lossy(text)),
+                };
+                self.live.summoning_amount(&script, &value).map_err(ierror)
             }
             Script::Leather(script) => {
                 use crate::world::crafting_leather::Input;
@@ -1340,6 +1351,25 @@ impl Live {
             InputType::Numeric,
             utf16(prompt),
             Script::Jewellery(script),
+        );
+        self.inner.drain(p);
+        result
+    }
+    /// `sendInputDialogue(player, true, prompt, handler)` of
+    /// SummoningCreationPlugin's Infuse-X and Transform-X.
+    pub fn summoning_prompt(
+        &mut self,
+        p: &P,
+        prompt: &str,
+        script: super::items::summoning::SummoningScript,
+    ) -> input::Result<()> {
+        let owner = p.0.clone();
+        let result = input::send(
+            &mut Prompt { live: self },
+            &owner,
+            InputType::Numeric,
+            utf16(prompt),
+            Script::Summoning(script),
         );
         self.inner.drain(p);
         result

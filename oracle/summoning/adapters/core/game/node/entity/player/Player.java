@@ -1,0 +1,79 @@
+package core.game.node.entity.player;
+import core.game.component.Component;
+import core.game.event.Event;
+import core.game.event.SummoningPointsRechargeEvent;
+import core.game.node.entity.Entity;
+import core.game.node.entity.skill.Skills;
+import core.game.node.item.Item;
+import core.game.node.scenery.Scenery;
+import core.game.world.update.flag.context.Animation;
+import core.game.world.update.flag.context.Graphics;
+import oracle.W;
+/** Adapter: the one player of a case. */
+public final class Player extends Entity {
+    private final Skills skills = new Skills();
+    private final Inventory inventory = new Inventory();
+    private final PacketDispatch packets = new PacketDispatch();
+    private final InterfaceManager interfaces = new InterfaceManager();
+    @Override public int getId() { return 0; }
+    public boolean animate(Animation animation) {
+        W.emit("playerAnimate", animation.getId(), animation.getDelay(), animation.getPriority() == null ? null : animation.getPriority().name());
+        return true;
+    }
+    public boolean visualize(Animation animation, Graphics graphics) {
+        W.emit("visualize", animation.getId(), graphics.getId(), graphics.getHeight(), graphics.getDelay());
+        return true;
+    }
+    public void lock(int ticks) { W.emit("lock", ticks); }
+    public void dispatch(Event event) {
+        if (event instanceof SummoningPointsRechargeEvent) {
+            W.emit("dispatch", "SummoningPointsRechargeEvent", ((SummoningPointsRechargeEvent) event).getObelisk().getId());
+        } else {
+            W.emit("dispatch", event.getClass().getName());
+        }
+    }
+    public Skills getSkills() { return skills; }
+    public Inventory getInventory() { return inventory; }
+    public PacketDispatch getPacketDispatch() { return packets; }
+    public InterfaceManager getInterfaceManager() { return interfaces; }
+    /** Adapter: the declared inventory, a map of amounts. */
+    public static final class Inventory {
+        /** At least the amount is held (also for an amount of zero or less). */
+        public boolean containsItem(Item item) { W.emit("contains", item.getId(), item.getAmount()); return W.amount(item.getId()) >= item.getAmount(); }
+        /** Each item is removed when at least its amount is held; the answer is whether every one was. */
+        public boolean remove(Item... items) {
+            boolean all = true;
+            org.json.simple.JSONArray ids = new org.json.simple.JSONArray();
+            for (Item item : items) {
+                ids.add(W.list(item.getId(), item.getAmount()));
+                if (!W.take(item.getId(), item.getAmount())) all = false;
+            }
+            W.emit("remove", ids, all);
+            return all;
+        }
+        /** An addition always succeeds. */
+        public boolean add(Item item) { W.give(item.getId(), item.getAmount()); W.emit("add", item.getId(), item.getAmount()); return true; }
+    }
+    public static final class PacketDispatch {
+        /** The original returns at once for a null message: nothing is recorded. */
+        public void sendMessage(String message) { if (message != null) W.emit("message", message); }
+        @SuppressWarnings("unchecked")
+        public void sendRunScript(int id, String string, Object... objects) {
+            org.json.simple.JSONArray args = new org.json.simple.JSONArray();
+            for (Object o : objects) args.add(o);
+            W.emit("runScript", id, string, args);
+        }
+        public void sendIfaceSettings(int hash, int child, int iface, int offset, int length) { W.emit("ifaceSettings", hash, child, iface, offset, length); }
+        /** The original copies the animation and flags the object's chunk: a null object throws on getLocation(). */
+        public void sendSceneryAnimation(Scenery object, Animation animation) {
+            animation = new Animation(animation.getId(), animation.getDelay(), animation.getPriority());
+            core.game.world.map.Location l = object.getLocation();
+            W.emit("sceneryAnimation", object.getId(), l.getX(), l.getY(), l.getZ(), animation.getId(), animation.getDelay(),
+                   animation.getPriority() == null ? null : animation.getPriority().name());
+        }
+    }
+    public static final class InterfaceManager {
+        public Component open(Component component) { W.emit("open", component.getId()); return component; }
+        public boolean close() { W.emit("close"); return true; }
+    }
+}

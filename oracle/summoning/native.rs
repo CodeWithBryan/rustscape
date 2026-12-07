@@ -1,0 +1,357 @@
+//! Native replay of the summoning creation corpus.
+//!
+//! The case's declared state answers every query, exactly as the oracle's
+//! recording world does, and every recorded call is logged in the same form;
+//! each operation's result and log must equal the original's.
+use rs09_server::world::summoning::{
+    creation::{
+        self as creation, Arg, Base, CreatePulse, Error, Host, Input, Object, Prompt, Registration,
+        Result,
+    },
+    data,
+};
+use serde_json::{Map, Value, json};
+
+const OBELISK_HANDLER: &str =
+    "content.global.skill.summoning.SummoningCreationPlugin$ObeliskHandler";
+const CREATION: &str = "content.global.skill.summoning.SummoningCreationPlugin";
+const OPTION: &str = "content.global.skill.summoning.ObeliskOptionPlugin";
+
+fn bits(v: f64) -> String {
+    format!("d:{:016x}", v.to_bits())
+}
+
+pub struct World {
+    state: Map<String, Value>,
+    trace: Vec<Value>,
+    input: Option<Prompt>,
+    pulse: Option<CreatePulse>,
+}
+impl World {
+    fn emit(&mut self, row: Value) {
+        self.trace.push(row);
+    }
+    fn number(&self, key: &str) -> i32 {
+        self.state[key].as_i64().unwrap() as i32
+    }
+    fn held(&self, id: i32) -> i32 {
+        self.state["held"][id.to_string()].as_i64().unwrap_or(0) as i32
+    }
+    fn set_held(&mut self, id: i32, amount: i32) {
+        self.state["held"][id.to_string()] = json!(amount);
+    }
+}
+
+fn items(items: &[(i32, i32)]) -> Value {
+    Value::Array(items.iter().map(|(i, a)| json!([i, a])).collect())
+}
+
+impl Host for World {
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["open", id]));
+        Ok(())
+    }
+    fn close_interface(&mut self) -> Result<()> {
+        self.emit(json!(["close"]));
+        Ok(())
+    }
+    fn run_script(&mut self, id: i32, types: &str, args: &[Arg]) -> Result<()> {
+        let args: Vec<Value> = args
+            .iter()
+            .map(|a| match a {
+                Arg::Int(i) => json!(i),
+                Arg::Text(t) => json!(t),
+            })
+            .collect();
+        self.emit(json!(["runScript", id, types, args]));
+        Ok(())
+    }
+    fn iface_settings(
+        &mut self,
+        hash: i32,
+        child: i32,
+        iface: i32,
+        offset: i32,
+        length: i32,
+    ) -> Result<()> {
+        self.emit(json!(["ifaceSettings", hash, child, iface, offset, length]));
+        Ok(())
+    }
+    fn send_message(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["message", message]));
+        Ok(())
+    }
+    fn static_level(&mut self) -> Result<i32> {
+        self.emit(json!(["staticLevel", creation::SUMMONING]));
+        Ok(self.number("static"))
+    }
+    fn level(&mut self) -> Result<i32> {
+        self.emit(json!(["level", creation::SUMMONING]));
+        Ok(self.number("level"))
+    }
+    fn set_level(&mut self, level: i32) -> Result<()> {
+        self.emit(json!(["setLevel", creation::SUMMONING, level]));
+        self.state.insert("level".into(), json!(level));
+        Ok(())
+    }
+    fn contains(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["contains", id, amount]));
+        Ok(self.held(id) >= amount)
+    }
+    fn remove_all(&mut self, list: &[(i32, i32)]) -> Result<bool> {
+        let mut all = true;
+        for &(id, amount) in list {
+            let held = self.held(id);
+            if held < amount {
+                all = false;
+            } else {
+                self.set_held(id, held - amount);
+            }
+        }
+        self.emit(json!(["remove", items(list), all]));
+        Ok(all)
+    }
+    fn add(&mut self, id: i32, amount: i32) -> Result<()> {
+        let held = self.held(id);
+        self.set_held(id, held + amount);
+        self.emit(json!(["add", id, amount]));
+        Ok(())
+    }
+    fn add_experience(&mut self, xp: f64) -> Result<()> {
+        self.emit(json!(["xp", creation::SUMMONING, bits(xp), true]));
+        Ok(())
+    }
+    fn lock(&mut self, ticks: i32) -> Result<()> {
+        self.emit(json!(["lock", ticks]));
+        Ok(())
+    }
+    fn animate(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["playerAnimate", id, 0, "MID"]));
+        Ok(())
+    }
+    fn reset_animation(&mut self) -> Result<()> {
+        self.emit(json!(["playerAnimate", -1, 0, "HIGH"]));
+        Ok(())
+    }
+    fn visualize(&mut self, animation: i32, graphics: i32) -> Result<()> {
+        self.emit(json!(["visualize", animation, graphics, 0, 0]));
+        Ok(())
+    }
+    fn play_audio(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["audio", id, 0, 1]));
+        Ok(())
+    }
+    fn object_at(&mut self, [x, y, z]: [i32; 3]) -> Result<Option<Object>> {
+        self.emit(json!(["getObject", x, y, z]));
+        Ok(self.state["object"].as_i64().map(|id| Object {
+            id: id as i32,
+            location: [x, y, z],
+        }))
+    }
+    fn scenery_animation(&mut self, object: Object, animation: i32) -> Result<()> {
+        let [x, y, z] = object.location;
+        self.emit(json!([
+            "sceneryAnimation",
+            object.id,
+            x,
+            y,
+            z,
+            animation,
+            0,
+            "MID"
+        ]));
+        Ok(())
+    }
+    fn dispatch_recharge(&mut self, obelisk: i32) -> Result<()> {
+        self.emit(json!(["dispatch", "SummoningPointsRechargeEvent", obelisk]));
+        Ok(())
+    }
+    fn cs2_map(&mut self, id: i32) -> Result<Option<std::collections::HashMap<i32, String>>> {
+        self.emit(json!(["cs2", id]));
+        Ok(match &self.state["cs2"] {
+            Value::Object(map) => Some(
+                map.iter()
+                    .map(|(k, v)| (k.parse().unwrap(), v.as_str().unwrap().to_owned()))
+                    .collect(),
+            ),
+            _ => None,
+        })
+    }
+    fn examine(&mut self, id: i32) -> Result<Option<String>> {
+        self.emit(json!(["examine", id]));
+        Ok(self.state["examine"][id.to_string()]
+            .as_str()
+            .map(String::from))
+    }
+    fn send_input(&mut self, prompt: Prompt) -> Result<()> {
+        self.emit(json!(["input", "NUMERIC", "Enter the amount:"]));
+        self.input = Some(prompt);
+        Ok(())
+    }
+    fn run_pulse(&mut self, mut pulse: CreatePulse) -> Result<()> {
+        let name = match pulse.node.base {
+            Base::Pouch(p) => p.name,
+            Base::Scroll(s) => s.name,
+        };
+        let (id, amount) = pulse.node.product;
+        self.emit(json!([
+            "run",
+            name,
+            pulse.node.is_pouch(),
+            items(&pulse.node.required),
+            [id, amount],
+            bits(pulse.node.experience),
+            pulse.node.level,
+            pulse.amount,
+            pulse.object.map(|o| o.id),
+            pulse.delay,
+            pulse.running
+        ]));
+        pulse.start(self)?;
+        self.emit(json!(["started", pulse.running]));
+        self.pulse = Some(pulse);
+        Ok(())
+    }
+}
+
+fn registrations() -> Value {
+    let mut defined = Vec::new();
+    let mut handlers = Vec::new();
+    let mut components = Vec::new();
+    let mut options = Vec::new();
+    for r in creation::registrations() {
+        match r {
+            Registration::Component(id) => components.push(json!(["component", id, CREATION])),
+            Registration::Define(class) => defined.push(json!(["defined", class])),
+            Registration::Obelisk(id) => handlers.push(json!([
+                "addHandler",
+                OBELISK_HANDLER,
+                id,
+                2,
+                &creation::OBELISK_ITEMS[..]
+            ])),
+            Registration::Option(name) => options.push(json!(["option", name, OPTION])),
+        }
+    }
+    Value::Array([defined, handlers, components, options].concat())
+}
+
+fn tables() -> Value {
+    let pouches: Vec<Value> = data::POUCHES
+        .iter()
+        .map(|p| {
+            json!([
+                p.name,
+                p.slot,
+                p.pouch_id,
+                p.level,
+                bits(p.experience),
+                items(p.items)
+            ])
+        })
+        .collect();
+    let scrolls: Vec<Value> = data::SCROLLS
+        .iter()
+        .map(|s| {
+            json!([
+                s.name,
+                s.slot,
+                s.item_id,
+                bits(s.experience),
+                s.level,
+                s.items
+            ])
+        })
+        .collect();
+    let lookups: Vec<Value> = (-2..=80)
+        .map(|i| {
+            json!([
+                i,
+                data::pouch_for_slot(i).map(|p| p.name),
+                data::scroll_for_slot(i).map(|s| s.name)
+            ])
+        })
+        .collect();
+    json!([pouches, scrolls, lookups])
+}
+
+fn int(op: &Value, key: &str) -> i32 {
+    op[key].as_i64().unwrap() as i32
+}
+
+fn step(w: &mut World, op: &Value) -> Result<Value> {
+    match op["op"].as_str().unwrap() {
+        "registrations" => Ok(registrations()),
+        "tables" => Ok(tables()),
+        "set" => {
+            for (k, v) in op["state"].as_object().unwrap() {
+                w.state.insert(k.clone(), v.clone());
+            }
+            Ok(Value::Null)
+        }
+        "button" => creation::handle(
+            w,
+            int(op, "component"),
+            int(op, "opcode"),
+            int(op, "button"),
+            int(op, "slot"),
+        )
+        .map(Value::Bool),
+        "option" => creation::obelisk_option(w, int(op, "id"), op["option"].as_str().unwrap())
+            .map(Value::Bool),
+        // The first registered handler: ObeliskHandler on the first obelisk.
+        "use" => creation::obelisk_use(w).map(Value::Bool),
+        "input" => {
+            let Some(prompt) = w.input else {
+                return Ok(json!("no input"));
+            };
+            let value = match &op["value"] {
+                Value::Number(n) => Input::Int(n.as_i64().unwrap() as i32),
+                other => Input::Text(other.as_str().unwrap().to_owned()),
+            };
+            creation::input(w, prompt, &value).map(|()| Value::Null)
+        }
+        "pulse" => {
+            let Some(mut pulse) = w.pulse.take() else {
+                return Ok(json!("no pulse"));
+            };
+            let done = pulse.pulse(w);
+            let row = done.map(|done| json!([done, pulse.delay, pulse.running]));
+            w.pulse = Some(pulse);
+            row
+        }
+        "stop" => {
+            let Some(mut pulse) = w.pulse.take() else {
+                return Ok(json!("no pulse"));
+            };
+            let stopped = pulse.stop(w);
+            let row = stopped.map(|()| json!(pulse.running));
+            w.pulse = Some(pulse);
+            row
+        }
+        other => panic!("unknown op {other}"),
+    }
+}
+
+pub fn replay(case: &Value) -> Value {
+    let mut world = World {
+        state: case["state"].as_object().unwrap().clone(),
+        trace: Vec::new(),
+        input: None,
+        pulse: None,
+    };
+    let mut results = Vec::new();
+    for op in case["ops"].as_array().unwrap() {
+        world.trace.clear();
+        let mut result = Map::new();
+        match step(&mut world, op) {
+            Ok(value) => result.insert("result".into(), value),
+            Err(Error::Null) => result.insert("throws".into(), json!("Null")),
+            Err(Error::Cast) => result.insert("throws".into(), json!("Cast")),
+            Err(other) => panic!("binding failure: {other:?}"),
+        };
+        result.insert("trace".into(), Value::Array(world.trace.clone()));
+        results.push(Value::Object(result));
+    }
+    Value::Array(results)
+}

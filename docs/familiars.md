@@ -254,7 +254,8 @@ list (54 stand-in calls become 51) and the three varbits come from the port.
 ## Not ported
 
 The individual familiar classes (their specials, dialogues, `configureFamiliar`
-listeners), the summoning pouches, scrolls, obelisks and the summoning tab,
+listeners), scrolls in use and the summoning tab's specials (pouch and scroll
+creation at the obelisks and renewing points are docs/summoning.md),
 remote viewing, the incubator, the familiar dialogue/feed/item/NPC option
 plugins, and `Familiar.getCombatStyle` overrides (the port answers MAGIC, the
 base; no content class of the corpus overrides it).
