@@ -1803,9 +1803,10 @@ reach with `dev = false`.
   HunterManager as login and logout listener with its tick hook (run
   right after the player's walking call), the trap pulses, the catch
   pulses (after the world runner's other pulses) and HunterNPC's
-  `updateLocation`, `getMovementDestination` and `handleDrops`; trap
+  `updateLocation`, `getMovementDestination` and `handleDrops`, and
+  HuntingItemUseWithHandler on the set traps; trap
   sounds are plain synth sounds. HunterNetPlugin, HunterItemPlugin,
-  HuntingItemUseWithHandler, FalconryActivityPlugin, pitfalls, tracking
+  FalconryActivityPlugin, pitfalls, tracking
   and implings are not ported; a ground trap's "lay", an NPC's
   `faceLocation`, the magic box's positioned graphic and the imp teleport
   are refused by name. Thieving chests are

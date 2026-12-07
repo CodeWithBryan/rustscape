@@ -794,6 +794,41 @@ pub fn bait<H: Host>(h: &mut H, id: u64, item: i32) -> Result<()> {
     h.remove_item(&p, item, 1).map(|_| ())
 }
 
+/// `HunterPlugin.HuntingItemUseWithHandler.handle(event)`: bait or a lit
+/// torch (594) used on a set trap. The original refuses its owner ("This
+/// isn't your trap!", the `isOwner` test is not negated) and fails with a
+/// NullPointerException on anyone else's trap (the user's manager has no
+/// wrapper for it).
+pub fn use_with_trap<H: Host>(
+    h: &mut H,
+    p: &H::Player,
+    object: &H::Scenery,
+    item: i32,
+) -> Result<()> {
+    instance(h, p)?;
+    if is_owner(h, p, object)? {
+        return h.message(p, "This isn't your trap!");
+    }
+    let m = instance(h, p)?;
+    let id = get_wrapper(h, m, object)?.ok_or(Error::Null)?;
+    if item == 594 {
+        smoke(h, id)
+    } else {
+        bait(h, id, item)
+    }
+}
+
+/// `HuntingItemUseWithHandler.getIds()`: every trap's bait ids in table
+/// order, then the lit torch.
+pub fn use_with_ids() -> Vec<i32> {
+    let mut ids: Vec<i32> = data::TRAPS
+        .iter()
+        .flat_map(|t| t.setting().bait_ids.iter().copied())
+        .collect();
+    ids.push(594);
+    ids
+}
+
 /// `HunterGear.getChanceRate(player)` (the count of worn pieces is not
 /// reset between gear types, as in the original).
 pub fn gear_chance<H: Host>(h: &mut H, p: &H::Player) -> Result<f64> {

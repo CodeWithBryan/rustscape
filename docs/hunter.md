@@ -4,10 +4,10 @@ Scope: the pinned `content/global/skill/hunter` trap framework: `Traps`,
 `TrapSetting` with `MagicBoxSetting`, `DeadfallSetting` and
 `NetTrapSetting`, `TrapNode` with `BoxTrapNode` and `NetTrapNode`,
 `TrapWrapper`, `TrapHook`, `HunterManager`, `HunterGear`,
-`TrapCreatePulse`, `TrapDismantlePulse`, `HunterNPC` and `HunterPlugin`'s
-option handler. Butterfly and impling netting (`bnet`), the impling jars,
-`HunterNetPlugin`, `HunterItemPlugin`, `HuntingItemUseWithHandler`,
-pitfalls, falconry (`FalconryActivityPlugin`) and tracking are not
+`TrapCreatePulse`, `TrapDismantlePulse`, `HunterNPC`, `HunterPlugin`'s
+option handler and its `HuntingItemUseWithHandler` (bait and a lit torch
+used on a set trap). Butterfly and impling netting (`bnet`), the impling
+jars, `HunterNetPlugin`, `HunterItemPlugin`, pitfalls, falconry (`FalconryActivityPlugin`) and tracking are not
 ported (see "Not ported").
 
 ## Rules for changes
@@ -18,7 +18,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, CI fragment oracle/ci.d/hunter.toml).
-  Preserve the 102 cases of fixtures/hunter; add cases at the end of
+  Preserve the 108 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -32,7 +32,10 @@ what must be preserved.
   reference comparison and always true; a grenwall's note is sent before
   its Summoning check; `HunterNPC.getMovementDestination` draws
   `random(170)` before anything else and falls back to NPC's own
-  destination (`npc_hunter_destination` answers `None` there).
+  destination (`npc_hunter_destination` answers `None` there);
+  `HuntingItemUseWithHandler.handle` refuses the trap's owner ("This
+  isn't your trap!", its `isOwner` test is not negated) and fails with a
+  NullPointerException on another player's trap (`use_with_trap`).
 - For the live binding (world/live/items/hunter.rs and its hooks in
   npc.rs, npc_walk.rs, npc_death.rs, live/regions.rs, live/npcs.rs,
   live/walk.rs, live/host.rs, live/scenery.rs, live/global.rs, live/items.rs)
@@ -44,7 +47,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (102 cases, 1,072 operations, 4,472
+- `fixtures/hunter/oracle.jsonl` (108 cases, 1,108 operations, 4,644
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -60,7 +63,11 @@ what must be preserved.
   the collapse) and net traps on a young tree (the net on the player's
   side, a swamp lizard's catch and failure with `NetTrapSetting`'s
   `handleCatch`, the missing net or rope, the four sides, the collapse
-  and logout).
+  and logout); `HuntingItemUseWithHandler`'s ids and `handle` (compiled
+  from the unmodified HunterPlugin.java): bait, a torch and a coin on a box
+  trap by its owner and under another name, after logout, on a plain trap
+  object without a manager, with one and under a name whose hash is the
+  default uid.
 - What the corpus does not establish (see `scope` in
   `fixtures/hunter/provenance.json`): the player, NPC, scenery, ground item,
   region, world and definition services are recording adapters answered
@@ -80,7 +87,9 @@ what must be preserved.
   the net, the rope, a swamp lizard (10149), 152 experience and the young
   tree back. No live check asserts a failed catch, a trap limit, a
   requirement refusal, the dismantle of an unsprung trap, another
-  player's trap, bait or smoke, or logout.
+  player's trap, or logout. Its `baitman` part uses a banana and a lit
+  torch on the player's own box trap in Lumbridge and sees "This isn't
+  your trap!" with both kept (HuntingItemUseWithHandler).
 
 ## Live world
 
@@ -96,6 +105,10 @@ pulses GameWorld.Pulser holds run once a tick. HunterNPC's `updateLocation`
 runs from the zone monitor's `updateLocation` of every NPC whose id `Traps`
 lists, its `getMovementDestination` from the NPC's walk (`walk_next`), and
 its `handleDrops` withholds the drops of a caught NPC in `NPC.finalizeDeath`.
+HuntingItemUseWithHandler is use-with handler 20 (`items/hunter.rs`
+`USE_HANDLER`), keyed by every trap's set-trap ids (OBJECT_TYPE) with the
+bait ids and the lit torch allowed; it has no `getDestination`, so the
+player walks to the trap first.
 
 Deviations, by name:
 
@@ -120,10 +133,10 @@ Deviations, by name:
 
 HunterNetPlugin ("catch" on butterflies and implings), the butterfly and
 impling nets (`bnet`), the impling jars and HunterItemPlugin ("release",
-"loot"), HuntingItemUseWithHandler (bait and smoke used on a trap),
-FalconryActivityPlugin, pitfalls (`pitfall`), tracking (`tracking`) and
+"loot"), FalconryActivityPlugin, pitfalls (`pitfall`), tracking (`tracking`) and
 `ImpBoxListener`. Rabbit snares, deadfalls and imp boxes are in the
 library and its corpus, and their option handlers are installed, but no
-live scenario plays them. Bait and smoke on a trap (`TrapWrapper.bait`,
-`smoke`) are in the library and corpus only: the use-with handler that
-reaches them is not bound.
+live scenario plays them. A successful bait or smoke (`TrapWrapper.bait`,
+`smoke`) is not reachable through HuntingItemUseWithHandler in the
+original (the owner is refused, anyone else fails), so only the corpus
+drives them.

@@ -3,6 +3,7 @@ package oracle;
 import content.global.skill.hunter.HunterGear;
 import content.global.skill.hunter.HunterManager;
 import content.global.skill.hunter.HunterNPC;
+import content.global.skill.hunter.HunterPlugin;
 import content.global.skill.hunter.NetTrapSetting;
 import content.global.skill.hunter.TrapHook;
 import content.global.skill.hunter.TrapNode;
@@ -10,6 +11,7 @@ import content.global.skill.hunter.TrapSetting;
 import content.global.skill.hunter.TrapWrapper;
 import content.global.skill.hunter.Traps;
 import core.game.event.TickEvent;
+import core.game.interaction.NodeUsageEvent;
 import core.game.node.Node;
 import core.game.node.entity.npc.NPC;
 import core.game.node.entity.player.Player;
@@ -272,6 +274,21 @@ public final class Oracle {
                 npc(op).checkImpact(null);
                 return null;
             case "wrappers": return wrappers();
+            case "install": {
+                // HunterPlugin.newInstance(null), as the class scan runs it, with every handler it registers.
+                try {
+                    new HunterPlugin().newInstance(null);
+                } catch (Throwable e) {
+                    throw new IllegalStateException(e);
+                }
+                return new JSONArray() {{ addAll(W.registered); }};
+            }
+            case "useIds": return ints(HunterPlugin.HuntingItemUseWithHandler.getIds());
+            case "useWith": {
+                // The used item first, the trap second (an item used on a scenery).
+                NodeUsageEvent event = new NodeUsageEvent(W.player, 0, new Item(num(op, "item")), scenery(op));
+                return new HunterPlugin.HuntingItemUseWithHandler().handle(event);
+            }
             default:
                 throw new IllegalStateException(kind);
         }

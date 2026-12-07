@@ -43,6 +43,11 @@ UNMODIFIED = [
     HUNTER + "TrapCreatePulse.java",
     HUNTER + "TrapDismantlePulse.java",
     HUNTER + "HunterNPC.java",
+    HUNTER + "HunterPlugin.java",
+    HUNTER + "bnet/BNetTypes.java",
+    HUNTER + "bnet/BNetNode.java",
+    HUNTER + "bnet/ImplingNode.java",
+    HUNTER + "bnet/BNetPulse.java",
     "content/global/skill/firemaking/Log.java",
     "core/game/node/entity/skill/SkillPulse.java",
     "core/game/system/task/Pulse.java",
@@ -81,6 +86,21 @@ OBSERVED = [
     "core/game/world/map/RegionManager.kt",
     "core/game/world/update/flag/context/Graphics.java",
     "core/tools/RandomFunction.java",
+    "core/tools/StringUtils.java",
+    "core/plugin/Plugin.java",
+    "core/plugin/Initializable.java",
+    "core/plugin/ClassScanner.kt",
+    "core/cache/def/Definition.java",
+    "core/cache/def/impl/NPCDefinition.java",
+    "core/game/interaction/OptionHandler.java",
+    "core/game/interaction/UseWithHandler.java",
+    "core/game/interaction/NodeUsageEvent.java",
+    "core/game/node/item/ChanceItem.java",
+    "core/game/node/entity/npc/drop/DropFrequency.java",
+    "core/game/node/entity/combat/DeathTask.java",
+    "core/game/container/impl/EquipmentContainer.java",
+    "core/game/world/map/zone/ZoneMonitor.java",
+    "content/global/skill/hunter/FalconryActivityPlugin.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = corpus.SCOPE
@@ -140,6 +160,12 @@ def splices():
         "/* LOCATION_TRANSFORM_DIRECTION */": line(location, "@JvmOverloads fun transform(dir: Direction, steps: Int = 1): Location"),
         "/* LOCATION_HASH */": c.method(location[hash_start:], "@JvmInline\n    value class LocationHash(val hash: Int) {"),
         "/* PRIORITY */": c.method(animator, "public static enum Priority"),
+        "/* RANDOM_RANGE */": c.method(random, "public static final int random(int a, int b)"),
+        "/* GET_CHANCE_ITEM */": c.method(random, "public static final ChanceItem getChanceItem(final ChanceItem[] items)"),
+        "/* GET_RANDOM_ITEM */": c.method(read(SERVER / "core/game/node/item/ChanceItem.java"), "public Item getRandomItem()"),
+        "/* DROP_RATES */": line(read(SERVER / "core/game/node/entity/npc/drop/DropFrequency.java"), "static int[] RATES"),
+        "/* EQUIPMENT_SLOTS */": line(read(SERVER / "core/game/container/impl/EquipmentContainer.java"), "public static final int SLOT_HAT = 0"),
+        "/* IS_PLUS_N */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static boolean isPlusN(String word)"),
     }
 
 

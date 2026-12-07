@@ -14,8 +14,9 @@
 //! listeners, after the world pulse runner; positioned trap sounds are sent
 //! as plain synth sounds; HunterPlugin.getDestination from the trap's own
 //! tile (one step the player's way) answers the default destination.
-//! Not ported, refused by name: HuntingItemUseWithHandler (bait and smoke),
-//! HunterNetPlugin ("catch"), HunterItemPlugin ("release", "loot"),
+//! HuntingItemUseWithHandler (bait or a lit torch used on a set trap) is a
+//! use-with handler keyed by the set traps' ids.
+//! Not ported, refused by name: HunterNetPlugin ("catch"), HunterItemPlugin ("release", "loot"),
 //! FalconryActivityPlugin, the magic box's positioned graphic.
 use super::{
     super::{ground_items::World, host::Live},
@@ -33,7 +34,10 @@ use crate::{
         ground_item::{self as ground, Handle as Ground},
         ground_manager as manager,
         hunter::{self as hunter, Error, Host, Hunting, Loc, Placement, Result, Target, Trap, Who},
-        packet_handlers::Container as Held,
+        packet_handlers::{
+            Container as Held,
+            use_with::{Event as UseEvent, HandlerData, OBJECT_TYPE},
+        },
         scenery as builder,
     },
 };
@@ -43,6 +47,9 @@ use rs09_protocol::game::updates;
 #[derive(Clone, Copy, Debug)]
 pub struct HunterPlugin;
 impl option_handler::NativeOptionHandler for HunterPlugin {}
+
+/// `HuntingItemUseWithHandler`'s id among this world's use-with handlers.
+pub const USE_HANDLER: usize = 20;
 
 /// Hunter's state in this world.
 #[derive(Default)]
@@ -566,9 +573,46 @@ impl Live {
                 Property::OptionHandler(plugin.clone()),
             );
         }
+        // ClassScanner.definePlugin(new HuntingItemUseWithHandler()):
+        // UseWithHandler(getIds()), then each trap's set-trap ids as
+        // OBJECT_TYPE keys.
+        let handler = Shared::new(HandlerData {
+            name: "HuntingItemUseWithHandler".into(),
+            allowed_nodes: Some(hunter::use_with_ids()),
+            dynamic: false,
+            handler: USE_HANDLER,
+        });
+        for trap in hunter::data::TRAPS {
+            for &id in trap.setting().object_ids {
+                self.item_actions
+                    .use_handlers
+                    .add_handler(id, OBJECT_TYPE, &handler);
+            }
+        }
         self.walk.hunter.installed = true;
         self.walk.hunter.dev = self.inner.settings.dev_mode;
         Ok(())
+    }
+
+    /// HuntingItemUseWithHandler.handle(event): the used item on a set trap.
+    pub fn hunter_use_handle(&mut self, p: &P, event: &UseEvent<Node>) -> Result<bool> {
+        // `event.getUsedWith() instanceof Scenery ? ... : (Scenery) event.getUsed()`.
+        let object = match (&event.with, &event.used) {
+            (Node::Scenery(s), _) | (_, Node::Scenery(s)) => s.clone(),
+            _ => {
+                return Err(Error::Binding(
+                    "HuntingItemUseWithHandler: a ClassCastException".into(),
+                ));
+            }
+        };
+        // event.getUsedItem(): null unless the used node is an item.
+        let item = match &event.used {
+            Node::Item(item) => item.read().id(),
+            _ => return Err(Error::Null),
+        };
+        let result = hunter::use_with_trap(&mut Hunt { live: self }, &p.node(), &object, item);
+        self.inner.drain(p);
+        result.map(|()| true)
     }
 
     /// The plugin's handler object.

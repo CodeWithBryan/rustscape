@@ -164,6 +164,9 @@ impl use_with::Context for Ctx<'_> {
                 // Neither PotteryPlugin nor FireUseHandler has one.
                 super::crafting_pottery::WHEEL_HANDLER,
                 super::crafting_pottery::FIRE_HANDLER,
+                // HuntingItemUseWithHandler has none; it is the only handler
+                // of the set traps.
+                super::hunter::USE_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

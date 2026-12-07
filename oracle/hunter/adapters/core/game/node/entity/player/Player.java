@@ -25,13 +25,26 @@ public final class Player extends Entity {
             for (Item item : items) all &= W.remove(item);
             return all;
         }
+        /** add(item, player): the original drops what does not fit; the declared inventory always takes it. */
+        public boolean add(Item item, Player player) { W.emit("addOrDrop", item.getId(), item.getAmount()); W.add(item); return true; }
         public boolean add(Item... items) {
             for (Item item : items) W.add(item);
             return true;
         }
     }
+    public ZoneMonitor getZoneMonitor() { return new ZoneMonitor(); }
     public static final class Equipment {
         public boolean containsItem(Item item) { W.emit("equipped", item.getId()); return W.equipped(item.getId()); }
+        public boolean contains(int id, int amount) { W.emit("equipped", id); return W.equipped(id); }
+        /** The declared weapon (the state's "weapon", or none); other slots are not declared. */
+        public Item get(int slot) {
+            W.emit("equipmentSlot", slot);
+            Object id = slot == 3 ? W.state.get("weapon") : null;
+            return id == null ? null : new Item(((Number) id).intValue());
+        }
+    }
+    public static final class ZoneMonitor {
+        public boolean isInZone(String name) { W.emit("inZone", name); return name.equals(W.state.get("zone")); }
     }
     public static final class PacketDispatch {
         public void sendMessage(String message) { W.emit("message", message); }

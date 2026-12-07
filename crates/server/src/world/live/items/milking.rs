@@ -153,6 +153,8 @@ impl Live {
                 self.herblore_tool_handle(handler, player, event)
                     .map_err(bind),
             ),
+            // HuntingItemUseWithHandler.handle.
+            super::hunter::USE_HANDLER => Some(self.hunter_use_handle(player, event).map_err(bind)),
             _ => None,
         }
     }

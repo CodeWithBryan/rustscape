@@ -34,13 +34,14 @@ public final class W {
     public static final List<GroundItem> grounds = new ArrayList<>();
     public static final List<Pulse> world = new ArrayList<>();
     public static final List<Object> hooks = new ArrayList<>();
+    public static final java.util.TreeSet<String> registered = new java.util.TreeSet<>();
     public static Pulse pulse;
     public static JSONObject state;
     public static JSONArray trace;
 
     public static void reset(JSONObject s) {
         state = s;
-        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear();
+        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear();
         pulse = null;
     }
     @SuppressWarnings("unchecked")
@@ -50,6 +51,10 @@ public final class W {
         row.add(name);
         for (Object a : args) row.add(a);
         trace.add(row);
+    }
+    /** A handler a plugin's newInstance registered: the definition kind, key, id and handler class. */
+    public static void register(String kind, Object key, int id, String handler) {
+        registered.add(kind + "|" + key + "|" + id + "|" + handler.replace("content.global.skill.hunter.", ""));
     }
     public static String label(Object o) {
         if (o == null) return null;

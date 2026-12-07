@@ -9226,6 +9226,7 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     bird_snare_part(address, &players).await;
     box_trap_part(address, &players).await;
     net_trap_part(address, &players).await;
+    trap_bait_part(address, &players).await;
 }
 
 fn hunter_amount(c: &Client, id: i32) -> i32 {
@@ -9247,6 +9248,46 @@ fn hunter_added(c: &Client, from: usize, at: [i32; 3], id: i32) -> bool {
     c.locs
         .iter()
         .any(|(n, add, xy, _, i)| *n >= from && *add && *xy == [at[0], at[1]] && *i == id)
+}
+
+/// HuntingItemUseWithHandler: a banana (bait) and a lit torch (594) used on
+/// the player's own box trap in Lumbridge are refused as in the original
+/// (its owner test is not negated): "This isn't your trap!", and the bait
+/// is kept.
+async fn trap_bait_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let at = [3221, 3218, 0];
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "baitman",
+        at,
+        &[(0, 10008, 1), (1, 1963, 1), (2, 594, 1)],
+    )
+    .await;
+    let (frame, from) = (hunter.frames.len(), hunter.messages.len());
+    hunter.send(item_option1(10008, 0)).await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the box trap laid", |c| {
+            hunter_said(c, from, "You begin setting up the trap.")
+                && hunter_added(c, frame, at, 19187)
+        })
+        .await;
+    hunter.pump(Duration::from_secs(2)).await;
+    for (item, slot) in [(1963, 1), (594, 2)] {
+        let from = hunter.messages.len();
+        hunter
+            .send(use_with_scenery(item, slot, 19187, at[0], at[1]))
+            .await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the trap refused", |c| {
+                hunter_said(c, from, "This isn't your trap!")
+            })
+            .await;
+        assert_eq!(hunter_amount(&hunter, item), 1, "{item} kept");
+    }
+    eprintln!("baitman's bait and torch on his own box trap were refused");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// A Hunter character at `tile` with Hunter 99 and the inventory given.

@@ -603,6 +603,10 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             hunter::npc_imp_roll(world, &n, 10).map(|()| Value::Null)
         }
         "wrappers" => Ok(wrappers(world)),
+        "useIds" => Ok(json!(hunter::use_with_ids())),
+        "useWith" => {
+            hunter::use_with_trap(world, &(), &object(), num("item")).map(|()| json!(true))
+        }
         other => panic!("unknown operation {other}"),
     }
 }

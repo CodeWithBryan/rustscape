@@ -3,16 +3,19 @@
 SCOPE = (
     "Complete unchanged Traps, TrapSetting, TrapNode, BoxTrapNode, NetTrapNode, MagicBoxSetting, DeadfallSetting, "
     "NetTrapSetting, TrapWrapper, TrapHook, HunterManager, HunterGear, TrapCreatePulse, TrapDismantlePulse, HunterNPC, "
-    "Log, SkillPulse, Pulse, Direction, Point and Animation, compiled with Kotlin 1.8.20/JDK 11. RandomFunction "
+    "HunterPlugin (with HuntingItemUseWithHandler, HunterItemPlugin and HunterNetPlugin), BNetTypes, BNetNode, "
+    "ImplingNode, BNetPulse, Log, SkillPulse, Pulse, Direction, Point and Animation, compiled with Kotlin 1.8.20/JDK 11. RandomFunction "
     "(random, roll, getRandomElement, randomize), the Location pieces, Animator.Priority and the Skills constants are "
     "pinned text spliced into adapter shells; RandomFunction.RANDOM returns the case's declared draws. Player (name, "
     "location, levels, inventory, equipment, attributes, hooks, messages, animator, locks, walking queue, pulse "
     "manager, audio, positioned graphics), NPC (id, location, invisibility, spawn, attributes, finalizeDeath, "
     "the base getMovementDestination, handleDrops and checkImpact, teleport), Scenery and SceneryBuilder, "
     "GroundItem and GroundItemManager, RegionManager.getObject, GameWorld (ticks, dev mode, Pulser.submit), "
-    "AnimationDefinition durations and the item and scenery names are recording adapters whose results come from "
+    "AnimationDefinition durations, the item, scenery and NPC names, the definitions' handler maps, ClassScanner, "
+    "OptionHandler, UseWithHandler, NodeUsageEvent, ChanceItem, DeathTask, the zone monitor and FalconryActivityPlugin "
+    "(a stand-in that only answers newInstance) are recording adapters whose results come from "
     "declared case state; they are service inputs, not ports. The driver calls the traps' create, dismantle and "
-    "investigate, the wrappers' smoke and bait, the manager's login, logout and tick process, the pulses' update "
+    "investigate, the wrappers' smoke and bait, HuntingItemUseWithHandler's getIds and handle, the manager's login, logout and tick process, the pulses' update "
     "and stop, the submitted catch pulses' update and HunterNPC's updateLocation, getMovementDestination, "
     "handleDrops, tick and checkImpact; no pulse runner, option dispatch, NPC walking, live world, scenery or "
     "ground item behaviour is established by this corpus."
@@ -194,6 +197,18 @@ def requests():
         op("tick", n=101), op("process"), WRAPPERS, WORLD]))
     cases.append(dict(state=state(objects=tree, levels={"21": 29}, inv={"303": 1, "954": 1}), ops=net + [
         op("logout"), WRAPPERS]))
+    # HuntingItemUseWithHandler: the use-with ids, and bait or a
+    # torch used on a trap: the owner is refused, anyone else's trap and a missing manager fail.
+    cases.append(dict(state=state(), ops=[op("useIds")]))
+    for name, item in [("hunter", 1963), ("hunter", 594), ("hunter", 995)]:
+        cases.append(dict(state=state(levels={"21": 39}, inv={"10008": 1, "1963": 2, "594": 1}), ops=box + [
+            op("useWith", object=1, item=item), op("set", state=dict(name="other")),
+            op("useWith", object=1, item=item), WRAPPERS]))
+    cases.append(dict(state=state(levels={"21": 39}, inv={"10008": 1, "1963": 2}), ops=box + [
+        op("logout"), op("useWith", object=1, item=1963)]))
+    cases.append(dict(state=state(objects=[dict(id=19187, loc=[2610, 2900, 0], rot=0)]), ops=[
+        op("useWith", object=0, item=1963), op("login"), op("useWith", object=0, item=1963),
+        op("set", state=dict(name="")), op("useWith", object=0, item=1963)]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases

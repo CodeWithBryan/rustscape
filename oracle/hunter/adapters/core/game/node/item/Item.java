@@ -6,5 +6,6 @@ public class Item extends core.game.node.Node {
     public Item(int id) { this(id, 1); }
     public Item(int id, int amount) { super(null, null); this.id = id; this.amount = amount; }
     public int getAmount() { return amount; }
+    public ItemDefinition getDefinition() { return ItemDefinition.forId(id); }
     @Override public String getName() { return ItemDefinition.forId(id).getName(); }
 }
