@@ -195,6 +195,7 @@ list of what else to run.
 | Gathering, and the skills listed in its Rules (firemaking, fletching, thieving, herblore, crafting, agility, ...) | `world/gathering`, `world/live/items` | [docs/gathering.md](docs/gathering.md) | `suite::gathering::`, `gathering-oracle` |
 | Runecrafting (essence teleport, RunecraftingPlugin, the altars, tiaras, combination runes, essence pouches) | `world/runecrafting`, `world/live/items/runecrafting.rs` | [docs/runecrafting.md](docs/runecrafting.md) | `suite::runecrafting::`, `runecrafting-oracle`, live_world `runecrafting` |
 | Cooking | `world/cooking.rs` | [docs/cooking.md](docs/cooking.md) | `suite::cooking::` (no corpus) |
+| Cooking recipes, dough, wine, churns | `world/cooking_recipes.rs`, `world/live/items/cooking_recipes.rs` | [docs/cooking-recipes.md](docs/cooking-recipes.md) | `suite::cooking_recipes::`, `cooking-recipes-oracle`, live_world `cookrecipes` |
 | Smelting | `world/smelting.rs` | [docs/smelting.md](docs/smelting.md) | `suite::smelting::` (no corpus) |
 | Smithing | `world/smithing.rs` | [docs/smithing.md](docs/smithing.md) | `suite::smithing::` (no corpus) |
 | Equipment registers, creatures, cow milking | `world/equipment_registers`, `world/creatures`, `world/live/items/milking.rs` | [docs/equipment-registers.md](docs/equipment-registers.md) | `suite::equipment_registers::`, `equipment-registers-oracle` |

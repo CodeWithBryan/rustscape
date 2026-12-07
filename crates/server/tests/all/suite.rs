@@ -112,6 +112,9 @@ pub mod content_timers;
 #[path = "../cooking.rs"]
 pub mod cooking;
 
+#[path = "../cooking_recipes.rs"]
+pub mod cooking_recipes;
+
 #[path = "../core_data.rs"]
 pub mod core_data;
 

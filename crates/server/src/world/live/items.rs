@@ -48,6 +48,7 @@ pub mod bones;
 pub mod chests;
 mod component_use;
 pub mod cooking;
+pub mod cooking_recipes;
 pub mod crafting_armour;
 pub mod crafting_jewellery;
 pub mod crafting_leather;

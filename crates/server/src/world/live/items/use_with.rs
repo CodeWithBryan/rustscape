@@ -171,6 +171,8 @@ impl use_with::Context for Ctx<'_> {
                 // Neither PotteryPlugin nor FireUseHandler has one.
                 super::crafting_pottery::WHEEL_HANDLER,
                 super::crafting_pottery::FIRE_HANDLER,
+                // MakeStewPlugin has none either.
+                super::cooking_recipes::STEW_HANDLER,
                 // CombinationRunePlugin has none; it is the only handler of
                 // the altars.
                 super::runecrafting::COMBINATION_HANDLER,
