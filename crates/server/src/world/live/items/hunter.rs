@@ -67,7 +67,7 @@ pub struct ImplingJarListener;
 impl crate::world::component_objects::NativeObject for ImplingJarListener {}
 
 /// `HuntingItemUseWithHandler`'s id among this world's use-with handlers.
-pub const USE_HANDLER: usize = 20;
+pub const USE_HANDLER: usize = 23;
 
 /// Hunter's state in this world.
 #[derive(Default)]

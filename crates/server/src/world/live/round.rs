@@ -74,6 +74,8 @@ pub struct Round {
     pub pickpocket: super::items::pickpocket::PickpocketWorld,
     /// Firemaking (super::items::firemaking).
     pub firemaking: super::items::firemaking::FiremakingWorld,
+    /// The cooking recipes' pulses (super::items::cooking_recipes).
+    pub cooking_recipes: super::items::cooking_recipes::RecipesWorld,
     /// HerblorePulse (super::items::herblore).
     pub herblore: super::items::herblore::HerbloreWorld,
     /// GrindItemPlugin and HerbTarPlugin with their pulses
@@ -114,6 +116,8 @@ pub struct Round {
     pub pick_doors: Option<crate::definitions::option_handler::Handle>,
     /// ThievingOptionPlugin and StallThiefPulse (super::items::stalls).
     pub stalls: super::items::stalls::StallWorld,
+    /// RunecraftingPlugin and EssenceTeleport (super::items::runecrafting).
+    pub runecrafting: super::items::runecrafting::RunecraftingWorld,
     /// FurnaceOptionPlugin and SmeltingInterface (super::items::smelting).
     pub smelting: super::items::smelting::SmeltingWorld,
     /// SmithingPlugin and SmithingInterface (super::items::smithing).
@@ -157,6 +161,7 @@ impl super::host::Live {
         self.round.eat.doses.retain(|(_, owner, _)| *owner != node);
         self.milking_logout(node);
         self.smithing_logout(node);
+        self.runecrafting_logout(node);
         self.round.chests.pulses.retain(|(handle, owner, _)| {
             if *owner == node {
                 crate::pulses::stop_base(handle);

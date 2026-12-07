@@ -82,11 +82,14 @@ impl rm::Host for Live {
         // Skillcape.isMaster: `player.getSkills().getStaticLevel(skill) == 99`.
         Ok(content::lumbridge::tutors::Host::static_level(self, player, skill)? == 99)
     }
-    fn essence_teleport(&mut self, _: &P, _: &NodeHandle) -> Result<()> {
-        Err(content::refused(
-            "EssenceTeleport.teleport (content/global/travel/EssenceTeleport.kt: \
-             the NPC's spell, its pulse and the rune essence mine)",
-        ))
+    fn essence_teleport(&mut self, npc: &P, player: &NodeHandle) -> Result<()> {
+        // EssenceTeleport.teleport (super::super::items::runecrafting).
+        let p = self.rune_player(player)?;
+        self.essence_teleport_spell(npc, &p).map_err(|e| match e {
+            crate::world::runecrafting::Error::Null => Error::Null,
+            crate::world::runecrafting::Error::Cast => Error::Cast,
+            other => Error::Binding(format!("{other:?}")),
+        })
     }
     fn lock_player(&mut self, player: &NodeHandle, ticks: i32) -> Result<()> {
         let p = self.rune_player(player)?;

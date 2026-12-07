@@ -1561,8 +1561,15 @@ impl gh::Host for GHost<'_> {
         if node.is_some() {
             return refuse("SpellListeners.run with a node from the global handlers");
         }
-        super::magic::spell_listeners(self.live, button, kind, book, &p, -1)
-            .map_err(|e| Error::Binding(Some(e)))
+        super::magic::spell_listeners(
+            self.live,
+            button,
+            kind,
+            book,
+            &p,
+            crate::world::spells::modern::Target::None,
+        )
+        .map_err(|e| Error::Binding(Some(e)))
     }
     fn cast_spell(
         &mut self,
@@ -1576,7 +1583,18 @@ impl gh::Host for GHost<'_> {
             GNode::Entity(e) => Some(e.clone()),
             _ => None,
         };
-        super::magic::cast_spell(self.live, &p, book, spell, target.as_ref())
+        // The magic tab casts on the player itself.
+        let plugin_target = match &target {
+            Some(e) if *e == p => crate::world::spells::plugins::CastTarget::Caster,
+            _ if crate::world::spells::plugins::registered(book, spell).is_some() => {
+                return refuse(
+                    "a non-combat MagicSpell plugin cast from the global handlers on another node",
+                );
+            }
+            // Read only for a plugin's spell.
+            _ => crate::world::spells::plugins::CastTarget::Caster,
+        };
+        super::magic::cast_spell(self.live, &p, book, spell, target.as_ref(), plugin_target)
             .map_err(|e| Error::Binding(Some(e)))
     }
     fn attack_animation(&mut self, player: &Self::Node) -> Result<i32> {
@@ -2059,6 +2077,10 @@ impl Live {
                 super::scenery::SceneryPlugin::Oven => self
                     .pottery_oven_handle(&p)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // DairyChurnOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Churn => self
+                    .churn_handle(&p)
+                    .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                 // FurnaceOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Furnace => match call.target.clone() {
                     Some(furnace) => self
@@ -2102,6 +2124,22 @@ impl Live {
                     Some(object) => self
                         .hunter_scenery_option(&p, object, &call.option)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // RunecraftingPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Runecrafting => match call.target.as_ref() {
+                    Some(object) => {
+                        let node = {
+                            let o = object.read();
+                            crate::world::runecrafting::Node {
+                                kind: crate::world::runecrafting::Kind::Scenery,
+                                id: o.id,
+                                location: Some(o.location.coordinates()),
+                            }
+                        };
+                        self.runecrafting_handle(&p, &node, None, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
                     None => Err(Error::Null),
                 },
                 // ThievingOptionPlugin.handle(player, node, option).

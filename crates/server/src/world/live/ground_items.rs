@@ -647,6 +647,9 @@ impl WalkHost<'_> {
         if let Some(class) = Live::content_npc_handler_class(&handler) {
             return Ok(Some(class));
         }
+        if Live::is_runecrafting_plugin(&handler) {
+            return Ok(Some(crate::world::runecrafting::PLUGIN_CLASS));
+        }
         Err(legacy::Error::Binding(Some(format!(
             "not ported in the live world: NPC option handler {id}"
         ))))

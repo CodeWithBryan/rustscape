@@ -173,6 +173,7 @@ impl Live {
             generators,
             combat,
             entity_hooks,
+            varbits,
             ..
         } = &mut self.inner;
         let mut lines = Vec::new();
@@ -188,6 +189,7 @@ impl Live {
             npc_views: Some(&self.npc_views),
             combat,
             entity_hooks,
+            varbits,
         };
         let result = f(state, &mut host);
         self.after_walk(lines);
@@ -233,6 +235,10 @@ impl Live {
                     self.follow_arrival(&option);
                     None
                 }
+                Deferred::SpellMotion(option, overridden) => Some(
+                    self.spell_motion_arrival(&option, overridden)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::CloseChatbox(node) => self.player_of(node).map(|p| {
                     let (ui, manager) = self.ui_of(&p);
                     interfaces::close_chatbox(ui, &manager)
@@ -1781,6 +1787,11 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.hunter_net_body(pulse) {
                 return result.map_err(fail);
             }
+            // EssenceTeleport's and RunecraftingPlugin's pulses
+            // (super::items::runecrafting).
+            if let Some(result) = self.runecrafting_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // SmithingPulse (super::items::smithing).
             if let Some(result) = self.smithing_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -1802,6 +1813,11 @@ impl driver::Host<P> for Live {
             }
             // HerblorePulse (super::items::herblore).
             if let Some(result) = self.herblore_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The cooking recipes' pulses and WineFermentingPulse
+            // (super::items::cooking_recipes).
+            if let Some(result) = self.cooking_recipe_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // GemCutPulse and ChiselLimestonePulse
