@@ -94,10 +94,11 @@ OBSERVED = [
     "core/game/dialogue/DialoguePlugin.java",
 ]
 # The patch and bin maps' order follows identity hashes, which follow the
-# threads the JVM starts, which follow the processor count: a fixed count
-# makes a 2-processor CI runner record what a 4-processor machine does.
-JVM_FLAGS = ["-Xmx512m", "-XX:ActiveProcessorCount=4", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US",
-             "-Duser.variant="]
+# JVM build and its run (the CDS archive, the GC, the JIT, the processor
+# count): hashCode=2 gives every object the identity hash 1, so the maps
+# keep the order HashMap's own code gives equal hashes on every JVM.
+JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8",
+             "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged Patch, Plantable, PatchType, CompostType, FarmingPatch, CropGrowth and core.tools.TickUtils, "
     "compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact and json-simple 1.1.1. "

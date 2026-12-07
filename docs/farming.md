@@ -34,8 +34,12 @@ what must be preserved.
   loading one (`instanceof`) or one more `Player` field at start-up moved
   145-285 of the older rows. Compare the regenerated corpus's first rows
   with the old ones before committing. The identity hashes also follow the
-  processor count (a 2-processor machine records another order), so the
-  oracle runs the JVM with `-XX:ActiveProcessorCount=4`: keep that flag.
+  JVM build and its run (the CDS archive, the GC, the JIT, the processor
+  count: CI's Temurin JDK recorded another order than a local OpenJDK), so
+  the oracle runs the JVM with `-XX:+UnlockExperimentalVMOptions
+  -XX:hashCode=2`, which gives every object the identity hash 1: the maps
+  then keep the order HashMap's own code gives equal hashes, the same on
+  every JVM. Keep those flags.
 - `world/farming/data.rs` is generated from the pinned Kotlin enums by
   hand-checked script output: keep every constant's order (the ordinals are
   saved in the player file and are the patch map's keys), and keep
