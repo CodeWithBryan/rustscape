@@ -11,6 +11,10 @@ public abstract class MapZone {
     public void register(ZoneBorders borders) { oracle.W.emit("zone_register", borders.describe()); }
     public boolean enter(Entity e) { return true; }
     public boolean move(Entity e, Location from, Location to) { return true; }
+    public boolean leave(Entity e, boolean logout) { return true; }
+    public boolean interact(Entity e, core.game.node.Node target, core.game.interaction.Option option) { return false; }
+    public void locationUpdate(Entity e, Location last) {}
+    public void registerRegion(int regionId) { oracle.W.emit("zone_region", regionId); }
     public abstract Object fireEvent(String identifier, Object... args);
     public abstract void configure();
 }

@@ -95,6 +95,10 @@ pub struct Walk {
     /// the zone is configured (super::items::agility): the zone's `move`
     /// is asked from the walking queue.
     pub pyramid: super::items::agility::PyramidTraps,
+    /// BrimhavenArena.LOCATION_TRAPS and `sawBladeActive`
+    /// (super::items::agility): the zone's `move` is asked from the
+    /// walking queue too.
+    pub brim: super::items::agility::BrimTraps,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -238,6 +242,13 @@ pub enum Deferred {
     /// with the whole world, right after the walking call (its answer,
     /// false, was given to the queue).
     PyramidTrap(NodeHandle, Location, Location),
+    /// BrimhavenArena.move reached one of its traps: `setDirection` and the
+    /// trap's `handle` with the whole world, right after the walking call
+    /// (its answer, false, was given to the queue).
+    BrimTrap(NodeHandle, Location, Location),
+    /// BrimhavenArena.interact took a scenery option (it answered true):
+    /// its body with the whole world.
+    BrimInteract(NodeHandle, crate::world::doors::Handle),
 }
 
 /// `player_walk::Services` and `script_runtime::Bindings` over disjoint parts
@@ -490,6 +501,41 @@ impl player_walk::Services for WalkHost<'_> {
                     false
                 } else {
                     true
+                }
+            }
+            Query::ZoneMove(n, from, to)
+                if self.players.contains_key(&n) && self.walk.brim.inside(&from.coordinates()) =>
+            {
+                // BrimhavenArena.move: `!isMovementLocked() && player`, then
+                // LOCATION_TRAPS.get(loc); BladeTrap answers true while the
+                // saw is still, every other trap false after its handle.
+                let owner = state.retain_node(n)?;
+                let locked = state
+                    .locks(&owner)?
+                    .is_kind_locked(
+                        action_locks::Kind::Movement,
+                        state,
+                        &mut action_locks::Clock,
+                    )
+                    .map_err(binding)?;
+                let at = from.coordinates();
+                match self.walk.brim.traps.get(&at) {
+                    _ if locked => true,
+                    None => true,
+                    Some(crate::world::agility_brimhaven::Trap::BladeTrap)
+                        if !self.walk.brim.saw =>
+                    {
+                        // setDirection, then BladeTrap.handle's `true`.
+                        let d =
+                            crate::world::agility_pyramid::logical_direction(at, to.coordinates());
+                        state.actor(n)?.queue.state.write().entity.direction =
+                            rs09_game_core::direction::Direction::from_code(d.to_integer());
+                        true
+                    }
+                    Some(_) => {
+                        self.deferred.push(Deferred::BrimTrap(owner, from, to));
+                        false
+                    }
                 }
             }
             Query::ZoneMove(_, _, _) => {
@@ -841,6 +887,22 @@ impl player_walk::Services for WalkHost<'_> {
                     let target = crate::world::agility::Target::Scenery(scenery);
                     return Ok(crate::world::agility::barbarian_destination(target)
                         .map(|[x, y, z]| Location::new(x, y, z)));
+                }
+                // BrimhavenCourse.getDestination(node, n).
+                super::scenery::SceneryPlugin::Agility(
+                    super::items::agility::CoursePlugin::Brimhaven,
+                ) => {
+                    let object = {
+                        let o = object.read();
+                        crate::world::agility_brimhaven::Object {
+                            id: o.id,
+                            location: o.location.coordinates(),
+                            rotation: o.rotation,
+                        }
+                    };
+                    return crate::world::agility_brimhaven::course_destination(object)
+                        .map(|at| at.map(|[x, y, z]| Location::new(x, y, z)))
+                        .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 // AgilityPyramidCourse.getDestination(node, n).
                 super::scenery::SceneryPlugin::Agility(

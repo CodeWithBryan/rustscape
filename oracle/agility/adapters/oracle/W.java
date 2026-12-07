@@ -60,8 +60,23 @@ public final class W {
     }
     /** A packet context: MinimapStateContext's player and state. */
     public static Object describeContext(Object c) {
+        if (c instanceof core.net.packet.context.PlayerContext)
+            return list(label(((core.net.packet.context.PlayerContext) c).getPlayer()));
+        if (c instanceof core.net.packet.context.CameraContext) {
+            core.net.packet.context.CameraContext k = (core.net.packet.context.CameraContext) c;
+            return list(label(k.player), k.type.name(), k.x, k.y, k.height, k.speed, k.zoomSpeed);
+        }
         core.net.packet.context.MinimapStateContext m = (core.net.packet.context.MinimapStateContext) c;
         return list(label(m.getPlayer()), m.getState());
+    }
+    /** The case's "tickets": the inventory's ticket count. */
+    public static int tickets() { return state.containsKey("tickets") ? number("tickets") : 0; }
+    /** RandomFunction.randomize's answers: the case's "rz" in order, then 0. */
+    public static int randomized;
+    public static int nextRandomize() {
+        Object all = state.get("rz");
+        if (!(all instanceof JSONArray) || randomized >= ((JSONArray) all).size()) return 0;
+        return ((Number) ((JSONArray) all).get(randomized++)).intValue();
     }
     public static Player player;
     public static final List<NPC> npcs = new ArrayList<>();
@@ -85,6 +100,7 @@ public final class W {
         Object v = ((JSONObject) all).get(l.getX() + "," + l.getY() + "," + l.getZ());
         if (!(v instanceof JSONArray)) return null;
         JSONArray a = (JSONArray) v;
+        if (a.size() > 2) return new int[] { ((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue(), ((Number) a.get(2)).intValue() };
         return new int[] { ((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue() };
     }
     /** The case's map `key` by the id, else `fail`. */

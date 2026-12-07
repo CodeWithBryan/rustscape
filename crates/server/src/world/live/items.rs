@@ -1639,6 +1639,11 @@ impl listeners::Context for Ctx<'_> {
                 .agility_listener_on(&listener, &player, object)
                 .map_err(lerr);
         }
+        // BrimhavenListeners' handlers (super::agility).
+        if let Some(listener) = f.value::<agility::BrimListener>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self.0.brim_listener_on(*listener, &player, n).map_err(lerr);
+        }
         // SapCollectListener's "empty" and CoalTruckListener's options
         // (super::withobject).
         if let Some(interaction) = f.value::<crate::world::item_on_object::Interaction>() {
@@ -1756,6 +1761,7 @@ impl listeners::Context for Ctx<'_> {
                     &location,
                     object,
                     &option,
+                    None,
                 )
                 .map_err(listeners::Error::Binding);
             }

@@ -861,12 +861,17 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
                 .read()
                 .name()
                 .ok_or(legacy::Error::Null)?;
+            // BrimhavenArena's take runs right after this call.
+            let owner = state
+                .retain_node(p.ok_or(legacy::Error::Null)?)
+                .map_err(lerror)?;
             return super::content_zones::scenery_interact(
                 self.walk,
                 self.not_ported,
                 &player,
                 &object,
                 &name,
+                Some((&mut *self.deferred, owner)),
             )
             .map_err(|e| legacy::Error::Binding(Some(e)));
         }

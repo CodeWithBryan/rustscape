@@ -82,7 +82,7 @@ a scenery target refuses those targets by name; the others answer false.
 | AlchemistZone | 10734, 10782, any target named "Cupboard" (case sensitive), and 6893-6897 unless the option is "drop" or "take" | refused, with the same option rule |
 | DuelArea | true for every target without a duel session (this world has none) | every scenery refused |
 | PhasmatysZone | 7434 "open"/7435 "close" swap the trapdoor then `break` (false); 5259, 5267, 5268, 9307, 9308, 5264, 5282 true | 7434/7435 **ported**; the seven ids refused |
-| BrimhavenArena | 3610, 3608, 3581 | refused |
+| BrimhavenArena | 3610, 3608, 3581 | **ported** (`Decision::Arena`: true, its body runs right after the scenery option with the whole world, docs/agility.md); from an InteractionListeners arrival refused |
 | SlayerTowerZone | 9319, 10527, 10528 | refused |
 | AncientCavern | 25216, 25362 | refused |
 | FremennikDungeon | 9326, 9321 | refused |

@@ -1922,8 +1922,9 @@ reach with `dev = false`.
   (InteractionListeners in the world's registry, with flagInstant and
   the stile's destination override; ContentAPI forceMove's queued script;
   ActivityManager's falconry, reached by the Falconry stile 19222, is
-  refused by name). The Agility Pyramid, the Brimhaven arena and the
-  Werewolf course are not ported.
+  refused by name). The Agility Pyramid and the Brimhaven arena (its
+  course, zone, traps, ticket exchange and BrimhavenListeners) are
+  installed too (docs/agility.md); the Werewolf course is not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a

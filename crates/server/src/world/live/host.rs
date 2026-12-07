@@ -293,6 +293,14 @@ impl Live {
                     self.pyramid_trap(&P(player), from.coordinates(), to.coordinates())
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::BrimTrap(player, from, to) => Some(
+                    self.brim_trap(&P(player), from.coordinates(), to.coordinates())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
+                Deferred::BrimInteract(player, object) => Some(
+                    self.brim_interact(&P(player), &object)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::CloseDialogue(node) => self.player_of(node).map(|p| {
                     self.close_dialogue_of(&p)
                         .map(|_| ())

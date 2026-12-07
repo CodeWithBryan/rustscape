@@ -133,6 +133,43 @@ MOVING_BLOCKS = [(3124, [3372, 2847, 1], [[3374, 2847, 1], [3374, 2848, 1], [337
                  (3125, [3366, 2845, 3], [[3366, 2847, 3], [3367, 2847, 3], [3367, 2848, 3], [3366, 2848, 3], [3365, 2847, 3], [3365, 2848, 3]])]
 
 
+# The Brimhaven arena's obstacles: id, option, where it is, places a player stands.
+BRIM = [
+    (3566, "swing-on", [2805, 9579, 3], [[2805, 9581, 3], [2803, 9579, 3]]),
+    (3578, "jump-on", [2793, 9578, 3], [[2793, 9577, 3], [2792, 9578, 3]]),
+    (3565, "climb-over", [2777, 9590, 3], [[2776, 9590, 3], [2777, 9589, 3]]),
+    (3553, "walk-on", [2803, 9546, 3], [[2804, 9546, 3], [2803, 9547, 3]]),
+    (3557, "walk-on", [2784, 9546, 3], [[2785, 9546, 3]]),
+    (3570, "walk-on", [2798, 9590, 3], [[2797, 9590, 3], [2803, 9590, 3]]),
+    (3571, "walk-on", [2765, 9557, 3], [[2764, 9557, 3]]),
+    (3572, "walk-on", [2765, 9556, 3], [[2764, 9556, 3]]),
+    (3559, "walk-across", [2783, 9590, 3], [[2783, 9591, 3], [2782, 9590, 3]]),
+    (3561, "walk-across", [2783, 9563, 3], [[2783, 9564, 3]]),
+    (3564, "swing-across", [2771, 9570, 3], [[2772, 9569, 3]]),
+    (3564, "swing-across", [2781, 9545, 3], [[2782, 9546, 3]]),
+    (3564, "swing-across", [2760, 9560, 3], [[2760, 9561, 3]]),
+    (3551, "walk-on", [2790, 9568, 3], [[2790, 9568, 3]]),
+    (3583, "climb-across", [2785, 9544, 3], [[2785, 9544, 3]]),
+    (3583, "climb-across", [2765, 9590, 3], [[2765, 9590, 3]]),
+    (3999, "x", [2765, 9590, 3], [[2765, 9590, 3]]),
+]
+# One tile of each trap's pair and its kind.
+BRIM_TRAPS = [([2800, 9579, 3], "pad"), ([2772, 9584, 3], "pad"), ([2800, 9568, 3], "spikes"), ([2761, 9574, 3], "spikes"),
+              ([2788, 9557, 3], "darts"), ([2794, 9573, 3], "darts"), ([2777, 9568, 3], "darts"),
+              ([2778, 9579, 3], "blades"), ([2783, 9574, 3], "blades"), ([2778, 9557, 3], "blades"),
+              ([2788, 9579, 3], "blade"), ([2783, 9552, 3], "blade"), ([2761, 9585, 3], "blade")]
+# The objects the traps animate and the saw blades ahead of a player.
+TRAP_OBJECTS = {"2800,9579,3": 3581, "2800,9568,3": 3582, "2761,9574,3": 3582, "2777,9580,3": 3580, "2782,9573,3": 3580,
+                "2788,9579,3": [3568, 1, 22], "2789,9579,3": [3568, 1, 22], "2783,9551,3": [3568, 0, 22],
+                "2783,9552,3": [3568, 0, 22], "2761,9584,3": [3568, 2, 22], "2761,9585,3": [3568, 2, 22],
+                "2762,9585,3": 1}
+# The planks' tiles (a gap at one of them) and the saw blades.
+PLANK_OBJECTS = dict({f"{x},{y},3": [3572, 1, 22] for x in range(2797, 2803) for y in (9589, 9590, 9591) if (x, y) != (2799, 9590)},
+                     **{f"{x},{y},3": [3571, 3, 22] for x in range(2764, 2770) for y in (9556, 9557, 9558)},
+                     **{k: v for k, v in TRAP_OBJECTS.items() if isinstance(v, list)})
+NAMES = {"2998": "Clean toadflax", "3000": "Clean snapdragon", "2997": "Pirate's hook"}
+
+
 def op(name, **fields):
     return dict(op=name, **fields)
 
@@ -541,6 +578,94 @@ def requests():
                             set_(npc_at=[spawn[0] + 2, spawn[1], spawn[2]]), op("check_block", k=0)] + pulses(6, 7)
                     add(st, ops)
     add(state(), [op("block_npc", id=3126, loc=[3366, 2845, 3])])
+    # The Brimhaven arena: the course's configure, each obstacle from its places at each rotation and level, failing
+    # and not, with and without the Karamja gloves, its pulses run out; the plank's broken charge.
+    add(state(), [op("configure", brim=True)])
+    run_out = pulses(0, 1, 0, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8) + [op("stop", k=k) for k in range(9)] + pulses(9, 10, 11)
+    run_out += [op("logout", key=key) for key in ["brimcourse", "agility", "forcewalk"]]
+    for id, option, loc, stands in BRIM:
+        for at in stands:
+            for level in ([19, 20, 99] if id == 3583 else [1, 50, 99]):
+                for rot in range(4):
+                    for seed in ([1, 2, 3] if level == 50 else [1]):
+                        for glove in ([-1, 1, 2] if level == 99 and rot == 0 else [-1]):
+                            for charge in ([1000, 500] if id in (3570, 3571, 3572) and seed == 1 else [1000]):
+                                st = state(at=at, level=level, seed=seed, durations={"1119": 2, "1123": 3, "764": 2, "768": 2})
+                                st.update(glove=glove, charges={",".join(map(str, loc)): charge})
+                                add(st, [op("handle", brim=True, id=id, loc=loc, option=option, rot=rot)] + run_out)
+        for at in stands + [[loc[0] + 3, loc[1], loc[2]]]:
+            for rot in range(4):
+                add(state(at=at), [op("destination", brim=True, id=id, loc=loc, rot=rot)])
+    # The arena zone: configure, enter and leave with the tag attributes, the pillars and the climb.
+    add(state(), [op("arena_configure")])
+    for attrs in [{}, {"brim-tagged": True, "brim-tag": 5, "brim-icon": 3}, {"brim-tagged": False, "brim-tag": 23, "brim-icon": -1}]:
+        for rz in [[5], [23], [0]]:
+            for configured in [False, True]:
+                st = state(at=[2780, 9570, 3])
+                st.update(attributes=attrs, rz=rz, icon=2)
+                add(st, ([op("arena_configure")] if configured else []) + [op("arena_enter")])
+        for logout in [False, True]:
+            st = state()
+            st.update(attributes=attrs)
+            add(st, [op("arena_leave", logout=logout)])
+    for id in [3608, 3581, 3610, 3609]:
+        for tag in [0, 5, 23, 24]:
+            for tagged in [False, True]:
+                for count in [0, 1, 4]:
+                    for added in [True, False] if count == 1 and not tagged else [True]:
+                        for configured in [True, False] if tag == 0 and count == 0 else [True]:
+                            st = state(at=[2783, 9560, 3])
+                            st.update(attributes={"brim-tag": tag, "brim-tagged": tagged, "brim-tagcount": count}, add=added)
+                            ops = ([op("arena_configure")] if configured else [])
+                            ops += [op("arena_interact", id=id, loc=[2761 + 11 * (tag // 5 % 5), 9546 + 11 * (tag % 5), 3], rot=0)]
+                            add(st, ops)
+    add(state(), [op("arena_interact")])
+    # The traps: each trap's tiles entered from each side, the saw blades still and turning, failing and not, with
+    # the pulses run out; the location update over a trap.
+    for at, kind in BRIM_TRAPS:
+        for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            for level in [1, 50, 99]:
+                for seed in ([1, 2] if level == 50 else [1]):
+                    for locked in [False, True] if dx == 1 and level == 99 else [False]:
+                        for active in [False, True] if kind == "blade" else [False]:
+                            st = state(at=at, level=level, seed=seed, ticks=3, durations={})
+                            st.update(locked=locked, rz=[1], objects=TRAP_OBJECTS, active=active)
+                            ops = [op("arena_configure")]
+                            if active:
+                                ops += [op("pulse", k=0)]
+                            ops += [op("arena_move", loc=at, dest=[at[0] + dx, at[1] + dy, at[2]])]
+                            ops += pulses(1, 2, 1, 1, 1, 1, 3, 4) + [op("stop", k=k) for k in range(1, 5)] + pulses(5)
+                            ops += [op("logout", key=k) for k in ["floor-spikes", "spin-blades", "blade-trap", "dart-trap", "pressure-pad", "agility", "forcewalk"]]
+                            add(st, ops)
+        for moving in [False, True]:
+            st = state(at=at, level=99, durations={})
+            st.update(moving=moving, facing="EAST", objects=TRAP_OBJECTS)
+            add(st, [op("arena_configure"), op("arena_update")])
+    for locked in [False, True]:
+        st = state(at=[2780, 9570, 3])
+        st.update(locked=locked)
+        add(st, [op("arena_configure"), op("arena_update"), op("arena_move", loc=[2780, 9570, 3], dest=[2781, 9570, 3])])
+    st = state(at=[2800, 9568, 3])
+    add(st, [op("arena_move", loc=[2800, 9568, 3], dest=[2801, 9568, 3])])
+    # The arena's pulse: the region asleep, the dispensers and the planks every hundred ticks, the saw blades every
+    # third tick.
+    for active in [False, True]:
+        for ticks in [99, 100, 102, 300, 301]:
+            for planes in [[], [3]]:
+                for objects in [PLANK_OBJECTS, {}] if ticks == 300 else [PLANK_OBJECTS]:
+                    for rz in [[0, 2, 1], [1, 0, 2, 2], [2, 1]]:
+                        st = state(ticks=ticks)
+                        st.update(active=active, planes=planes, objects=objects, rz=rz)
+                        add(st, [op("arena_configure"), op("pulse", k=0), set_(ticks=ticks + 3), op("pulse", k=0), op("pulse", k=0)])
+    # The ticket exchange: every button with each count of tickets, the gloves and the removal refused.
+    add(state(), [op("ticket_configure")])
+    for button in [21, 22, 23, 24, 25, 8, 9, 10, 1]:
+        for tickets in [0, 1, 3, 10, 25, 100, 800, 1000]:
+            for glove in [-1, 0, 1, 2]:
+                for removed in [True, False] if glove == -1 else [True]:
+                    st = state()
+                    st.update(tickets=tickets, glove=glove, remove=removed, names=NAMES)
+                    add(st, [op("ticket_handle", button=button)])
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

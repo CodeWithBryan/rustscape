@@ -13,6 +13,7 @@ use rs09_server::world::agility::{
     self as ag, After, AgilityCourse, AgilityMovement, AgilityPulse, BARB_CLASS, BARB_GUARD_CLASS,
     CourseHandle, Error, GNOME_CLASS, Host, Logout, Result, Scenery, Target, WILD_CLASS, Walk,
 };
+use rs09_server::world::agility_brimhaven::{self as br, BrimHost, BrimPulse, Camera, Placed};
 use rs09_server::world::agility_grapples::{self as gr, Class, Handler, Instance, Listen};
 use rs09_server::world::agility_pyramid::{
     self as py, BlockHandle, MovingBlock, Object, PyramidHost, PyramidPulse, Trap,
@@ -53,6 +54,8 @@ enum Kept {
     Shortcut(ShortcutPulse),
     /// One of the pyramid's anonymous Pulses.
     Pyramid(PyramidPulse),
+    /// One of the Brimhaven arena's anonymous Pulses.
+    Brim(BrimPulse),
 }
 
 pub struct World {
@@ -94,6 +97,12 @@ pub struct World {
     facing: Option<Direction>,
     /// The spawn of each moving block.
     spawns: Vec<Location>,
+    /// BrimhavenArena's LOCATION_TRAPS, DISPENSERS and sawBladeActive.
+    brim_traps: BTreeMap<Location, br::Trap>,
+    dispensers: [Option<Location>; 24],
+    saw: bool,
+    /// RandomFunction.randomize's answers given so far.
+    randomized: usize,
 }
 
 /// The nodes of the NPCs a case makes.
@@ -209,6 +218,7 @@ impl World {
                         ])
                     }
                     Kept::Shortcut(p) => json!([p.class(), p.delay()]),
+                    Kept::Brim(p) => json!([p.class(), p.delay()]),
                     Kept::Pyramid(p) => match p.counter() {
                         Some(c) => json!([p.class(), p.delay(), c]),
                         None => json!([p.class(), p.delay()]),
@@ -672,11 +682,51 @@ fn object(op: &Value) -> Object {
     }
 }
 
+fn brim_object(op: &Value) -> br::Object {
+    br::Object {
+        id: n(op, "id"),
+        location: place(&op["loc"]).unwrap(),
+        rotation: n(op, "rot"),
+    }
+}
+
 fn step(w: &mut World, op: &Value) -> Result<Value> {
     let barb = op["barb"] == true;
     let wild = op["wild"] == true;
     let pyramid = op["pyramid"] == true;
+    let brim = op["brim"] == true;
     Ok(match op["op"].as_str().unwrap() {
+        "configure" if brim => {
+            w.registrar = br::COURSE_CLASS;
+            br::course_configure(w)?;
+            json!(br::COURSE_CLASS)
+        }
+        "handle" if brim => json!(br::course_handle(w, brim_object(op))?),
+        "destination" if brim => loc(br::course_destination(brim_object(op))?),
+        "arena_configure" => {
+            br::arena_configure(w)?;
+            json!(true)
+        }
+        "arena_enter" => json!(br::arena_enter(w)?),
+        "arena_leave" => json!(br::arena_leave(w, op["logout"] == true)?),
+        "arena_interact" => {
+            let object = op.get("id").map(|_| brim_object(op));
+            json!(br::arena_interact(w, object)?)
+        }
+        "arena_move" => json!(br::arena_move(
+            w,
+            place(&op["loc"]).unwrap(),
+            place(&op["dest"]).unwrap()
+        )?),
+        "arena_update" => {
+            br::arena_location_update(w)?;
+            Value::Null
+        }
+        "ticket_configure" => {
+            br::ticket_configure(w)?;
+            json!(true)
+        }
+        "ticket_handle" => json!(br::ticket_handle(w, n(op, "button"))?),
         "configure" if pyramid => {
             w.registrar = py::PYRAMID_CLASS;
             py::configure(w)?;
@@ -940,6 +990,11 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                     w.kept[k] = Kept::Pyramid(p);
                     json!(done?)
                 }
+                Kept::Brim(mut p) => {
+                    let done = br::pulse(w, &mut p);
+                    w.kept[k] = Kept::Brim(p);
+                    json!(done?)
+                }
             }
         }
         "stop" => {
@@ -949,7 +1004,7 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             };
             match kept {
                 // Pulse.stop(): the running flag only, which these pulses do not show.
-                Kept::Pulse(_) | Kept::Shortcut(_) | Kept::Pyramid(_) => {}
+                Kept::Pulse(_) | Kept::Shortcut(_) | Kept::Pyramid(_) | Kept::Brim(_) => {}
                 Kept::Movement(m) => ag::movement_stop(w, &m)?,
                 Kept::Plain(m) => fm::stop(&mut Fm(w), &m).map_err(Error::from)?,
             }
@@ -1357,6 +1412,10 @@ pub fn replay(case: &Value) -> Value {
         traps: BTreeMap::new(),
         facing: None,
         spawns: Vec::new(),
+        brim_traps: BTreeMap::new(),
+        dispensers: [None; 24],
+        saw: false,
+        randomized: 0,
     };
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {
@@ -1573,5 +1632,269 @@ impl World {
     /// The spawn each "block_npc" op gave, by its node.
     fn spawn(&self, npc: Node) -> Location {
         self.spawns[npc - NPC_BASE]
+    }
+}
+
+impl World {
+    /// The case's "objects" entry at `at`: an id, [id, rotation] or [id, rotation, type].
+    fn placed(&self, at: Location) -> Option<Placed> {
+        let key = format!("{},{},{}", at[0], at[1], at[2]);
+        let v = self.state.get("objects")?.get(&key)?;
+        Some(match v.as_array() {
+            Some(a) => Placed {
+                id: a[0].as_i64().unwrap() as i32,
+                location: at,
+                rotation: a[1].as_i64().unwrap() as i32,
+                kind: a.get(2).map_or(10, |k| k.as_i64().unwrap() as i32),
+            },
+            None => Placed {
+                id: v.as_i64().unwrap() as i32,
+                location: at,
+                rotation: 0,
+                kind: 10,
+            },
+        })
+    }
+    fn flag(&self, key: &str) -> bool {
+        self.state.get(key) == Some(&json!(true))
+    }
+    fn tickets(&self) -> i32 {
+        self.state
+            .get("tickets")
+            .and_then(Value::as_i64)
+            .map_or(0, |v| v as i32)
+    }
+}
+
+impl BrimHost for World {
+    fn karamja_glove(&mut self) -> Result<i32> {
+        self.emit(json!(["karamja_glove"]));
+        Ok(self
+            .state
+            .get("glove")
+            .and_then(Value::as_i64)
+            .map_or(-1, |v| v as i32))
+    }
+    fn attribute_bool(&mut self, key: &str, fail: bool) -> Result<bool> {
+        self.emit(json!(["attribute", "p", key]));
+        Ok(self
+            .state
+            .get("attributes")
+            .and_then(|a| a.get(key))
+            .and_then(Value::as_bool)
+            .unwrap_or(fail))
+    }
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()> {
+        self.emit(json!(["set_attribute", "p", key, value]));
+        Ok(())
+    }
+    fn remove_attribute(&mut self, key: &str) -> Result<()> {
+        self.emit(json!(["remove_attribute", "p", key]));
+        Ok(())
+    }
+    fn randomize(&mut self, value: i32) -> Result<i32> {
+        self.emit(json!(["randomize", value]));
+        let answer = self
+            .state
+            .get("rz")
+            .and_then(Value::as_array)
+            .and_then(|a| a.get(self.randomized))
+            .and_then(Value::as_i64);
+        Ok(match answer {
+            Some(v) => {
+                self.randomized += 1;
+                v as i32
+            }
+            None => 0,
+        })
+    }
+    fn remove_hint_icon(&mut self, slot: i32) -> Result<()> {
+        self.emit(json!(["remove_hint_icon", slot]));
+        Ok(())
+    }
+    fn height_hint_icon(&mut self, target: Option<Location>, height: i32) -> Result<i32> {
+        self.emit(json!(["hint_icon", loc(target), height]));
+        Ok(self
+            .state
+            .get("icon")
+            .and_then(Value::as_i64)
+            .map_or(0, |v| v as i32))
+    }
+    fn open_overlay(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["open_overlay", id]));
+        Ok(())
+    }
+    fn close_overlay(&mut self) -> Result<()> {
+        self.emit(json!(["close_overlay_manager"]));
+        Ok(())
+    }
+    fn climb_animated(&mut self, animation: i32, destination: Location) -> Result<()> {
+        self.emit(json!(["climb", [animation, "MID"], destination, []]));
+        Ok(())
+    }
+    fn inventory_add_amount(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_add", id, amount]));
+        Ok(self.state.get("add") != Some(&json!(false)))
+    }
+    fn ground_item(&mut self, id: i32, amount: i32, at: Location) -> Result<()> {
+        self.emit(json!(["ground_item", id, amount, at]));
+        Ok(())
+    }
+    fn inventory_contains(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_contains", id, amount]));
+        Ok(self.tickets() >= amount)
+    }
+    fn inventory_contains_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_contains_item", id, amount]));
+        Ok(self.tickets() >= amount)
+    }
+    fn inventory_remove(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_remove", id, amount]));
+        Ok(self.state.get("remove") != Some(&json!(false)))
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        self.emit(json!(["item_name", id]));
+        Ok(self
+            .state
+            .get("names")
+            .and_then(|n| n.get(id.to_string()))
+            .and_then(Value::as_str)
+            .unwrap_or("null")
+            .to_string())
+    }
+    fn zone_region(&mut self, region: i32) -> Result<()> {
+        self.emit(json!(["zone_region", region]));
+        Ok(())
+    }
+    fn region_active(&mut self, region: i32) -> Result<bool> {
+        self.emit(json!(["region_active", region]));
+        Ok(self.flag("active"))
+    }
+    fn region_players(&mut self, region: i32, plane: i32) -> Result<Vec<Node>> {
+        self.emit(json!(["region_players", region, plane]));
+        let on = self
+            .state
+            .get("planes")
+            .and_then(Value::as_array)
+            .is_some_and(|a| a.iter().any(|v| v == plane));
+        Ok(if on { vec![PLAYER] } else { Vec::new() })
+    }
+    fn placed_object(&mut self, at: Location) -> Result<Option<Placed>> {
+        self.emit(json!(["get_object", at]));
+        Ok(self.placed(at))
+    }
+    fn replace_object(
+        &mut self,
+        remove: Placed,
+        id: i32,
+        rotation: i32,
+        kind: i32,
+        ticks: Option<i32>,
+    ) -> Result<bool> {
+        self.emit(json!([
+            "replace",
+            remove.id,
+            remove.location,
+            id,
+            rotation,
+            kind,
+            remove.location,
+            ticks
+        ]));
+        Ok(true)
+    }
+    fn charge(&mut self, object: br::Object) -> Result<i32> {
+        let at = object.location;
+        self.emit(json!(["charge", at]));
+        let key = format!("{},{},{}", at[0], at[1], at[2]);
+        Ok(self
+            .state
+            .get("charges")
+            .and_then(|c| c.get(&key))
+            .and_then(Value::as_i64)
+            .map_or(1000, |v| v as i32))
+    }
+    fn set_charge(&mut self, object: Placed, charge: i32) -> Result<()> {
+        self.emit(json!(["set_charge", object.location, charge]));
+        Ok(())
+    }
+    fn submit_brim_pulse(&mut self, pulse: BrimPulse) -> Result<()> {
+        let k = self.keep(Kept::Brim(pulse));
+        self.emit(json!(["submit", k]));
+        Ok(())
+    }
+    fn brim_trap(&mut self, at: Location) -> Result<Option<br::Trap>> {
+        Ok(self.brim_traps.get(&at).copied())
+    }
+    fn put_brim_trap(&mut self, at: Location, trap: br::Trap) -> Result<()> {
+        self.brim_traps.insert(at, trap);
+        Ok(())
+    }
+    fn dispenser(&mut self, index: i32) -> Result<Option<Location>> {
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.dispensers.get(i).copied())
+            .ok_or(Error::Index)
+    }
+    fn set_dispenser(&mut self, index: usize, at: Location) -> Result<()> {
+        self.dispensers[index] = Some(at);
+        Ok(())
+    }
+    fn saw_blade_active(&mut self) -> Result<bool> {
+        Ok(self.saw)
+    }
+    fn set_saw_blade_active(&mut self, active: bool) -> Result<()> {
+        self.saw = active;
+        Ok(())
+    }
+    fn pulse_clear(&mut self) -> Result<()> {
+        self.emit(json!(["pulse_clear"]));
+        Ok(())
+    }
+    fn moving_pulse(&mut self) -> Result<bool> {
+        self.emit(json!(["moving_pulse"]));
+        Ok(self.flag("moving"))
+    }
+    fn clear_minimap_flag(&mut self) -> Result<()> {
+        self.emit(json!(["packet", "ClearMinimapFlag", ["p"]]));
+        Ok(())
+    }
+    fn camera(
+        &mut self,
+        kind: Camera,
+        x: i32,
+        y: i32,
+        height: i32,
+        speed: i32,
+        zoom_speed: i32,
+    ) -> Result<()> {
+        self.emit(json!([
+            "packet",
+            "CameraViewPacket",
+            ["p", kind.name(), x, y, height, speed, zoom_speed]
+        ]));
+        Ok(())
+    }
+    fn projectile(&mut self, start: Location, end: Location, args: [i32; 7]) -> Result<()> {
+        let mut row = vec![json!("projectile"), json!(start), json!(end)];
+        row.extend(args.iter().map(|a| json!(a)));
+        self.emit(Value::Array(row));
+        Ok(())
+    }
+    fn graphics_at(&mut self, id: i32, at: Location) -> Result<()> {
+        self.emit(json!(["graphics_at", id, at]));
+        Ok(())
+    }
+    fn animate_delayed(&mut self, id: i32, delay: i32) -> Result<()> {
+        self.emit(json!(["animate", "p", [id, "MID"], delay]));
+        Ok(())
+    }
+    fn update_level(&mut self, skill: i32, amount: i32, maximum: i32) -> Result<()> {
+        self.emit(json!(["update_level", skill, amount, maximum]));
+        Ok(())
+    }
+    fn component_plugin(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["component_plugin", id, br::TICKET_CLASS]));
+        Ok(())
     }
 }

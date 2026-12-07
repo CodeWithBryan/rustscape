@@ -8719,10 +8719,161 @@ async fn shortcuts_part(address: std::net::SocketAddr, players: &std::path::Path
 /// The agility courses and shortcuts after the first shortcuts
 /// (`RS09_LIVE_SCENARIOS=agilitymore` runs them alone).
 async fn agility_more_parts(address: std::net::SocketAddr, players: &std::path::Path) {
+    brimhaven_part(address, players).await;
     pyramid_part(address, players).await;
     wilderness_course_part(address, players).await;
     shortcuts_more_part(address, players).await;
     listeners_part(address, players).await;
+}
+
+/// The arena's hint icon target (HintIcon 217 of a location, the last
+/// one sent).
+fn brim_hint(c: &Client) -> Option<[i32; 2]> {
+    c.frames.iter().rev().find_map(|f| {
+        let p = &f.payload;
+        (f.opcode == 217 && p.len() >= 7 && p[0] & 0x3f == 2 && p[1] > 0).then(|| {
+            [
+                i32::from(i16::from_be_bytes([p[2], p[3]])),
+                i32::from(i16::from_be_bytes([p[4], p[5]])),
+            ]
+        })
+    })
+}
+
+/// The Brimhaven agility arena at Agility 99 (which never fails): logged
+/// in on the ladder's platform (2805, 9589, 3) the zone opens overlay 5
+/// and points the hint icon at a dispenser; the rope swing 3566 at
+/// (2806, 9585) swings to (2806, 9582) for 20; the dispenser 3608 at
+/// (2805, 9579) is tagged (or refused when the arrow is elsewhere); the
+/// pillars from 3578 at (2805, 9576) to (2805, 9570) for 18; the walk west
+/// steps on the floor spikes at (2800, 9568), whose jump lands on
+/// (2798, 9568) for 26; the dispenser 3581 at (2794, 9568). The arena's
+/// pulse swaps the saw blade 3567 in at (2788, 9579). Then Pirate Jackie's
+/// trade opens the ticket exchange 6, whose buttons buy 240 experience
+/// for one ticket and a toadflax for three, and the exit ladder 3618
+/// climbs to the hut at (2809, 3193, 0).
+async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    const ARROW: &str = "Tag the pillar indicated by the yellow arrow to get an Agility ticket.";
+    const FIRST: &str =
+        "You get tickets by tagging more than one pillar in a row, tag the next pillar!";
+    let mut run = agile_login(address, players, "brimrun", [2805, 9589, 3], "99", &[]).await;
+    run.until_pinging(
+        Duration::from_secs(20),
+        "the arena's overlay and arrow",
+        |c| c.opened.iter().any(|(_, id)| *id == 5) && brim_hint(c).is_some(),
+    )
+    .await;
+    let hint = brim_hint(&run).unwrap();
+    eprintln!("brimrun entered the arena; the arrow points at {hint:?}");
+    let from = run.messages.len();
+    run.send(scenery_option1(3566, 2806, 9585)).await;
+    run.until_pinging(Duration::from_secs(30), "across the rope swing", |c| {
+        stands(c, [2806, 9582, 3]) && agility_xp(c) == Some(20)
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    eprintln!("brimrun swung across to (2806, 9582)");
+    let expect = if hint == [2805, 9579] { FIRST } else { ARROW };
+    run.send(scenery_option1(3608, 2805, 9579)).await;
+    run.until_pinging(Duration::from_secs(20), "the first dispenser", |c| {
+        said(c, from, expect)
+    })
+    .await;
+    eprintln!("brimrun tagged (2805, 9579): {expect:?}");
+    run.send(scenery_option1(3578, 2805, 9576)).await;
+    run.until_pinging(Duration::from_secs(40), "along the pillars", |c| {
+        stands(c, [2805, 9570, 3]) && agility_xp(c) == Some(38)
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    eprintln!("brimrun jumped the pillars to (2805, 9570)");
+    run.send(actions::worldspace_walk(2796, 9568, false)).await;
+    run.until_pinging(Duration::from_secs(40), "over the floor spikes", |c| {
+        stands(c, [2798, 9568, 3]) && agility_xp(c) == Some(64)
+    })
+    .await;
+    run.pump(Duration::from_millis(1500)).await;
+    eprintln!("brimrun jumped the floor spikes to (2798, 9568)");
+    let from = run.messages.len();
+    let expect = if hint == [2794, 9568] { FIRST } else { ARROW };
+    run.send(scenery_option1(3581, 2794, 9568)).await;
+    run.until_pinging(Duration::from_secs(20), "the second dispenser", |c| {
+        said(c, from, expect)
+    })
+    .await;
+    eprintln!("brimrun tagged (2794, 9568): {expect:?}");
+    run.until_pinging(Duration::from_secs(20), "the saw blade", |c| {
+        c.locs
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == [2788, 9579] && *id == 3567)
+    })
+    .await;
+    eprintln!("brimrun saw the saw blade at (2788, 9579)");
+    run.writer.close(1000, "logout").await.unwrap();
+
+    // The ticket exchange: thirty tickets.
+    let mut buyer = agile_login(
+        address,
+        players,
+        "brimbuyer",
+        [2809, 3192, 0],
+        "1",
+        &[(0, 2996, 30)],
+    )
+    .await;
+    buyer
+        .until_pinging(Duration::from_secs(20), "Pirate Jackie", |c| {
+            !nearest_npcs(c, &[1055]).is_empty()
+        })
+        .await;
+    let jackie = nearest_npcs(&buyer, &[1055])[0].0 as i32;
+    let from = buyer.messages.len();
+    let opened = buyer.opened.len();
+    buyer.send(npc_option(3, jackie)).await;
+    buyer
+        .until_pinging(Duration::from_secs(20), "the ticket exchange", |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 6)
+        })
+        .await;
+    buyer
+        .until_pinging(Duration::from_secs(20), "the Agility skill", |c| {
+            c.skills.contains_key(&16)
+        })
+        .await;
+    let before = agility_xp(&buyer).unwrap();
+    buyer.send(button(6, 21)).await;
+    buyer
+        .until_pinging(Duration::from_secs(20), "the experience", |c| {
+            said(c, from, "You have been granted some Agility experience!")
+                && agility_xp(c) == Some(before + 240)
+        })
+        .await;
+    buyer.send(button(6, 8)).await;
+    buyer
+        .until_pinging(Duration::from_secs(20), "the toadflax", |c| {
+            said(c, from, "You have been granted a Toadflax.")
+                && c.containers.get(&93).is_some_and(|inv| {
+                    inv.values().any(|(id, _)| *id == 2998)
+                        && inv.values().any(|&(id, n)| id == 2996 && n == 26)
+                })
+        })
+        .await;
+    eprintln!("brimbuyer traded four tickets for 240 experience and a toadflax");
+    buyer.writer.close(1000, "logout").await.unwrap();
+
+    // The exit ladder.
+    let mut out = agile_login(address, players, "brimexit", [2805, 9589, 3], "1", &[]).await;
+    out.pump(Duration::from_millis(1500)).await;
+    out.send(scenery_option1(3618, 2805, 9590)).await;
+    out.until_pinging(Duration::from_secs(20), "up the exit ladder", |c| {
+        stands(c, [2809, 3193, 0])
+    })
+    .await;
+    eprintln!("brimexit climbed out to the hut");
+    out.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// AgilityPyramidCourse at Agility 99 (which never fails): the stairs 10857

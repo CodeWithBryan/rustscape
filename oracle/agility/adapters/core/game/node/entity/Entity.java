@@ -23,7 +23,11 @@ public abstract class Entity extends Node {
     public boolean isPlayer() { return this instanceof core.game.node.entity.player.Player; }
     public void setLocation(Location location) { oracle.W.emit("set_location", oracle.W.label(this), oracle.W.loc(location)); }
     public boolean animate(Animation animation) {
-        oracle.W.emit("animate", oracle.W.label(this), oracle.W.anim(animation));
+        // An animation's delay is recorded only when it has one.
+        if (animation != null && animation.getDelay() != 0)
+            oracle.W.emit("animate", oracle.W.label(this), oracle.W.anim(animation), animation.getDelay());
+        else
+            oracle.W.emit("animate", oracle.W.label(this), oracle.W.anim(animation));
         return true;
     }
     // Entity.animate(animation, delay) submits its own Pulse; recorded.
@@ -35,6 +39,8 @@ public abstract class Entity extends Node {
         oracle.W.emit("graphics", oracle.W.label(this), graphics.getId());
         return true;
     }
+    private final core.game.node.entity.impl.PulseManager pulseManager = new core.game.node.entity.impl.PulseManager();
+    public core.game.node.entity.impl.PulseManager getPulseManager() { return pulseManager; }
     public Animator getAnimator() { return animator; }
     public ImpactHandler getImpactHandler() { return impactHandler; }
     public UpdateMasks getUpdateMasks() { return updateMasks; }
@@ -58,8 +64,10 @@ public abstract class Entity extends Node {
         oracle.W.emit("attribute", oracle.W.label(this), key);
         Object all = oracle.W.state.get("attributes");
         Object v = all == null ? null : ((org.json.simple.JSONObject) all).get(key);
+        if (v instanceof Boolean) return (T) v;
         return v == null ? fail : (T) (Object) ((Number) v).intValue();
     }
+    public void removeAttribute(String key) { oracle.W.emit("remove_attribute", oracle.W.label(this), key); }
     public void setAttribute(String key, Object value) { oracle.W.emit("set_attribute", oracle.W.label(this), key, value); }
     public final class Locks {
         public boolean isMovementLocked() {

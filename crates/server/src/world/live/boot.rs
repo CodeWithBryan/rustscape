@@ -512,6 +512,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             npc_dispatch: false,
             pulses_queued: None,
             pyramid: Default::default(),
+            brim: Default::default(),
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),

@@ -12,14 +12,10 @@ public class Player extends core.game.node.entity.Entity {
         public void sendMessage(String message) { oracle.W.emit("message", message); }
         // sendMessages(String...) is pinned: one sendMessage per message, in order.
         public void sendMessages(final String... messages) { for (String message : messages) sendMessage(message); }
+        // sendSceneryAnimation(object, animation) is the global form (the three-argument form with global true calls it).
+        public void sendSceneryAnimation(core.game.node.scenery.Scenery object, Animation animation) { sendSceneryAnimation(object, animation, true); }
         public void sendSceneryAnimation(core.game.node.scenery.Scenery object, Animation animation, boolean global) {
             oracle.W.emit("scenery_animation", object.getId(), oracle.W.loc(object.getLocation()), oracle.W.anim(animation), global);
-        }
-    }
-    public final class Manager {
-        public boolean run(Pulse pulse, PulseType type) {
-            oracle.W.emit("run_pulse", oracle.W.keep(pulse), type.name());
-            return true;
         }
     }
     public final class Looks {
@@ -40,6 +36,24 @@ public class Player extends core.game.node.entity.Entity {
         }
         public boolean remove(Object item) { return true; }
         public boolean containsItem(Object item) { return false; }
+        // The arena's and the ticket exchange's calls, recorded: add answers the case's "add" (else true), the others
+        // compare with the case's "tickets".
+        public boolean add(core.game.node.item.Item... items) {
+            for (core.game.node.item.Item item : items) oracle.W.emit("inventory_add", item.getId(), item.getAmount());
+            return !Boolean.FALSE.equals(oracle.W.state.get("add"));
+        }
+        public boolean contains(int id, int amount) {
+            oracle.W.emit("inventory_contains", id, amount);
+            return oracle.W.tickets() >= amount;
+        }
+        public boolean containsItem(core.game.node.item.Item item) {
+            oracle.W.emit("inventory_contains_item", item.getId(), item.getAmount());
+            return oracle.W.tickets() >= item.getAmount();
+        }
+        public boolean remove(core.game.node.item.Item item) {
+            oracle.W.emit("inventory_remove", item.getId(), item.getAmount());
+            return !Boolean.FALSE.equals(oracle.W.state.get("remove"));
+        }
     }
     private final Items items = new Items();
     // getSavedData().getActivityData()'s topGrabbed: recorded, the case's "top".
@@ -64,7 +78,6 @@ public class Player extends core.game.node.entity.Entity {
     public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     private final Skills skills = new Skills();
     private final Dispatch dispatch = new Dispatch();
-    private final Manager manager = new Manager();
     private final Looks looks = new Looks();
     private final Settings settings = new Settings();
     /** put and remove are recorded; the listeners are kept for the driver's "logout". */
@@ -94,7 +107,6 @@ public class Player extends core.game.node.entity.Entity {
     private final Quests quests = new Quests();
     public Quests getQuestRepository() { return quests; }
     public Dispatch getPacketDispatch() { return dispatch; }
-    public Manager getPulseManager() { return manager; }
     public Looks getAppearance() { return looks; }
     public Settings getSettings() { return settings; }
     @SuppressWarnings("unchecked")

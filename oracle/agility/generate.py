@@ -79,6 +79,14 @@ UNMODIFIED = [
     AGILITY + "pyramid/MovingBlockNPC.java",
     AGILITY + "pyramid/RollingBlock.java",
     "core/game/system/task/MovementHook.java",
+    AGILITY + "brimhaven/BrimhavenCourse.java",
+    AGILITY + "brimhaven/BrimhavenArena.java",
+    AGILITY + "brimhaven/FloorSpikes.java",
+    AGILITY + "brimhaven/SpinningBlades.java",
+    AGILITY + "brimhaven/BladeTrap.java",
+    AGILITY + "brimhaven/DartTrap.java",
+    AGILITY + "brimhaven/PressurePad.java",
+    "content/global/handlers/iface/AgilityTicketInterface.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -123,6 +131,15 @@ OBSERVED = [
     "core/game/world/map/zone/MapZone.java",
     "core/game/node/entity/npc/AbstractNPC.java",
     "core/cache/def/impl/VarbitDefinition.java",
+    "core/tools/StringUtils.java",
+    "core/game/component/ComponentPlugin.java",
+    "core/game/component/ComponentDefinition.java",
+    "core/game/node/scenery/SceneryBuilder.java",
+    "core/game/node/entity/player/link/HintIconManager.java",
+    "core/game/node/item/GroundItemManager.java",
+    "core/game/node/entity/impl/Projectile.java",
+    "core/net/packet/context/CameraContext.java",
+    "core/game/world/map/Region.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -133,7 +150,8 @@ SCOPE = (
     "SteppingStoneShortcut, RopeSwing, StileShortcut, AbstractGrappleShortcut, AbstractOneWayGrapple, AbstractTwoWayGrapple, "
     "AlKharidGrapple, CatherbyGrappleShortcut, FaladorGrapple (AbstractFaladorGrapple, FaladorGrappleNorth and -South), "
     "KaramjaGrapple, WallGrappleInterface (WallGrappleInterfaceImpl), WaterOrbGrapple, YanilleGrapple, AgilityPyramidCourse, "
-    "AgilityPyramidZone, MovingBlockNPC, RollingBlock, MovementHook, IntType, "
+    "AgilityPyramidZone, MovingBlockNPC, RollingBlock, MovementHook, BrimhavenCourse, BrimhavenArena, FloorSpikes, "
+    "SpinningBlades, BladeTrap, DartTrap, PressurePad, AgilityTicketInterface, IntType, "
     "core/api/utils/Vector, Quests.kt, MapDistance, ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin, Initializable and Script.kt (QueueStrength), "
     "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP, TeleportManager.WILDY_TELEPORT, "
@@ -163,13 +181,23 @@ SCOPE = (
     "the skills' getStaticLevel (the case's \"static\"), ContentAPI's getVarp, setVarp, playAudio and playJingle, the dialogue "
     "interpreter's sendItemMessage, ClimbActionHandler.climb, the inventory's add, the activity data's isTopGrabbed and "
     "setTopGrabbed, the appearance's setDefaultAnimations, the entity's setDirection, getDirection, getAttribute and setAttribute, "
-    "the locks' isMovementLocked, NPC.tick (super), the NPC properties' getSpawnLocation and the AbstractNPC and MapZone shells), and what the sources print (System.out, recorded at the end of "
+    "the locks' isMovementLocked, NPC.tick (super), the NPC properties' getSpawnLocation and the AbstractNPC and MapZone shells), the "
+    "Brimhaven arena's service inputs (the achievement diaries' getKaramjaGlove (the case's \"glove\"), RandomFunction.randomize "
+    "(the case's \"rz\" in order, then 0), HintIconManager's registerHeightHintIcon (the case's \"icon\") and removeHintIcon, the "
+    "interface manager's openOverlay and closeOverlay, the entity's removeAttribute, the inventory's add, contains, containsItem "
+    "and remove (the case's \"tickets\", \"add\" and \"remove\"), Item.getName (the case's \"names\"), GroundItemManager.create, "
+    "MapZone.registerRegion, Region.isActive and assemblePlayerList (the case's \"active\" and \"planes\"), RegionManager.getObject "
+    "with the object's type, SceneryBuilder.replace, the scenery's getCharge and setCharge (the case's \"charges\"), the pulse "
+    "manager's clear and isMovingPulse (the case's \"moving\"), PacketRepository.send of ClearMinimapFlag and CameraViewPacket, "
+    "Projectile.create(start, end, ...).send, Graphics.send at a location, the skills' updateLevel and ComponentDefinition's "
+    "setPlugin; StringUtils.formatDisplayName is pinned text), and what the sources print (System.out, recorded at the end of "
     "its operation), MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
     "ports. The driver calls the handler's methods, the course's handle, getDestination, configure (newInstance(null)), "
     "each shortcut class's newInstance(null) and the handle and getDestination of the handler it put on a definition, "
     "getCourse, flag and the logout listeners, the pyramid zone's configure, enter and move, the course's addConfig and transformLevel, "
+    "the Brimhaven arena's configure, enter, leave, interact, move and locationUpdate, the ticket interface's newInstance and handle, "
     "and the MovingBlockNPC's init, tick and checkBlock, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
     "or a pulse runner (each case starts with the static Animation objects ForceMovement.run raises at their first "
     "priority): nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
@@ -233,6 +261,7 @@ def splices():
         "/* WILDY_TELEPORT */": line(read(SERVER / "core/game/node/entity/player/link/TeleportManager.java"), "public static final int WILDY_TELEPORT"),
         "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
         "/* LOCATION_REGION_ID */": line(location, "val regionId: Int get()"),
+        "/* FORMAT_DISPLAY_NAME */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static String formatDisplayName(String name)"),
         "/* ZONE_CONFIGURE */": c.method(read(SERVER / "core/game/world/map/zone/ZoneBuilder.java"), "public static void configure(MapZone zone)"),
     }
 

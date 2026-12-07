@@ -1,4 +1,4 @@
-# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid, the Brimhaven arena and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`, `world::agility_brimhaven`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
@@ -16,9 +16,12 @@ WaterOrbGrapple, YanilleGrapple over AbstractGrappleShortcut,
 AbstractOneWayGrapple, AbstractTwoWayGrapple and WallGrappleInterfaceImpl,
 with `core/api/utils/Vector`'s `betweenLocs` and `toDirection`), and the Agility
 Pyramid (`pyramid/`: AgilityPyramidCourse, AgilityPyramidZone,
-MovingBlockNPC and RollingBlock). The other courses (the Brimhaven arena,
-the Werewolf course and skullball; the pinned source has no Ape Atoll
-course) and BarbarianGuardDialogue are not ported.
+MovingBlockNPC and RollingBlock), and the Brimhaven arena (`brimhaven/`:
+BrimhavenCourse, BrimhavenArena, FloorSpikes, SpinningBlades, BladeTrap,
+DartTrap and PressurePad, with `content/global/handlers/iface/AgilityTicketInterface.java`,
+the ticket exchange). The Werewolf course and skullball (the pinned
+source has no Ape Atoll course) and BarbarianGuardDialogue are not
+ported.
 
 | original | here |
 |---|---|
@@ -43,15 +46,21 @@ course) and BarbarianGuardDialogue are not ported.
 | AgilityPyramidZone `configure`, `enter`, `move` and `LOCATION_TRAPS` | `zone_configure`, `zone_enter`, `zone_move`, `PyramidHost::{trap, put_trap}` |
 | RollingBlock `handle`, `isBackwards`, `BlockSets` and its Pulses | `rolling_block`, `BLOCK_SETS`, `PyramidPulse::{RollFail, RollReset}` |
 | MovingBlockNPC `init`, `tick`, `checkBlock` and its Pulses | `block_init`, `block_tick`, `check_block` (`MovingBlock`, `BlockHandle`, `BLOCK_TILES`), `PyramidPulse::{BlockMove, BlockHit}` |
+| BrimhavenCourse `handle` (every obstacle's branch), `getDestination`, `configure`, `getExp`, its eight anonymous Pulses | `agility_brimhaven::{course_handle, course_destination, course_configure, pulse}` (`BrimPulse`, `COURSE_OPTIONS`) |
+| BrimhavenArena `configure`, `enter`, `leave`, `interact`, `move`, `locationUpdate`, `setDispenser`, `handlePlankSwitching`, `PlankSet`, `DISPENSERS`, `LOCATION_TRAPS`, `sawBladeActive` and its Pulse | `arena_configure`, `arena_enter`, `arena_leave`, `arena_interact`, `arena_move`, `arena_location_update`, `set_dispenser`, `PLANK_SETS`, `dispensers`, `TRAPS`, `BrimHost::{dispenser, brim_trap, saw_blade_active}`, `BrimPulse::Arena` |
+| FloorSpikes, SpinningBlades, BladeTrap, DartTrap and PressurePad `handle` and their Pulses | `trap_handle` (`Trap`), `BrimPulse::{Spikes, Blades, Saw, Darts, Pad}` |
+| AgilityTicketInterface `newInstance` and `handle`, StringUtils.formatDisplayName | `ticket_configure`, `ticket_handle`, `format_display_name` |
 
 The bodies are functions over `agility::Host`, which extends
 `force_movement::Host` (the pyramid's over `agility_pyramid::PyramidHost`,
-which extends the shortcuts' host); every call the original makes outside
+which extends the shortcuts' host, and Brimhaven's over
+`agility_brimhaven::BrimHost`, which extends the pyramid's); every call the original makes outside
 these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (7807 cases) is recorded from the
+- `fixtures/agility/oracle.jsonl` (9394 cases; the Brimhaven arena's are
+  the last 1587) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -63,7 +72,10 @@ these classes is a required method with no default.
   `WALK_ANIMATION` and the shortcuts' statics) are put back to their
   first priority before each case, as the replay makes them fresh, and
   the zone's static `LOCATION_TRAPS` is put back to its snapshot after
-  class initialisation (the rolling blocks' tiles) before each case.
+  class initialisation (the rolling blocks' tiles) before each case;
+  BrimhavenArena's static `LOCATION_TRAPS`, `DISPENSERS` and
+  `sawBladeActive` are emptied before each case too, and
+  `RandomFunction.randomize` answers the case's declared draws in order.
 - What the corpus does not establish (see `scope` in
   `fixtures/agility/provenance.json`): the player, the walking queue, the
   masks, the NPCs, the scenery definitions, the pulser and ContentAPI are
@@ -419,6 +431,53 @@ option handler of its ids.
   across the gap.", 52 experience), and is refused the rocks 16536 at
   (3351, 2828, 0) at Agility 29. The planks, gaps, moving blocks, the top,
   the passage down and every failure are not run live.
+- BrimhavenCourse, BrimhavenArena and AgilityTicketInterface are
+  installed from the same scan. The course is `CoursePlugin::Brimhaven`
+  (its `getDestination` arm in the walk host). The arena's
+  `ZoneBuilder.configure` makes the zone (`BrimZone`: `enter`, `leave`
+  and `locationUpdate` of a player run the port with the whole world),
+  registers region 11157, puts its traps in the live `BrimTraps` and
+  submits its pulse with no player (`Kept::Brim(BrimPulse::Arena)`, owner
+  `usize::MAX`). `move` is the walking host's zone-move query for a tile
+  of the region: a movement lock or a tile with no trap lets the step
+  through, the blade trap while the saw is still answers true after
+  `setDirection`, and every other trap stops the step and runs
+  `arena_move` after the walking call (`Deferred::BrimTrap`).
+  `interact` is `content_zones`' `Decision::Arena` for 3610, 3608 and
+  3581: the scenery option is taken (true) and its body runs right after
+  the call (`Deferred::BrimInteract`); reached from an
+  InteractionListeners arrival instead it is refused by name. The
+  dispenser's arrow is HintIconManager's height icon over the location;
+  `RandomFunction.randomize` is the shared RANDOM; `Region.assemblePlayerList(z)`
+  is the live players standing in the region on that plane, in node
+  order (the original's order is the order they entered it). The saw
+  blade and plank swaps are `SceneryBuilder.replace` on the scene
+  (temporary for the saw's three ticks); the plank charge is the scene
+  object's `charge`. The darts' camera is CameraViewPacket
+  (`command_packets::camera`), their projectile a located `Projectile`.
+  The exchange is a component plugin of interface 6 (`TicketPlugin`,
+  dispatched from `buttons.rs`). BrimhavenListeners (`scan.contentInterfaces`)
+  registers its eight `on` handlers (`BrimListener`): the two ladders'
+  climbs (`ClimbActionHandler.climb` with its animation), Pirate Jackie's
+  "trade" (interface 6) and the restaurant door's two messages run.
+  Not bound, and refused by name: `Graphics.send` at a location (the
+  pressure pads' rocks, before their jump), CapnIzzyDialogue (Cap'n
+  Izzy's "talk-to" and "pay", and the entrance ladder without the
+  "capn_izzy" attribute), PirateJackieDialogue (her "talk-to") and the
+  karambwan spot's `sendNPCDialogue`. `brimhaven_part`
+  (`RS09_LIVE_SCENARIOS=agilitymore`) logs in on the ladder's platform
+  (2805, 9589, 3) at Agility 99 (overlay 5 and the arrow), swings across
+  the rope swing 3566 at (2806, 9585) to (2806, 9582) for 20, tags the
+  dispenser 3608 at (2805, 9579) (the arrow's line or the first tag's,
+  as the arrow points), jumps the pillars from 3578 at (2805, 9576) to
+  (2805, 9570) for 18, walks west onto the floor spikes at (2800, 9568)
+  (the jump lands on (2798, 9568) for 26), tags the dispenser 3581 at
+  (2794, 9568), and sees the saw blade 3567 swapped in at (2788, 9579);
+  a second player trades with Pirate Jackie (interface 6) and buys
+  Agility experience for one ticket and a toadflax for three; a third
+  climbs the exit ladder 3618 to the hut at (2809, 3193, 0). The other
+  obstacles, the blades, darts and pads, the ticket of a second tag in a
+  row, the plank switching and every failure are not run live.
 
 ## Rules for changes
 
@@ -433,6 +492,10 @@ option handler of its ids.
 - A pyramid trap is an entry of the live `PyramidTraps` (read by the
   walking host's zone-move query); its Java side is the zone's
   `LOCATION_TRAPS`, which the oracle resets per case.
+- A Brimhaven trap is an entry of the live `BrimTraps` (read by the
+  walking host's zone-move query, with `sawBladeActive`); a scenery id
+  BrimhavenArena takes is `content_zones`' `ARENA_IDS`, whose body runs as
+  `Deferred::BrimInteract`.
 - A course is a `CoursePlugin` variant of `world/live/items/agility.rs`
   installed by its class name from the scan, with its `getDestination`
   arm in `world/live/walk.rs`; a queued script is a `scripts::Queued`

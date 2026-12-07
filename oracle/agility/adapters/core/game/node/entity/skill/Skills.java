@@ -17,6 +17,10 @@ public final class Skills {
         Object v = oracle.W.state.get("static");
         return v == null ? oracle.W.number("level") : ((Number) v).intValue();
     }
+    public int updateLevel(int skill, int amount, int maximum) {
+        oracle.W.emit("update_level", skill, amount, maximum);
+        return 0;
+    }
     public int getLifepoints() {
         oracle.W.emit("lifepoints");
         return oracle.W.number("lifepoints");

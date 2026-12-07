@@ -13,6 +13,7 @@ public final class InterfaceManager {
         for (int t : tabs) all.add(t);
         oracle.W.emit("remove_tabs", all);
     }
+    public void closeOverlay() { oracle.W.emit("close_overlay_manager"); }
     public void restoreTabs() { oracle.W.emit("restore_tabs"); }
     public void openTab(Component component) { oracle.W.emit("open_tab", component.getId()); }
 }

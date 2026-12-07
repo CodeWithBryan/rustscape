@@ -5,6 +5,9 @@ import content.global.skill.agility.AgilityHandler;
 import content.global.skill.agility.BarbarianOutpostCourse;
 import content.global.skill.agility.GnomeStrongholdCourse;
 import content.global.skill.agility.WildernessCourse;
+import content.global.skill.agility.brimhaven.BrimhavenArena;
+import content.global.skill.agility.brimhaven.BrimhavenCourse;
+import content.global.handlers.iface.AgilityTicketInterface;
 import content.global.skill.agility.pyramid.AgilityPyramidCourse;
 import content.global.skill.agility.pyramid.AgilityPyramidZone;
 import content.global.skill.agility.pyramid.MovingBlockNPC;
@@ -31,6 +34,9 @@ public final class Oracle {
     private static WildernessCourse wilderness;
     private static AgilityPyramidCourse pyramid;
     private static AgilityPyramidZone zone;
+    private static BrimhavenCourse brim;
+    private static BrimhavenArena arena;
+    private static AgilityTicketInterface tickets;
     /** AgilityPyramidZone.LOCATION_TRAPS as RollingBlock.BlockSets' static block made it. */
     private static java.util.Map<Location, core.game.system.task.MovementHook> pristineTraps;
     private static Random random;
@@ -92,12 +98,24 @@ public final class Oracle {
         }
         AgilityPyramidZone.LOCATION_TRAPS.clear();
         AgilityPyramidZone.LOCATION_TRAPS.putAll(pristineTraps);
+        // BrimhavenArena's statics: LOCATION_TRAPS empty, DISPENSERS null and sawBladeActive false in each case.
+        java.lang.reflect.Field traps = BrimhavenArena.class.getDeclaredField("LOCATION_TRAPS");
+        traps.setAccessible(true);
+        ((java.util.Map<?, ?>) traps.get(null)).clear();
+        java.lang.reflect.Field dispensers = BrimhavenArena.class.getDeclaredField("DISPENSERS");
+        dispensers.setAccessible(true);
+        java.util.Arrays.fill((Object[]) dispensers.get(null), null);
+        BrimhavenArena.sawBladeActive = false;
+        W.randomized = 0;
         random.setSeed(((Number) W.state.get("seed")).longValue());
         course = new GnomeStrongholdCourse();
         barbarian = new BarbarianOutpostCourse();
         wilderness = new WildernessCourse();
         pyramid = new AgilityPyramidCourse();
         zone = new AgilityPyramidZone();
+        brim = new BrimhavenCourse();
+        arena = new BrimhavenArena();
+        tickets = new AgilityTicketInterface();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -177,6 +195,7 @@ public final class Oracle {
     private static boolean barb(JSONObject op) { return Boolean.TRUE.equals(op.get("barb")); }
     private static boolean wild(JSONObject op) { return Boolean.TRUE.equals(op.get("wild")); }
     private static boolean pyr(JSONObject op) { return Boolean.TRUE.equals(op.get("pyramid")); }
+    private static boolean brimmed(JSONObject op) { return Boolean.TRUE.equals(op.get("brim")); }
     private static Scenery rotated(JSONObject op) {
         return new Scenery(n(op, "id"), at(op, "loc"), op.containsKey("rot") ? n(op, "rot") : 0);
     }
@@ -197,15 +216,18 @@ public final class Oracle {
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
                 return null;
             case "configure":
+                if (brimmed(op)) return brim.newInstance(null).getClass().getName();
                 if (pyr(op)) return pyramid.newInstance(null).getClass().getName();
                 if (wild(op)) return wilderness.newInstance(null).getClass().getName();
                 return (barb(op) ? barbarian.newInstance(null) : course.newInstance(null)).getClass().getName();
             case "handle":
+                if (brimmed(op)) return brim.handle(p, rotated(op), text(op, "option"));
                 if (pyr(op)) return pyramid.handle(p, rotated(op), text(op, "option"));
                 if (wild(op)) return wilderness.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
                 return barb(op) ? barbarian.handle(p, node(op), text(op, "option"))
                         : course.handle(p, new Scenery(n(op, "id"), at(op, "loc")), text(op, "option"));
             case "destination":
+                if (brimmed(op)) return W.loc(brim.getDestination(p, rotated(op)));
                 if (pyr(op)) return W.loc(pyramid.getDestination(p, rotated(op)));
                 if (wild(op)) return W.loc(wilderness.getDestination(p, new Scenery(n(op, "id"), at(op, "loc"))));
                 return W.loc(barb(op) ? barbarian.getDestination(p, node(op))
@@ -254,6 +276,23 @@ public final class Oracle {
             case "flag":
                 ((AgilityCourse) W.extension).flag(n(op, "index"));
                 return null;
+            case "arena_configure":
+                return arena.newInstance(null) == arena;
+            case "arena_enter":
+                return arena.enter(p);
+            case "arena_leave":
+                return arena.leave(p, Boolean.TRUE.equals(op.get("logout")));
+            case "arena_interact":
+                return arena.interact(p, op.containsKey("id") ? rotated(op) : new W.Thing(1), null);
+            case "arena_move":
+                return arena.move(p, at(op, "loc"), at(op, "dest"));
+            case "arena_update":
+                arena.locationUpdate(p, null);
+                return null;
+            case "ticket_configure":
+                return tickets.newInstance(null) == tickets;
+            case "ticket_handle":
+                return tickets.handle(p, new core.game.component.Component(6), 0, n(op, "button"), 0, 0);
             case "zone_configure":
                 return zone.newInstance(null) == zone;
             case "zone_enter":

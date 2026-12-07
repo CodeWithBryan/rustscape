@@ -53,6 +53,7 @@ use crate::{
             self as ag, AgilityMovement, AgilityPulse, CourseHandle, Error, Host, Logout, Result,
             Scenery,
         },
+        agility_brimhaven::{self as br, BrimHost, BrimPulse, Placed},
         agility_grapples as gr,
         agility_pyramid::{
             self as py, BlockHandle, MovingBlock, Object, PyramidHost, PyramidPulse, Trap,
@@ -94,6 +95,8 @@ pub enum CoursePlugin {
     Wilderness,
     /// AgilityPyramidCourse.
     Pyramid,
+    /// BrimhavenCourse.
+    Brimhaven,
     /// One AgilityShortcut object.
     Shortcut(Shortcut),
 }
@@ -105,6 +108,7 @@ impl CoursePlugin {
             Self::Barbarian => ag::BARB_CLASS,
             Self::Wilderness => ag::WILD_CLASS,
             Self::Pyramid => py::PYRAMID_CLASS,
+            Self::Brimhaven => br::COURSE_CLASS,
             Self::Shortcut(s) => s.class(),
         }
     }
@@ -129,7 +133,107 @@ enum Kept {
     Pyramid(PyramidPulse),
     /// `ClimbActionHandler.climb`'s `Pulse(1)`: the destination.
     Climb(Option<fm::Location>),
+    /// One of the Brimhaven arena's anonymous Pulses (the arena's own
+    /// pulse has no player: its owner is `usize::MAX`).
+    Brim(BrimPulse),
 }
+
+/// BrimhavenArena's state the walking queue reads: whether the zone is
+/// configured, `LOCATION_TRAPS` and `sawBladeActive`.
+#[derive(Default)]
+pub struct BrimTraps {
+    pub configured: bool,
+    pub saw: bool,
+    pub traps: HashMap<fm::Location, br::Trap>,
+}
+impl BrimTraps {
+    /// In the zone's region (`registerRegion(11157)`: any plane).
+    pub fn inside(&self, [x, y, _]: &fm::Location) -> bool {
+        self.configured && ((x >> 6) << 8 | (y >> 6)) == br::REGION
+    }
+}
+
+/// BrimhavenArena as a MapZone of the live world.
+pub struct BrimZone;
+impl BrimZone {
+    fn run<T>(
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+        f: impl FnOnce(&mut Agile<'_>) -> Result<T>,
+    ) -> crate::world::zones::Result<Option<T>> {
+        if !host.inner.players.contains_key(&entity.node) {
+            return Ok(None);
+        }
+        let p = P(entity.clone());
+        let mut h = Agile::new(host, Some(p.clone()));
+        let result = f(&mut h);
+        host.inner.drain(&p);
+        result
+            .map(Some)
+            .map_err(|e| crate::world::zones::Error::Binding(format!("{e:?}")))
+    }
+}
+impl crate::world::zones::Behavior<Live> for BrimZone {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn enter(
+        &self,
+        _: &crate::world::zones::Zone<Live>,
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+    ) -> crate::world::zones::Result<bool> {
+        // `super.enter(entity)` of an NPC: true (no follower restriction).
+        Ok(Self::run(host, entity, |h| br::arena_enter(h))?.unwrap_or(true))
+    }
+    fn leave(
+        &self,
+        _: &crate::world::zones::Zone<Live>,
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+        logout: bool,
+    ) -> crate::world::zones::Result<bool> {
+        Ok(Self::run(host, entity, |h| br::arena_leave(h, logout))?.unwrap_or(true))
+    }
+    fn location_update(
+        &self,
+        _: &crate::world::zones::Zone<Live>,
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+        _: Option<&Location>,
+    ) -> crate::world::zones::Result<()> {
+        Self::run(host, entity, |h| br::arena_location_update(h)).map(|_| ())
+    }
+}
+
+/// AgilityTicketInterface on component 6.
+pub struct TicketPlugin;
+impl crate::world::component_objects::NativeObject for TicketPlugin {}
+
+/// One of BrimhavenListeners' `on` handlers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BrimListener {
+    /// The arena's exit ladder (3618, "climb-up").
+    ExitLadder,
+    /// The entrance ladder (3617, "climb-down").
+    EntranceLadder,
+    /// Cap'n Izzy No-Beard (437) "talk-to".
+    IzzyTalk,
+    /// Cap'n Izzy No-Beard (437) "pay".
+    IzzyPay,
+    /// Pirate Jackie the Fruit (1055) "talk-to".
+    JackieTalk,
+    /// Pirate Jackie the Fruit (1055) "trade".
+    JackieTrade,
+    /// The restaurant's rear door (1591, "open").
+    RearDoor,
+    /// Lubufu's karambwan fishing spot (NPC 1178, "fish").
+    KarambwanSpot,
+}
+impl crate::world::component_objects::NativeObject for BrimListener {}
+
+/// BrimhavenListeners' class.
+pub const BRIM_LISTENERS: &str = "content.region.karamja.brimhaven.handlers.BrimhavenListeners";
 
 /// AgilityPyramidZone's state the walking queue reads: whether the zone is
 /// configured and LOCATION_TRAPS' moving block entries (the rolling blocks'
@@ -220,6 +324,12 @@ pub struct AgilityWorld {
     listeners: Vec<gr::Instance>,
     /// The scenery the grapples' `getScenery` answered, by id and location.
     listener_objects: HashMap<(i32, fm::Location), doors::Handle>,
+    /// The BrimhavenCourse plugin.
+    pub brimhaven: Option<option_handler::Handle>,
+    /// BrimhavenArena, once configured.
+    brim_zone: Option<crate::world::zones::Zone<Live>>,
+    /// BrimhavenArena.DISPENSERS.
+    dispensers: [Option<fm::Location>; 24],
 }
 
 fn fail(e: impl std::fmt::Debug) -> Error {
@@ -256,6 +366,11 @@ struct Agile<'a> {
     object: Option<doors::Handle>,
     /// The scene objects `RegionManager.getObject` answered.
     region_objects: Vec<doors::Handle>,
+    /// The Brimhaven objects `RegionManager.getObject` answered, by
+    /// location.
+    placed: HashMap<fm::Location, doors::Handle>,
+    /// The zone `configure` builds (BrimhavenArena's).
+    zone: Option<crate::world::zones::Zone<Live>>,
 }
 impl<'a> Agile<'a> {
     fn new(live: &'a mut Live, p: Option<P>) -> Self {
@@ -265,6 +380,8 @@ impl<'a> Agile<'a> {
             plugin: None,
             object: None,
             region_objects: Vec::new(),
+            placed: HashMap::new(),
+            zone: None,
         }
     }
     fn p(&self) -> Result<P> {
@@ -766,11 +883,27 @@ impl Host for Agile<'_> {
         // sendSceneryAnimation(object, animation, global = true): a copy of
         // the animation with the object set, flagged on the object's chunk
         // as an AnimateObjectUpdateFlag.
-        let handle = self
-            .object
-            .clone()
-            .filter(|o| o.read().id == object.id)
-            .ok_or_else(|| Error::Binding("a scenery animation of another object".into()))?;
+        let handle = match self.object.clone().filter(|o| o.read().id == object.id) {
+            Some(handle) => handle,
+            // A Brimhaven object `RegionManager.getObject` answered, or the
+            // course's object kept by a later pulse: the scene's object
+            // there.
+            None => {
+                let found = match self.placed.get(&object.location) {
+                    Some(o) => Some(o.clone()),
+                    None => {
+                        let walk = &mut self.live.walk;
+                        walk.scene
+                            .context(&mut walk.maps)
+                            .object(loc(object.location), -1, -1)
+                            .map_err(fail)?
+                    }
+                };
+                found
+                    .filter(|o| o.read().id == object.id)
+                    .ok_or_else(|| Error::Binding("a scenery animation of another object".into()))?
+            }
+        };
         let animated = {
             let o = handle.read();
             crate::world::command_packets::AnimatedObject {
@@ -1171,6 +1304,24 @@ impl Live {
                 ag::BARB_CLASS => CoursePlugin::Barbarian,
                 ag::WILD_CLASS => CoursePlugin::Wilderness,
                 py::PYRAMID_CLASS => CoursePlugin::Pyramid,
+                br::COURSE_CLASS => CoursePlugin::Brimhaven,
+                br::ARENA_CLASS => {
+                    // `ZoneBuilder.configure(this)`.
+                    let zone =
+                        crate::world::zones::Zone::new(Some(br::ZONE_NAME), true, &[], BrimZone);
+                    self.round.agility.brim_zone = Some(zone.clone());
+                    let mut host = Agile::new(self, None);
+                    host.zone = Some(zone);
+                    br::arena_configure(&mut host).map_err(|e| format!("{class}: {e:?}"))?;
+                    self.walk.brim.configured = true;
+                    continue;
+                }
+                br::TICKET_CLASS => {
+                    // `ComponentDefinition.forId(6).setPlugin(this)`.
+                    let mut host = Agile::new(self, None);
+                    br::ticket_configure(&mut host).map_err(|e| format!("{class}: {e:?}"))?;
+                    continue;
+                }
                 c if sc::CLASSES.contains(&c) => {
                     if c == sc::CLASSES[8] {
                         // The tunnel objects' `offset` fields.
@@ -1189,6 +1340,7 @@ impl Live {
                 CoursePlugin::Gnome => world.plugin = Some(plugin.clone()),
                 CoursePlugin::Barbarian => world.barbarian = Some(plugin.clone()),
                 CoursePlugin::Pyramid => world.pyramid = Some(plugin.clone()),
+                CoursePlugin::Brimhaven => world.brimhaven = Some(plugin.clone()),
                 _ => world.wilderness = Some(plugin.clone()),
             }
             let mut host = Agile::new(self, None);
@@ -1197,6 +1349,7 @@ impl Live {
                 CoursePlugin::Gnome => ag::gnome_configure(&mut host),
                 CoursePlugin::Barbarian => ag::barbarian_configure(&mut host),
                 CoursePlugin::Pyramid => py::configure(&mut host),
+                CoursePlugin::Brimhaven => br::course_configure(&mut host),
                 _ => ag::wild_configure(&mut host),
             }
             .map_err(|e| format!("{class}.configure: {e:?}"))?;
@@ -1237,6 +1390,17 @@ impl Live {
                     },
                 )
             }
+            CoursePlugin::Brimhaven => {
+                let rotation = object.read().rotation;
+                br::course_handle(
+                    &mut host,
+                    br::Object {
+                        id: scenery.id,
+                        location: scenery.location,
+                        rotation,
+                    },
+                )
+            }
             CoursePlugin::Shortcut(s) => {
                 let rotation = object.read().rotation;
                 sc::handle(&mut host, s, scenery, rotation)
@@ -1261,6 +1425,9 @@ impl Live {
         let (handle, owner, kept) = pulses[at].clone();
         if let Kept::Pyramid(PyramidPulse::BlockMove { .. }) = &kept {
             return Some(self.pyramid_npc_pulse(&handle, kept));
+        }
+        if let Kept::Brim(BrimPulse::Arena) = &kept {
+            return Some(self.brim_arena_pulse());
         }
         let Some(p) = self.agility_owner(owner) else {
             // The player left: its logout listeners already placed it.
@@ -1310,6 +1477,21 @@ impl Live {
                 if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
                     if matches!(done, Ok(false)) {
                         pulses[at].2 = Kept::Pyramid(task);
+                    } else {
+                        pulses.remove(at);
+                    }
+                }
+                done
+            }
+            Kept::Brim(mut task) => {
+                let done = br::pulse(&mut host, &mut task);
+                // The monkey bars, the plank fall and the darts set their
+                // own delay.
+                handle.write().delay = task.delay();
+                let pulses = &mut self.round.agility.pulses;
+                if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                    if matches!(done, Ok(false)) {
+                        pulses[at].2 = Kept::Brim(task);
                     } else {
                         pulses.remove(at);
                     }
@@ -1419,6 +1601,7 @@ impl Live {
                 | Kept::Shortcut(_)
                 | Kept::Animate(_)
                 | Kept::Pyramid(_)
+                | Kept::Brim(_)
                 | Kept::Climb(_)
         ) {
             // An agility Pulse keeps the base stop.
@@ -1441,6 +1624,7 @@ impl Live {
             | Kept::Shortcut(_)
             | Kept::Animate(_)
             | Kept::Pyramid(_)
+            | Kept::Brim(_)
             | Kept::Climb(_) => Ok(()),
         };
         self.inner.drain(&p);
@@ -1845,6 +2029,13 @@ impl Live {
     /// in `scan.contentInterfaces` order (the abstract classes skipped).
     pub fn install_agility_listeners(&mut self) -> std::result::Result<(), String> {
         for name in crate::startup::scan::section("scan.contentInterfaces") {
+            if name == BRIM_LISTENERS {
+                if let Err(e) = self.install_brimhaven_listeners() {
+                    self.inner
+                        .log_line(format!("Error loading content {name}: {e:?}"));
+                }
+                continue;
+            }
             let Some(class) = gr::Class::by_name(name) else {
                 continue;
             };
@@ -2367,11 +2558,9 @@ impl PyramidHost for Agile<'_> {
     }
     fn zone_uid(&mut self, uid: i32) -> Result<()> {
         let zone = self
-            .live
-            .round
-            .agility
-            .pyramid_zone
+            .zone
             .clone()
+            .or_else(|| self.live.round.agility.pyramid_zone.clone())
             .ok_or(Error::Null)?;
         zone.set_uid(uid);
         Ok(())
@@ -2428,4 +2617,599 @@ impl Live {
         self.drain_all();
         Some(result.map_err(|e| crate::world::npc::Error::Binding(format!("{e:?}"))))
     }
+}
+
+impl Agile<'_> {
+    /// The live player as an inventory node.
+    fn inventory<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut crate::inventory::container::Container,
+            &crate::definitions::item::Registry,
+            &mut crate::inventory::player_binding::Context<
+                '_,
+                '_,
+                crate::player::owned::Services<'_>,
+            >,
+        ) -> crate::inventory::Result<T>,
+    ) -> Result<T> {
+        let p = self.p()?;
+        let player = super::Node::Player(p.0.clone());
+        let done = super::Ctx(self.live).with_container(
+            &player,
+            crate::world::packet_handlers::Container::Inventory,
+            f,
+        );
+        self.live.inner.drain(&p);
+        done.map_err(fail)
+    }
+    /// `new Item(id, amount)`.
+    fn item(&self, id: i32, amount: i32) -> Shared<crate::inventory::item::Item> {
+        Shared::new(crate::inventory::item::Item::new(
+            id,
+            amount,
+            1000,
+            &self.live.inner.items,
+        ))
+    }
+    /// The scene object at a location (`RegionManager.getObject(l)`).
+    fn scene_object(&mut self, at: fm::Location) -> Result<Option<doors::Handle>> {
+        let walk = &mut self.live.walk;
+        walk.scene
+            .context(&mut walk.maps)
+            .object(loc(at), -1, -1)
+            .map_err(fail)
+    }
+}
+
+/// HintIconManager over the live world with a Location as the target node.
+struct LocationIcons<'a>(&'a mut Live);
+impl crate::world::player_managers::hint_icons::Host for LocationIcons<'_> {
+    type Player = P;
+    type Entity = crate::world::player_walk::NodeHandle;
+    type Node = fm::Location;
+    fn hint_icons(
+        &mut self,
+        player: &P,
+    ) -> crate::world::player_managers::Result<
+        &mut crate::world::player_managers::hint_icons::HintIconManager<P>,
+    > {
+        crate::world::player_managers::hint_icons::Host::hint_icons(self.0, player)
+    }
+    fn index(
+        &mut self,
+        entity: &crate::world::player_walk::NodeHandle,
+    ) -> crate::world::player_managers::Result<i32> {
+        crate::world::player_managers::hint_icons::Host::index(self.0, entity)
+    }
+    fn node_location(
+        &mut self,
+        node: &fm::Location,
+    ) -> crate::world::player_managers::Result<Option<[i32; 3]>> {
+        // A Location is its own location.
+        Ok(Some(*node))
+    }
+    fn send(
+        &mut self,
+        player: &P,
+        frame: rs09_protocol::game::Frame,
+    ) -> crate::world::player_managers::Result<()> {
+        crate::world::player_managers::hint_icons::Host::send(self.0, player, frame)
+    }
+}
+
+impl BrimHost for Agile<'_> {
+    fn karamja_glove(&mut self) -> Result<i32> {
+        let p = self.p()?;
+        super::super::subclasses::with_diaries(self.live, &p, |h, owner| {
+            diary::karamja_glove(h, owner)
+        })
+        .map_err(fail)
+    }
+    fn attribute_bool(&mut self, key: &str, fail_: bool) -> Result<bool> {
+        let p = self.p()?;
+        match self.live.inner.attribute(p.node(), key) {
+            None => Ok(fail_),
+            Some(super::super::combat::Attr::Bool(v)) => Ok(v),
+            Some(_) => Err(Error::Cast),
+        }
+    }
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()> {
+        let p = self.p()?;
+        self.live
+            .inner
+            .set_attribute(p.node(), key, super::super::combat::Attr::Bool(value));
+        Ok(())
+    }
+    fn remove_attribute(&mut self, key: &str) -> Result<()> {
+        let p = self.p()?;
+        self.live.inner.remove_attribute(p.node(), key);
+        Ok(())
+    }
+    fn randomize(&mut self, value: i32) -> Result<i32> {
+        // RandomFunction.randomize(value): RANDOM.nextInt(value), 0 below 1.
+        if value < 1 {
+            return Ok(0);
+        }
+        self.live
+            .inner
+            .generators
+            .shared_next_int(value)
+            .ok_or_else(|| Error::Binding("RandomFunction.randomize bound".into()))
+    }
+    fn remove_hint_icon(&mut self, slot: i32) -> Result<()> {
+        let p = self.p()?;
+        crate::world::player_managers::hint_icons::remove(self.live, &p, slot).map_err(fail)
+    }
+    fn height_hint_icon(&mut self, target: Option<fm::Location>, height: i32) -> Result<i32> {
+        use crate::world::player_managers::hint_icons::{self as hi, Target};
+        let p = self.p()?;
+        let target = target.map(Target::Node);
+        hi::register_height(&mut LocationIcons(self.live), &p, target.as_ref(), height)
+            .map_err(fail)
+    }
+    fn open_overlay(&mut self, id: i32) -> Result<()> {
+        gr::Host::open_overlay(self, id)
+    }
+    fn close_overlay(&mut self) -> Result<()> {
+        gr::Host::close_overlay(self)
+    }
+    fn climb_animated(&mut self, animation: i32, destination: fm::Location) -> Result<()> {
+        // ClimbActionHandler.climb(player, animation, destination): lock(2),
+        // animate, and a `Pulse(1)` that sets the teleport location.
+        let p = self.p()?;
+        self.lock_for(2)?;
+        self.player_animate(animation)?;
+        let handle = Shared::new(pulses::Pulse::new(
+            1,
+            None,
+            pulses::Class::Other,
+            "core.game.global.action.ClimbActionHandler$1".into(),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        let kept = &mut self.live.round.agility.pulses;
+        kept.push((handle, p.node(), Kept::Climb(Some(destination))));
+        Ok(())
+    }
+    fn inventory_add_amount(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // `getInventory().add(item)`: Container.add(Item...).
+        let item = self.item(id, amount);
+        let items = Shared::new(vec![Some(item)]);
+        self.inventory(|c, defs, ctx| c.add_many(&items, defs, ctx))
+    }
+    fn ground_item(&mut self, id: i32, amount: i32, at: fm::Location) -> Result<()> {
+        // GroundItemManager.create(new GroundItem(item, location, player)).
+        let p = self.p()?;
+        let item = self.item(id, amount);
+        self.live
+            .ground_create(item, Some(loc(at)), Some(p.0.clone()))
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn inventory_contains(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.inventory(|c, _, _| Ok(c.contains(id, amount)))
+    }
+    fn inventory_contains_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let item = self.item(id, amount);
+        self.inventory(|c, _, _| c.contains_item(Some(&item)))
+    }
+    fn inventory_remove(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // `getInventory().remove(item)`: Container.remove(Item...).
+        let item = self.item(id, amount);
+        let items = Shared::new(vec![Some(item)]);
+        self.inventory(|c, defs, ctx| c.remove_many(&items, defs, ctx))
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        // `getName()`: the definition's name; a null name concatenates as
+        // "null".
+        let name = self.live.inner.items.for_id(id).read().name.clone();
+        Ok(name.unwrap_or_else(|| "null".into()))
+    }
+    fn zone_region(&mut self, region: i32) -> Result<()> {
+        let zone = self.zone.clone().ok_or(Error::Null)?;
+        zone.register_region(self.live, region).map_err(fail)
+    }
+    fn region_active(&mut self, region: i32) -> Result<bool> {
+        let region = self.live.walk.scene.region(region);
+        Ok(crate::world::region_activity::is_active(&region))
+    }
+    fn region_players(&mut self, region: i32, plane: i32) -> Result<Vec<Node>> {
+        // Region.assemblePlayerList(z): the players on that plane of the
+        // region (by node here: the plane lists' order is the order the
+        // players entered it, which no answer here depends on but the
+        // order of their dispensers' draws).
+        let mut players = Vec::new();
+        let nodes: Vec<usize> = self.live.inner.players.keys().copied().collect();
+        for node in nodes {
+            let Some(at) = self.live.inner.state.node_location(node).map_err(fail)? else {
+                continue;
+            };
+            let [x, y, z] = at.coordinates();
+            if z == plane && ((x >> 6) << 8 | (y >> 6)) == region {
+                players.push(node);
+            }
+        }
+        Ok(players)
+    }
+    fn placed_object(&mut self, at: fm::Location) -> Result<Option<Placed>> {
+        let Some(object) = self.scene_object(at)? else {
+            return Ok(None);
+        };
+        let placed = {
+            let o = object.read();
+            Placed {
+                id: o.id,
+                location: o.location.coordinates(),
+                kind: o.shape,
+                rotation: o.rotation,
+            }
+        };
+        self.placed.insert(at, object);
+        Ok(Some(placed))
+    }
+    fn replace_object(
+        &mut self,
+        remove: Placed,
+        id: i32,
+        rotation: i32,
+        kind: i32,
+        ticks: Option<i32>,
+    ) -> Result<bool> {
+        // SceneryBuilder.replace(remove, remove.transform(id, rotation,
+        // type)[, ticks]).
+        use crate::world::scenery::{self as builder, ReplaceMode};
+        let object = self
+            .placed
+            .get(&remove.location)
+            .cloned()
+            .ok_or_else(|| Error::Binding("a replaced object nobody looked up".into()))?;
+        let walk = &mut self.live.walk;
+        let construct = crate::world::scenery_node::construct(
+            &mut walk.scene.definitions,
+            id,
+            loc(remove.location),
+            kind,
+            rotation,
+            false,
+        )
+        .map_err(fail)?;
+        let mode = match ticks {
+            Some(ticks) => ReplaceMode::Temporary { clip: true, ticks },
+            None => ReplaceMode::Swap {
+                clip: true,
+                permanent: false,
+            },
+        };
+        let mut world = walk.scene.context(&mut walk.maps);
+        builder::replace(&mut world, Some(&object), Some(&construct), mode).map_err(fail)
+    }
+    fn charge(&mut self, object: br::Object) -> Result<i32> {
+        let handle = match self
+            .object
+            .clone()
+            .filter(|o| o.read().location.coordinates() == object.location)
+        {
+            Some(h) => h,
+            None => self.scene_object(object.location)?.ok_or(Error::Null)?,
+        };
+        let charge = handle.read().charge;
+        Ok(charge)
+    }
+    fn set_charge(&mut self, object: Placed, charge: i32) -> Result<()> {
+        let handle = self
+            .placed
+            .get(&object.location)
+            .cloned()
+            .ok_or(Error::Null)?;
+        handle.write().charge = charge;
+        Ok(())
+    }
+    fn submit_brim_pulse(&mut self, pulse: BrimPulse) -> Result<()> {
+        // `new Pulse(delay[, player])` on `GameWorld.getPulser()`; the
+        // arena's own pulse has neither player nor node.
+        let owner = match pulse {
+            BrimPulse::Arena => usize::MAX,
+            _ => self.p()?.node(),
+        };
+        let checks = pulse.has_node().then(|| Shared::new(vec![Some(owner)]));
+        let handle = Shared::new(pulses::Pulse::new(
+            pulse.delay(),
+            checks,
+            pulses::Class::Other,
+            format!("content.global.skill.agility.brimhaven.{}", pulse.class()),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        let kept = &mut self.live.round.agility.pulses;
+        kept.push((handle, owner, Kept::Brim(pulse)));
+        Ok(())
+    }
+    fn brim_trap(&mut self, at: fm::Location) -> Result<Option<br::Trap>> {
+        Ok(self.live.walk.brim.traps.get(&at).copied())
+    }
+    fn put_brim_trap(&mut self, at: fm::Location, trap: br::Trap) -> Result<()> {
+        self.live.walk.brim.traps.insert(at, trap);
+        Ok(())
+    }
+    fn dispenser(&mut self, index: i32) -> Result<Option<fm::Location>> {
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.live.round.agility.dispensers.get(i).copied())
+            .ok_or(Error::Index)
+    }
+    fn set_dispenser(&mut self, index: usize, at: fm::Location) -> Result<()> {
+        let slot = self
+            .live
+            .round
+            .agility
+            .dispensers
+            .get_mut(index)
+            .ok_or(Error::Index)?;
+        *slot = Some(at);
+        Ok(())
+    }
+    fn saw_blade_active(&mut self) -> Result<bool> {
+        Ok(self.live.walk.brim.saw)
+    }
+    fn set_saw_blade_active(&mut self, active: bool) -> Result<()> {
+        self.live.walk.brim.saw = active;
+        Ok(())
+    }
+    fn pulse_clear(&mut self) -> Result<()> {
+        let p = self.p()?;
+        cp::Host::pulse_manager_clear(self.live, &p).map_err(fail)
+    }
+    fn moving_pulse(&mut self) -> Result<bool> {
+        let p = self.p()?;
+        cp::Host::pulse_manager_is_moving(self.live, &p).map_err(fail)
+    }
+    fn clear_minimap_flag(&mut self) -> Result<()> {
+        let p = self.p()?;
+        self.live.inner.queue_native(
+            &p,
+            rs09_protocol::game::Frame {
+                opcode: 153,
+                payload: vec![],
+            },
+        );
+        Ok(())
+    }
+    fn camera(
+        &mut self,
+        kind: br::Camera,
+        x: i32,
+        y: i32,
+        height: i32,
+        speed: i32,
+        zoom_speed: i32,
+    ) -> Result<()> {
+        // PacketRepository.send(CameraViewPacket, CameraContext(...)).
+        use crate::world::command_packets::{self as packets, CameraType};
+        let p = self.p()?;
+        let kind = match kind {
+            br::Camera::Position => CameraType::Position,
+            br::Camera::Rotation => CameraType::Rotation,
+            br::Camera::Reset => CameraType::Reset,
+        };
+        let counter = self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .manager()
+            .packet_count(1);
+        let last_scene = self
+            .live
+            .inner
+            .state
+            .actor(p.node())
+            .map_err(fail)?
+            .queue
+            .state
+            .read()
+            .entity
+            .last_scene
+            .as_ref()
+            .map(Location::coordinates);
+        let frame = packets::camera(
+            packets::Camera {
+                kind,
+                x,
+                y,
+                height,
+                speed,
+                zoom_speed,
+            },
+            counter,
+            last_scene,
+        )
+        .map_err(fail)?;
+        self.live.inner.queue_native(&p, frame);
+        Ok(())
+    }
+    fn projectile(&mut self, start: fm::Location, end: fm::Location, args: [i32; 7]) -> Result<()> {
+        // Projectile.create(start, end, ...).send().
+        let [
+            id,
+            start_height,
+            end_height,
+            start_delay,
+            speed,
+            angle,
+            distance,
+        ] = args;
+        self.live
+            .projectile_send(crate::world::live::combat::projectiles::Projectile {
+                source_location: Some(loc(start)),
+                victim: None,
+                end_location: Some(loc(end)),
+                id,
+                start_height,
+                end_height,
+                start_delay,
+                speed,
+                angle,
+                distance,
+            })
+            .map_err(fail)
+    }
+    fn graphics_at(&mut self, id: i32, at: fm::Location) -> Result<()> {
+        unbound(&format!(
+            "Graphics.send({id}) at the location {at:?} (GraphicUpdateFlag at a location)"
+        ))
+    }
+    fn animate_delayed(&mut self, id: i32, delay: i32) -> Result<()> {
+        self.animate_after(&ag::animation(id), delay)
+    }
+    fn update_level(&mut self, skill: i32, amount: i32, maximum: i32) -> Result<()> {
+        let p = self.p()?;
+        cp::Host::update_level(self.live, &p, skill, amount, maximum)
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn component_plugin(&mut self, id: i32) -> Result<()> {
+        self.live.inner.registry.for_id(id).write().plugin =
+            Some(crate::world::component_objects::Plugin::new(TicketPlugin));
+        Ok(())
+    }
+}
+
+impl Live {
+    /// BrimhavenArena's `Pulse(1)` of `configure`, with no player.
+    fn brim_arena_pulse(&mut self) -> Bound<bool> {
+        let mut host = Agile::new(self, None);
+        let done = br::pulse(&mut host, &mut BrimPulse::Arena);
+        self.drain_all();
+        done.map_err(bind)
+    }
+
+    /// BrimhavenArena.move reached a trap: the zone's `move` with the whole
+    /// world (its answer was given to the walking queue).
+    pub fn brim_trap(&mut self, p: &P, at: fm::Location, dest: fm::Location) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = br::arena_move(&mut host, at, dest).map(|_| ());
+        self.inner.drain(p);
+        result
+    }
+
+    /// BrimhavenArena.interact's body for a scenery it takes.
+    pub fn brim_interact(&mut self, p: &P, object: &doors::Handle) -> Result<()> {
+        let target = {
+            let o = object.read();
+            br::Object {
+                id: o.id,
+                location: o.location.coordinates(),
+                rotation: o.rotation,
+            }
+        };
+        let mut host = Agile::new(self, Some(p.clone()));
+        host.object = Some(object.clone());
+        let result = br::arena_interact(&mut host, Some(target)).map(|_| ());
+        self.inner.drain(p);
+        result
+    }
+
+    /// AgilityTicketInterface.handle(player, component, opcode, button, ...).
+    pub fn agility_ticket_button(&mut self, p: &P, button: i32) -> Bound<bool> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = br::ticket_handle(&mut host, button);
+        self.inner.drain(p);
+        result.map_err(bind)
+    }
+
+    /// BrimhavenListeners' `defineListeners()`: its eight `on` handlers,
+    /// in source order.
+    fn install_brimhaven_listeners(&mut self) -> Result<()> {
+        use crate::world::interaction_listeners::{Function, FunctionKind, Kind};
+        let handlers: [(i32, Kind, &str, BrimListener); 8] = [
+            (3618, Kind::Scenery, "climb-up", BrimListener::ExitLadder),
+            (
+                3617,
+                Kind::Scenery,
+                "climb-down",
+                BrimListener::EntranceLadder,
+            ),
+            (437, Kind::Npc, "talk-to", BrimListener::IzzyTalk),
+            (437, Kind::Npc, "pay", BrimListener::IzzyPay),
+            (1055, Kind::Npc, "talk-to", BrimListener::JackieTalk),
+            (1055, Kind::Npc, "trade", BrimListener::JackieTrade),
+            (1591, Kind::Scenery, "open", BrimListener::RearDoor),
+            (1178, Kind::Npc, "fish", BrimListener::KarambwanSpot),
+        ];
+        let registry = self.item_actions.listeners.clone();
+        for (n, (id, kind, option, handler)) in handlers.into_iter().enumerate() {
+            let lambda = format!("{BRIM_LISTENERS}$defineListeners${}", n + 1);
+            let function = Function::new(FunctionKind::On, lambda, handler);
+            let texts = vec![option.encode_utf16().collect::<Vec<u16>>()];
+            let ctx = super::Ctx(self);
+            registry
+                .add_ids(&ctx, &[id], kind.ordinal(), &texts, function)
+                .map_err(fail)?;
+        }
+        Ok(())
+    }
+
+    /// One of BrimhavenListeners' handlers at its arrival.
+    pub fn brim_listener_on(
+        &mut self,
+        listener: BrimListener,
+        player: &P,
+        _node: &super::Node,
+    ) -> Bound<bool> {
+        let mut host = Agile::new(self, Some(player.clone()));
+        let result = brim_listener(&mut host, listener);
+        self.inner.drain(player);
+        result.map_err(bind)
+    }
+}
+
+/// A BrimhavenListeners lambda's body.
+fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<bool> {
+    match listener {
+        BrimListener::ExitLadder => {
+            // ClimbActionHandler.climb(player, CLIMB_UP, AGILITY_ARENA_HUT).
+            h.climb_animated(828, [2809, 3193, 0])?;
+        }
+        BrimListener::EntranceLadder => {
+            if !h.attribute_bool("capn_izzy", false)? {
+                return unbound("CapnIzzyDialogue(1) (openDialogue of a dialogue file)");
+            }
+            h.climb_animated(827, [2805, 9589, 3])?;
+            BrimHost::remove_attribute(h, "capn_izzy")?;
+        }
+        BrimListener::IzzyTalk => {
+            return unbound("CapnIzzyDialogue(0) (openDialogue of a dialogue file)");
+        }
+        BrimListener::IzzyPay => {
+            return unbound("CapnIzzyDialogue(2) (openDialogue of a dialogue file)");
+        }
+        BrimListener::JackieTalk => {
+            return unbound("PirateJackieDialogue (openDialogue of a dialogue file)");
+        }
+        BrimListener::JackieTrade => {
+            // openInterface(player, Components.AGILITYARENA_TRADE_6).
+            let p = h.p()?;
+            h.live
+                .with_world_ui(&p, |ui, m| {
+                    let c = crate::world::interfaces::Context::component(ui, br::EXCHANGE)?;
+                    crate::world::interfaces::open(ui, m, Some(c)).map(|_| ())
+                })
+                .map_err(fail)?;
+        }
+        BrimListener::RearDoor => {
+            h.message("You try and open the door...")?;
+            h.message("The door is locked tight, I can't open it.")?;
+        }
+        BrimListener::KarambwanSpot => {
+            return unbound("sendNPCDialogue(player, LUBUFU_1171, ..., FURIOUS)");
+        }
+    }
+    Ok(true)
 }
