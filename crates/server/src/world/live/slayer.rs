@@ -1,0 +1,1060 @@
+//! The slayer skill (world/slayer) bound to the live world.
+//!
+//! - `SlayerManager.login` (a login listener): a fresh manager per player,
+//!   kept in [`SlayerWorld`], and its `NPCKilled` hook on the player.
+//! - The `slayer` section of the save file: `savePlayer`/`parsePlayer`, the
+//!   fourth persist-player hook (inner.rs `Rest`).
+//! - The kill hook (`SlayerManager.process`): the task count, the slayer
+//!   experience, the streak and the points with their messages.
+//!
+//! Every call the slayer classes make outside themselves is answered by the
+//! live library that owns it ([`LiveSlayer`]); the ones with no live port
+//! (the achievement diary's `finishTask`, the Fist of Guthix gloves'
+//! charges) are named refusals.
+use super::{P, host::Live};
+use crate::world::{
+    combat_pulse as cp, combat_swing as cs, content_api as api, npc_behaviour as nb,
+    player_walk::Node,
+    slayer::{self, Error, Manager, Master, Result, combat, combat::Hits, rewards},
+};
+use std::collections::HashMap;
+
+/// The persist-player class this binding answers.
+pub const CLASS: &str = "content.global.skill.slayer.SlayerManager";
+
+/// The players' managers (`getAttribute(player, "slayer-manager")`).
+#[derive(Default)]
+pub struct SlayerWorld {
+    pub managers: HashMap<Node, Manager>,
+    /// The slayer NPC classes' boolean attributes of NPCs (RockSlug's
+    /// `shouldRun`): NPC attributes have no other live store.
+    pub npc_attributes: HashMap<(Node, String), bool>,
+}
+
+/// The slayer classes' host over the live world, for one player and (for the
+/// kill hook) one killed NPC.
+pub struct LiveSlayer<'a> {
+    pub live: &'a mut Live,
+    pub p: P,
+    /// The killed NPC.
+    pub npc: Option<Node>,
+}
+
+fn host(e: impl std::fmt::Debug) -> Error {
+    Error::Host(format!("{e:?}"))
+}
+fn refused<T>(what: &str) -> Result<T> {
+    Err(match crate::world::content::refused(what) {
+        crate::world::dialogue::Error::Binding(text) => Error::Host(text),
+        other => Error::Host(other.to_string()),
+    })
+}
+
+/// A slayer error as the dialogue library's: the Java failures as
+/// themselves, a host failure or refusal as a binding failure with its text.
+pub fn dialogue_error(e: Error) -> crate::world::dialogue::Error {
+    use crate::world::dialogue::Error as D;
+    match e {
+        Error::Null => D::Null,
+        Error::Index => D::Index,
+        Error::Number => D::Number,
+        Error::Cast => D::Cast,
+        Error::Host(text) => D::Binding(text),
+    }
+}
+
+impl LiveSlayer<'_> {
+    fn api<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut super::ported::content_api::LiveApi<'_>,
+            &super::ported::content_api::Node,
+        ) -> api::Result<T>,
+    ) -> Result<T> {
+        let node = self.live.content_api_player(&self.p.0).map_err(host)?;
+        self.live.with_content_api(|h| f(h, &node)).map_err(host)
+    }
+}
+
+impl slayer::Host for LiveSlayer<'_> {
+    fn instance(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn next_int(&mut self, bound: i32) -> Result<i32> {
+        self.live
+            .inner
+            .generators
+            .shared_next_int(bound)
+            .ok_or_else(|| Error::Host("RANDOM.nextInt: bound must be positive".into()))
+    }
+    fn slayer_level(&mut self) -> Result<i32> {
+        let p = self.p.clone();
+        self.live
+            .with_skills(&p, |skills, ctx| {
+                skills.level(slayer::manager::SLAYER, false, ctx)
+            })
+            .map_err(host)?
+            .map_err(host)
+    }
+    fn combat_level(&mut self) -> Result<i32> {
+        // Properties.getCurrentCombatLevel (Summoning and the PvP rules), as
+        // the live NPC behaviour host answers it.
+        crate::world::npc_behaviour::Host::current_combat_level(self.live, &self.p).map_err(host)
+    }
+    fn quest_requirement(&mut self, quest: &str) -> Result<bool> {
+        self.api(|h, p| api::quests::has_quest_requirement(h, p, quest, false))
+    }
+    fn finish_diary_task(&mut self, _: &str, _: i32, _: i32) -> Result<()> {
+        refused("AchievementDiaryManager.finishTask from a slayer assignment (diary content)")
+    }
+    fn set_varp(&mut self, varp: i32, value: i32) -> Result<()> {
+        // ContentAPI setVarp: the player's varp maps and the varp packet.
+        let p = self.p.clone();
+        let set = self
+            .live
+            .inner
+            .variables(&p, |ctx, owner| {
+                api::vars::set_varp(ctx, owner, varp, value, false)
+            })
+            .map_err(host);
+        self.live.inner.drain(&p);
+        set
+    }
+    fn npc_name(&mut self, id: i32) -> Result<Option<String>> {
+        self.live.npc_definition_name(id).map_err(host)
+    }
+    fn in_equipment(&mut self, id: i32) -> Result<bool> {
+        self.api(|h, p| api::items::in_equipment(h, p, id, 1))
+    }
+    fn update_fog_charges(&mut self) -> Result<()> {
+        refused("FOGGlovesManager.updateCharges (Fist of Guthix gloves)")
+    }
+    fn npc_max_lifepoints(&mut self) -> Result<i32> {
+        let npc = self.npc.ok_or(Error::Null)?;
+        let row = self.live.inner.npcs.rows.get(&npc).ok_or(Error::Null)?;
+        Ok(row.static_levels[3])
+    }
+    fn reward_xp(&mut self, skill: i32, xp: f64) -> Result<()> {
+        self.api(|h, p| api::services::reward_xp(h, p, skill, xp))
+    }
+    fn send_message(&mut self, text: &str) -> Result<()> {
+        self.live.inner.message(&self.p, text).map_err(host)
+    }
+    fn send_messages(&mut self, lines: &[String]) -> Result<()> {
+        for line in lines {
+            self.live.inner.message(&self.p, line).map_err(host)?;
+        }
+        Ok(())
+    }
+    fn spell_book(&mut self) -> Result<i32> {
+        self.live
+            .inner
+            .with_profile(&self.p, |profile| profile.spell_book)
+            .map_err(host)
+    }
+}
+
+impl Live {
+    /// Runs `f` on the player's manager with the live host. A player the
+    /// login listener never reached has none: `getAttribute`'s default, a
+    /// fresh manager, is used and dropped, as in the original.
+    pub fn with_slayer<T>(
+        &mut self,
+        p: &P,
+        npc: Option<Node>,
+        f: impl FnOnce(&mut Manager, &mut LiveSlayer<'_>) -> Result<T>,
+    ) -> Result<T> {
+        let node = p.node();
+        let stored = self.inner.slayer.managers.remove(&node);
+        let had = stored.is_some();
+        let mut manager = stored.unwrap_or_default();
+        let result = f(
+            &mut manager,
+            &mut LiveSlayer {
+                live: self,
+                p: p.clone(),
+                npc,
+            },
+        );
+        if had {
+            self.inner.slayer.managers.insert(node, manager);
+        }
+        result
+    }
+
+    /// `SlayerManager.login(player)`: a new manager for the player and its
+    /// `NPCKilled` hook.
+    pub fn slayer_login(&mut self, p: &P) {
+        self.inner
+            .slayer
+            .managers
+            .insert(p.node(), Manager::default());
+        self.inner.hook_entity(
+            p.node(),
+            crate::world::entity_events::EventClass::NpcKill,
+            super::events::LiveHook::Slayer,
+        );
+    }
+
+    /// The kill hook: `SlayerManager.process(player, NPCKillEvent(npc))`.
+    pub fn slayer_kill(&mut self, p: &P, npc: Node) -> Result<()> {
+        let id = self
+            .inner
+            .npcs
+            .rows
+            .get(&npc)
+            .map(|row| row.id)
+            .ok_or(Error::Null)?;
+        self.with_slayer(p, Some(npc), |m, h| m.process(h, id))
+    }
+
+    /// `SlayerManager.getInstance(player).flags`: a fresh manager's for a
+    /// player the login listener never reached.
+    pub fn slayer_flags(&self, p: &P) -> slayer::Flags {
+        self.inner
+            .slayer
+            .managers
+            .get(&p.node())
+            .map(|m| m.flags.clone())
+            .unwrap_or_default()
+    }
+
+    /// The player's manager, read (a copy).
+    pub fn slayer_manager(&self, p: &P) -> Option<Manager> {
+        self.inner.slayer.managers.get(&p.node()).cloned()
+    }
+
+    /// `SlayerManager.getInstance(player).generate(master)`.
+    pub fn slayer_generate(&mut self, p: &P, master: Master) -> Result<()> {
+        self.with_slayer(p, None, |m, h| m.generate(h, master))
+    }
+}
+
+/// The index of SlayerManager among the persist-player hooks
+/// (`scan.listeners.persistPlayer`), if the scan lists it.
+pub fn hook_index() -> Option<usize> {
+    crate::startup::scan::section("listeners.persistPlayer")
+        .iter()
+        .position(|class| *class == CLASS)
+}
+
+/// The host of the save hooks: they call nothing outside the manager but
+/// `getInstance` (whose manager is the caller's).
+pub struct Recorded;
+
+impl slayer::Host for Recorded {
+    fn instance(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn next_int(&mut self, _: i32) -> Result<i32> {
+        unreachable!("the save hooks draw nothing")
+    }
+    fn slayer_level(&mut self) -> Result<i32> {
+        unreachable!("the save hooks read no level")
+    }
+    fn combat_level(&mut self) -> Result<i32> {
+        unreachable!("the save hooks read no level")
+    }
+    fn quest_requirement(&mut self, _: &str) -> Result<bool> {
+        unreachable!("the save hooks read no quest")
+    }
+    fn finish_diary_task(&mut self, _: &str, _: i32, _: i32) -> Result<()> {
+        unreachable!("the save hooks finish no diary task")
+    }
+    fn set_varp(&mut self, _: i32, _: i32) -> Result<()> {
+        unreachable!("the save hooks send no varp")
+    }
+    fn npc_name(&mut self, _: i32) -> Result<Option<String>> {
+        unreachable!("the save hooks read no name")
+    }
+    fn in_equipment(&mut self, _: i32) -> Result<bool> {
+        unreachable!("the save hooks read no equipment")
+    }
+    fn update_fog_charges(&mut self) -> Result<()> {
+        unreachable!("the save hooks charge no gloves")
+    }
+    fn npc_max_lifepoints(&mut self) -> Result<i32> {
+        unreachable!("the save hooks read no NPC")
+    }
+    fn reward_xp(&mut self, _: i32, _: f64) -> Result<()> {
+        unreachable!("the save hooks reward nothing")
+    }
+    fn send_message(&mut self, _: &str) -> Result<()> {
+        unreachable!("the save hooks send no message")
+    }
+    fn send_messages(&mut self, _: &[String]) -> Result<()> {
+        unreachable!("the save hooks send no message")
+    }
+    fn spell_book(&mut self) -> Result<i32> {
+        unreachable!("the save hooks read no spell book")
+    }
+}
+
+/// A slayer failure as the save file's error.
+pub fn save_error(e: Error) -> crate::player::save::Error {
+    use crate::player::save::Error as S;
+    match e {
+        Error::Null => S::Null,
+        Error::Index => S::Index,
+        Error::Number => S::Number,
+        Error::Cast => S::Type,
+        Error::Host(s) => S::Host(s),
+    }
+}
+
+/// The slayer package's combat bodies (`slayer::combat`) over the live
+/// world: `SlayerEquipmentFlags` and the slayer NPC classes.
+pub struct LiveCombat<'a> {
+    pub live: &'a mut Live,
+}
+
+impl LiveCombat<'_> {
+    fn api_node(&self, n: &P) -> Result<super::ported::content_api::Node> {
+        let actor = if self.live.inner.is_player_node(n.node()) {
+            crate::world::content::everyday::Actor::Player(&n.0)
+        } else {
+            crate::world::content::everyday::Actor::Npc(n)
+        };
+        self.live.content_api_actor(actor).map_err(host)
+    }
+    fn api<T>(
+        &mut self,
+        n: &P,
+        f: impl FnOnce(
+            &mut super::ported::content_api::LiveApi<'_>,
+            &super::ported::content_api::Node,
+        ) -> api::Result<T>,
+    ) -> Result<T> {
+        let node = self.api_node(n)?;
+        self.live.with_content_api(|h| f(h, &node)).map_err(host)
+    }
+}
+
+impl combat::Host for LiveCombat<'_> {
+    type Node = P;
+    fn is_player(&self, node: &P) -> bool {
+        self.live.inner.is_player_node(node.node())
+    }
+    fn equipment_flags(&mut self, player: &P) -> Result<i32> {
+        Ok(self.live.slayer_flags(player).equipment_flags)
+    }
+    fn set_equipment_flags(&mut self, player: &P, flags: i32) -> Result<()> {
+        // A player the login listener never reached: getInstance's fresh
+        // manager takes the flags and is dropped.
+        if let Some(m) = self.live.inner.slayer.managers.get_mut(&player.node()) {
+            m.flags.equipment_flags = flags;
+        }
+        Ok(())
+    }
+    fn tott_active(&mut self, _: &P) -> Result<bool> {
+        self.live
+            .inner
+            .not_ported
+            .default_answer("skillcape perks (skillcape_perks off: false)");
+        Ok(false)
+    }
+    fn attribute(&mut self, node: &P, key: &str, default: bool) -> Result<bool> {
+        if !self.live.inner.is_player_node(node.node()) {
+            let attributes = &self.live.inner.slayer.npc_attributes;
+            return Ok(*attributes
+                .get(&(node.node(), key.to_owned()))
+                .unwrap_or(&default));
+        }
+        match self.api(node, |h, n| {
+            api::state::get_attribute(h, n, key, api::Value::Bool(default))
+        })? {
+            api::Value::Bool(b) => Ok(b),
+            _ => Err(Error::Cast),
+        }
+    }
+    fn set_attribute(&mut self, node: &P, key: &str, value: bool) -> Result<()> {
+        if !self.live.inner.is_player_node(node.node()) {
+            let attributes = &mut self.live.inner.slayer.npc_attributes;
+            attributes.insert((node.node(), key.to_owned()), value);
+            return Ok(());
+        }
+        self.api(node, |h, n| {
+            api::state::set_attribute(h, n, key, &api::Value::Bool(value))
+        })
+    }
+    fn remove_attribute(&mut self, node: &P, key: &str) -> Result<()> {
+        if !self.live.inner.is_player_node(node.node()) {
+            let attributes = &mut self.live.inner.slayer.npc_attributes;
+            attributes.remove(&(node.node(), key.to_owned()));
+            return Ok(());
+        }
+        self.api(node, |h, n| api::state::remove_attribute(h, n, key))
+    }
+    fn equipment(&mut self, player: &P, slot: i32) -> Result<Option<i32>> {
+        Ok(self
+            .live
+            .equipment_slot(player, slot)
+            .map(|item| item.read().id()))
+    }
+    fn spell_book(&mut self, player: &P) -> Result<i32> {
+        self.live
+            .inner
+            .with_profile(player, |profile| profile.spell_book)
+            .map_err(host)
+    }
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        if bound <= 0 {
+            return Ok(0);
+        }
+        self.live
+            .inner
+            .generators
+            .shared_next_int(bound)
+            .ok_or_else(|| Error::Host("RANDOM.nextInt: bound must be positive".into()))
+    }
+    fn ticks(&mut self) -> Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn next_attack(&mut self, entity: &P) -> Result<i32> {
+        Ok(self.live.inner.combat_entry(entity).state.next_attack)
+    }
+    fn set_next_attack(&mut self, entity: &P, ticks: i32) -> Result<()> {
+        cp::pulse::set_next_attack(self.live, entity, ticks).map_err(host)
+    }
+    fn stop_combat(&mut self, entity: &P) -> Result<()> {
+        cp::pulse::stop(self.live, entity).map_err(host)
+    }
+    fn reset_walking(&mut self, entity: &P) -> Result<()> {
+        self.live.walk_reset(entity).map_err(host)
+    }
+    fn lock_movement(&mut self, entity: &P, ticks: i32) -> Result<()> {
+        let state = &mut self.live.inner.state;
+        state
+            .locks(&entity.0)
+            .map_err(host)?
+            .lock_kind(
+                crate::world::action_locks::Kind::Movement,
+                ticks,
+                state,
+                &mut crate::world::action_locks::Clock,
+            )
+            .map_err(host)
+    }
+    fn animate_high(&mut self, entity: &P, id: i32) -> Result<()> {
+        let animation = crate::world::animation::Animation::with(
+            id,
+            0,
+            Some(crate::world::animation::Priority::High),
+        );
+        cp::Host::animate(self.live, entity, Some(&animation)).map_err(host)
+    }
+    fn static_level(&mut self, entity: &P, skill: i32) -> Result<i32> {
+        cs::Host::static_level(self.live, entity, skill).map_err(host)
+    }
+    fn level(&mut self, entity: &P, skill: i32) -> Result<i32> {
+        cs::Host::level(self.live, entity, skill).map_err(host)
+    }
+    fn update_level(&mut self, entity: &P, skill: i32, amount: i32, maximum: i32) -> Result<()> {
+        cp::Host::update_level(self.live, entity, skill, amount, maximum)
+            .map(|_| ())
+            .map_err(host)
+    }
+    fn lifepoints(&mut self, entity: &P) -> Result<i32> {
+        cs::Host::lifepoints(self.live, entity).map_err(host)
+    }
+    fn set_lifepoints(&mut self, entity: &P, value: i32) -> Result<()> {
+        let row = self
+            .live
+            .inner
+            .npcs
+            .rows
+            .get_mut(&entity.node())
+            .ok_or(Error::Null)?;
+        row.lifepoints = value;
+        Ok(())
+    }
+    fn heal(&mut self, entity: &P, amount: i32) -> Result<()> {
+        cp::Host::heal(self.live, entity, amount)
+            .map(|_| ())
+            .map_err(host)
+    }
+    fn walk_to_spawn(&mut self, npc: &P) -> Result<()> {
+        let spawn = self
+            .live
+            .inner
+            .npcs
+            .rows
+            .get(&npc.node())
+            .and_then(|row| row.brain.fields.read().spawn.clone())
+            .ok_or(Error::Null)?;
+        // forceWalk(npc, spawn, "smart"): Pathfinder.find(npc, spawn, true,
+        // SMART).walk(npc), through the live walk (ContentAPI's Pathfinder
+        // and Path members are not bound live).
+        let [x, y, z] = spawn.coordinates();
+        let dest = crate::world::doors::Location::new(x, y, z);
+        let node = npc.node();
+        self.live
+            .with_walk(|world| {
+                let path = world.find_path(node, dest, crate::world::movement::SMART, true)?;
+                world.walk_path(node, path)
+            })
+            .map_err(host)
+    }
+    fn remove_item(&mut self, player: &P, id: i32) -> Result<bool> {
+        self.api(player, |h, n| {
+            api::items::remove_item(h, n, &api::Value::Int(id), api::Container::Inventory)
+        })
+    }
+    fn inventory_remove(&mut self, player: &P, id: i32) -> Result<bool> {
+        // player.getInventory().remove(new Item(id)): ContentAPI removeItem
+        // of an id is that call.
+        self.remove_item(player, id)
+    }
+    fn send_message(&mut self, player: &P, text: &str) -> Result<()> {
+        self.live.inner.message(player, text).map_err(host)
+    }
+    fn manual_hit(&mut self, source: &P, victim: &P, amount: i32) -> Result<()> {
+        cp::impact::manual_hit(
+            self.live,
+            victim,
+            Some(source),
+            amount,
+            Some(cp::HitsplatType::Normal),
+        )
+        .map(|_| ())
+        .map_err(host)
+    }
+}
+
+/// The slayer NPC class of an NPC id, where the live world binds one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlayerClass {
+    Banshee,
+    Gargoyle,
+    Kurask,
+    DesertLizard,
+}
+
+impl SlayerClass {
+    /// `getIds()` of each class (`AbstractNPC.forId`).
+    pub fn for_id(id: i32) -> Option<Self> {
+        if id == combat::BANSHEE {
+            Some(Self::Banshee)
+        } else if slayer::Task::GARGOYLES.row().ids.contains(&id) {
+            Some(Self::Gargoyle)
+        } else if combat::KURASKS.contains(&id) {
+            Some(Self::Kurask)
+        } else if combat::DESERT_LIZARDS.contains(&id) {
+            Some(Self::DesertLizard)
+        } else {
+            None
+        }
+    }
+}
+
+/// A battle state's members as `combat::Hits`.
+pub fn hits_of(live: &mut Live, state: &cs::BattleState<Live>) -> Hits {
+    let spell = state
+        .spell
+        .and_then(|spell| cp::Host::spell_id(live, &spell).ok());
+    Hits {
+        estimated: state.estimated_hit,
+        secondary: state.secondary_hit,
+        weapon: state.weapon.as_ref().map(|w| w.id),
+        ammunition: state.ammunition.as_ref().map(|a| a.item_id),
+        spell,
+    }
+}
+
+fn combat_error(e: Error) -> cs::Error {
+    cs::Error::Binding(format!("{e:?}"))
+}
+
+impl Live {
+    /// The NPC's slayer class (by its id).
+    pub fn slayer_class(&self, npc: &P) -> Option<SlayerClass> {
+        let row = self.inner.npcs.rows.get(&npc.node())?;
+        if row.class.is_some() {
+            return None;
+        }
+        SlayerClass::for_id(row.id)
+    }
+
+    /// `SlayerEquipmentFlags.updateFlags(player)`.
+    pub fn slayer_update_flags(&mut self, p: &P) -> Result<()> {
+        combat::update_flags(&mut LiveCombat { live: self }, p)
+    }
+
+    /// `SlayerEquipmentFlags.getDamAccBonus(player)`.
+    pub fn slayer_bonus(&mut self, p: &P) -> Result<f64> {
+        combat::dam_acc_bonus(&mut LiveCombat { live: self }, p)
+    }
+
+    /// `getSlayerTask(player)`: the active task's fields.
+    pub fn slayer_active_task(&mut self, p: &P) -> Result<Option<slayer::Task>> {
+        match self.inner.slayer.managers.get(&p.node()) {
+            Some(m) => m.active_task(),
+            None => Ok(None),
+        }
+    }
+
+    /// The class's `checkImpact` body after `NPC.checkImpact`.
+    pub fn slayer_check_impact(
+        &mut self,
+        npc: &P,
+        state: &mut cs::BattleState<Live>,
+    ) -> cs::Result<()> {
+        let class = match self.slayer_class(npc) {
+            Some(c @ (SlayerClass::Gargoyle | SlayerClass::Kurask | SlayerClass::DesertLizard)) => {
+                c
+            }
+            _ => return Ok(()),
+        };
+        let mut hits = hits_of(self, state);
+        let attacker = state.entity.clone();
+        let mut h = LiveCombat { live: self };
+        match class {
+            SlayerClass::Gargoyle => combat::gargoyle_check_impact(&mut h, npc, &mut hits),
+            SlayerClass::Kurask => {
+                combat::kurask_check_impact(&mut h, attacker.as_ref(), &mut hits)
+            }
+            _ => combat::lizard_check_impact(&mut h, npc, &mut hits),
+        }
+        .map_err(combat_error)?;
+        state.estimated_hit = hits.estimated;
+        state.secondary_hit = hits.secondary;
+        Ok(())
+    }
+
+    /// `BansheeNPC.onImpact` after `NPC.onImpact`.
+    pub fn banshee_on_impact(
+        &mut self,
+        npc: &P,
+        state: &mut cs::BattleState<Live>,
+    ) -> cs::Result<()> {
+        let mut hits = hits_of(self, state);
+        let attacker = state.entity.clone();
+        combat::banshee_on_impact(
+            &mut LiveCombat { live: self },
+            npc,
+            attacker.as_ref(),
+            &mut hits,
+        )
+        .map_err(combat_error)?;
+        state.estimated_hit = hits.estimated;
+        state.secondary_hit = hits.secondary;
+        Ok(())
+    }
+
+    /// `BansheeNPC.COMBAT_HANDLER`: one MeleeSwingHandler subclass object
+    /// for every banshee.
+    pub fn banshee_handler(&mut self) -> usize {
+        if let Some(handler) = self.content.banshee_handler {
+            return handler;
+        }
+        self.inner.combat.handlers.push(super::combat::HandlerSlot {
+            handler: cs::Handler::new(cs::HandlerKind::Melee, &[]),
+            specials: cp::Specials::default(),
+            class: "content.global.skill.slayer.BansheeNPC$1",
+            special: None,
+        });
+        let handler = self.inner.combat.handlers.len() - 1;
+        self.content.banshee_handler = Some(handler);
+        handler
+    }
+}
+
+/// `BansheeNPC.COMBAT_HANDLER.impact`: the scream, then the melee body.
+pub fn banshee_impact(
+    live: &mut Live,
+    r: &usize,
+    entity: Option<&P>,
+    victim: Option<&P>,
+    state: &mut cs::BattleState<Live>,
+) -> cs::Result<()> {
+    let mut hits = hits_of(live, state);
+    combat::banshee_impact(&mut LiveCombat { live }, victim, &mut hits).map_err(combat_error)?;
+    state.estimated_hit = hits.estimated;
+    state.secondary_hit = hits.secondary;
+    cp::handler::impact_super(live, r, entity, victim, state)
+}
+
+/// `BansheeNPC.COMBAT_HANDLER.isAttackable`: the magic handler's.
+pub fn banshee_is_attackable(
+    live: &mut Live,
+    _: &usize,
+    entity: &P,
+    victim: &P,
+) -> cs::Result<cs::InteractionType> {
+    cp::handler::is_attackable(live, &super::combat::MAGIC, entity, victim)
+}
+
+/// `TurothBehavior` and `RockSlug` (their `beforeDamageReceived`; the
+/// rockslug's `tick` runs from `Live::npc_tick_of`, super::npcs).
+pub struct Turoth;
+pub struct RockSlug;
+
+impl nb::Behaviour<Live> for Turoth {
+    fn before_damage_received(
+        &self,
+        h: &mut Live,
+        _: &P,
+        attacker: &P,
+        state: &mut cs::BattleState<Live>,
+    ) -> cs::Result<()> {
+        let mut hits = hits_of(h, state);
+        combat::turoth_before_damage(&mut LiveCombat { live: h }, attacker, &mut hits)
+            .map_err(combat_error)?;
+        state.estimated_hit = hits.estimated;
+        state.secondary_hit = hits.secondary;
+        Ok(())
+    }
+}
+
+impl nb::Behaviour<Live> for RockSlug {
+    fn before_damage_received(
+        &self,
+        h: &mut Live,
+        npc: &P,
+        _: &P,
+        state: &mut cs::BattleState<Live>,
+    ) -> cs::Result<()> {
+        let mut hits = hits_of(h, state);
+        combat::rockslug_before_damage(&mut LiveCombat { live: h }, npc, &mut hits)
+            .map_err(combat_error)?;
+        state.estimated_hit = hits.estimated;
+        state.secondary_hit = hits.secondary;
+        Ok(())
+    }
+}
+
+/// The behaviour `NPCBehavior.forId` answers for a slayer NPC id.
+pub fn behaviour_for(id: i32) -> Option<std::sync::Arc<dyn nb::Behaviour<Live>>> {
+    if slayer::Task::TUROTHS.row().ids.contains(&id) {
+        return Some(std::sync::Arc::new(Turoth));
+    }
+    if slayer::Task::ROCK_SLUGS.row().ids.contains(&id) {
+        return Some(std::sync::Arc::new(RockSlug));
+    }
+    None
+}
+
+/// `NPC.task` (`Tasks.forId(id)` as `configure` sets it) for the NPC
+/// behaviour's checks.
+pub fn npc_task_level(id: i32) -> Option<nb::SlayerTask> {
+    slayer::Task::for_id(id).map(|t| nb::SlayerTask {
+        level_req: t.row().level_req,
+    })
+}
+
+/// `NPC.getTask()` as the combat handlers read it.
+pub fn combat_task(task: slayer::Task) -> cs::SlayerTask {
+    let row = task.row();
+    cs::SlayerTask {
+        ids: row.ids.to_vec(),
+        level_req: row.level_req,
+        dragon: row.dragon,
+        undead: row.undead,
+        kalphites: task == slayer::Task::KALPHITES,
+    }
+}
+
+/// `GargoyleNPC.RockHammerHandler` among the world's use-with handlers
+/// (super::items::milking's `use_handler_handle`).
+pub const ROCK_HAMMER_HANDLER: usize = 23;
+/// `DesertLizardPlugin.IcecoolerPlugin`.
+pub const ICE_COOLER_HANDLER: usize = 24;
+/// The scanned classes.
+pub const GARGOYLE_CLASS: &str = "content.global.skill.slayer.GargoyleNPC";
+pub const LIZARD_CLASS: &str = "content.global.skill.slayer.DesertLizardPlugin";
+pub const ROCKSLUG_CLASS: &str = "content.global.skill.slayer.RockSlug";
+/// `RockSlug.defineListeners`' `onUseWith` handler (`::handleSaltUsage`).
+pub const SALT_LAMBDA: &str = "content.global.skill.slayer.RockSlug$defineListeners$1";
+
+/// The salt's `onUseWith` handler.
+pub struct SaltUse;
+impl crate::world::component_objects::NativeObject for SaltUse {}
+
+impl Live {
+    /// `GargoyleNPC.newInstance` (`RockHammerHandler`) and
+    /// `DesertLizardPlugin.newInstance` (`IcecoolerPlugin`): their
+    /// UseWithHandlers keyed by the NPC ids, when the scan names the class.
+    pub fn install_slayer_handlers(&mut self) -> std::result::Result<(), String> {
+        use crate::world::packet_handlers::use_with::{HandlerData, NPC_TYPE};
+        let scanned = crate::startup::scan::section("scan.initializable");
+        let gargoyles = slayer::Task::GARGOYLES.row().ids.to_vec();
+        let plugins = [
+            (
+                GARGOYLE_CLASS,
+                "RockHammerHandler",
+                combat::ROCK_HAMMER,
+                ROCK_HAMMER_HANDLER,
+                gargoyles,
+            ),
+            (
+                LIZARD_CLASS,
+                "IcecoolerPlugin",
+                combat::ICE_COOLER,
+                ICE_COOLER_HANDLER,
+                combat::DESERT_LIZARDS.to_vec(),
+            ),
+        ];
+        for (class, name, item, id, npcs) in plugins {
+            if !scanned.contains(&class) {
+                continue;
+            }
+            let handler = crate::definitions::item::Shared::new(HandlerData {
+                name: name.into(),
+                allowed_nodes: Some(vec![item]),
+                dynamic: false,
+                handler: id,
+            });
+            for npc in npcs {
+                self.item_actions
+                    .use_handlers
+                    .add_handler(npc, NPC_TYPE, &handler);
+            }
+        }
+        Ok(())
+    }
+
+    /// `RockSlug.defineListeners`: the bag of salt on a rockslug.
+    pub fn define_rockslug_listener(&mut self) -> std::result::Result<(), String> {
+        use crate::world::interaction_listeners::{self as listeners, Function, FunctionKind};
+        self.item_actions
+            .listeners
+            .clone()
+            .add_use_ids(
+                listeners::Kind::Npc.ordinal(),
+                combat::BAG_OF_SALT,
+                slayer::Task::ROCK_SLUGS.row().ids,
+                Function::new(FunctionKind::UseWith, SALT_LAMBDA, SaltUse),
+            )
+            .map_err(|e| format!("{ROCKSLUG_CLASS}: {e:?}"))
+    }
+
+    /// The two handlers' `handle(event)`: the used-with node is an NPC
+    /// (`(NPC) event.getUsedWith()` holds, they are keyed by NPC_TYPE).
+    pub fn slayer_use_handle(&mut self, handler: usize, player: &P, with: &P) -> Result<bool> {
+        let mut h = LiveCombat { live: self };
+        if handler == ROCK_HAMMER_HANDLER {
+            combat::rock_hammer(&mut h, player, with)
+        } else {
+            combat::ice_cooler(&mut h, player, with)
+        }
+    }
+
+    /// `RockSlug.handleSaltUsage(player, used, with)`.
+    pub fn salt_use(&mut self, player: &P, used: i32, with: Option<&P>) -> Result<bool> {
+        combat::salt(&mut LiveCombat { live: self }, player, used, with)
+    }
+}
+
+// ---------------------------------------------------------------- rewards
+
+/// SlayerMasterPlugin's class: the masters' "option:rewards" handler object.
+pub const REWARDS_MASTER_CLASS: &str =
+    "content.global.skill.slayer.SlayerRewardPlugin$SlayerMasterPlugin";
+/// The use-with handler slot of SlayerHelmCraftPlugin (milking.rs dispatch).
+pub const HELM_CRAFT_HANDLER: usize = 25;
+
+/// SlayerRewardPlugin, the component plugin of 161, 163 and 164.
+pub struct SlayerRewards;
+impl crate::world::component_objects::NativeObject for SlayerRewards {}
+
+/// The reward plugin's host over the live world, for one player.
+struct LiveRewards<'a> {
+    live: &'a mut Live,
+    p: P,
+}
+
+impl LiveRewards<'_> {
+    fn api<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut super::ported::content_api::LiveApi<'_>,
+            &super::ported::content_api::Node,
+        ) -> api::Result<T>,
+    ) -> Result<T> {
+        let node = self.live.content_api_player(&self.p.0).map_err(host)?;
+        self.live.with_content_api(|h| f(h, &node)).map_err(host)
+    }
+}
+
+impl rewards::Host for LiveRewards<'_> {
+    fn instance(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn send_message(&mut self, text: &str) -> Result<()> {
+        self.live.inner.message(&self.p, text).map_err(host)
+    }
+    fn send_messages(&mut self, lines: &[&str]) -> Result<()> {
+        for line in lines {
+            self.live.inner.message(&self.p, line).map_err(host)?;
+        }
+        Ok(())
+    }
+    fn is_admin(&mut self) -> Result<bool> {
+        let rights = self
+            .live
+            .inner
+            .with_profile(&self.p, |profile| profile.details.rights())
+            .map_err(host)?
+            .map_err(host)?;
+        Ok(rights == crate::player::details::Rights::Administrator)
+    }
+    fn available_quest_points(&mut self) -> Result<i32> {
+        // QuestRepository.getAvailablePoints(): every quest's points, not
+        // the player's.
+        super::quests::QuestHost::run(&mut self.live.inner, &self.p, None, |h, _| {
+            Ok(crate::world::quests::repository::available_points(h))
+        })
+        .map_err(host)
+    }
+    fn opened(&mut self) -> Result<Option<i32>> {
+        let manager = self.live.inner.canonical(&self.p).player.manager();
+        let opened = manager.fields.read().opened.clone();
+        Ok(opened.map(|c| c.read().id))
+    }
+    fn open(&mut self, id: i32) -> Result<bool> {
+        // InterfaceManager.open(Component(id)); Component.open runs the
+        // plugin's open, which the caller does (rewards::open_tab).
+        let p = self.p.clone();
+        self.live
+            .with_world_ui(&p, |ui, m| {
+                crate::world::interfaces::open_id(ui, m, id).map(|_| ())
+            })
+            .map_err(host)?;
+        let plugin = self.live.inner.registry.for_id(id).read().plugin.clone();
+        Ok(plugin.is_some_and(|plugin| plugin.value::<SlayerRewards>().is_some()))
+    }
+    fn send_string(&mut self, text: Option<&str>, interface: i32, child: i32) -> Result<()> {
+        let text = text.ok_or(Error::Null)?;
+        self.live
+            .inner
+            .text(&self.p, text, interface, child)
+            .map_err(host)
+    }
+    fn send_interface_config(&mut self, interface: i32, child: i32, hidden: bool) -> Result<()> {
+        crate::world::dialogue::Host::send_interface_config(
+            self.live,
+            self.p.clone(),
+            interface,
+            child,
+            hidden,
+        )
+        .map_err(host)
+    }
+    fn npc_name(&mut self, id: i32) -> Result<Option<String>> {
+        self.live.npc_definition_name(id).map_err(host)
+    }
+    fn add_experience(&mut self, skill: i32, experience: f64, multiply: bool) -> Result<()> {
+        cp::Host::add_experience(self.live, &self.p, skill, experience, multiply).map_err(host)
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        self.api(|h, n| api::items::free_slots(h, n))
+    }
+    fn add_or_drop(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // Container.add(item, player): ContentAPI addItemOrDrop is that
+        // call for the stackable runes, bolts and arrows and the one ring.
+        self.api(|h, n| api::items::add_item_or_drop(h, n, id, amount))?;
+        Ok(true)
+    }
+    fn add(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.api(|h, n| api::items::add_item(h, n, id, amount, api::Container::Inventory))
+    }
+    fn remove(&mut self, id: i32, _: i32) -> Result<bool> {
+        // remove(new Item(id)): ContentAPI removeItem of an id.
+        self.api(|h, n| {
+            api::items::remove_item(h, n, &api::Value::Int(id), api::Container::Inventory)
+        })
+    }
+    fn remove_node(&mut self) -> Result<bool> {
+        refused("the Slayer helm's \"disassemble\" (item definition option handlers)")
+    }
+    fn contains_items(&mut self, ids: &[i32]) -> Result<bool> {
+        // Container.containItems(ids...): each id once.
+        for &id in ids {
+            if !self.api(|h, n| api::items::in_inventory(h, n, id, 1))? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+    fn static_level(&mut self, skill: i32) -> Result<i32> {
+        self.api(|h, n| api::services::get_stat_level(h, n, skill))
+    }
+    fn lock(&mut self, ticks: i32) -> Result<()> {
+        self.api(|h, n| api::state::lock(h, n, ticks))
+    }
+    fn has_requirement(&mut self, quest: &str, message: bool) -> Result<bool> {
+        self.api(|h, n| api::quests::has_quest_requirement(h, n, quest, message))
+    }
+}
+
+impl Live {
+    /// Runs `f` on the player's manager with the reward plugin's host (a
+    /// fresh manager, dropped, for a player the login listener never
+    /// reached), then sends what it queued.
+    fn with_rewards<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut Manager, &mut LiveRewards<'_>) -> Result<T>,
+    ) -> Result<T> {
+        let node = p.node();
+        let stored = self.inner.slayer.managers.remove(&node);
+        let had = stored.is_some();
+        let mut manager = stored.unwrap_or_default();
+        let result = f(
+            &mut manager,
+            &mut LiveRewards {
+                live: self,
+                p: p.clone(),
+            },
+        );
+        if had {
+            self.inner.slayer.managers.insert(node, manager);
+        }
+        self.inner.drain(p);
+        result
+    }
+
+    /// `SlayerRewardPlugin.newInstance`: the plugin on 161, 163 and 164,
+    /// SlayerMasterPlugin's "option:rewards" on every master and
+    /// SlayerHelmCraftPlugin's use-with handler on the spiny helmet. The
+    /// helm's "disassemble" (an item definition option handler) has no
+    /// live registry: not installed.
+    pub fn install_slayer_rewards(&mut self) {
+        use crate::world::component_objects::Plugin as ComponentPlugin;
+        for id in [rewards::ASSIGNMENT, rewards::LEARN, rewards::BUY] {
+            self.inner.registry.for_id(id).write().plugin =
+                Some(ComponentPlugin::new(SlayerRewards));
+        }
+        for master in slayer::data::MASTERS {
+            self.put_content_npc_handler(master.npc, "option:rewards", REWARDS_MASTER_CLASS);
+        }
+        let handler = crate::definitions::item::Shared::new(
+            crate::world::packet_handlers::use_with::HandlerData {
+                name: "SlayerHelmCraftPlugin".into(),
+                allowed_nodes: Some(rewards::INGREDIENTS.to_vec()),
+                dynamic: false,
+                handler: HELM_CRAFT_HANDLER,
+            },
+        );
+        self.item_actions.use_handlers.add_handler(
+            rewards::SPINY_HELMET,
+            crate::world::packet_handlers::use_with::ITEM_TYPE,
+            &handler,
+        );
+        self.inner
+            .not_ported
+            .skip("the Slayer helm's \"disassemble\" (item definition option handlers)");
+    }
+    /// A button of the reward interfaces: `handle(player, component, ...)`.
+    pub fn slayer_reward_button(&mut self, p: &P, component: i32, button: i32) -> Result<bool> {
+        self.with_rewards(p, |m, h| rewards::handle(h, m, component, button))
+    }
+    /// SlayerMasterPlugin's "rewards".
+    pub fn slayer_master_rewards(&mut self, p: &P) -> Result<bool> {
+        self.with_rewards(p, |m, h| rewards::master_rewards(h, m))
+    }
+    /// SlayerHelmCraftPlugin: a part used on the spiny helmet.
+    pub fn slayer_helm_craft(&mut self, p: &P) -> Result<bool> {
+        self.with_rewards(p, |m, h| rewards::craft_helm(h, m))
+    }
+}

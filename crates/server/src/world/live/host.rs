@@ -1108,6 +1108,11 @@ impl login::Host<P> for Live {
                 e => login::Error::Exception(format!("HunterManager.login: {e:?}")),
             });
         }
+        if class == super::slayer::CLASS {
+            // SlayerManager.login (super::slayer).
+            self.slayer_login(p);
+            return Ok(());
+        }
         self.inner
             .not_ported
             .skip("GameWorld.loginListeners (content listeners by class name)");

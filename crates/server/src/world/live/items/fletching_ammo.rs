@@ -11,8 +11,9 @@
 //! world advances it, so darts are refused unless a save holds 100) and the
 //! RepositionChild the limbing listener sends after its dialogue.
 //!
-//! Not ported: SlayerFlags. `isBroadsUnlocked()` answers false by name, so
-//! broad bolts are always refused with the original's dialogue.
+//! `isBroadsUnlocked()` reads the player's slayer flags (`live/slayer.rs`):
+//! broad bolts are refused with the original's dialogue until a save holds
+//! the reward flag (the rewards interface is not ported).
 use super::{
     super::{
         host::Live,
@@ -67,13 +68,8 @@ impl Host for Maker<'_> {
         Ok(stage.unwrap_or(0))
     }
     fn broads_unlocked(&mut self) -> Result<bool> {
-        // SlayerFlags is not ported: `rewardFlags` of a fresh manager is 0.
-        self.0
-            .live
-            .inner
-            .not_ported
-            .default_answer("SlayerFlags.isBroadsUnlocked");
-        Ok(false)
+        // getSlayerFlags(player).isBroadsUnlocked() (live/slayer.rs).
+        Ok(self.0.live.slayer_flags(&self.0.p).is_broads_unlocked())
     }
     fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
         logs::Host::amount_in_inventory(&mut self.0, id)

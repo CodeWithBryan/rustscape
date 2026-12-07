@@ -181,7 +181,7 @@ registry, run before the option handler as PacketProcessor does; the
 registry's `run` answers true whatever the listener returns, so a roll of
 nothing keeps the jar and HunterItemPlugin's "loot" is reached only on the
 black warlock jar (10014), where its ImplingNode cast fails.
-HuntingItemUseWithHandler is use-with handler 23 (`items/hunter.rs`
+HuntingItemUseWithHandler is use-with handler 26 (`items/hunter.rs`
 `USE_HANDLER`), keyed by every trap's set-trap ids (OBJECT_TYPE) with the
 bait ids and the lit torch allowed; it has no `getDestination`, so the
 player walks to the trap first.

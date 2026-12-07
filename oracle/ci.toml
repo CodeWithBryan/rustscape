@@ -1300,6 +1300,17 @@ xtask = ["hunter-oracle", "--check"]
 always = "compiles the pinned hunter sources under reference/, which the input check cannot track (upstream.lock.json)"
 
 [[check]]
+name = "Reproduce original slayer manager, flags, tasks and masters (slayer)"
+xtask = ["slayer-oracle", "--check"]
+inputs = [
+  "oracle/slayer/**",
+  "oracle/login/**",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/slayer/**",
+]
+
+[[check]]
 name = "Reproduce original standard-book spell listeners (modern-spells)"
 xtask = ["modern-spells-oracle", "--check"]
 inputs = [

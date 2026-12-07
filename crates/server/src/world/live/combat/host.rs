@@ -476,19 +476,16 @@ impl cs::Host for Live {
             _ => None,
         })
     }
-    fn slayer_task(&mut self, _: &P) -> Result<Option<SlayerTask>> {
-        self.inner
-            .not_ported
-            .default_answer("SlayerManager.getTask (slayer not ported: no task)");
-        Ok(None)
+    fn slayer_task(&mut self, entity: &P) -> Result<Option<SlayerTask>> {
+        // getSlayerTask(player): SlayerManager.getInstance(player).activeTask.
+        Ok(self
+            .slayer_active_task(entity)
+            .map_err(bind)?
+            .map(super::super::slayer::combat_task))
     }
-    fn slayer_bonus(&mut self, _: &P) -> Result<f64> {
-        // SlayerEquipmentFlags.getDamAccBonus: 1.0 without slayer equipment
-        // flags (isSlayerEq answers false).
-        self.inner
-            .not_ported
-            .default_answer("SlayerEquipmentFlags.isSlayerEq (false)");
-        Ok(1.0)
+    fn slayer_bonus(&mut self, entity: &P) -> Result<f64> {
+        // SlayerEquipmentFlags.getDamAccBonus(player).
+        self.slayer_bonus(entity).map_err(bind)
     }
     fn in_equipment(&mut self, entity: &P, id: i32, amount: i32) -> Result<bool> {
         Ok(self.equipment_has(entity, id, amount))
@@ -497,13 +494,10 @@ impl cs::Host for Live {
         // The current familiar's pouch id (super::super::familiars).
         Ok(self.familiar_of_player(entity.node()).map(|f| f.pouch_id()))
     }
-    fn npc_task(&mut self, _: &P) -> Result<Option<SlayerTask>> {
-        // NPC.getTask(): Tasks.forId is not ported (the start-up counts it
-        // as a gap), so no NPC has a task.
-        self.inner
-            .not_ported
-            .default_answer("NPC.getTask (Tasks.forId not ported: null)");
-        Ok(None)
+    fn npc_task(&mut self, entity: &P) -> Result<Option<SlayerTask>> {
+        // NPC.getTask(): Tasks.forId(id) as configure() set it.
+        let id = self.npc_row(entity).ok_or(Error::Null)?.id;
+        Ok(crate::world::slayer::Task::for_id(id).map(super::super::slayer::combat_task))
     }
     fn npc_combat_distance(&mut self, entity: &P) -> Result<i32> {
         self.npc_row(entity)
@@ -896,7 +890,9 @@ impl cp::Host for Live {
         npc_behaviour::combat::send_impact(self, entity)
     }
     fn check_impact(&mut self, entity: &P, state: &mut BattleState<Self>) -> Result<()> {
-        npc_behaviour::combat::check_impact(self, entity, state)
+        npc_behaviour::combat::check_impact(self, entity, state)?;
+        // GargoyleNPC, KuraskNPC and DezertLizardNPC.checkImpact after super.
+        self.slayer_check_impact(entity, state)
     }
     fn full_restore(&mut self, entity: &P) -> Result<()> {
         super::prayer::full_restore(self, entity)

@@ -148,6 +148,8 @@ impl super::host::Live {
         self.inner.shops.open.remove(&node);
         // The Player object, and its hook map with it, is gone.
         self.inner.entity_hooks.remove(&node);
+        // The player's SlayerManager (saved already) goes with it.
+        self.inner.slayer.managers.remove(&node);
         let trade = &mut self.round.trade;
         trade.modules.remove(&node);
         trade.targets.remove(&node);

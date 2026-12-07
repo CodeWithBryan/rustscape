@@ -184,6 +184,14 @@ impl interface_packets::Context for Buttons<'_> {
         if plugin.value::<crate::world::trade::TradePlugin>().is_some() {
             return self.live.trade_button(p, c, b).map_err(ui);
         }
+        // SlayerRewardPlugin on 161, 163 and 164 (super::slayer).
+        if plugin.value::<super::slayer::SlayerRewards>().is_some() {
+            let id = c.read().id;
+            return self
+                .live
+                .slayer_reward_button(&Self::p(p), id, b.button)
+                .map_err(ui);
+        }
         // SmeltingInterface on 311 (super::items::smelting).
         if plugin
             .value::<super::items::smelting::SmeltPlugin>()

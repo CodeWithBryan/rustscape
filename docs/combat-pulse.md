@@ -231,7 +231,8 @@ log under the stand-in's name.
 - A handler's class is a field, as in the swing slice. A subclass's
   overriding `swing`, `visualize`, `visualizeImpact`, `impact`,
   `adjustBattleState`, `getFormattedHit`, `canSwing`, `addExperience`,
-  `postSwing`, `getArmourSet` and the four calculations are answered per
+  `postSwing`, `getArmourSet`, `isAttackable` (BansheeNPC's handler,
+  docs/slayer.md) and the four calculations are answered per
   instance by `Host::overrides` (`overrides.rs`); the weapon special attacks
   (`world::special_attacks`, docs/special-attacks.md) and the dragonfire and
   switching handlers (`world::dragonfire`, docs/dragonfire.md) are joined that
