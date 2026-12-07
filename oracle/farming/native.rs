@@ -18,6 +18,7 @@ use rs09_server::{
         farmers::{self, Expression, PayDialogue, Talk, Topic},
         leprechaun::{self, Held, Input, InputKind, Noting, Pending, Store},
         sacks::{self, Sacks},
+        seedlings::{self, Garden, Nursery, Seedlings, Stumps},
     },
 };
 use serde_json::{Map, Value, json};
@@ -114,6 +115,11 @@ pub struct World<'d> {
     dig: Option<DigUp>,
     /// The `on` options registered (FarmerPayOptionHandler).
     pay_listened: bool,
+    /// SeedlingListener's two use-with handlers registered.
+    seed_listened: bool,
+    /// The SeedlingGrowth and StumpGrowth timers, once started or loaded.
+    seedlings: Option<Seedlings>,
+    stumps: Option<Stumps>,
 }
 impl World<'_> {
     fn emit(&mut self, row: Value) {
@@ -555,6 +561,165 @@ impl Sacks for World<'_> {
     fn add(&mut self, id: i32, amount: i32) -> Result<bool> {
         Actions::inventory_add(self, id, amount)
     }
+}
+
+impl Nursery for World<'_> {
+    fn add_seedling(&mut self, watered: i32) -> Result<()> {
+        if self.seedlings.is_none() {
+            self.emit(json!(["startTimer", "SeedlingGrowth"]));
+            self.seedlings = Some(Seedlings::default());
+        }
+        let now = self.now()?;
+        self.seedlings.as_mut().unwrap().add_seedling(now, watered);
+        Ok(())
+    }
+}
+
+impl World<'_> {
+    fn banked(&self, id: i32) -> i32 {
+        self.state
+            .get("bank")
+            .and_then(|b| b.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32
+    }
+}
+
+impl Garden for World<'_> {
+    fn inventory_slot(&mut self, id: i32) -> Result<Option<i32>> {
+        Ok(self
+            .state
+            .get("slots")
+            .and_then(Value::as_array)
+            .and_then(|slots| {
+                slots
+                    .iter()
+                    .position(|v| v.as_i64() == Some(i64::from(id)))
+                    .map(|i| i as i32)
+            }))
+    }
+    fn inventory_replace(&mut self, id: i32, slot: i32) -> Result<()> {
+        self.emit(json!(["invReplace", id, 1, slot]));
+        Ok(())
+    }
+    fn bank_holds(&mut self, id: i32) -> Result<bool> {
+        Ok(self.banked(id) > 0)
+    }
+    fn bank_remove(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let held = self.banked(id);
+        let ok = held > 0 && held >= amount;
+        if ok {
+            self.state["bank"][id.to_string()] = json!(held - amount);
+        }
+        self.emit(json!(["bankRemove", id, amount, ok]));
+        Ok(ok)
+    }
+    fn bank_add(&mut self, id: i32) -> Result<bool> {
+        let held = self.banked(id);
+        self.state["bank"][id.to_string()] = json!(held + 1);
+        self.emit(json!(["bankAdd", id, 1]));
+        Ok(true)
+    }
+}
+
+/// SeedlingListener's, SeedlingGrowth's and StumpGrowth's ops.
+fn seedling_step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
+    let num = |k: &str| op[k].as_i64().unwrap() as i32;
+    let text = |k: &str| op[k].as_str().unwrap();
+    Ok(match op["op"].as_str().unwrap() {
+        "seedListen" => {
+            w.emit(json!(["register", "ITEM", seedlings::TREE_SEEDS.len(), 1]));
+            w.emit(json!([
+                "register",
+                "ITEM",
+                seedlings::TREE_SEEDLINGS.len(),
+                seedlings::WATERING_CANS.len()
+            ]));
+            w.seed_listened = true;
+            let seeds: Vec<i32> = seedlings::TREE_SEEDS.iter().map(|(s, _)| *s).collect();
+            json!([
+                [seeds, [seedlings::PLANT_POT]],
+                [seedlings::TREE_SEEDLINGS, seedlings::WATERING_CANS]
+            ])
+        }
+        "seedUse" => {
+            let used = (num("item"), num("amount"));
+            let with = (num("other"), num("otherAmount"));
+            match (w.seed_listened, num("index")) {
+                (true, 0) => json!(seedlings::add_seed_to_pot(w, used, with)?),
+                (true, 1) => json!(seedlings::water_seedling(w, used, with)?),
+                _ => return Err(Error::Index),
+            }
+        }
+        "seedling" => json!(seedlings::seedling_of(num("item"))),
+        "seedTimers" => json!([
+            [seedlings::SEEDLING_IDENTIFIER, seedlings::INTERVAL, true],
+            [seedlings::STUMP_IDENTIFIER, seedlings::INTERVAL, true]
+        ]),
+        "seedAdd" => {
+            let now = w.now()?;
+            w.seedlings
+                .get_or_insert_with(Seedlings::default)
+                .add_seedling(now, num("item"));
+            Value::Null
+        }
+        "seedRun" => {
+            let mut timer = w.seedlings.take().ok_or(Error::Null)?;
+            let r = timer.run(w);
+            w.seedlings = Some(timer);
+            json!(r?)
+        }
+        "seedSave" => {
+            let mut root = Json::object();
+            w.seedlings.as_ref().ok_or(Error::Null)?.save(&mut root)?;
+            json!(root.text())
+        }
+        "seedLoad" => {
+            // The timer is put and registered before the data is parsed.
+            let timer = w.seedlings.insert(Seedlings::default());
+            // json-simple's Long.valueOf of a too-long integer.
+            let root = java_json::parse(text("data")).map_err(|e| {
+                assert_eq!(e.kind, java_json::ErrorKind::Number, "{e:?}");
+                Error::Number
+            })?;
+            timer.parse(&root)?;
+            Value::Null
+        }
+        "stumpAdd" => {
+            let now = w.now()?;
+            w.stumps
+                .get_or_insert_with(Stumps::default)
+                .add_stump(now, num("varbit"), num("ttl"));
+            Value::Null
+        }
+        "stumpRun" => {
+            let mut timer = w.stumps.take().ok_or(Error::Null)?;
+            let r = timer.run(w, |w, fp| {
+                let c = crops(slot, w)?;
+                let i = c.get_patch(fp, true).expect("an added patch");
+                c.patches[i].1.regrow_if_tree_stump(w)
+            });
+            w.stumps = Some(timer);
+            json!(r?)
+        }
+        "stumpSave" => {
+            let mut root = Json::object();
+            w.stumps.as_ref().ok_or(Error::Null)?.save(&mut root)?;
+            json!(root.text())
+        }
+        "stumpLoad" => {
+            // The timer is put and registered before the data is parsed.
+            let timer = w.stumps.insert(Stumps::default());
+            // json-simple's Long.valueOf of a too-long integer.
+            let root = java_json::parse(text("data")).map_err(|e| {
+                assert_eq!(e.kind, java_json::ErrorKind::Number, "{e:?}");
+                Error::Number
+            })?;
+            timer.parse(&root)?;
+            Value::Null
+        }
+        other => panic!("unknown op {other}"),
+    })
 }
 
 /// SackBasketOptionHandler's ops (`sackListen`, `sack`, `sackFor`).
@@ -1154,6 +1319,9 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
         "payListen" | "pay" | "payFile" | "fileHandle" => pay_step(op, w, slot),
         "digOpen" | "digHandle" => dig_step(op, w, slot),
         "sackListen" | "sack" | "sackFor" => sack_step(op, w),
+        other if other.starts_with("seed") || other.starts_with("stump") => {
+            seedling_step(op, w, slot)
+        }
         "leprechaunListen" | "storeOpen" | "storeClose" | "storeButton" | "storeInput" | "note"
         | "leprechaun" => leprechaun_step(op, w),
         other => panic!("unknown op {other}"),
@@ -1200,6 +1368,9 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
         file_stage: 0,
         pay_listened: false,
         dig: None,
+        seed_listened: false,
+        seedlings: None,
+        stumps: None,
     };
     let mut bin_order: Vec<i64> = Vec::new();
     let mut slot: Option<Crops> = None;
@@ -1243,6 +1414,18 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
                 .collect();
             bins.sort_by_key(|b| b["bin"].as_i64().unwrap());
             row.insert("bins".into(), Value::Array(bins));
+        }
+        if let Some(t) = w.seedlings.as_ref() {
+            let rows: Vec<Value> = t
+                .seedlings
+                .iter()
+                .map(|s| json!([s.id, s.ttl, s.sapling]))
+                .collect();
+            row.insert("seedlings".into(), Value::Array(rows));
+        }
+        if let Some(t) = w.stumps.as_ref() {
+            let rows: Vec<Value> = t.stumps.iter().map(|s| json!([s.varbit, s.ttl])).collect();
+            row.insert("stumps".into(), Value::Array(rows));
         }
         row.insert("varbits".into(), w.state["varbits"].clone());
         let mut e = expected[n].clone();

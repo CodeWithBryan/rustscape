@@ -76,6 +76,7 @@ pub mod otto;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod sacks;
+pub mod seedlings;
 mod slots;
 pub mod smelting;
 pub mod smithing;

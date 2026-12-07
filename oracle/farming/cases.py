@@ -539,6 +539,7 @@ def requests():
     cases += farmer_cases()
     cases += dig_cases()
     cases += sack_cases()
+    cases += seedling_cases()
     return cases
 
 
@@ -962,6 +963,80 @@ def sack_cases():
     cases.append(dict(state=state(held={"1": 1, "1942": 3}), ops=[op("sack", item=1, amount=1, option="fill"), op("sack", item=5420, amount=1, option="drop")]))
     cases.append(dict(state=state(held={}), ops=[op("sack", item=None, option="fill")]))
     cases.append(dict(state=state(held={"5420": 2, "1942": 20}), ops=[op("sack", item=5420, amount=2, option="fill"), op("sack", item=5420, amount=1, option="fill")]))
+    return cases
+
+
+TREE_SEEDS = [5312, 5313, 5314, 5315, 5316, 5283, 5284, 5285, 5286, 5287, 5288, 5289, 5317, 5290]
+TREE_SEEDLINGS = [5358, 5359, 5360, 5361, 5362, 5480, 5481, 5482, 5483, 5484, 5485, 5486, 5363, 5487]
+WATERING_CANS = [5340, 5339, 5338, 5337, 5336, 5335, 5334, 5333]
+
+
+def seedling_cases():
+    """SeedlingListener, SeedlingGrowth and StumpGrowth: sowing, watering, growth in the inventory and bank, the stumps."""
+    cases = []
+    names = {"5312": "Acorn", "5283": "Apple tree seed", "5313": "Willow seed", "5317": "Spirit seed", "1": "Toolkit"}
+    clock = 1_000_000_000
+    ids = TREE_SEEDS + TREE_SEEDLINGS + [1, -1, 5354, 5331]
+    cases.append(dict(state=state(held={}), ops=[op("seedListen"), op("seedTimers")] + [op("seedling", item=i) for i in ids]))
+    # Sowing: every seed with and without the trowel; seed or pot missing; another item; a pot of 0 or 2.
+    for seed in TREE_SEEDS + [1]:
+        for trowel in [True, False]:
+            held = {str(seed): 1, "5354": 1, **({"5325": 1} if trowel else {})}
+            cases.append(dict(state=state(held=held, itemNames=names), ops=[op("seedListen"), op("seedUse", index=0, item=seed, amount=1, other=5354, otherAmount=1)]))
+    for held, amount, pot in [({"5312": 0, "5354": 1, "5325": 1}, 1, 1), ({"5312": 1, "5354": 0, "5325": 1}, 1, 1),
+                              ({"5312": 1, "5354": 3, "5325": 1}, 1, 2), ({"5312": 2, "5354": 1, "5325": 1}, 2, 0),
+                              ({"5312": 1, "5354": 1, "5325": 1}, 1, 5)]:
+        cases.append(dict(state=state(held=held, itemNames=names), ops=[op("seedListen"), op("seedUse", index=0, item=5312, amount=amount, other=5354, otherAmount=pot)]))
+    # Watering: every seedling with every can (and the empty one and another item); seedling or can missing.
+    for seedling in TREE_SEEDLINGS:
+        for can in WATERING_CANS + [5331, 1]:
+            held = {str(seedling): 1, str(can): 1}
+            cases.append(dict(state=state(held=held), ops=[op("seedListen"), op("seedUse", index=1, item=seedling, amount=1, other=can, otherAmount=1)]))
+    for held in [{"5358": 0, "5340": 1}, {"5358": 1, "5340": 0}, {"5358": 1}]:
+        cases.append(dict(state=state(held=held), ops=[op("seedListen"), op("seedUse", index=1, item=5358, amount=1, other=5340, otherAmount=1),
+                                                       op("seedUse", index=1, item=5358, amount=1, other=5340, otherAmount=1)]))
+    # Two seedlings watered at different times, then the timer runs across their TTLs; inventory, bank, neither.
+    for where in ["inventory", "bank", "none", "both"]:
+        slots = [None, 5364, 5486] if where in ("inventory", "both") else [None, 1]
+        bank = {"5364": 2, "5494": 1} if where in ("bank", "both") else {}
+        ops = [op("seedListen"), op("seedUse", index=1, item=5358, amount=1, other=5340, otherAmount=1), op("clock", value=clock + 60_000),
+               op("seedUse", index=1, item=5486, amount=1, other=5339, otherAmount=1)]
+        for t in [299_999, 300_000, 300_001, 360_000, 360_001]:
+            ops += [op("clock", value=clock + t), op("seedRun")]
+        ops += [op("seedSave")]
+        cases.append(dict(state=state(held={"5358": 1, "5486": 1, "5340": 1, "5339": 1}, slots=slots, bank=bank), ops=ops))
+    # Saved seedlings: round trips, a bad id, ttl or sapling, a missing array, a non-object row, the empty array.
+    good = json.dumps(dict(seedlings=[dict(id=5364, ttl=clock + 5, sapling=5370), dict(id=5493, ttl=str(clock - 5), sapling=5501)]))
+    for data in [good, '{"seedlings":[]}', '{}', '{"seedlings":[1]}', '{"seedlings":[null]}', '{"seedlings":5}',
+                 '{"seedlings":[{"id":"x","ttl":1,"sapling":2}]}', '{"seedlings":[{"id":1,"ttl":"1.5","sapling":2}]}',
+                 '{"seedlings":[{"id":1,"ttl":1}]}', '{"seedlings":[{"id":2147483648,"ttl":1,"sapling":2}]}']:
+        cases.append(dict(state=state(held={}, slots=[5364], bank={"5493": 1}),
+                          ops=[op("seedLoad", data=data), op("seedSave"), op("seedRun"), op("seedSave")]))
+    # Added directly, overflowing ids, a repeated seedling.
+    cases.append(dict(state=state(held={}, slots=[5358, 5358], bank={}),
+                      ops=[op("seedAdd", item=5358), op("seedAdd", item=5358), op("seedAdd", item=2147483647),
+                           op("seedAdd", item=5401), op("clock", value=clock + 300_001), op("seedRun"), op("seedSave")]))
+    # StumpGrowth: a stump of each tree patch (and a fruit tree, an unknown varbit), across its TTL.
+    for patch, varbit in [("LUMBRIDGE_TREE", 703), ("VARROCK_TREE", 702), ("GNOME_STRONGHOLD_TREE", 2953),
+                          ("CATHERBY_FRUIT_TREE", 707)]:
+        for plant, value, stages in [("OAK_SAPLING", 8, 4), ("WILLOW_SAPLING", 15, 6)]:
+            for state_off in [2, 1, 3]:
+                ops = [put(patch, plantable=plant, stage=stages), op("varbit", id=varbit, value=value + stages + state_off),
+                       op("stumpAdd", varbit=varbit, ttl=100)]
+                for t in [59_999, 60_000, 60_001]:
+                    ops += [op("clock", value=clock + t), op("stumpRun")]
+                cases.append(dict(state=state(draws=[NO_DISEASE] * 4), ops=ops))
+    for ttl in [0, 1, 2, -5, 2147483647, 3579139, 3579140]:
+        cases.append(dict(state=state(), ops=[op("stumpAdd", varbit=703, ttl=ttl), op("stumpAdd", varbit=12345, ttl=ttl),
+                                              op("stumpSave"), op("clock", value=clock + 1), op("stumpRun"), op("stumpSave")]))
+    # A stump on a patch the map does not hold yet: getPatchFor adds it.
+    cases.append(dict(state=state(varbits={"703": 14}), ops=[op("stumpAdd", varbit=703, ttl=1), op("clock", value=clock + 1),
+                                                             op("stumpRun")]))
+    good = json.dumps(dict(stumps=[dict(patch=703, ttl=clock - 1), dict(patch=702, ttl=str(clock + 9))]))
+    for data in [good, '{"stumps":[]}', '{}', '{"stumps":[7]}', '{"stumps":[{"patch":"x","ttl":1}]}',
+                 '{"stumps":[{"patch":703}]}', '{"stumps":[{"patch":703,"ttl":9223372036854775808}]}']:
+        cases.append(dict(state=state(varbits={"703": 14, "702": 23}), ops=[op("stumpLoad", data=data), op("stumpSave"),
+                                                                            op("stumpRun"), op("stumpSave")]))
     return cases
 
 

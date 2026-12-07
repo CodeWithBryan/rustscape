@@ -53,6 +53,7 @@ public final class Oracle {
         W.file = null;
         W.plugin = null;
         W.onHandlers.clear();
+        W.registered.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -67,6 +68,10 @@ public final class Oracle {
             result.put("patches", patches());
             Object bins = bins();
             if (bins != null) result.put("bins", bins);
+            Object seedlings = seedlings();
+            if (seedlings != null) result.put("seedlings", seedlings);
+            Object stumps = stumps();
+            if (stumps != null) result.put("stumps", stumps);
             result.put("varbits", copy(W.state.get("varbits"), parser));
             results.add(result);
         }
@@ -80,6 +85,54 @@ public final class Oracle {
         if (e instanceof ClassCastException) return "Cast";
         if (e instanceof IllegalStateException) return e.getMessage();
         return e.getClass().getName();
+    }
+
+    // Found by a scan by name, not W.timers.get(Class) or instanceof: hashing or loading the class draws identity
+    // hashes, which would move the HashMap order every earlier case recorded.
+    private static content.global.skill.farming.timers.SeedlingGrowth seedlingTimer() {
+        for (Object t : W.timers.values()) if (t.getClass().getName().equals("content.global.skill.farming.timers.SeedlingGrowth")) return (content.global.skill.farming.timers.SeedlingGrowth) t;
+        return null;
+    }
+
+    private static content.global.skill.farming.timers.StumpGrowth stumpTimer() {
+        for (Object t : W.timers.values()) if (t.getClass().getName().equals("content.global.skill.farming.timers.StumpGrowth")) return (content.global.skill.farming.timers.StumpGrowth) t;
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object seedlings() {
+        content.global.skill.farming.timers.SeedlingGrowth t = seedlingTimer();
+        if (t == null) return null;
+        JSONArray all = new JSONArray();
+        for (content.global.skill.farming.Seedling s : t.getSeedlings()) {
+            JSONArray r = new JSONArray();
+            r.add(s.getId()); r.add(s.getTTL()); r.add(s.getSapling());
+            all.add(r);
+        }
+        return all;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object stumps() {
+        content.global.skill.farming.timers.StumpGrowth t = stumpTimer();
+        if (t == null) return null;
+        JSONArray all = new JSONArray();
+        for (content.global.skill.farming.Stump s : t.getStumps()) {
+            JSONArray r = new JSONArray();
+            r.add(s.getVarbit()); r.add(s.getTTL());
+            all.add(r);
+        }
+        return all;
+    }
+
+    /** The driver's own start of a timer: made and registered, not logged. */
+    private static <T extends core.game.system.timer.RSTimer> T start(Class<T> kind) throws Exception {
+        @SuppressWarnings("unchecked") T t = (T) W.timers.get(kind);
+        if (t != null) return t;
+        t = kind.getDeclaredConstructor().newInstance();
+        W.timers.put(kind, t);
+        t.onRegister(PLAYER);
+        return t;
     }
 
     private static content.global.skill.farming.timers.Compost compost() {
@@ -294,6 +347,68 @@ public final class Oracle {
                 boolean r = W.plugin.handle(0, num(op, "button"));
                 JSONArray out = new JSONArray(); out.add(r); out.add(W.plugin.stage);
                 return out;
+            }
+            case "seedListen": {
+                kotlin.jvm.functions.Function3<Player, core.game.node.Node, core.game.node.Node, Boolean> patch = W.useWith;
+                int[] u = W.useWithUsed, w = W.useWithWith;
+                new content.global.skill.farming.SeedlingListener().defineListeners();
+                W.useWith = patch; W.useWithUsed = u; W.useWithWith = w;
+                JSONArray r = new JSONArray();
+                for (Object[] reg : W.registered) {
+                    JSONArray used = new JSONArray();
+                    for (int i : (int[]) reg[0]) used.add(i);
+                    JSONArray with = new JSONArray();
+                    for (int i : (int[]) reg[1]) with.add(i);
+                    JSONArray pair = new JSONArray();
+                    pair.add(used); pair.add(with);
+                    r.add(pair);
+                }
+                return r;
+            }
+            case "seedUse": {
+                @SuppressWarnings("unchecked") kotlin.jvm.functions.Function3<Player, core.game.node.Node, core.game.node.Node, Boolean> h =
+                        (kotlin.jvm.functions.Function3<Player, core.game.node.Node, core.game.node.Node, Boolean>) W.registered.get(num(op, "index"))[2];
+                return h.invoke(PLAYER, new core.game.node.item.Item(num(op, "item"), num(op, "amount")),
+                        new core.game.node.item.Item(num(op, "other"), num(op, "otherAmount")));
+            }
+            case "seedling": return new content.global.skill.farming.SeedlingListener().getSeedling(num(op, "item"));
+            case "seedAdd": start(content.global.skill.farming.timers.SeedlingGrowth.class).addSeedling(num(op, "item")); return null;
+            case "seedTimers": {
+                JSONArray r = new JSONArray();
+                for (core.game.system.timer.RSTimer t : new core.game.system.timer.RSTimer[] {
+                        new content.global.skill.farming.timers.SeedlingGrowth(), new content.global.skill.farming.timers.StumpGrowth()}) {
+                    JSONArray row = new JSONArray();
+                    row.add(t.getIdentifier()); row.add(t.getRunInterval()); row.add(t.isSoft());
+                    r.add(row);
+                }
+                return r;
+            }
+            case "seedRun": return seedlingTimer().run(PLAYER);
+            case "seedSave": {
+                JSONObject root = new JSONObject();
+                seedlingTimer().save(root, PLAYER);
+                return root.toJSONString();
+            }
+            case "seedLoad": {
+                content.global.skill.farming.timers.SeedlingGrowth timer = new content.global.skill.farming.timers.SeedlingGrowth();
+                W.timers.put(content.global.skill.farming.timers.SeedlingGrowth.class, timer);
+                timer.onRegister(PLAYER);
+                timer.parse((JSONObject) parser.parse((String) op.get("data")), PLAYER);
+                return null;
+            }
+            case "stumpAdd": start(content.global.skill.farming.timers.StumpGrowth.class).addStump(num(op, "varbit"), num(op, "ttl")); return null;
+            case "stumpRun": return stumpTimer().run(PLAYER);
+            case "stumpSave": {
+                JSONObject root = new JSONObject();
+                stumpTimer().save(root, PLAYER);
+                return root.toJSONString();
+            }
+            case "stumpLoad": {
+                content.global.skill.farming.timers.StumpGrowth timer = new content.global.skill.farming.timers.StumpGrowth();
+                W.timers.put(content.global.skill.farming.timers.StumpGrowth.class, timer);
+                timer.onRegister(PLAYER);
+                timer.parse((JSONObject) parser.parse((String) op.get("data")), PLAYER);
+                return null;
             }
             case "sackListen": new content.global.skill.farming.SackBasketOptionHandler().newInstance(null); return null;
             case "sack": return new content.global.skill.farming.SackBasketOptionHandler().handle(PLAYER,

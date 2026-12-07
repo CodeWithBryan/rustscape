@@ -193,7 +193,7 @@ list of what else to run.
 | Shops | `world/shops` | [docs/shops.md](docs/shops.md) | `suite::shops::`, `shops-oracle` |
 | Grand Exchange | `world/grand_exchange` | [docs/grand-exchange.md](docs/grand-exchange.md) | `suite::grand_exchange::`, `grand-exchange-oracle` |
 | Gathering, and the skills listed in its Rules (firemaking, fletching, thieving, herblore, crafting, agility, ...) | `world/gathering`, `world/live/items` | [docs/gathering.md](docs/gathering.md) | `suite::gathering::`, `gathering-oracle` |
-| Farming (patches, CropGrowth, the patch handlers, compost bins, tool leprechauns, farmers, dig-up, sacks) | `world/farming`, `world/live/farming.rs`, `world/live/items/farming.rs`, `world/live/items/leprechaun.rs`, `world/live/items/farmers.rs`, `world/live/items/dig.rs`, `world/live/items/sacks.rs`, `oracle/farming` | [docs/farming.md](docs/farming.md) | `suite::farming::`, `farming-oracle`, live_world `farming`, `toolleprechaun` |
+| Farming (patches, CropGrowth, the patch handlers, compost bins, tool leprechauns, farmers, dig-up, sacks, seedlings and stumps) | `world/farming`, `world/live/farming.rs`, `world/live/items/farming.rs`, `world/live/items/leprechaun.rs`, `world/live/items/farmers.rs`, `world/live/items/dig.rs`, `world/live/items/sacks.rs`, `world/live/items/seedlings.rs`, `oracle/farming` | [docs/farming.md](docs/farming.md) | `suite::farming::`, `farming-oracle`, live_world `farming`, `toolleprechaun` |
 | Cooking | `world/cooking.rs` | [docs/cooking.md](docs/cooking.md) | `suite::cooking::` (no corpus) |
 | Smelting | `world/smelting.rs` | [docs/smelting.md](docs/smelting.md) | `suite::smelting::` (no corpus) |
 | Smithing | `world/smithing.rs` | [docs/smithing.md](docs/smithing.md) | `suite::smithing::` (no corpus) |

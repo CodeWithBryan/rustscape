@@ -9,9 +9,10 @@ what must be preserved.
   xtask farming-oracle --check` (Python, JDK 11) after any change under
   `world/farming`, `oracle/farming` or `fixtures/farming`, and the live
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
-  change to `world/live/farming.rs`, `world/live/items/farming.rs`, the
-  CropGrowth arms of the command host or the timers' `Farmed` wrapper.
-  Preserve the 6,136 cases. The leprechaun dialogues are content-kit ports
+  change to `world/live/farming.rs`, `world/live/items/farming.rs`,
+  `world/live/items/seedlings.rs`, the farmed-tree arms of
+  `world/live/items/woodcutting.rs`, the CropGrowth arms of the command host or the timers' `Farmed` wrapper.
+  Preserve the 6,369 cases. The leprechaun dialogues are content-kit ports
   (`world/content/global/tool_leprechaun*_dialogue.rs`): after a change
   there run `cargo xtask tool-leprechaun-dialogue-oracle --check`,
   `tool-leprechaun-goth-dialogue-oracle` and
@@ -26,7 +27,13 @@ what must be preserved.
   which follows identity hashes and changed when the leprechaun classes
   joined the build (284 rows of the older cases moved: only patch and bin
   orders, save JSON order included). The replay follows the recorded
-  order, so a regenerated corpus may reorder those rows again.
+  order, so a regenerated corpus may reorder those rows again. Adding
+  cases must not move the older rows: the oracle's driver finds the
+  seedling and stump timers by class name and `Player.getBank` makes a new
+  view each call, because hashing a class object (`W.timers.get(Class)`),
+  loading one (`instanceof`) or one more `Player` field at start-up moved
+  145-285 of the older rows. Compare the regenerated corpus's first rows
+  with the old ones before committing.
 - `world/farming/data.rs` is generated from the pinned Kotlin enums by
   hand-checked script output: keep every constant's order (the ordinals are
   saved in the player file and are the patch map's keys), and keep
@@ -46,6 +53,13 @@ what must be preserved.
   Live, `attemptPay` opens the file only after its patch map is put back
   into the timer (`FarmWorld::opened`): the file's first `handle` reads
   that map, so never open it from inside `with_crops`.
+- SeedlingGrowth and StumpGrowth live on the player's timer manager
+  (`Farmed`). The live `StumpGrowth.run` reads the clock once for the
+  whole run, so that the CropGrowth a due stump's `getPatchFor` starts is
+  registered before the stumps are walked (the original reads it for each
+  stump, the same millisecond in practice); the corpus reads it per stump.
+  `Seedling` and `Stump` have identity equality: `removeAll` removes the
+  rows the run picked, by position, never equal rows.
 - A farming call this port does not bind is refused by name
   (`farming::Error::Binding`), never answered with a default.
 - The handlers' pulses and scripts are values (`actions::FarmPulse`,
@@ -93,6 +107,9 @@ dialogue).
 | `DigUpPatchDialogue` (`open`, `handle`, the queued script: the tree's roots and the scarecrow back) | `dig::DigUp` over `dig::DigTalk`, `actions::Script::DigUp`, `dig::script` |
 | `BasketsAndSacks` (8 constants, `containers`, `forId`, `checkIsFirst`, `checkIsLast`, `checkWhich`) | `sacks::BASKETS_AND_SACKS`, `sacks::Container` |
 | `SackBasketOptionHandler` (`newInstance`, "fill", "empty", "remove-one") | `sacks::handler_keys`, `sacks::handle` over `sacks::Sacks` |
+| `SeedOnPlantPot.kt` (`SeedlingListener`: both `onUseWith(IntType.ITEM, ...)`, `addSeedToPot`, `waterSeedling`, `getSeedling`, the seed, seedling and can arrays) | `seedlings::add_seed_to_pot`, `water_seedling`, `seedling_of`, `TREE_SEEDS`, `TREE_SEEDLINGS`, `WATERING_CANS` over `seedlings::Nursery` |
+| `timers/SeedlingGrowth` (`PersistTimer(1, "farming:seedling", isSoft = true)`: `addSeedling`, `run` in the inventory and the bank, `save`, `parse`), `Seedling` | `seedlings::Seedlings` over `seedlings::Garden`, `seedlings::Seedling` |
+| `timers/StumpGrowth` (`PersistTimer(1, "farming:stump", isSoft = true)`: `addStump`, `run`, `save`, `parse`), `Stump` | `seedlings::Stumps`, `seedlings::Stump` |
 | `Farmers` (25 constants, `forId`) | `farmers::FARMERS`, `farmers::farmer_patches` |
 | `FarmerPayOptionHandler` (both `on(IntType.NPC, ...)`, `attemptPay`) | `farmers::PAY_OPTIONS`, `farmers::pay_target`, `farmers::attempt_pay` |
 | `FarmerPayOptionDialogue` (every stage, quick pay and the full offer, the spirit tree's three items, the calquat's quest check, the tree removal) | `farmers::PayDialogue` over `farmers::Talk` |
@@ -104,7 +121,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (6,136 cases) is
+- `fixtures/farming/oracle.jsonl` (6,369 cases) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -168,6 +185,19 @@ call outside these classes is a required method with no default.
   option (the original's index out of bounds) and a container not held;
   the empty sack and basket with each produce or fruit in the handler's
   order and several held; another item, an unknown option, a null node.
+  The seedlings and stumps (233 cases): both registrations, `getSeedling`
+  of every seed and seedling and the timers' identifiers and intervals;
+  every tree seed (and another item) on a plant pot with and without the
+  trowel, the seed or pot missing, pots of 0, 2 and 5; every seedling on
+  every watering can, the empty can and another item, a seedling or can
+  missing; two watered seedlings run across both five-minute edges with
+  the sapling in the inventory, the bank, both or neither; `addSeedling`
+  of overflowing ids; save and parse round trips and malformed data (bad
+  numbers, a missing array, non-object rows, a too-long integer); a stump
+  of each tree patch (and a fruit tree, an unknown varbit) at the stump
+  state and either side across its TTL, `addStump` at wrapping tick
+  counts, a stump on a patch the map does not hold yet, and the stumps'
+  save and parse.
 - The three leprechaun dialogues have their own content-kit corpora
   (`fixtures/tool-leprechaun-dialogue`, 560 cases;
   `fixtures/tool-leprechaun-goth-dialogue`, 560;
@@ -228,6 +258,31 @@ call outside these classes is a required method with no default.
   the refusals; the corpus does.
 
 ## Live world
+
+- SeedlingGrowth and StumpGrowth are answered by `Farmed` too (run every
+  tick, initial delay 1, save, parse, `TimerRegistry` resolve of
+  "farming:seedling" and "farming:stump"). `getOrStartTimer` of either is
+  `Live::with_seedlings` or `Live::with_stumps`. `items/seedlings.rs`
+  registers SeedlingListener's two use-with lambdas in the class scan's
+  order (super::everyday, `IntType.ITEM`) and answers SeedlingGrowth's
+  containers: the inventory's first slot holding the seedling and
+  `replace` with its listeners, the bank's `get`, `remove` and `add`.
+  WoodcuttingListener's farmed tree (`items/woodcutting.rs`) binds
+  `FarmingPatch.forObject` (the scenery definition's varbit),
+  `getPatchFor`, the patch's current state and
+  `getOrStartTimer<StumpGrowth>(player).addStump`. live_world `farming`
+  ends with the seed part: `farmseed`'s saved SeedlingGrowth grows a
+  watered oak seedling into an oak sapling in its inventory slot and a
+  banked watered willow seedling into a willow sapling in the bank; an
+  acorn used on a plant pot (with the trowel) sows an oak seedling ("You
+  sow an acorn in the plantpot."), the seedling used on a watering can (8)
+  waters it (the can is 7), and the save holds the seedling for five
+  minutes. Then the stump part: `farmstump`'s saved oak stump on the
+  Lumbridge tree patch (varbit 703 at 14) grows back into the oak (13),
+  and the save holds no stump timer. No live scenario fells a farmed tree
+  (the Lumbridge tree patch's location is not checked): the woodcutting
+  services of that path are bound but only the gathering corpus covers
+  their order.
 
 - `Live::install_farming` builds `FarmingDefs` at boot: the patch scenery
   definitions by varbit (`FarmingPatch.nodeMap`), each farming varbit's
@@ -315,9 +370,7 @@ call outside these classes is a required method with no default.
 
 Everything of `content/global/skill/farming` outside the table above:
 `FarmingPatchZone` (Githan), the gardeners' own dialogue (`content/global/dialogue/GardenerDialoguePlugin`,
-which opens the full payment offer) and the seedlings and
-saplings (`SeedOnPlantPot`, `SeedlingListener`, the `SeedlingGrowth` and
-`StumpGrowth` timers). A patch's "Guide" option does what the live world
+which opens the full payment offer). A patch's "Guide" option does what the live world
 does for an option without a handler. The Vinesweeper teleport (the
 leprechauns' "teleport" option and their "Can you take me to Winkin's
 Farm?") is refused by name: the Vinesweeper minigame is not ported. Teclyn

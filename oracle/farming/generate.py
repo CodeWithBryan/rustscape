@@ -57,6 +57,11 @@ UNMODIFIED = [
     "content/global/skill/farming/DigUpPatchDialogue.kt",
     "content/global/skill/farming/BasketsAndSacks.kt",
     "content/global/skill/farming/SackBasketOptionHandler.kt",
+    "content/global/skill/farming/SeedOnPlantPot.kt",
+    "content/global/skill/farming/Seedling.kt",
+    "content/global/skill/farming/Stump.kt",
+    "content/global/skill/farming/timers/SeedlingGrowth.kt",
+    "content/global/skill/farming/timers/StumpGrowth.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -127,7 +132,13 @@ SCOPE = (
     "title and options; the driver calls open with the patch and handle with a button, and runs the queued script's stages. BasketsAndSacks and SackBasketOptionHandler are unchanged too: ItemDefinition "
     "is an adapter whose handler map records each put; the inventory's remove(Item) (false when the id is not held, true "
     "for an amount below 1 of a held id), contains, getAmount and hasSpaceFor (a declared flag) answer the declared "
-    "amounts, add and player.sendMessage are recorded."
+    "amounts, add and player.sendMessage are recorded. SeedOnPlantPot.kt (SeedlingListener), Seedling, Stump and the "
+    "SeedlingGrowth and StumpGrowth timers are unchanged too: InteractionListener.onUseWith keeps each registration for the "
+    "driver, which calls a handler with the two items; Container.get(Item) answers the first of the case's declared slots "
+    "holding the id, replace records its call; player.bank answers declared amounts and records remove and add. The "
+    "driver starts, runs, saves and parses the timers itself (the timer manager's registration, soft-timer handling and "
+    "the save file around each timer's JSON are not covered); StumpGrowth's getPatchFor and regrowIfTreeStump are the "
+    "unchanged FarmingPatch and Patch."
 )
 
 

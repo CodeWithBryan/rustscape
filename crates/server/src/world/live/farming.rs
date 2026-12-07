@@ -3,6 +3,12 @@
 //! 500 ticks, saved and parsed with the save file's timers) and the
 //! patches' varbits.
 //!
+//! SeedlingGrowth (`farming:seedling`) and StumpGrowth (`farming:stump`)
+//! run the same way, every tick: a seedling's sapling replaces it in the
+//! inventory or the bank (super::items::seedlings answers the containers),
+//! a stump grows back through the CropGrowth timer, started on the
+//! player's manager when the stump's run needs it.
+//!
 //! The timer runs beside the engine timers: [`Farmed`] wraps the timers'
 //! `Context` (the live [`super::timers::Host`] while the world runs,
 //! [`super::timers::Saving`] while a save file is written or read) and
@@ -28,6 +34,7 @@ use crate::{
         self, Crops, FarmingPatch, Level, PatchDefinition,
         compost::{self, Compost, CompostBins},
         crops,
+        seedlings::{self, Garden, Seedlings, Stumps},
     },
 };
 use std::{collections::HashMap, sync::Arc};
@@ -181,6 +188,87 @@ impl Live {
         result
     }
 
+    /// `getOrStartTimer<SeedlingGrowth>(player)` and `f` over its
+    /// seedlings with the live farming host.
+    pub fn with_seedlings<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut Seedlings, &mut LiveFarm<'_>) -> farming::Result<T>,
+    ) -> farming::Result<T> {
+        let timer = self
+            .with_timers(p, |natives, manager| {
+                if let Some(timer) =
+                    manager.get_where(|t| t.class_name == seedlings::SEEDLING_CLASS)?
+                {
+                    return Ok(timer);
+                }
+                let timer = seedling_timer(Seedlings::default());
+                manager.register(Some(&timer), &mut (), &mut Farmed { inner: natives })?;
+                Ok(timer)
+            })
+            .map_err(binding)?;
+        let mut content: Seedlings = take_any(&timer, "SeedlingGrowth").map_err(binding)?;
+        let mut host = LiveFarm {
+            live: self,
+            p: p.clone(),
+        };
+        let result = f(&mut content, &mut host);
+        put_any(&timer, content);
+        result
+    }
+
+    /// `getOrStartTimer<StumpGrowth>(player)` and `f` over its stumps
+    /// with the live farming host.
+    pub fn with_stumps<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut Stumps, &mut LiveFarm<'_>) -> farming::Result<T>,
+    ) -> farming::Result<T> {
+        let timer = self
+            .with_timers(p, |natives, manager| {
+                if let Some(timer) =
+                    manager.get_where(|t| t.class_name == seedlings::STUMP_CLASS)?
+                {
+                    return Ok(timer);
+                }
+                let timer = stump_timer(Stumps::default());
+                manager.register(Some(&timer), &mut (), &mut Farmed { inner: natives })?;
+                Ok(timer)
+            })
+            .map_err(binding)?;
+        let mut content: Stumps = take_any(&timer, "StumpGrowth").map_err(binding)?;
+        let mut host = LiveFarm {
+            live: self,
+            p: p.clone(),
+        };
+        let result = f(&mut content, &mut host);
+        put_any(&timer, content);
+        result
+    }
+
+    /// The content of `p`'s timer of `class` (SeedlingGrowth or
+    /// StumpGrowth), if one runs (no timer is started).
+    pub fn farm_timer_of<T: Clone + 'static>(&self, p: &P, class: &str) -> Option<T> {
+        let slot = self.inner.players.get(&p.node())?;
+        let timer = slot
+            .canonical
+            .player
+            .with_profile(|profile| {
+                profile
+                    .timers
+                    .get_where(|t| t.class_name == class)
+                    .ok()
+                    .flatten()
+            })
+            .ok()
+            .flatten()?;
+        let t = timer.read();
+        t.content
+            .as_ref()
+            .and_then(|c| c.downcast_ref::<T>())
+            .cloned()
+    }
+
     /// The bins of `p`'s Compost timer, if one runs.
     pub fn compost_of(&self, p: &P) -> Option<Compost> {
         let slot = self.inner.players.get(&p.node())?;
@@ -258,6 +346,58 @@ pub fn compost_timer(bins: Compost) -> Handle {
 
 fn is_compost(timer: &Handle) -> bool {
     timer.read().class_name == compost::CLASS
+}
+
+/// A new `SeedlingGrowth`: `PersistTimer(1, "farming:seedling", isSoft = true)`.
+pub fn seedling_timer(content: Seedlings) -> Handle {
+    let mut timer = Timer::new(
+        seedlings::INTERVAL,
+        seedlings::SEEDLING_IDENTIFIER.into(),
+        seedlings::SEEDLING_CLASS.into(),
+        true,
+    );
+    timer.is_soft = true;
+    timer.content = Some(Box::new(content));
+    Handle::new(timer)
+}
+
+/// A new `StumpGrowth`: `PersistTimer(1, "farming:stump", isSoft = true)`.
+pub fn stump_timer(content: Stumps) -> Handle {
+    let mut timer = Timer::new(
+        seedlings::INTERVAL,
+        seedlings::STUMP_IDENTIFIER.into(),
+        seedlings::STUMP_CLASS.into(),
+        true,
+    );
+    timer.is_soft = true;
+    timer.content = Some(Box::new(content));
+    Handle::new(timer)
+}
+
+fn is_seedlings(timer: &Handle) -> bool {
+    timer.read().class_name == seedlings::SEEDLING_CLASS
+}
+fn is_stumps(timer: &Handle) -> bool {
+    timer.read().class_name == seedlings::STUMP_CLASS
+}
+
+/// A SeedlingGrowth's or StumpGrowth's list taken out for an operation.
+fn take_any<T: 'static>(timer: &Handle, class: &str) -> Result<T> {
+    let mut t = timer.write();
+    let content = t
+        .content
+        .take()
+        .ok_or_else(|| Error::Binding(format!("{class}'s list is held by another operation")))?;
+    match content.downcast::<T>() {
+        Ok(v) => Ok(*v),
+        Err(other) => {
+            t.content = Some(other);
+            Err(Error::Binding(format!("{class} fields of another kind")))
+        }
+    }
+}
+fn put_any<T: Send + Sync + 'static>(timer: &Handle, v: T) {
+    timer.write().content = Some(Box::new(v));
 }
 
 /// The bins taken out of the timer for an operation.
@@ -450,6 +590,36 @@ impl farming::Host for SavingFarm<'_, '_> {
     }
 }
 
+/// A save file is written or read without running a timer: SeedlingGrowth's
+/// containers are never asked for there.
+impl Garden for SavingFarm<'_, '_> {
+    fn inventory_slot(&mut self, _: i32) -> farming::Result<Option<i32>> {
+        Err(farming::Error::Binding(
+            "the inventory while a save is read".into(),
+        ))
+    }
+    fn inventory_replace(&mut self, _: i32, _: i32) -> farming::Result<()> {
+        Err(farming::Error::Binding(
+            "the inventory while a save is read".into(),
+        ))
+    }
+    fn bank_holds(&mut self, _: i32) -> farming::Result<bool> {
+        Err(farming::Error::Binding(
+            "the bank while a save is read".into(),
+        ))
+    }
+    fn bank_remove(&mut self, _: i32, _: i32) -> farming::Result<bool> {
+        Err(farming::Error::Binding(
+            "the bank while a save is read".into(),
+        ))
+    }
+    fn bank_add(&mut self, _: i32) -> farming::Result<bool> {
+        Err(farming::Error::Binding(
+            "the bank while a save is read".into(),
+        ))
+    }
+}
+
 /// What [`SavingFarm`] needs of the file's player, set by
 /// `Inner::environment_run`.
 #[derive(Default)]
@@ -477,7 +647,7 @@ impl Inner {
 
 /// A timers context that can make the farming host of its player.
 pub trait FarmBinding {
-    type Farm<'a>: farming::Host
+    type Farm<'a>: Garden
     where
         Self: 'a;
     fn farm(&mut self) -> Self::Farm<'_>;
@@ -531,6 +701,21 @@ impl<C: FarmBinding> Farmed<'_, C> {
         result.map_err(timer_error)
     }
 
+    fn list<L: Send + Sync + 'static, T>(
+        &mut self,
+        timer: &Handle,
+        class: &str,
+        f: impl FnOnce(&mut L, &mut C::Farm<'_>) -> farming::Result<T>,
+    ) -> Result<T> {
+        let mut list = take_any::<L>(timer, class)?;
+        let result = {
+            let mut farm = self.inner.farm();
+            f(&mut list, &mut farm)
+        };
+        put_any(timer, list);
+        result.map_err(timer_error)
+    }
+
     fn compost<T>(
         &mut self,
         timer: &Handle,
@@ -542,6 +727,115 @@ impl<C: FarmBinding> Farmed<'_, C> {
             f(&mut bins, &mut farm)
         };
         put_compost(timer, bins);
+        result.map_err(timer_error)
+    }
+}
+
+/// A farming host whose clock answers one reading.
+struct Frozen<H> {
+    h: H,
+    now: i64,
+}
+
+impl<H: farming::Host> farming::Host for Frozen<H> {
+    fn varbit(&mut self, id: i32) -> farming::Result<i32> {
+        self.h.varbit(id)
+    }
+    fn set_varbit(&mut self, id: i32, value: i32) -> farming::Result<()> {
+        self.h.set_varbit(id, value)
+    }
+    fn now(&mut self) -> farming::Result<i64> {
+        Ok(self.now)
+    }
+    fn minute(&mut self) -> farming::Result<i32> {
+        self.h.minute()
+    }
+    fn next_int(&mut self, bound: i32) -> farming::Result<i32> {
+        self.h.next_int(bound)
+    }
+    fn log(&mut self, origin: &str, level: Level, message: &str) -> farming::Result<()> {
+        self.h.log(origin, level, message)
+    }
+    fn username(&mut self) -> farming::Result<String> {
+        self.h.username()
+    }
+    fn debug(&mut self, message: &str) -> farming::Result<()> {
+        self.h.debug(message)
+    }
+    fn patch_definition(&mut self, varbit: i32) -> farming::Result<Option<PatchDefinition>> {
+        self.h.patch_definition(varbit)
+    }
+}
+
+impl<C: FarmBinding> Farmed<'_, C> {
+    /// `StumpGrowth.run`. The clock is read once for the whole run (the
+    /// original reads it for each stump, the same millisecond in practice)
+    /// so that the CropGrowth a due stump's `getPatchFor` starts is
+    /// registered on the manager before the stumps are walked.
+    fn run_stumps<S>(
+        &mut self,
+        timer: &Handle,
+        manager: &mut Manager,
+        state: &mut S,
+    ) -> Result<bool>
+    where
+        C: timers::Context<S>,
+    {
+        let mut stumps = take_any::<Stumps>(timer, seedlings::STUMP_CLASS)?;
+        let result = self.walk_stumps(&mut stumps, manager, state);
+        put_any(timer, stumps);
+        result
+    }
+
+    fn walk_stumps<S>(
+        &mut self,
+        stumps: &mut Stumps,
+        manager: &mut Manager,
+        state: &mut S,
+    ) -> Result<bool>
+    where
+        C: timers::Context<S>,
+    {
+        let now = {
+            let mut farm = self.inner.farm();
+            farming::Host::now(&mut farm).map_err(timer_error)?
+        };
+        let due = stumps
+            .stumps
+            .iter()
+            .any(|s| now > s.ttl && FarmingPatch::for_varbit(s.varbit).is_some());
+        let crop = if due {
+            Some(match manager.get_where(|t| t.class_name == crops::CLASS)? {
+                Some(t) => t,
+                None => {
+                    let t = crop_timer();
+                    manager.register(Some(&t), state, self)?;
+                    t
+                }
+            })
+        } else {
+            None
+        };
+        let mut patches = match &crop {
+            Some(t) => Some(take(t)?),
+            None => None,
+        };
+        let result = {
+            let mut farm = Frozen {
+                h: self.inner.farm(),
+                now,
+            };
+            stumps.run(&mut farm, |h, fp| {
+                let c = patches.as_mut().ok_or_else(|| {
+                    farming::Error::Binding("CropGrowth was not started for the stump".into())
+                })?;
+                let i = c.get_patch(fp, true).expect("an added patch");
+                c.patches[i].1.regrow_if_tree_stump(h)
+            })
+        };
+        if let (Some(t), Some(c)) = (crop, patches) {
+            put(&t, c);
+        }
         result.map_err(timer_error)
     }
 }
@@ -568,7 +862,7 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         manager: &mut Manager,
         state: &mut S,
     ) -> Result<()> {
-        if is_crops(timer) || is_compost(timer) {
+        if is_crops(timer) || is_compost(timer) || is_seedlings(timer) || is_stumps(timer) {
             return Ok(());
         }
         self.inner.before_register(timer, manager, state)
@@ -577,14 +871,15 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         if is_crops(timer) {
             return self.crops(timer, |c, h| c.on_register(h));
         }
-        if is_compost(timer) {
-            // `player = entity as? Player!!`: the bins already know theirs.
+        if is_compost(timer) || is_seedlings(timer) || is_stumps(timer) {
+            // `player = entity as? Player!!`: the timer's host knows its
+            // player.
             return Ok(());
         }
         self.inner.on_register(timer, manager, state)
     }
     fn on_removal(&mut self, timer: &Handle, manager: &mut Manager, state: &mut S) -> Result<()> {
-        if is_crops(timer) || is_compost(timer) {
+        if is_crops(timer) || is_compost(timer) || is_seedlings(timer) || is_stumps(timer) {
             return Ok(());
         }
         self.inner.on_removal(timer, manager, state)
@@ -595,6 +890,14 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         }
         if is_compost(timer) {
             return self.compost(timer, |c, h| c.run(h));
+        }
+        if is_seedlings(timer) {
+            return self.list(timer, seedlings::SEEDLING_CLASS, |s: &mut Seedlings, h| {
+                s.run(h)
+            });
+        }
+        if is_stumps(timer) {
+            return self.run_stumps(timer, manager, state);
         }
         self.inner.run(timer, manager, state)
     }
@@ -609,6 +912,10 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         }
         if is_compost(timer) {
             return Ok(Compost::initial_delay());
+        }
+        if is_seedlings(timer) || is_stumps(timer) {
+            // RSTimer.getInitialRunDelay: the run interval.
+            return Ok(seedlings::INTERVAL);
         }
         self.inner.initial_delay(timer, manager, state)
     }
@@ -625,6 +932,16 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         if is_compost(timer) {
             return self.compost(timer, |c, _| c.save(root));
         }
+        if is_seedlings(timer) {
+            return self.list(timer, seedlings::SEEDLING_CLASS, |s: &mut Seedlings, _| {
+                s.save(root)
+            });
+        }
+        if is_stumps(timer) {
+            return self.list(timer, seedlings::STUMP_CLASS, |s: &mut Stumps, _| {
+                s.save(root)
+            });
+        }
         self.inner.save(timer, root, manager, state)
     }
     fn parse(
@@ -639,6 +956,16 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         }
         if is_compost(timer) {
             return self.compost(timer, |c, h| c.parse(h, data));
+        }
+        if is_seedlings(timer) {
+            return self.list(timer, seedlings::SEEDLING_CLASS, |s: &mut Seedlings, _| {
+                s.parse(data)
+            });
+        }
+        if is_stumps(timer) {
+            return self.list(timer, seedlings::STUMP_CLASS, |s: &mut Stumps, _| {
+                s.parse(data)
+            });
         }
         self.inner.parse(timer, data, manager, state)
     }
@@ -656,6 +983,13 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         }
         if rs09_game_core::java_lower::lowercase_root(identifier) == compost::IDENTIFIER {
             return Ok(Some(compost_timer(Compost::default())));
+        }
+        if rs09_game_core::java_lower::lowercase_root(identifier) == seedlings::SEEDLING_IDENTIFIER
+        {
+            return Ok(Some(seedling_timer(Seedlings::default())));
+        }
+        if rs09_game_core::java_lower::lowercase_root(identifier) == seedlings::STUMP_IDENTIFIER {
+            return Ok(Some(stump_timer(Stumps::default())));
         }
         self.inner.resolve(identifier, manager, state)
     }

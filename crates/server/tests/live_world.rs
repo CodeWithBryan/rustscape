@@ -16172,6 +16172,165 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     farming_pay_part(address, saves).await;
     farming_dig_part(address, saves).await;
     farming_sack_part(address, saves).await;
+    farming_seed_part(address, saves).await;
+    farming_stump_part(address, saves).await;
+}
+
+/// SeedlingListener and SeedlingGrowth: the saved timer's watered oak
+/// seedling in the inventory becomes an oak sapling in its slot and the
+/// banked watered willow seedling a willow sapling in the bank; an acorn
+/// used on a plant pot (with the trowel) sows an oak seedling, the seedling
+/// used on a watering can (8) waters it (the can becomes 7) and the timer
+/// keeps it for five minutes.
+async fn farming_seed_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let slot_of = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .and_then(|slots| {
+                slots
+                    .iter()
+                    .find(|(_, (item, _))| *item == id)
+                    .map(|(s, _)| *s)
+            })
+            .unwrap_or(-1)
+    };
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    write_save_with(
+        &players,
+        "traceone",
+        "farmseed",
+        [3052, 3300, 0],
+        &[
+            (0, 5312, 1),
+            (1, 5354, 1),
+            (2, 5325, 1),
+            (3, 5340, 1),
+            (4, 5364, 1),
+        ],
+        |save| {
+            save["core_data"]["bank"] = serde_json::json!([
+                {"slot": "0", "id": "5365", "amount": "1", "charge": "1000"}]);
+            save["core_data"]["timers"] = serde_json::json!({"farming:seedling": {"seedlings": [
+                {"id": 5364, "ttl": 1, "sapling": 5370}, {"id": 5365, "ttl": 1, "sapling": 5371}]}});
+        },
+    );
+    let mut seed = enter(address, "farmseed").await;
+    seed.until(Duration::from_secs(20), "the saved seedling grown", |c| {
+        amount(c, 5370) == 1 && amount(c, 5364) == 0 && slot_of(c, 5370) == 4
+    })
+    .await;
+    let from = seed.messages.len();
+    seed.send(use_item_on_item(5312, 0, 5354, 1)).await;
+    seed.until(Duration::from_secs(20), "the acorn sown", |c| {
+        amount(c, 5358) == 1
+            && amount(c, 5312) == 0
+            && amount(c, 5354) == 0
+            && said(c, from, "You sow an acorn in the plantpot.")
+            && said(c, from, "It needs watering before it will grow.")
+    })
+    .await;
+    let slot = slot_of(&seed, 5358);
+    seed.send(use_item_on_item(5358, slot, 5340, 3)).await;
+    seed.until(Duration::from_secs(20), "the seedling watered", |c| {
+        amount(c, 5364) == 1 && amount(c, 5358) == 0 && amount(c, 5339) == 1 && amount(c, 5340) == 0
+    })
+    .await;
+    let before = save_stamp(&players, "farmseed");
+    seed.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "farmseed",
+        before,
+        "the watered seedling",
+        None,
+        |s| s["core_data"]["timers"]["farming:seedling"]["seedlings"][0]["id"] == 5364,
+    )
+    .await;
+    let row = &save["core_data"]["timers"]["farming:seedling"]["seedlings"][0];
+    assert_eq!(row["sapling"], 5370, "farmseed's saved seedling: {row}");
+    let ttl = row["ttl"].as_i64().unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    assert!(
+        ttl > now && ttl <= now + 300_000,
+        "farmseed's seedling ttl {ttl} (now {now})"
+    );
+    let bank = save["core_data"]["bank"].as_array().unwrap();
+    let banked = |id: &str| bank.iter().any(|i| i["id"] == id);
+    assert!(
+        banked("5371") && !banked("5365"),
+        "farmseed's bank: {bank:?}"
+    );
+    eprintln!(
+        "farming: farmseed's saved seedlings grew in the inventory and the bank; an acorn was sown and watered"
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// StumpGrowth: a saved oak stump on the Lumbridge tree patch (state 14)
+/// whose time has passed grows back into the choppable oak (13).
+async fn farming_stump_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let tree = cache_varbit(703);
+    let far = 4_000_000_000_000i64;
+    write_save_with(
+        &players,
+        "traceone",
+        "farmstump",
+        [3222, 3218, 0],
+        &[],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({
+                "farming:crops": {"patches": [{
+                    "patch-ordinal": 22, "patch-plantable-ordinal": 21, "patch-watered": false,
+                    "patch-diseased": false, "patch-dead": false, "patch-stage": 4, "patch-state": 14,
+                    "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+                    "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]},
+                "farming:stump": {"stumps": [{"patch": 703, "ttl": 1}]}});
+        },
+    );
+    let mut stump = enter(address, "farmstump").await;
+    stump
+        .until(
+            Duration::from_secs(20),
+            "the oak grown back from its stump",
+            |c| client_varbit(c, tree) == Some(13),
+        )
+        .await;
+    let before = save_stamp(&players, "farmstump");
+    stump.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "farmstump",
+        before,
+        "the regrown oak",
+        None,
+        |s| s["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-state"] == 13,
+    )
+    .await;
+    assert!(
+        save["core_data"]["timers"].get("farming:stump").is_none(),
+        "farmstump's stump timer ends with its last stump: {}",
+        save["core_data"]["timers"]
+    );
+    eprintln!("farming: farmstump's saved oak stump grew back ({tree:?})");
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The tool leprechaun at Falador (3021 at 3053, 3304): potatoes used on

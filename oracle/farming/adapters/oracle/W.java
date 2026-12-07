@@ -94,7 +94,10 @@ public final class W {
             kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> handler) {
         emit("register", type, used.length, with.length);
         useWith = handler; useWithUsed = used; useWithWith = with;
+        registered.add(new Object[] {used, with, handler});
     }
+    /** Every use-with handler registered, in order (SeedlingListener registers two). */
+    public static final java.util.List<Object[]> registered = new java.util.ArrayList<>();
     public static void queue(int delay, String strength, boolean persist, kotlin.jvm.functions.Function1<Integer, Boolean> script) {
         emit("queue", delay, strength, persist);
         scripts.add(script);
@@ -127,6 +130,25 @@ public final class W {
         public int getAmount(int id) { return amount(id); }
         public boolean hasSpaceFor(core.game.node.item.Item item) { return flag("space"); }
         public int getAmount(core.game.node.item.Item item) { return amount(item.getId()); }
+        /** Container.get(Item): the first of the case's "slots" holding the id, with its slot; null when none. */
+        public core.game.node.item.Item get(core.game.node.item.Item item) {
+            JSONArray slots = (JSONArray) state.get("slots");
+            if (slots == null) return null;
+            for (int i = 0; i < slots.size(); i++) {
+                Object v = slots.get(i);
+                if (v != null && ((Number) v).intValue() == item.getId()) {
+                    core.game.node.item.Item found = new core.game.node.item.Item(item.getId(), 1);
+                    found.setSlot(i);
+                    return found;
+                }
+            }
+            return null;
+        }
+        /** Container.replace(Item, slot): recorded. */
+        public core.game.node.item.Item replace(core.game.node.item.Item item, int slot) {
+            emit("invReplace", item.getId(), item.getAmount(), slot);
+            return null;
+        }
         /** The case's "slots": an id per slot (null: empty), each the held amount of its id. */
         public core.game.node.item.Item[] toArray() {
             JSONArray slots = (JSONArray) state.get("slots");
@@ -141,6 +163,31 @@ public final class W {
         public boolean add(core.game.node.item.Item item) {
             ((JSONObject) state.get("held")).put(Integer.toString(item.getId()), (long) (amount(item.getId()) + item.getAmount()));
             emit("inventoryAdd", item.getId(), item.getAmount());
+            return true;
+        }
+    }
+    /** player.bank: the case's "bank" amounts (an id is in a slot when its amount is above 0). */
+    public static final class Bank {
+        private static JSONObject held() { return (JSONObject) state.get("bank"); }
+        private static int banked(int id) {
+            Object v = held() == null ? null : held().get(Integer.toString(id));
+            return v == null ? 0 : ((Number) v).intValue();
+        }
+        public core.game.node.item.Item get(core.game.node.item.Item item) {
+            return banked(item.getId()) > 0 ? new core.game.node.item.Item(item.getId(), banked(item.getId())) : null;
+        }
+        @SuppressWarnings("unchecked")
+        public boolean remove(core.game.node.item.Item item) {
+            int held = banked(item.getId());
+            boolean ok = held > 0 && held >= item.getAmount();
+            if (ok) held().put(Integer.toString(item.getId()), (long) (held - item.getAmount()));
+            emit("bankRemove", item.getId(), item.getAmount(), ok);
+            return ok;
+        }
+        @SuppressWarnings("unchecked")
+        public boolean add(core.game.node.item.Item item) {
+            held().put(Integer.toString(item.getId()), (long) (banked(item.getId()) + item.getAmount()));
+            emit("bankAdd", item.getId(), item.getAmount());
             return true;
         }
     }

@@ -1057,6 +1057,35 @@ impl super::super::host::Live {
                     )
                     .map_err(|e| format!("{name}: {e:?}"))?;
             }
+            if name == crate::world::farming::seedlings::LISTENER_CLASS {
+                // SeedlingListener.defineListeners (super::seedlings): two
+                // onUseWith(IntType.ITEM, ...).
+                let seeds: Vec<i32> = crate::world::farming::seedlings::TREE_SEEDS
+                    .iter()
+                    .map(|(seed, _)| *seed)
+                    .collect();
+                let uses: [(&[i32], &[i32]); 2] = [
+                    (&seeds, &[crate::world::farming::seedlings::PLANT_POT]),
+                    (
+                        &crate::world::farming::seedlings::TREE_SEEDLINGS,
+                        &crate::world::farming::seedlings::WATERING_CANS,
+                    ),
+                ];
+                for (index, (used, with)) in uses.into_iter().enumerate() {
+                    registry
+                        .add_use_arrays(
+                            listeners::Kind::Item.ordinal(),
+                            used,
+                            with,
+                            listeners::Function::new(
+                                listeners::FunctionKind::UseWith,
+                                name,
+                                super::seedlings::SeedUse(index),
+                            ),
+                        )
+                        .map_err(|e| format!("{name}: {e:?}"))?;
+                }
+            }
             if name == crate::world::farming::leprechaun::NOTER_CLASS {
                 // LeprechaunNoter.defineListeners (super::leprechaun).
                 registry
@@ -1311,6 +1340,9 @@ impl super::super::host::Live {
         }
         if f.value::<super::farming::BinUse>().is_some() {
             return Some(self.bin_use(player, used, with).map_err(bind));
+        }
+        if let Some(which) = f.value::<super::seedlings::SeedUse>() {
+            return Some(self.seed_use(*which, player, used, with).map_err(bind));
         }
         if f.value::<crate::world::cooking::Interaction>().is_some() {
             return Some(self.cooking_use(player, used, with));

@@ -14,6 +14,8 @@ public class Player extends Entity {
     public void debug(String message) { oracle.W.emit("debug", message); }
     public void faceLocation(Location location) { oracle.W.emit("face"); }
     public oracle.W.Inventory getInventory() { return inventory; }
+    /** A view of the case's bank (no field: one more allocation at start-up moves the identity hashes every case records). */
+    public oracle.W.Bank getBank() { return new oracle.W.Bank(); }
     public AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     public oracle.W.Familiars getFamiliarManager() { return familiars; }
     private final oracle.W.Interfaces interfaces = new oracle.W.Interfaces();
