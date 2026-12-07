@@ -97,10 +97,9 @@ impl slayer::Host for LiveSlayer<'_> {
             .map_err(host)
     }
     fn combat_level(&mut self) -> Result<i32> {
-        self.live
-            .inner
-            .with_profile(&self.p, |profile| profile.properties.combat_level)
-            .map_err(host)
+        // Properties.getCurrentCombatLevel (Summoning and the PvP rules), as
+        // the live NPC behaviour host answers it.
+        crate::world::npc_behaviour::Host::current_combat_level(self.live, &self.p).map_err(host)
     }
     fn quest_requirement(&mut self, quest: &str) -> Result<bool> {
         self.api(|h, p| api::quests::has_quest_requirement(h, p, quest, false))
