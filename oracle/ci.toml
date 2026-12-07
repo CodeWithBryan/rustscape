@@ -1293,3 +1293,8 @@ inputs = [
   "crates/server/src/world/quests/table.rs",
   "crates/server/src/startup/scan_order.txt",
 ]
+
+[[check]]
+name = "Reproduce original Hunter trap framework, netting and impling jars (hunter)"
+xtask = ["hunter-oracle", "--check"]
+always = "compiles the pinned hunter sources under reference/, which the input check cannot track (upstream.lock.json)"

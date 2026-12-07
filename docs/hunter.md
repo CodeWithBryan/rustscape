@@ -21,7 +21,7 @@ what must be preserved.
 
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
-  Python/JDK 11 (oracle/hunter, CI fragment oracle/ci.d/hunter.toml).
+  Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
   Preserve the 158 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
