@@ -291,9 +291,15 @@ call outside these classes is a required method with no default.
   varp, start bit and mask from the cache, and the patch objects' ids.
 - The `CropGrowth` timer is answered by `Farmed`, which wraps the timers'
   `Context` (`timers::content::Natives`) in the world tick, at login
-  (parse, `onRegister`) and at save (`save`). In the save context the varbit
-  writes go to the player's varp map directly and the varp frames are
-  queued (`TimerCall::Varp`).
+  (parse, `onRegister`) and at save (`save`). In the save context the
+  varbits are read from the save's projected varps (`CoreData::varps`, the
+  timer callbacks' state, `FarmState`): the file's `core_data.varp` is
+  parsed into them before the timers, and `Player::publish` copies them
+  over the canonical map after the parse, so a write must land there (an
+  offline catch-up or a bin's restored state would otherwise be undone by
+  the file's own varp). Each write also goes to the player's varp map, and
+  the varp frames are queued (`TimerCall::Varp`). live_world's `farmload`
+  save holds a stale varp for its patch to check this.
 - `LocalTime.now().minute` is the clock's minute in UTC: the original's
   server zone is the host's, and the two agree for every zone whose offset
   is a whole number of hours.

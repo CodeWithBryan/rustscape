@@ -18330,9 +18330,12 @@ fn client_varbit(c: &Client, (varp, start, end): (i32, i32, i32)) -> Option<i32>
 /// Farming (docs/farming.md). `farmload`'s save holds a CropGrowth with
 /// potatoes at stage 1 in the north-west Falador allotment (varbit 708,
 /// protected so no disease roll lands): the parse sets the patch's varbit
-/// (state 7) and the client gets it; `::grow` (MiscCommandSet, the
-/// original's way to grow every patch one stage) moves it to 8, and the
-/// logout save holds the patch at stage 2, state 8.
+/// (state 7) and the client gets it, over the stale state 3 the file's own
+/// `core_data.varp` holds for the patch (parsed before the timers, so the
+/// parse's write must reach the projected varps that the load publishes);
+/// `::grow` (MiscCommandSet, the original's way to grow every patch one
+/// stage) moves it to 8, and the logout save holds the patch at stage 2,
+/// state 8.
 async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let allotment = cache_varbit(708);
@@ -18344,6 +18347,9 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         [3052, 3300, 0],
         &[],
         |save| {
+            let (varp, start, _) = allotment;
+            save["core_data"]["varp"] =
+                serde_json::json!([{"index": varp.to_string(), "value": (3 << start).to_string()}]);
             save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
             "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
             "patch-diseased": false, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
@@ -18358,6 +18364,12 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         |c| client_varbit(c, allotment) == Some(7),
     )
     .await;
+    load.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        client_varbit(&load, allotment),
+        Some(7),
+        "farmload's allotment after the load's varps were sent again"
+    );
     load.send(command("grow")).await;
     load.until(
         Duration::from_secs(10),

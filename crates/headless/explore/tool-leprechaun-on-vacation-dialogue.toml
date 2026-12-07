@@ -1,0 +1,6 @@
+# Leprechaun Larry on vacation (ToolLeprechaunOnVacationDialogue,
+# docs/farming.md): the tool store (interface 125), why he sunbathes up the
+# mountain, and his shop.
+[[target]]
+npc = 4965
+label = "Leprechaun Larry"

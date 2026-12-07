@@ -16,10 +16,14 @@
 //! wrapped context unchanged. The patch map lives on the timer
 //! (`Timer::content`).
 //!
-//! While a save file is parsed the varbits are the canonical player's varp
-//! map written directly (the varps' layouts come from [`FarmingDefs`]); the
-//! frames a parse would send are queued ([`super::timers::TimerCall::Varp`])
-//! and sent right after it, before `reinitVarps` sends every varp again.
+//! While a save file is written or parsed the varbits are the save's
+//! projected varp map (`CoreData::varps`, the timer callbacks' state: the
+//! file's `core_data.varp` is parsed into it before the timers, and
+//! `Player::publish` copies it back to the canonical map after the parse),
+//! with each write also put on the canonical player's varp map; the varps'
+//! layouts come from [`FarmingDefs`]. The frames a parse would send are
+//! queued ([`super::timers::TimerCall::Varp`]) and sent right after it,
+//! before `reinitVarps` sends every varp again.
 use super::{
     P,
     host::Live,
@@ -28,7 +32,10 @@ use super::{
 };
 use crate::{
     definitions::item_config::json::Json,
-    player::variables,
+    player::{
+        core_data::{CoreData, Varps},
+        variables,
+    },
     timers::{self, Error, Handle, Manager, Result, Timer, content::Natives},
     world::farming::{
         self, Crops, FarmingPatch, Level, PatchDefinition,
@@ -510,6 +517,11 @@ impl farming::Host for LiveFarm<'_> {
 pub struct SavingFarm<'a, 's> {
     pub saving: &'a mut Saving<'s>,
     pub p: P,
+    /// The save's projected varps (the timer callbacks' `CoreData`), which
+    /// `Player::publish` copies over the canonical map after a parse: a
+    /// varbit is read from and written to them, so a parse's offline
+    /// catch-up survives the publish. `None` outside a save operation.
+    pub varps: Option<&'a mut Varps>,
 }
 
 impl SavingFarm<'_, '_> {
@@ -532,19 +544,32 @@ impl SavingFarm<'_, '_> {
             .clone()
             .ok_or(farming::Error::Null)
     }
+    /// A varp's value: the projected map's while a save operation holds one
+    /// (it holds every canonical varp and the file's own), else the
+    /// canonical map's.
+    fn varp(&self, varp: i32) -> farming::Result<i32> {
+        Ok(match self.varps.as_deref() {
+            Some(varps) => varps.get(varp),
+            None => self.values()?.get(varp),
+        }
+        .unwrap_or(0))
+    }
 }
 
 impl farming::Host for SavingFarm<'_, '_> {
     fn varbit(&mut self, id: i32) -> farming::Result<i32> {
         let (varp, start, mask) = self.layout(id)?;
-        let current = self.values()?.get(varp).unwrap_or(0);
+        let current = self.varp(varp)?;
         Ok(current.wrapping_shr(start as u32) & mask)
     }
     fn set_varbit(&mut self, id: i32, value: i32) -> farming::Result<()> {
         let (varp, start, mask) = self.layout(id)?;
         let values = self.values()?;
-        let current = values.get(varp).unwrap_or(0) & !mask.wrapping_shl(start as u32);
+        let current = self.varp(varp)? & !mask.wrapping_shl(start as u32);
         let new = current | (value & mask).wrapping_shl(start as u32);
+        if let Some(varps) = self.varps.as_deref_mut() {
+            varps.insert(varp, new);
+        }
         values.put(varp, Some(new));
         self.saving
             .calls
@@ -645,12 +670,30 @@ impl Inner {
 
 // ---------------------------------------------------- the timer context
 
+/// The state a timer callback runs with: the save's projected core data
+/// while a save file is written or read, nothing in the running world.
+pub trait FarmState {
+    /// The projected varps a save operation publishes, if any.
+    fn projected_varps(&mut self) -> Option<&mut Varps>;
+}
+impl FarmState for () {
+    fn projected_varps(&mut self) -> Option<&mut Varps> {
+        None
+    }
+}
+impl FarmState for CoreData {
+    fn projected_varps(&mut self) -> Option<&mut Varps> {
+        Some(&mut self.varps)
+    }
+}
+
 /// A timers context that can make the farming host of its player.
 pub trait FarmBinding {
     type Farm<'a>: Garden
     where
         Self: 'a;
-    fn farm(&mut self) -> Self::Farm<'_>;
+    /// The host, over `varps` when the callback's state projects them.
+    fn farm<'a>(&'a mut self, varps: Option<&'a mut Varps>) -> Self::Farm<'a>;
 }
 
 impl<'n, 'h> FarmBinding for Natives<'n, TimerHost<'h>> {
@@ -658,7 +701,7 @@ impl<'n, 'h> FarmBinding for Natives<'n, TimerHost<'h>> {
         = LiveFarm<'a>
     where
         Self: 'a;
-    fn farm(&mut self) -> LiveFarm<'_> {
+    fn farm<'a>(&'a mut self, _: Option<&'a mut Varps>) -> LiveFarm<'a> {
         let p = self.entity.clone();
         LiveFarm {
             live: &mut *self.host.ctx.live,
@@ -672,11 +715,12 @@ impl<'n, 's> FarmBinding for Natives<'n, Saving<'s>> {
         = SavingFarm<'a, 's>
     where
         Self: 'a;
-    fn farm(&mut self) -> SavingFarm<'_, 's> {
+    fn farm<'a>(&'a mut self, varps: Option<&'a mut Varps>) -> SavingFarm<'a, 's> {
         let p = self.entity.clone();
         SavingFarm {
             saving: &mut *self.host,
             p,
+            varps,
         }
     }
 }
@@ -690,11 +734,12 @@ impl<C: FarmBinding> Farmed<'_, C> {
     fn crops<T>(
         &mut self,
         timer: &Handle,
+        varps: Option<&mut Varps>,
         f: impl FnOnce(&mut Crops, &mut C::Farm<'_>) -> farming::Result<T>,
     ) -> Result<T> {
         let mut crops = take(timer)?;
         let result = {
-            let mut farm = self.inner.farm();
+            let mut farm = self.inner.farm(varps);
             f(&mut crops, &mut farm)
         };
         put(timer, crops);
@@ -705,11 +750,12 @@ impl<C: FarmBinding> Farmed<'_, C> {
         &mut self,
         timer: &Handle,
         class: &str,
+        varps: Option<&mut Varps>,
         f: impl FnOnce(&mut L, &mut C::Farm<'_>) -> farming::Result<T>,
     ) -> Result<T> {
         let mut list = take_any::<L>(timer, class)?;
         let result = {
-            let mut farm = self.inner.farm();
+            let mut farm = self.inner.farm(varps);
             f(&mut list, &mut farm)
         };
         put_any(timer, list);
@@ -719,11 +765,12 @@ impl<C: FarmBinding> Farmed<'_, C> {
     fn compost<T>(
         &mut self,
         timer: &Handle,
+        varps: Option<&mut Varps>,
         f: impl FnOnce(&mut Compost, &mut C::Farm<'_>) -> farming::Result<T>,
     ) -> Result<T> {
         let mut bins = take_compost(timer)?;
         let result = {
-            let mut farm = self.inner.farm();
+            let mut farm = self.inner.farm(varps);
             f(&mut bins, &mut farm)
         };
         put_compost(timer, bins);
@@ -779,6 +826,7 @@ impl<C: FarmBinding> Farmed<'_, C> {
         state: &mut S,
     ) -> Result<bool>
     where
+        S: FarmState,
         C: timers::Context<S>,
     {
         let mut stumps = take_any::<Stumps>(timer, seedlings::STUMP_CLASS)?;
@@ -794,10 +842,11 @@ impl<C: FarmBinding> Farmed<'_, C> {
         state: &mut S,
     ) -> Result<bool>
     where
+        S: FarmState,
         C: timers::Context<S>,
     {
         let now = {
-            let mut farm = self.inner.farm();
+            let mut farm = self.inner.farm(state.projected_varps());
             farming::Host::now(&mut farm).map_err(timer_error)?
         };
         let due = stumps
@@ -822,7 +871,7 @@ impl<C: FarmBinding> Farmed<'_, C> {
         };
         let result = {
             let mut farm = Frozen {
-                h: self.inner.farm(),
+                h: self.inner.farm(state.projected_varps()),
                 now,
             };
             stumps.run(&mut farm, |h, fp| {
@@ -840,7 +889,7 @@ impl<C: FarmBinding> Farmed<'_, C> {
     }
 }
 
-impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C> {
+impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C> {
     fn is_player(&self, state: &S) -> bool {
         self.inner.is_player(state)
     }
@@ -869,7 +918,7 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
     }
     fn on_register(&mut self, timer: &Handle, manager: &mut Manager, state: &mut S) -> Result<()> {
         if is_crops(timer) {
-            return self.crops(timer, |c, h| c.on_register(h));
+            return self.crops(timer, state.projected_varps(), |c, h| c.on_register(h));
         }
         if is_compost(timer) || is_seedlings(timer) || is_stumps(timer) {
             // `player = entity as? Player!!`: the timer's host knows its
@@ -886,15 +935,18 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
     }
     fn run(&mut self, timer: &Handle, manager: &mut Manager, state: &mut S) -> Result<bool> {
         if is_crops(timer) {
-            return self.crops(timer, |c, h| c.run(h));
+            return self.crops(timer, state.projected_varps(), |c, h| c.run(h));
         }
         if is_compost(timer) {
-            return self.compost(timer, |c, h| c.run(h));
+            return self.compost(timer, state.projected_varps(), |c, h| c.run(h));
         }
         if is_seedlings(timer) {
-            return self.list(timer, seedlings::SEEDLING_CLASS, |s: &mut Seedlings, h| {
-                s.run(h)
-            });
+            return self.list(
+                timer,
+                seedlings::SEEDLING_CLASS,
+                state.projected_varps(),
+                |s: &mut Seedlings, h| s.run(h),
+            );
         }
         if is_stumps(timer) {
             return self.run_stumps(timer, manager, state);
@@ -908,7 +960,9 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         state: &mut S,
     ) -> Result<i32> {
         if is_crops(timer) {
-            return self.crops(timer, |_, h| Crops::initial_delay(h));
+            return self.crops(timer, state.projected_varps(), |_, h| {
+                Crops::initial_delay(h)
+            });
         }
         if is_compost(timer) {
             return Ok(Compost::initial_delay());
@@ -927,20 +981,26 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         state: &mut S,
     ) -> Result<()> {
         if is_crops(timer) {
-            return self.crops(timer, |c, h| c.save(h, root));
+            return self.crops(timer, state.projected_varps(), |c, h| c.save(h, root));
         }
         if is_compost(timer) {
-            return self.compost(timer, |c, _| c.save(root));
+            return self.compost(timer, state.projected_varps(), |c, _| c.save(root));
         }
         if is_seedlings(timer) {
-            return self.list(timer, seedlings::SEEDLING_CLASS, |s: &mut Seedlings, _| {
-                s.save(root)
-            });
+            return self.list(
+                timer,
+                seedlings::SEEDLING_CLASS,
+                state.projected_varps(),
+                |s: &mut Seedlings, _| s.save(root),
+            );
         }
         if is_stumps(timer) {
-            return self.list(timer, seedlings::STUMP_CLASS, |s: &mut Stumps, _| {
-                s.save(root)
-            });
+            return self.list(
+                timer,
+                seedlings::STUMP_CLASS,
+                state.projected_varps(),
+                |s: &mut Stumps, _| s.save(root),
+            );
         }
         self.inner.save(timer, root, manager, state)
     }
@@ -952,20 +1012,26 @@ impl<S, C: timers::Context<S> + FarmBinding> timers::Context<S> for Farmed<'_, C
         state: &mut S,
     ) -> Result<()> {
         if is_crops(timer) {
-            return self.crops(timer, |c, h| c.parse(h, data));
+            return self.crops(timer, state.projected_varps(), |c, h| c.parse(h, data));
         }
         if is_compost(timer) {
-            return self.compost(timer, |c, h| c.parse(h, data));
+            return self.compost(timer, state.projected_varps(), |c, h| c.parse(h, data));
         }
         if is_seedlings(timer) {
-            return self.list(timer, seedlings::SEEDLING_CLASS, |s: &mut Seedlings, _| {
-                s.parse(data)
-            });
+            return self.list(
+                timer,
+                seedlings::SEEDLING_CLASS,
+                state.projected_varps(),
+                |s: &mut Seedlings, _| s.parse(data),
+            );
         }
         if is_stumps(timer) {
-            return self.list(timer, seedlings::STUMP_CLASS, |s: &mut Stumps, _| {
-                s.parse(data)
-            });
+            return self.list(
+                timer,
+                seedlings::STUMP_CLASS,
+                state.projected_varps(),
+                |s: &mut Stumps, _| s.parse(data),
+            );
         }
         self.inner.parse(timer, data, manager, state)
     }
