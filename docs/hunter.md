@@ -1,0 +1,237 @@
+# Hunter (`world::hunter`)
+
+Scope: the pinned `content/global/skill/hunter` trap framework: `Traps`,
+`TrapSetting` with `MagicBoxSetting`, `DeadfallSetting` and
+`NetTrapSetting`, `TrapNode` with `BoxTrapNode` and `NetTrapNode`,
+`TrapWrapper`, `TrapHook`, `HunterManager`, `HunterGear`,
+`TrapCreatePulse`, `TrapDismantlePulse`, `HunterNPC`, `HunterPlugin`'s
+option handler and its `HuntingItemUseWithHandler` (bait and a lit torch
+used on a set trap); butterfly and impling netting (`bnet`: `BNetTypes`,
+`BNetNode`, `ImplingNode`, `BNetPulse`, in `world::hunter::bnet`) with
+HunterPlugin's `HunterNetPlugin` ("catch") and `HunterItemPlugin`
+("release", "loot"), and `ImplingJarListener`'s "loot" on the impling jars
+(`content/global/handlers/item`). Pitfalls, falconry
+(`FalconryActivityPlugin`), tracking and the impling spawner are not
+ported (see "Not ported").
+
+## Rules for changes
+
+Read this section before changing this area: it lists the checks to run and
+what must be preserved.
+
+- For the trap framework (world/hunter) run `cargo test -p rs09-server
+  --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
+  Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
+  Preserve the 203 cases of fixtures/hunter; add cases at the end of
+  oracle/hunter/cases.py. Every call the original makes outside these
+  classes is a required `hunter::Host` method in the original order; never
+  add a default or answer one inside the library.
+- Keep the original's quirks: `TrapCreatePulse`'s constructor runs
+  `checkRequirements` and `start()` runs it again (a refusal's message is
+  sent twice); `HunterGear`'s `contained` counter is not reset between gear
+  sets; `TrapDismantlePulse` sets `busyTicks` to the world tick plus the
+  wrapper's absolute tick; the catch pulse asks `getTransformId` twice;
+  `NetTrapSetting.handleCatch` sets the failed object at counter 3 even on a
+  success; the imp teleport's `getLocation() != teleportLocation` is a
+  reference comparison and always true; a grenwall's note is sent before
+  its Summoning check; `HunterNPC.getMovementDestination` draws
+  `random(170)` before anything else and falls back to NPC's own
+  destination (`npc_hunter_destination` answers `None` there);
+  `HuntingItemUseWithHandler.handle` refuses the trap's owner ("This
+  isn't your trap!", its `isOwner` test is not negated) and fails with a
+  NullPointerException on another player's trap (`use_with_trap`);
+  HunterItemPlugin's "loot" casts `BNetTypes.forItem` to ImplingNode (a
+  ClassCastException on the black warlock jar 10014, a
+  NullPointerException on an unknown item); BNetPulse does not reset the
+  animation when it stops; `BNetPulse.isSuccessful` and
+  `ImplingNode.isBroken` divide by an unseeded `new Random()` draw
+  (`bnet::Host::unseeded_next_int`) and `getChanceItem` shuffles
+  (`shuffle`): never fold them into `RandomFunction.RANDOM`.
+- For the live binding (world/live/items/hunter.rs and its hooks in
+  npc.rs, npc_walk.rs, npc_death.rs, live/regions.rs, live/npcs.rs,
+  live/walk.rs, live/host.rs, live/scenery.rs, live/global.rs, live/items.rs,
+  live/ground_items.rs (a ground trap's "lay"),
+  live/ported/npc_options.rs, items/milking.rs, items/pickpocket.rs `has_clue`, live/boot.rs)
+  run `RS09_LIVE_SCENARIOS=hunter cargo test --release -p rs09-server
+  --test live_world -- --nocapture` (under `flock /tmp/live_world.lock`
+  on a shared machine). The binding has no JVM corpus; keep the
+  deviations listed under "Live world" named in this doc and in
+  docs/live-world.md.
+
+## Evidence, and what it does not show
+
+- `fixtures/hunter/oracle.jsonl` (203 cases, 1,802 operations, 8,321
+  trace rows) is recorded from the unmodified sources compiled with Kotlin
+  1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
+  and `suite::hunter::` replays every case over this module
+  (`oracle/hunter/native.rs`) and compares each result and each recorded
+  call in order. The cases cover the trap table (`Traps`, settings, nodes,
+  `forNode`, `getNode`), the trap limits by level, the gear chance, laying
+  a bird snare (requirements, the ground item, the scenery, the pulse's
+  durations), the tick hook's time-up, logout, dismantling (ownership,
+  inventory space), smoking and baiting, the catch rolls with success and
+  failure, uncatchable NPCs, `getMovementDestination`'s draws, `handleDrops`
+  and the imp rolls; box traps (a ferret's catch and failure, the
+  Summoning levels of `BoxTrapNode`, the grenwall's note, bait and smoke,
+  the collapse) and net traps on a young tree (the net on the player's
+  side, a swamp lizard's catch and failure with `NetTrapSetting`'s
+  `handleCatch`, the missing net or rope, the four sides, the collapse
+  and logout); `HuntingItemUseWithHandler`'s ids and `handle` (compiled
+  from the unmodified HunterPlugin.java): bait, a torch and a coin on a box
+  trap by its owner and under another name, after logout, on a plain trap
+  object without a manager, with one and under a name whose hash is the
+  default uid; the netting table (`BNetTypes`, the implings' loot) and
+  ImplingLoot's entries, the handlers HunterNetPlugin, HunterItemPlugin
+  and ImplingJarListener register, "catch" on an NPC no type lists, each
+  of BNetPulse's refusals (level, a weapon, no net for butterflies and
+  implings, no jar with "a"/"an", an invisible or dead NPC), catches of
+  each butterfly (the magic net's +5) and of implings in and out of the
+  "puro puro" zone (eclectic and essence ask the zone again), a second
+  catch inside the NPC's ten "dead" ticks ("Ooops! It's gone."),
+  requirements lost mid-pulse, a stop; "release" of chinchompas (one and
+  five), a ferret, a lizard, the butterflies and items without a release;
+  HunterItemPlugin's "loot" (the cast failure, the null, a full
+  inventory); ImplingJarListener's loot with and without a clue
+  (`excluding`), an empty roll, a missing jar, two jars, a non-jar and
+  before registration; deadfalls (group 4): a young tree's set-trap
+  with a knife and logs at each of the four facings, a wild kebbit on
+  each candidate side (DeadfallSetting.canCatch's `faceLocation` and
+  "kebbit-dir", the fall on the kebbit's side, the final object), the
+  missing knife or logs, the level, the one-deadfall limit, the time-up,
+  a caught kebbit checked from either side and an unsprung deadfall
+  dismantled; rabbit snares (group 4): laid below and at level 27,
+  investigated, dismantled, a bird walking onto one (RABBIT_SNARE lists
+  no NPC, so nothing is caught), the time-up and logout with two laid;
+  a ground trap's "lay" (group 4): a box trap, a rabbit snare and a magic
+  box from the ground at the player's tile, a snare below its level and a
+  box whose ground item is a tile away (nothing is laid: TrapCreatePulse
+  lays at the player's tile). ImplingJarListener.kt, WeightedItem, IntType and
+  Container are compiled unchanged; WeightBasedTable, InteractionListener,
+  TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
+  recording adapters (as in oracle/thieving).
+- Not established by the corpus: a failed catch (its outcome depends on
+  the unseeded draw), an ImplingNode jar actually opened (getChanceItem's
+  shuffle), the table's positions, weights and slots (the drop-tables
+  corpus's) and the roll itself.
+- What the corpus does not establish (see `scope` in
+  `fixtures/hunter/provenance.json`): the player, NPC, scenery, ground item,
+  region, world and definition services are recording adapters answered
+  from declared case state. The driver calls the traps, the manager, the
+  pulses and HunterNPC's overrides itself; no pulse runner, option
+  dispatch, NPC walking or live world is run.
+- The live world's `hunter` scenario (`snareman`, Hunter 99, the world in
+  dev mode) lays a bird snare in the Feldip crimson swift area, waits for a
+  crimson swift (5073) to walk into it (picking up and relaying a snare that
+  falls over), checks it and asserts 34 Hunter experience, 8 red feathers
+  (10088), raw bird meat (9978), bones (526) and the snare back. Its
+  `boxman` part lays a box trap among the Piscatoris ferrets (5081) and
+  checks the shaking box (19189) for the ferret (10092), the box and 100
+  experience; its `netman` part sets the young tree (19679) at 3538,3445
+  by the Canifis swamp lizards (5117) with a small fishing net and a rope,
+  sees the bent tree and the net, and checks the caught trap (19675) for
+  the net, the rope, a swamp lizard (10149), 152 experience and the young
+  tree back. No live check asserts a failed catch, a trap limit, a
+  requirement refusal, the dismantle of an unsprung trap, another
+  player's trap, or logout. Its `baitman` part uses a banana and a lit
+  torch on the player's own box trap in Lumbridge and sees "This isn't
+  your trap!" with both kept (HuntingItemUseWithHandler). Its
+  `netcatcher` part wields a butterfly net in the Piscatoris hunter area,
+  "catch"es ruby harvests (5085) until one is caught (24 experience, the
+  butterfly jar for a ruby harvest jar 10020) and "release"s it (the
+  butterfly jar back); its `jarman` part "loot"s baby impling jars
+  (11238) through ImplingJarListener until one opens (a roll of nothing
+  keeps the jar) and sees one jar gone and the impling jar back. Its `fallman` part
+  sets the Piscatoris young tree (19205) at 2316,3523 with a knife and
+  logs (the deadfall 19206, a log used), waits for a wild kebbit (5089)
+  to walk in (it faces the trap through its face mask) and fall the
+  trap (19213 or 19214, then 19218), and "check"s it for kebbit fur
+  (10113), bones (526) and 128 experience with the young tree back and
+  the knife kept. Its `rabbitman` part lays a rabbit snare (10031) in
+  Lumbridge (19333 on the player's tile) and "dismantle"s it for the
+  snare back with no experience. Its `groundman` part drops a bird snare
+  in Lumbridge and asks the ground item's "lay" (its fourth ground
+  option) while standing on it: HunterPlugin.getDestination sends the
+  player a step off and nothing is laid (TrapCreatePulse lays at the
+  player's tile, so the original silently does nothing there); asked
+  again, the player walks onto the snare, the ground item is taken, the
+  snare set (19175) and "dismantle" hands it back. No live check asserts an impling
+  catch (no implings are spawned outside Puro Puro, where the zone is
+  refused), a missed catch, a chinchompa release or a clue roll.
+
+## Live world
+
+`world/live/items/hunter.rs` installs HunterPlugin at boot when the class
+scan names it: "option:lay"/"activate" on the item traps, "set-trap" on the
+object traps, "dismantle"/"deactivate" on the fail ids, "deactivate",
+"dismantle" and "investigate" on the set traps, "check" and "retrieve" on
+the caught traps and the net trap ids, as `newInstance` puts them on the
+definitions. HunterManager is run as the login and logout listener the
+scan lists. TrapCreatePulse and TrapDismantlePulse run as content pulses of
+the player's pulse manager (their `stop()` resets the animation); the catch
+pulses GameWorld.Pulser holds run once a tick. HunterNPC's `updateLocation`
+runs from the zone monitor's `updateLocation` of every NPC whose id `Traps`
+lists, its `getMovementDestination` from the NPC's walk (`walk_next`), and
+its `handleDrops` withholds the drops of a caught NPC in `NPC.finalizeDeath`.
+HunterNetPlugin's "catch" is a content NPC handler (`put_content_npc_handler`,
+run from `run_content_npc_handler`) on every netted NPC id; it runs BNetPulse
+as a content pulse of the player's pulse manager. HunterItemPlugin is the
+global "release" item option handler and "option:loot" on the black warlock
+and impling jars; ImplingJarListener's "loot" is in the InteractionListeners
+registry, run before the option handler as PacketProcessor does; the
+registry's `run` answers true whatever the listener returns, so a roll of
+nothing keeps the jar and HunterItemPlugin's "loot" is reached only on the
+black warlock jar (10014), where its ImplingNode cast fails.
+HuntingItemUseWithHandler is use-with handler 26 (`items/hunter.rs`
+`USE_HANDLER`), keyed by every trap's set-trap ids (OBJECT_TYPE) with the
+bait ids and the lit torch allowed; it has no `getDestination`, so the
+player walks to the trap first.
+A wrapper (the original's TrapWrapper) is dropped from the world's hunting
+state at the end of each tick once no manager's trap list, no hook list and
+no running catch or dismantle pulse holds it (`Hunting::reclaim`), as the
+original's garbage collector would. A HunterManager's slot is freed the same
+way once its player's attribute and tick hook are gone (logout) and no
+running trap pulse holds it (`Hunting::retire_managers`); the next login
+takes a freed slot before adding one.
+
+Deviations, by name:
+
+- HunterManager's tick hook runs right after the player's walking call
+  returns (with the whole world), not inside `Entity.tick`'s dispatch
+  before the walking queue moves.
+- The catch pulses run after the world runner's other pulses, before the
+  content tick listeners.
+- `playAudio` at the trap's location is sent to the player as a plain synth
+  sound, without the positioned radius.
+- `HunterNPC.getMovementDestination` reads the trap owners' static Hunter
+  and Summoning levels and worn hunter gear from a snapshot taken right
+  before the NPC's tick (the NPC walks over the walking host, which has no
+  player skills or equipment); nothing changes them in between.
+- A ground trap's "lay" runs HunterPlugin from the ground items' option
+  dispatch (`ground_items.rs` `ground_hunter`: isWalk() false,
+  isWalk(player, node) true, delayed) with the whole world right after
+  the walking call returns (`Deferred::HunterGround`), as the scenery
+  handlers are; its getDestination is `walk.rs`'s ground branch.
+- BNetPulse's NPC "dead" and "looting" attributes are kept in the hunter
+  state (as the `hunter` attribute is), not the NPC's attribute map.
+- ImplingLoot's tables (with their random insert positions) are made at
+  the first jar looted, not at the class scan.
+- The "puro puro" zone (PuroPuroPlugin) is not registered: an impling
+  caught inside Puro Puro's region (10307) is refused by name where its
+  experience asks the zone.
+- The magic box's positioned graphic and HunterNPC's imp teleport are
+  refused by name if reached. `Entity.faceLocation` of an NPC
+  (`DeadfallSetting.canCatch`) registers the NPC's face-location mask
+  (`Live::npc_face_location`).
+
+## Not ported
+
+FalconryActivityPlugin, pitfalls (`pitfall`), tracking (`tracking`) and
+`ImpBoxListener`, the impling spawner and behaviour (`implings`:
+ImplingController, ImplingBehavior, ImplingSpawnerBehavior), so no impling
+walks outside Puro Puro's NPC spawns. Imp boxes (the magic box) are in the
+library and its corpus, and their option handlers are installed, but no
+live scenario plays them. Rabbit snares catch nothing in the original
+(`Traps.RABBIT_SNARE` lists no NPC node). A successful bait or smoke (`TrapWrapper.bait`,
+`smoke`) is not reachable through HuntingItemUseWithHandler in the
+original (the owner is refused, anyone else fails), so only the corpus
+drives them.

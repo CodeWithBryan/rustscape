@@ -178,6 +178,8 @@ impl Live {
                 self.herblore_tool_handle(handler, player, event)
                     .map_err(bind),
             ),
+            // HuntingItemUseWithHandler.handle.
+            super::hunter::USE_HANDLER => Some(self.hunter_use_handle(player, event).map_err(bind)),
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))
@@ -216,6 +218,14 @@ impl Live {
             }
             // StallThiefPulse: SkillPulse.stop().
             if let Some(result) = self.stall_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // TrapCreatePulse and TrapDismantlePulse: SkillPulse.stop().
+            if let Some(result) = self.hunter_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // BNetPulse: SkillPulse.stop() (no animation reset).
+            if let Some(result) = self.hunter_net_stopped(pulse) {
                 return result.map_err(bind);
             }
             // RuneCraftPulse: SkillPulse.stop() (no animation reset).

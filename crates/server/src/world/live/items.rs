@@ -67,6 +67,7 @@ pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod herblore;
 pub mod herblore_tools;
+pub mod hunter;
 pub mod milking;
 pub mod mining;
 pub mod otto;
@@ -1048,6 +1049,36 @@ impl item_option::Context for Ctx<'_> {
         // LightSourceExtinguisher ("extinguish", crafting_lights) are the
         // item option handlers installed.
         let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
+        if Live::is_hunter_plugin(&h) {
+            // HunterPlugin.handle(player, node, option) (super::items::hunter).
+            let p = self.player_of(player)?;
+            let target = match node {
+                Node::Item(item) => crate::world::hunter::Target::Item(item.read().id()),
+                Node::Ground(g) => {
+                    let id = g.read().item.read().id();
+                    let at = g.read().location.clone().ok_or(Error::Null)?;
+                    crate::world::hunter::Target::Ground(g.clone(), id, at.coordinates())
+                }
+                _ => return Err(Error::Cast),
+            };
+            return self
+                .0
+                .hunter_item_option(&p, target, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_hunter_item_plugin(&h) {
+            // HunterItemPlugin.handle(player, item, option) (super::items::hunter).
+            let p = self.player_of(player)?;
+            let (id, amount) = {
+                let item = Self::item(node)?;
+                let item = item.read();
+                (item.id(), item.amount())
+            };
+            return self
+                .0
+                .hunter_item_plugin(&p, id, amount, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_runecrafting_plugin(&h) {
             // RunecraftingPlugin's "locate" (super::runecrafting).
             let p = self.player_of(player)?;
@@ -1645,6 +1676,18 @@ impl listeners::Context for Ctx<'_> {
                 .0
                 .shop_listener(shop.0, &P(player.clone()), &P(npc.clone()))
                 .map_err(lerr);
+        }
+        // ImplingJarListener's "loot" (super::hunter).
+        if f.value::<hunter::ImplingJarListener>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Item(item) = n else {
+                return Err(listeners::Error::Type);
+            };
+            let (id, amount) = {
+                let item = item.read();
+                (item.id(), item.amount())
+            };
+            return self.0.impling_jar_loot(&player, id, amount).map_err(lerr);
         }
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);

@@ -513,6 +513,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
             pulses_queued: None,
+            hunter: Default::default(),
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),
@@ -609,6 +610,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_hunter()?;
+    // ImplingJarListener (an InteractionListener of the contentInterfaces scan).
+    live.install_impling_jars()?;
     live.install_runecrafting()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]

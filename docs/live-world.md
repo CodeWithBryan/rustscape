@@ -1809,7 +1809,29 @@ reach with `dev = false`.
   ThievingOptionPlugin's three option names run StallThiefPulse, which
   empties the stall through the cache scene; the Rellekka fur and fish
   stalls ask `isQuestComplete(The Fremennik Trials)` of the save's stage
-  (docs/quests.md). Thieving chests are
+  (docs/quests.md). Hunter's trap framework is installed
+  (`items/hunter.rs` over `world/hunter`, docs/hunter.md; the library is
+  replayed against the JVM corpus `fixtures/hunter`, the live binding is
+  not): HunterPlugin's options on the trap items and scenery,
+  HunterManager as login and logout listener with its tick hook (run
+  right after the player's walking call), the trap pulses, the catch
+  pulses (after the world runner's other pulses) and HunterNPC's
+  `updateLocation`, `getMovementDestination` and `handleDrops`, and
+  HuntingItemUseWithHandler on the set traps; trap
+  sounds are plain synth sounds. HunterNetPlugin's "catch" (a content NPC
+  handler running BNetPulse as a content pulse), HunterItemPlugin
+  ("release", a global item option, and "loot" on the jars) and
+  ImplingJarListener's "loot" (an InteractionListener, before the option
+  handler) are installed; the NPC "dead"/"looting" attributes BNetPulse
+  uses are kept in the hunter state and ImplingLoot's tables are made at
+  the first loot (the original makes them at the class scan).
+  FalconryActivityPlugin, pitfalls, tracking and the impling spawner
+  (ImplingController) are not ported; an NPC's `faceLocation`
+  (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
+  HunterPlugin from the ground items' option dispatch (deferred to the
+  whole world); the magic box's positioned graphic, the imp teleport and
+  the "puro puro" zone (PuroPuroPlugin, asked for an impling's experience
+  inside Puro Puro's region) are refused by name. Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):

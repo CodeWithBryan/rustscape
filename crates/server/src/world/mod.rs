@@ -73,6 +73,7 @@ pub mod ground_world;
 pub mod helpers;
 pub mod herblore;
 pub mod herblore_tools;
+pub mod hunter;
 pub mod input_prompt;
 pub mod interaction;
 pub mod interaction_listeners;

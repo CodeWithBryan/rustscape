@@ -60,6 +60,23 @@ const THIEVING: i32 = 17;
 const STUN_CLOCK: usize = 6;
 /// `SkillcapePerks.SMOOTH_HANDS.attribute`.
 const SMOOTH_HANDS: &str = "cape_perks:smooth-hands";
+/// `TreasureTrailManager.getInstance(player).hasClue()`.
+pub(super) fn has_clue(live: &Live, p: &P) -> bool {
+    let player = live.inner.canonical(p).player.clone();
+    let (inventory, bank) = (player.inventory(), player.bank().container());
+    let equipment = player.equipment();
+    // Player.hasItem(casket): the inventory, the bank in use, the
+    // equipment.
+    let has_item =
+        |id: i32| inventory.contains(id, 1) || bank.contains(id, 1) || equipment.contains(id, 1);
+    if CASKETS.into_iter().any(has_item) {
+        return true;
+    }
+    CLUE_IDS
+        .into_iter()
+        .any(|id| inventory.contains(id, 1) || bank.contains(id, 1))
+}
+
 /// `ClueLevel`'s caskets (easy, medium, hard).
 const CASKETS: [i32; 3] = [2714, 2717, 2720];
 /// `TreasureTrailManager.IDS`.
@@ -172,20 +189,7 @@ impl Host for Thief<'_> {
             .map_err(fail)
     }
     fn has_clue(&mut self) -> Result<bool> {
-        let player = self.live.inner.canonical(&self.p).player.clone();
-        let (inventory, bank) = (player.inventory(), player.bank().container());
-        let equipment = player.equipment();
-        // Player.hasItem(casket): the inventory, the bank in use, the
-        // equipment.
-        let has_item = |id: i32| {
-            inventory.contains(id, 1) || bank.contains(id, 1) || equipment.contains(id, 1)
-        };
-        if CASKETS.into_iter().any(has_item) {
-            return Ok(true);
-        }
-        Ok(CLUE_IDS
-            .into_iter()
-            .any(|id| inventory.contains(id, 1) || bank.contains(id, 1)))
+        Ok(has_clue(self.live, &self.p))
     }
     fn exclude_clues(&mut self, n: usize) -> Result<()> {
         let table = self.table(n)?;
