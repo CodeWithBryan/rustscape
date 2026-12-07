@@ -14350,6 +14350,8 @@ async fn eat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
 ///   4.8 experience each, after the obelisk's four-tick wait.
 /// - A pouch used on the obelisk opens 673; "Transform" (155) of the howl
 ///   scroll (slot 0) turns one pouch into ten scrolls.
+/// - The made pouch summons a spirit wolf, one point of ten; the thorny
+///   snail's pouch needs level 13 to summon; the obelisk renews the point.
 /// - "Infuse-X" (234) of the dreadfowl pouch (slot 1, level 4) asks for the
 ///   amount and, at level 10 with no gold charm left, refuses.
 /// - "Infuse" of the thorny snail pouch (slot 3, level 13) refuses the
@@ -14364,6 +14366,7 @@ async fn summoning_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
         (3, 12155, 1),
         (4, 2859, 1),
         (5, 2859, 1),
+        (6, 12019, 1),
     ];
     write_save_with(
         &players,
@@ -14372,6 +14375,11 @@ async fn summoning_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
         [2719, 3211, 0],
         &inventory,
         |save| {
+            // Wolf Whistle done: SummonFamiliarPlugin's gate.
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
             save["skills"][23]["static"] = Value::String("10".into());
             save["skills"][23]["dynamic"] = Value::String("5".into());
             // The experience stays under the 175 an unfinished tutorial caps it at.
@@ -14473,6 +14481,56 @@ async fn summoning_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
     .await;
     one.pump(Duration::from_secs(2)).await;
     assert_eq!(amount(&one, 12047), 1, "one pouch is transformed");
+
+    // The made pouch summons a spirit wolf (FamiliarManager.summon): one
+    // point of the ten; the thorny snail's pouch needs level 13; the
+    // obelisk renews the point.
+    let from = one.messages.len();
+    let slot = (0..28)
+        .find(|&s| {
+            one.containers
+                .get(&93)
+                .and_then(|slots| slots.get(&s))
+                .is_some_and(|(id, _)| *id == 12019)
+        })
+        .expect("the thorny snail pouch");
+    one.send(item_option4(12019, slot)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the thorny snail's summon level",
+        |c| {
+            said(
+                c,
+                from,
+                "You need a Summoning level of 13 to summon this familiar.",
+            )
+        },
+    )
+    .await;
+    let slot = (0..28)
+        .find(|&s| {
+            one.containers
+                .get(&93)
+                .and_then(|slots| slots.get(&s))
+                .is_some_and(|(id, _)| *id == 12047)
+        })
+        .expect("the spirit wolf pouch");
+    one.send(item_option4(12047, slot)).await;
+    one.until_pinging(Duration::from_secs(20), "the spirit wolf summoned", |c| {
+        amount(c, 12047) == 0 && !nearest_npcs(c, &[6829]).is_empty()
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "one summoning point spent", |c| {
+        c.skills.get(&23).map(|s| s.0) == Some(9)
+    })
+    .await;
+    one.send(scenery_option(2, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the point renewed", |c| {
+        c.skills.get(&23).map(|s| s.0) == Some(10)
+    })
+    .await;
+    eprintln!("summoner summoned the made spirit wolf and renewed its point");
 
     // Infuse-X of the dreadfowl pouch: the prompt, then the refusal.
     let from = one.messages.len();

@@ -87,12 +87,22 @@ the object at 2209, 5344 (the shared `Live::flag_scenery_animation`), and
 world did not answer before). The live_world `summoning` scenario renews
 points, infuses two spirit wolf pouches with Infuse-5, transforms one into
 ten howl scrolls with a pouch used on the obelisk, and is refused by Infuse-X
-without the items and by the thorny snail's level.
+without the items and by the thorny snail's level. With Wolf Whistle done in
+its save it then summons from the made pouches through the familiar port
+(docs/familiars.md): the thorny snail pouch is refused by its level ("You need
+a Summoning level of 13 to summon this familiar."), the made spirit wolf
+pouch summons NPC 6829 and spends one point (10 to 9), and Renew-points
+refills it.
+
+Charm drops are not part of this area: the drop tables' charm sections
+(`NPCDropTable` charm drops, 183 of the 444 tables in `drop_tables.json`) are
+ported and live with the drop tables (docs/drop-tables.md) and NPC death
+(docs/npc-death.md).
 
 ## Not ported
 
 Here: the summoning training room (`SummoningTrainingRoom`), the carved evil
-turnip listener, Pikkupstix and the Wolf Whistle quest, charm drops, and the
+turnip listener, Pikkupstix and the Wolf Whistle quest, and the
 familiar specials, scrolls in use and the beast of burden interface
 (docs/familiars.md lists what of the familiars runs). A Java exception inside
 `CreatePulse.pulse` stops the pulse as `Pulse.update` does; the exception the
