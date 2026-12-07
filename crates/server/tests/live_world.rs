@@ -14866,10 +14866,6 @@ fn item_option3(id: i32, slot: i32) -> Frame {
 fn item_option4(id: i32, slot: i32) -> Frame {
     frame(161, &[&li32(149 << 16), &la16(id), &la16(slot)])
 }
-/// ITEM_ACTION_3 (153): an inventory item's third option.
-fn item_option3(id: i32, slot: i32) -> Frame {
-    frame(153, &[&li32(149 << 16), &le16(slot), &le16(id)])
-}
 /// ITEM_ACTION_1 (156): an inventory item's first option (Eat, Drink).
 fn item_option1(id: i32, slot: i32) -> Frame {
     frame(156, &[&la16(slot), &sa16(id), &li32(149 << 16)])
