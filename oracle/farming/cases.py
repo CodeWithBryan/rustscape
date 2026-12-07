@@ -535,6 +535,7 @@ def requests():
         case["id"] = i
     cases += action_cases()
     cases += compost_cases()
+    cases += leprechaun_cases()
     return cases
 
 
@@ -662,6 +663,98 @@ def compost_cases():
            dict(bins=[{"bin-ordinal": 2, "binData": {"isFinished": True}}, {"bin-ordinal": -1, "binData": {}}])]
     for b in bad:
         cases.append(dict(state=bstate(), ops=[op("binLoad", data=json.dumps(b)), op("binSave")]))
+    return cases
+
+
+STORE_NAMES = {"5341": "Rake", "5343": "Seed dibber", "952": "Spade", "5329": "Secateurs", "7409": "Magic secateurs",
+               "5325": "Gardening trowel", "1925": "Bucket", "6032": "Compost", "6034": "Supercompost",
+               "5331": "Watering can", "1942": "Potato", "1943": "Potato", "995": "Coins", "1965": "Cabbage"}
+STORE_NAMES.update({str(5333 + i): f"Watering can({i + 1})" for i in range(8)})
+TOOL_FLAGS = {5341: 1435, 5343: 1436, 952: 1437, 5325: 1440}
+
+
+def leprechaun_cases():
+    """ToolLeprechaunInterface, LeprechaunNoter and ToolLeprechaunHandler."""
+    cases = []
+
+    def lstate(varbits=None, held=None, slots=None, free=10, space=True, **changes):
+        return state(varbits={str(k): v for k, v in (varbits or {}).items()}, held={str(k): v for k, v in (held or {}).items()},
+                     slots=slots if slots is not None else [], freeSlots=free, space=space, itemNames=STORE_NAMES, **changes)
+
+    listen = op("leprechaunListen")
+
+    def store(c, opcode, button):
+        return op("storeButton", component=c, opcode=opcode, button=button)
+    cases.append(dict(state=lstate(), ops=[listen, op("storeOpen", component=125), op("storeClose", component=125)]))
+    # Withdrawals of the single tools, stored or not, with and without space.
+    for button, item in [(33, 5341), (34, 5343), (35, 952), (38, 5325)]:
+        for stored in [0, 1, 2]:
+            for space in [True, False]:
+                cases.append(dict(state=lstate(varbits={TOOL_FLAGS[item]: stored}, space=space),
+                                  ops=[listen, store(125, 155, button), store(125, 155, button)]))
+    for magic in [0, 1]:
+        for stored in [0, 1]:
+            for space in [True, False]:
+                cases.append(dict(state=lstate(varbits={1438: stored, 1848: magic}, space=space), ops=[listen, store(125, 155, 36)]))
+    # The watering can: none, each stored value, a full inventory.
+    for can in [0, 1, 2, 5, 9]:
+        for free in [0, 3]:
+            cases.append(dict(state=lstate(varbits={1439: can}, free=free), ops=[listen, store(125, 155, 37), store(125, 155, 37)]))
+    # Stacked withdrawals: every opcode, stored amounts, free slots and space.
+    for button, varbit in [(39, 1441), (40, 1442), (41, 1443)]:
+        for opcode in [155, 196, 124, 199, 0]:
+            for stored in [0, 3, 10]:
+                for free, space in [(28, True), (2, True), (0, False)]:
+                    ops = [listen, store(125, opcode, button)]
+                    if opcode == 199:
+                        ops.append(op("storeInput", value=4))
+                    cases.append(dict(state=lstate(varbits={varbit: stored}, free=free, space=space), ops=ops))
+    for value in [1, 100, 0, -3, "x"]:
+        for free in [0, 5]:
+            cases.append(dict(state=lstate(varbits={1442: 10}, free=free),
+                              ops=[listen, store(125, 199, 40), op("storeInput", value=value), op("storeInput", value=value)]))
+    # Deposits of the single tools: held or not, stored or not.
+    for button, item in [(18, 5341), (19, 5343), (20, 952), (23, 5325)]:
+        for held in [0, 1]:
+            for stored in [0, 1]:
+                cases.append(dict(state=lstate(varbits={TOOL_FLAGS[item]: stored}, held={item: held}),
+                                  ops=[listen, store(126, 155, button), store(126, 155, button)]))
+    # Secateurs: none, plain, magic, both, with one stored or not.
+    for held in [{}, {5329: 1}, {7409: 1}, {5329: 1, 7409: 1}]:
+        for stored in [0, 1]:
+            cases.append(dict(state=lstate(varbits={1438: stored, 1848: 1 - stored}, held=held),
+                              ops=[listen, store(126, 155, 21), store(126, 155, 21)]))
+    # Watering cans: the highest in the inventory, none, one already stored.
+    for slots in [[], [None, 1925], [5331], [5335, None, 5340, 5333], [5338, 1925]]:
+        for stored in [0, 4]:
+            held = {i: 1 for i in slots if i is not None}
+            cases.append(dict(state=lstate(varbits={1439: stored}, held=held, slots=slots),
+                              ops=[listen, store(126, 155, 22), store(126, 155, 22), store(125, 155, 37)]))
+    # Stacked deposits: every opcode, held amounts, stored amounts near the caps.
+    for button, item, varbit in [(24, 1925, 1441), (25, 6032, 1442), (26, 6034, 1443)]:
+        for opcode in [155, 196, 124, 199, 0]:
+            for held in [0, 3, 40]:
+                for stored in [0, 29, 254]:
+                    ops = [listen, store(126, opcode, button)]
+                    if opcode == 199:
+                        ops.append(op("storeInput", value=10))
+                    cases.append(dict(state=lstate(varbits={varbit: stored}, held={item: held}), ops=ops))
+    for value in [2, 500, 0, -1, "ten"]:
+        cases.append(dict(state=lstate(varbits={1441: 20}, held={1925: 15}),
+                          ops=[listen, store(126, 199, 24), op("storeInput", value=value)]))
+    # Buttons no branch names, and an input with none pending.
+    cases.append(dict(state=lstate(), ops=[listen, store(125, 155, 32), store(125, 155, 42), store(126, 155, 17), store(126, 155, 27),
+                                           op("storeInput", value=1)]))
+    # The noter: a crop with a note, a banknote, a coin, a crop without a note, with each leprechaun and amounts.
+    for npc in [3021, 8000, 4965, 2861]:
+        for item, held in [(1942, 5), (1942, 0), (1943, 3), (995, 10), (1965, 2), (6055, 1)]:
+            cases.append(dict(state=lstate(held={item: held}, noted=[1943], notes={"1942": 1943, "1943": 1942, "6055": 6056}),
+                              ops=[listen, op("note", item=item, npc=npc)]))
+    # The handler: exchange, teleport, another option, no node.
+    for npc in [3021, 4965]:
+        for option in ["exchange", "teleport", "talk-to"]:
+            cases.append(dict(state=lstate(), ops=[listen, op("leprechaun", npc=npc, option=option)]))
+    cases.append(dict(state=lstate(), ops=[op("leprechaun", npc=None, option="exchange")]))
     return cases
 
 

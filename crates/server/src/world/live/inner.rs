@@ -540,6 +540,19 @@ impl interfaces::Context for Inner {
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result.map(|_| ());
             }
+            // ToolLeprechaunInterface's onOpen(125)
+            // (super::items::leprechaun): `openSingleTab(player, 126)`.
+            if callback
+                .value::<super::items::leprechaun::StoreListener>()
+                .is_some_and(|l| *l == super::items::leprechaun::StoreListener::Open)
+            {
+                let p = self.current()?;
+                let manager = self.canonical(&p).player.manager();
+                let side = self
+                    .registry
+                    .component(crate::world::farming::leprechaun::TOOLS_SIDE);
+                return interfaces::open_single_tab(self, &manager, &side).map(|_| ());
+            }
             // SilverCraftingListener's onOpen(438)
             // (super::items::crafting_stations).
             if let Some(result) = self.silver_open_listener(&callback) {
@@ -592,6 +605,17 @@ impl interfaces::Context for Inner {
             if welcome {
                 let p = self.current()?;
                 return social::Host::is_locked(self, &p, "login").map_err(ui_error_debug);
+            }
+            // ToolLeprechaunInterface's onClose(125)
+            // (super::items::leprechaun): `closeTabInterface(player)`, true.
+            if callback
+                .value::<super::items::leprechaun::StoreListener>()
+                .is_some_and(|l| *l == super::items::leprechaun::StoreListener::Close)
+            {
+                let p = self.current()?;
+                let manager = self.canonical(&p).player.manager();
+                interfaces::close_single_tab(self, &manager)?;
+                return Ok(true);
             }
             return Err(refused_listener(id, "onClose"));
         }

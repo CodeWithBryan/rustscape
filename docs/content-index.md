@@ -37,6 +37,9 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Burthorpe's busy soldiers (`BurthorpeBusySoldierListener`, a listener) | `world/content/asgarnia/burthorpe_busy_soldier_listener.rs` | [burthorpe-busy-soldier-listener.md](burthorpe-busy-soldier-listener.md) | `burthorpe-busy-soldier-listener` | 41 | `suite::content_listeners::asgarnia::burthorpe_busy_soldier_listener` |
 | Varrock sawmill operator (`SawmillListener`, a listener) | `world/content/varrock/sawmill_listener.rs` | [sawmill-listener.md](sawmill-listener.md) | `sawmill-listener` | 36 | `suite::content_listeners::varrock::sawmill_listener` |
 | Fred's chest (`FredChestListener`, a scenery listener) | `world/content/lumbridge/fred_chest_listener.rs` | [fred-chest-listener.md](fred-chest-listener.md) | `fred-chest-listener` | 22 | `suite::content_listeners::lumbridge::fred_chest_listener` |
+| Tool leprechaun (`ToolLeprechaunDialogue`, 3021) | `world/content/global/tool_leprechaun_dialogue.rs` | [farming.md](farming.md) | `tool-leprechaun-dialogue` | 560 | `suite::content_dialogues::global::tool_leprechaun_dialogue` |
+| Goth leprechaun (`ToolLeprechaunGothDialogue`, 8000) | `world/content/global/tool_leprechaun_goth_dialogue.rs` | [farming.md](farming.md) | `tool-leprechaun-goth-dialogue` | 560 | `suite::content_dialogues::global::tool_leprechaun_goth_dialogue` |
+| Leprechaun on vacation (`ToolLeprechaunOnVacationDialogue`, 4965) | `world/content/global/tool_leprechaun_on_vacation_dialogue.rs` | [farming.md](farming.md) | `tool-leprechaun-on-vacation-dialogue` | 536 | `suite::content_dialogues::global::tool_leprechaun_on_vacation_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).

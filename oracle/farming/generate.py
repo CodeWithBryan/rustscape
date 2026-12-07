@@ -45,6 +45,10 @@ UNMODIFIED = [
     "content/global/skill/farming/CompostBinOptionHandler.kt",
     "content/global/skill/farming/UseWithBinHandler.kt",
     "content/global/skill/farming/timers/Compost.kt",
+    "core/api/InputType.kt",
+    "content/global/skill/farming/ToolLeprechaunInterface.kt",
+    "content/global/skill/farming/LeprechaunNoter.kt",
+    "content/global/skill/farming/ToolLeprechaunHandler.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -68,6 +72,11 @@ OBSERVED = [
     "core/game/world/update/flag/context/Animation.java",
     "content/data/skill/SkillingTool.java",
     "content/global/skill/summoning/familiar/WolpertingerNPC.java",
+    "core/game/interaction/InterfaceListener.kt",
+    "content/minigame/vinesweeper/Vinesweeper.kt",
+    "core/cache/def/impl/NPCDefinition.java",
+    "core/game/dialogue/DialogueInterpreter.java",
+    "core/cache/def/impl/ItemDefinition.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -92,7 +101,13 @@ SCOPE = (
     "amounts; hasSpaceFor a declared flag), experience, the level, hasRequirement (a declared flag, its messages not "
     "covered), openDialogue, the Seers' diary, the familiar, queueScript/delayScript/stopExecuting and the pulse "
     "manager. The driver calls each pulse's pulse() and each script's stages itself: the pulse runner, the script "
-    "processor's timing and the walk to the patch are not covered, nor is any live world behaviour."
+    "processor's timing and the walk to the patch are not covered, nor is any live world behaviour. "
+    "ToolLeprechaunInterface, LeprechaunNoter and ToolLeprechaunHandler and core.api.InputType are unchanged too: the "
+    "InterfaceListener registry and the input dialogue are recording adapters (the driver calls the stored listeners and "
+    "the input handler itself), inventory.toArray answers declared slots, the item definitions declared names, noted flags "
+    "and notes, freeSlots a declared number; openSingleTab, closeTabInterface, openInterface, sendDialogues, "
+    "sendItemDialogue and Vinesweeper.VinesweeperTeleport.teleport record their calls. The three leprechaun dialogues are "
+    "content-kit oracles of their own."
 )
 
 

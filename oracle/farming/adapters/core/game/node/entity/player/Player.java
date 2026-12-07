@@ -14,4 +14,8 @@ public class Player extends Entity {
     public oracle.W.Inventory getInventory() { return inventory; }
     public AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     public oracle.W.Familiars getFamiliarManager() { return familiars; }
+    private final oracle.W.Interfaces interfaces = new oracle.W.Interfaces();
+    private final oracle.W.Dialogues dialogues = new oracle.W.Dialogues();
+    public oracle.W.Interfaces getInterfaceManager() { return interfaces; }
+    public oracle.W.Dialogues getDialogueInterpreter() { return dialogues; }
 }

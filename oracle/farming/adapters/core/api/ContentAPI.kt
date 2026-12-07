@@ -81,3 +81,18 @@ fun stopExecuting(entity: Entity): Boolean { W.emit("stopExecuting"); return tru
 /* SUBMIT_INDIVIDUAL_PULSE */
 
 /* RUN_TASK */
+
+// The tool leprechauns' services.
+fun openSingleTab(player: Player, component: Int) { W.emit("openSingleTab", component) }
+fun closeTabInterface(player: Player) { W.emit("closeTabInterface") }
+fun freeSlots(player: Player): Int = W.number("freeSlots")
+fun getItemName(id: Int): String = W.itemName(id)
+fun sendItemDialogue(player: Player, item: Any, message: String) { W.emit("itemDialogue", (item as Int), message) }
+fun sendInputDialogue(player: Player, numeric: Boolean, prompt: String, handler: (value: Any) -> Unit) {
+    if (numeric) sendInputDialogue(player, InputType.NUMERIC, prompt, handler)
+    else sendInputDialogue(player, InputType.STRING_SHORT, prompt, handler)
+}
+fun sendInputDialogue(player: Player, type: InputType, prompt: String, handler: (value: Any) -> Unit) {
+    W.emit("input", type.name, prompt)
+    W.input = handler
+}

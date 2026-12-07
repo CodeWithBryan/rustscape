@@ -11,7 +11,22 @@ what must be preserved.
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
   change to `world/live/farming.rs`, `world/live/items/farming.rs`, the
   CropGrowth arms of the command host or the timers' `Farmed` wrapper.
-  Preserve the 4,228 cases.
+  Preserve the 4,622 cases. The leprechaun dialogues are content-kit ports
+  (`world/content/global/tool_leprechaun*_dialogue.rs`): after a change
+  there run `cargo xtask tool-leprechaun-dialogue-oracle --check`,
+  `tool-leprechaun-goth-dialogue-oracle` and
+  `tool-leprechaun-on-vacation-dialogue-oracle`, `cargo test -p rs09-server
+  --test all -- suite::content_dialogues::global suite::content_registry::`
+  and the live_world `toolleprechaun` scenario.
+- The tool store lives in the player's varbits 1435-1443 and 1848, set
+  with `save = true` as the original does. The pinned VarpManager.save
+  writes nothing, so the store is not in the save file (the live scenario
+  checks that): never add a save of it here.
+- The patch map's and the bin map's order is the original's HashMap order,
+  which follows identity hashes and changed when the leprechaun classes
+  joined the build (284 rows of the older cases moved: only patch and bin
+  orders, save JSON order included). The replay follows the recorded
+  order, so a regenerated corpus may reorder those rows again.
 - `world/farming/data.rs` is generated from the pinned Kotlin enums by
   hand-checked script output: keep every constant's order (the ordinals are
   saved in the player file and are the patch map's keys), and keep
@@ -37,8 +52,10 @@ what must be preserved.
 
 The data, the patch state, the growth timer, the handlers that work on
 a patch with an item or the "harvest", "pick", "inspect", "check-health",
-"chop-down" and "chop down" options, and the compost bins (their state,
-the `Compost` timer, their options and an item used on them).
+"chop-down" and "chop down" options, the compost bins (their state,
+the `Compost` timer, their options and an item used on them) and the tool
+leprechauns (the tool store, the noter, their NPC options and their three
+dialogues).
 
 | original (`content/global/skill/farming`) | here |
 |---|---|
@@ -62,6 +79,11 @@ the `Compost` timer, their options and an item used on them).
 | `timers/Compost` (`PersistTimer(500, "farming:compost", isSoft = true)`: `run`, `getInitialRunDelay`, `getBin`, `save`, `parse`) | `compost::Compost` |
 | `CompostBinOptionHandler` ("open", "close", "take-tomato" on the bins' child definitions) | `compost::option` |
 | `UseWithBinHandler` (`loadNodes`, compost potions, the bucket, every other item, with their pulses) | `compost::use_with`, `compost::BinPulse` |
+| `ToolLeprechaunInterface` (`onOpen`, `onClose`, both `on` listeners: every withdrawal and deposit, the stacked amounts by opcode, the amount prompts' handlers) | `leprechaun::on_open`, `on_close`, `withdraw_button`, `deposit_button`, `input` |
+| `LeprechaunNoter` (`onUseAnyWith` on the four leprechauns) | `leprechaun::note` |
+| `ToolLeprechaunHandler` ("exchange", "teleport") | `leprechaun::handle` |
+| `ToolLeprechaunDialogue`, `ToolLeprechaunGothDialogue` (content kit) | `content::global::tool_leprechaun_dialogue` (`Leprechaun`, `Kind`), `tool_leprechaun_goth_dialogue` |
+| `ToolLeprechaunOnVacationDialogue` (content kit) | `content::global::tool_leprechaun_on_vacation_dialogue` |
 
 The bodies are functions over `farming::Host` (the player's varbits, the
 clock, `LocalTime.now().minute`, `RandomFunction.random`, `log`, the
@@ -70,7 +92,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (4,228 cases) is
+- `fixtures/farming/oracle.jsonl` (4,622 cases) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -99,7 +121,26 @@ call outside these classes is a required method with no default.
   full and a free inventory), every allowed item used on an empty bin with
   its pulse to the end, every item kind on a bin in each state (full,
   closed, finished compost, supercompost and tomatoes, open and closed),
-  and save/parse round trips and malformed bin data.
+  and save/parse round trips and malformed bin data. The tool leprechauns
+  (394 cases): the listeners' registration, open and close, every
+  withdrawal button with the tool stored or not and with and without
+  space (secateurs plain and magic, the watering can at each stored value
+  with a full inventory), the stacked withdrawals and deposits at every
+  opcode (1, 5, all, X and an unknown one) over held, stored and free
+  amounts near the caps, the amount prompts with high, zero, negative and
+  text answers (`value as Int`: a ClassCastException), the single tools'
+  and secateurs' deposits, the highest watering can of the inventory,
+  buttons no branch names; the noter with each leprechaun on a crop with a
+  note, a banknote, coins, a crop without a note and an item held 0 times;
+  the handler's options and a null node.
+- The three leprechaun dialogues have their own content-kit corpora
+  (`fixtures/tool-leprechaun-dialogue`, 560 cases;
+  `fixtures/tool-leprechaun-goth-dialogue`, 560;
+  `fixtures/tool-leprechaun-on-vacation-dialogue`, 536; 23 designed cases
+  each, the rest failure sweeps), replayed by
+  `suite::content_dialogues::global::*`. They compile the whole of
+  ToolLeprechaunDialogue.kt; the Vinesweeper teleport is a recording kit
+  stand-in (`oracle/content-kit/stand-ins/content/minigame/vinesweeper`).
 - What the corpus does not establish (`scope` in
   `fixtures/farming/provenance.json`): the varbit masks of the variables
   library (a plain store per varbit there; the live world uses the cache's
@@ -115,7 +156,11 @@ call outside these classes is a required method with no default.
   familiar (a declared Giant entity). For the bins: the bin definitions are
   synthetic (7836-7839 carry varbits 740-743), `inventory.isFull` is a
   declared flag, and the Compost timer's registration and run loop are the
-  driver's, as for CropGrowth.
+  driver's, as for CropGrowth. For the leprechauns: the interface
+  listeners' registry and the input dialogue's runner (the driver calls the
+  stored handlers), `inventory.toArray` (declared slots), the item
+  definitions (declared names, `noted` and `notes`), `freeSlots` (a declared
+  number) and the dialogue interpreter's interfaces.
 - The patch map is a `HashMap<FarmingPatch, Patch>` in the original, whose
   iteration order follows the enum constants' identity hashes and so
   differs between runs. The corpus records the original's order and the
@@ -188,17 +233,36 @@ call outside these classes is a required method with no default.
   scan's order (super::everyday) on 7836-7840. Bin pulses run as STANDARD
   pulses of the player's pulse manager next to the patch pulses
   (`items::farming::Task`).
+- The tool leprechauns: `items/leprechaun.rs` defines
+  ToolLeprechaunInterface's listeners (interface 125's open and close,
+  its buttons; the side tab 126's buttons) when `scan.initializable` names
+  the class, registers LeprechaunNoter's use-any-with on 3021, 8000, 4965
+  and 2861, and sets ToolLeprechaunHandler on the NPC definitions'
+  "exchange" and "teleport". The amount prompts are the live input
+  dialogue (`Script::Leprechaun`); a text answer is the original's
+  ClassCastException, which the live world logs as the input's type error.
+  The store's varbits are set as saved, and are not in the save file (the
+  pinned VarpManager.save writes nothing). The teleport is refused by name
+  (Vinesweeper). The three dialogues are bound by the content kit
+  (`live/ported/tool_leprechaun_dialogue.rs` refuses the teleport).
+- live_world `farming` ends with the shed part: a crop noted on the
+  Falador leprechaun, "Exchange" (option 3), deposits of a rake, buckets
+  and a watering can, withdrawals of a bucket and the rake, the empty
+  compost message, and a save without the store. The `toolleprechaun`
+  dialogue scenario walks the greeting, "What tools can you store?" and
+  "No thanks".
 
 ## Not ported
 
 Everything of `content/global/skill/farming` outside the table above:
-`DigUpPatchDialogue` (refused by name), `FarmingPatchZone` (Githan),
-the tool leprechaun and its store (`ToolLeprechaunInterface`,
-`ToolLeprechaunHandler`, `LeprechaunNoter`, the leprechaun dialogues), the
+`DigUpPatchDialogue` (refused by name), `FarmingPatchZone` (Githan), the
 farmers' protection (`Farmers`, `FarmerPayOptionHandler`,
-`FarmerPayOptionDialogue`), `CompostBin`, `CompostBins`,
-`CompostBinOptionHandler`, `UseWithBinHandler`, the `Compost` timer, the
-sacks and baskets (`BasketsAndSacks`, `SackBasketOptionHandler`) and the
-seedlings and saplings (`SeedOnPlantPot`, `SeedlingListener`, the
-`SeedlingGrowth` and `StumpGrowth` timers). A patch's "Guide" option does
-what the live world does for an option without a handler.
+`FarmerPayOptionDialogue`: the "pay" options do what the live world does
+for an NPC option without a handler), the sacks and baskets
+(`BasketsAndSacks`, `SackBasketOptionHandler`) and the seedlings and
+saplings (`SeedOnPlantPot`, `SeedlingListener`, the `SeedlingGrowth` and
+`StumpGrowth` timers). A patch's "Guide" option does what the live world
+does for an option without a handler. The Vinesweeper teleport (the
+leprechauns' "teleport" option and their "Can you take me to Winkin's
+Farm?") is refused by name: the Vinesweeper minigame is not ported. Teclyn
+(2861) has the leprechaun options but no dialogue of these classes.

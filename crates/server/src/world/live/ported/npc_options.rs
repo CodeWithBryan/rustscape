@@ -41,6 +41,25 @@ impl Live {
         if !self.inner.players.contains_key(&p.node()) {
             return;
         }
+        if class == crate::world::farming::leprechaun::HANDLER_CLASS {
+            // ToolLeprechaunHandler (super::super::items::leprechaun).
+            let npc = P(call.npc.clone());
+            let id = self
+                .inner
+                .npcs
+                .rows
+                .get(&npc.node())
+                .map_or(-1, |row| row.id);
+            match self.leprechaun_option(&p, id, &call.option) {
+                Ok(_) => {}
+                Err(e) => self.inner.log_line(format!(
+                    "{} failed: {e:?}",
+                    crate::world::farming::leprechaun::HANDLER_SIMPLE_NAME
+                )),
+            }
+            self.inner.drain(&p);
+            return;
+        }
         let Some(handler) = content::npc_option_handler::<Live>(class) else {
             self.inner
                 .log_line(format!("{class}: no native port of the NPC option handler"));

@@ -116,6 +116,16 @@ public final class W {
         }
         public boolean isFull() { return flag("full"); }
         public int getAmount(core.game.node.item.Item item) { return amount(item.getId()); }
+        /** The case's "slots": an id per slot (null: empty), each the held amount of its id. */
+        public core.game.node.item.Item[] toArray() {
+            JSONArray slots = (JSONArray) state.get("slots");
+            core.game.node.item.Item[] out = new core.game.node.item.Item[slots.size()];
+            for (int i = 0; i < out.length; i++) {
+                Object v = slots.get(i);
+                if (v != null) out[i] = new core.game.node.item.Item(((Number) v).intValue(), 1);
+            }
+            return out;
+        }
         @SuppressWarnings("unchecked")
         public boolean add(core.game.node.item.Item item) {
             ((JSONObject) state.get("held")).put(Integer.toString(item.getId()), (long) (amount(item.getId()) + item.getAmount()));
@@ -129,6 +139,33 @@ public final class W {
             if (flag("ent")) return new content.global.skill.summoning.familiar.GiantEntNPC();
             return flag("wolp") ? new content.global.skill.summoning.familiar.WolpertingerNPC() : null;
         }
+    }
+    /** player.interfaceManager. */
+    public static final class Interfaces {
+        public void open(core.game.component.Component c) { emit("openInterface", c.getId()); }
+    }
+    /** player.dialogueInterpreter. */
+    public static final class Dialogues {
+        public void sendDialogues(int npcId, core.game.dialogue.FacialExpression e, String... messages) {
+            emit("npcDialogue", npcId, e == null ? -1 : e.getAnimationId(), String.join("|", messages));
+        }
+    }
+    /** The interface listeners registered (InterfaceListener.on/onOpen/onClose). */
+    public static final Map<Integer, kotlin.jvm.functions.Function6<core.game.node.entity.player.Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean>> ifaceButtons = new HashMap<>();
+    public static final Map<Integer, kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.component.Component, Boolean>> ifaceOpens = new HashMap<>();
+    public static final Map<Integer, kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.component.Component, Boolean>> ifaceCloses = new HashMap<>();
+    /** The input dialogue's handler (sendInputDialogue), kept for the driver. */
+    public static kotlin.jvm.functions.Function1<Object, kotlin.Unit> input;
+    /** The use-any-with handler LeprechaunNoter registered. */
+    public static kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, core.game.node.Node, core.game.node.Node, Boolean> useAny;
+    public static boolean listed(String key, int id) {
+        Object v = state.get(key);
+        return v != null && ((JSONArray) v).contains((long) id);
+    }
+    public static int noteId(int id) {
+        Object notes = state.get("notes");
+        Object v = notes == null ? null : ((JSONObject) notes).get(Integer.toString(id));
+        return v == null ? -1 : ((Number) v).intValue();
     }
     public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
     public static int amount(int id) {
@@ -154,6 +191,8 @@ public final class W {
         return true;
     }
     public static String itemName(int id) {
+        Object own = state == null ? null : state.get("itemNames");
+        if (own != null && ((JSONObject) own).containsKey(Integer.toString(id))) return (String) ((JSONObject) own).get(Integer.toString(id));
         Object v = ((JSONObject) defs.get("items")).get(Integer.toString(id));
         return v == null ? "null" : (String) v;
     }

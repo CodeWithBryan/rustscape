@@ -14,6 +14,7 @@ pub mod actions;
 pub mod compost;
 pub mod crops;
 pub mod data;
+pub mod leprechaun;
 pub mod patch;
 
 pub use crops::Crops;

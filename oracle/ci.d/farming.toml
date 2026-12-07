@@ -1,4 +1,0 @@
-[[check]]
-name = "Reproduce original farming patches and CropGrowth (farming)"
-xtask = ["farming-oracle", "--check"]
-always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

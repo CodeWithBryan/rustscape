@@ -119,7 +119,7 @@ fn fail(e: impl std::fmt::Debug) -> Error {
 /// `world::farming::actions`' host over the live world, for one player
 /// and (for `faceLocation`) the patch's location.
 pub struct Farm<'a, 'b> {
-    farm: &'b mut LiveFarm<'a>,
+    pub(super) farm: &'b mut LiveFarm<'a>,
     at: Option<[i32; 3]>,
 }
 impl Farm<'_, '_> {
@@ -440,6 +440,11 @@ impl Live {
         if !bins_done {
             self.install_bin_options();
         }
+        // ToolLeprechaunHandler.newInstance (super::leprechaun): the NPC
+        // definitions' own handlers, which no other installed class writes.
+        if scanned.contains(&crate::world::farming::leprechaun::HANDLER_CLASS) {
+            self.install_leprechaun_handler();
+        }
         Ok(())
     }
 
@@ -591,7 +596,7 @@ impl Live {
     }
 
     /// `f` over the actions' host alone.
-    fn with_farm_host<T>(
+    pub(super) fn with_farm_host<T>(
         &mut self,
         p: &P,
         f: impl FnOnce(&mut Farm<'_, '_>) -> Result<T>,

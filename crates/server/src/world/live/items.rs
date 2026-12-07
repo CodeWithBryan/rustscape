@@ -67,6 +67,7 @@ pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod herblore;
 pub mod herblore_tools;
+pub mod leprechaun;
 pub mod milking;
 pub mod mining;
 pub mod otto;

@@ -14,6 +14,7 @@ use rs09_server::{
         actions::{self, Actions, FarmPulse, Script},
         compost::{self, BinPulse, Compost, CompostBins},
         data,
+        leprechaun::{self, Held, Input, InputKind, Noting, Pending, Store},
     },
 };
 use serde_json::{Map, Value, json};
@@ -100,6 +101,8 @@ pub struct World<'d> {
     bin_pulses: Vec<BinPulse>,
     /// The Compost timer, once started or loaded.
     compost: Option<Compost>,
+    /// The input dialogue's handler (`sendInputDialogue`), kept after a run.
+    pending: Option<Pending>,
 }
 impl World<'_> {
     fn emit(&mut self, row: Value) {
@@ -326,6 +329,150 @@ impl Actions for World<'_> {
         self.bin_pulses.push(pulse);
         Ok(())
     }
+}
+
+impl Store for World<'_> {
+    fn set_saved_varbit(&mut self, id: i32, value: i32) -> Result<()> {
+        self.varbits().insert(id.to_string(), json!(value));
+        self.emit(json!(["setVarbit", id, value, true]));
+        Ok(())
+    }
+    fn open_single_tab(&mut self, component: i32) -> Result<()> {
+        self.emit(json!(["openSingleTab", component]));
+        Ok(())
+    }
+    fn close_tab_interface(&mut self) -> Result<()> {
+        self.emit(json!(["closeTabInterface"]));
+        Ok(())
+    }
+    fn message(&mut self, text: &str) -> Result<()> {
+        Actions::message(self, text)
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        if let Some(name) = self
+            .state
+            .get("itemNames")
+            .and_then(|n| n.get(id.to_string()))
+            .and_then(Value::as_str)
+        {
+            return Ok(name.into());
+        }
+        Actions::item_name(self, id)
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        Ok(self.state["freeSlots"].as_i64().unwrap() as i32)
+    }
+    fn has_space_for(&mut self, id: i32, amount: i32) -> Result<bool> {
+        Actions::has_space_for(self, id, amount)
+    }
+    fn add_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        Actions::add_item(self, id, amount)
+    }
+    fn remove_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        Actions::remove_item(self, id, amount)
+    }
+    fn in_inventory(&mut self, id: i32) -> Result<bool> {
+        Actions::in_inventory(self, id, 1)
+    }
+    fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
+        Actions::amount_in_inventory(self, id)
+    }
+    fn inventory_items(&mut self) -> Result<Vec<Held>> {
+        Ok(self.state["slots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_i64)
+            .map(|id| Held {
+                id: id as i32,
+                amount: 1,
+            })
+            .collect())
+    }
+    fn input(&mut self, kind: InputKind, prompt: &str, pending: Pending) -> Result<()> {
+        self.emit(json!(["input", kind.name(), prompt]));
+        self.pending = Some(pending);
+        Ok(())
+    }
+    fn noting(&mut self, id: i32) -> Result<Noting> {
+        let noted = self
+            .state
+            .get("noted")
+            .and_then(Value::as_array)
+            .is_some_and(|n| n.contains(&json!(id)));
+        let note_id = self
+            .state
+            .get("notes")
+            .and_then(|n| n.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(-1) as i32;
+        Ok(Noting {
+            unnoted: !noted,
+            note_id,
+        })
+    }
+    fn npc_dialogue(&mut self, npc: i32, expression: i32, message: &str) -> Result<()> {
+        self.emit(json!(["npcDialogue", npc, expression, message]));
+        Ok(())
+    }
+    fn item_dialogue(&mut self, id: i32, message: &str) -> Result<()> {
+        self.emit(json!(["itemDialogue", id, message]));
+        Ok(())
+    }
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["openInterface", id]));
+        Ok(())
+    }
+    fn vinesweeper_teleport(&mut self, npc: i32) -> Result<()> {
+        self.emit(json!(["vinesweeperTeleport", npc]));
+        Ok(())
+    }
+}
+
+/// The tool leprechaun ops (`leprechaunListen`, `storeButton`, `note`, ...).
+fn leprechaun_step(op: &Value, w: &mut World) -> Result<Value> {
+    let num = |k: &str| op[k].as_i64().unwrap() as i32;
+    Ok(match op["op"].as_str().unwrap() {
+        "leprechaunListen" => {
+            // ToolLeprechaunInterface, LeprechaunNoter, ToolLeprechaunHandler.
+            w.emit(json!(["ifaceOpen", leprechaun::FARMING_TOOLS]));
+            w.emit(json!(["ifaceClose", leprechaun::FARMING_TOOLS]));
+            w.emit(json!(["ifaceOn", leprechaun::FARMING_TOOLS]));
+            w.emit(json!(["ifaceOn", leprechaun::TOOLS_SIDE]));
+            w.emit(json!(["registerAny", "NPC", leprechaun::LEPRECHAUNS.len()]));
+            for id in leprechaun::LEPRECHAUNS {
+                for key in leprechaun::HANDLER_OPTIONS {
+                    w.emit(json!(["handler", id, key, leprechaun::HANDLER_SIMPLE_NAME]));
+                }
+            }
+            Value::Null
+        }
+        "storeOpen" => json!(leprechaun::on_open(w)?),
+        "storeClose" => json!(leprechaun::on_close(w)?),
+        "storeButton" => {
+            let (opcode, button) = (num("opcode"), num("button"));
+            if num("component") == leprechaun::FARMING_TOOLS {
+                json!(leprechaun::withdraw_button(w, opcode, button)?)
+            } else {
+                json!(leprechaun::deposit_button(w, opcode, button)?)
+            }
+        }
+        "storeInput" => {
+            let pending = w.pending.ok_or_else(|| Error::Binding("no input".into()))?;
+            let value = match &op["value"] {
+                Value::String(s) => Input::Text(s.clone()),
+                v => Input::Int(v.as_i64().unwrap() as i32),
+            };
+            leprechaun::input(w, pending, &value)?;
+            Value::Null
+        }
+        "note" => json!(leprechaun::note(w, num("item"), num("npc"))?),
+        "leprechaun" => {
+            let npc = op["npc"].as_i64().map(|n| n as i32);
+            json!(leprechaun::handle(w, npc, op["option"].as_str().unwrap())?)
+        }
+        other => panic!("unknown op {other}"),
+    })
 }
 
 fn bin_fields(b: &compost::CompostBin) -> Value {
@@ -769,6 +916,8 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
             Ok(json!(actions::script(w, c, &script, num("stage") as i32)?))
         }
         other if other.starts_with("bin") => bin_step(op, w),
+        "leprechaunListen" | "storeOpen" | "storeClose" | "storeButton" | "storeInput" | "note"
+        | "leprechaun" => leprechaun_step(op, w),
         other => panic!("unknown op {other}"),
     }
 }
@@ -807,6 +956,7 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
         scripts: Vec::new(),
         bin_pulses: Vec::new(),
         compost: None,
+        pending: None,
     };
     let mut bin_order: Vec<i64> = Vec::new();
     let mut slot: Option<Crops> = None;

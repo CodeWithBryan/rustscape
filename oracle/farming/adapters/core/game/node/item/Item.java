@@ -10,4 +10,13 @@ public class Item extends core.game.node.Node {
     public int getAmount() { return amount; }
     public void setAmount(int amount) { this.amount = amount; }
     public String getName() { return oracle.W.itemName(id); }
+    /** The case's declared definition: unnoted unless listed in "noted", noteId from "notes" (-1 otherwise). */
+    public Definition getDefinition() { return new Definition(id); }
+    public int getNoteChange() { int note = getDefinition().getNoteId(); return note > -1 ? note : id; }
+    public static final class Definition {
+        private final int id;
+        Definition(int id) { this.id = id; }
+        public boolean isUnnoted() { return !oracle.W.listed("noted", id); }
+        public int getNoteId() { return oracle.W.noteId(id); }
+    }
 }

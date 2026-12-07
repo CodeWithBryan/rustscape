@@ -12,5 +12,9 @@ interface InteractionListener {
     fun onUseWith(type: IntType, used: IntArray, vararg with: Int, handler: (player: Player, used: Node, with: Node) -> Boolean) {
         W.register(type.name, used, with, handler)
     }
+    fun onUseAnyWith(type: IntType, vararg with: Int, handler: (player: Player, used: Node, with: Node) -> Boolean) {
+        W.emit("registerAny", type.name, with.size)
+        W.useAny = handler
+    }
     fun defineListeners()
 }

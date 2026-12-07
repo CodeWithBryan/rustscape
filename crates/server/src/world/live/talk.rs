@@ -837,6 +837,8 @@ pub enum Script {
     /// SilverCraftingListener's amount handler
     /// (`crafting_stations::silver_input`).
     Silver(super::items::crafting_stations::SilverScript),
+    /// ToolLeprechaunInterface's amount handlers (`farming::leprechaun::input`).
+    Leprechaun(super::items::leprechaun::LeprechaunScript),
 }
 
 struct Prompt<'a> {
@@ -1012,6 +1014,19 @@ impl input::Context for Prompt<'_> {
                     Response::Text(text) => Input::Text(String::from_utf16_lossy(text)),
                 };
                 self.live.jewellery_amount(&script, &value).map_err(ierror)
+            }
+            Script::Leprechaun(script) => {
+                use crate::world::farming::leprechaun::Input;
+                let value = match &value {
+                    Response::Int(n) => Input::Int(*n),
+                    Response::Text(text) => Input::Text(String::from_utf16_lossy(text)),
+                };
+                self.live
+                    .leprechaun_amount(&script, &value)
+                    .map_err(|e| match e {
+                        crate::world::farming::Error::Cast => input::Error::Type,
+                        other => ierror(other),
+                    })
             }
             Script::Leather(script) => {
                 use crate::world::crafting_leather::Input;
@@ -1289,6 +1304,32 @@ impl Live {
             InputType::Amount,
             utf16(prompt),
             Script::Glass(script),
+        );
+        self.inner.drain(p);
+        result
+    }
+    /// `sendInputDialogue(player, true or InputType.AMOUNT, prompt,
+    /// handler)` of ToolLeprechaunInterface's stacked deposits and
+    /// withdrawals.
+    pub fn leprechaun_prompt(
+        &mut self,
+        p: &P,
+        numeric: bool,
+        prompt: &str,
+        script: super::items::leprechaun::LeprechaunScript,
+    ) -> input::Result<()> {
+        let owner = p.0.clone();
+        let kind = if numeric {
+            InputType::Numeric
+        } else {
+            InputType::Amount
+        };
+        let result = input::send(
+            &mut Prompt { live: self },
+            &owner,
+            kind,
+            utf16(prompt),
+            Script::Leprechaun(script),
         );
         self.inner.drain(p);
         result

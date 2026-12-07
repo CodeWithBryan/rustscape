@@ -925,6 +925,7 @@ impl super::super::host::Live {
         let mut barbarian_mix = false;
         let mut silver_stringing = false;
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
+        let mut leprechaun_interface = false;
         let mut silver_crafting = false;
         let mut log_fletching = false;
         let (mut stringing, mut arrows) = (false, false);
@@ -1056,6 +1057,25 @@ impl super::super::host::Live {
                     )
                     .map_err(|e| format!("{name}: {e:?}"))?;
             }
+            if name == crate::world::farming::leprechaun::NOTER_CLASS {
+                // LeprechaunNoter.defineListeners (super::leprechaun).
+                registry
+                    .add_any(
+                        listeners::Kind::Npc.ordinal(),
+                        &crate::world::farming::leprechaun::LEPRECHAUNS,
+                        listeners::Function::new(
+                            listeners::FunctionKind::UseWith,
+                            name,
+                            super::leprechaun::NoterUse,
+                        ),
+                    )
+                    .map_err(|e| format!("{name}: {e:?}"))?;
+            }
+            if name == crate::world::farming::leprechaun::INTERFACE_CLASS {
+                // ToolLeprechaunInterface.defineInterfaceListeners: keyed
+                // by component, so its place is not observable.
+                leprechaun_interface = true;
+            }
             if let Some(class) = item_on_object::Class::named(name) {
                 // super::withobject.
                 item_on_object::define(&registry, &casing, class)
@@ -1133,6 +1153,9 @@ impl super::super::host::Live {
         // SilverStringingListener.
         if battlestaff {
             self.define_battlestaff_listener()?;
+        }
+        if leprechaun_interface {
+            self.define_leprechaun_interface()?;
         }
         if glass {
             self.define_glass_listener()?;
@@ -1262,6 +1285,9 @@ impl super::super::host::Live {
         }
         if f.value::<super::farming::PatchUse>().is_some() {
             return Some(self.patch_use(player, used, with).map_err(bind));
+        }
+        if f.value::<super::leprechaun::NoterUse>().is_some() {
+            return Some(self.noter_use(player, used, with).map_err(bind));
         }
         if f.value::<super::farming::BinUse>().is_some() {
             return Some(self.bin_use(player, used, with).map_err(bind));

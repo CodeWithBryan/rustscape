@@ -49,6 +49,7 @@ public final class Oracle {
         W.timers.clear();
         W.pulses.clear();
         W.scripts.clear();
+        W.input = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -259,6 +260,26 @@ public final class Oracle {
                 timer.onRegister(PLAYER);
                 return null;
             }
+            case "leprechaunListen": {
+                new content.global.skill.farming.ToolLeprechaunInterface().defineInterfaceListeners();
+                new content.global.skill.farming.LeprechaunNoter().defineListeners();
+                new content.global.skill.farming.ToolLeprechaunHandler().newInstance(null);
+                return null;
+            }
+            case "storeOpen": return W.ifaceOpens.get(num(op, "component")).invoke(PLAYER, new core.game.component.Component(num(op, "component")));
+            case "storeClose": return W.ifaceCloses.get(num(op, "component")).invoke(PLAYER, new core.game.component.Component(num(op, "component")));
+            case "storeButton": return W.ifaceButtons.get(num(op, "component")).invoke(PLAYER, new core.game.component.Component(num(op, "component")),
+                    num(op, "opcode"), num(op, "button"), 0, 0);
+            case "storeInput": {
+                Object v = op.get("value");
+                if (v instanceof Number) v = ((Number) v).intValue();
+                if (W.input == null) throw new IllegalStateException("no input");
+                W.input.invoke(v);
+                return null;
+            }
+            case "note": return W.useAny.invoke(PLAYER, new core.game.node.item.Item(num(op, "item"), 1), new core.game.node.entity.npc.NPC(num(op, "npc")));
+            case "leprechaun": return new content.global.skill.farming.ToolLeprechaunHandler().handle(PLAYER,
+                    op.get("npc") == null ? null : new core.game.node.entity.npc.NPC(num(op, "npc")), (String) op.get("option"));
             case "script": return W.scripts.get(num(op, "index")).invoke(num(op, "stage"));
             default: throw new RuntimeException("unknown op " + kind);
         }

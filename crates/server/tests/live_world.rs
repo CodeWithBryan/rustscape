@@ -10245,7 +10245,11 @@ async fn npc_action_until(
             return index;
         }
     }
-    panic!("{}: {what} after four attempts", one.name);
+    panic!(
+        "{}: {what} after four attempts (last texts {:?})",
+        one.name,
+        one.texts.iter().rev().take(8).collect::<Vec<_>>()
+    );
 }
 
 /// NPC_ACTION_1 (78): an NPC's first option.
@@ -16160,7 +16164,125 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     );
     rot.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+    farming_shed_part(address, saves).await;
 }
+
+/// The tool leprechaun at Falador (3021 at 3053, 3304): potatoes used on
+/// him come back as banknotes (LeprechaunNoter); "Exchange"
+/// (ToolLeprechaunHandler) opens the tool store (125) with its side tab
+/// (126, ToolLeprechaunInterface's onOpen); the rake, every bucket ("all",
+/// opcode 124) and the watering can are stored in saved varbits, one bucket
+/// and the rake come back, an empty compost store says so; the logout save
+/// holds no varp (VarpManager.save writes nothing in the pinned original).
+async fn farming_shed_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let (mut shed, leprechaun) = near_npc(
+        address,
+        saves,
+        "farmshed",
+        [3053, 3302, 0],
+        &[
+            (0, 5341, 1),
+            (1, 1942, 1),
+            (2, 1942, 1),
+            (3, 1942, 1),
+            (4, 1925, 1),
+            (5, 1925, 1),
+            (6, 1925, 1),
+            (7, 5340, 1),
+        ],
+        |_| {},
+        3021,
+    )
+    .await;
+    let rake = cache_varbit(1435);
+    let buckets = cache_varbit(1441);
+    let can = cache_varbit(1439);
+    let from = shed.texts.len();
+    shed.send(use_with_npc(1942, 1, leprechaun)).await;
+    shed.until_pinging(Duration::from_secs(20), "the potatoes noted", |c| {
+        amount(c, 1942) == 0
+            && amount(c, 1943) == 3
+            && c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("The leprechaun exchanges your items for banknotes."))
+    })
+    .await;
+    shed.send(continue_option(241, 2)).await;
+    shed.pump(Duration::from_secs(1)).await;
+    let opened = shed.opened.len();
+    shed.send(npc_option(LEPRECHAUN_EXCHANGE_OPTION, leprechaun))
+        .await;
+    shed.until_pinging(Duration::from_secs(20), "the tool store open", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 125)
+            && c.opened[opened..].iter().any(|(_, id)| *id == 126)
+    })
+    .await;
+    shed.send(if_button(155, 126, 18, -1)).await;
+    shed.until(Duration::from_secs(10), "the rake stored", |c| {
+        amount(c, 5341) == 0 && client_varbit(c, rake) == Some(1)
+    })
+    .await;
+    shed.send(if_button(124, 126, 24, -1)).await;
+    shed.until(Duration::from_secs(10), "the buckets stored", |c| {
+        amount(c, 1925) == 0 && client_varbit(c, buckets) == Some(3)
+    })
+    .await;
+    shed.send(if_button(155, 126, 22, -1)).await;
+    shed.until(Duration::from_secs(10), "the watering can stored", |c| {
+        amount(c, 5340) == 0 && client_varbit(c, can) == Some(9)
+    })
+    .await;
+    shed.send(if_button(155, 125, 39, -1)).await;
+    shed.until(Duration::from_secs(10), "a bucket taken back", |c| {
+        amount(c, 1925) == 1 && client_varbit(c, buckets) == Some(2)
+    })
+    .await;
+    shed.send(if_button(155, 125, 33, -1)).await;
+    shed.until(Duration::from_secs(10), "the rake taken back", |c| {
+        amount(c, 5341) == 1 && client_varbit(c, rake) == Some(0)
+    })
+    .await;
+    let from = shed.messages.len();
+    shed.send(if_button(155, 125, 40, -1)).await;
+    shed.until(Duration::from_secs(10), "no compost stored", |c| {
+        said(c, from, "You haven't got any compost stored in here!")
+    })
+    .await;
+    shed.send(close_interface()).await;
+    shed.pump(Duration::from_secs(1)).await;
+    let before = save_stamp(&players, "farmshed");
+    shed.writer.close(1000, "logout").await.unwrap();
+    // VarpManager.save writes nothing in the pinned original: the store's
+    // "saved" varbits are not in the save file.
+    let save = logout_save(&players, "farmshed", before, "the logout", None, |_| true).await;
+    let varp = buckets.0;
+    let stored = save["varps"].as_array().is_some_and(|rows| {
+        rows.iter()
+            .any(|r| r["index"].to_string().trim_matches('"') == varp.to_string())
+    });
+    assert!(!stored, "farmshed's save holds the store's varp {varp}");
+    eprintln!(
+        "farming: farmshed noted potatoes with the tool leprechaun and stored and took back tools in the shed"
+    );
+}
+
+/// "Exchange" in the tool leprechaun's (3021) options.
+const LEPRECHAUN_EXCHANGE_OPTION: i32 = 3;
 
 /// The Falador compost bin (7836).
 const FALADOR_BIN_X: i32 = 3056;
