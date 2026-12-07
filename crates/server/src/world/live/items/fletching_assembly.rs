@@ -10,8 +10,9 @@
 //! Seers' Village `finishTask` and the RepositionChild the stringing
 //! listener sends after its dialogue.
 //!
-//! Not ported: SlayerFlags. `isBroadsUnlocked()` answers false by name, so
-//! broad arrows are always refused with the original's dialogue.
+//! `isBroadsUnlocked()` reads the player's slayer flags (`live/slayer.rs`):
+//! broad arrows are refused with the original's dialogue until a save holds
+//! the reward flag (the rewards interface is not ported).
 use super::{
     super::{
         host::Live,
@@ -55,13 +56,8 @@ impl Host for Assemble<'_> {
         logs::Host::quest_stage(&mut self.0, quest)
     }
     fn broads_unlocked(&mut self) -> Result<bool> {
-        // SlayerFlags is not ported: `rewardFlags` of a fresh manager is 0.
-        self.0
-            .live
-            .inner
-            .not_ported
-            .default_answer("SlayerFlags.isBroadsUnlocked");
-        Ok(false)
+        // getSlayerFlags(player).isBroadsUnlocked() (live/slayer.rs).
+        Ok(self.0.live.slayer_flags(&self.0.p).is_broads_unlocked())
     }
     fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
         logs::Host::amount_in_inventory(&mut self.0, id)

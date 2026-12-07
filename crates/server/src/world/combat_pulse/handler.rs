@@ -381,6 +381,19 @@ pub fn is_attackable<H: Host>(
     entity: &H::Entity,
     victim: &H::Entity,
 ) -> Result<InteractionType> {
+    if let Some(member) = h.overrides(r).and_then(|o| o.is_attackable) {
+        return member(h, r, entity, victim);
+    }
+    is_attackable_super(h, r, entity, victim)
+}
+
+/// `CombatSwingHandler.isAttackable(entity, victim)`, the base body.
+pub fn is_attackable_super<H: Host>(
+    h: &mut H,
+    r: &H::HandlerRef,
+    entity: &H::Entity,
+    victim: &H::Entity,
+) -> Result<InteractionType> {
     if h.attribute_flag(victim, "return-to-spawn")? {
         return Ok(InteractionType::NoInteract);
     }

@@ -449,6 +449,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),
+        slayer: Default::default(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
         shops: super::shopping::ShopState {
@@ -599,6 +600,12 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_weaving()?;
     live.install_agility()?;
     live.install_crafting_armour()?;
+    live.install_slayer_handlers()?;
+    if crate::startup::scan::section("scan.initializable")
+        .contains(&crate::world::slayer::rewards::CLASS)
+    {
+        live.install_slayer_rewards();
+    }
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;

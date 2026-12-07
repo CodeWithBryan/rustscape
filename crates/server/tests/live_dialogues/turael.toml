@@ -1,0 +1,110 @@
+# Turael (8273, SlayerMasterDialogue in world/content/global,
+# docs/slayer-master-dialogue.md) in Burthorpe: a character who has never
+# had a Slayer task asks who he is, what a Slayer is and to be taught; he
+# draws the first task from the world's generator (birds, goblins or
+# monkeys at combat 3), gives the enchanted gem (4155) and explains it.
+npc = 8273
+at = [2931, 3533, 0]
+character = "turaelfirst"
+inventory = [[0, 995, 1]]
+items = 2
+holds = [[995, 1], [4155, 1]]
+
+[[step]]
+press = "talk"
+expect = "'Ello, and what are you after, then?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Who are you?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Who are you?"
+expect = "Who are you?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm the lowest level Slayer Master available."
+lines = ["I'm the lowest level Slayer Master available.", "The other Slayer Masters are spread around the world."]
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What's a Slayer?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What's a Slayer?"
+expect = "What's a Slayer?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh dear, what do they teach you in school?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well....er..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I suppose I'll have to educate you, then."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "easier."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Wow, can you teach me?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Wow, can you teach me?"
+expect = "Wow, can you teach me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmmm, well, I'm not so sure..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Pleeeaasssse! I'll be your best friend!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, okay then; you twisted my arm."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Okay then, what's first?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We'll start you off hunting "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You'll also need this enchanted gem."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Okay, great!"
+chatbox = 64

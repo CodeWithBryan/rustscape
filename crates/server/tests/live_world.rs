@@ -1918,6 +1918,8 @@ async fn drive(
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
                 "everyday" => everyday_scenario(address, saves).await,
+                "slayer" => slayer_scenario(address, saves).await,
+                "slayercombat" => slayer_combat_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
                 other if dialogue_scenario_path(other).is_file() => {
                     dialogue_scenario(address, saves, other).await
@@ -2029,6 +2031,8 @@ async fn drive(
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
     everyday_scenario(address, saves).await;
+    slayer_scenario(address, saves).await;
+    slayer_combat_scenario(address, saves).await;
     for name in dialogue_scenarios() {
         dialogue_scenario(address, saves, &name).await;
     }
@@ -16860,6 +16864,749 @@ async fn listener_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
     eprintln!("{name}: the listener scenario passed");
+}
+
+/// The slayer skill (world/slayer, live/slayer.rs; docs/slayer.md), as a
+/// player plays it. Each part is a fresh character from traceone's save.
+async fn slayer_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    slayer_save_part(address, saves).await;
+    slayer_kill_part(address, saves).await;
+    slayer_next_task_part(address, saves).await;
+    slayer_gem_part(address, saves).await;
+    slayer_rewards_part(address, saves).await;
+}
+
+/// SlayerRewardPlugin (slayer::rewards, live/slayer.rs): a character who
+/// meets Smoking Kills' requirements (every skill 99, The Restless Ghost and
+/// Gertrude's Cat complete, 18 quest points) with
+/// 500 Slayer points takes Turael's "Rewards" (SlayerMasterPlugin): the buy
+/// tab opens with its points text; 10,000 Slayer experience costs 400; the
+/// assignment tab's cancel costs 30 and clears the task; a second purchase
+/// of the experience is refused for want of points; the save keeps the
+/// points left.
+async fn slayer_rewards_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    // Master TURAEL (0), task GOBLINS (37), 12 left; 500 points.
+    let task_flags = (37 << 4) | (12 << 11);
+    let reward_flags = 500 << 15;
+    write_save_with(
+        &players,
+        "traceone",
+        "slayerbuy",
+        [2931, 3533, 0],
+        &[],
+        |save| {
+            for skill in 0..24 {
+                save["skills"][skill]["static"] = Value::String("99".into());
+                save["skills"][skill]["dynamic"] = Value::String("99".into());
+                save["skills"][skill]["experience"] = Value::String("13034431.0".into());
+            }
+            // Smoking Kills' registered prerequisites, The Restless Ghost
+            // (25) and Gertrude's Cat (67), complete; with Goblin Diplomacy
+            // (20), The Grand Tree (71) and Merlin's Crystal (87) the stages
+            // sync to 18 quest points, above the 12 the cumulative
+            // requirements ask for.
+            save["quests"]["questStages"] = serde_json::json!([
+                {"questId": "25", "questStage": "100"},
+                {"questId": "67", "questStage": "100"},
+                {"questId": "20", "questStage": "100"},
+                {"questId": "71", "questStage": "100"},
+                {"questId": "87", "questStage": "100"},
+            ]);
+            save["quests"]["points"] = Value::String("18".into());
+            // Before the tutorial is complete addExperience caps a skill at
+            // 175 experience.
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(
+                    serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}),
+                );
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "0", "totalTasks": "5", "equipmentFlags": 0,
+                "taskFlags": task_flags, "rewardFlags": reward_flags,
+            });
+        },
+    );
+    let (code, one) = Client::login(address, "slayerbuy").await;
+    assert_eq!(code, 2, "slayerbuy's login");
+    let mut one = one.unwrap();
+    // tutorial:complete: the welcome screen (378) first; its play button.
+    one.until(Duration::from_secs(10), "slayerbuy's lobby", |c| {
+        c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+    })
+    .await;
+    one.send(button(378, 140)).await;
+    one.until(Duration::from_secs(10), "slayerbuy's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty() && !c.npcs.actors.is_empty()
+    })
+    .await;
+    one.until(Duration::from_secs(15), "Turael in view", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 8273)
+    })
+    .await;
+    let text_at = |c: &Client, from: usize, interface: i32, child: i32| {
+        c.texts[from..]
+            .iter()
+            .rev()
+            .find(|(_, at, _)| *at == (interface << 16) | child)
+            .map(|(_, _, t)| t.clone())
+    };
+    let from = one.texts.len();
+    let opened = one.opened.len();
+    let said = one.messages.len();
+    // Turael's options: Talk-to, Get-task, Trade, Rewards (the fifth slot).
+    npc_action_until(
+        &mut one,
+        "slayerbuy: Turael's Rewards",
+        |c| {
+            c.npcs
+                .actors
+                .iter()
+                .find(|(_, n)| n.type_id == 8273)
+                .map(|(i, _)| *i as i32)
+        },
+        |index| npc_option(5, index),
+        |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 164)
+                || c.messages[said..]
+                    .iter()
+                    .any(|(_, m)| m.contains("to access"))
+        },
+    )
+    .await;
+    assert!(
+        one.opened[opened..].iter().any(|(_, id)| *id == 164),
+        "slayerbuy: the buy tab; messages {:?}",
+        &one.messages[said..]
+    );
+    one.until(Duration::from_secs(5), "the buy tab's points", |c| {
+        text_at(c, from, 164, 20).as_deref() == Some("   500")
+    })
+    .await;
+    let xp_before = one.skills.get(&18).map_or(0, |s| s.1);
+    let from = one.texts.len();
+    one.send(button(164, 24)).await;
+    one.until_pinging(Duration::from_secs(10), "400 points spent", |c| {
+        text_at(c, from, 164, 20).as_deref() == Some("   100")
+    })
+    .await;
+    one.until(Duration::from_secs(5), "the Slayer experience", |c| {
+        c.skills.get(&18).is_some_and(|s| s.1 > xp_before)
+    })
+    .await;
+    // The assignment tab, then the cancel (30 points).
+    let (from, opened) = (one.texts.len(), one.opened.len());
+    one.send(button(164, 17)).await;
+    one.until_pinging(Duration::from_secs(10), "the assignment tab", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 161)
+            && text_at(c, from, 161, 19).as_deref() == Some("   100")
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(button(161, 23)).await;
+    let cancelled = "You have canceled your current task.";
+    one.until_pinging(Duration::from_secs(10), cancelled, |c| {
+        c.messages[from..].iter().any(|(_, m)| m == cancelled)
+    })
+    .await;
+    // Back to the buy tab: 70 points are not enough for 400.
+    one.send(button(161, 15)).await;
+    one.until_pinging(Duration::from_secs(10), "the buy tab again", |c| {
+        c.opened.last().is_some_and(|(_, id)| *id == 164)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(button(164, 32)).await;
+    let refused = "You need 400 slayer points in order to purchase this reward.";
+    one.until_pinging(Duration::from_secs(10), refused, |c| {
+        c.messages[from..].iter().any(|(_, m)| m == refused)
+    })
+    .await;
+    eprintln!("slayerbuy: 500 points -> experience (100) -> cancel (70) -> refused");
+    let before = save_stamp(&players, "slayerbuy");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayerbuy",
+        before,
+        "the slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    let slayer = &save["slayer"];
+    let flags = slayer["rewardFlags"].as_i64().unwrap();
+    assert_eq!((flags >> 15) & 0xFFFF, 70, "the points left: {slayer}");
+    let task = slayer["taskFlags"].as_i64().unwrap();
+    assert_eq!((task >> 11) & 0xFF, 0, "the task cancelled: {slayer}");
+}
+
+/// EnchantedGemListener's "activate" (global_items2, live/items/everyday.rs):
+/// a character holding Turael's task of 9 birds activates the gem; Turael
+/// (found in the world: getSlayerMaster's findNPC) greets it by name, offers
+/// the five first-run topics, answers "How am I doing so far?" from the
+/// player's manager (the count, and the task varp 2502), "Where are you?"
+/// and "Got any tips for me?" with the task's tip; "That's all thanks."
+/// ends the conversation.
+async fn slayer_gem_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    // Master TURAEL (0), task BIRDS (7), 9 left.
+    let task_flags = (7 << 4) | (9 << 11);
+    write_save_with(
+        &players,
+        "traceone",
+        "slayergem",
+        [2931, 3533, 0],
+        &[(0, 4155, 1)],
+        |save| {
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "0", "totalTasks": "0", "equipmentFlags": 0,
+                "taskFlags": task_flags, "rewardFlags": 0,
+            });
+        },
+    );
+    let mut one = enter(address, "slayergem").await;
+    one.until(Duration::from_secs(15), "the rebuild", |c| c.base.is_some())
+        .await;
+    let from = one.texts.len();
+    one.send(item_option1(4155, 0)).await;
+    let hello = "Hello there slayergem, what can I help you with?";
+    one.until_pinging(Duration::from_secs(20), hello, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(hello))
+    })
+    .await;
+    converse(&mut one, 0, Press::Next, "How am I doing so far?", 234).await;
+    for topic in [
+        "Who are you?",
+        "Where are you?",
+        "Got any tips for me?",
+        "Nothing really.",
+    ] {
+        assert!(
+            one.texts[from..].iter().any(|(_, _, t)| t == topic),
+            "slayergem: the topic {topic:?} is offered"
+        );
+    }
+    let pick = Press::Pick("How am I doing so far?");
+    converse(&mut one, 0, pick, "How am I doing so far?", 64).await;
+    let said = one.texts.len();
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "You're currently assigned to kill birds;",
+        242,
+    )
+    .await;
+    let answer = said_since(&one, said).join(" ");
+    assert!(
+        answer.contains("You're currently assigned to kill birds; only 9 more to go."),
+        "slayergem: the task answer {answer:?}"
+    );
+    one.until(Duration::from_secs(5), "the task varp", |c| {
+        varps(c)
+            .iter()
+            .rev()
+            .find(|(_, v, _)| *v == 2502)
+            .is_some_and(|(_, _, value)| *value == task_flags >> 4)
+    })
+    .await;
+    // Back at the topics: no longer the first run.
+    converse(&mut one, 0, Press::Next, "That's all thanks.", 234).await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("Where are you?"),
+        "Where are you?",
+        64,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "You'll find me in Taverley", 242).await;
+    converse(&mut one, 0, Press::Next, "Got any tips for me?", 234).await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("Got any tips for me?"),
+        "Got any tips for me?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Birds aren't the most intelligent of creatures, but",
+        242,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "Great, thanks!", 64).await;
+    converse(&mut one, 0, Press::Next, "That's all thanks.", 234).await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("That's all thanks."),
+        "That's all thanks.",
+        64,
+    )
+    .await;
+    eprintln!("slayergem: the gem answers from Turael and the player's task");
+    conversation_ends(one).await;
+}
+
+/// The slayer package's combat (slayer::combat, live/slayer.rs): the
+/// banshees of the Slayer Tower with and without earmuffs, the Slayer level
+/// a banshee asks, and a gargoyle finished with a rock hammer.
+async fn slayer_combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    slayer_level_part(address, saves).await;
+    banshee_part(address, saves, false).await;
+    banshee_part(address, saves, true).await;
+    gargoyle_hammer_part(address, saves).await;
+}
+
+/// A fighter's save: attack, defence, strength and hitpoints at `level`,
+/// Slayer at `slayer` (levels set by hand, experience low: the tutorial cap).
+fn slayer_fighter(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    level: i32,
+    slayer: i32,
+) {
+    write_save_with(players, "traceone", name, at, inventory, |save| {
+        for (skill, value) in [(0, level), (1, level), (2, level), (3, level), (18, slayer)] {
+            save["skills"][skill]["static"] = Value::String(value.to_string());
+            save["skills"][skill]["dynamic"] = Value::String(value.to_string());
+        }
+    });
+}
+
+/// `NPC.isAttackable`: a character with Slayer 1 attacks a banshee (Slayer
+/// 15) and is told it needs a higher level.
+async fn slayer_level_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    slayer_fighter(&players, "slayerlow", [3436, 3558, 0], &[], 60, 1);
+    let mut one = enter(address, "slayerlow").await;
+    one.until(Duration::from_secs(10), "slayerlow's banshees", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 1612)
+    })
+    .await;
+    let (index, _) = nearest_npcs(&one, &[1612])[0];
+    one.send(frame(3, &[&la16(index as i32)])).await;
+    let line = "You need a higher slayer level to know how to wound this monster.";
+    one.until_pinging(Duration::from_secs(20), line, |c| {
+        c.messages.iter().any(|(_, m)| m == line)
+    })
+    .await;
+    eprintln!("slayerlow: a banshee asks for a higher Slayer level");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// BansheeNPC: a character with Slayer 15 fights a banshee. Without
+/// earmuffs its stats are drained by the scream (attack 60 -> 30 or lower);
+/// with earmuffs (wielded from the inventory: EquipHandler's
+/// SlayerEquipmentFlags.updateFlags) its attack stays 60 through a fight in
+/// which its hits land.
+async fn banshee_part(address: std::net::SocketAddr, saves: &std::path::Path, muffs: bool) {
+    let players = saves.join("players");
+    let name = if muffs { "bansheemuffs" } else { "bansheebare" };
+    let inventory: &[(i32, i32, i32)] = if muffs { &[(0, 4166, 1)] } else { &[] };
+    slayer_fighter(&players, name, [3436, 3558, 0], inventory, 60, 15);
+    let mut one = enter(address, name).await;
+    if muffs {
+        one.send(item_option2(4166, 0)).await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    one.until(Duration::from_secs(10), "the banshees", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 1612)
+    })
+    .await;
+    let attack = |c: &Client| c.skills.get(&0).map(|s| s.0).unwrap_or(-1);
+    let (index, _) = nearest_npcs(&one, &[1612])[0];
+    let hits_from = one.npc_hits.len();
+    let messages_from = one.messages.len();
+    one.send(frame(3, &[&la16(index as i32)])).await;
+    if muffs {
+        // A minute of fighting: the player's hits land, the attack level stays.
+        let end = Instant::now() + Duration::from_secs(60);
+        let mut ping = Instant::now();
+        while Instant::now() < end
+            && !one.npc_hits[hits_from..]
+                .iter()
+                .any(|(i, damage, _)| *i == index && *damage > 0)
+        {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        assert!(
+            one.npc_hits[hits_from..]
+                .iter()
+                .any(|(i, damage, _)| *i == index && *damage > 0),
+            "bansheemuffs: no hit on the banshee landed"
+        );
+        let end = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < end {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        assert_eq!(
+            attack(&one),
+            60,
+            "bansheemuffs: the earmuffs keep the attack level"
+        );
+        eprintln!("bansheemuffs: the hits land and the attack level stays 60");
+    } else {
+        one.until_pinging(Duration::from_secs(60), "the banshee's scream", |c| {
+            attack(c) < 60
+        })
+        .await;
+        let drained = attack(&one);
+        assert!(drained <= 30, "bansheebare: the attack level is {drained}");
+        // BansheeNPC.onImpact neutralizes the state's hits after the
+        // impact handler took them (CombatPulse: impact, then onImpact), so
+        // they land; it only skips the banshee's heal.
+        let landed: Vec<i32> = one.npc_hits[hits_from..]
+            .iter()
+            .filter(|(i, _, _)| *i == index)
+            .map(|(_, damage, _)| *damage)
+            .collect();
+        eprintln!("bansheebare: the scream drains attack 60 -> {drained}; hits {landed:?}");
+    }
+    assert!(
+        !one.messages[messages_from..]
+            .iter()
+            .any(|(_, m)| m.contains("higher slayer level")),
+        "{name}: Slayer 15 is enough for a banshee"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// GargoyleNPC: a character with Slayer 75 and a whip fights a gargoyle on
+/// the Slayer Tower's top floor. The rock hammer on a healthy gargoyle does
+/// nothing; no blow takes its last lifepoint (checkImpact: it is still in
+/// view after 95 damage and more swings); once it is at 10 lifepoints or
+/// fewer the hammer cracks it apart.
+async fn gargoyle_hammer_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    slayer_fighter(
+        &players,
+        "gargoyleone",
+        [3441, 3537, 2],
+        &[(0, 4162, 1), (1, 4151, 1)],
+        99,
+        75,
+    );
+    let mut one = enter(address, "gargoyleone").await;
+    one.send(item_option2(4151, 1)).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    one.until(Duration::from_secs(10), "the gargoyles", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 1610)
+    })
+    .await;
+    let (index, _) = nearest_npcs(&one, &[1610])[0];
+    let weak = "The gargoyle isn't weak enough to be harmed by the hammer.";
+    let cracks = "The gargoyle cracks apart.";
+    let from = one.messages.len();
+    one.send(use_with_npc(4162, 0, index as i32)).await;
+    one.until_pinging(Duration::from_secs(20), weak, |c| {
+        c.messages[from..].iter().any(|(_, m)| m == weak)
+    })
+    .await;
+    eprintln!("gargoyleone: the hammer on a healthy gargoyle: {weak}");
+    // Fight it down: 105 lifepoints, and no hit takes the last one.
+    let hits_from = one.npc_hits.len();
+    one.send(frame(3, &[&la16(index as i32)])).await;
+    let dealt = |c: &Client| -> i32 {
+        c.npc_hits[hits_from..]
+            .iter()
+            .filter(|(i, _, _)| *i == index)
+            .map(|(_, d, _)| *d)
+            .sum()
+    };
+    let mut ping = Instant::now();
+    let end = Instant::now() + Duration::from_secs(240);
+    while dealt(&one) < 95 {
+        assert!(
+            Instant::now() < end,
+            "gargoyleone: dealt only {}",
+            dealt(&one)
+        );
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    // A few more swings: the gargoyle stays alive at 1 lifepoint or more.
+    let end = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < end {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    // The gargoyle regains lifepoints over the fight (its restore timer), so
+    // the damage may pass 105; it is still standing.
+    let total = dealt(&one);
+    assert!(
+        one.npcs.actors.contains_key(&index),
+        "gargoyleone: the gargoyle died of a blow"
+    );
+    let from = one.messages.len();
+    one.send(use_with_npc(4162, 0, index as i32)).await;
+    one.until_pinging(Duration::from_secs(20), cracks, |c| {
+        c.messages[from..].iter().any(|(_, m)| m == cracks)
+    })
+    .await;
+    eprintln!("gargoyleone: {total} damage dealt, then: {cracks}");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The kill hook: a character holding Turael's task of 2 birds (task 7)
+/// kills two chickens by Lumbridge; each kill sends the task varp (2502,
+/// the task flags above bit 4: the task, and the count at bit 7) with the
+/// count one lower and Slayer experience; the second completes the task
+/// with Turael's two messages, and the save holds the count 0, a streak and
+/// a total of 1.
+async fn slayer_kill_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    // Master TURAEL (0), task BIRDS (7), 2 left.
+    let task_flags = (7 << 4) | (2 << 11);
+    write_save_with(
+        &players,
+        "traceone",
+        "slayerkill",
+        [3232, 3294, 0],
+        &[],
+        |save| {
+            for skill in [0, 2] {
+                save["skills"][skill]["static"] = Value::String("40".into());
+                save["skills"][skill]["dynamic"] = Value::String("40".into());
+                save["skills"][skill]["experience"] = Value::String("37224.0".into());
+            }
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "0", "totalTasks": "0", "equipmentFlags": 0,
+                "taskFlags": task_flags, "rewardFlags": 0,
+            });
+        },
+    );
+    let mut one = enter(address, "slayerkill").await;
+    one.until(Duration::from_secs(10), "slayerkill's NPCs", |c| {
+        !c.npcs.actors.is_empty()
+    })
+    .await;
+    let wire = |f: &Frame| {
+        let mut wire = vec![];
+        f.write(Direction::ServerToClient, None, &mut wire).unwrap();
+        wire
+    };
+    let slayer_xp = |c: &Client| c.skills.get(&18).map(|s| s.1).unwrap_or(0);
+    for left in [1, 0] {
+        let varp = {
+            let mut w = vec![];
+            updates::varp(2502, 7 | (left << 7))
+                .write(Direction::ServerToClient, None, &mut w)
+                .unwrap();
+            w
+        };
+        let xp_before = slayer_xp(&one);
+        let from = one.frames.len();
+        attack_nearest(&mut one, &[41, 1017], "chicken").await;
+        let end = Instant::now() + Duration::from_secs(90);
+        let mut ping = Instant::now();
+        while !one.frames[from..].iter().any(|f| wire(f) == varp) {
+            assert!(
+                Instant::now() < end,
+                "slayerkill: no task varp with {left} left"
+            );
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        one.until(Duration::from_secs(10), "the Slayer experience", |c| {
+            slayer_xp(c) > xp_before
+        })
+        .await;
+        eprintln!(
+            "slayerkill: a chicken died; varp 2502 = {}, {left} left; Slayer experience {xp_before} -> {}",
+            7 | (left << 7),
+            slayer_xp(&one)
+        );
+    }
+    for line in [
+        "You've completed your task; Tasks from Turael do not award points.",
+        "Return to a Slayer master.",
+    ] {
+        one.until(Duration::from_secs(10), line, |c| {
+            c.messages.iter().any(|(_, m)| m == line)
+        })
+        .await;
+    }
+    eprintln!("slayerkill: the task is complete with Turael's messages");
+    let before = save_stamp(&players, "slayerkill");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayerkill",
+        before,
+        "the slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    let section = &save["slayer"];
+    assert_eq!(section["taskFlags"], serde_json::json!(7 << 4), "{section}");
+    assert_eq!(section["taskStreak"], serde_json::json!("1"), "{section}");
+    assert_eq!(section["totalTasks"], serde_json::json!("1"), "{section}");
+    eprintln!("slayerkill's saved slayer section: {section}");
+}
+
+/// Another assignment: the character who completed Turael's task asks him
+/// for another and is given one (the world's generator draws it), then
+/// answers "Okay, great!" to the offer of tips.
+async fn slayer_next_task_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "slayernext",
+        [2931, 3533, 0],
+        &[],
+        |save| {
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "1", "totalTasks": "1", "equipmentFlags": 0,
+                "taskFlags": 7 << 4, "rewardFlags": 0,
+            });
+        },
+    );
+    let mut one = enter(address, "slayernext").await;
+    let turael = 8273;
+    talk_to_any(
+        &mut one,
+        &[turael],
+        "'Ello, and what are you after, then?",
+        241,
+    )
+    .await;
+    converse(
+        &mut one,
+        turael,
+        Press::Next,
+        "I need another assignment.",
+        230,
+    )
+    .await;
+    let pick = Press::Pick("I need another assignment.");
+    converse(&mut one, turael, pick, "I need another assignment.", 64).await;
+    let from = one.texts.len();
+    // The first line is wider than the chatbox: the live world's line wrap
+    // (the owner's difference) moves its last word to the second line.
+    let new_task = "Excellent, you're doing great. Your new task is to";
+    converse(&mut one, turael, Press::Next, new_task, 242).await;
+    let said: Vec<String> = one.texts[from..].iter().map(|t| t.2.clone()).collect();
+    eprintln!("slayernext: Turael says {said:?}");
+    converse(&mut one, turael, Press::Next, "Got any tips for me?", 228).await;
+    let pick = Press::Pick("Okay, great!");
+    converse(&mut one, turael, pick, "Okay, great!", 64).await;
+    let before = save_stamp(&players, "slayernext");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayernext",
+        before,
+        "the slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    let flags = save["slayer"]["taskFlags"].as_i64().unwrap();
+    let amount = (flags >> 11) & 0xff;
+    assert!(amount > 0, "a new task with a count: {flags}");
+    eprintln!(
+        "slayernext: the new task {} x {amount}",
+        (flags >> 4) & 0x7f
+    );
+}
+
+/// The `slayer` section of the save: a character whose file holds a task
+/// (12 goblins from Turael), a streak, a total, reward flags and removed
+/// tasks logs in and out, and SlayerManager.savePlayer writes the section
+/// back as parsePlayer read it (the flag words as numbers, the counters as
+/// texts). A file without the section (written before the port) loads
+/// with a fresh manager and is saved with one.
+async fn slayer_save_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    // Master TURAEL (0), task GOBLINS (37), 12 left, can earn points.
+    let task_flags = (37 << 4) | (12 << 11) | (1 << 20);
+    let reward_flags = (321 << 15) | 0b101;
+    write_save_with(
+        &players,
+        "traceone",
+        "slayersave",
+        [2931, 3533, 0],
+        &[],
+        |save| {
+            save["slayer"] = serde_json::json!({
+                "taskStreak": "7", "totalTasks": "9", "equipmentFlags": 0,
+                "taskFlags": task_flags, "rewardFlags": reward_flags,
+                "removedTasks": ["3", "11"],
+            });
+        },
+    );
+    let mut one = enter(address, "slayersave").await;
+    let before = save_stamp(&players, "slayersave");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayersave",
+        before,
+        "the slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    let slayer = &save["slayer"];
+    assert_eq!(slayer["taskFlags"], task_flags, "the task flags: {slayer}");
+    assert_eq!(
+        slayer["rewardFlags"], reward_flags,
+        "the reward flags: {slayer}"
+    );
+    assert_eq!(slayer["equipmentFlags"], 0, "the equipment flags: {slayer}");
+    assert_eq!(slayer["taskStreak"], "7", "the streak: {slayer}");
+    assert_eq!(slayer["totalTasks"], "9", "the total: {slayer}");
+    assert_eq!(slayer["removedTasks"], serde_json::json!(["3", "11"]));
+    eprintln!("slayersave's slayer section survived a login and logout: {slayer}");
+
+    write_save_with(
+        &players,
+        "traceone",
+        "slayerold",
+        [2931, 3533, 0],
+        &[],
+        |save| {
+            save.as_object_mut().unwrap().remove("slayer");
+        },
+    );
+    let mut old = enter(address, "slayerold").await;
+    let before = save_stamp(&players, "slayerold");
+    old.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "slayerold",
+        before,
+        "a new slayer section",
+        None,
+        |s| s.get("slayer").is_some(),
+    )
+    .await;
+    assert_eq!(
+        save["slayer"],
+        serde_json::json!({"taskStreak": "0", "totalTasks": "0", "equipmentFlags": 0,
+            "taskFlags": 0, "rewardFlags": 0}),
+        "a file without the section gets a fresh manager's"
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

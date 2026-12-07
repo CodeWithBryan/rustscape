@@ -1356,17 +1356,13 @@ impl equip::Context for Ctx<'_> {
         refused("WeaponInterface.openAutocastSelect (autocast spells are not installed)")
     }
     fn is_slayer_equipment(&mut self, id: i32) -> Result<bool> {
-        // SlayerEquipmentFlags.isSlayerEq: the slayer helm family and the
-        // other slayer items it lists are content; none is ported.
-        let _ = id;
-        self.0
-            .inner
-            .not_ported
-            .default_answer("SlayerEquipmentFlags.isSlayerEq (slayer content not ported: false)");
-        Ok(false)
+        Ok(crate::world::slayer::combat::is_slayer_equipment(id))
     }
-    fn update_slayer_flags(&mut self, _: &Node) -> Result<()> {
-        refused("SlayerEquipmentFlags.updateFlags")
+    fn update_slayer_flags(&mut self, player: &Node) -> Result<()> {
+        let p = self.player_of(player)?;
+        self.0
+            .slayer_update_flags(&p)
+            .map_err(|e| err(format!("SlayerEquipmentFlags.updateFlags: {e:?}")))
     }
     fn dispatch_equip(&mut self, player: &Node, id: i32, slot: i32) -> Result<()> {
         // player.dispatch(ItemEquipEvent(item.id, item.slot)).
@@ -1652,6 +1648,18 @@ impl listeners::Context for Ctx<'_> {
         }
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);
+        }
+        // The installed global_items2 `on` listeners: EnchantedGemListener's
+        // "activate" (everyday).
+        if let Some(interaction) = f.value::<crate::world::global_items2::registry::Interaction>() {
+            let result = crate::world::global_items2::registry::run_interaction(
+                &mut everyday::Everyday(Ctx(self.0)),
+                *interaction,
+                p,
+                n,
+                None,
+            );
+            return result.map_err(lerr);
         }
         // SapCollectListener's "empty" and CoalTruckListener's options
         // (super::withobject).

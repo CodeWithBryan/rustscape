@@ -1078,7 +1078,12 @@ impl login::Host<P> for Live {
         self.inner
             .with_profile(p, |profile| profile.properties.spawn_location = location)
     }
-    fn login_listener(&mut self, _: &str, _: &P) -> login::Result<()> {
+    fn login_listener(&mut self, class: &str, p: &P) -> login::Result<()> {
+        if class == super::slayer::CLASS {
+            // SlayerManager.login (super::slayer).
+            self.slayer_login(p);
+            return Ok(());
+        }
         self.inner
             .not_ported
             .skip("GameWorld.loginListeners (content listeners by class name)");

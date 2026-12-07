@@ -96,9 +96,13 @@ with Kotlin 1.8.20 and replays every case against the Rust bodies
   (add/remove/contains/getAmount/toArray/get/freeSlots/hasSpaceFor),
   `GroundItemManager.create`, `Player.sendMessages`, an NPC's
   `Entity.sendChat`, `Animator.animate`/`forceAnimation` and
-  `Entity.visualize`, a player's attributes, `InterfaceManager.open/close`,
-  `Skills.addExperience`/`getStaticLevel`/`getLevel`, `Shop.openFor` and the
-  field reads of those nodes. Every other member is a named refusal
+  `Entity.visualize`, `Entity.lock` (the native action locks), a player's
+  attributes, `InterfaceManager.open/close`,
+  `Skills.addExperience`/`getStaticLevel`/`getLevel`, `Shop.openFor`,
+  `Requirement.evaluate` and `QuestRepository.getPoints`/`getAvailablePoints`
+  (the quest framework, world/quests: so `hasRequirement` answers live; the
+  slayer rewards option asks it, docs/slayer.md) and the field reads of
+  those nodes. Every other member is a named refusal
   ("ContentAPI member <name> (not bound live)"), as are pulses, queued
   scripts, the skill dialogue, clocks and Grand Exchange records; the
   binding builds no scripts, timers, familiars or zones, so their field
