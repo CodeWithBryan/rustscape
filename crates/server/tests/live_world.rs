@@ -2107,6 +2107,7 @@ async fn drive(
     }
     quests_scenario(address, saves).await;
     runecrafting_scenario(address, saves, accounts).await;
+    house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
     }
