@@ -259,6 +259,9 @@ pub struct Hunting<P, S> {
     pub wrappers: std::collections::BTreeMap<u64, Wrapper<P, S>>,
     pub hooks: [Vec<Hook>; 6],
     pub next: u64,
+    /// Manager slots nothing holds any more (`retire_managers`), which a
+    /// login takes before growing `managers`.
+    pub free: Vec<usize>,
 }
 impl<P, S> Default for Hunting<P, S> {
     fn default() -> Self {
@@ -269,12 +272,31 @@ impl<P, S> Default for Hunting<P, S> {
             wrappers: Default::default(),
             hooks: Default::default(),
             next: 0,
+            free: Vec::new(),
         }
     }
 }
 impl<P: PartialEq, S> Hunting<P, S> {
     pub fn manager_of(&self, p: &P) -> Option<usize> {
         self.attribute.iter().find(|(q, _)| q == p).map(|(_, m)| *m)
+    }
+
+    /// Frees the manager slots nothing holds any more: the original's
+    /// HunterManager is garbage once its player's attribute and tick hook are
+    /// gone and no running pulse (`pinned`: the trap pulses' instances)
+    /// refers to it. The slot's trap list goes with it; the wrappers a hook
+    /// still holds stay (`reclaim`).
+    pub fn retire_managers(&mut self, pinned: impl IntoIterator<Item = usize>) {
+        let mut held: std::collections::BTreeSet<usize> = pinned.into_iter().collect();
+        held.extend(self.attribute.iter().map(|(_, m)| *m));
+        held.extend(self.tick_hooks.iter().map(|(_, m)| *m));
+        held.extend(self.free.iter().copied());
+        for (m, manager) in self.managers.iter_mut().enumerate() {
+            if !held.contains(&m) {
+                manager.traps = Vec::new();
+                self.free.push(m);
+            }
+        }
     }
 
     /// Drops the wrappers nothing holds any more: the original's
@@ -312,11 +334,20 @@ fn instance<H: Host>(h: &mut H, p: &H::Player) -> Result<usize> {
 /// `HunterManager.login(player)`.
 pub fn login<H: Host>(h: &mut H, p: &H::Player) -> Result<()> {
     let state = h.hunting();
-    state.managers.push(Manager {
+    let manager = Manager {
         player: p.clone(),
         traps: Vec::new(),
-    });
-    let m = state.managers.len() - 1;
+    };
+    let m = match state.free.pop() {
+        Some(m) => {
+            state.managers[m] = manager;
+            m
+        }
+        None => {
+            state.managers.push(manager);
+            state.managers.len() - 1
+        }
+    };
     h.hook_tick(p)?;
     h.hunting().tick_hooks.push((p.clone(), m));
     h.set_manager_attribute(p)?;

@@ -188,7 +188,10 @@ player walks to the trap first.
 A wrapper (the original's TrapWrapper) is dropped from the world's hunting
 state at the end of each tick once no manager's trap list, no hook list and
 no running catch or dismantle pulse holds it (`Hunting::reclaim`), as the
-original's garbage collector would.
+original's garbage collector would. A HunterManager's slot is freed the same
+way once its player's attribute and tick hook are gone (logout) and no
+running trap pulse holds it (`Hunting::retire_managers`); the next login
+takes a freed slot before adding one.
 
 Deviations, by name:
 

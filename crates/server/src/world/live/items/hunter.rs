@@ -826,9 +826,15 @@ impl Live {
         }
         kept.append(&mut self.walk.hunter.catches);
         self.walk.hunter.catches = kept;
-        // The wrappers of dismantled, expired and logged-out traps that no
-        // pulse still holds.
+        // The managers of logged-out players and the wrappers of dismantled,
+        // expired and logged-out traps that no pulse still holds.
         let state = &mut self.walk.hunter;
+        let instances: Vec<usize> = state
+            .pulses
+            .iter()
+            .filter_map(|(_, _, p)| p.instance)
+            .collect();
+        state.hunting.retire_managers(instances);
         let catches = state.catches.iter().map(|c| c.wrapper);
         let dismantles = state.pulses.iter().filter_map(|(_, _, p)| match p.kind {
             hunter::pulses::Kind::Dismantle { wrapper, .. } => wrapper,
