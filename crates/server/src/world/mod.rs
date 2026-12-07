@@ -55,6 +55,7 @@ pub mod entity_events;
 pub mod entity_regions;
 pub mod equipment_registers;
 pub mod familiars;
+pub mod farming;
 pub mod firemaking;
 pub mod fletching_ammo;
 pub mod fletching_assembly;

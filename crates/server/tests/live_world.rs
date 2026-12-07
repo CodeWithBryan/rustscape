@@ -1919,6 +1919,7 @@ async fn drive(
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
                 "everyday" => everyday_scenario(address, saves).await,
+                "farming" => farming_scenario(address, saves).await,
                 "hunter" => hunter_scenario(address, saves).await,
                 "slayer" => slayer_scenario(address, saves).await,
                 "slayercombat" => slayer_combat_scenario(address, saves).await,
@@ -2033,6 +2034,7 @@ async fn drive(
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
     everyday_scenario(address, saves).await;
+    farming_scenario(address, saves).await;
     hunter_scenario(address, saves).await;
     slayer_scenario(address, saves).await;
     slayer_combat_scenario(address, saves).await;
@@ -12595,6 +12597,10 @@ fn take(id: i32, x: i32, y: i32) -> Frame {
 fn item_option5(id: i32, slot: i32) -> Frame {
     frame(135, &[&sa16(id), &sa16(slot), &ib32(149 << 16)])
 }
+/// ITEM_ACTION_3 (153): an inventory item's third option.
+fn item_option3(id: i32, slot: i32) -> Frame {
+    frame(153, &[&li32(149 << 16), &le16(slot), &le16(id)])
+}
 /// ITEM_ACTION_2 (55): an inventory item's second option (Wield).
 fn item_option2(id: i32, slot: i32) -> Frame {
     frame(55, &[&le16(id), &sa16(slot), &ia32(149 << 16)])
@@ -12720,7 +12726,11 @@ async fn npc_action_until(
             return index;
         }
     }
-    panic!("{}: {what} after four attempts", one.name);
+    panic!(
+        "{}: {what} after four attempts (last texts {:?})",
+        one.name,
+        one.texts.iter().rev().take(8).collect::<Vec<_>>()
+    );
 }
 
 /// NPC_ACTION_1 (78): an NPC's first option.
@@ -15529,10 +15539,6 @@ async fn follow_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
-/// ITEM_ACTION_3 (153): an inventory item's third option.
-fn item_option3(id: i32, slot: i32) -> Frame {
-    frame(153, &[&li32(149 << 16), &le16(slot), &le16(id)])
-}
 /// ITEM_ACTION_4 (161): an inventory item's fourth option (Empty).
 fn item_option4(id: i32, slot: i32) -> Frame {
     frame(161, &[&li32(149 << 16), &la16(id), &la16(slot)])
@@ -18261,6 +18267,893 @@ async fn listener_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     tokio::time::sleep(Duration::from_secs(2)).await;
     eprintln!("{name}: the listener scenario passed");
 }
+
+/// The varps the client was sent (60 and its large form 226), the last
+/// value of each.
+fn client_varps(c: &Client) -> HashMap<i32, i32> {
+    let mut out = HashMap::new();
+    for f in &c.frames {
+        let b = &f.payload;
+        match f.opcode {
+            // p2add(id), p1neg(value).
+            60 if b.len() == 3 => {
+                let id = (i32::from(b[0]) << 8) | i32::from(b[1].wrapping_sub(128));
+                out.insert(id, i32::from(0u8.wrapping_sub(b[2]) as i8));
+            }
+            // p4(value), p2add(id).
+            226 if b.len() == 6 => {
+                let value = i32::from_be_bytes([b[0], b[1], b[2], b[3]]);
+                let id = (i32::from(b[4]) << 8) | i32::from(b[5].wrapping_sub(128));
+                out.insert(id, value);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A varbit's (varp, start bit, end bit) from the pinned cache.
+fn cache_varbit(id: i32) -> (i32, i32, i32) {
+    use rs09_cache::{
+        Limits,
+        archive::Archive,
+        store::{StorageMode, Store},
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let store = Store::open(
+        &root.join("assets/cache"),
+        StorageMode::File,
+        Limits::default(),
+    )
+    .unwrap();
+    let mut archive = Arc::new(Archive::open(store, 22, None, Limits::default()).unwrap());
+    let registry = rs09_server::definitions::varbit::Registry::default();
+    let d = registry.for_id(id, &mut archive).unwrap();
+    let d = d.read();
+    (d.varp_id, d.start_bit, d.end_bit)
+}
+
+fn client_varbit(c: &Client, (varp, start, end): (i32, i32, i32)) -> Option<i32> {
+    let value = *client_varps(c).get(&varp)?;
+    let mask = if end - start >= 31 {
+        -1
+    } else {
+        (1 << (end - start + 1)) - 1
+    };
+    Some((value >> start) & mask)
+}
+
+/// Farming (docs/farming.md). `farmload`'s save holds a CropGrowth with
+/// potatoes at stage 1 in the north-west Falador allotment (varbit 708,
+/// protected so no disease roll lands): the parse sets the patch's varbit
+/// (state 7) and the client gets it, over the stale state 3 the file's own
+/// `core_data.varp` holds for the patch (parsed before the timers, so the
+/// parse's write must reach the projected varps that the load publishes);
+/// `::grow` (MiscCommandSet, the original's way to grow every patch one
+/// stage) moves it to 8, and the logout save holds the patch at stage 2,
+/// state 8.
+async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let allotment = cache_varbit(708);
+    let far = 4_000_000_000_000i64;
+    write_save_with(
+        &players,
+        "traceone",
+        "farmload",
+        [3052, 3300, 0],
+        &[],
+        |save| {
+            let (varp, start, _) = allotment;
+            save["core_data"]["varp"] =
+                serde_json::json!([{"index": varp.to_string(), "value": (3 << start).to_string()}]);
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
+            "patch-diseased": false, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
+            "patch-nextGrowth": far, "patch-harvestAmt": 1, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": true, "patch-croplives": 3}]}});
+        },
+    );
+    let mut load = enter(address, "farmload").await;
+    load.until(
+        Duration::from_secs(10),
+        "the allotment's varbit after the parse",
+        |c| client_varbit(c, allotment) == Some(7),
+    )
+    .await;
+    load.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        client_varbit(&load, allotment),
+        Some(7),
+        "farmload's allotment after the load's varps were sent again"
+    );
+    load.send(command("grow")).await;
+    load.until(
+        Duration::from_secs(10),
+        "::grow grows the potatoes a stage",
+        |c| client_varbit(c, allotment) == Some(8),
+    )
+    .await;
+    let before = save_stamp(&players, "farmload");
+    load.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(&players, "farmload", before, "the grown patch", None, |s| {
+        s["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-state"] == 8
+    })
+    .await;
+    let patch = &save["core_data"]["timers"]["farming:crops"]["patches"][0];
+    assert_eq!(patch["patch-stage"], 2, "farmload's saved stage: {patch}");
+    assert_eq!(
+        patch["patch-plantable-ordinal"], 7,
+        "farmload's saved potatoes"
+    );
+    eprintln!("farming: farmload's saved potatoes grew a stage with ::grow ({allotment:?})");
+
+    // UseWithPatchHandler, PatchRaker and CropHarvester: a fresh player
+    // rakes the Falador north-west allotment (8550) clear of weeds, plants
+    // three potato seeds with the seed dibber, grows them with ::grow (the
+    // growth timer runs in real time; ::grow is the original's admin
+    // command) and harvests them with the spade. Grown marigolds in the
+    // Falador flower patch protect the potatoes from disease, so the
+    // shared random generator cannot make the crop sick.
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    // A long message reaches the client split over two lines.
+    let said_long = |c: &Client, from: usize, text: &str| {
+        let lines: Vec<&str> = c.messages[from..].iter().map(|(_, m)| m.as_str()).collect();
+        lines.join(" ").contains(text)
+    };
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let patch = [FALADOR_ALLOTMENT_X, FALADOR_ALLOTMENT_Y];
+    write_save_with(
+        &players,
+        "traceone",
+        "farmhand",
+        [patch[0], patch[1] - 2, 0],
+        &[(0, 5341, 1), (1, 5343, 1), (2, 952, 1), (3, 5318, 3)],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 14, "patch-plantable-ordinal": 0, "patch-watered": false,
+            "patch-diseased": false, "patch-dead": false, "patch-stage": 4, "patch-state": 12,
+            "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+    );
+    let mut hand = enter(address, "farmhand").await;
+    let from = hand.messages.len();
+    hand.send(use_with_scenery(5341, 0, 8550, patch[0], patch[1]))
+        .await;
+    hand.until_pinging(Duration::from_secs(40), "the allotment raked clear", |c| {
+        client_varbit(c, allotment) == Some(3) && amount(c, 6055) == 3
+    })
+    .await;
+    hand.pump(Duration::from_secs(2)).await;
+    hand.send(use_with_scenery(5318, 3, 8550, patch[0], patch[1]))
+        .await;
+    hand.until_pinging(Duration::from_secs(20), "the potatoes planted", |c| {
+        client_varbit(c, allotment) == Some(6)
+            && amount(c, 5318) == 0
+            && said(c, from, "You plant 3 potato seeds in the allotment.")
+    })
+    .await;
+    for state in 7..=10 {
+        hand.send(command("grow")).await;
+        hand.until(Duration::from_secs(10), "::grow grows a stage", |c| {
+            client_varbit(c, allotment) == Some(state)
+        })
+        .await;
+    }
+    let from = hand.messages.len();
+    hand.send(scenery_option(HARVEST_OPTION, 8550, patch[0], patch[1]))
+        .await;
+    // The harvest ends when the crop's lives run out (the patch is cleared)
+    // or, as the lives roll, when the inventory fills first; both are the
+    // original's ends.
+    hand.until_pinging(Duration::from_secs(60), "the potatoes harvested", |c| {
+        (said(c, from, "The allotment is now empty.") && client_varbit(c, allotment) == Some(3))
+            || (said(c, from, "You have run out of inventory space.")
+                && client_varbit(c, allotment) == Some(10))
+    })
+    .await;
+    let potatoes = amount(&hand, 1942);
+    assert!(potatoes >= 1, "farmhand harvested {potatoes} potatoes");
+    assert!(said(&hand, from, "You begin to harvest the allotment."));
+    eprintln!(
+        "farming: farmhand raked the Falador allotment, planted potatoes, grew them with ::grow and harvested {potatoes}"
+    );
+    hand.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Disease and its cure: potatoes planted on the raked allotment (no
+    // flower protection this time), the original's ::diseasecrops, then
+    // ::grow once; "Inspect"
+    // reports the disease, plant cure restores the crop (a vial back) and
+    // "Inspect" reports it growing again.
+    write_save_with(
+        &players,
+        "traceone",
+        "farmcure",
+        [patch[0], patch[1] - 2, 0],
+        &[(0, 5341, 1), (1, 5343, 1), (2, 5318, 3), (3, 6036, 1)],
+        |_| {},
+    );
+    let mut cure = enter(address, "farmcure").await;
+    cure.send(use_with_scenery(5341, 0, 8550, patch[0], patch[1]))
+        .await;
+    cure.until_pinging(
+        Duration::from_secs(40),
+        "farmcure's allotment raked clear",
+        |c| client_varbit(c, allotment) == Some(3) && amount(c, 6055) == 3,
+    )
+    .await;
+    cure.pump(Duration::from_secs(2)).await;
+    let from = cure.messages.len();
+    cure.send(use_with_scenery(5318, 2, 8550, patch[0], patch[1]))
+        .await;
+    cure.until_pinging(
+        Duration::from_secs(20),
+        "farmcure's potatoes planted",
+        |c| {
+            client_varbit(c, allotment) == Some(6)
+                && said(c, from, "You plant 3 potato seeds in the allotment.")
+        },
+    )
+    .await;
+    // ::diseasecrops sets the disease modifier and a growth time 1 ms ahead,
+    // inside the timer's four-minute window, so its own run grows the crop
+    // a stage (stage 0 cannot catch disease); the next ::grow diseases it (a
+    // second would kill it).
+    cure.send(command("diseasecrops")).await;
+    cure.until(Duration::from_secs(10), "a stage grown", |c| {
+        client_varbit(c, allotment) == Some(7)
+    })
+    .await;
+    cure.send(command("grow")).await;
+    cure.until(Duration::from_secs(10), "the crop diseased", |c| {
+        !matches!(client_varbit(c, allotment), Some(7) | None)
+    })
+    .await;
+    let from = cure.messages.len();
+    cure.send(scenery_option(2, 8550, patch[0], patch[1])).await;
+    let diseased = "This is an allotment. The soil has not been treated. The patch is diseased and needs attending to before it dies.";
+    cure.until_pinging(
+        Duration::from_secs(20),
+        "the diseased patch inspected",
+        |c| said_long(c, from, diseased),
+    )
+    .await;
+    let from = cure.messages.len();
+    cure.send(use_with_scenery(6036, 3, 8550, patch[0], patch[1]))
+        .await;
+    cure.until_pinging(Duration::from_secs(20), "the plant cure", |c| {
+        said(c, from, "You treat the allotment with the plant cure.")
+            && said(c, from, "It is restored to health.")
+            && amount(c, 229) == 1
+            && amount(c, 6036) == 0
+    })
+    .await;
+    let from = cure.messages.len();
+    cure.send(scenery_option(2, 8550, patch[0], patch[1])).await;
+    cure.until_pinging(Duration::from_secs(20), "the cured patch inspected", |c| {
+        said_long(
+            c,
+            from,
+            "This is an allotment. The soil has not been treated. The patch has something growing in it.",
+        )
+    })
+    .await;
+    eprintln!(
+        "farming: farmcure's potatoes caught disease after ::diseasecrops and plant cure restored them"
+    );
+    cure.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Compost bins (UseWithBinHandler, CompostBinOptionHandler, the Compost
+    // timer): fifteen weeds put in the Falador bin (7836), the bin closed
+    // ("Close" is the first option of the full bin's child) and the closed
+    // bin saved with its rotting time.
+    let bin = cache_varbit(740);
+    let (bx, by) = (FALADOR_BIN_X, FALADOR_BIN_Y);
+    let weeds: Vec<(i32, i32, i32)> = (0..15).map(|slot| (slot, 6055, 1)).collect();
+    write_save_with(
+        &players,
+        "traceone",
+        "farmbin",
+        [patch[0], patch[1] - 2, 0],
+        &weeds,
+        |_| {},
+    );
+    let mut fill = enter(address, "farmbin").await;
+    fill.send(use_with_scenery(6055, 0, 7836, bx, by)).await;
+    fill.until_pinging(Duration::from_secs(60), "fifteen weeds in the bin", |c| {
+        client_varbit(c, bin) == Some(15) && amount(c, 6055) == 0
+    })
+    .await;
+    fill.pump(Duration::from_secs(2)).await;
+    let from = fill.messages.len();
+    fill.send(scenery_option(1, 7836, bx, by)).await;
+    fill.until_pinging(Duration::from_secs(20), "the bin closed", |c| {
+        said(c, from, "You close the compost bin.")
+            && said(c, from, "The contents have begun to rot.")
+            && client_varbit(c, bin) == Some(0x40)
+    })
+    .await;
+    let before = save_stamp(&players, "farmbin");
+    fill.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(&players, "farmbin", before, "the closed bin", None, |s| {
+        s["core_data"]["timers"]["farming:compost"]["bins"][0]["binData"]["isClosed"] == true
+    })
+    .await;
+    let data = &save["core_data"]["timers"]["farming:compost"]["bins"][0];
+    assert_eq!(data["bin-ordinal"], 0, "farmbin's bin: {data}");
+    assert_eq!(
+        data["binData"]["items"].as_array().map(Vec::len),
+        Some(15),
+        "farmbin's bin items: {data}"
+    );
+    assert_eq!(data["binData"]["isSuper"], false, "farmbin's weeds: {data}");
+    assert!(
+        data["binData"]["finishTime"].as_i64().unwrap_or(0) > 0,
+        "farmbin's rotting time: {data}"
+    );
+    eprintln!("farming: farmbin filled the Falador compost bin with weeds and closed it");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A closed bin whose rotting time has passed: the timer's first run
+    // (one tick after login) finishes it, "Open" shows fifteen buckets of
+    // compost, a compost potion turns it into supercompost and three
+    // buckets scoop three of it out.
+    write_save_with(
+        &players,
+        "traceone",
+        "farmrot",
+        [patch[0], patch[1] - 2, 0],
+        &[(0, 6470, 1), (1, 1925, 1), (2, 1925, 1), (3, 1925, 1)],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:compost": {"bins": [{
+                "bin-ordinal": 0, "binData": {"isSuper": false, "items": vec![6055; 15],
+                "finishTime": 1, "isTomato": false, "isClosed": true, "isFinished": false}}]}});
+        },
+    );
+    let mut rot = enter(address, "farmrot").await;
+    rot.until(Duration::from_secs(10), "the closed bin parsed", |c| {
+        client_varbit(c, bin) == Some(0x40)
+    })
+    .await;
+    rot.pump(Duration::from_secs(2)).await;
+    let from = rot.messages.len();
+    rot.send(scenery_option(1, 7836, bx, by)).await;
+    rot.until_pinging(Duration::from_secs(20), "the finished bin opened", |c| {
+        said(c, from, "You open the compost bin.") && client_varbit(c, bin) == Some(15)
+    })
+    .await;
+    rot.pump(Duration::from_secs(2)).await;
+    rot.send(use_with_scenery(6470, 0, 7836, bx, by)).await;
+    rot.until_pinging(Duration::from_secs(20), "the compost made super", |c| {
+        client_varbit(c, bin) == Some(15 + 0x20) && amount(c, 6472) == 1 && amount(c, 6470) == 0
+    })
+    .await;
+    rot.pump(Duration::from_secs(2)).await;
+    rot.send(use_with_scenery(1925, 1, 7836, bx, by)).await;
+    rot.until_pinging(Duration::from_secs(30), "three buckets scooped", |c| {
+        amount(c, 6034) == 3 && amount(c, 1925) == 0 && client_varbit(c, bin) == Some(14 + 0x20)
+    })
+    .await;
+    eprintln!(
+        "farming: farmrot opened a rotted bin, made supercompost with a potion and scooped three buckets"
+    );
+    rot.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    farming_shed_part(address, saves).await;
+    farming_pay_part(address, saves).await;
+    farming_dig_part(address, saves).await;
+    farming_sack_part(address, saves).await;
+    farming_seed_part(address, saves).await;
+    farming_stump_part(address, saves).await;
+}
+
+/// SeedlingListener and SeedlingGrowth: the saved timer's watered oak
+/// seedling in the inventory becomes an oak sapling in its slot and the
+/// banked watered willow seedling a willow sapling in the bank; an acorn
+/// used on a plant pot (with the trowel) sows an oak seedling, the seedling
+/// used on a watering can (8) waters it (the can becomes 7) and the timer
+/// keeps it for five minutes.
+async fn farming_seed_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let slot_of = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .and_then(|slots| {
+                slots
+                    .iter()
+                    .find(|(_, (item, _))| *item == id)
+                    .map(|(s, _)| *s)
+            })
+            .unwrap_or(-1)
+    };
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    write_save_with(
+        &players,
+        "traceone",
+        "farmseed",
+        [3052, 3300, 0],
+        &[
+            (0, 5312, 1),
+            (1, 5354, 1),
+            (2, 5325, 1),
+            (3, 5340, 1),
+            (4, 5364, 1),
+        ],
+        |save| {
+            save["core_data"]["bank"] = serde_json::json!([
+                {"slot": "0", "id": "5365", "amount": "1", "charge": "1000"}]);
+            save["core_data"]["timers"] = serde_json::json!({"farming:seedling": {"seedlings": [
+                {"id": 5364, "ttl": 1, "sapling": 5370}, {"id": 5365, "ttl": 1, "sapling": 5371}]}});
+        },
+    );
+    let mut seed = enter(address, "farmseed").await;
+    seed.until(Duration::from_secs(20), "the saved seedling grown", |c| {
+        amount(c, 5370) == 1 && amount(c, 5364) == 0 && slot_of(c, 5370) == 4
+    })
+    .await;
+    let from = seed.messages.len();
+    seed.send(use_item_on_item(5312, 0, 5354, 1)).await;
+    seed.until(Duration::from_secs(20), "the acorn sown", |c| {
+        amount(c, 5358) == 1
+            && amount(c, 5312) == 0
+            && amount(c, 5354) == 0
+            && said(c, from, "You sow an acorn in the plantpot.")
+            && said(c, from, "It needs watering before it will grow.")
+    })
+    .await;
+    let slot = slot_of(&seed, 5358);
+    seed.send(use_item_on_item(5358, slot, 5340, 3)).await;
+    seed.until(Duration::from_secs(20), "the seedling watered", |c| {
+        amount(c, 5364) == 1 && amount(c, 5358) == 0 && amount(c, 5339) == 1 && amount(c, 5340) == 0
+    })
+    .await;
+    let before = save_stamp(&players, "farmseed");
+    seed.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "farmseed",
+        before,
+        "the watered seedling",
+        None,
+        |s| s["core_data"]["timers"]["farming:seedling"]["seedlings"][0]["id"] == 5364,
+    )
+    .await;
+    let row = &save["core_data"]["timers"]["farming:seedling"]["seedlings"][0];
+    assert_eq!(row["sapling"], 5370, "farmseed's saved seedling: {row}");
+    let ttl = row["ttl"].as_i64().unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    assert!(
+        ttl > now && ttl <= now + 300_000,
+        "farmseed's seedling ttl {ttl} (now {now})"
+    );
+    let bank = save["core_data"]["bank"].as_array().unwrap();
+    let banked = |id: &str| bank.iter().any(|i| i["id"] == id);
+    assert!(
+        banked("5371") && !banked("5365"),
+        "farmseed's bank: {bank:?}"
+    );
+    eprintln!(
+        "farming: farmseed's saved seedlings grew in the inventory and the bank; an acorn was sown and watered"
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// StumpGrowth: a saved oak stump on the Lumbridge tree patch (state 14)
+/// whose time has passed grows back into the choppable oak (13).
+async fn farming_stump_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let tree = cache_varbit(703);
+    let far = 4_000_000_000_000i64;
+    write_save_with(
+        &players,
+        "traceone",
+        "farmstump",
+        [3222, 3218, 0],
+        &[],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({
+                "farming:crops": {"patches": [{
+                    "patch-ordinal": 22, "patch-plantable-ordinal": 21, "patch-watered": false,
+                    "patch-diseased": false, "patch-dead": false, "patch-stage": 4, "patch-state": 14,
+                    "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+                    "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]},
+                "farming:stump": {"stumps": [{"patch": 703, "ttl": 1}]}});
+        },
+    );
+    let mut stump = enter(address, "farmstump").await;
+    stump
+        .until(
+            Duration::from_secs(20),
+            "the oak grown back from its stump",
+            |c| client_varbit(c, tree) == Some(13),
+        )
+        .await;
+    let before = save_stamp(&players, "farmstump");
+    stump.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "farmstump",
+        before,
+        "the regrown oak",
+        None,
+        |s| s["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-state"] == 13,
+    )
+    .await;
+    assert!(
+        save["core_data"]["timers"].get("farming:stump").is_none(),
+        "farmstump's stump timer ends with its last stump: {}",
+        save["core_data"]["timers"]
+    );
+    eprintln!("farming: farmstump's saved oak stump grew back ({tree:?})");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The tool leprechaun at Falador (3021 at 3053, 3304): potatoes used on
+/// him come back as banknotes (LeprechaunNoter); "Exchange"
+/// (ToolLeprechaunHandler) opens the tool store (125) with its side tab
+/// (126, ToolLeprechaunInterface's onOpen); the rake, every bucket ("all",
+/// opcode 124) and the watering can are stored in saved varbits, one bucket
+/// and the rake come back, an empty compost store says so; the logout save
+/// holds no varp (VarpManager.save writes nothing in the pinned original).
+async fn farming_shed_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let (mut shed, leprechaun) = near_npc(
+        address,
+        saves,
+        "farmshed",
+        [3053, 3302, 0],
+        &[
+            (0, 5341, 1),
+            (1, 1942, 1),
+            (2, 1942, 1),
+            (3, 1942, 1),
+            (4, 1925, 1),
+            (5, 1925, 1),
+            (6, 1925, 1),
+            (7, 5340, 1),
+        ],
+        |_| {},
+        3021,
+    )
+    .await;
+    let rake = cache_varbit(1435);
+    let buckets = cache_varbit(1441);
+    let can = cache_varbit(1439);
+    let from = shed.texts.len();
+    shed.send(use_with_npc(1942, 1, leprechaun)).await;
+    shed.until_pinging(Duration::from_secs(20), "the potatoes noted", |c| {
+        amount(c, 1942) == 0
+            && amount(c, 1943) == 3
+            && c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("The leprechaun exchanges your items for banknotes."))
+    })
+    .await;
+    shed.send(continue_option(241, 2)).await;
+    shed.pump(Duration::from_secs(1)).await;
+    let opened = shed.opened.len();
+    shed.send(npc_option(LEPRECHAUN_EXCHANGE_OPTION, leprechaun))
+        .await;
+    shed.until_pinging(Duration::from_secs(20), "the tool store open", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 125)
+            && c.opened[opened..].iter().any(|(_, id)| *id == 126)
+    })
+    .await;
+    shed.send(if_button(155, 126, 18, -1)).await;
+    shed.until(Duration::from_secs(10), "the rake stored", |c| {
+        amount(c, 5341) == 0 && client_varbit(c, rake) == Some(1)
+    })
+    .await;
+    shed.send(if_button(124, 126, 24, -1)).await;
+    shed.until(Duration::from_secs(10), "the buckets stored", |c| {
+        amount(c, 1925) == 0 && client_varbit(c, buckets) == Some(3)
+    })
+    .await;
+    shed.send(if_button(155, 126, 22, -1)).await;
+    shed.until(Duration::from_secs(10), "the watering can stored", |c| {
+        amount(c, 5340) == 0 && client_varbit(c, can) == Some(9)
+    })
+    .await;
+    shed.send(if_button(155, 125, 39, -1)).await;
+    shed.until(Duration::from_secs(10), "a bucket taken back", |c| {
+        amount(c, 1925) == 1 && client_varbit(c, buckets) == Some(2)
+    })
+    .await;
+    shed.send(if_button(155, 125, 33, -1)).await;
+    shed.until(Duration::from_secs(10), "the rake taken back", |c| {
+        amount(c, 5341) == 1 && client_varbit(c, rake) == Some(0)
+    })
+    .await;
+    let from = shed.messages.len();
+    shed.send(if_button(155, 125, 40, -1)).await;
+    shed.until(Duration::from_secs(10), "no compost stored", |c| {
+        said(c, from, "You haven't got any compost stored in here!")
+    })
+    .await;
+    shed.send(close_interface()).await;
+    shed.pump(Duration::from_secs(1)).await;
+    let before = save_stamp(&players, "farmshed");
+    shed.writer.close(1000, "logout").await.unwrap();
+    // VarpManager.save writes nothing in the pinned original: the store's
+    // "saved" varbits are not in the save file.
+    let save = logout_save(&players, "farmshed", before, "the logout", None, |_| true).await;
+    let varp = buckets.0;
+    let stored = save["varps"].as_array().is_some_and(|rows| {
+        rows.iter()
+            .any(|r| r["index"].to_string().trim_matches('"') == varp.to_string())
+    });
+    assert!(!stored, "farmshed's save holds the store's varp {varp}");
+    eprintln!(
+        "farming: farmshed noted potatoes with the tool leprechaun and stored and took back tools in the shed"
+    );
+}
+
+/// "Exchange" in the tool leprechaun's (3021) options.
+const LEPRECHAUN_EXCHANGE_OPTION: i32 = 3;
+/// DigUpPatchDialogue: a spade on growing potatoes asks "Are you sure you
+/// want to dig up this patch?"; "Yes" digs and clears the patch to weeded
+/// soil.
+async fn farming_dig_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let allotment = cache_varbit(708);
+    let far = 4_000_000_000_000i64;
+    let patch = [FALADOR_ALLOTMENT_X, FALADOR_ALLOTMENT_Y];
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let shown = |c: &Client, from: usize, text: &str| {
+        let lines: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        lines.join(" ").contains(text)
+    };
+    write_save_with(
+        &players,
+        "traceone",
+        "farmdig",
+        [patch[0], patch[1] - 2, 0],
+        &[(0, 952, 1)],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
+            "patch-diseased": false, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
+            "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+    );
+    let mut dig = enter(address, "farmdig").await;
+    dig.until(Duration::from_secs(10), "the growing potatoes", |c| {
+        client_varbit(c, allotment) == Some(7)
+    })
+    .await;
+    let from = dig.texts.len();
+    dig.send(use_with_scenery(952, 0, 8550, patch[0], patch[1]))
+        .await;
+    dig.until_pinging(Duration::from_secs(30), "the dig-up question", |c| {
+        shown(c, from, "Are you sure you want to dig up this patch?")
+            && shown(c, from, "Yes, I want to clear it for new crops.")
+    })
+    .await;
+    let from = dig.messages.len();
+    dig.send(continue_option(228, 2)).await;
+    dig.until_pinging(Duration::from_secs(30), "the patch dug up", |c| {
+        said(c, from, "You start digging the farming patch...")
+            && said(
+                c,
+                from,
+                "You have successfully cleared this patch for new crops.",
+            )
+            && client_varbit(c, allotment) == Some(3)
+    })
+    .await;
+    eprintln!("farming: farmdig dug up the growing potatoes with a spade");
+    dig.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// SackBasketOptionHandler: "Fill" on an empty sack takes the four potatoes
+/// into a sack of potatoes (4), "Remove-one" takes one back out, "Empty"
+/// gives the rest and the empty sack back.
+async fn farming_sack_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let slot_of = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .and_then(|slots| {
+                slots
+                    .iter()
+                    .find(|(_, (item, _))| *item == id)
+                    .map(|(s, _)| *s)
+            })
+            .unwrap_or(-1)
+    };
+    write_save_with(
+        &players,
+        "traceone",
+        "farmsack",
+        [3052, 3300, 0],
+        &[
+            (0, 5418, 1),
+            (1, 1942, 1),
+            (2, 1942, 1),
+            (3, 1942, 1),
+            (4, 1942, 1),
+        ],
+        |_| {},
+    );
+    let mut sack = enter(address, "farmsack").await;
+    sack.pump(Duration::from_secs(2)).await;
+    let slot = slot_of(&sack, 5418);
+    sack.send(item_option1(5418, slot)).await;
+    sack.until(Duration::from_secs(20), "the sack filled", |c| {
+        amount(c, 5426) == 1 && amount(c, 1942) == 0 && amount(c, 5418) == 0
+    })
+    .await;
+    let slot = slot_of(&sack, 5426);
+    sack.send(item_option2(5426, slot)).await;
+    sack.until(Duration::from_secs(20), "one potato taken out", |c| {
+        amount(c, 5424) == 1 && amount(c, 1942) == 1
+    })
+    .await;
+    let slot = slot_of(&sack, 5424);
+    sack.send(item_option3(5424, slot)).await;
+    sack.until(Duration::from_secs(20), "the sack emptied", |c| {
+        amount(c, 5418) == 1 && amount(c, 1942) == 4 && amount(c, 5424) == 0
+    })
+    .await;
+    eprintln!("farming: farmsack filled a sack with potatoes, took one out and emptied it");
+    sack.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Elstan's (2323) "Pay (north-west)" in its definition.
+const ELSTAN_PAY_NW_OPTION: i32 = 3;
+
+/// The farmers' protection: Elstan's "Pay (north-west)" on growing
+/// potatoes (FarmerPayOptionHandler, FarmerPayOptionDialogue's quick pay),
+/// "Yes" takes the two buckets of compost and protects the patch; paying
+/// again is refused, and the save holds the paid protection.
+async fn farming_pay_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let far = 4_000_000_000_000i64;
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let shown = |c: &Client, from: usize, text: &str| {
+        let lines: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        lines.join(" ").contains(text)
+    };
+    let (mut pay, elstan) = near_npc(
+        address,
+        saves,
+        "farmpay",
+        [3052, 3304, 0],
+        &[(0, 6032, 1), (1, 6032, 1)],
+        |save| {
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
+            "patch-diseased": false, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
+            "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+        2323,
+    )
+    .await;
+    let from = pay.texts.len();
+    pay.send(npc_option(ELSTAN_PAY_NW_OPTION, elstan)).await;
+    pay.until_pinging(Duration::from_secs(30), "the payment offered", |c| {
+        shown(c, from, "Pay 2 buckets of compost?")
+    })
+    .await;
+    let from = pay.texts.len();
+    pay.send(continue_option(228, 2)).await;
+    pay.until_pinging(Duration::from_secs(20), "the protection paid", |c| {
+        amount(c, 6032) == 0 && shown(c, from, "those crops grow for you.")
+    })
+    .await;
+    pay.send(close_interface()).await;
+    pay.pump(Duration::from_secs(1)).await;
+    let from = pay.texts.len();
+    pay.send(npc_option(ELSTAN_PAY_NW_OPTION, elstan)).await;
+    pay.until_pinging(Duration::from_secs(30), "the second payment refused", |c| {
+        shown(c, from, "I'm already looking after that patch for you.")
+    })
+    .await;
+    pay.send(close_interface()).await;
+    pay.pump(Duration::from_secs(1)).await;
+    let before = save_stamp(&players, "farmpay");
+    pay.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "farmpay",
+        before,
+        "the paid protection",
+        None,
+        |s| s["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-paidprot"] == true,
+    )
+    .await;
+    assert_eq!(
+        save["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-ordinal"],
+        0
+    );
+    eprintln!("farming: farmpay paid Elstan two buckets of compost to protect the potatoes");
+}
+
+/// The Falador compost bin (7836).
+const FALADOR_BIN_X: i32 = 3056;
+const FALADOR_BIN_Y: i32 = 3312;
+
+/// The Falador north-west allotment's scenery (8550) and the option of its
+/// grown potatoes' child that is "Harvest".
+const FALADOR_ALLOTMENT_X: i32 = 3050;
+const FALADOR_ALLOTMENT_Y: i32 = 3307;
+const HARVEST_OPTION: i32 = 1;
 
 /// The slayer skill (world/slayer, live/slayer.rs; docs/slayer.md), as a
 /// player plays it. Each part is a fresh character from traceone's save.

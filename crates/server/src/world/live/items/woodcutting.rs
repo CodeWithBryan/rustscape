@@ -26,10 +26,11 @@
 //! manager's (super::super::familiars). Not ported, and answered by name
 //! (docs/live-world.md): SkillcapePerks (inactive), the bird nest drop,
 //! and the inferno adze's projectile (skipped; `PlayerDispatch`, the
-//! ResourceProducedEvent, is dispatched through super::super::events),
-//! and the farming patch of a farmed tree (none found, so such a tree's
-//! depletion ends without a stump, as the original's does for an object
-//! that is not a patch). The undercover tree 10041's NPC dialogue (the
+//! ResourceProducedEvent, is dispatched through super::super::events).
+//! A farmed tree's fall is farming's (`world::farming`): FarmingPatch's
+//! `forObject` (the scenery definition's varbit), `getPatchFor`, the
+//! patch's current state and `getOrStartTimer<StumpGrowth>(player)
+//! .addStump` over super::super::farming's timers. The undercover tree 10041's NPC dialogue (the
 //! pulse) and Kjallak's dialogue on Miscellania and Etceteria (the
 //! listener) are refusals.
 use super::{
@@ -149,6 +150,8 @@ pub(super) struct Gather<'a> {
     skill: &'static str,
     /// What the last failing service said.
     error: Option<String>,
+    /// The patch the last `FarmingPatch.getPatchFor` answered.
+    patch: Option<crate::world::farming::FarmingPatch>,
 }
 
 impl Gather<'_> {
@@ -507,11 +510,72 @@ impl Context for Gather<'_> {
                     .map_or(Arg::Null, |(_, xp)| (*xp).into()))
             }
             S::FarmingPatchForObject => {
-                self.live
-                    .inner
-                    .not_ported
-                    .default_answer("FarmingPatch.forObject (farming not ported: null)");
-                Ok(Arg::Null)
+                // `patches[SceneryDefinition.forId(obj.id).varbitID]`.
+                let object = self.scenery(args.first().ok_or(Error::Reply)?)?;
+                let id = object.read().id;
+                let varbit = self
+                    .live
+                    .walk
+                    .scene
+                    .definitions
+                    .for_id(id)
+                    .read()
+                    .config_file_id;
+                Ok(crate::world::farming::FarmingPatch::for_varbit(varbit)
+                    .map_or(Arg::Null, |fp| fp.varbit().into()))
+            }
+            S::FarmingPatchGetPatchFor => {
+                let fp = crate::world::farming::FarmingPatch::for_varbit(int(args.first())?)
+                    .ok_or(Error::Reply)?;
+                let Some(Arg::Bool(add)) = args.get(1) else {
+                    return Err(Error::Reply);
+                };
+                let add = *add;
+                match self.live.with_crops(&p, |c, _| Ok(c.get_patch(fp, add))) {
+                    Ok(Some(_)) => {
+                        self.patch = Some(fp);
+                        Ok(Arg::Null)
+                    }
+                    Ok(None) => self.fail("getPatchFor without adding: a patch outside the map"),
+                    Err(e) => self.fail(e),
+                }
+            }
+            S::PatchGetCurrentState | S::PatchSetCurrentState => {
+                let fp = self.patch.ok_or(Error::Reply)?;
+                let set = match service {
+                    S::PatchSetCurrentState => Some(int(args.first())?),
+                    _ => None,
+                };
+                let r = self.live.with_crops(&p, |c, h| {
+                    let i = c.get_patch(fp, true).expect("an added patch");
+                    let patch = &mut c.patches[i].1;
+                    match set {
+                        Some(state) => patch.set_current_state(h, state).map(|_| Arg::Null),
+                        None => patch.current_state(h).map(Arg::from),
+                    }
+                });
+                let p2 = p.clone();
+                self.live.inner.drain(&p2);
+                r.or_else(|e| self.fail(e))
+            }
+            S::ApiGetOrStartTimer if text(args.first())? == "StumpGrowth" => {
+                match self.live.with_stumps(&p, |_, _| Ok(())) {
+                    Ok(()) => Ok(Arg::Null),
+                    Err(e) => self.fail(e),
+                }
+            }
+            S::StumpGrowthAddStump => {
+                let varbit = int(args.first())?;
+                let ttl = int(args.get(1))?;
+                let added = self.live.with_stumps(&p, |s, h| {
+                    let now = crate::world::farming::Host::now(h)?;
+                    s.add_stump(now, varbit, ttl);
+                    Ok(())
+                });
+                match added {
+                    Ok(()) => Ok(Arg::Null),
+                    Err(e) => self.fail(e),
+                }
             }
             S::SceneryTransform => {
                 // `node.transform(id)`: the id at the node's location, with
@@ -1093,6 +1157,7 @@ impl Live {
             made: None,
             skill,
             error: None,
+            patch: None,
         };
         f(&mut host).map_err(|e| match host.error.take() {
             Some(text) => io::Error::Binding(Some(text)),
