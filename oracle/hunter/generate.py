@@ -48,6 +48,10 @@ UNMODIFIED = [
     HUNTER + "bnet/BNetNode.java",
     HUNTER + "bnet/ImplingNode.java",
     HUNTER + "bnet/BNetPulse.java",
+    "content/global/handlers/item/ImplingJarListener.kt",
+    "core/api/Container.kt",
+    "core/api/utils/WeightedItem.kt",
+    "core/game/interaction/IntType.kt",
     "content/global/skill/firemaking/Log.java",
     "core/game/node/entity/skill/SkillPulse.java",
     "core/game/system/task/Pulse.java",
@@ -101,6 +105,9 @@ OBSERVED = [
     "core/game/container/impl/EquipmentContainer.java",
     "core/game/world/map/zone/ZoneMonitor.java",
     "content/global/skill/hunter/FalconryActivityPlugin.java",
+    "core/api/utils/WeightBasedTable.kt",
+    "core/game/interaction/InteractionListener.kt",
+    "content/global/activity/ttrail/TreasureTrailManager.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = corpus.SCOPE
@@ -141,6 +148,10 @@ def splices():
     random = read(SERVER / "core/tools/RandomFunction.java")
     location = read(SERVER / "core/game/world/map/Location.kt")
     animator = read(SERVER / "core/game/node/entity/impl/Animator.java")
+    table = read(SERVER / "core/api/utils/WeightBasedTable.kt")
+    slots = re.findall(r"^\s+val (?:SLOT_CLUE_(?:EASY|MEDIUM|HARD)|CLUE_SCROLL_SLOTS) = .*$", table, re.M)
+    if len(slots) != 4:
+        raise RuntimeError("WeightBasedTable's clue slot constants differ from the four this adapter expects")
     hash_start = location.index("    @JvmInline\n    value class LocationHash")
     return {
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
@@ -165,6 +176,7 @@ def splices():
         "/* GET_RANDOM_ITEM */": c.method(read(SERVER / "core/game/node/item/ChanceItem.java"), "public Item getRandomItem()"),
         "/* DROP_RATES */": line(read(SERVER / "core/game/node/entity/npc/drop/DropFrequency.java"), "static int[] RATES"),
         "/* EQUIPMENT_SLOTS */": line(read(SERVER / "core/game/container/impl/EquipmentContainer.java"), "public static final int SLOT_HAT = 0"),
+        "/* CLUE_SLOTS */": "\n".join(slots),
         "/* IS_PLUS_N */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static boolean isPlusN(String word)"),
     }
 

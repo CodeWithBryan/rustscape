@@ -10,6 +10,7 @@
 //! Every outside call is a [`Host`] method; the library's own state (the
 //! managers, the wrappers and each trap type's hook list, which the
 //! original keeps in the enum constants) is [`Hunting`].
+pub mod bnet;
 pub mod data;
 pub mod pulses;
 
@@ -36,6 +37,8 @@ pub enum Error {
     Index,
     /// `ArithmeticException` (a zero animation duration).
     Arithmetic,
+    /// `ClassCastException`.
+    Cast,
     /// A service failed.
     Binding(String),
 }

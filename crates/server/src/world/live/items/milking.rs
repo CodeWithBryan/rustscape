@@ -195,6 +195,10 @@ impl Live {
             if let Some(result) = self.hunter_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // BNetPulse: SkillPulse.stop() (no animation reset).
+            if let Some(result) = self.hunter_net_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // BarbFishingPulse: SkillPulse.stop().
             if let Some(result) = self.barbarian_pulse_stopped(pulse) {
                 return result.map_err(bind);

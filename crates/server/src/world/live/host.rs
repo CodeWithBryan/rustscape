@@ -1769,6 +1769,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.hunter_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // BNetPulse (super::items::hunter).
+            if let Some(result) = self.hunter_net_body(pulse) {
+                return result.map_err(fail);
+            }
             // SmithingPulse (super::items::smithing).
             if let Some(result) = self.smithing_pulse_body(pulse) {
                 return result.map_err(fail);

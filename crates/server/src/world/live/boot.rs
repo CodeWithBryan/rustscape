@@ -601,6 +601,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_herblore_tools()?;
     live.install_stalls()?;
     live.install_hunter()?;
+    // ImplingJarListener (an InteractionListener of the contentInterfaces scan).
+    live.install_impling_jars()?;
     live.install_chests()?;
     live.install_pick_doors()?;
     live.install_familiars()?;

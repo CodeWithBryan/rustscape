@@ -36,6 +36,9 @@ public final class W {
     public static final List<Object> hooks = new ArrayList<>();
     public static final java.util.TreeSet<String> registered = new java.util.TreeSet<>();
     public static Pulse pulse;
+    /** The handler ImplingJarListener registered. */
+    public static kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean> listener;
+    private static final java.util.IdentityHashMap<Object, Object> excluded = new java.util.IdentityHashMap<>();
     public static JSONObject state;
     public static JSONArray trace;
 
@@ -43,6 +46,25 @@ public final class W {
         state = s;
         npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear();
         pulse = null;
+        listener = null;
+        excluded.clear();
+    }
+    /** A table excluding() made from another. */
+    public static void excludedFrom(Object filtered, Object source) { excluded.put(filtered, source); }
+    /** The ImplingLoot constant whose table this is (or the table excluding() made it from). */
+    public static String jarOf(Object table) {
+        Object t = excluded.getOrDefault(table, table);
+        for (content.global.handlers.item.ImplingLoot l : content.global.handlers.item.ImplingLoot.values()) if (l.getTable() == t) return l.name();
+        return null;
+    }
+    /** A table's roll: the case's declared items. */
+    public static java.util.ArrayList<Item> loot() {
+        java.util.ArrayList<Item> items = new java.util.ArrayList<>();
+        for (Object o : (JSONArray) state.get("loot")) {
+            JSONArray pair = (JSONArray) o;
+            items.add(new Item(((Number) pair.get(0)).intValue(), ((Number) pair.get(1)).intValue()));
+        }
+        return items;
     }
     @SuppressWarnings("unchecked")
     public static void emit(String name, Object... args) {

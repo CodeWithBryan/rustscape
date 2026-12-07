@@ -15,6 +15,7 @@ public abstract class Node {
     public core.game.world.map.Direction getDirection() { return direction; }
     public core.game.node.scenery.Scenery asScenery() { return (core.game.node.scenery.Scenery) this; }
     public core.game.node.entity.player.Player asPlayer() { return (core.game.node.entity.player.Player) this; }
+    public core.game.node.item.Item asItem() { return (core.game.node.item.Item) this; }
     public core.game.node.entity.impl.GameAttributes getAttributes() { return attributes; }
     public boolean isActive() { return true; }
 }

@@ -16,8 +16,13 @@
 //! tile (one step the player's way) answers the default destination.
 //! HuntingItemUseWithHandler (bait or a lit torch used on a set trap) is a
 //! use-with handler keyed by the set traps' ids.
-//! Not ported, refused by name: HunterNetPlugin ("catch"), HunterItemPlugin ("release", "loot"),
-//! FalconryActivityPlugin, the magic box's positioned graphic.
+//! HunterNetPlugin ("catch" on the butterflies and implings, a content NPC
+//! handler) runs BNetPulse as a content pulse; HunterItemPlugin ("release",
+//! a global item option, and "loot" on the butterfly and impling jars) is an
+//! item option handler; ImplingJarListener's "loot" is an InteractionListener
+//! on the impling jars (it comes before HunterItemPlugin's "loot").
+//! Not ported, refused by name: FalconryActivityPlugin, the magic box's
+//! positioned graphic, the Puro Puro zone (PuroPuroPlugin).
 use super::{
     super::{ground_items::World, host::Live},
     Ctx, Node, P,
@@ -33,7 +38,10 @@ use crate::{
         doors::{Handle as Scenery, Location},
         ground_item::{self as ground, Handle as Ground},
         ground_manager as manager,
-        hunter::{self as hunter, Error, Host, Hunting, Loc, Placement, Result, Target, Trap, Who},
+        hunter::{
+            self as hunter, Error, Host, Hunting, Loc, Placement, Result, Target, Trap, Who,
+            bnet::{self, BNetPulse},
+        },
         packet_handlers::{
             Container as Held,
             use_with::{Event as UseEvent, HandlerData, OBJECT_TYPE},
@@ -48,6 +56,15 @@ use rs09_protocol::game::updates;
 pub struct HunterPlugin;
 impl option_handler::NativeOptionHandler for HunterPlugin {}
 
+/// HunterItemPlugin on the item definitions and as the global "release".
+#[derive(Clone, Copy, Debug)]
+pub struct HunterItemPlugin;
+impl option_handler::NativeOptionHandler for HunterItemPlugin {}
+
+/// ImplingJarListener's function in the InteractionListeners registry.
+pub struct ImplingJarListener;
+impl crate::world::component_objects::NativeObject for ImplingJarListener {}
+
 /// `HuntingItemUseWithHandler`'s id among this world's use-with handlers.
 pub const USE_HANDLER: usize = 20;
 
@@ -59,6 +76,14 @@ pub struct HunterState {
     pub hunting: Hunting<usize, Scenery>,
     /// The running trap pulses with their player.
     pub pulses: Vec<(pulses::Handle, usize, hunter::SkillPulse<Scenery, Ground>)>,
+    /// The running BNetPulses with their player.
+    pub nets: Vec<(pulses::Handle, usize, BNetPulse<usize>)>,
+    /// NPC Integer attributes BNetPulse reads and writes ("dead", "looting").
+    pub npc_attributes: std::collections::HashMap<(usize, String), i32>,
+    /// The impling jars' tables (ImplingLoot), made at install.
+    pub jar_tables: Vec<crate::world::drop_tables::WeightBasedTable>,
+    /// A table `excluding` made, for the roll that follows.
+    pub excluded: Option<crate::world::drop_tables::WeightBasedTable>,
     /// The submitted catch pulses.
     pub catches: Vec<hunter::CatchPulse<usize, usize>>,
     /// NPC `hunter` attributes (the tick until which drops are withheld).
@@ -589,6 +614,7 @@ impl Live {
                     .add_handler(id, OBJECT_TYPE, &handler);
             }
         }
+        self.install_hunter_nets()?;
         self.walk.hunter.installed = true;
         self.walk.hunter.dev = self.inner.settings.dev_mode;
         Ok(())
@@ -1047,5 +1073,395 @@ impl Host for Destination<'_, '_> {
     }
     fn scenery_attribute(&mut self, _: &Scenery, _: &str, _: i32) -> Result<i32> {
         unreachable("a scenery")
+    }
+}
+
+/// `bnet::Host` over the live world: butterfly and impling netting,
+/// HunterItemPlugin and ImplingJarListener.
+pub struct Net<'a> {
+    pub live: &'a mut Live,
+}
+impl Net<'_> {
+    fn hunt(&mut self) -> Hunt<'_> {
+        Hunt { live: self.live }
+    }
+    fn p(&mut self, node: usize) -> Result<P> {
+        self.live.inner.state.retain_node(node).map(P).map_err(fail)
+    }
+}
+/// Puro Puro's region (`PuroPuroPlugin`'s zone covers it).
+const PURO_PURO_REGION: i32 = 10307;
+
+impl bnet::Host for Net<'_> {
+    type Player = usize;
+    type Npc = usize;
+    fn ticks(&mut self) -> Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn random(&mut self, max: i32) -> Result<i32> {
+        Host::random(&mut self.hunt(), max)
+    }
+    fn unseeded_next_int(&mut self, bound: i32) -> Result<i32> {
+        // `new Random()`: the n-th unseeded construction (startup::generators).
+        let generators = &mut self.live.inner.generators;
+        let mut random = generators.construct_unseeded(|n| n as i64);
+        random.next_bound(bound).ok_or(Error::Null)
+    }
+    fn shuffle(&mut self, len: usize) -> Result<Vec<usize>> {
+        // Collections.shuffle(list): for i from size down to 2, swap(i - 1,
+        // nextInt(i)) on the shuffle generator.
+        let mut order: Vec<usize> = (0..len).collect();
+        for i in (2..=len).rev() {
+            let j = self
+                .live
+                .inner
+                .generators
+                .shuffle_next_int(i as i32)
+                .ok_or(Error::Null)?;
+            order.swap(i - 1, j as usize);
+        }
+        Ok(order)
+    }
+    fn level(&mut self, p: &usize, skill: i32) -> Result<i32> {
+        let p = self.p(*p)?;
+        combat_swing::Host::level(self.live, &p, skill).map_err(fail)
+    }
+    fn add_experience(&mut self, p: &usize, skill: i32, xp: f64) -> Result<()> {
+        Host::add_experience(&mut self.hunt(), p, skill, xp)
+    }
+    fn message(&mut self, p: &usize, text: &str) -> Result<()> {
+        Host::message(&mut self.hunt(), p, text)
+    }
+    fn equipment_slot(&mut self, p: &usize, slot: i32) -> Result<Option<i32>> {
+        let p = self.p(*p)?;
+        let equipment = self.live.inner.canonical(&p).player.equipment();
+        Ok(equipment.get(slot).map(|item| item.read().id()))
+    }
+    fn equipped(&mut self, p: &usize, id: i32) -> Result<bool> {
+        Host::equipped(&mut self.hunt(), p, id)
+    }
+    fn contains(&mut self, p: &usize, id: i32, amount: i32) -> Result<bool> {
+        Host::contains(&mut self.hunt(), p, id, amount)
+    }
+    fn free_slots(&mut self, p: &usize) -> Result<i32> {
+        Host::free_slots(&mut self.hunt(), p)
+    }
+    fn remove_item(&mut self, p: &usize, id: i32, amount: i32) -> Result<bool> {
+        Host::remove_item(&mut self.hunt(), p, id, amount)
+    }
+    fn add_item(&mut self, p: &usize, id: i32, amount: i32) -> Result<()> {
+        Host::add_item(&mut self.hunt(), p, id, amount)
+    }
+    fn add_or_drop_inventory(&mut self, p: &usize, id: i32, amount: i32) -> Result<()> {
+        // `getInventory().add(item, player)`: the inventory, else the floor.
+        self.add_item_or_drop(p, id, amount)
+    }
+    fn remove_item_api(&mut self, p: &usize, id: i32, amount: i32) -> Result<bool> {
+        Host::remove_item(&mut self.hunt(), p, id, amount)
+    }
+    fn add_item_or_drop(&mut self, p: &usize, id: i32, amount: i32) -> Result<()> {
+        let player = self.p(*p)?;
+        let node = Node::Player(player.0.clone());
+        let result = crate::world::global_items2::Host::add_item_or_drop(
+            &mut super::everyday::Everyday(Ctx(self.live)),
+            &node,
+            id,
+            amount,
+        );
+        self.live.inner.drain(&player);
+        result.map_err(fail)
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        Host::item_name(&mut self.hunt(), id)
+    }
+    fn npc_name(&mut self, id: i32) -> Result<String> {
+        let name = self.live.npc_definition_name(id).map_err(fail)?;
+        Ok(name.unwrap_or_else(|| "null".into()))
+    }
+    fn animate(&mut self, p: &usize, id: i32) -> Result<()> {
+        let p = self.p(*p)?;
+        self.live
+            .entity_visualize(&p, Some(Animation::new(id)), None)
+            .map_err(fail)
+    }
+    fn graphics(&mut self, p: &usize, id: i32) -> Result<()> {
+        let p = self.p(*p)?;
+        self.live
+            .entity_visualize(&p, None, Some(Graphics::new(id, 0, 0)))
+            .map_err(fail)
+    }
+    fn audio(&mut self, p: &usize, id: i32) -> Result<()> {
+        Host::audio(&mut self.hunt(), p, id, 0, None, 8)
+    }
+    fn lock(&mut self, p: &usize, ticks: i32) -> Result<()> {
+        Host::lock(&mut self.hunt(), &Who::Player(*p), ticks)
+    }
+    fn in_zone(&mut self, p: &usize, name: &str) -> Result<bool> {
+        let player = self.p(*p)?;
+        let inside = self
+            .live
+            .monitor(&player.0)
+            .is_in_zone(Some(name))
+            .map_err(fail)?;
+        if !inside && name == bnet::PURO_PURO {
+            let [x, y, _] = Host::player_location(&mut self.hunt(), p)?;
+            if crate::world::zone_claims::region_id(x, y) == PURO_PURO_REGION {
+                return refuse("PuroPuroPlugin (the \"puro puro\" zone)");
+            }
+        }
+        Ok(inside)
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Host::animation_duration(&mut self.hunt(), id)
+    }
+    fn run_pulse(&mut self, p: &usize, mut pulse: BNetPulse<usize>) -> Result<()> {
+        let owner = *p;
+        let player = self.p(owner)?;
+        let handle = Shared::new(pulses::Pulse::new(
+            1,
+            Some(Shared::new(Vec::new())),
+            pulses::Class::Other,
+            bnet::PULSE_CLASS.into(),
+        ));
+        let mut started = Ok(());
+        let submitted = self
+            .live
+            .run_content_pulse(&player, handle.clone(), |live| {
+                started = pulse.start(&mut Net { live }, &owner);
+                started.is_ok() && pulse.running
+            })
+            .map_err(fail)?;
+        if let Err(error) = started {
+            pulses::stop_base(&handle);
+            return Err(error);
+        }
+        if submitted {
+            self.live.walk.stopping_pulses.push(handle.clone());
+            self.live.walk.hunter.nets.push((handle, owner, pulse));
+        }
+        Ok(())
+    }
+    fn npc_invisible(&mut self, n: &usize) -> Result<bool> {
+        Host::npc_invisible(&mut self.hunt(), n)
+    }
+    fn npc_active(&mut self, n: &usize) -> Result<bool> {
+        Ok(self.live.inner.node_active(*n))
+    }
+    fn npc_dead(&mut self, n: &usize) -> Result<bool> {
+        let npc = self.p(*n)?;
+        crate::world::npc_behaviour::Host::is_dead(self.live, &npc).map_err(fail)
+    }
+    fn npc_attribute(&mut self, n: &usize, key: &str, default: i32) -> Result<i32> {
+        let attributes = &self.live.walk.hunter.npc_attributes;
+        Ok(*attributes.get(&(*n, key.to_owned())).unwrap_or(&default))
+    }
+    fn npc_set_attribute(&mut self, n: &usize, key: &str, value: i32) -> Result<()> {
+        let attributes = &mut self.live.walk.hunter.npc_attributes;
+        attributes.insert((*n, key.to_owned()), value);
+        Ok(())
+    }
+    fn npc_finalize_death(&mut self, n: &usize, killer: &usize) -> Result<()> {
+        Host::npc_finalize_death(&mut self.hunt(), n, killer)
+    }
+    fn npc_move_step(&mut self, n: &usize) -> Result<()> {
+        Host::move_step(&mut self.hunt(), &Who::Npc(*n))
+    }
+    fn has_clue(&mut self, p: &usize) -> Result<bool> {
+        let player = self.p(*p)?;
+        Ok(super::pickpocket::has_clue(self.live, &player))
+    }
+    fn exclude_clues(&mut self, jar: usize) -> Result<()> {
+        let table = self.jar_table(jar)?;
+        let generators = &mut self.live.inner.generators;
+        let excluded = table.excluding(generators, &crate::world::drop_tables::CLUE_SCROLL_SLOTS);
+        self.live.walk.hunter.excluded = Some(excluded);
+        Ok(())
+    }
+    fn roll(&mut self, jar: usize, excluded: bool) -> Result<Vec<(i32, i32)>> {
+        use super::super::combat::death::RollLog;
+        use crate::world::drop_tables::{self as tables, Looter};
+        let table = if excluded {
+            let made = self.live.walk.hunter.excluded.take();
+            made.ok_or_else(|| fail("no excluded table"))?
+        } else {
+            self.jar_table(jar)?
+        };
+        let mut log = RollLog::default();
+        let inner = &mut self.live.inner;
+        let rolled = {
+            let mut ctx = tables::Context::new(
+                &mut inner.generators,
+                &mut inner.combat.shared_tables,
+                &mut log,
+            );
+            table.roll(&mut ctx, Looter::None, 1)
+        };
+        for line in log.lines {
+            self.live.inner.log_line(line);
+        }
+        for what in log.skipped {
+            self.live.inner.not_ported.skip(what);
+        }
+        let rolled = rolled.map_err(fail)?;
+        Ok(rolled.iter().map(|item| (item.id, item.amount)).collect())
+    }
+}
+impl Net<'_> {
+    /// ImplingLoot's tables, made the first time a jar is looted (the
+    /// enum's class initialiser in the original runs at the class scan).
+    fn jar_table(&mut self, jar: usize) -> Result<crate::world::drop_tables::WeightBasedTable> {
+        use crate::world::drop_tables::{WeightBasedTable, WeightedItem};
+        if self.live.walk.hunter.jar_tables.is_empty() {
+            let generators = &mut self.live.inner.generators;
+            let made = bnet::JARS
+                .iter()
+                .map(|j| {
+                    let items = j.items.iter().map(|&(id, min, max, weight)| {
+                        WeightedItem::new(id, min, max, weight, false)
+                    });
+                    let mut table = WeightBasedTable::create(generators, items);
+                    match j.clue {
+                        bnet::Clue::Easy => table.insert_easy_clue(generators, j.clue_weight),
+                        bnet::Clue::Medium => table.insert_medium_clue(generators, j.clue_weight),
+                        bnet::Clue::Hard => table.insert_hard_clue(generators, j.clue_weight),
+                    };
+                    table
+                })
+                .collect();
+            self.live.walk.hunter.jar_tables = made;
+        }
+        let tables = &self.live.walk.hunter.jar_tables;
+        tables.get(jar).cloned().ok_or(Error::Index)
+    }
+}
+
+impl Live {
+    /// HunterNetPlugin and HunterItemPlugin (HunterPlugin.newInstance's
+    /// ClassScanner.definePlugin) and ImplingJarListener (the scan of
+    /// contentInterfaces).
+    fn install_hunter_nets(&mut self) -> std::result::Result<(), String> {
+        for id in bnet::net_plugin_npcs() {
+            self.put_content_npc_handler(id, "option:catch", bnet::NET_PLUGIN_CLASS);
+        }
+        let items = option_handler::Handler::new(bnet::ITEM_PLUGIN_CLASS, HunterItemPlugin);
+        option_handler::set_option_handler(
+            &self.walk.ground.options.defaults(),
+            Some("release".into()),
+            Some(items.clone()),
+        );
+        for id in bnet::item_plugin_loot_ids() {
+            let definition = self.inner.items.for_id(id);
+            definition
+                .write()
+                .handlers
+                .insert("option:loot".into(), Property::OptionHandler(items.clone()));
+        }
+        Ok(())
+    }
+
+    /// ImplingJarListener.defineListeners: `on(JARS, IntType.ITEM, "loot")`.
+    pub fn install_impling_jars(&mut self) -> std::result::Result<(), String> {
+        use crate::world::interaction_listeners::{Function, FunctionKind, Kind};
+        let scanned = crate::startup::scan::section("scan.contentInterfaces");
+        if !scanned.contains(&bnet::JAR_LISTENER_CLASS) {
+            return Ok(());
+        }
+        let registry = self.item_actions.listeners.clone();
+        let function = Function::new(
+            FunctionKind::On,
+            format!("{}$defineListeners$1", bnet::JAR_LISTENER_CLASS),
+            ImplingJarListener,
+        );
+        let loot: Vec<u16> = "loot".encode_utf16().collect();
+        registry
+            .add_ids(
+                &super::Ctx(self),
+                &bnet::jar_ids(),
+                Kind::Item.ordinal(),
+                &[loot],
+                function,
+            )
+            .map_err(|e| format!("{e:?}"))
+    }
+
+    /// HunterNetPlugin.handle(player, npc, "catch").
+    pub fn hunter_catch(&mut self, p: &P, npc: usize) -> Result<bool> {
+        let id = self
+            .inner
+            .npcs
+            .rows
+            .get(&npc)
+            .map(|r| r.id)
+            .ok_or(Error::Null)?;
+        let result = bnet::catch_npc(&mut Net { live: self }, &p.node(), &npc, id);
+        self.inner.drain(p);
+        result
+    }
+
+    /// HunterItemPlugin's handler object.
+    pub fn is_hunter_item_plugin(handle: &option_handler::Handle) -> bool {
+        handle.read().value::<HunterItemPlugin>().is_some()
+    }
+
+    /// HunterItemPlugin.handle(player, item, option).
+    pub fn hunter_item_plugin(
+        &mut self,
+        p: &P,
+        id: i32,
+        amount: i32,
+        option: &str,
+    ) -> Result<bool> {
+        let result = bnet::item_option(&mut Net { live: self }, &p.node(), id, amount, option);
+        self.inner.drain(p);
+        result
+    }
+
+    /// ImplingJarListener's "loot" handler.
+    pub fn impling_jar_loot(&mut self, p: &P, id: i32, amount: i32) -> Result<bool> {
+        let result = bnet::jar_loot(&mut Net { live: self }, &p.node(), id, amount);
+        self.inner.drain(p);
+        result
+    }
+
+    /// A BNetPulse by identity: `Some` with whether the runner drops it.
+    pub fn hunter_net_body(&mut self, pulse: &pulses::Handle) -> Option<Result<bool>> {
+        let at = self
+            .walk
+            .hunter
+            .nets
+            .iter()
+            .position(|(h, ..)| h.same(pulse))?;
+        let (handle, owner, mut task) = self.walk.hunter.nets.remove(at);
+        if !self.inner.players.contains_key(&owner) {
+            return Some(Ok(true));
+        }
+        let result = task.update(&mut Net { live: self }, &owner);
+        if let Ok(p) = self.inner.state.retain_node(owner) {
+            self.inner.drain(&P(p));
+        }
+        match result {
+            Ok(false) => self.walk.hunter.nets.push((handle, owner, task)),
+            _ => pulses::stop_base(&handle),
+        }
+        Some(result)
+    }
+
+    /// A BNetPulse a pulse manager stopped: `SkillPulse.stop()`.
+    pub fn hunter_net_stopped(&mut self, pulse: &pulses::Handle) -> Option<Result<()>> {
+        let at = self
+            .walk
+            .hunter
+            .nets
+            .iter()
+            .position(|(h, ..)| h.same(pulse))?;
+        let (_, owner, mut task) = self.walk.hunter.nets.remove(at);
+        if !self.inner.players.contains_key(&owner) {
+            return Some(Ok(()));
+        }
+        let result = task.stop(&mut Net { live: self }, &owner);
+        if let Ok(p) = self.inner.state.retain_node(owner) {
+            self.inner.drain(&P(p));
+        }
+        Some(result)
     }
 }

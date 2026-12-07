@@ -38,3 +38,23 @@ fun getPathableRandomLocalCoordinate(target: Entity, radius: Int, center: Locati
 
 /** Adapter: records the call. */
 fun <G> sendGraphics(gfx: G, location: Location) { W.emit("sendGraphics", gfx, W.loc(location)) }
+
+/** Adapter: an Item or an id removed from the declared inventory (the original's casts). */
+@JvmOverloads
+fun <T> removeItem(player: Player, item: T, container: Container = Container.INVENTORY): Boolean {
+    item ?: return false
+    val it = when (item) {
+        is core.game.node.item.Item -> item
+        is Int -> core.game.node.item.Item(item)
+        else -> throw IllegalStateException("Invalid value passed for item")
+    }
+    W.emit("removeItem", container.name)
+    return W.remove(it)
+}
+
+/** Adapter: records the call; the declared inventory takes the item (the ground drop is not covered). */
+@JvmOverloads
+fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
+    W.emit("addItemOrDrop", id, amount)
+    W.add(core.game.node.item.Item(id, amount))
+}

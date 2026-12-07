@@ -9227,6 +9227,8 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     box_trap_part(address, &players).await;
     net_trap_part(address, &players).await;
     trap_bait_part(address, &players).await;
+    butterfly_net_part(address, &players).await;
+    impling_jar_part(address, &players).await;
 }
 
 fn hunter_amount(c: &Client, id: i32) -> i32 {
@@ -9286,6 +9288,135 @@ async fn trap_bait_part(address: std::net::SocketAddr, players: &std::path::Path
         assert_eq!(hunter_amount(&hunter, item), 1, "{item} kept");
     }
     eprintln!("baitman's bait and torch on his own box trap were refused");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// HunterNetPlugin's "catch" on a ruby harvest (5085) in the Piscatoris
+/// hunter area, wielding a butterfly net (10010) with a butterfly jar
+/// (10012): BNetPulse's swing, the jar for a ruby harvest jar (10020), 24
+/// Hunter experience and "You manage to catch the butterfly."; a miss or a
+/// butterfly that has gone is tried again. Then HunterItemPlugin's
+/// "release" of the jar gives the butterfly jar back.
+async fn butterfly_net_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let name = "netcatcher";
+    write_save_with(
+        players,
+        "traceone",
+        name,
+        [2320, 3536, 0],
+        &[(0, 10012, 1)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("99".into());
+            save["skills"][21]["dynamic"] = Value::String("99".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "10010", "amount": "1", "charge": "1000"}
+            ]);
+        },
+    );
+    let (code, hunter) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut hunter = hunter.unwrap();
+    hunter
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let before = hunter.skills.get(&21).map(|s| s.1);
+    let caught = "You manage to catch the butterfly.";
+    let deadline = Instant::now() + Duration::from_secs(240);
+    let mut tries = 0;
+    let mut from = hunter.messages.len();
+    while !hunter_said(&hunter, from, caught) {
+        assert!(
+            Instant::now() < deadline,
+            "no ruby harvest was caught in four minutes"
+        );
+        let butterflies = nearest_npcs(&hunter, &[5085]);
+        if let Some((index, _)) = butterflies.first() {
+            tries += 1;
+            from = hunter.messages.len();
+            hunter.send(npc_option1(*index as i32)).await;
+        }
+        let mut ping = Instant::now();
+        let until = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < until && !hunter_said(&hunter, from, caught) {
+            assert!(!hunter.closed, "{name} was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+    }
+    hunter
+        .until_pinging(Duration::from_secs(5), "the ruby harvest jar", |c| {
+            hunter_amount(c, 10020) == 1 && hunter_amount(c, 10012) == 0
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let after = hunter.skills.get(&21).map(|s| s.1);
+    assert_eq!(
+        after.zip(before).map(|(a, b)| a - b),
+        Some(24),
+        "{name}'s hunter experience"
+    );
+    eprintln!("{name} caught a ruby harvest with a butterfly net ({tries} swing(s)) for 24 xp");
+    // "Release" is the ruby harvest's fourth inventory option.
+    let slot = hunter.slot_of(93, 10020).expect("the ruby harvest jar");
+    hunter.send(item_option4(10020, slot)).await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the butterfly released", |c| {
+            hunter_amount(c, 10020) == 0 && hunter_amount(c, 10012) == 1
+        })
+        .await;
+    eprintln!("{name} released the ruby harvest and kept the butterfly jar");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// ImplingJarListener's "loot" on baby impling jars (11238) in Lumbridge:
+/// a jar is opened for the table's roll and the impling jar (11260). A
+/// roll of nothing (the table's empty slot, or the easy clue slot with no
+/// clue scrolls registered) keeps the jar: InteractionListeners.run
+/// answers true whatever the listener returns, so HunterItemPlugin's
+/// "loot" is not reached. Up to three jars are tried.
+async fn impling_jar_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "jarman",
+        [3222, 3219, 0],
+        &[(0, 11238, 1), (1, 11238, 1), (2, 11238, 1)],
+    )
+    .await;
+    hunter.pump(Duration::from_secs(2)).await;
+    let mut tries = 0;
+    while hunter_amount(&hunter, 11260) == 0 {
+        assert!(tries < 3, "three baby impling jars rolled nothing");
+        tries += 1;
+        let slot = hunter.slot_of(93, 11238).expect("a baby impling jar");
+        // "Loot" is the jar's third inventory option.
+        hunter.send(item_option3(11238, slot)).await;
+        let mut ping = Instant::now();
+        let until = Instant::now() + Duration::from_secs(4);
+        while Instant::now() < until && hunter_amount(&hunter, 11260) == 0 {
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+    }
+    assert_eq!(hunter_amount(&hunter, 11238), 3 - 1, "one jar opened");
+    let others: Vec<i32> = hunter
+        .containers
+        .get(&93)
+        .map(|slots| {
+            slots
+                .values()
+                .map(|(id, _)| *id)
+                .filter(|id| *id != 11260 && *id != 11238)
+                .collect()
+        })
+        .unwrap_or_default();
+    eprintln!("jarman looted a baby impling jar ({tries} tries): {others:?} and the impling jar");
     hunter.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
@@ -13444,6 +13575,10 @@ async fn follow_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
 /// ITEM_ACTION_4 (161): an inventory item's fourth option (Empty).
 fn item_option4(id: i32, slot: i32) -> Frame {
     frame(161, &[&li32(149 << 16), &la16(id), &la16(slot)])
+}
+/// ITEM_ACTION_3 (153): an inventory item's third option.
+fn item_option3(id: i32, slot: i32) -> Frame {
+    frame(153, &[&li32(149 << 16), &le16(slot), &le16(id)])
 }
 /// ITEM_ACTION_1 (156): an inventory item's first option (Eat, Drink).
 fn item_option1(id: i32, slot: i32) -> Frame {

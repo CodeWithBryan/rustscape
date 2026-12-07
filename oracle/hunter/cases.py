@@ -1,10 +1,10 @@
-"""Designed hunter corpus (trap framework and bird snares)."""
+"""Designed hunter corpus (trap framework, bird snares, box and net traps, netting, releases and impling jars)."""
 
 SCOPE = (
     "Complete unchanged Traps, TrapSetting, TrapNode, BoxTrapNode, NetTrapNode, MagicBoxSetting, DeadfallSetting, "
     "NetTrapSetting, TrapWrapper, TrapHook, HunterManager, HunterGear, TrapCreatePulse, TrapDismantlePulse, HunterNPC, "
     "HunterPlugin (with HuntingItemUseWithHandler, HunterItemPlugin and HunterNetPlugin), BNetTypes, BNetNode, "
-    "ImplingNode, BNetPulse, Log, SkillPulse, Pulse, Direction, Point and Animation, compiled with Kotlin 1.8.20/JDK 11. RandomFunction "
+    "ImplingNode, BNetPulse, ImplingJarListener (with ImplingLoot), WeightedItem, IntType, Container, Log, SkillPulse, Pulse, Direction, Point and Animation, compiled with Kotlin 1.8.20/JDK 11. RandomFunction "
     "(random, roll, getRandomElement, randomize), the Location pieces, Animator.Priority and the Skills constants are "
     "pinned text spliced into adapter shells; RandomFunction.RANDOM returns the case's declared draws. Player (name, "
     "location, levels, inventory, equipment, attributes, hooks, messages, animator, locks, walking queue, pulse "
@@ -13,12 +13,18 @@ SCOPE = (
     "GroundItem and GroundItemManager, RegionManager.getObject, GameWorld (ticks, dev mode, Pulser.submit), "
     "AnimationDefinition durations, the item, scenery and NPC names, the definitions' handler maps, ClassScanner, "
     "OptionHandler, UseWithHandler, NodeUsageEvent, ChanceItem, DeathTask, the zone monitor and FalconryActivityPlugin "
-    "(a stand-in that only answers newInstance) are recording adapters whose results come from "
+    "(a stand-in that only answers newInstance), WeightBasedTable (keeps each table's entries in order with the clue "
+    "slot last; excluding and roll are recorded and roll answers the case's declared loot: positions, weights and slots "
+    "are the drop-tables corpus's), InteractionListener (keeps the registered handler), TreasureTrailManager.hasClue, "
+    "ContentAPI removeItem and addItemOrDrop are recording adapters whose results come from "
     "declared case state; they are service inputs, not ports. The driver calls the traps' create, dismantle and "
-    "investigate, the wrappers' smoke and bait, HuntingItemUseWithHandler's getIds and handle, the manager's login, logout and tick process, the pulses' update "
+    "investigate, the wrappers' smoke and bait, HuntingItemUseWithHandler's getIds and handle, HunterNetPlugin's and HunterItemPlugin's newInstance and handle, "
+    "ImplingJarListener's defineListeners and its handler, the manager's login, logout and tick process, the pulses' update "
     "and stop, the submitted catch pulses' update and HunterNPC's updateLocation, getMovementDestination, "
     "handleDrops, tick and checkImpact; no pulse runner, option dispatch, NPC walking, live world, scenery or "
-    "ground item behaviour is established by this corpus."
+    "ground item behaviour is established by this corpus. BNetPulse.isSuccessful and ImplingNode.isBroken divide by an "
+    "unseeded new Random() draw and RandomFunction.getChanceItem shuffles with Collections.shuffle: the cases are "
+    "designed so that no outcome depends on them (a failed catch and an opened ImplingNode jar are not covered)."
 )
 
 ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
@@ -30,6 +36,18 @@ def state(**changes):
     base = dict(ticks=1000, draws=[], dev=False, name="hunter", levels={"21": 1, "23": 1}, equipment=[],
                 inv={"10006": 1}, free=20, loc=[2600, 2900, 0], durations=DURATIONS, itemNames=ITEM_NAMES,
                 sceneryNames=SCENERY_NAMES, npcs=[], objects=[])
+    base.update(changes)
+    return base
+
+
+BNET_ITEMS = {"10012": "Butterfly jar", "11260": "Impling jar", "10033": "Chinchompa", "10034": "Red chinchompa",
+              "10092": "Ferret", "10149": "Swamp lizard", "11238": "Baby impling jar", "10020": "Ruby harvest"}
+BNET_NPCS = {"5085": "Ruby harvest", "5084": "Sapphire glacialis", "5082": "Black warlock"}
+
+
+def bnet(**changes):
+    base = state(levels={"21": 50, "16": 1, "2": 1}, equipment=[10010], weapon=10010, inv={"10012": 1, "11260": 1},
+                 durations={"6999": 3}, itemNames=BNET_ITEMS, npcNames=BNET_NPCS, loot=[], hasClue=False)
     base.update(changes)
     return base
 
@@ -209,6 +227,50 @@ def requests():
     cases.append(dict(state=state(objects=[dict(id=19187, loc=[2610, 2900, 0], rot=0)]), ops=[
         op("useWith", object=0, item=1963), op("login"), op("useWith", object=0, item=1963),
         op("set", state=dict(name="")), op("useWith", object=0, item=1963)]))
+    # Butterfly and impling netting (BNetTypes, BNetPulse, HunterNetPlugin), HunterItemPlugin's release and loot,
+    # and ImplingJarListener's loot. BNetPulse.isSuccessful and ImplingNode.isBroken divide by an unseeded
+    # `new Random()` draw and getChanceItem shuffles with Collections.shuffle: every case is designed so that its
+    # outcome holds for any of those draws (a catch succeeds at the largest divisor; no case reaches the shuffle).
+    cases.append(dict(state=bnet(), ops=[op("bnetTable"), op("jarTables"), op("bnetInstall"), op("jarDefine")]))
+    cases.append(dict(state=bnet(npcs=[npc(id=5073)]), ops=[op("catch", npc=0), UPDATE]))
+    for changes, n in [(dict(levels={"21": 14}), 5085), (dict(weapon=1277, equipment=[1277, 10010]), 5085),
+                       (dict(weapon=10010, equipment=[]), 5085), (dict(weapon=None, equipment=[]), 6055),
+                       (dict(inv={}), 5085), (dict(inv={}), 6055), (dict(inv={}, levels={"21": 99}), 1035),
+                       (dict(levels={"21": 16}), 1028), (dict(levels={"21": 99}, weapon=11259, equipment=[11259]), 5084)]:
+        cases.append(dict(state=bnet(npcs=[npc(id=n)], **changes), ops=[op("catch", npc=0), UPDATE, UPDATE, UPDATE]))
+    for flag in ["invisible", "dead"]:
+        cases.append(dict(state=bnet(npcs=[npc(id=5085, **{flag: True})]), ops=[op("catch", npc=0), UPDATE]))
+    # Catches that succeed for any unseeded draw: Hunter 99 and a high RANDOM draw.
+    for n, changes in [(5085, {}), (7499, {}), (5083, {}), (5082, dict(weapon=11259, equipment=[11259])),
+                       (6055, {}), (6055, dict(zone="puro puro")), (1033, dict(zone="puro puro")), (1032, {}),
+                       (6064, dict(inv={"11260": 2, "10012": 3}))]:
+        changes.setdefault("inv", {"10012": 3, "11260": 3})
+        cases.append(dict(state=bnet(npcs=[npc(id=n)], levels={"21": 99}, draws=[98, 98], **changes), ops=[
+            op("catch", npc=0), UPDATE, UPDATE, UPDATE, op("catch", npc=0), UPDATE, UPDATE, op("tick", n=11),
+            op("catch", npc=0), UPDATE, UPDATE]))
+    # Requirements lost mid-pulse, the NPC gone invisible, a stop.
+    hit = dict(npcs=[npc(id=5085)], levels={"21": 99}, draws=[98])
+    cases.append(dict(state=bnet(**hit), ops=[op("catch", npc=0), UPDATE, op("set", state=dict(weapon=1277)), UPDATE, UPDATE]))
+    cases.append(dict(state=bnet(**hit), ops=[op("catch", npc=0), UPDATE, op("set", state=dict(inv={})), UPDATE, UPDATE]))
+    cases.append(dict(state=bnet(**hit), ops=[op("catch", npc=0), UPDATE,
+                                              op("set", state=dict(npcs=[npc(id=5085, invisible=True)])), UPDATE]))
+    cases.append(dict(state=bnet(**hit), ops=[op("catch", npc=0), op("stop"), UPDATE]))
+    # HunterItemPlugin: release and loot.
+    for item, amount, inv in [(10033, 1, {"10033": 1}), (10033, 5, {"10033": 5}), (10034, 2, {}), (10092, 1, {"10092": 1}),
+                              (10149, 1, {"10149": 1}), (10020, 1, {"10020": 1}), (10014, 1, {"10014": 1}),
+                              (10016, 1, {}), (995, 1, {"995": 1}), (11238, 1, {"11238": 1})]:
+        cases.append(dict(state=bnet(inv=inv), ops=[op("itemOption", item=item, amount=amount, option="release"),
+                                                    op("itemOption", item=item, amount=amount, option="examine")]))
+    for item, free in [(10014, 5), (995, 5), (11238, 0), (11256, 0)]:
+        cases.append(dict(state=bnet(inv={str(item): 1}, free=free), ops=[op("itemOption", item=item, amount=1, option="loot")]))
+    # ImplingJarListener: the declared roll, with and without a clue, an empty roll, a missing jar, two jars.
+    for jar, clue, loot, inv, amount in [(11238, False, [[1755, 1]], {"11238": 1}, 1), (11238, True, [[1755, 1]], {"11238": 1}, 1),
+                                         (11248, True, [[556, 40], [1, 1]], {"11248": 1}, 1), (11256, False, [], {"11256": 1}, 1),
+                                         (11250, False, [[5100, 1]], {}, 1), (11254, False, [[811, 70]], {"11254": 2}, 2),
+                                         (11252, False, [[0, 1]], {"11252": 1}, 1), (995, False, [[1, 1]], {"995": 1}, 1),
+                                         (10014, True, [[1, 1]], {"10014": 1}, 1)]:
+        cases.append(dict(state=bnet(hasClue=clue, loot=loot, inv=inv), ops=[op("jarDefine"), op("jarLoot", item=jar, amount=amount)]))
+    cases.append(dict(state=bnet(loot=[[1, 1]], inv={"11238": 1}), ops=[op("jarLoot", item=11238, amount=1)]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases

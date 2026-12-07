@@ -4,12 +4,13 @@
 //! recording world does (oracle/hunter/adapters/oracle/W.java), and every
 //! recorded call is logged in the same form; each operation's result and
 //! log must equal the original's.
+use rs09_server::world::hunter::bnet::{self, BNetPulse};
 use rs09_server::world::hunter::{
     self as hunter, CatchPulse, Error, Host, Hunting, Loc, Placement, Result, SkillPulse, Target,
     Trap, Who, data,
 };
 use serde_json::{Map, Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 fn bits(v: f64) -> String {
     format!("d:{:016x}", v.to_bits())
@@ -36,6 +37,11 @@ pub struct World {
     hunting: Hunting<(), usize>,
     pulse: Option<SkillPulse<usize, usize>>,
     world: Vec<CatchPulse<(), usize>>,
+    /// The BNetPulse the pulse manager last ran (in place of `pulse`).
+    bnet: Option<BNetPulse<usize>>,
+    /// The handlers the plugins' newInstance and the listener registered.
+    registered: BTreeSet<String>,
+    jar_defined: bool,
 }
 impl World {
     fn emit(&mut self, row: Value) {
@@ -195,6 +201,7 @@ impl Host for World {
         Ok(())
     }
     fn run_pulse(&mut self, p: &(), mut pulse: SkillPulse<usize, usize>) -> Result<()> {
+        self.bnet = None;
         self.emit(json!(["run", "player"]));
         let started = pulse.start(self, p);
         let running = pulse.base.running;
@@ -394,6 +401,221 @@ impl Host for World {
     }
 }
 
+impl bnet::Host for World {
+    type Player = ();
+    type Npc = usize;
+    fn ticks(&mut self) -> Result<i32> {
+        Ok(self.number("ticks"))
+    }
+    fn random(&mut self, max: i32) -> Result<i32> {
+        Host::random(self, max)
+    }
+    fn unseeded_next_int(&mut self, bound: i32) -> Result<i32> {
+        // Not recorded: the JVM's own unseeded generator. The cases are
+        // designed so that the outcome holds for any draw; this answers the
+        // largest.
+        Ok(bound - 1)
+    }
+    fn shuffle(&mut self, _: usize) -> Result<Vec<usize>> {
+        Err(Error::Binding("no case reaches Collections.shuffle".into()))
+    }
+    fn level(&mut self, _: &(), skill: i32) -> Result<i32> {
+        self.emit(json!(["level", "player", skill]));
+        Ok(self.state["levels"]
+            .get(skill.to_string())
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as i32)
+    }
+    fn add_experience(&mut self, p: &(), skill: i32, xp: f64) -> Result<()> {
+        Host::add_experience(self, p, skill, xp)
+    }
+    fn message(&mut self, p: &(), text: &str) -> Result<()> {
+        Host::message(self, p, text)
+    }
+    fn equipment_slot(&mut self, _: &(), slot: i32) -> Result<Option<i32>> {
+        self.emit(json!(["equipmentSlot", slot]));
+        if slot != bnet::SLOT_WEAPON {
+            return Ok(None);
+        }
+        Ok(self
+            .state
+            .get("weapon")
+            .and_then(Value::as_i64)
+            .map(|v| v as i32))
+    }
+    fn equipped(&mut self, p: &(), id: i32) -> Result<bool> {
+        Host::equipped(self, p, id)
+    }
+    fn contains(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        Host::contains(self, p, id, amount)
+    }
+    fn free_slots(&mut self, p: &()) -> Result<i32> {
+        Host::free_slots(self, p)
+    }
+    fn remove_item(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        Host::remove_item(self, p, id, amount)
+    }
+    fn add_item(&mut self, p: &(), id: i32, amount: i32) -> Result<()> {
+        Host::add_item(self, p, id, amount)
+    }
+    fn add_or_drop_inventory(&mut self, p: &(), id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["addOrDrop", id, amount]));
+        Host::add_item(self, p, id, amount)
+    }
+    fn remove_item_api(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["removeItem", "INVENTORY"]));
+        Host::remove_item(self, p, id, amount)
+    }
+    fn add_item_or_drop(&mut self, p: &(), id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["addItemOrDrop", id, amount]));
+        Host::add_item(self, p, id, amount)
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        Host::item_name(self, id)
+    }
+    fn npc_name(&mut self, id: i32) -> Result<String> {
+        self.emit(json!(["npcName", id]));
+        Ok(self.state["npcNames"]
+            .get(id.to_string())
+            .and_then(Value::as_str)
+            .unwrap_or("null")
+            .to_owned())
+    }
+    fn animate(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["animate", "player", id, "MID"]));
+        Ok(())
+    }
+    fn graphics(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["graphics", "player", id]));
+        Ok(())
+    }
+    fn audio(&mut self, p: &(), id: i32) -> Result<()> {
+        Host::audio(self, p, id, 0, None, 8)
+    }
+    fn lock(&mut self, _: &(), ticks: i32) -> Result<()> {
+        Host::lock(self, &Who::Player(()), ticks)
+    }
+    fn in_zone(&mut self, _: &(), name: &str) -> Result<bool> {
+        self.emit(json!(["inZone", name]));
+        Ok(self.state.get("zone").and_then(Value::as_str) == Some(name))
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Host::animation_duration(self, id)
+    }
+    fn run_pulse(&mut self, p: &(), mut pulse: BNetPulse<usize>) -> Result<()> {
+        self.pulse = None;
+        self.emit(json!(["run", "player"]));
+        let started = pulse.start(self, p);
+        let running = pulse.running;
+        self.bnet = Some(pulse);
+        started?;
+        if running {
+            self.emit(json!(["submit"]));
+        }
+        Ok(())
+    }
+    fn npc_invisible(&mut self, n: &usize) -> Result<bool> {
+        Host::npc_invisible(self, n)
+    }
+    fn npc_active(&mut self, _: &usize) -> Result<bool> {
+        Ok(true)
+    }
+    fn npc_dead(&mut self, n: &usize) -> Result<bool> {
+        self.emit(json!(["isDead", format!("n{n}")]));
+        Ok(self.npc(*n)["dead"] == Value::Bool(true))
+    }
+    fn npc_attribute(&mut self, n: &usize, key: &str, default: i32) -> Result<i32> {
+        self.emit(json!(["getAttribute", format!("n{n}"), key]));
+        Ok(*self
+            .attributes
+            .get(&(format!("n{n}"), key.to_owned()))
+            .unwrap_or(&default))
+    }
+    fn npc_set_attribute(&mut self, n: &usize, key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["setAttribute", format!("n{n}"), key, value]));
+        self.attributes
+            .insert((format!("n{n}"), key.to_owned()), value);
+        Ok(())
+    }
+    fn npc_finalize_death(&mut self, n: &usize, p: &()) -> Result<()> {
+        Host::npc_finalize_death(self, n, p)
+    }
+    fn npc_move_step(&mut self, n: &usize) -> Result<()> {
+        Host::move_step(self, &Who::Npc(*n))
+    }
+    fn has_clue(&mut self, _: &()) -> Result<bool> {
+        self.emit(json!(["hasClue"]));
+        Ok(self.state["hasClue"] == Value::Bool(true))
+    }
+    fn exclude_clues(&mut self, jar: usize) -> Result<()> {
+        let slots = rs09_server::world::drop_tables::CLUE_SCROLL_SLOTS;
+        self.emit(json!(["excluding", bnet::JARS[jar].name, slots]));
+        Ok(())
+    }
+    fn roll(&mut self, jar: usize, excluded: bool) -> Result<Vec<(i32, i32)>> {
+        self.emit(json!(["roll", bnet::JARS[jar].name, excluded]));
+        Ok(self.state["loot"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| (p[0].as_i64().unwrap() as i32, p[1].as_i64().unwrap() as i32))
+            .collect())
+    }
+}
+
+fn bnet_table() -> Value {
+    let types: Vec<Value> = bnet::BNET
+        .iter()
+        .map(|t| {
+            let mut row = json!({
+                "name": t.name,
+                "class": if t.imp.is_some() { "ImplingNode" } else { "BNetNode" },
+                "npcs": t.npcs,
+                "levels": t.levels,
+                "xp": t.experience.iter().map(|x| bits(*x)).collect::<Vec<_>>(),
+                "graphics": t.graphics,
+                "reward": [[t.reward, 1]],
+            });
+            if let Some(imp) = &t.imp {
+                row["respawn"] = json!(imp.respawn);
+                row["loot"] = imp
+                    .loot
+                    .iter()
+                    .map(|(id, min, _, f)| json!([id, min, bits(f64::from(bnet::RATES[*f]))]))
+                    .collect();
+            }
+            row
+        })
+        .collect();
+    let implings: Vec<&str> = bnet::BNET
+        .iter()
+        .filter(|t| t.imp.is_some())
+        .map(|t| t.name)
+        .collect();
+    json!({"types": types, "implings": implings})
+}
+
+fn jar_tables() -> Value {
+    let jars: Vec<Value> = bnet::JARS
+        .iter()
+        .map(|j| {
+            let slot = match j.clue {
+                bnet::Clue::Easy => rs09_server::world::drop_tables::SLOT_CLUE_EASY,
+                bnet::Clue::Medium => rs09_server::world::drop_tables::SLOT_CLUE_MEDIUM,
+                bnet::Clue::Hard => rs09_server::world::drop_tables::SLOT_CLUE_HARD,
+            };
+            let mut entries: Vec<Value> = j
+                .items
+                .iter()
+                .map(|(id, min, max, w)| json!([id, min, max, bits(*w), false]))
+                .collect();
+            entries.push(json!([slot, 1, 1, bits(j.clue_weight), false]));
+            json!({"name": j.name, "jar": j.jar, "entries": entries})
+        })
+        .collect();
+    json!({"jars": jars, "ids": bnet::jar_ids()})
+}
+
 fn items(list: &[(i32, i32)]) -> Value {
     list.iter().map(|(i, a)| json!([i, a])).collect()
 }
@@ -552,6 +774,18 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             let w = wrapper_of(world, object())?;
             hunter::bait(world, w, num("item")).map(|()| Value::Null)
         }
+        "update" if world.bnet.is_some() => {
+            let mut pulse = world.bnet.take().unwrap();
+            let done = pulse.update(world, &());
+            world.bnet = Some(pulse);
+            done.map(|d| json!(d))
+        }
+        "stop" if world.bnet.is_some() => {
+            let mut pulse = world.bnet.take().unwrap();
+            let stopped = pulse.stop(world, &());
+            world.bnet = Some(pulse);
+            stopped.map(|()| Value::Null)
+        }
         "update" => {
             let mut pulse = world.pulse.take().ok_or(Error::Null)?;
             let done = pulse.update(world, &());
@@ -607,6 +841,49 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
         "useWith" => {
             hunter::use_with_trap(world, &(), &object(), num("item")).map(|()| json!(true))
         }
+        "bnetTable" => Ok(bnet_table()),
+        "jarTables" => Ok(jar_tables()),
+        "bnetInstall" => {
+            for id in bnet::net_plugin_npcs() {
+                world.registered.insert(format!(
+                    "npc|option:catch|{id}|HunterPlugin$HunterNetPlugin"
+                ));
+            }
+            world
+                .registered
+                .insert("itemGlobal|release|-1|HunterPlugin$HunterItemPlugin".into());
+            for id in bnet::item_plugin_loot_ids() {
+                world.registered.insert(format!(
+                    "item|option:loot|{id}|HunterPlugin$HunterItemPlugin"
+                ));
+            }
+            Ok(json!(world.registered))
+        }
+        "jarDefine" => {
+            for id in bnet::jar_ids() {
+                world.registered.insert(format!(
+                    "listener.ITEM|loot|{id}|{}$defineListeners$1",
+                    bnet::JAR_LISTENER_CLASS
+                ));
+            }
+            world.jar_defined = true;
+            Ok(json!(world.registered))
+        }
+        "catch" => {
+            let n = num("npc") as usize;
+            let id = world.npc(n)["id"].as_i64().unwrap() as i32;
+            bnet::catch_npc(world, &(), &n, id).map(|b| json!(b))
+        }
+        "itemOption" => {
+            let option = op["option"].as_str().unwrap();
+            bnet::item_option(world, &(), num("item"), num("amount"), option).map(|b| json!(b))
+        }
+        "jarLoot" => {
+            if !world.jar_defined {
+                return Err(Error::Null);
+            }
+            bnet::jar_loot(world, &(), num("item"), num("amount")).map(|b| json!(b))
+        }
         other => panic!("unknown operation {other}"),
     }
 }
@@ -630,6 +907,9 @@ pub fn replay(case: &Value) -> Value {
         hunting: Hunting::default(),
         pulse: None,
         world: Vec::new(),
+        bnet: None,
+        registered: BTreeSet::new(),
+        jar_defined: false,
     };
     for o in world.state["objects"].as_array().unwrap().clone() {
         let s = world
@@ -650,6 +930,7 @@ pub fn replay(case: &Value) -> Value {
             Ok(value) => result.insert("result".into(), value),
             Err(Error::Index) => result.insert("throws".into(), json!("Index")),
             Err(Error::Null) => result.insert("throws".into(), json!("Null")),
+            Err(Error::Cast) => result.insert("throws".into(), json!("Cast")),
             Err(Error::Arithmetic) => {
                 result.insert("throws".into(), json!("java.lang.ArithmeticException"))
             }

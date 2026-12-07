@@ -38,5 +38,5 @@ fn native_hunter_matches_the_original_cases() {
             operations += 1;
         }
     }
-    assert!(operations >= 684, "{operations} operations compared");
+    assert!(operations >= 1313, "{operations} operations compared");
 }

@@ -1064,6 +1064,19 @@ impl item_option::Context for Ctx<'_> {
                 .hunter_item_option(&p, target, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_hunter_item_plugin(&h) {
+            // HunterItemPlugin.handle(player, item, option) (super::items::hunter).
+            let p = self.player_of(player)?;
+            let (id, amount) = {
+                let item = Self::item(node)?;
+                let item = item.read();
+                (item.id(), item.amount())
+            };
+            return self
+                .0
+                .hunter_item_plugin(&p, id, amount, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         let extinguish = Live::is_extinguish_plugin(&h);
         if !Live::is_summon_plugin(&h) && !extinguish {
             return refused(&format!(
@@ -1642,6 +1655,18 @@ impl listeners::Context for Ctx<'_> {
                 .0
                 .shop_listener(shop.0, &P(player.clone()), &P(npc.clone()))
                 .map_err(lerr);
+        }
+        // ImplingJarListener's "loot" (super::hunter).
+        if f.value::<hunter::ImplingJarListener>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Item(item) = n else {
+                return Err(listeners::Error::Type);
+            };
+            let (id, amount) = {
+                let item = item.read();
+                (item.id(), item.amount())
+            };
+            return self.0.impling_jar_loot(&player, id, amount).map_err(lerr);
         }
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);

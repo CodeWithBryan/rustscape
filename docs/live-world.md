@@ -1805,11 +1805,18 @@ reach with `dev = false`.
   pulses (after the world runner's other pulses) and HunterNPC's
   `updateLocation`, `getMovementDestination` and `handleDrops`, and
   HuntingItemUseWithHandler on the set traps; trap
-  sounds are plain synth sounds. HunterNetPlugin, HunterItemPlugin,
-  FalconryActivityPlugin, pitfalls, tracking
-  and implings are not ported; a ground trap's "lay", an NPC's
-  `faceLocation`, the magic box's positioned graphic and the imp teleport
-  are refused by name. Thieving chests are
+  sounds are plain synth sounds. HunterNetPlugin's "catch" (a content NPC
+  handler running BNetPulse as a content pulse), HunterItemPlugin
+  ("release", a global item option, and "loot" on the jars) and
+  ImplingJarListener's "loot" (an InteractionListener, before the option
+  handler) are installed; the NPC "dead"/"looting" attributes BNetPulse
+  uses are kept in the hunter state and ImplingLoot's tables are made at
+  the first loot (the original makes them at the class scan).
+  FalconryActivityPlugin, pitfalls, tracking and the impling spawner
+  (ImplingController) are not ported; a ground trap's "lay", an NPC's
+  `faceLocation`, the magic box's positioned graphic, the imp teleport and
+  the "puro puro" zone (PuroPuroPlugin, asked for an impling's experience
+  inside Puro Puro's region) are refused by name. Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):

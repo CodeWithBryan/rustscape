@@ -10,6 +10,13 @@ import content.global.skill.hunter.TrapNode;
 import content.global.skill.hunter.TrapSetting;
 import content.global.skill.hunter.TrapWrapper;
 import content.global.skill.hunter.Traps;
+import content.global.skill.hunter.bnet.BNetNode;
+import content.global.skill.hunter.bnet.BNetTypes;
+import content.global.skill.hunter.bnet.ImplingNode;
+import content.global.handlers.item.ImplingJarListener;
+import content.global.handlers.item.ImplingLoot;
+import core.api.utils.WeightedItem;
+import core.game.node.item.ChanceItem;
 import core.game.event.TickEvent;
 import core.game.interaction.NodeUsageEvent;
 import core.game.node.Node;
@@ -59,7 +66,9 @@ public final class Oracle {
         }
         for (Object o : (JSONArray) W.state.get("npcs")) {
             JSONObject n = (JSONObject) o;
-            NPC npc = new HunterNPC().construct(((Number) n.get("id")).intValue(), W.location(n.get("loc")));
+            int id = ((Number) n.get("id")).intValue();
+            // A netted NPC (butterflies, implings) is a plain NPC: HunterNPC is the trap NPCs' class.
+            NPC npc = Traps.getNode(id) == null ? new NPC(id, W.location(n.get("loc"))) : new HunterNPC().construct(id, W.location(n.get("loc")));
             W.npcs.add(npc);
         }
         JSONArray results = new JSONArray();
@@ -152,6 +161,66 @@ public final class Oracle {
         out.put("traps", all);
         out.put("nets", nets);
         out.put("npcIds", ints(new HunterNPC().getIds()));
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object bnetTable() {
+        JSONArray all = new JSONArray();
+        for (BNetTypes t : BNetTypes.values()) {
+            BNetNode n = t.getNode();
+            JSONObject row = new JSONObject();
+            row.put("name", t.name());
+            row.put("class", n.getClass().getSimpleName());
+            row.put("npcs", ints(n.getNpcs()));
+            row.put("levels", ints(n.getLevels()));
+            JSONArray xp = new JSONArray();
+            for (double d : n.getExperiences()) xp.add(W.bits(d));
+            row.put("xp", xp);
+            JSONArray gfx = null;
+            if (n.getGraphics() != null) { gfx = new JSONArray(); for (core.game.world.update.flag.context.Graphics g : n.getGraphics()) gfx.add(g.getId()); }
+            row.put("graphics", gfx);
+            row.put("reward", items(new Item[] { n.getReward() }));
+            if (n instanceof ImplingNode) {
+                ImplingNode imp = (ImplingNode) n;
+                row.put("respawn", imp.getRespawnTime());
+                JSONArray loot = new JSONArray();
+                for (ChanceItem c : imp.getLoot()) {
+                    JSONArray e = new JSONArray();
+                    e.add(c.getId()); e.add(c.getAmount()); e.add(W.bits(c.getChanceRate()));
+                    loot.add(e);
+                }
+                row.put("loot", loot);
+            }
+            all.add(row);
+        }
+        JSONArray implings = new JSONArray();
+        for (ImplingNode imp : BNetTypes.getImplings()) implings.add(java.util.Arrays.asList(BNetTypes.values()).stream().filter(t -> t.getNode() == imp).findFirst().get().name());
+        JSONObject out = new JSONObject();
+        out.put("types", all);
+        out.put("implings", implings);
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object jarTables() {
+        JSONArray all = new JSONArray();
+        for (ImplingLoot l : ImplingLoot.values()) {
+            JSONObject row = new JSONObject();
+            row.put("name", l.name());
+            row.put("jar", l.getJarId());
+            JSONArray entries = new JSONArray();
+            for (WeightedItem w : l.getTable().getEntries()) {
+                JSONArray e = new JSONArray();
+                e.add(w.getId()); e.add(w.getMinAmt()); e.add(w.getMaxAmt()); e.add(W.bits(w.getWeight())); e.add(w.getGuaranteed());
+                entries.add(e);
+            }
+            row.put("entries", entries);
+            all.add(row);
+        }
+        JSONObject out = new JSONObject();
+        out.put("jars", all);
+        out.put("ids", ints(new ImplingJarListener().getJARS()));
         return out;
     }
 
@@ -283,6 +352,29 @@ public final class Oracle {
                 }
                 return new JSONArray() {{ addAll(W.registered); }};
             }
+            case "bnetTable": return bnetTable();
+            case "jarTables": return jarTables();
+            case "bnetInstall": {
+                // HunterPlugin.newInstance's ClassScanner.definePlugin(new HunterNetPlugin()) and (new HunterItemPlugin()).
+                try {
+                    new HunterPlugin.HunterNetPlugin().newInstance(null);
+                    new HunterPlugin.HunterItemPlugin().newInstance(null);
+                } catch (Throwable e) {
+                    throw new IllegalStateException(e);
+                }
+                return new JSONArray() {{ addAll(W.registered); }};
+            }
+            case "jarDefine": {
+                // ClassScanner's InteractionListener branch: the constructor, then defineListeners().
+                new content.global.handlers.item.ImplingJarListener().defineListeners();
+                return new JSONArray() {{ addAll(W.registered); }};
+            }
+            case "catch":
+                return new HunterPlugin.HunterNetPlugin().handle(W.player, W.npcs.get(num(op, "npc")), "catch");
+            case "itemOption":
+                return new HunterPlugin.HunterItemPlugin().handle(W.player, new Item(num(op, "item"), num(op, "amount")), (String) op.get("option"));
+            case "jarLoot":
+                return W.listener.invoke(W.player, new Item(num(op, "item"), num(op, "amount")));
             case "useIds": return ints(HunterPlugin.HuntingItemUseWithHandler.getIds());
             case "useWith": {
                 // The used item first, the trap second (an item used on a scenery).

@@ -41,6 +41,15 @@ impl Live {
         if !self.inner.players.contains_key(&p.node()) {
             return;
         }
+        // HunterNetPlugin's "catch" (super::super::items::hunter).
+        if class == crate::world::hunter::bnet::NET_PLUGIN_CLASS {
+            if let Err(e) = self.hunter_catch(&p, call.npc.node) {
+                self.inner
+                    .log_line(format!("HunterNetPlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         let Some(handler) = content::npc_option_handler::<Live>(class) else {
             self.inner
                 .log_line(format!("{class}: no native port of the NPC option handler"));
