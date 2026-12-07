@@ -9,9 +9,9 @@
 //! Joined: the canonical inventory, the dynamic level, the item
 //! definitions' names, messages, the interface manager, the interface
 //! config and item model frames, the experience, the animator and the
-//! synth sound. Not joined: the Slayer ring's unlock (slayer is not
-//! ported: the flag answers false by name, so the ring is refused except
-//! through Make-X, whose handler does not read the flag in the original).
+//! synth sound. The Slayer ring's unlock reads the player's slayer flags
+//! (`live/slayer.rs`); Make-X's handler does not read the flag in the
+//! original.
 use super::{
     super::host::Live,
     Ctx, Node, P,
@@ -115,11 +115,8 @@ impl Host for Crafter<'_> {
         Ok(())
     }
     fn ring_unlocked(&mut self) -> Result<bool> {
-        self.live
-            .inner
-            .not_ported
-            .default_answer("SlayerFlags.isRingUnlocked (slayer not ported: false)");
-        Ok(false)
+        // SlayerManager.getInstance(player).flags.isRingUnlocked() (live/slayer.rs).
+        Ok(self.live.slayer_flags(&self.p).is_ring_unlocked())
     }
     fn send_input(&mut self, jewellery: &'static Jewellery) -> Result<()> {
         let p = self.p.clone();

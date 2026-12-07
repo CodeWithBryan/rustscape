@@ -449,6 +449,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),
+        slayer: Default::default(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
         shops: super::shopping::ShopState {
@@ -507,12 +508,14 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             stopping_pulses: Vec::new(),
             barbarian_spots: Vec::new(),
             familiar_follows: Vec::new(),
+            spell_motions: Vec::new(),
             npc_option_handlers: BTreeMap::new(),
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
             pulses_queued: None,
             pyramid: Default::default(),
             brim: Default::default(),
+            hunter: Default::default(),
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),
@@ -588,6 +591,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_doors()?;
     live.install_cow_milking()?;
     live.install_smelting()?;
+    live.install_bolt_interface();
     live.install_smithing()?;
     live.install_crafting_tools()?;
     live.install_crafting_wares()?;
@@ -595,13 +599,28 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_jewellery()?;
     live.install_crafting_leather()?;
     live.install_crafting_pottery()?;
+    live.install_cooking_recipes()?;
     live.install_crafting_weaving()?;
     live.install_agility()?;
     live.install_agility_listeners()?;
     live.install_crafting_armour()?;
+    live.install_slayer_handlers()?;
+    if crate::startup::scan::section("scan.initializable")
+        .contains(&crate::world::slayer::rewards::CLASS)
+    {
+        live.install_slayer_rewards();
+    }
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_hunter()?;
+    // ImplingJarListener (an InteractionListener of the contentInterfaces scan).
+    live.install_impling_jars()?;
+    live.install_runecrafting()?;
+    live.round.runecrafting.formula_revision =
+        configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
+            .as_i64()
+            .ok_or("configuration has no RUNECRAFTING_FORMULA_REVISION")? as i32;
     live.install_chests()?;
     live.install_pick_doors()?;
     live.install_familiars()?;

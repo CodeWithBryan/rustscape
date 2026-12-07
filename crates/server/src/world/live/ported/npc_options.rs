@@ -41,6 +41,45 @@ impl Live {
         if !self.inner.players.contains_key(&p.node()) {
             return;
         }
+        // HunterNetPlugin's "catch" (super::super::items::hunter).
+        if class == crate::world::hunter::bnet::NET_PLUGIN_CLASS {
+            if let Err(e) = self.hunter_catch(&p, call.npc.node) {
+                self.inner
+                    .log_line(format!("HunterNetPlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
+        if class == super::super::slayer::REWARDS_MASTER_CLASS {
+            // SlayerMasterPlugin (super::super::slayer): always true.
+            if let Err(e) = self.slayer_master_rewards(&p) {
+                self.inner
+                    .log_line(format!("SlayerMasterPlugin failed: {e:?}"));
+            }
+            return;
+        }
+        if class == crate::world::runecrafting::PLUGIN_CLASS {
+            // RunecraftingPlugin's "teleport" (super::super::items::runecrafting).
+            let npc = P(call.npc.clone());
+            let node = crate::world::runecrafting::Node {
+                kind: crate::world::runecrafting::Kind::Npc,
+                id: self.inner.npcs.rows.get(&npc.node()).map_or(-1, |r| r.id),
+                location: None,
+            };
+            match self.runecrafting_handle(&p, &node, Some(&npc), &call.option) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let _ = self
+                        .inner
+                        .message(&p, crate::world::legacy_interaction::NOTHING);
+                }
+                Err(e) => self
+                    .inner
+                    .log_line(format!("RunecraftingPlugin failed: {e:?}")),
+            }
+            self.inner.drain(&p);
+            return;
+        }
         let Some(handler) = content::npc_option_handler::<Live>(class) else {
             self.inner
                 .log_line(format!("{class}: no native port of the NPC option handler"));

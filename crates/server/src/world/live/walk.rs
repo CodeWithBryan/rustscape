@@ -76,6 +76,9 @@ pub struct Walk {
     /// The familiars' follow pulses' option handles with their NPC
     /// (super::familiars): their `pulse()` answers false.
     pub familiar_follows: Vec<(crate::world::interaction::OptionHandle, Node)>,
+    /// `SpellListeners.run`'s movement pulses to a spell's target node
+    /// (super::modern_spells): their `update()` override and `pulse()`.
+    pub spell_motions: Vec<super::modern_spells::SpellMotion>,
     /// `NPCDefinition.setOptionHandler`'s global handlers by option name
     /// (FamiliarNPCOptionPlugin's five, super::familiars).
     pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
@@ -99,6 +102,9 @@ pub struct Walk {
     /// (super::items::agility): the zone's `move` is asked from the
     /// walking queue too.
     pub brim: super::items::agility::BrimTraps,
+    /// Hunter's trap framework (super::items::hunter): with the scene, so
+    /// the NPC movement hooks reach it.
+    pub hunter: super::items::hunter::HunterState,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -219,11 +225,27 @@ pub enum Deferred {
     /// A ported content NPC option handler (its scanned class) reached by
     /// the legacy arrival (super::ported).
     ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
+    /// HunterPlugin's option on a ground item (a trap's "lay"), run with
+    /// the whole world (super::items::hunter).
+    HunterGround {
+        player: Node,
+        item: crate::world::ground_item::Handle,
+        option: String,
+    },
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
+    /// `SpellListeners.run`'s movement pulse reached its node
+    /// (super::modern_spells): `true` for the `update()` override's step
+    /// (face, walk reset, `pulse()`), `false` for the base arrival's
+    /// `pulse()`. Run with the whole world right after the runner's call.
+    SpellMotion(crate::world::interaction::OptionHandle, bool),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
     /// `Live::npc_tick_of` right after the walking call returns.
     NpcTimers(Node),
+    /// HunterManager's tick hook (`process(entity, TickEvent)`) of a
+    /// player's `Entity.tick`, run with the whole world right after the
+    /// walking call returns (super::items::hunter).
+    HunterTick(Node),
     /// `Entity.fullRestore()`'s `timers.removeTimer("poison")` and
     /// `("poison:immunity")` of an NPC.
     NpcRestoreTimers(Node),
@@ -270,6 +292,8 @@ pub struct WalkHost<'a> {
     pub combat: &'a mut super::combat::CombatWorld,
     /// `Entity.hooks` of every entity ([`super::events`]).
     pub entity_hooks: &'a mut super::events::EntityHooks,
+    /// The cache's varbit definitions (a morphing scenery's child).
+    pub varbits: &'a std::sync::Arc<rs09_cache::archive::Archive>,
 }
 
 impl WalkHost<'_> {
@@ -365,6 +389,50 @@ fn binding_debug(e: impl std::fmt::Debug) -> player_walk::Error {
 }
 
 impl player_walk::Services for WalkHost<'_> {
+    fn movement_update(
+        &mut self,
+        state: &mut State,
+        approach: &crate::world::interaction::Approach,
+    ) -> player_walk::Result<bool> {
+        // SpellListeners.run's `update()`: `player.location
+        // .withinMaxnormDistance(node.centerLocation, range) &&
+        // hasLineOfSight(player, node)`; the step itself runs with the whole
+        // world (Deferred::SpellMotion).
+        let Some(option) = approach.option.as_ref() else {
+            return Ok(false);
+        };
+        let Some(motion) = self
+            .walk
+            .spell_motions
+            .iter()
+            .find(|m| m.option.same(option))
+        else {
+            return Ok(false);
+        };
+        let (target, range) = (motion.target.clone(), motion.pulse.range);
+        let Some(here) = state.node_location(approach.player)? else {
+            return Err(player_walk::Error::Null);
+        };
+        let centre = script_runtime::center_location(state, &target).map_err(binding_debug)?;
+        let [x, y, z] = here.coordinates();
+        let [cx, cy, cz] = centre.coordinates();
+        let near = z == cz && (cx - x).abs().max((cy - y).abs()) <= range;
+        if !near {
+            return Ok(false);
+        }
+        let sight = crate::world::pathfinding::projectile::can_reach(
+            &mut self.walk.scene.context(&mut self.walk.maps),
+            &ActorFootprint(state, approach.player),
+            Some(&ActorFootprint(state, target.node)),
+            false,
+        )
+        .map_err(binding_debug)?;
+        if sight {
+            self.deferred
+                .push(Deferred::SpellMotion(option.clone(), true));
+        }
+        Ok(sight)
+    }
     fn external_stop(
         &mut self,
         _: &mut State,
@@ -608,7 +676,18 @@ impl player_walk::Services for WalkHost<'_> {
                     crate::world::entity_events::EventClass::Tick,
                     || super::events::LiveEvent::Tick { ticks },
                 )
-                .map_err(binding)?
+                .map_err(binding)?;
+                // HunterManager's hook (super::items::hunter).
+                if self
+                    .walk
+                    .hunter
+                    .hunting
+                    .tick_hooks
+                    .iter()
+                    .any(|(q, _)| *q == n)
+                {
+                    self.deferred.push(Deferred::HunterTick(n));
+                }
             }
             Event::Skills(n) => {
                 // Skills.pulse(): returns at once (restoration is the
@@ -781,6 +860,18 @@ impl player_walk::Services for WalkHost<'_> {
                 self.deferred.push(Deferred::Listener(option.clone()));
                 return Ok(true);
             }
+            // SpellListeners.run's movement pulse: `pulse()` runs the body
+            // with the whole world and answers true (super::modern_spells).
+            if self
+                .walk
+                .spell_motions
+                .iter()
+                .any(|m| m.option.same(option))
+            {
+                self.deferred
+                    .push(Deferred::SpellMotion(option.clone(), false));
+                return Ok(true);
+            }
             // A familiar's startFollowing pulse: `pulse()` answers false
             // (super::familiars).
             if super::familiars::is_familiar_follow(&self.walk.familiar_follows, option) {
@@ -871,6 +962,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Wheel => return Ok(None),
                 // FireOvenPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Oven => return Ok(None),
+                // DairyChurnOptionPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::Churn => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Loom => return Ok(None),
                 // BarbarianOutpostCourse.getDestination(node, n).
@@ -1004,6 +1097,32 @@ impl player_walk::Services for WalkHost<'_> {
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
+                // HunterPlugin.getDestination(node, n): from a bird snare's
+                // own tile, the tile one step the player's way.
+                super::scenery::SceneryPlugin::Hunter => {
+                    let (name, at) = {
+                        let o = object.read();
+                        (o.name.clone().unwrap_or_default(), o.location.clone())
+                    };
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "HunterPlugin.getDestination without an entity".into(),
+                        ));
+                    };
+                    if !name.starts_with("Bird")
+                        || state.node_location(mover)?.map(|l| l.coordinates())
+                            != Some(at.coordinates())
+                    {
+                        return Ok(None);
+                    }
+                    let actor = state.actor(mover)?;
+                    let direction = actor.queue.state.read().entity.direction;
+                    let (dx, dy) = direction.ok_or(player_walk::Error::Null)?.step();
+                    let [x, y, z] = at.coordinates();
+                    return Ok(Some(Location::new(x + dx, y + dy, z)));
+                }
+                // RunecraftingPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::Runecrafting => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
@@ -1074,15 +1193,48 @@ impl player_walk::Services for WalkHost<'_> {
         }
         // An NPC option handler's getDestination: OptionHandler's null.
         // FamiliarNPCOptionPlugin (super::familiars) and the ported content
-        // handlers (super::ported, GameInstructorPlugin) do not override it.
+        // handlers (super::ported, GameInstructorPlugin) and RunecraftingPlugin
+        // (Aubury's and Cromperty's Teleport) do not override it.
         if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
             (&service, target)
             && self.npcs.rows.contains_key(&target)
             && let Ok(handler) = self.walk.ground.options.handler(*id)
             && (super::host::Live::is_familiar_npc_plugin(&handler)
-                || super::host::Live::content_npc_handler_class(&handler).is_some())
+                || super::host::Live::content_npc_handler_class(&handler).is_some()
+                || super::host::Live::is_runecrafting_plugin(&handler))
         {
             return Ok(None);
+        }
+        // HunterPlugin.getDestination(node, n) of a ground trap: from a bird
+        // snare's own tile, the tile one step the player's way.
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && let Ok(item) = state.ground(target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && super::host::Live::is_hunter_plugin(&handler)
+        {
+            let (name, at) = {
+                let g = item.read();
+                let id = g.item.read().id();
+                let name = self.walk.ground.definitions.for_id(id).read().name.clone();
+                let name = name.unwrap_or_else(|| "null".into());
+                (name, g.location.clone().ok_or(player_walk::Error::Null)?)
+            };
+            let Some(mover) = mover else {
+                return Err(player_walk::Error::Binding(
+                    "HunterPlugin.getDestination without an entity".into(),
+                ));
+            };
+            if !name.starts_with("Bird")
+                || state.node_location(mover)?.map(|l| l.coordinates()) != Some(at.coordinates())
+            {
+                return Ok(None);
+            }
+            let actor = state.actor(mover)?;
+            let direction = actor.queue.state.read().entity.direction;
+            let (dx, dy) = direction.ok_or(player_walk::Error::Null)?.step();
+            let [x, y, z] = at.coordinates();
+            return Ok(Some(Location::new(x + dx, y + dy, z)));
         }
         // OptionHandler.getDestination: PickupPlugin's is null (the default
         // destination); no other handler is installed.

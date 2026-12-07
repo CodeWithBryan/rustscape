@@ -146,7 +146,12 @@ pub fn on_impact(
     state: &mut BattleState<Live>,
 ) -> crate::world::combat_swing::Result<()> {
     if npc_class(live, victim.node()).is_none() {
-        return nb::combat::on_impact(live, victim, attacker, state);
+        nb::combat::on_impact(live, victim, attacker, state)?;
+        if live.slayer_class(victim) == Some(super::slayer::SlayerClass::Banshee) {
+            // BansheeNPC.onImpact after super.onImpact.
+            live.banshee_on_impact(victim, state)?;
+        }
+        return Ok(());
     }
     let mut h = Classes {
         live,
@@ -170,6 +175,10 @@ pub fn swing_handler(
         .get(&npc.node())
         .and_then(|row| row.class);
     match class {
+        None if live.slayer_class(npc) == Some(super::slayer::SlayerClass::Banshee) => {
+            // BansheeNPC.getSwingHandler: COMBAT_HANDLER.
+            Ok(live.banshee_handler())
+        }
         None => nb::combat::npc_swing_handler(live, npc),
         Some(crate::world::creatures::classes::WorldClass::Dragon(dragon)) => {
             super::dragons::combat_action(live, npc, dragon)
@@ -325,13 +334,9 @@ impl nc::Host for Classes<'_, '_> {
     fn is_invisible(&mut self, _: &P) -> nc::Result<bool> {
         refuse("NPC.isInvisible from an NPC class body (idle content)")
     }
-    fn task_level(&mut self, _: &P) -> nc::Result<Option<i32>> {
-        // NPC.getTask(): Tasks.forId is not ported (no task).
-        self.live
-            .inner
-            .not_ported
-            .default_answer("NPC.getTask (null: Tasks.forId is not ported)");
-        Ok(None)
+    fn task_level(&mut self, npc: &P) -> nc::Result<Option<i32>> {
+        // NPC.getTask(): Tasks.forId(id) as configure() set it.
+        Ok(super::slayer::npc_task_level(self.row(npc)?.id).map(|t| t.level_req))
     }
     fn send_chat(&mut self, entity: &P, text: &str) -> nc::Result<bool> {
         if self.live.inner.is_npc_node(entity.node()) {

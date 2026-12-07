@@ -315,9 +315,49 @@ pub fn has_runes<H: Host>(
     player: &H::Node,
     runes: &[(i32, i32)],
 ) -> Result<Option<(i32, i32)>> {
+    struct Via<'a, H: Host>(&'a mut H, &'a H::Node);
+    impl<H: Host> RuneServices for Via<'_, H> {
+        type Error = Error;
+        fn weapon(&mut self) -> Result<Option<i32>> {
+            self.0.equipment(self.1, super::slot::WEAPON)
+        }
+        fn inventory_amount(&mut self, id: i32) -> Result<i32> {
+            self.0.inventory_amount(self.1, id)
+        }
+    }
+    match rune_cost(&mut Via(h, player), runes)? {
+        Err(missing) => Ok(Some(missing)),
+        Ok(remove) => {
+            h.set_attribute(player, SPELL_RUNES, Value::Items(remove))?;
+            Ok(None)
+        }
+    }
+}
+
+/// The two reads `SpellUtils.hasRunes` makes of the player: the weapon
+/// slot (`equipment.get(3)`, once per listed rune) and an inventory amount.
+pub trait RuneServices {
+    type Error;
+    fn weapon(&mut self) -> std::result::Result<Option<i32>, Self::Error>;
+    fn inventory_amount(&mut self, id: i32) -> std::result::Result<i32, Self::Error>;
+}
+
+/// The body of `SpellUtils.hasRunes` before its attribute write: the
+/// removal list (`Ok`), or the first missing rune with the amount still
+/// owed (`Err`). The caller stores the list in `spell:runes`.
+#[allow(clippy::type_complexity)]
+pub fn rune_cost<S: RuneServices>(
+    s: &mut S,
+    runes: &[(i32, i32)],
+) -> std::result::Result<std::result::Result<Vec<(i32, i32)>, (i32, i32)>, S::Error> {
     let mut cost: JavaHashMap<i32, i32> = JavaHashMap::new();
     for &(id, amount) in runes {
-        if using_staff(h, player, id)? {
+        // SpellUtils.usingStaff: the weapon first, then MagicStaff.forId.
+        let staff = match s.weapon()? {
+            None => false,
+            Some(weapon) => MagicStaff::for_id(id).is_some_and(|m| m.staves().contains(&weapon)),
+        };
+        if staff {
             continue;
         }
         let old = cost.get(&id).copied().unwrap_or(0);
@@ -325,7 +365,7 @@ pub fn has_runes<H: Host>(
     }
     let mut remove = Vec::new();
     for combo in CombinationRune::ALL {
-        let available = h.inventory_amount(player, combo.id())?;
+        let available = s.inventory_amount(combo.id())?;
         let usage = combo
             .types()
             .iter()
@@ -346,14 +386,13 @@ pub fn has_runes<H: Host>(
         if amount <= 0 {
             continue;
         }
-        let available = h.inventory_amount(player, id)?;
+        let available = s.inventory_amount(id)?;
         if available < amount {
-            return Ok(Some((id, amount)));
+            return Ok(Err((id, amount)));
         }
         remove.push((id, amount));
     }
-    h.set_attribute(player, SPELL_RUNES, Value::Items(remove))?;
-    Ok(None)
+    Ok(Ok(remove))
 }
 
 /// `Value::Items` or the failing cast of another stored value.

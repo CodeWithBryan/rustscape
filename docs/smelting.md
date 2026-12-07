@@ -32,10 +32,10 @@ The bodies are functions over `smelting::Host`; every call the original
 makes outside these classes is a required method with no default.
 
 Anvils are `world::smithing` (docs/smithing.md). Not ported:
-`AmmoMouldOnFurnace`, the
-superheat spell that constructs a `SmeltingPulse` with `heat` (the pulse's
-superheat branches are ported and tested, nothing calls them), and the
-bots that smelt.
+`AmmoMouldOnFurnace` and the bots that smelt. The superheat spell that
+constructs a `SmeltingPulse` with `heat` is `spells::modern`
+(docs/spells.md); the live world runs this pulse for it
+(world/live/modern_spells.rs, the live_world `superheat` scenario).
 
 ## Evidence, and what it does not show
 

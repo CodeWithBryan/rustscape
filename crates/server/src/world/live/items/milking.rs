@@ -100,6 +100,24 @@ impl Live {
             // BucketHandler.handle: `(Scenery) event.getUsedWith()` holds,
             // the handler is keyed by OBJECT_TYPE.
             BUCKET_HANDLER => Some(cow_milking::bucket_handle(self, player)),
+            // RockHammerHandler.handle and IcecoolerPlugin.handle
+            // (super::super::slayer): `(NPC) event.getUsedWith()`.
+            super::super::slayer::ROCK_HAMMER_HANDLER
+            | super::super::slayer::ICE_COOLER_HANDLER => {
+                let Node::Npc(npc) = &event.with else {
+                    return Some(Err(Error::Binding(
+                        "ClassCastException: (NPC) event.getUsedWith()".into(),
+                    )));
+                };
+                Some(
+                    self.slayer_use_handle(handler, player, &P(npc.clone()))
+                        .map_err(bind),
+                )
+            }
+            // SlayerHelmCraftPlugin.handle (super::super::slayer).
+            super::super::slayer::HELM_CRAFT_HANDLER => {
+                Some(self.slayer_helm_craft(player).map_err(bind))
+            }
             // SmeltUseWithHandler.handle: FurnaceOptionPlugin's handle.
             super::smelting::SMELT_HANDLER => {
                 Some(self.furnace_handle(player, &event.with).map_err(bind))
@@ -121,6 +139,13 @@ impl Live {
             // LeatherCraftPlugin.handle.
             super::crafting_leather::LEATHER_HANDLER => {
                 Some(self.leather_handle(player, event).map_err(bind))
+            }
+            // ChocolateBarCutter.handle and MakeStewPlugin.handle.
+            super::cooking_recipes::CHOCOLATE_HANDLER | super::cooking_recipes::STEW_HANDLER => {
+                Some(
+                    self.cooking_recipe_handle(handler, player, event)
+                        .map_err(bind),
+                )
             }
             // PotteryPlugin.handle.
             super::crafting_pottery::WHEEL_HANDLER => {
@@ -158,6 +183,12 @@ impl Live {
                 self.agility_rope_use(player, event)
                     .map_err(|e| Error::Binding(format!("{e:?}"))),
             ),
+            // HuntingItemUseWithHandler.handle.
+            super::hunter::USE_HANDLER => Some(self.hunter_use_handle(player, event).map_err(bind)),
+            // CombinationRunePlugin.handle.
+            super::runecrafting::COMBINATION_HANDLER => {
+                Some(self.combination_rune_handle(player, event).map_err(bind))
+            }
             _ => None,
         }
     }
@@ -194,6 +225,18 @@ impl Live {
             if let Some(result) = self.stall_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // TrapCreatePulse and TrapDismantlePulse: SkillPulse.stop().
+            if let Some(result) = self.hunter_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // BNetPulse: SkillPulse.stop() (no animation reset).
+            if let Some(result) = self.hunter_net_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // RuneCraftPulse: SkillPulse.stop() (no animation reset).
+            if self.rune_craft_stopped(pulse) {
+                return Ok(());
+            }
             // BarbFishingPulse: SkillPulse.stop().
             if let Some(result) = self.barbarian_pulse_stopped(pulse) {
                 return result.map_err(bind);
@@ -204,6 +247,11 @@ impl Live {
             }
             // HerblorePulse: SkillPulse.stop().
             if let Some(result) = self.herblore_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // DairyChurnPulse: SkillPulse.stop(); the anonymous pulses: the
+            // base stop().
+            if let Some(result) = self.cooking_recipe_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // GemCutPulse and ChiselLimestonePulse: SkillPulse.stop().

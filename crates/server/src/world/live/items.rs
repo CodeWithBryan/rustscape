@@ -48,6 +48,7 @@ pub mod bones;
 pub mod chests;
 mod component_use;
 pub mod cooking;
+pub mod cooking_recipes;
 pub mod crafting_armour;
 pub mod crafting_jewellery;
 pub mod crafting_leather;
@@ -66,11 +67,13 @@ pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod herblore;
 pub mod herblore_tools;
+pub mod hunter;
 pub mod milking;
 pub mod mining;
 pub mod otto;
 pub mod pick_doors;
 pub mod pickpocket;
+pub mod runecrafting;
 mod slots;
 pub mod smelting;
 pub mod smithing;
@@ -1040,12 +1043,65 @@ impl item_option::Context for Ctx<'_> {
         handler: usize,
         player: &Node,
         node: &Node,
-        _: &str,
+        option: &str,
     ) -> Result<bool> {
         // SummonFamiliarPlugin ("summon", super::familiars) and
         // LightSourceExtinguisher ("extinguish", crafting_lights) are the
         // item option handlers installed.
         let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
+        if Live::is_hunter_plugin(&h) {
+            // HunterPlugin.handle(player, node, option) (super::items::hunter).
+            let p = self.player_of(player)?;
+            let target = match node {
+                Node::Item(item) => crate::world::hunter::Target::Item(item.read().id()),
+                Node::Ground(g) => {
+                    let id = g.read().item.read().id();
+                    let at = g.read().location.clone().ok_or(Error::Null)?;
+                    crate::world::hunter::Target::Ground(g.clone(), id, at.coordinates())
+                }
+                _ => return Err(Error::Cast),
+            };
+            return self
+                .0
+                .hunter_item_option(&p, target, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_hunter_item_plugin(&h) {
+            // HunterItemPlugin.handle(player, item, option) (super::items::hunter).
+            let p = self.player_of(player)?;
+            let (id, amount) = {
+                let item = Self::item(node)?;
+                let item = item.read();
+                (item.id(), item.amount())
+            };
+            return self
+                .0
+                .hunter_item_plugin(&p, id, amount, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_runecrafting_plugin(&h) {
+            // RunecraftingPlugin's "locate" (super::runecrafting).
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            let node = crate::world::runecrafting::Node {
+                kind: crate::world::runecrafting::Kind::Item,
+                id,
+                location: None,
+            };
+            return self
+                .0
+                .runecrafting_handle(&p, &node, None, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_rune_pouch_plugin(&h) {
+            // RunePouchPlugin's "fill", "empty", "check" and "drop".
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .rune_pouch_handle(&p, id, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         let extinguish = Live::is_extinguish_plugin(&h);
         if !Live::is_summon_plugin(&h) && !extinguish {
             return refused(&format!(
@@ -1331,17 +1387,13 @@ impl equip::Context for Ctx<'_> {
         refused("WeaponInterface.openAutocastSelect (autocast spells are not installed)")
     }
     fn is_slayer_equipment(&mut self, id: i32) -> Result<bool> {
-        // SlayerEquipmentFlags.isSlayerEq: the slayer helm family and the
-        // other slayer items it lists are content; none is ported.
-        let _ = id;
-        self.0
-            .inner
-            .not_ported
-            .default_answer("SlayerEquipmentFlags.isSlayerEq (slayer content not ported: false)");
-        Ok(false)
+        Ok(crate::world::slayer::combat::is_slayer_equipment(id))
     }
-    fn update_slayer_flags(&mut self, _: &Node) -> Result<()> {
-        refused("SlayerEquipmentFlags.updateFlags")
+    fn update_slayer_flags(&mut self, player: &Node) -> Result<()> {
+        let p = self.player_of(player)?;
+        self.0
+            .slayer_update_flags(&p)
+            .map_err(|e| err(format!("SlayerEquipmentFlags.updateFlags: {e:?}")))
     }
     fn dispatch_equip(&mut self, player: &Node, id: i32, slot: i32) -> Result<()> {
         // player.dispatch(ItemEquipEvent(item.id, item.slot)).
@@ -1625,6 +1677,18 @@ impl listeners::Context for Ctx<'_> {
                 .shop_listener(shop.0, &P(player.clone()), &P(npc.clone()))
                 .map_err(lerr);
         }
+        // ImplingJarListener's "loot" (super::hunter).
+        if f.value::<hunter::ImplingJarListener>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Item(item) = n else {
+                return Err(listeners::Error::Type);
+            };
+            let (id, amount) = {
+                let item = item.read();
+                (item.id(), item.amount())
+            };
+            return self.0.impling_jar_loot(&player, id, amount).map_err(lerr);
+        }
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);
         }
@@ -1644,6 +1708,18 @@ impl listeners::Context for Ctx<'_> {
             let player = self.player_of(p).map_err(lerr)?;
             return self.0.brim_listener_on(*listener, &player, n).map_err(lerr);
         }
+        // The installed global_items2 `on` listeners: EnchantedGemListener's
+        // "activate" (everyday).
+        if let Some(interaction) = f.value::<crate::world::global_items2::registry::Interaction>() {
+            let result = crate::world::global_items2::registry::run_interaction(
+                &mut everyday::Everyday(Ctx(self.0)),
+                *interaction,
+                p,
+                n,
+                None,
+            );
+            return result.map_err(lerr);
+        }
         // SapCollectListener's "empty" and CoalTruckListener's options
         // (super::withobject).
         if let Some(interaction) = f.value::<crate::world::item_on_object::Interaction>() {
@@ -1661,6 +1737,14 @@ impl listeners::Context for Ctx<'_> {
         }
         if f.value::<barbarian::UseRod>().is_some() {
             return self.0.barbarian_use_rod(p, n).map_err(lerr);
+        }
+        // MysteriousRuinListener's "enter" and its equip and unequip
+        // lambdas (super::runecrafting).
+        if f.value::<runecrafting::RuinEnter>().is_some() {
+            return self.0.ruin_enter(p, n).map_err(lerr);
+        }
+        if f.value::<runecrafting::RuinEquip>().is_some() {
+            return self.0.ruin_equip(p).map_err(lerr);
         }
         // PrayerAltarListener's "pray" and "pray-at" (super::altar).
         if f.value::<altar::Pray>().is_some() {
@@ -1711,6 +1795,15 @@ impl listeners::Context for Ctx<'_> {
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedUse>() {
             return self.0.ported_use(&ported, p, used, with);
+        }
+        // MysteriousRuinListener's talisman on the ruins (super::runecrafting).
+        if f.value::<runecrafting::RuinUse>().is_some() {
+            return self.0.ruin_use(p, used, with).map_err(lerr);
+        }
+        // TalismanEnchantingListener's talisman, tiara or staff on an altar.
+        if let Some(enchant) = f.value::<runecrafting::EnchantUse>() {
+            let altar = enchant.0;
+            return self.0.enchant_use(altar, p, used).map_err(lerr);
         }
         // The installed content use-with lambdas (everyday).
         match self.0.content_use(&f, p, used, with) {

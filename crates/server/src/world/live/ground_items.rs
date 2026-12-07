@@ -647,9 +647,21 @@ impl WalkHost<'_> {
         if let Some(class) = Live::content_npc_handler_class(&handler) {
             return Ok(Some(class));
         }
+        if Live::is_runecrafting_plugin(&handler) {
+            return Ok(Some(crate::world::runecrafting::PLUGIN_CLASS));
+        }
         Err(legacy::Error::Binding(Some(format!(
             "not ported in the live world: NPC option handler {id}"
         ))))
+    }
+    /// Whether a ground item's option handler is HunterPlugin (a trap's
+    /// "lay", super::items::hunter).
+    fn ground_hunter(&self, id: usize) -> bool {
+        self.walk
+            .ground
+            .options
+            .handler(id)
+            .is_ok_and(|h| Live::is_hunter_plugin(&h))
     }
     fn pickup_program(&self, id: usize) -> legacy::Result<pickup::Program> {
         self.walk.ground.program(id).ok_or_else(|| {
@@ -700,6 +712,10 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             // A global handler's OptionHandler (super::scenery).
             return self.scenery_handler(id).map(|h| h.is_walk());
         }
+        // HunterPlugin.isWalk(): false.
+        if self.ground_hunter(id) {
+            return Ok(false);
+        }
         // PickupPlugin is an OptionHandler: isWalk() is true.
         self.pickup_program(id).map(|_| true)
     }
@@ -719,6 +735,10 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_walk_for());
         }
+        // HunterPlugin.isWalk(player, node): a GroundItem walks.
+        if self.ground_hunter(id) {
+            return Ok(true);
+        }
         self.pickup_program(id).map(|_| false)
     }
     fn handler_delayed(
@@ -735,6 +755,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_delayed());
+        }
+        if self.ground_hunter(id) {
+            return Ok(true);
         }
         self.pickup_program(id).map(|_| true)
     }
@@ -753,6 +776,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.class().into());
+        }
+        if self.ground_hunter(id) {
+            return Ok("HunterPlugin".into());
         }
         self.pickup_program(id).map(|_| "PickupPlugin".into())
     }
@@ -818,6 +844,19 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
                     target: Some(object),
                     option: option.to_owned(),
                 }));
+            return Ok(true);
+        }
+        if self.ground_hunter(id) {
+            // HunterPlugin.handle(player, node, option) of a ground trap,
+            // run with the whole world right after this walking call
+            // returns (super::items::hunter).
+            let player = p.ok_or(legacy::Error::Null)?;
+            let item = state.ground(target_node).map_err(lerror)?;
+            self.deferred.push(super::walk::Deferred::HunterGround {
+                player,
+                item,
+                option: option.to_owned(),
+            });
             return Ok(true);
         }
         let program = self.pickup_program(id)?;

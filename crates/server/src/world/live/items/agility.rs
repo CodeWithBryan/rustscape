@@ -76,7 +76,7 @@ use std::collections::{BTreeMap, HashMap};
 const HANDLER: &str = "content.global.skill.agility.AgilityHandler";
 /// RopeSwing's id among this world's UseWithHandlers
 /// (`super::milking::use_handler_handle`).
-pub const ROPE_SWING_HANDLER: usize = 20;
+pub const ROPE_SWING_HANDLER: usize = 27;
 /// SteppingStoneShortcut's queued lambda.
 const STEPPING_LAMBDA: &str =
     "content.global.skill.agility.shortcuts.SteppingStoneShortcut$handle$1";

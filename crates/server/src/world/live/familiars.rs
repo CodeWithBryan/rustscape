@@ -1233,10 +1233,9 @@ impl fm::Host for Live {
         refuse("SkullManager.isWilderness from a familiar (familiar combat rules are not joined)")
     }
     fn npc_task(&mut self, npc: &P) -> Result<Option<i32>> {
-        self.inner
-            .not_ported
-            .default_answer("NPC.getTask (null: Tasks.forId is not ported)");
-        Ok(None)
+        // NPC.getTask(): Tasks.forId(id) as configure() set it.
+        let id = self.inner.npcs.rows.get(&npc.node()).ok_or(Error::Null)?.id;
+        Ok(super::slayer::npc_task_level(id).map(|t| t.level_req))
     }
     fn is_active(&mut self, player: &P) -> Result<bool> {
         Ok(self

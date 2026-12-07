@@ -447,11 +447,10 @@ impl pd::Host for Live {
             .skip("PlayerMonitor.log PK (logged only)");
         Ok(())
     }
-    fn slayer_flags(&mut self, _: &NodeHandle) -> Result<()> {
-        self.inner.not_ported.skip(
-            "SlayerEquipmentFlags.updateFlags after a death (SlayerManager not ported: the flags are not stored)",
-        );
-        Ok(())
+    fn slayer_flags(&mut self, player: &NodeHandle) -> Result<()> {
+        // SlayerEquipmentFlags.updateFlags(this) after equipment.clear().
+        self.slayer_update_flags(&P(player.clone()))
+            .map_err(|e| crate::world::npc_death::Error::Binding(format!("{e:?}")))
     }
     fn dismiss_familiar(&mut self, player: &NodeHandle) -> Result<()> {
         // familiarManager.dismiss() (super::super::familiars).

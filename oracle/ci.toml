@@ -1293,3 +1293,51 @@ inputs = [
   "crates/server/src/world/quests/table.rs",
   "crates/server/src/startup/scan_order.txt",
 ]
+
+[[check]]
+name = "Reproduce original Hunter trap framework, netting and impling jars (hunter)"
+xtask = ["hunter-oracle", "--check"]
+always = "compiles the pinned hunter sources under reference/, which the input check cannot track (upstream.lock.json)"
+
+[[check]]
+name = "Reproduce original slayer manager, flags, tasks and masters (slayer)"
+xtask = ["slayer-oracle", "--check"]
+inputs = [
+  "oracle/slayer/**",
+  "oracle/login/**",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/slayer/**",
+]
+
+[[check]]
+name = "Reproduce original standard-book spell listeners (modern-spells)"
+xtask = ["modern-spells-oracle", "--check"]
+inputs = [
+  "oracle/modern-spells/**",
+  "oracle/login/**",
+  "oracle/auth/**",
+  "oracle/bank/**",
+  "fixtures/modern-spells/**",
+]
+
+[[check]]
+name = "Reproduce original Runecrafting: EssenceTeleport, RunecraftingPlugin and the altars (runecrafting)"
+xtask = ["runecrafting-oracle", "--check"]
+inputs = [
+  "oracle/runecrafting/**",
+  "oracle/bank/constants.lock.json",
+  "fixtures/runecrafting/**",
+]
+
+[[check]]
+name = "Reproduce original cooking recipes: dough, recipe mixes, tea, churns, wine (cooking-recipes)"
+xtask = ["cooking-recipes-oracle", "--check"]
+inputs = [
+  "oracle/cooking-recipes/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/cooking-recipes/**",
+]

@@ -197,6 +197,8 @@ pub struct Inner {
     /// The live InterfaceListeners registry (the world's `listeners`, shared),
     /// for `InterfaceListeners.runOpen` of the installed bank listener.
     pub interface_listeners: crate::world::interface_listeners::Registry,
+    /// The players' slayer managers (super::slayer).
+    pub slayer: super::slayer::SlayerWorld,
     /// The shops' tables, configuration and open-shop attributes
     /// (super::shopping).
     pub shops: super::shopping::ShopState,
@@ -382,6 +384,8 @@ impl Inner {
                 ticks: self.ticks,
                 skipped: Vec::new(),
                 familiars: None,
+                slayer_hook: None,
+                slayer: None,
             },
             failures: Vec::new(),
         };
@@ -390,21 +394,22 @@ impl Inner {
             entity: p.clone(),
             registry,
         };
-        if first
-            && let Err(e) =
-                timers::content::register_prototypes(&mut timers, &mut timers::Manager::default())
-        {
+        if first && let Err(e) = super::timers::register_all(&mut timers) {
             timers
                 .host
                 .lines
                 .push(format!("ClassScanner.loadTimers: {e:?}"));
         }
+        let slayer_hook = super::slayer::hook_index();
         let mut rest = Rest {
             hooks: self.hooks,
             ticks: self.ticks,
             skipped: Vec::new(),
             familiars: None,
+            slayer_hook,
+            slayer: self.slayer.managers.remove(&p.node()),
         };
+        let had_slayer = rest.slayer.is_some();
         let clock = self.clock.clone();
         let path = self.attribute_path.clone();
         let mut env = Environment {
@@ -424,6 +429,9 @@ impl Inner {
         // the load (super::familiars).
         if let Some(data) = rest.familiars {
             self.familiars.pending.insert(p.node(), data);
+        }
+        if let (true, Some(manager)) = (had_slayer, rest.slayer) {
+            self.slayer.managers.insert(p.node(), manager);
         }
         for line in lines.into_iter().chain(failures) {
             self.log_line(line);
@@ -603,9 +611,15 @@ impl interfaces::Context for Inner {
     }
     fn plugin_open(
         &mut self,
-        _: interfaces::Plugin,
+        plugin: interfaces::Plugin,
         _: &interfaces::Handle,
     ) -> interfaces::Result<()> {
+        if plugin.value::<super::slayer::SlayerRewards>().is_some() {
+            // SlayerRewardPlugin.open (updateInterface) runs after the open
+            // in the plugin's own openTab (super::slayer), the only opener
+            // of its components in this world.
+            return Ok(());
+        }
         self.not_ported
             .skip("ComponentPlugin.open (content component plugins)");
         Ok(())
@@ -1965,6 +1979,10 @@ pub struct Rest {
     pub ticks: i32,
     pub skipped: Vec<&'static str>,
     pub familiars: Option<rs09_game_core::java_json::Json>,
+    /// The persist-player hook index of SlayerManager, and the player's
+    /// manager while a save or a load runs (super::slayer).
+    pub slayer_hook: Option<usize>,
+    pub slayer: Option<crate::world::slayer::Manager>,
 }
 impl Remaining for Rest {
     fn log(&mut self, level: SaveLevel, message: &str) {
@@ -1985,14 +2003,41 @@ impl Remaining for Rest {
     }
     fn save_content(
         &mut self,
-        _: usize,
-        _: &mut rs09_game_core::java_json::Json,
+        hook: usize,
+        root: &mut rs09_game_core::java_json::Json,
     ) -> save::Result<()> {
+        if Some(hook) == self.slayer_hook {
+            // SlayerManager.savePlayer: getInstance's default for a player
+            // the login listener never reached.
+            let manager = self.slayer.clone().unwrap_or_default();
+            return manager
+                .save(&mut super::slayer::Recorded, root)
+                .map_err(super::slayer::save_error);
+        }
         self.skipped
             .push("PersistPlayer content hook save (content, writes nothing)");
         Ok(())
     }
-    fn parse_content(&mut self, _: usize, _: &rs09_game_core::java_json::Json) -> save::Result<()> {
+    fn parse_content(
+        &mut self,
+        hook: usize,
+        root: &rs09_game_core::java_json::Json,
+    ) -> save::Result<()> {
+        if Some(hook) == self.slayer_hook {
+            // A file written before the slayer port has no `slayer` section:
+            // the original fails the login there (`as JSONObject`); the live
+            // world keeps the fresh manager (docs/slayer.md).
+            if root.get("slayer").is_none() {
+                self.skipped
+                    .push("SlayerManager.parsePlayer of a save without a slayer section");
+                return Ok(());
+            }
+            let mut scratch = crate::world::slayer::Manager::default();
+            let manager = self.slayer.as_mut().unwrap_or(&mut scratch);
+            return manager
+                .parse(&mut super::slayer::Recorded, root)
+                .map_err(super::slayer::save_error);
+        }
         self.skipped
             .push("PersistPlayer content hook parse (content, reads nothing)");
         Ok(())
