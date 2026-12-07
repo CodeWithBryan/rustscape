@@ -189,6 +189,10 @@ impl Live {
             if let Some(result) = self.stall_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // TrapCreatePulse and TrapDismantlePulse: SkillPulse.stop().
+            if let Some(result) = self.hunter_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // BarbFishingPulse: SkillPulse.stop().
             if let Some(result) = self.barbarian_pulse_stopped(pulse) {
                 return result.map_err(bind);

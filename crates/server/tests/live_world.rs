@@ -1906,6 +1906,7 @@ async fn drive(
                 "nemarti" => nemarti_scenario(address, saves).await,
                 "mikasi" => mikasi_scenario(address, saves).await,
                 "everyday" => everyday_scenario(address, saves).await,
+                "hunter" => hunter_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
                 other if dialogue_scenario_path(other).is_file() => {
                     dialogue_scenario(address, saves, other).await
@@ -2006,6 +2007,7 @@ async fn drive(
     nemarti_scenario(address, saves).await;
     mikasi_scenario(address, saves).await;
     everyday_scenario(address, saves).await;
+    hunter_scenario(address, saves).await;
     for name in dialogue_scenarios() {
         dialogue_scenario(address, saves, &name).await;
     }
@@ -9215,6 +9217,137 @@ async fn stall_part(address: std::net::SocketAddr, players: &std::path::Path) {
         "stallman stole two cups of tea from the Varrock tea stall, with the stall empty in between"
     );
     thief.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Hunter (docs/hunter.md): the trap parts.
+async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    bird_snare_part(address, &players).await;
+}
+
+/// HunterPlugin's "lay" on a bird snare in the Feldip crimson swift area,
+/// TrapCreatePulse, HunterManager's tick hook, HunterNPC's movement
+/// destination and `updateLocation` catching a crimson swift (5073), the
+/// catch pulse and HunterPlugin's "check" with TrapDismantlePulse: 34
+/// Hunter experience, 8 red feathers (10088), raw bird meat (9978), bones
+/// (526) and the snare back. The world is in dev mode, so a hook's chance
+/// location is always offered; a snare that falls over (100 ticks without
+/// a catch) is picked up and laid again.
+async fn bird_snare_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let added = |c: &Client, from: usize, at: [i32; 3], id: i32| {
+        c.locs
+            .iter()
+            .any(|(n, add, xy, _, i)| *n >= from && *add && *xy == [at[0], at[1]] && *i == id)
+    };
+    let tile = [2605, 2890, 0];
+    write_save_with(
+        players,
+        "traceone",
+        "snareman",
+        tile,
+        &[(0, 10006, 1)],
+        |save| {
+            // Hunter 99: the catch roll always succeeds (the experience stays
+            // under the tutorial's cap of 175).
+            save["skills"][21]["static"] = Value::String("99".into());
+            save["skills"][21]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let (code, hunter) = Client::login(address, "snareman").await;
+    assert_eq!(code, 2, "snareman's login");
+    let mut hunter = hunter.unwrap();
+    hunter
+        .until(Duration::from_secs(10), "snareman's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let before = hunter.skills.get(&21).map(|s| s.1);
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut tries = 0;
+    let caught = loop {
+        assert!(
+            Instant::now() < deadline,
+            "no crimson swift was caught in five minutes"
+        );
+        tries += 1;
+        let at = hunter.position();
+        let frame = hunter.frames.len();
+        let from = hunter.messages.len();
+        let slot = hunter.slot_of(93, 10006).expect("a bird snare to lay");
+        hunter.send(item_option1(10006, slot)).await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the snare laid", |c| {
+                said(c, from, "You begin setting up the trap.") && added(c, frame, at, 19175)
+            })
+            .await;
+        assert_eq!(
+            amount(&hunter, 10006),
+            0,
+            "the laid snare left the inventory"
+        );
+        // A crimson swift walks into it (19180), or it falls over.
+        let mut ping = Instant::now();
+        let fell = "The bird snare that you laid has fallen over.";
+        while !added(&hunter, frame, at, 19180) && !said(&hunter, from, fell) {
+            assert!(!hunter.closed, "snareman was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if added(&hunter, frame, at, 19180) {
+            break at;
+        }
+        hunter
+            .until_pinging(Duration::from_secs(5), "the fallen snare", |c| {
+                c.ground_ids(at).contains(&10006)
+            })
+            .await;
+        hunter.send(take(10006, at[0], at[1])).await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the snare picked up", |c| {
+                c.slot_of(93, 10006).is_some()
+            })
+            .await;
+        // Lay it from its own tile again.
+        hunter.pump(Duration::from_secs(1)).await;
+    };
+    hunter
+        .send(scenery_option1(19180, caught[0], caught[1]))
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(15), "the snare checked", |c| {
+            amount(c, 10088) == 8
+                && amount(c, 9978) == 1
+                && amount(c, 526) == 1
+                && amount(c, 10006) == 1
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let after = hunter.skills.get(&21).map(|s| s.1);
+    assert_eq!(
+        after.zip(before).map(|(a, b)| a - b),
+        Some(34),
+        "snareman's hunter experience"
+    );
+    eprintln!(
+        "snareman caught a crimson swift in a bird snare at {caught:?} (laid {tries} time(s)) and checked it for 34 xp, 8 red feathers, raw bird meat, bones and the snare"
+    );
+    hunter.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

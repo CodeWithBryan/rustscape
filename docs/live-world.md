@@ -1787,7 +1787,19 @@ reach with `dev = false`.
   ThievingOptionPlugin's three option names run StallThiefPulse, which
   empties the stall through the cache scene; the Rellekka fur and fish
   stalls ask `isQuestComplete(The Fremennik Trials)` of the save's stage
-  (docs/quests.md). Thieving chests are
+  (docs/quests.md). Hunter's trap framework is installed
+  (`items/hunter.rs` over `world/hunter`, docs/hunter.md; the library is
+  replayed against the JVM corpus `fixtures/hunter`, the live binding is
+  not): HunterPlugin's options on the trap items and scenery,
+  HunterManager as login and logout listener with its tick hook (run
+  right after the player's walking call), the trap pulses, the catch
+  pulses (after the world runner's other pulses) and HunterNPC's
+  `updateLocation`, `getMovementDestination` and `handleDrops`; trap
+  sounds are plain synth sounds. HunterNetPlugin, HunterItemPlugin,
+  HuntingItemUseWithHandler, FalconryActivityPlugin, pitfalls, tracking
+  and implings are not ported; a ground trap's "lay", an NPC's
+  `faceLocation`, the magic box's positioned graphic and the imp teleport
+  are refused by name. Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):

@@ -1,0 +1,7 @@
+package core.game.node.item;
+import oracle.W;
+/** Adapter: creation and destruction are recorded. */
+public final class GroundItemManager {
+    public static GroundItem create(GroundItem item) { W.emit("createGround", item.serial); return item; }
+    public static GroundItem destroy(GroundItem item) { W.emit("destroyGround", item == null ? null : item.serial); return item; }
+}

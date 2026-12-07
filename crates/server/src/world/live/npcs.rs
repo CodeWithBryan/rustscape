@@ -271,6 +271,35 @@ impl npc_walk::Services for WalkHost<'_> {
             .ok_or(npc::Error::Binding("nextInt bound".into()))?;
         Ok(min.min(max).wrapping_add(draw))
     }
+    fn npc_content_destination(
+        &mut self,
+        state: &mut State,
+        node: Node,
+    ) -> npc::Result<Option<Location>> {
+        // HunterNPC.getMovementDestination (super::items::hunter).
+        let id = self.npcs.rows.get(&node).map(|row| row.id);
+        if !self.walk.hunter.installed
+            || id.and_then(crate::world::hunter::Trap::get_node).is_none()
+        {
+            return Ok(None);
+        }
+        let location = state
+            .actor(node)
+            .map_err(nerror)?
+            .queue
+            .entity()
+            .location
+            .ok_or(npc::Error::Null)?;
+        let ticks = state.ticks;
+        let mut host = super::items::hunter::Destination {
+            host: self,
+            ticks,
+            location: location.coordinates(),
+        };
+        crate::world::hunter::npc_hunter_destination(&mut host, &node)
+            .map(|d| d.map(|[x, y, z]| Location::new(x, y, z)))
+            .map_err(|e| npc::Error::Binding(format!("HunterNPC.getMovementDestination: {e:?}")))
+    }
     fn npc_can_move(&mut self, _: &mut State, _: Node, _: Option<Location>) -> npc::Result<bool> {
         // Entity.canMove(destination) returns true; NPC does not override it
         // (content NPC classes that do are not ported).
@@ -321,6 +350,8 @@ impl Live {
         if reaches_entity_tick && self.walk.barbarian_spots.contains(&node) {
             self.barbarian_spot_tick(p)?;
         }
+        // HunterNPC.getMovementDestination's trap owners (super::items::hunter).
+        self.hunter_npc_snapshot(node);
         let result = self.with_walk_host(|state, host| npc_walk::tick(state, host, node));
         // timers.processTimers(), the last step of Entity.tick before
         // updateMasks.prepare, when the walking call reached it.

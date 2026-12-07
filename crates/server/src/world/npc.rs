@@ -127,6 +127,11 @@ pub trait Context {
     fn random_range(&mut self, state: &State, min: i32, max: i32) -> Result<i32>;
     fn can_move(&mut self, state: &State, location: Option<Location>) -> Result<bool>;
     fn walk(&mut self, state: &State, location: Option<Location>, water: bool) -> Result<()>;
+    /// A content NPC class's `getMovementDestination()` override: `None`
+    /// where it answers NPC's own (`super.getMovementDestination()`).
+    fn content_destination(&mut self, _: &State) -> Result<Option<Location>> {
+        Ok(None)
+    }
 }
 impl State {
     pub fn tick(&self, ctx: &mut impl Context) -> Result<()> {
@@ -260,7 +265,10 @@ impl State {
             return Ok(true);
         }
         self.set_next_walk(ctx)?;
-        let location = self.destination(ctx)?;
+        let location = match ctx.content_destination(self)? {
+            Some(location) => Some(location),
+            None => self.destination(ctx)?,
+        };
         if ctx.can_move(self, location.clone())? {
             let water = ctx.query(self, Query::WaterNpc)?;
             ctx.walk(self, location, water)?;

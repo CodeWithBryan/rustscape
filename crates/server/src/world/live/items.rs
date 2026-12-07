@@ -66,6 +66,7 @@ pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod herblore;
 pub mod herblore_tools;
+pub mod hunter;
 pub mod milking;
 pub mod mining;
 pub mod otto;
@@ -1040,12 +1041,29 @@ impl item_option::Context for Ctx<'_> {
         handler: usize,
         player: &Node,
         node: &Node,
-        _: &str,
+        option: &str,
     ) -> Result<bool> {
         // SummonFamiliarPlugin ("summon", super::familiars) and
         // LightSourceExtinguisher ("extinguish", crafting_lights) are the
         // item option handlers installed.
         let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
+        if Live::is_hunter_plugin(&h) {
+            // HunterPlugin.handle(player, node, option) (super::items::hunter).
+            let p = self.player_of(player)?;
+            let target = match node {
+                Node::Item(item) => crate::world::hunter::Target::Item(item.read().id()),
+                Node::Ground(g) => {
+                    let id = g.read().item.read().id();
+                    let at = g.read().location.clone().ok_or(Error::Null)?;
+                    crate::world::hunter::Target::Ground(g.clone(), id, at.coordinates())
+                }
+                _ => return Err(Error::Cast),
+            };
+            return self
+                .0
+                .hunter_item_option(&p, target, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         let extinguish = Live::is_extinguish_plugin(&h);
         if !Live::is_summon_plugin(&h) && !extinguish {
             return refused(&format!(

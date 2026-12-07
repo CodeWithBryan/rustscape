@@ -1,0 +1,1007 @@
+//! Hunter's trap framework in the live world (`world::hunter`, corpus
+//! `fixtures/hunter`): HunterPlugin's option handlers on the trap items
+//! ("lay", "activate") and trap scenery ("check", "retrieve", "dismantle",
+//! "deactivate", "investigate", "set-trap"), HunterManager as the login and
+//! logout listener with its tick hook, TrapCreatePulse and
+//! TrapDismantlePulse as content pulses of the player's pulse manager, the
+//! catch pulse on the world's content tick, and HunterNPC's overrides
+//! (`updateLocation`, `getMovementDestination`, `handleDrops`) for the NPC
+//! ids `Traps` lists.
+//!
+//! Deviations, by name (docs/hunter.md): the tick hook's
+//! `HunterManager.process` runs right after the player's walking call
+//! rather than inside it; the catch pulses run with the content tick
+//! listeners, after the world pulse runner; positioned trap sounds are sent
+//! as plain synth sounds; HunterPlugin.getDestination from the trap's own
+//! tile (one step the player's way) answers the default destination.
+//! Not ported, refused by name: HuntingItemUseWithHandler (bait and smoke),
+//! HunterNetPlugin ("catch"), HunterItemPlugin ("release", "loot"),
+//! FalconryActivityPlugin, the magic box's positioned graphic.
+use super::{
+    super::{ground_items::World, host::Live},
+    Ctx, Node, P,
+};
+use crate::{
+    definitions::{item::Shared, option_handler, property::Property},
+    inventory::item::Item,
+    player::attributes::AttributeValue,
+    pulses,
+    world::{
+        animation::{Animation, Graphics, Priority},
+        combat_pulse as cp, combat_swing,
+        doors::{Handle as Scenery, Location},
+        ground_item::{self as ground, Handle as Ground},
+        ground_manager as manager,
+        hunter::{self as hunter, Error, Host, Hunting, Loc, Placement, Result, Target, Trap, Who},
+        packet_handlers::Container as Held,
+        scenery as builder,
+    },
+};
+use rs09_protocol::game::updates;
+
+/// The HunterPlugin object on the item and scenery definitions.
+#[derive(Clone, Copy, Debug)]
+pub struct HunterPlugin;
+impl option_handler::NativeOptionHandler for HunterPlugin {}
+
+/// Hunter's state in this world.
+#[derive(Default)]
+pub struct HunterState {
+    pub installed: bool,
+    pub dev: bool,
+    pub hunting: Hunting<usize, Scenery>,
+    /// The running trap pulses with their player.
+    pub pulses: Vec<(pulses::Handle, usize, hunter::SkillPulse<Scenery, Ground>)>,
+    /// The submitted catch pulses.
+    pub catches: Vec<hunter::CatchPulse<usize, usize>>,
+    /// NPC `hunter` attributes (the tick until which drops are withheld).
+    pub npc_hunter: std::collections::HashMap<usize, i32>,
+    /// What an NPC's movement destination reads of the trap owners, taken
+    /// right before the NPC's tick (`Live::hunter_npc_snapshot`).
+    pub owners: std::collections::HashMap<usize, Owner>,
+}
+
+/// A trap owner's static Hunter and Summoning levels and which of the
+/// hunter gear it wears.
+#[derive(Clone, Debug, Default)]
+pub struct Owner {
+    pub hunter: i32,
+    pub summoning: i32,
+    pub equipped: Vec<i32>,
+}
+
+fn fail(e: impl std::fmt::Debug) -> Error {
+    Error::Binding(format!("{e:?}"))
+}
+fn refuse<T>(what: &str) -> Result<T> {
+    Err(Error::Binding(format!(
+        "not ported in the live world: {what}"
+    )))
+}
+fn loc(l: &Location) -> Loc {
+    l.coordinates()
+}
+fn location([x, y, z]: Loc) -> Location {
+    Location::new(x, y, z)
+}
+
+/// `hunter::Host` over the live world.
+pub struct Hunt<'a> {
+    pub live: &'a mut Live,
+}
+impl Hunt<'_> {
+    fn p(&mut self, node: usize) -> Result<P> {
+        self.live.inner.state.retain_node(node).map(P).map_err(fail)
+    }
+    fn walk_step(&mut self, node: usize) -> Result<()> {
+        // Entity.moveStep: west, south, east, north (the movement lock is
+        // walk_path's own first check).
+        let at = self
+            .live
+            .inner
+            .state
+            .node_location(node)
+            .map_err(fail)?
+            .ok_or(Error::Null)?;
+        let [x, y, z] = at.coordinates();
+        self.live
+            .with_walk(|world| {
+                for (dx, dy) in [(-1, 0), (0, -1), (1, 0), (0, 1)] {
+                    let to = Location::new(x + dx, y + dy, z);
+                    let path = world.find_path(node, to, crate::world::movement::DUMB, false)?;
+                    if path.successful {
+                        return world.walk_path(node, path);
+                    }
+                }
+                Ok(())
+            })
+            .map_err(fail)
+    }
+    fn node(who: &Who<usize, usize>) -> usize {
+        match who {
+            Who::Player(n) | Who::Npc(n) => *n,
+        }
+    }
+}
+
+impl Host for Hunt<'_> {
+    type Player = usize;
+    type Npc = usize;
+    type Scenery = Scenery;
+    type Ground = Ground;
+
+    fn hunting(&mut self) -> &mut Hunting<usize, Scenery> {
+        &mut self.live.walk.hunter.hunting
+    }
+    fn ticks(&mut self) -> Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn dev_mode(&mut self) -> Result<bool> {
+        Ok(self.live.walk.hunter.dev)
+    }
+    fn random(&mut self, max: i32) -> Result<i32> {
+        if max <= 0 {
+            return Ok(0);
+        }
+        self.next_int(max)
+    }
+    fn next_int(&mut self, bound: i32) -> Result<i32> {
+        self.live
+            .inner
+            .generators
+            .shared_next_int(bound)
+            .ok_or(Error::Null)
+    }
+    fn log_error(&mut self, message: &str) -> Result<()> {
+        self.live.inner.log_line(format!("ERR  {message}"));
+        Ok(())
+    }
+    fn player_name(&mut self, p: &usize) -> Result<String> {
+        let p = self.p(*p)?;
+        Ok(self.live.inner.slot(&p).name.clone())
+    }
+    fn player_location(&mut self, p: &usize) -> Result<Loc> {
+        let at = self.live.inner.state.node_location(*p).map_err(fail)?;
+        at.map(|l| loc(&l)).ok_or(Error::Null)
+    }
+    fn static_level(&mut self, who: &Who<usize, usize>, skill: i32) -> Result<i32> {
+        let p = self.p(Self::node(who))?;
+        combat_swing::Host::static_level(self.live, &p, skill).map_err(fail)
+    }
+    fn add_experience(&mut self, p: &usize, skill: i32, xp: f64) -> Result<()> {
+        let p = self.p(*p)?;
+        let added = cp::Host::add_experience(self.live, &p, skill, xp, true);
+        self.live.inner.drain(&p);
+        added.map_err(fail)
+    }
+    fn message(&mut self, p: &usize, text: &str) -> Result<()> {
+        let p = self.p(*p)?;
+        self.live.inner.message(&p, text).map_err(fail)
+    }
+    fn read_manager_attribute(&mut self, _: &usize) -> Result<()> {
+        Ok(())
+    }
+    fn set_manager_attribute(&mut self, _: &usize) -> Result<()> {
+        Ok(())
+    }
+    fn hook_tick(&mut self, _: &usize) -> Result<()> {
+        // The hook is the library's tick-hook list, run after the player's
+        // walking call (Live::hunter_player_tick).
+        Ok(())
+    }
+    fn contains(&mut self, p: &usize, id: i32, amount: i32) -> Result<bool> {
+        let p = self.p(*p)?;
+        Ok(self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .inventory()
+            .contains(id, amount))
+    }
+    fn free_slots(&mut self, p: &usize) -> Result<i32> {
+        let p = self.p(*p)?;
+        Ok(self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .inventory()
+            .free_slots())
+    }
+    fn remove_item(&mut self, p: &usize, id: i32, amount: i32) -> Result<bool> {
+        let p = self.p(*p)?;
+        let item = Shared::new(Item::new(id, amount, 1000, &self.live.inner.items));
+        let removed = Ctx(self.live).with_container(
+            &Node::Player(p.0.clone()),
+            Held::Inventory,
+            |c, defs, ctx| c.remove(Some(&item), None, true, defs, ctx),
+        );
+        self.live.inner.drain(&p);
+        removed.map_err(fail)
+    }
+    fn add_item(&mut self, p: &usize, id: i32, amount: i32) -> Result<()> {
+        let p = self.p(*p)?;
+        let item = Shared::new(Item::new(id, amount, 1000, &self.live.inner.items));
+        let added = Ctx(self.live).with_container(
+            &Node::Player(p.0.clone()),
+            Held::Inventory,
+            |c, defs, ctx| c.add(Some(&item), true, -1, defs, ctx),
+        );
+        self.live.inner.drain(&p);
+        added.map(|_| ()).map_err(fail)
+    }
+    fn equipped(&mut self, p: &usize, id: i32) -> Result<bool> {
+        let p = self.p(*p)?;
+        Ok(self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .equipment()
+            .contains(id, 1))
+    }
+    fn force_animation(&mut self, p: &usize, id: i32) -> Result<()> {
+        let p = self.p(*p)?;
+        let animation = Animation::with(id, 0, Some(Priority::High));
+        self.live
+            .entity_visualize(&p, Some(animation), None)
+            .map_err(fail)
+    }
+    fn reset_animation(&mut self, p: &usize) -> Result<()> {
+        let p = self.p(*p)?;
+        let animation = Animation::with(-1, 0, Some(Priority::High));
+        self.live
+            .entity_visualize(&p, Some(animation), None)
+            .map_err(fail)
+    }
+    fn visualize(&mut self, p: &usize, animation: i32, graphics: i32) -> Result<()> {
+        let p = self.p(*p)?;
+        self.live
+            .entity_visualize(
+                &p,
+                Some(Animation::new(animation)),
+                Some(Graphics::new(graphics, 0, 0)),
+            )
+            .map_err(fail)
+    }
+    fn positioned_graphic(&mut self, _: &usize, _: i32, _: Loc) -> Result<()> {
+        refuse("PacketDispatch.sendPositionedGraphic (the magic box's catch)")
+    }
+    fn audio(&mut self, p: &usize, id: i32, delay: i32, _: Option<Loc>, _: i32) -> Result<()> {
+        let p = self.p(*p)?;
+        self.live
+            .inner
+            .queue_native(&p, updates::synth_sound(id, 1, delay));
+        Ok(())
+    }
+    fn run_pulse(
+        &mut self,
+        p: &usize,
+        mut pulse: hunter::SkillPulse<Scenery, Ground>,
+    ) -> Result<()> {
+        let owner = *p;
+        let player = self.p(owner)?;
+        let class = match pulse.kind {
+            hunter::pulses::Kind::Create { .. } => hunter::CREATE_PULSE_CLASS,
+            hunter::pulses::Kind::Dismantle { .. } => hunter::DISMANTLE_PULSE_CLASS,
+        };
+        let handle = Shared::new(pulses::Pulse::new(
+            1,
+            Some(Shared::new(Vec::new())),
+            pulses::Class::Other,
+            class.into(),
+        ));
+        let mut started = Ok(());
+        let submitted = self
+            .live
+            .run_content_pulse(&player, handle.clone(), |live| {
+                started = pulse.start(&mut Hunt { live }, &owner);
+                started.is_ok() && pulse.base.running
+            })
+            .map_err(fail)?;
+        if let Err(error) = started {
+            pulses::stop_base(&handle);
+            return Err(error);
+        }
+        if submitted {
+            self.live.walk.stopping_pulses.push(handle.clone());
+            self.live.walk.hunter.pulses.push((handle, owner, pulse));
+        }
+        Ok(())
+    }
+    fn lock(&mut self, who: &Who<usize, usize>, ticks: i32) -> Result<()> {
+        let p = self.p(Self::node(who))?;
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&p.0).map_err(fail)?;
+        locks
+            .lock(ticks, state, &mut crate::world::action_locks::Clock)
+            .map_err(fail)
+    }
+    fn walk_reset(&mut self, who: &Who<usize, usize>) -> Result<()> {
+        let p = self.p(Self::node(who))?;
+        self.live.walk_reset(&p).map_err(fail)
+    }
+    fn move_step(&mut self, who: &Who<usize, usize>) -> Result<()> {
+        self.walk_step(Self::node(who))
+    }
+    fn face(&mut self, who: &Who<usize, usize>, at: Loc) -> Result<()> {
+        let Who::Player(node) = who else {
+            return refuse("Entity.faceLocation of an NPC (DeadfallSetting.canCatch)");
+        };
+        let p = self.p(*node)?;
+        let player = self.live.inner.canonical(&p).player.clone();
+        player
+            .masks()
+            .face_location(Some(location(at)))
+            .map_err(fail)?;
+        Ok(())
+    }
+    fn npc_id(&mut self, n: &usize) -> Result<i32> {
+        self.live
+            .inner
+            .npcs
+            .rows
+            .get(n)
+            .map(|r| r.id)
+            .ok_or(Error::Null)
+    }
+    fn npc_location(&mut self, n: &usize) -> Result<Loc> {
+        self.player_location(n)
+    }
+    fn npc_invisible(&mut self, n: &usize) -> Result<bool> {
+        // NPC.isInvisible: inactive, respawning, or invisible.
+        let ticks = self.live.inner.ticks;
+        let row = self.live.inner.npcs.rows.get(n).ok_or(Error::Null)?;
+        let respawn = row.brain.fields.read().respawn_tick;
+        let invisible = self
+            .live
+            .inner
+            .npcs
+            .ai
+            .get(n)
+            .is_some_and(|ai| ai.invisible);
+        Ok(!self.live.inner.node_active(*n) || respawn > ticks || invisible)
+    }
+    fn npc_clear_pulses(&mut self, n: &usize) -> Result<()> {
+        let p = self.p(*n)?;
+        cp::Host::pulse_manager_clear(self.live, &p).map_err(fail)
+    }
+    fn npc_finalize_death(&mut self, n: &usize, killer: &usize) -> Result<()> {
+        let npc = self.p(*n)?;
+        let killer = self.p(*killer)?;
+        super::super::subclasses::npc_finalize_death(self.live, &npc.0, &killer.0).map_err(fail)
+    }
+    fn npc_set_hunter(&mut self, n: &usize, value: i32) -> Result<()> {
+        self.live.walk.hunter.npc_hunter.insert(*n, value);
+        Ok(())
+    }
+    fn npc_hunter(&mut self, n: &usize) -> Result<i32> {
+        Ok(*self.live.walk.hunter.npc_hunter.get(n).unwrap_or(&0))
+    }
+    fn npc_spawn(&mut self, n: &usize) -> Result<Loc> {
+        let row = self.live.inner.npcs.rows.get(n).ok_or(Error::Null)?;
+        let spawn = row.brain.fields.read().spawn.clone();
+        spawn.map(|l| loc(&l)).ok_or(Error::Null)
+    }
+    fn npc_teleport_location(&mut self, n: &usize, at: Loc) -> Result<()> {
+        let actor = self.live.inner.state.actor(*n).map_err(fail)?;
+        actor.queue.state.write().entity.teleport_location = Some(location(at));
+        Ok(())
+    }
+    fn npc_base_destination(&mut self, _: &usize) -> Result<Option<Loc>> {
+        refuse("NPC.getMovementDestination outside the NPC's walk")
+    }
+    fn npc_base_drops(&mut self, _: &usize, _: &usize) -> Result<()> {
+        refuse("NPC.handleDrops outside the NPC's death")
+    }
+    fn npc_walk_radius(&mut self, _: &usize) -> Result<i32> {
+        refuse("HunterNPC's imp teleport (imp boxes)")
+    }
+    fn pathable_random(&mut self, _: &usize, _: i32, _: Loc) -> Result<Loc> {
+        refuse("HunterNPC's imp teleport (imp boxes)")
+    }
+    fn send_graphics(&mut self, _: i32, _: Loc) -> Result<()> {
+        refuse("HunterNPC's imp teleport (imp boxes)")
+    }
+    fn npc_teleport(&mut self, _: &usize, _: Loc) -> Result<()> {
+        refuse("HunterNPC's imp teleport (imp boxes)")
+    }
+    fn submit_catch(&mut self, pulse: hunter::CatchPulse<usize, usize>) -> Result<()> {
+        self.live.walk.hunter.catches.push(pulse);
+        Ok(())
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(Animation::new(id).duration(&mut self.live.walk.animations))
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        let definition = self.live.inner.items.for_id(id);
+        let name = definition.read().name.clone();
+        Ok(name.unwrap_or_else(|| "null".into()))
+    }
+    fn scenery_name(&mut self, id: i32) -> Result<String> {
+        let definition = self.live.walk.scene.definitions.for_id(id);
+        let name = definition.read().name.clone();
+        Ok(name.unwrap_or_else(|| "null".into()))
+    }
+    fn new_ground(&mut self, p: &usize, id: i32, amount: i32, at: Loc) -> Result<Ground> {
+        let player = self.p(*p)?;
+        let item = Shared::new(Item::new(id, amount, 1000, &self.live.inner.items));
+        World::with(self.live, |w| {
+            ground::construct(w, &item, Some(location(at)), 200, Some(player.0.clone()))
+        })
+        .map_err(fail)
+    }
+    fn create_ground(&mut self, g: &Ground) -> Result<()> {
+        World::with(self.live, |w| {
+            let manager = w.ground.manager.clone();
+            manager::create(w, &manager, Some(g.clone()))
+        })
+        .map(|_| ())
+        .map_err(fail)
+    }
+    fn destroy_ground(&mut self, g: Option<&Ground>) -> Result<()> {
+        World::with(self.live, |w| {
+            let manager = w.ground.manager.clone();
+            manager::destroy(w, &manager, g.cloned())
+        })
+        .map(|_| ())
+        .map_err(fail)
+    }
+    fn placement(&mut self, s: &Scenery) -> Result<Placement> {
+        let o = s.read();
+        Ok(Placement {
+            id: o.id,
+            location: loc(&o.location),
+            kind: o.shape,
+            rotation: o.rotation,
+        })
+    }
+    fn same(&mut self, a: &Scenery, b: &Scenery) -> bool {
+        a.same(b)
+    }
+    fn new_scenery(&mut self, at: Placement) -> Result<Scenery> {
+        crate::world::scenery_node::construct(
+            &mut self.live.walk.scene.definitions,
+            at.id,
+            location(at.location),
+            at.kind,
+            at.rotation,
+            false,
+        )
+        .map_err(fail)
+    }
+    fn scenery_active(&mut self, s: &Scenery) -> Result<bool> {
+        Ok(s.read().active)
+    }
+    fn add_scenery(&mut self, s: &Scenery) -> Result<Scenery> {
+        let walk = &mut self.live.walk;
+        let mut world = walk.scene.context(&mut walk.maps);
+        builder::add(&mut world, Some(s), -1, None).map_err(fail)
+    }
+    fn remove_scenery(&mut self, s: &Scenery) -> Result<bool> {
+        let walk = &mut self.live.walk;
+        let mut world = walk.scene.context(&mut walk.maps);
+        builder::remove(&mut world, Some(s)).map_err(fail)
+    }
+    fn object_at(&mut self, at: Loc) -> Result<Option<Scenery>> {
+        let walk = &mut self.live.walk;
+        walk.scene
+            .context(&mut walk.maps)
+            .object(location(at), -1, -1)
+            .map_err(fail)
+    }
+    fn set_scenery_attribute(&mut self, s: &Scenery, key: &str, value: i32) -> Result<()> {
+        let attributes = s.read().attributes.clone();
+        attributes
+            .write()
+            .set(key, Some(AttributeValue::Int(value)));
+        Ok(())
+    }
+    fn scenery_attribute(&mut self, s: &Scenery, key: &str, default: i32) -> Result<i32> {
+        let attributes = s.read().attributes.clone();
+        let guard = attributes.read();
+        match guard.get(key) {
+            None => Ok(default),
+            Some(AttributeValue::Int(v)) => Ok(*v),
+            Some(_) => Err(Error::Binding(
+                "a ClassCastException: a non-integer trap attribute".into(),
+            )),
+        }
+    }
+}
+
+impl Live {
+    /// HunterPlugin.newInstance: the option handlers on the trap items and
+    /// scenery, if the class scan names the plugin.
+    pub fn install_hunter(&mut self) -> std::result::Result<(), String> {
+        let scanned = crate::startup::scan::section("scan.initializable");
+        if !scanned.contains(&hunter::PLUGIN_CLASS) {
+            return Ok(());
+        }
+        let plugin = option_handler::Handler::new(hunter::PLUGIN_CLASS, HunterPlugin);
+        let mut scenery: Vec<(i32, &str)> = Vec::new();
+        for trap in hunter::data::TRAPS {
+            let s = trap.setting();
+            for &id in s.node_ids {
+                if s.object_trap {
+                    scenery.push((id, s.option));
+                } else {
+                    let definition = self.inner.items.for_id(id);
+                    definition.write().handlers.insert(
+                        format!("option:{}", s.option),
+                        Property::OptionHandler(plugin.clone()),
+                    );
+                }
+            }
+            if s.fail_id != -1 {
+                scenery.push((s.fail_id, "dismantle"));
+                scenery.push((s.fail_id, "deactivate"));
+            }
+            for &id in s.object_ids {
+                scenery.extend([(id, "deactivate"), (id, "dismantle"), (id, "investigate")]);
+            }
+            for node in trap.nodes() {
+                for &id in node.object_ids {
+                    scenery.extend([(id, "check"), (id, "retrieve")]);
+                }
+            }
+        }
+        for net in hunter::data::NET_TRAPS {
+            scenery.extend([
+                (net.bent, "dismantle"),
+                (net.failed, "dismantle"),
+                (net.net, "dismantle"),
+                (net.caught, "check"),
+                (net.bent, "investigate"),
+                (net.failed, "investigate"),
+                (net.net, "investigate"),
+            ]);
+        }
+        for (id, option) in scenery {
+            let definition = self.walk.scene.definitions.for_id(id);
+            let handlers = definition.read().handlers.clone();
+            handlers.write().insert(
+                format!("option:{option}"),
+                Property::OptionHandler(plugin.clone()),
+            );
+        }
+        self.walk.hunter.installed = true;
+        self.walk.hunter.dev = self.inner.settings.dev_mode;
+        Ok(())
+    }
+
+    /// The plugin's handler object.
+    pub fn is_hunter_plugin(handle: &option_handler::Handle) -> bool {
+        handle.read().value::<HunterPlugin>().is_some()
+    }
+
+    /// HunterPlugin.handle(player, node, option) of an inventory item.
+    pub fn hunter_item_option(
+        &mut self,
+        p: &P,
+        node: Target<Scenery, Ground>,
+        option: &str,
+    ) -> Result<bool> {
+        let id = match &node {
+            Target::Item(id) | Target::Ground(_, id, _) => *id,
+            Target::Scenery(s) => s.read().id,
+        };
+        let trap = Trap::for_node(id).ok_or(Error::Null)?;
+        let result = match option {
+            "lay" | "activate" | "set-trap" | "trap" => {
+                hunter::create(&mut Hunt { live: self }, &p.node(), trap, node)
+            }
+            _ => Err(Error::Binding(format!(
+                "HunterPlugin.handle of an item with \"{option}\" (a ClassCastException)"
+            ))),
+        };
+        self.inner.drain(p);
+        result.map(|()| true)
+    }
+
+    /// HunterPlugin.handle(player, node, option) of a scenery.
+    pub fn hunter_scenery_option(&mut self, p: &P, object: &Scenery, option: &str) -> Result<bool> {
+        let id = object.read().id;
+        let trap = Trap::for_node(id).ok_or(Error::Null)?;
+        let node = p.node();
+        let mut h = Hunt { live: self };
+        let result = match option {
+            "lay" | "activate" | "set-trap" | "trap" => {
+                hunter::create(&mut h, &node, trap, Target::Scenery(object.clone()))
+            }
+            "dismantle" | "deactivate" | "retrieve" | "check" => {
+                hunter::dismantle(&mut h, &node, object)
+            }
+            "investigate" => hunter::investigate(&mut h, &node, object),
+            _ => Ok(()),
+        };
+        self.inner.drain(p);
+        result.map(|()| true)
+    }
+
+    /// A trap pulse by identity: `Some` with whether the runner drops it.
+    pub fn hunter_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Result<bool>> {
+        let at = self
+            .walk
+            .hunter
+            .pulses
+            .iter()
+            .position(|(h, ..)| h.same(pulse))?;
+        let (handle, owner, mut task) = self.walk.hunter.pulses.remove(at);
+        if !self.inner.players.contains_key(&owner) {
+            return Some(Ok(true));
+        }
+        let result = task.update(&mut Hunt { live: self }, &owner);
+        if let Ok(p) = self.inner.state.retain_node(owner) {
+            self.inner.drain(&P(p));
+        }
+        match result {
+            Ok(false) => self.walk.hunter.pulses.push((handle, owner, task)),
+            _ => pulses::stop_base(&handle),
+        }
+        Some(result)
+    }
+
+    /// A trap pulse a pulse manager stopped: `SkillPulse.stop()`.
+    pub fn hunter_pulse_stopped(&mut self, pulse: &pulses::Handle) -> Option<Result<()>> {
+        let at = self
+            .walk
+            .hunter
+            .pulses
+            .iter()
+            .position(|(h, ..)| h.same(pulse))?;
+        let (_, owner, mut task) = self.walk.hunter.pulses.remove(at);
+        if !self.inner.players.contains_key(&owner) {
+            return Some(Ok(()));
+        }
+        Some(task.stop(&mut Hunt { live: self }, &owner))
+    }
+
+    /// HunterManager as a login listener.
+    pub fn hunter_login(&mut self, p: &P) -> Result<()> {
+        hunter::login(&mut Hunt { live: self }, &p.node())
+    }
+
+    /// HunterManager as a logout listener.
+    pub fn hunter_logout(&mut self, p: &P) -> Result<()> {
+        let node = p.node();
+        let result = hunter::logout(&mut Hunt { live: self }, &node);
+        let state = &mut self.walk.hunter.hunting;
+        state.attribute.retain(|(q, _)| *q != node);
+        state.tick_hooks.retain(|(q, _)| *q != node);
+        result
+    }
+
+    /// The player's tick hooks: `HunterManager.process` of each.
+    pub fn hunter_player_tick(&mut self, p: &P) -> Result<()> {
+        let node = p.node();
+        let hooked: Vec<usize> = self
+            .walk
+            .hunter
+            .hunting
+            .tick_hooks
+            .iter()
+            .filter(|(q, _)| *q == node)
+            .map(|(_, m)| *m)
+            .collect();
+        for m in hooked {
+            hunter::process(&mut Hunt { live: self }, m)?;
+        }
+        self.inner.drain(p);
+        Ok(())
+    }
+
+    /// The catch pulses the world pulser holds, once a tick.
+    pub fn hunter_tick(&mut self) -> std::result::Result<(), String> {
+        let catches = std::mem::take(&mut self.walk.hunter.catches);
+        let mut kept = Vec::new();
+        for mut pulse in catches {
+            let player = pulse.player;
+            match pulse.update(&mut Hunt { live: self }) {
+                Ok(false) => kept.push(pulse),
+                Ok(true) => {}
+                Err(e) => self
+                    .inner
+                    .log_line(format!("{} failed: {e:?}", hunter::CATCH_PULSE_CLASS)),
+            }
+            if let Ok(p) = self.inner.state.retain_node(player) {
+                self.inner.drain(&P(p));
+            }
+        }
+        kept.append(&mut self.walk.hunter.catches);
+        self.walk.hunter.catches = kept;
+        Ok(())
+    }
+
+    /// HunterNPC.updateLocation(last) of an NPC whose id `Traps` lists.
+    pub fn hunter_npc_moved(&mut self, npc: usize) -> Result<()> {
+        if !self.walk.hunter.installed {
+            return Ok(());
+        }
+        let Some(row) = self.inner.npcs.rows.get(&npc) else {
+            return Ok(());
+        };
+        if Trap::get_node(row.id).is_none() {
+            return Ok(());
+        }
+        hunter::npc_update_location(&mut Hunt { live: self }, &npc)
+    }
+
+    /// HunterNPC.handleDrops: whether the drops are withheld (a catch).
+    pub fn hunter_withholds_drops(&mut self, npc: usize) -> bool {
+        let id = self.inner.npcs.rows.get(&npc).map(|r| r.id);
+        if !self.walk.hunter.installed || id.and_then(Trap::get_node).is_none() {
+            return false;
+        }
+        let ticks = *self.walk.hunter.npc_hunter.get(&npc).unwrap_or(&0);
+        ticks >= self.inner.ticks
+    }
+}
+
+impl Live {
+    /// The trap owners an NPC's `getMovementDestination` may read (its
+    /// trap type's hooks' players), before its tick: the NPC's walk runs
+    /// over the walking host, without the players' skills and equipment.
+    pub fn hunter_npc_snapshot(&mut self, npc: usize) {
+        self.walk.hunter.owners.clear();
+        if !self.walk.hunter.installed {
+            return;
+        }
+        let Some((trap, _)) = self
+            .inner
+            .npcs
+            .rows
+            .get(&npc)
+            .and_then(|r| Trap::get_node(r.id))
+        else {
+            return;
+        };
+        let hunting = &self.walk.hunter.hunting;
+        let players: Vec<usize> = hunting.hooks[trap.ordinal()]
+            .iter()
+            .filter_map(|k| hunting.wrappers.get(&k.wrapper).map(|w| w.player))
+            .collect();
+        for node in players {
+            let Ok(handle) = self.inner.state.retain_node(node) else {
+                continue;
+            };
+            let p = P(handle);
+            if !self.inner.players.contains_key(&node) {
+                continue;
+            }
+            let hunter = combat_swing::Host::static_level(self, &p, hunter::HUNTER).unwrap_or(0);
+            let summoning =
+                combat_swing::Host::static_level(self, &p, hunter::SUMMONING).unwrap_or(0);
+            let equipment = self.inner.canonical(&p).player.equipment();
+            let equipped = hunter::data::GEAR
+                .iter()
+                .flat_map(|(_, items)| items.iter().copied())
+                .filter(|&id| equipment.contains(id, 1))
+                .collect();
+            self.walk.hunter.owners.insert(
+                node,
+                Owner {
+                    hunter,
+                    summoning,
+                    equipped,
+                },
+            );
+        }
+    }
+}
+
+/// `hunter::Host` over the NPC's walking host: what
+/// `HunterNPC.getMovementDestination` reaches.
+pub struct Destination<'a, 'b> {
+    pub host: &'a mut super::super::walk::WalkHost<'b>,
+    pub ticks: i32,
+    pub location: Loc,
+}
+fn unreachable<T>(what: &str) -> Result<T> {
+    Err(Error::Binding(format!(
+        "{what} from an NPC's movement destination"
+    )))
+}
+impl Host for Destination<'_, '_> {
+    type Player = usize;
+    type Npc = usize;
+    type Scenery = Scenery;
+    type Ground = Ground;
+
+    fn hunting(&mut self) -> &mut Hunting<usize, Scenery> {
+        &mut self.host.walk.hunter.hunting
+    }
+    fn ticks(&mut self) -> Result<i32> {
+        Ok(self.ticks)
+    }
+    fn dev_mode(&mut self) -> Result<bool> {
+        Ok(self.host.walk.hunter.dev)
+    }
+    fn random(&mut self, max: i32) -> Result<i32> {
+        if max <= 0 {
+            return Ok(0);
+        }
+        self.next_int(max)
+    }
+    fn next_int(&mut self, bound: i32) -> Result<i32> {
+        self.host.random.shared_next_int(bound).ok_or(Error::Null)
+    }
+    fn log_error(&mut self, _: &str) -> Result<()> {
+        unreachable("SystemLogger")
+    }
+    fn player_name(&mut self, _: &usize) -> Result<String> {
+        unreachable("Player.getName")
+    }
+    fn player_location(&mut self, _: &usize) -> Result<Loc> {
+        unreachable("Player.getLocation")
+    }
+    fn static_level(&mut self, who: &Who<usize, usize>, skill: i32) -> Result<i32> {
+        let Who::Player(p) = who else {
+            return unreachable("an NPC's static level");
+        };
+        let owner = self.host.walk.hunter.owners.get(p).ok_or(Error::Null)?;
+        match skill {
+            hunter::HUNTER => Ok(owner.hunter),
+            hunter::SUMMONING => Ok(owner.summoning),
+            _ => unreachable("a static level other than Hunter and Summoning"),
+        }
+    }
+    fn add_experience(&mut self, _: &usize, _: i32, _: f64) -> Result<()> {
+        unreachable("Skills.addExperience")
+    }
+    fn message(&mut self, _: &usize, _: &str) -> Result<()> {
+        refuse("the grenwall's note in an NPC's movement destination")
+    }
+    fn read_manager_attribute(&mut self, _: &usize) -> Result<()> {
+        Ok(())
+    }
+    fn set_manager_attribute(&mut self, _: &usize) -> Result<()> {
+        unreachable("the hunter-manager attribute")
+    }
+    fn hook_tick(&mut self, _: &usize) -> Result<()> {
+        unreachable("Entity.hook")
+    }
+    fn contains(&mut self, _: &usize, _: i32, _: i32) -> Result<bool> {
+        unreachable("the inventory")
+    }
+    fn free_slots(&mut self, _: &usize) -> Result<i32> {
+        unreachable("the inventory")
+    }
+    fn remove_item(&mut self, _: &usize, _: i32, _: i32) -> Result<bool> {
+        unreachable("the inventory")
+    }
+    fn add_item(&mut self, _: &usize, _: i32, _: i32) -> Result<()> {
+        unreachable("the inventory")
+    }
+    fn equipped(&mut self, p: &usize, id: i32) -> Result<bool> {
+        let owner = self.host.walk.hunter.owners.get(p).ok_or(Error::Null)?;
+        Ok(owner.equipped.contains(&id))
+    }
+    fn force_animation(&mut self, _: &usize, _: i32) -> Result<()> {
+        unreachable("the animator")
+    }
+    fn reset_animation(&mut self, _: &usize) -> Result<()> {
+        unreachable("the animator")
+    }
+    fn visualize(&mut self, _: &usize, _: i32, _: i32) -> Result<()> {
+        unreachable("the animator")
+    }
+    fn positioned_graphic(&mut self, _: &usize, _: i32, _: Loc) -> Result<()> {
+        unreachable("a positioned graphic")
+    }
+    fn audio(&mut self, _: &usize, _: i32, _: i32, _: Option<Loc>, _: i32) -> Result<()> {
+        unreachable("audio")
+    }
+    fn run_pulse(&mut self, _: &usize, _: hunter::SkillPulse<Scenery, Ground>) -> Result<()> {
+        unreachable("PulseManager.run")
+    }
+    fn lock(&mut self, _: &Who<usize, usize>, _: i32) -> Result<()> {
+        unreachable("Entity.lock")
+    }
+    fn walk_reset(&mut self, _: &Who<usize, usize>) -> Result<()> {
+        unreachable("WalkingQueue.reset")
+    }
+    fn move_step(&mut self, _: &Who<usize, usize>) -> Result<()> {
+        unreachable("Entity.moveStep")
+    }
+    fn face(&mut self, _: &Who<usize, usize>, _: Loc) -> Result<()> {
+        unreachable("Entity.faceLocation")
+    }
+    fn npc_id(&mut self, n: &usize) -> Result<i32> {
+        self.host.npcs.rows.get(n).map(|r| r.id).ok_or(Error::Null)
+    }
+    fn npc_location(&mut self, _: &usize) -> Result<Loc> {
+        Ok(self.location)
+    }
+    fn npc_invisible(&mut self, n: &usize) -> Result<bool> {
+        let row = self.host.npcs.rows.get(n).ok_or(Error::Null)?;
+        let respawn = row.brain.fields.read().respawn_tick;
+        let invisible = self.host.npcs.ai.get(n).is_some_and(|ai| ai.invisible);
+        Ok(!row.active || respawn > self.ticks || invisible)
+    }
+    fn npc_clear_pulses(&mut self, _: &usize) -> Result<()> {
+        unreachable("PulseManager.clear")
+    }
+    fn npc_finalize_death(&mut self, _: &usize, _: &usize) -> Result<()> {
+        unreachable("NPC.finalizeDeath")
+    }
+    fn npc_set_hunter(&mut self, _: &usize, _: i32) -> Result<()> {
+        unreachable("the NPC's hunter attribute")
+    }
+    fn npc_hunter(&mut self, _: &usize) -> Result<i32> {
+        unreachable("the NPC's hunter attribute")
+    }
+    fn npc_spawn(&mut self, _: &usize) -> Result<Loc> {
+        unreachable("the NPC's spawn")
+    }
+    fn npc_teleport_location(&mut self, _: &usize, _: Loc) -> Result<()> {
+        unreachable("a teleport")
+    }
+    fn npc_base_destination(&mut self, _: &usize) -> Result<Option<Loc>> {
+        unreachable("NPC.getMovementDestination")
+    }
+    fn npc_base_drops(&mut self, _: &usize, _: &usize) -> Result<()> {
+        unreachable("NPC.handleDrops")
+    }
+    fn npc_walk_radius(&mut self, _: &usize) -> Result<i32> {
+        unreachable("the walk radius")
+    }
+    fn pathable_random(&mut self, _: &usize, _: i32, _: Loc) -> Result<Loc> {
+        unreachable("getPathableRandomLocalCoordinate")
+    }
+    fn send_graphics(&mut self, _: i32, _: Loc) -> Result<()> {
+        unreachable("sendGraphics")
+    }
+    fn npc_teleport(&mut self, _: &usize, _: Loc) -> Result<()> {
+        unreachable("a teleport")
+    }
+    fn submit_catch(&mut self, _: hunter::CatchPulse<usize, usize>) -> Result<()> {
+        unreachable("GameWorld.Pulser.submit")
+    }
+    fn animation_duration(&mut self, _: i32) -> Result<i32> {
+        unreachable("an animation's duration")
+    }
+    fn item_name(&mut self, _: i32) -> Result<String> {
+        unreachable("an item's name")
+    }
+    fn scenery_name(&mut self, _: i32) -> Result<String> {
+        unreachable("a scenery's name")
+    }
+    fn new_ground(&mut self, _: &usize, _: i32, _: i32, _: Loc) -> Result<Ground> {
+        unreachable("a ground item")
+    }
+    fn create_ground(&mut self, _: &Ground) -> Result<()> {
+        unreachable("a ground item")
+    }
+    fn destroy_ground(&mut self, _: Option<&Ground>) -> Result<()> {
+        unreachable("a ground item")
+    }
+    fn placement(&mut self, _: &Scenery) -> Result<Placement> {
+        unreachable("a scenery")
+    }
+    fn same(&mut self, a: &Scenery, b: &Scenery) -> bool {
+        a.same(b)
+    }
+    fn new_scenery(&mut self, _: Placement) -> Result<Scenery> {
+        unreachable("a scenery")
+    }
+    fn scenery_active(&mut self, _: &Scenery) -> Result<bool> {
+        unreachable("a scenery")
+    }
+    fn add_scenery(&mut self, _: &Scenery) -> Result<Scenery> {
+        unreachable("a scenery")
+    }
+    fn remove_scenery(&mut self, _: &Scenery) -> Result<bool> {
+        unreachable("a scenery")
+    }
+    fn object_at(&mut self, _: Loc) -> Result<Option<Scenery>> {
+        unreachable("a scenery")
+    }
+    fn set_scenery_attribute(&mut self, _: &Scenery, _: &str, _: i32) -> Result<()> {
+        unreachable("a scenery")
+    }
+    fn scenery_attribute(&mut self, _: &Scenery, _: &str, _: i32) -> Result<i32> {
+        unreachable("a scenery")
+    }
+}

@@ -91,6 +91,9 @@ pub struct Walk {
     /// its size this tick: the canonical state's runner is the rest of that
     /// one queue, so a movement a world pulse submits waits a tick.
     pub pulses_queued: Option<usize>,
+    /// Hunter's trap framework (super::items::hunter): with the scene, so
+    /// the NPC movement hooks reach it.
+    pub hunter: super::items::hunter::HunterState,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -216,6 +219,10 @@ pub enum Deferred {
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
     /// `Live::npc_tick_of` right after the walking call returns.
     NpcTimers(Node),
+    /// HunterManager's tick hook (`process(entity, TickEvent)`) of a
+    /// player's `Entity.tick`, run with the whole world right after the
+    /// walking call returns (super::items::hunter).
+    HunterTick(Node),
     /// `Entity.fullRestore()`'s `timers.removeTimer("poison")` and
     /// `("poison:immunity")` of an NPC.
     NpcRestoreTimers(Node),
@@ -518,7 +525,18 @@ impl player_walk::Services for WalkHost<'_> {
                     crate::world::entity_events::EventClass::Tick,
                     || super::events::LiveEvent::Tick { ticks },
                 )
-                .map_err(binding)?
+                .map_err(binding)?;
+                // HunterManager's hook (super::items::hunter).
+                if self
+                    .walk
+                    .hunter
+                    .hunting
+                    .tick_hooks
+                    .iter()
+                    .any(|(q, _)| *q == n)
+                {
+                    self.deferred.push(Deferred::HunterTick(n));
+                }
             }
             Event::Skills(n) => {
                 // Skills.pulse(): returns at once (restoration is the
@@ -855,6 +873,30 @@ impl player_walk::Services for WalkHost<'_> {
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
+                // HunterPlugin.getDestination(node, n): from a bird snare's
+                // own tile, the tile one step the player's way.
+                super::scenery::SceneryPlugin::Hunter => {
+                    let (name, at) = {
+                        let o = object.read();
+                        (o.name.clone().unwrap_or_default(), o.location.clone())
+                    };
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "HunterPlugin.getDestination without an entity".into(),
+                        ));
+                    };
+                    if !name.starts_with("Bird")
+                        || state.node_location(mover)?.map(|l| l.coordinates())
+                            != Some(at.coordinates())
+                    {
+                        return Ok(None);
+                    }
+                    let actor = state.actor(mover)?;
+                    let direction = actor.queue.state.read().entity.direction;
+                    let (dx, dy) = direction.ok_or(player_walk::Error::Null)?.step();
+                    let [x, y, z] = at.coordinates();
+                    return Ok(Some(Location::new(x + dx, y + dy, z)));
+                }
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",

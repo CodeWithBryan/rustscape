@@ -2097,6 +2097,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // HunterPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Hunter => match call.target.as_ref() {
+                    Some(object) => self
+                        .hunter_scenery_option(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // ThievingOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Stall => match call.target.as_ref() {
                     Some(stall) => self

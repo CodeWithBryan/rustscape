@@ -388,12 +388,14 @@ impl zones::Host for Live {
     }
     fn entity_update_location(
         &mut self,
-        _: &NodeHandle,
+        entity: &NodeHandle,
         _: Option<&Location>,
     ) -> zones::Result<()> {
         // Entity.updateLocation(last) is empty; Player and NPC do not
-        // override it (content NPC classes that do are not ported).
-        Ok(())
+        // override it. HunterNPC does (super::items::hunter); other content
+        // NPC classes that do are not ported.
+        self.hunter_npc_moved(entity.node)
+            .map_err(|e| zones::Error::Binding(format!("HunterNPC.updateLocation: {e:?}")))
     }
     fn set_invisible(&mut self, npc: &NodeHandle, invisible: bool) -> zones::Result<()> {
         let ai = self

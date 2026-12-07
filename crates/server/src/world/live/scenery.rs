@@ -81,6 +81,8 @@ pub enum SceneryPlugin {
     Loom,
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
     Agility(super::items::agility::CoursePlugin),
+    /// HunterPlugin (super::items::hunter).
+    Hunter,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -97,6 +99,7 @@ impl SceneryPlugin {
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Agility(course) => course.class(),
+            Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -114,6 +117,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Loom
             | Self::Agility(_) => true,
+            // HunterPlugin.isWalk(): false.
+            Self::Hunter => false,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -131,6 +136,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Loom
             | Self::Agility(_) => false,
+            // HunterPlugin.isWalk(player, node): a scenery is not an Item.
+            Self::Hunter => true,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -147,7 +154,8 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::Loom
-            | Self::Agility(_) => true,
+            | Self::Agility(_)
+            | Self::Hunter => true,
         }
     }
 }
@@ -223,6 +231,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Loom);
+        }
+        if handler
+            .value::<super::items::hunter::HunterPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Hunter);
         }
         if let Some(course) = handler.value::<super::items::agility::CoursePlugin>() {
             return Ok(SceneryPlugin::Agility(*course));

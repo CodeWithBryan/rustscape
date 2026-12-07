@@ -511,6 +511,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
             pulses_queued: None,
+            hunter: Default::default(),
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),
@@ -599,6 +600,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_hunter()?;
     live.install_chests()?;
     live.install_pick_doors()?;
     live.install_familiars()?;

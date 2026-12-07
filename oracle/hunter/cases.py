@@ -1,0 +1,167 @@
+"""Designed hunter corpus (trap framework and bird snares)."""
+
+SCOPE = (
+    "Complete unchanged Traps, TrapSetting, TrapNode, BoxTrapNode, NetTrapNode, MagicBoxSetting, DeadfallSetting, "
+    "NetTrapSetting, TrapWrapper, TrapHook, HunterManager, HunterGear, TrapCreatePulse, TrapDismantlePulse, HunterNPC, "
+    "Log, SkillPulse, Pulse, Direction, Point and Animation, compiled with Kotlin 1.8.20/JDK 11. RandomFunction "
+    "(random, roll, getRandomElement, randomize), the Location pieces, Animator.Priority and the Skills constants are "
+    "pinned text spliced into adapter shells; RandomFunction.RANDOM returns the case's declared draws. Player (name, "
+    "location, levels, inventory, equipment, attributes, hooks, messages, animator, locks, walking queue, pulse "
+    "manager, audio, positioned graphics), NPC (id, location, invisibility, spawn, attributes, finalizeDeath, "
+    "the base getMovementDestination, handleDrops and checkImpact, teleport), Scenery and SceneryBuilder, "
+    "GroundItem and GroundItemManager, RegionManager.getObject, GameWorld (ticks, dev mode, Pulser.submit), "
+    "AnimationDefinition durations and the item and scenery names are recording adapters whose results come from "
+    "declared case state; they are service inputs, not ports. The driver calls the traps' create, dismantle and "
+    "investigate, the wrappers' smoke and bait, the manager's login, logout and tick process, the pulses' update "
+    "and stop, the submitted catch pulses' update and HunterNPC's updateLocation, getMovementDestination, "
+    "handleDrops, tick and checkImpact; no pulse runner, option dispatch, NPC walking, live world, scenery or "
+    "ground item behaviour is established by this corpus."
+)
+
+ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
+SCENERY_NAMES = {"19205": "Young tree", "28935": "Young tree"}
+DURATIONS = {"5208": 2, "5207": 2, "9726": 2, "5215": 2}
+
+
+def state(**changes):
+    base = dict(ticks=1000, draws=[], dev=False, name="hunter", levels={"21": 1, "23": 1}, equipment=[],
+                inv={"10006": 1}, free=20, loc=[2600, 2900, 0], durations=DURATIONS, itemNames=ITEM_NAMES,
+                sceneryNames=SCENERY_NAMES, npcs=[], objects=[])
+    base.update(changes)
+    return base
+
+
+def op(name, **kw):
+    return dict(op=name, **kw)
+
+
+UPDATE = op("update")
+WRAPPERS = op("wrappers")
+WORLD = op("world")
+SWIFT = dict(id=5073, loc=[2602, 2900, 0], spawn=[2603, 2901, 0], base=[2604, 2902, 0], random=[2605, 2903, 0])
+
+
+def npc(**changes):
+    n = dict(SWIFT)
+    n.update(changes)
+    return n
+
+
+# The snare laid from the inventory at the player's tile: the ground item is serial 0, the snare's
+# scenery is serial 0 (no declared objects) and the trap's tile is the player's.
+LAY = [op("login"), op("create", item=10006), UPDATE, UPDATE]
+SNARE = 0
+AT = [2600, 2900, 0]
+
+
+def requests():
+    cases = [dict(state=state(), ops=[op("table")])]
+    ids = sorted({10006, 10008, 10031, 10025, 19175, 19174, 19187, 19192, 19333, 19223, 19224, 28935, 19205,
+                  28937, 19206, 19179, 19180, 19226, 19213, 19217, 28931, 19652, 19650, 19656, 19665, 19654,
+                  19651, 28564, 19681, 19668, 0, -1, 1, 995, 19189, 19188, 28941})
+    cases.append(dict(state=state(), ops=[op("forNode", item=i) for i in ids]))
+    npcs = sorted({i for t in [5073, 5075, 5076, 5074, 5072, 7031, 5081, 6917, 7236, 7021, 7023, 5079, 5080, 7012, 7014,
+                               7010, 7011, 708, 709, 1531, 5089, 5088, 5086, 7039, 5087, 5117, 5114, 6921, 7312,
+                               5115, 5116] for i in (t - 1, t, t + 1)})
+    cases.append(dict(state=state(), ops=[op("getNode", id=i) for i in npcs]))
+    # The trap limit by level.
+    cases.append(dict(state=state(), ops=[op("login")] + [x for lv in [1, 19, 20, 39, 40, 59, 60, 79, 80, 99, 0, -5]
+                                                          for x in (op("set", state=dict(levels={"21": lv})), op("limit"))]))
+    # Gear: every set, a partial set, two single pieces (the count carries over between types).
+    for eq in [[], [10075], [10071], [10069], [10045, 10043, 10041], [10045, 10043], [12568, 10063, 10061],
+               [10051, 10047, 10049], [10039, 10035, 10037], [10059, 10057], [10065, 10067], [10075, 10071],
+               [10069, 10071], [10043, 10059], [10057, 10065], [10061, 10065, 10067], [10041, 10039]]:
+        cases.append(dict(state=state(equipment=eq), ops=[op("gear")]))
+    # Laying a snare, then the bird walking in and a catch: success and failure rolls.
+    for roll, level in [(0, 1), (44, 1), (45, 1), (98, 1), (60, 5), (99, 99)]:
+        cases.append(dict(state=state(npcs=[npc()], levels={"21": level}, draws=[roll]), ops=LAY + [
+            WRAPPERS, op("move", npc=0, to=[2601, 2900, 0]), op("move", npc=0, to=AT), WRAPPERS,
+            WORLD, WORLD, WRAPPERS, WORLD, WRAPPERS, WORLD, op("move", npc=0, to=AT),
+            op("dismantle", object=5), UPDATE, UPDATE, UPDATE, op("dismantle", object=3), UPDATE, UPDATE, UPDATE, WRAPPERS, op("drops", npc=0),
+            op("tick", n=7), op("drops", npc=0)]))
+    # A caught bird checked at once, and the trap's other states.
+    cases.append(dict(state=state(npcs=[npc()], draws=[10]), ops=LAY + [
+        op("move", npc=0, to=AT), WORLD, WORLD, WORLD, WRAPPERS, op("investigate", object=5),
+        op("dismantle", object=5), UPDATE, UPDATE, UPDATE, UPDATE, WRAPPERS]))
+    # The catch with the dismantle pulse running, and a dismantle stopped mid-way.
+    cases.append(dict(state=state(npcs=[npc()], draws=[10]), ops=LAY + [
+        op("dismantle", object=1), op("move", npc=0, to=AT), WORLD, op("stop"), UPDATE, WRAPPERS]))
+    # Who cannot be caught: too low a level, an invisible bird, the bird of the node that never catches,
+    # a bird of another trap type, a busy or failed trap.
+    for n, level in [(npc(id=5072), 1), (npc(invisible=True), 1), (npc(id=7031), 99), (npc(id=5081), 99),
+                     (npc(id=5075), 4), (npc(id=5075), 5)]:
+        cases.append(dict(state=state(npcs=[n], levels={"21": level, "23": 99}, draws=[0, 0]), ops=LAY + [
+            op("move", npc=0, to=AT), WRAPPERS, WORLD, WORLD, WORLD, WRAPPERS]))
+    cases.append(dict(state=state(npcs=[npc(), npc()], draws=[99, 0]), ops=LAY + [
+        op("move", npc=0, to=AT), op("move", npc=1, to=AT), WORLD, op("move", npc=1, to=AT), WORLD, WORLD,
+        op("move", npc=1, to=AT), WRAPPERS]))
+    # Requirements: level, limit, an object on the tile, no manager, a box trap at level 1, two snares.
+    cases.append(dict(state=state(levels={"21": 0}), ops=[op("login"), op("create", item=10006)]))
+    cases.append(dict(state=state(levels={"21": 5}, inv={"10008": 1}), ops=[op("login"), op("create", item=10008)]))
+    cases.append(dict(state=state(inv={"10006": 2}), ops=LAY + [op("create", item=10006), UPDATE, WRAPPERS]))
+    cases.append(dict(state=state(inv={"10006": 3}, levels={"21": 20}), ops=LAY + [
+        op("set", state=dict(loc=[2601, 2900, 0])), op("create", item=10006), UPDATE, UPDATE, WRAPPERS,
+        op("set", state=dict(loc=[2602, 2900, 0])), op("create", item=10006)]))
+    cases.append(dict(state=state(objects=[dict(id=1276, loc=AT, rot=0)]), ops=[op("login"), op("create", item=10006)]))
+    cases.append(dict(state=state(), ops=[op("create", item=10006)]))
+    cases.append(dict(state=state(), ops=[op("login"), op("create", item=10006), op("set", state=dict(loc=[2601, 2900, 0])),
+                                          UPDATE, UPDATE]))
+    cases.append(dict(state=state(inv={}), ops=[op("login"), op("create", item=10006), UPDATE, UPDATE, WRAPPERS]))
+    cases.append(dict(state=state(), ops=[op("login"), op("create", item=10006), op("stop"), UPDATE]))
+    for d in [0, 1, 3]:
+        cases.append(dict(state=state(durations=dict(DURATIONS, **{"5208": d, "5207": d})),
+                          ops=LAY + [UPDATE, UPDATE, op("dismantle", object=SNARE + 1), UPDATE, UPDATE, UPDATE, UPDATE]))
+    # Laid from the ground.
+    cases.append(dict(state=state(), ops=[op("login"), op("create", ground=10006, at=AT), UPDATE, UPDATE, WRAPPERS]))
+    cases.append(dict(state=state(), ops=[op("login"), op("create", ground=10006, at=[2601, 2900, 0])]))
+    # Time up, logout, process.
+    cases.append(dict(state=state(), ops=LAY + [op("process"), op("tick", n=100), op("process"), op("tick", n=1),
+                                                op("process"), WRAPPERS, op("process")]))
+    cases.append(dict(state=state(npcs=[npc()], draws=[0]), ops=LAY + [
+        op("move", npc=0, to=AT), WORLD, WORLD, op("tick", n=101), op("process"), WRAPPERS, op("tick", n=5),
+        op("process"), WRAPPERS]))
+    cases.append(dict(state=state(npcs=[npc()], draws=[90]), ops=LAY + [
+        op("move", npc=0, to=AT), WORLD, WORLD, op("tick", n=105), op("process"), WRAPPERS]))
+    cases.append(dict(state=state(), ops=LAY + [op("logout"), WRAPPERS, op("logout")]))
+    cases.append(dict(state=state(), ops=[op("logout"), op("process")]))
+    # Dismantling: another player's trap, no wrapper, no room.
+    cases.append(dict(state=state(), ops=LAY + [op("set", state=dict(name="other")), op("dismantle", object=1),
+                                                op("investigate", object=1)]))
+    cases.append(dict(state=state(objects=[dict(id=19175, loc=[2610, 2900, 0], rot=0)]),
+                      ops=[op("login"), op("dismantle", object=0), op("investigate", object=0)]))
+    for free in [0, 1, 3, 4]:
+        cases.append(dict(state=state(npcs=[npc()], draws=[0], free=free), ops=LAY + [
+            op("dismantle", object=1), op("move", npc=0, to=AT), WORLD, WORLD, WORLD, op("dismantle", object=5),
+            UPDATE, UPDATE, UPDATE]))
+    # Smoke and bait.
+    for level in [38, 39]:
+        cases.append(dict(state=state(levels={"21": level}, inv={"10006": 1, "1963": 2}), ops=LAY + [
+            op("investigate", object=1), op("smoke", object=1), op("smoke", object=1), op("investigate", object=1),
+            op("bait", object=1, item=1963), op("bait", object=1, item=1963), WRAPPERS]))
+    # The movement destination: no hooks, a lost roll, a hook roll and the chance roll.
+    base = [op("login")]
+    cases.append(dict(state=state(npcs=[npc()]), ops=base + [op("destination", npc=0)]))
+    for draws, extra in [([6], {}), ([5, 0, 54, 0], {}), ([5, 0, 55, 0], {}), ([0, 0, 0, 0], {}),
+                         ([5, 0, 99, 0], dict(dev=True)), ([5, 0, 56], dict(equipment=[10075])),
+                         ([0, 0, 0, 0], dict(loc=[2650, 2900, 0])), ([0, 0, 0, 0], dict(levels={"21": 0})),
+                         ([3, 0, 0, 0], dict(npcs=[npc(invisible=True)]))]:
+        s = state(**dict(dict(npcs=[npc()]), **extra))
+        s["draws"] = draws
+        cases.append(dict(state=s, ops=LAY + [op("set", state=dict(levels=s["levels"])), op("destination", npc=0)]))
+    cases.append(dict(state=state(npcs=[npc(id=5075)], draws=[0, 0, 0, 0]), ops=LAY + [op("destination", npc=0)]))
+    # The imp rolls.
+    for i in [708, 709, 1531, 5073]:
+        cases.append(dict(state=state(npcs=[npc(id=i)], draws=[1, 2, 1, 0]),
+                          ops=[op("npcTick", npc=0), op("npcTick", npc=0), op("npcImpact", npc=0), op("npcImpact", npc=0)]))
+    for i, c in enumerate(cases):
+        c["id"] = i
+    return cases
+
+
+def census(out):
+    kinds = {}
+    for case in out:
+        for op, result in zip(case["ops"], case["expected"]):
+            key = op["op"] + (":throws" if "throws" in result else "")
+            kinds[key] = kinds.get(key, 0) + 1
+    return dict(sorted(kinds.items()))
