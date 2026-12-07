@@ -538,6 +538,7 @@ def requests():
     cases += leprechaun_cases()
     cases += farmer_cases()
     cases += dig_cases()
+    cases += sack_cases()
     return cases
 
 
@@ -921,6 +922,46 @@ def dig_cases():
                                                                     op("digOpen", patch="LUMBRIDGE_TREE"), op("digHandle", button=1)]
         ops += after + [op("script", index=0, stage=n) for n in range(3)]
         cases.append(dict(state=state(held={}), ops=ops))
+    return cases
+
+
+SACKS = [("POTATO", 1942, 5420, 10), ("ONION", 1957, 5440, 10), ("CABBAGE", 1965, 5460, 10), ("APPLE", 1955, 5378, 5),
+         ("BANANA", 1963, 5408, 5), ("ORANGE", 2108, 5388, 5), ("STRAWBERRY", 5504, 5398, 5), ("TOMATO", 1982, 5960, 5)]
+
+
+def sack_cases():
+    """BasketsAndSacks and SackBasketOptionHandler: every container with every option over held produce and space."""
+    cases = []
+    ids = sorted({i for _, p, b, c in SACKS for i in [p] + [b + 2 * k for k in range(c)]} | {5418, 5376, 1, 5419, 5379})
+    cases.append(dict(state=state(held={}), ops=[op("sackListen")] + [op("sackFor", item=i) for i in ids]))
+    for name, produce, base, capacity in SACKS:
+        for k in range(capacity):
+            c = base + 2 * k
+            for held, space in [(0, True), (1, True), (3, True), (12, True), (0, False)]:
+                h = {str(c): 1, str(produce): held}
+                ops = [op("sack", item=c, amount=1, option=o) for o in ["fill"]]
+                cases.append(dict(state=state(held=h, space=space), ops=ops))
+                if held in (0, 3):
+                    cases.append(dict(state=state(held=h, space=space), ops=[op("sack", item=c, amount=1, option="empty")]))
+                    cases.append(dict(state=state(held=h, space=space), ops=[op("sack", item=c, amount=1, option="remove-one"),
+                                                                            op("sack", item=c, amount=1, option="remove-one")]))
+        # The produce itself under each option, and a container not held.
+        for o in ["fill", "empty", "remove-one"]:
+            for space in [True, False]:
+                cases.append(dict(state=state(held={str(produce): 4}, space=space), ops=[op("sack", item=produce, amount=1, option=o)]))
+            cases.append(dict(state=state(held={}), ops=[op("sack", item=base + 2, amount=1, option=o)]))
+    # The empty sack and basket: each produce or fruit first in the handler's order, several held, none.
+    for empty, crops in [(5418, [1942, 1957, 1965]), (5376, [2108, 1955, 1963, 5504, 1982])]:
+        for crop in crops:
+            for held in [1, 4, 10, 25]:
+                cases.append(dict(state=state(held={str(empty): 1, str(crop): held}), ops=[op("sack", item=empty, amount=1, option="fill")]))
+        cases.append(dict(state=state(held={str(empty): 1, **{str(c): 2 for c in crops}}), ops=[op("sack", item=empty, amount=1, option="fill")]))
+        cases.append(dict(state=state(held={str(empty): 1}), ops=[op("sack", item=empty, amount=1, option="fill")]))
+        cases.append(dict(state=state(held={str(empty): 0, "1942": 3, "1955": 3}), ops=[op("sack", item=empty, amount=1, option="fill")]))
+    # Another item, an unknown option, a null node, two containers held.
+    cases.append(dict(state=state(held={"1": 1, "1942": 3}), ops=[op("sack", item=1, amount=1, option="fill"), op("sack", item=5420, amount=1, option="drop")]))
+    cases.append(dict(state=state(held={}), ops=[op("sack", item=None, option="fill")]))
+    cases.append(dict(state=state(held={"5420": 2, "1942": 20}), ops=[op("sack", item=5420, amount=2, option="fill"), op("sack", item=5420, amount=1, option="fill")]))
     return cases
 
 

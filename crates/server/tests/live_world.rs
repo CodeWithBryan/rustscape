@@ -10120,6 +10120,10 @@ fn take(id: i32, x: i32, y: i32) -> Frame {
 fn item_option5(id: i32, slot: i32) -> Frame {
     frame(135, &[&sa16(id), &sa16(slot), &ib32(149 << 16)])
 }
+/// ITEM_ACTION_3 (153): an inventory item's third option.
+fn item_option3(id: i32, slot: i32) -> Frame {
+    frame(153, &[&li32(149 << 16), &le16(slot), &le16(id)])
+}
 /// ITEM_ACTION_2 (55): an inventory item's second option (Wield).
 fn item_option2(id: i32, slot: i32) -> Frame {
     frame(55, &[&le16(id), &sa16(slot), &ia32(149 << 16)])
@@ -16167,6 +16171,7 @@ async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     farming_shed_part(address, saves).await;
     farming_pay_part(address, saves).await;
     farming_dig_part(address, saves).await;
+    farming_sack_part(address, saves).await;
 }
 
 /// The tool leprechaun at Falador (3021 at 3053, 3304): potatoes used on
@@ -16340,6 +16345,73 @@ async fn farming_dig_part(address: std::net::SocketAddr, saves: &std::path::Path
     .await;
     eprintln!("farming: farmdig dug up the growing potatoes with a spade");
     dig.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// SackBasketOptionHandler: "Fill" on an empty sack takes the four potatoes
+/// into a sack of potatoes (4), "Remove-one" takes one back out, "Empty"
+/// gives the rest and the empty sack back.
+async fn farming_sack_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, n)| *n)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let slot_of = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .and_then(|slots| {
+                slots
+                    .iter()
+                    .find(|(_, (item, _))| *item == id)
+                    .map(|(s, _)| *s)
+            })
+            .unwrap_or(-1)
+    };
+    write_save_with(
+        &players,
+        "traceone",
+        "farmsack",
+        [3052, 3300, 0],
+        &[
+            (0, 5418, 1),
+            (1, 1942, 1),
+            (2, 1942, 1),
+            (3, 1942, 1),
+            (4, 1942, 1),
+        ],
+        |_| {},
+    );
+    let mut sack = enter(address, "farmsack").await;
+    sack.pump(Duration::from_secs(2)).await;
+    let slot = slot_of(&sack, 5418);
+    sack.send(item_option1(5418, slot)).await;
+    sack.until(Duration::from_secs(20), "the sack filled", |c| {
+        amount(c, 5426) == 1 && amount(c, 1942) == 0 && amount(c, 5418) == 0
+    })
+    .await;
+    let slot = slot_of(&sack, 5426);
+    sack.send(item_option2(5426, slot)).await;
+    sack.until(Duration::from_secs(20), "one potato taken out", |c| {
+        amount(c, 5424) == 1 && amount(c, 1942) == 1
+    })
+    .await;
+    let slot = slot_of(&sack, 5424);
+    sack.send(item_option3(5424, slot)).await;
+    sack.until(Duration::from_secs(20), "the sack emptied", |c| {
+        amount(c, 5418) == 1 && amount(c, 1942) == 4 && amount(c, 5424) == 0
+    })
+    .await;
+    eprintln!("farming: farmsack filled a sack with potatoes, took one out and emptied it");
+    sack.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

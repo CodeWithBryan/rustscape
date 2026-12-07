@@ -17,6 +17,7 @@ use rs09_server::{
         dig::{DigTalk, DigUp},
         farmers::{self, Expression, PayDialogue, Talk, Topic},
         leprechaun::{self, Held, Input, InputKind, Noting, Pending, Store},
+        sacks::{self, Sacks},
     },
 };
 use serde_json::{Map, Value, json};
@@ -527,6 +528,66 @@ impl DigTalk for World<'_> {
         self.emit(json!(["end"]));
         Ok(())
     }
+}
+
+impl Sacks for World<'_> {
+    fn message(&mut self, text: &str) -> Result<()> {
+        Actions::message(self, text)
+    }
+    fn contains(&mut self, id: i32, amount: i32) -> Result<bool> {
+        Ok(self.amount(id) >= amount)
+    }
+    fn amount(&mut self, id: i32) -> Result<i32> {
+        Ok(World::amount(self, id))
+    }
+    fn has_space_for(&mut self, _: i32, _: i32) -> Result<bool> {
+        Ok(self.flag("space"))
+    }
+    fn remove(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let held = World::amount(self, id);
+        let ok = held > 0 && held >= amount;
+        if ok {
+            self.take(id, amount.max(0));
+        }
+        self.emit(json!(["invRemove", id, amount, ok]));
+        Ok(ok)
+    }
+    fn add(&mut self, id: i32, amount: i32) -> Result<bool> {
+        Actions::inventory_add(self, id, amount)
+    }
+}
+
+/// SackBasketOptionHandler's ops (`sackListen`, `sack`, `sackFor`).
+fn sack_step(op: &Value, w: &mut World) -> Result<Value> {
+    let num = |k: &str| op[k].as_i64().unwrap() as i32;
+    Ok(match op["op"].as_str().unwrap() {
+        "sackListen" => {
+            for (id, key) in sacks::handler_keys() {
+                w.emit(json!(["handler", id, key, sacks::SIMPLE_NAME]));
+            }
+            Value::Null
+        }
+        "sack" => {
+            let item = op["item"].as_i64().map(|i| (i as i32, num("amount")));
+            json!(sacks::handle(w, item, op["option"].as_str().unwrap())?)
+        }
+        "sackFor" => {
+            let id = num("item");
+            match sacks::Container::for_id(id) {
+                None => Value::Null,
+                Some(c) => {
+                    let all = c.containers();
+                    json!([
+                        sacks::BASKETS_AND_SACKS[c.0].0,
+                        all.first() == Some(&id),
+                        all.last() == Some(&id),
+                        c.which(id)
+                    ])
+                }
+            }
+        }
+        other => panic!("unknown op {other}"),
+    })
 }
 
 /// DigUpPatchDialogue's ops (`digOpen`, `digHandle`).
@@ -1092,6 +1153,7 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
         other if other.starts_with("bin") => bin_step(op, w),
         "payListen" | "pay" | "payFile" | "fileHandle" => pay_step(op, w, slot),
         "digOpen" | "digHandle" => dig_step(op, w, slot),
+        "sackListen" | "sack" | "sackFor" => sack_step(op, w),
         "leprechaunListen" | "storeOpen" | "storeClose" | "storeButton" | "storeInput" | "note"
         | "leprechaun" => leprechaun_step(op, w),
         other => panic!("unknown op {other}"),

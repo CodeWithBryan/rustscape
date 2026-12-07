@@ -11,7 +11,7 @@ what must be preserved.
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
   change to `world/live/farming.rs`, `world/live/items/farming.rs`, the
   CropGrowth arms of the command host or the timers' `Farmed` wrapper.
-  Preserve the 5,417 cases. The leprechaun dialogues are content-kit ports
+  Preserve the 6,136 cases. The leprechaun dialogues are content-kit ports
   (`world/content/global/tool_leprechaun*_dialogue.rs`): after a change
   there run `cargo xtask tool-leprechaun-dialogue-oracle --check`,
   `tool-leprechaun-goth-dialogue-oracle` and
@@ -91,6 +91,8 @@ dialogue).
 | `ToolLeprechaunDialogue`, `ToolLeprechaunGothDialogue` (content kit) | `content::global::tool_leprechaun_dialogue` (`Leprechaun`, `Kind`), `tool_leprechaun_goth_dialogue` |
 | `ToolLeprechaunOnVacationDialogue` (content kit) | `content::global::tool_leprechaun_on_vacation_dialogue` |
 | `DigUpPatchDialogue` (`open`, `handle`, the queued script: the tree's roots and the scarecrow back) | `dig::DigUp` over `dig::DigTalk`, `actions::Script::DigUp`, `dig::script` |
+| `BasketsAndSacks` (8 constants, `containers`, `forId`, `checkIsFirst`, `checkIsLast`, `checkWhich`) | `sacks::BASKETS_AND_SACKS`, `sacks::Container` |
+| `SackBasketOptionHandler` (`newInstance`, "fill", "empty", "remove-one") | `sacks::handler_keys`, `sacks::handle` over `sacks::Sacks` |
 | `Farmers` (25 constants, `forId`) | `farmers::FARMERS`, `farmers::farmer_patches` |
 | `FarmerPayOptionHandler` (both `on(IntType.NPC, ...)`, `attemptPay`) | `farmers::PAY_OPTIONS`, `farmers::pay_target`, `farmers::attempt_pay` |
 | `FarmerPayOptionDialogue` (every stage, quick pay and the full offer, the spirit tree's three items, the calquat's quest check, the tree removal) | `farmers::PayDialogue` over `farmers::Talk` |
@@ -102,7 +104,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (5,417 cases) is
+- `fixtures/farming/oracle.jsonl` (6,136 cases) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -158,7 +160,14 @@ call outside these classes is a required method with no default.
   grown, dead, and for the trees at the stump state and one past it, plus
   tree patches with no plantable past the weeds (the original's NPE), each
   answered "Yes" and "No" with the queued script run to its end; a second
-  handle; the script after the patch changed under it.
+  handle; the script after the patch changed under it. The sacks and
+  baskets (719 cases): the handler's registrations and `forId` with the
+  first, last and index of every id; "fill" on every container with none,
+  one, three and twelve of its produce and without space, "empty" and
+  "remove-one" (twice) on every container; the produce itself under each
+  option (the original's index out of bounds) and a container not held;
+  the empty sack and basket with each produce or fruit in the handler's
+  order and several held; another item, an unknown option, a null node.
 - The three leprechaun dialogues have their own content-kit corpora
   (`fixtures/tool-leprechaun-dialogue`, 560 cases;
   `fixtures/tool-leprechaun-goth-dialogue`, 560;
@@ -293,14 +302,20 @@ call outside these classes is a required method with no default.
   the dig part: `farmdig` uses a spade on growing potatoes, answers "Yes"
   to "Are you sure you want to dig up this patch?", and the patch is
   cleared ("You have successfully cleared this patch for new crops.",
-  varbit 708 back to 3).
+  varbit 708 back to 3). Then the sack part: `farmsack` uses "Fill"
+  (option 1) on an empty sack with four potatoes (a sack of potatoes(4)),
+  "Remove-one" (option 2) and "Empty" (option 3): the empty sack and the
+  four potatoes back.
+- `items/sacks.rs`: SackBasketOptionHandler's `newInstance` puts its
+  object on the item definitions' option keys when `scan.initializable`
+  names it; InteractPlugin's item option runs it (`handler_handle`), with
+  the patch handlers' host (the canonical inventory, messages).
 
 ## Not ported
 
 Everything of `content/global/skill/farming` outside the table above:
 `FarmingPatchZone` (Githan), the gardeners' own dialogue (`content/global/dialogue/GardenerDialoguePlugin`,
-which opens the full payment offer), the sacks and baskets
-(`BasketsAndSacks`, `SackBasketOptionHandler`) and the seedlings and
+which opens the full payment offer) and the seedlings and
 saplings (`SeedOnPlantPot`, `SeedlingListener`, the `SeedlingGrowth` and
 `StumpGrowth` timers). A patch's "Guide" option does what the live world
 does for an option without a handler. The Vinesweeper teleport (the

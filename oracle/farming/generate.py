@@ -55,6 +55,8 @@ UNMODIFIED = [
     "content/global/skill/farming/FarmerPayOptionHandler.kt",
     "content/global/skill/farming/FarmerPayOptionDialogue.kt",
     "content/global/skill/farming/DigUpPatchDialogue.kt",
+    "content/global/skill/farming/BasketsAndSacks.kt",
+    "content/global/skill/farming/SackBasketOptionHandler.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -122,7 +124,10 @@ SCOPE = (
     "keeps the handler, openDialogue of a DialogueFile records its class and NPC, ContentAPI note is spliced, "
     "getQuestStage answers a declared stage and Player.isMale a declared flag. DigUpPatchDialogue is unchanged too: "
     "DialoguePlugin is an adapter with its player and stage fields and a recorded end(); sendDialogueOptions records its "
-    "title and options; the driver calls open with the patch and handle with a button, and runs the queued script's stages."
+    "title and options; the driver calls open with the patch and handle with a button, and runs the queued script's stages. BasketsAndSacks and SackBasketOptionHandler are unchanged too: ItemDefinition "
+    "is an adapter whose handler map records each put; the inventory's remove(Item) (false when the id is not held, true "
+    "for an amount below 1 of a held id), contains, getAmount and hasSpaceFor (a declared flag) answer the declared "
+    "amounts, add and player.sendMessage are recorded."
 )
 
 

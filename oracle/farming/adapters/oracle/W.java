@@ -115,6 +115,17 @@ public final class W {
             return ok;
         }
         public boolean isFull() { return flag("full"); }
+        /** Container.remove(Item): no slot holds the id (none held) is false; an amount below 1 of a held id is true. */
+        public boolean remove(core.game.node.item.Item item) {
+            int held = amount(item.getId());
+            boolean ok = held > 0 && held >= item.getAmount();
+            if (ok) take(item.getId(), Math.max(item.getAmount(), 0));
+            emit("invRemove", item.getId(), item.getAmount(), ok);
+            return ok;
+        }
+        public boolean contains(int id, int amount) { return amount(id) >= amount; }
+        public int getAmount(int id) { return amount(id); }
+        public boolean hasSpaceFor(core.game.node.item.Item item) { return flag("space"); }
         public int getAmount(core.game.node.item.Item item) { return amount(item.getId()); }
         /** The case's "slots": an id per slot (null: empty), each the held amount of its id. */
         public core.game.node.item.Item[] toArray() {

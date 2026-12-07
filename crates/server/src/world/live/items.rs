@@ -75,6 +75,7 @@ pub mod mining;
 pub mod otto;
 pub mod pick_doors;
 pub mod pickpocket;
+pub mod sacks;
 mod slots;
 pub mod smelting;
 pub mod smithing;
@@ -1044,12 +1045,25 @@ impl item_option::Context for Ctx<'_> {
         handler: usize,
         player: &Node,
         node: &Node,
-        _: &str,
+        option: &str,
     ) -> Result<bool> {
-        // SummonFamiliarPlugin ("summon", super::familiars) and
-        // LightSourceExtinguisher ("extinguish", crafting_lights) are the
-        // item option handlers installed.
+        // SummonFamiliarPlugin ("summon", super::familiars),
+        // LightSourceExtinguisher ("extinguish", crafting_lights) and
+        // SackBasketOptionHandler (super::sacks) are the item option
+        // handlers installed.
         let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
+        if Live::is_sack_plugin(&h) {
+            let p = self.player_of(player)?;
+            let item = Self::item(node)?;
+            let value = {
+                let i = item.read();
+                (i.id(), i.amount())
+            };
+            return self
+                .0
+                .sack_option(&p, value, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         let extinguish = Live::is_extinguish_plugin(&h);
         if !Live::is_summon_plugin(&h) && !extinguish {
             return refused(&format!(

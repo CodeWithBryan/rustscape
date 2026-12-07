@@ -9,6 +9,7 @@ public class Player extends Entity {
     private final AchievementDiaryManager diaries = new AchievementDiaryManager();
     private final oracle.W.Familiars familiars = new oracle.W.Familiars();
     public String getUsername() { return (String) oracle.W.state.get("username"); }
+    public void sendMessage(String message) { oracle.W.emit("message", message); }
     public boolean isMale() { return oracle.W.flag("male"); }
     public void debug(String message) { oracle.W.emit("debug", message); }
     public void faceLocation(Location location) { oracle.W.emit("face"); }

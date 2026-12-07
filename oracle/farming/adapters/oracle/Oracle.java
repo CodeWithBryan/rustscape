@@ -295,6 +295,16 @@ public final class Oracle {
                 JSONArray out = new JSONArray(); out.add(r); out.add(W.plugin.stage);
                 return out;
             }
+            case "sackListen": new content.global.skill.farming.SackBasketOptionHandler().newInstance(null); return null;
+            case "sack": return new content.global.skill.farming.SackBasketOptionHandler().handle(PLAYER,
+                    op.get("item") == null ? null : new core.game.node.item.Item(num(op, "item"), num(op, "amount")), (String) op.get("option"));
+            case "sackFor": {
+                content.global.skill.farming.BasketsAndSacks b = content.global.skill.farming.BasketsAndSacks.forId(num(op, "item"));
+                if (b == null) return null;
+                JSONArray r = new JSONArray();
+                r.add(b.name()); r.add(b.checkIsFirst(num(op, "item"))); r.add(b.checkIsLast(num(op, "item"))); r.add(b.checkWhich(num(op, "item")));
+                return r;
+            }
             case "payListen": new content.global.skill.farming.FarmerPayOptionHandler().defineListeners(); return null;
             case "pay": {
                 kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean> h = W.onHandlers.get((String) op.get("option"));

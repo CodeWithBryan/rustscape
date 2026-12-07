@@ -18,6 +18,7 @@ pub mod dig;
 pub mod farmers;
 pub mod leprechaun;
 pub mod patch;
+pub mod sacks;
 
 pub use crops::Crops;
 pub use data::{CompostType, FarmingPatch, PatchType, Plantable};
