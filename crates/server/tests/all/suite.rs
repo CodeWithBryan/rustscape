@@ -190,6 +190,9 @@ pub mod equipment_registers;
 #[path = "../familiars.rs"]
 pub mod familiars;
 
+#[path = "../farming.rs"]
+pub mod farming;
+
 #[path = "../fletching.rs"]
 pub mod fletching;
 

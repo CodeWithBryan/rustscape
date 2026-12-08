@@ -308,6 +308,18 @@ impl Live {
                     self.scenery_listener_run(player, id, &option, object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::PyramidTrap(player, from, to) => Some(
+                    self.pyramid_trap(&P(player), from.coordinates(), to.coordinates())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
+                Deferred::BrimTrap(player, from, to) => Some(
+                    self.brim_trap(&P(player), from.coordinates(), to.coordinates())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
+                Deferred::BrimInteract(player, object) => Some(
+                    self.brim_interact(&P(player), &object)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::CloseDialogue(node) => self.player_of(node).map(|p| {
                     self.close_dialogue_of(&p)
                         .map(|_| ())
@@ -1751,6 +1763,10 @@ impl driver::Host<P> for Live {
             // The small item-on-object listeners' pulses
             // (super::items::withobject).
             if let Some(result) = self.with_object_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The farming handlers' pulses (super::items::farming).
+            if let Some(result) = self.farming_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // The cooking pulses (super::items::cooking).

@@ -58,8 +58,11 @@ pub mod crafting_stations;
 pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
+pub mod dig;
 pub mod doors;
 pub mod everyday;
+pub mod farmers;
+pub mod farming;
 pub mod firemaking;
 pub mod fishing;
 pub mod fletching;
@@ -68,6 +71,7 @@ pub mod fletching_assembly;
 pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
+pub mod leprechaun;
 pub mod milking;
 pub mod mining;
 pub mod otto;
@@ -75,6 +79,8 @@ pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
 pub mod runecrafting;
+pub mod sacks;
+pub mod seedlings;
 mod slots;
 pub mod smelting;
 pub mod smithing;
@@ -1047,10 +1053,23 @@ impl item_option::Context for Ctx<'_> {
         node: &Node,
         option: &str,
     ) -> Result<bool> {
-        // SummonFamiliarPlugin ("summon", super::familiars) and
-        // LightSourceExtinguisher ("extinguish", crafting_lights) are the
-        // item option handlers installed.
+        // SummonFamiliarPlugin ("summon", super::familiars),
+        // LightSourceExtinguisher ("extinguish", crafting_lights) and
+        // SackBasketOptionHandler (super::sacks) are the item option
+        // handlers installed.
         let h = self.0.walk.ground.options.handler(handler).map_err(err)?;
+        if Live::is_sack_plugin(&h) {
+            let p = self.player_of(player)?;
+            let item = Self::item(node)?;
+            let value = {
+                let i = item.read();
+                (i.id(), i.amount())
+            };
+            return self
+                .0
+                .sack_option(&p, value, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_hunter_plugin(&h) {
             // HunterPlugin.handle(player, node, option) (super::items::hunter).
             let p = self.player_of(player)?;
@@ -1679,6 +1698,16 @@ impl listeners::Context for Ctx<'_> {
                 .shop_listener(shop.0, &P(player.clone()), &P(npc.clone()))
                 .map_err(lerr);
         }
+        // FarmerPayOptionHandler's "pay" options (super::farmers).
+        if let Some(pay) = f.value::<farmers::FarmerPay>() {
+            let (Node::Player(player), Node::Npc(npc)) = (p, n) else {
+                return Err(listeners::Error::Type);
+            };
+            return self
+                .0
+                .farmer_pay(&P(player.clone()), &P(npc.clone()), pay.0)
+                .map_err(lerr);
+        }
         // ImplingJarListener's "loot" (super::hunter).
         if f.value::<hunter::ImplingJarListener>().is_some() {
             let player = self.player_of(p).map_err(lerr)?;
@@ -1697,6 +1726,22 @@ impl listeners::Context for Ctx<'_> {
         }
         if f.value::<AttackListener>().is_some() {
             return attack_listener(self, p, n).map_err(lerr);
+        }
+        // StileShortcut's and the grapples' handlers (super::agility).
+        if let Some(listener) = f.value::<agility::ListenerFn>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(object) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self
+                .0
+                .agility_listener_on(&listener, &player, object)
+                .map_err(lerr);
+        }
+        // BrimhavenListeners' handlers (super::agility).
+        if let Some(listener) = f.value::<agility::BrimListener>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self.0.brim_listener_on(*listener, &player, n).map_err(lerr);
         }
         // The installed global_items2 `on` listeners: EnchantedGemListener's
         // "activate" (everyday).
@@ -1844,6 +1889,7 @@ impl listeners::Context for Ctx<'_> {
                     &location,
                     object,
                     &option,
+                    None,
                 )
                 .map_err(listeners::Error::Binding);
             }

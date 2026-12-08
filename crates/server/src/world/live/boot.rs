@@ -513,6 +513,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
             pulses_queued: None,
+            pyramid: Default::default(),
+            brim: Default::default(),
             hunter: Default::default(),
         },
         login_listeners: names("listeners.login"),
@@ -600,6 +602,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_cooking_recipes()?;
     live.install_crafting_weaving()?;
     live.install_agility()?;
+    live.install_agility_listeners()?;
     live.install_crafting_armour()?;
     live.install_slayer_handlers()?;
     if crate::startup::scan::section("scan.initializable")
@@ -610,6 +613,10 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_farming()?;
+    live.install_patch_options()?;
+    live.install_dig_up_dialogue()?;
+    live.install_sacks()?;
     live.install_hunter()?;
     // ImplingJarListener (an InteractionListener of the contentInterfaces scan).
     live.install_impling_jars()?;

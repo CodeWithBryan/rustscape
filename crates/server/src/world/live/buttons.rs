@@ -94,6 +94,14 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.silver_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // ToolLeprechaunInterface's on(125) and on(126)
+        // (super::items::leprechaun).
+        if let Some(result) = self
+            .live
+            .leprechaun_listener(&callback, player, Some(button))
+        {
+            return result.map_err(ui);
+        }
         let Some(listener) = callback.value::<registry::Listener>().map(|l| *l) else {
             return Err(interfaces::Error::Binding(
                 "a button listener this world did not register".into(),
@@ -233,6 +241,16 @@ impl interface_packets::Context for Buttons<'_> {
             .is_some()
         {
             return self.live.spin_button(&Self::p(p), b).map_err(ui);
+        }
+        // AgilityTicketInterface on 6 (super::items::agility).
+        if plugin
+            .value::<super::items::agility::TicketPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .agility_ticket_button(&Self::p(p), b.button)
+                .map_err(ui);
         }
         let Some(plugin) = plugin.value::<registry::ComponentPlugin>().map(|p| *p) else {
             return Err(interfaces::Error::Binding(

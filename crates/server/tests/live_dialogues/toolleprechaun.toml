@@ -1,0 +1,51 @@
+# The tool leprechaun (3021, ToolLeprechaunDialogue in world/content/global,
+# docs/farming.md) by the Falador allotments: the greeting, the topics,
+# "What tools can you store?" (skipPlayer: the player's own line at once) and
+# its first answer; then, talking again, "No thanks" and the leprechaun's
+# parting line, whose Continue ends the dialogue.
+npc = 3021
+at = [3053, 3302, 0]
+character = "toollep"
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Ah, 'tis a foine day to be sure! Can I help ye with"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What tools can you store?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "What tools can you store?"
+expect = "What can you store?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We'll hold onto yer rake, yer seed dibber, yer spade"
+chatbox = 244
+
+[[step]]
+press = "talk"
+expect = "storage, or a trip to Winkin's Farm, or what?"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "No thanks, I'll keep hold of my stuff."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "No thanks, I'll keep hold of my stuff."
+expect = "No thanks, I'll keep hold of my stuff."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ye must be dafter than ye look"
+chatbox = 242

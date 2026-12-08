@@ -45,6 +45,7 @@ pub mod eating;
 pub mod equipment;
 pub mod events;
 pub mod familiars;
+pub mod farming;
 pub mod faults;
 pub mod fishing_spots;
 pub mod follow;

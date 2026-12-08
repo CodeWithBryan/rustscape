@@ -1380,4 +1380,10 @@ impl content::lumbridge::rune_mysteries::Host for Model {
     }
 }
 
+impl content::global::tool_leprechaun_dialogue::Host for Model {
+    fn vinesweeper_teleport(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit("vinesweeperTeleport", vec![json!(npc), json!(0)])
+    }
+}
+
 // content-scaffold: recording hosts

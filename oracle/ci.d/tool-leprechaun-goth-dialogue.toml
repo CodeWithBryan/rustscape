@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original ToolLeprechaunGothDialogue content (tool-leprechaun-goth-dialogue)"
+xtask = ["tool-leprechaun-goth-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

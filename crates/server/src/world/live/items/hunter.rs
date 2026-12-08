@@ -878,6 +878,23 @@ impl Live {
         self.walk.hunter.catches = kept;
         self.pitfall_tick();
         self.tracking_tick();
+        // Free the managers of logged-out players, then drop the wrappers of
+        // dismantled, expired and logged-out traps that no pulse still holds
+        // (managers first: a freed manager's trap list no longer pins them).
+        let state = &mut self.walk.hunter;
+        let instances: Vec<usize> = state
+            .pulses
+            .iter()
+            .filter_map(|(_, _, p)| p.instance)
+            .collect();
+        state.hunting.retire_managers(instances);
+        let catches = state.catches.iter().map(|c| c.wrapper);
+        let dismantles = state.pulses.iter().filter_map(|(_, _, p)| match p.kind {
+            hunter::pulses::Kind::Dismantle { wrapper, .. } => wrapper,
+            hunter::pulses::Kind::Create { .. } => None,
+        });
+        let pinned: Vec<u64> = catches.chain(dismantles).collect();
+        state.hunting.reclaim(pinned);
         Ok(())
     }
 

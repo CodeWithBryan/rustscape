@@ -120,6 +120,8 @@ pub enum SceneryPlugin {
     Churn,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
     Loom,
+    /// CropHarvester and InspectionHandler (super::items::farming).
+    Patch(super::items::farming::PatchPlugin),
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
     Agility(super::items::agility::CoursePlugin),
     /// HunterPlugin (super::items::hunter).
@@ -144,6 +146,7 @@ impl SceneryPlugin {
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
+            Self::Patch(plugin) => plugin.class(),
             Self::Agility(course) => course.class(),
             Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
@@ -165,6 +168,7 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
+            | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_) => true,
             // HunterPlugin.isWalk(): false.
@@ -188,6 +192,7 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
+            | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_) => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
@@ -211,6 +216,7 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
+            | Self::Patch(_)
             | Self::Agility(_)
             | Self::Hunter
             | Self::Tracking(_) => true,
@@ -248,6 +254,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Anvil);
+        }
+        if let Some(plugin) = handler.value::<super::items::farming::PatchPlugin>() {
+            return Ok(SceneryPlugin::Patch(*plugin));
         }
         if handler
             .value::<super::items::stalls::StallPlugin>()
