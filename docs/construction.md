@@ -36,9 +36,10 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   and room handlers (`furnish.rs`, `rooms.rs`: the build option, the 396 and 402 buttons, each build pulse,
   RemoveDialogue, BuildRoomDialogue, RemovalDialogue) write it back too, through `Live::house_changed` (live_world
   `house` logs out right after building a plant and checks the save). When a player
-  leaves the world (`round_logout`), its manager and HouseZone are dropped (`Live::house_logout` /
-  `house_reclaim`) once no teardown pulse of its house is pending (the teardown still finds the zone through the
-  owner's manager).
+  leaves the world (`round_logout`), its manager, HouseZone and servant record are dropped (`Live::house_logout` /
+  `house_reclaim`) once no teardown, servant spawn or servant return pulse of its house is pending and its servant
+  NPC has been cleared (the teardown still finds the zone through the owner's manager); each of those pulses and
+  the servant's clearing run `house_reclaim` again.
 - `world/regionspec.rs`: the region specification DSL (`core.api.regionspec`): RegionSpecification, the region
   contracts (existing, empty, `copyOf`) and FillChunkContract with `fillWith`, `from`, `onPlanes`,
   `onCondition`, over `dynamic_region`.

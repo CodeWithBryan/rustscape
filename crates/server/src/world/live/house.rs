@@ -626,12 +626,21 @@ impl Live {
                 self.house_reclaim();
                 out
             }
-            Pending::Spawn(node, house) => self
-                .servant_pulse(node, &house, None)
-                .map_err(|e| format!("HouseManager$2: {e:?}")),
-            Pending::Return(node, house, pulse, _) => self
-                .servant_pulse(node, &house, Some(pulse))
-                .map_err(|e| format!("HouseServantDialogue return: {e:?}")),
+            Pending::Spawn(node, house) => {
+                let out = self
+                    .servant_pulse(node, &house, None)
+                    .map_err(|e| format!("HouseManager$2: {e:?}"));
+                // A retired house waiting on this pulse can go now.
+                self.house_reclaim();
+                out
+            }
+            Pending::Return(node, house, pulse, _) => {
+                let out = self
+                    .servant_pulse(node, &house, Some(pulse))
+                    .map_err(|e| format!("HouseServantDialogue return: {e:?}"));
+                self.house_reclaim();
+                out
+            }
         })
     }
     /// The "houselogout" listener: the player is put at the house's exit.
