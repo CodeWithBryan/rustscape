@@ -72,6 +72,7 @@ pub mod fletching_assembly;
 pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
+pub mod implings;
 pub mod leprechaun;
 pub mod milking;
 pub mod mining;

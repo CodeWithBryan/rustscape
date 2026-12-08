@@ -2,6 +2,14 @@ package oracle;
 
 import content.global.skill.hunter.FalconryActivityPlugin;
 import content.global.skill.hunter.falconry.FalconCatch;
+import content.global.skill.hunter.implings.Impling;
+import content.global.skill.hunter.implings.ImplingBehavior;
+import content.global.skill.hunter.implings.ImplingController;
+import content.global.skill.hunter.implings.ImplingSpawnLocations;
+import content.global.skill.hunter.implings.ImplingSpawnTypes;
+import content.global.skill.hunter.implings.ImplingSpawner;
+import content.global.skill.hunter.implings.ImplingSpawnerBehavior;
+import core.game.node.entity.npc.NPCBehavior;
 import content.global.skill.hunter.falconry.PiscFalconryListener;
 import core.game.activity.ActivityManager;
 import content.global.skill.hunter.HunterGear;
@@ -62,9 +70,19 @@ public final class Oracle {
         // The trap hooks are the enum's own lists: a case starts with none.
         for (Traps t : Traps.values()) t.getHooks().clear();
         ActivityManager.ACTIVITIES.clear();
+        NPCBehavior.clear();
+        ImplingController.Companion.setNextCycle(0);
+        ImplingController.Companion.getActiveImplings().clear();
         W.trace = null;
         W.reset((JSONObject) copy(c.get("state")));
         W.player = new Player();
+        if (W.flag("implings")) {
+            // The class scan registered the impling behaviours before any NPC was made.
+            ImplingBehavior impling = new ImplingBehavior();
+            NPCBehavior.register(impling.getIds(), impling);
+            ImplingSpawnerBehavior spawner = new ImplingSpawnerBehavior();
+            NPCBehavior.register(spawner.getIds(), spawner);
+        }
         for (Object o : (JSONArray) W.state.get("objects")) {
             JSONObject s = (JSONObject) o;
             W.place(new Scenery(((Number) s.get("id")).intValue(), W.location(s.get("loc")), ((Number) s.get("rot")).intValue()));
@@ -109,6 +127,48 @@ public final class Oracle {
             row.add(byItem == null ? null : byItem.name());
             all.add(row);
         }
+        return all;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONObject implState(Object result) {
+        JSONObject st = new JSONObject();
+        st.put("result", W.json(result));
+        st.put("cycle", ImplingController.Companion.getNextCycle());
+        JSONArray active = new JSONArray();
+        for (NPC n : ImplingController.Companion.getActiveImplings()) active.add(W.label(n));
+        st.put("active", active);
+        return st;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray implTables() {
+        JSONArray all = new JSONArray();
+        for (Impling i : Impling.values()) { JSONArray row = new JSONArray(); row.add(i.name()); row.add(i.getNpcId()); row.add(i.getPuroId()); all.add(row); }
+        for (ImplingSpawner sp : ImplingSpawner.values()) {
+            JSONArray row = new JSONArray(); row.add(sp.name()); row.add(sp.getNpcId());
+            for (kotlin.Pair<? extends Impling, ? extends Double> p : sp.getTable()) { row.add(p.getFirst() == null ? null : p.getFirst().name()); row.add(W.bits(p.getSecond())); }
+            row.add(W.bits(sp.getTable().getTotalWeight()));
+            ImplingSpawner byId = ImplingSpawner.Companion.forId(sp.getNpcId());
+            row.add(byId == null ? null : byId.name());
+            all.add(row);
+        }
+        for (ImplingSpawnTypes t : ImplingSpawnTypes.values()) {
+            JSONArray row = new JSONArray(); row.add(t.name()); row.add(t.getSpawnRolls());
+            for (kotlin.Pair<? extends ImplingSpawner, ? extends Double> p : t.getTable()) { row.add(p.getFirst() == null ? null : p.getFirst().name()); row.add(W.bits(p.getSecond())); }
+            all.add(row);
+        }
+        for (ImplingSpawnLocations l : ImplingSpawnLocations.values()) {
+            JSONArray row = new JSONArray(); row.add(l.name()); row.add(l.getType().name());
+            for (Location at : l.getLocations()) row.add(W.loc(at));
+            all.add(row);
+        }
+        JSONArray ids = new JSONArray();
+        for (int id : Impling.Companion.getIds()) ids.add(id);
+        all.add(ids);
+        JSONArray spawners = new JSONArray();
+        for (int id : ImplingSpawner.Companion.getIds()) spawners.add(id);
+        all.add(spawners);
         return all;
     }
 
@@ -375,6 +435,60 @@ public final class Oracle {
                     throw new IllegalStateException(e);
                 }
                 return new JSONArray() {{ addAll(W.registered); }};
+            }
+            case "implTables": return implTables();
+            case "implRegister": {
+                // ClassScanner in scan order: ImplingBehavior (NPCBehavior.register), ImplingController
+                // (Commands.defineCommands; the TickListener is the oracle's implTick), ImplingSpawnerBehavior.
+                ImplingBehavior impling = new ImplingBehavior();
+                NPCBehavior.register(impling.getIds(), impling);
+                new ImplingController().defineCommands();
+                ImplingSpawnerBehavior spawner = new ImplingSpawnerBehavior();
+                NPCBehavior.register(spawner.getIds(), spawner);
+                return implState(null);
+            }
+            case "implCycle": ImplingController.Companion.setNextCycle(num(op, "n")); return implState(null);
+            case "implTicks": W.state.put("ticks", op.get("n")); return null;
+            case "implTick": new ImplingController().tick(); return implState(null);
+            case "implClear": ImplingController.Companion.clearSomeImplings(num(op, "n")); return implState(null);
+            case "implGenerateAt":
+                ImplingController.Companion.generateSpawnersAt(W.location(op.get("at")), ImplingSpawnTypes.valueOf((String) op.get("type")));
+                return implState(null);
+            case "implDeregister":
+                return implState(ImplingController.Companion.deregister(W.npcs.get(num(op, "npc")), Boolean.TRUE.equals(op.get("graceful"))));
+            case "implHook": {
+                NPC npc = W.npcs.get(num(op, "npc"));
+                String hook = (String) op.get("hook");
+                Object r = null;
+                switch (hook) {
+                    case "tick": r = npc.behavior.tick(npc); break;
+                    case "create": npc.behavior.onCreation(npc); break;
+                    case "init": npc.init(); break;
+                    case "respawn": npc.behavior.onRespawn(npc); break;
+                    case "death": npc.behavior.onDeathFinished(npc, W.player); break;
+                    case "drops": {
+                        java.util.ArrayList<Item> drops = new java.util.ArrayList<>();
+                        drops.add(new Item(526, 1)); drops.add(new Item(995, 10));
+                        npc.behavior.onDropTableRolled(npc, W.player, drops);
+                        r = drops.size();
+                        break;
+                    }
+                    case "attack": {
+                        core.game.node.entity.Entity attacker = op.get("by") == null ? W.player : W.npcs.get(num(op, "by"));
+                        r = npc.behavior.canBeAttackedBy(npc, attacker, core.game.node.entity.combat.CombatStyle.valueOf((String) op.get("style")), Boolean.TRUE.equals(op.get("message")));
+                        break;
+                    }
+                    case "clip": {
+                        core.game.world.map.path.ClipMaskSupplier c = npc.behavior.getClippingSupplier(npc);
+                        r = c == null ? null : c.getClippingFlag(0, 2348, 3610);
+                        break;
+                    }
+                    default: throw new IllegalStateException(hook);
+                }
+                JSONObject st = implState(r);
+                st.put("behavior", W.behaviorName(npc.behavior));
+                st.put("id", npc.getId());
+                return st;
             }
             case "falconTable": return falconTable();
             case "falconryRegister": {

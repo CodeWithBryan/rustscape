@@ -35,7 +35,15 @@ SCOPE = (
     "adapters, and RandomFunction.getRandom's Math.random() answers the case's declared mdraws (unseeded in the "
     "original). The driver calls the activity's register, start, enter, leave, teleport and interact, the "
     "plugin's handle and isWalk, the equipment plugin's fireEvent, the catch pulse's update and stop, the "
-    "return pulse's update and PiscFalconryListener's areaLeave; no stile, login plugin or zone dispatch is run."
+    "return pulse's update and PiscFalconryListener's areaLeave; no stile, login plugin or zone dispatch is run. "
+    "The impling classes (ImplingController, ImplingBehavior, ImplingSpawnerBehavior, ImplingData with ImplingClipper), "
+    "Modern, TickListener, Privilege and TickUtils are compiled unchanged; NPCBehavior (its id map and the hooks the "
+    "implings override), Commands (define is recorded), ChunkFlags and SpellBookManager are adapters with pinned text, "
+    "WeightedTable is the pinned text with Kotlin's shuffled() answering the case's declared swap indices (unseeded in "
+    "the original), and RegionManager.getClippingFlag, poofClear, sendChat, getWorldTicks and the NPC's transform, "
+    "visibility, walking and respawn setters are recording adapters. The driver calls the controller's tick, "
+    "clearSomeImplings, generateSpawnersAt and deregister and the behaviours' hooks; no NPC tick, walking, "
+    "respawn or death runs."
 )
 
 ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
@@ -465,6 +473,7 @@ def requests():
                 define, op("track", kind=kind, object=start_objects[0], option="inspect")] + inspect_all * 3
                 + attack_all + [op("pulses", n=4), trail]))
     cases.extend(falconry_cases())
+    cases.extend(impling_cases())
     for i, c in enumerate(cases):
         c["id"] = i
     return cases
@@ -565,6 +574,106 @@ def falconry_cases():
                                                                              op("piscLeave", logout=logout)]))
     cases.append(dict(state=falconry(), ops=[REG, op("piscLeave", npc=1)]))
     cases.append(dict(state=falconry(), ops=[op("piscLeave")]))
+    return cases
+
+
+IMPLING_NAMES = {"1024": "Impling", "1028": "Baby impling", "6055": "Baby impling", "6065": "Impling"}
+CLIP = 0x200000 | 0x40000 | 0x100 | 0x80000
+
+
+def implings(**changes):
+    """Group 9: implings. The class scan registered ImplingBehavior and ImplingSpawnerBehavior before the case's
+    NPCs were made (their behaviour is NPCBehavior.forId(id) at construction)."""
+    base = state(implings=True, ticks=1000, clip=CLIP, draws=[], doubles=[], sdraws=[], npcNames=IMPLING_NAMES)
+    base.update(changes)
+    return base
+
+
+def imp(i, at=(2348, 3610, 0), **extra):
+    n = dict(id=i, loc=list(at), spawn=list(at))
+    n.update(extra)
+    return n
+
+
+def standard_draws(rolls, pick):
+    """Shuffle and weight draws for `rolls` Standard table rolls (four entries: three swaps, one double)."""
+    sdraws, doubles = [], []
+    for r in range(rolls):
+        k = pick(r)
+        sdraws += [k % 4, k % 3, k % 2]
+        doubles += [[0.05, 0.2, 0.5, 0.9, 0.999][k % 5]]
+    return sdraws, doubles
+
+
+def impling_cases():
+    cases = []
+    hook = lambda h, n=0, **kw: op("implHook", hook=h, npc=n, **kw)
+    cases.append(dict(state=implings(), ops=[op("implTables")]))
+    cases.append(dict(state=state(), ops=[op("implRegister")]))
+    # ImplingController.tick: the first tick makes every spawner (31 standard sites, three rolls each; nine low-tier
+    # sites, one spawner each), then counts down.
+    rolls = 31 * 3
+    for pick in [lambda r: r, lambda r: r * 7 + 3, lambda r: 4]:
+        sdraws, doubles = standard_draws(rolls, pick)
+        cases.append(dict(state=implings(sdraws=sdraws, doubles=doubles), ops=[op("implTick"), op("implTick")]))
+    # The clearing countdown: seven spawners, five then two poofed, then a new generation.
+    sdraws, doubles = standard_draws(rolls, lambda r: r * 3)
+    low = op("implGenerateAt", at=[2277, 3186, 0], type="LowTierOnly")
+    cases.append(dict(state=implings(sdraws=sdraws, doubles=doubles), ops=[low] * 7 + [
+        op("implCycle", n=4), op("implTick"), op("implTick"), op("implTick"), op("implTick"), op("implTick")]))
+    # Each spawn type's table: the Standard rolls with each shuffle and weight.
+    for k in range(10):
+        sdraws, doubles = standard_draws(3, lambda r: k * 3 + r)
+        cases.append(dict(state=implings(sdraws=sdraws, doubles=doubles), ops=[
+            op("implGenerateAt", at=[2204, 3232, 0], type="Standard")]))
+    for t in ["MidTierOnly", "HighTierOnly", "HighPuroTierOnly"]:
+        cases.append(dict(state=implings(), ops=[op("implGenerateAt", at=[3094, 3237, 0], type=t)]))
+    # A roll at the boundaries of the weights (no swaps: each draw is its own index).
+    for d in [0.0, 0.14, 0.21, 0.25, 0.2500001, 0.75, 0.9999999]:
+        cases.append(dict(state=implings(sdraws=[3, 2, 1] * 3, doubles=[d, d, d]), ops=[
+            op("implGenerateAt", at=[2204, 3232, 0], type="Standard")]))
+    # deregister: graceful or not, listed or not.
+    for graceful in [False, True]:
+        cases.append(dict(state=implings(), ops=[low, low, op("implDeregister", npc=0, graceful=graceful),
+                                                op("implDeregister", npc=1, graceful=graceful)]))
+    cases.append(dict(state=implings(npcs=[imp(1028)]), ops=[op("implDeregister", npc=0)]))
+    cases.append(dict(state=implings(), ops=[op("implClear", n=1)]))
+    # ImplingSpawnerBehavior: onCreation (overworld, Puro Puro), tick before, at and after the transform time,
+    # the transform for each table entry, a spawner without a table (-1), onRespawn, the clipper.
+    six = lambda k: [k % 6, k % 5, k % 4, k % 3, k % 2]
+    for sid, at in [(1024, (2348, 3610, 0)), (6065, (2592, 4333, 0)), (1025, (2204, 3232, 0)), (6066, (2601, 4334, 0))]:
+        for k in range(3):
+            cases.append(dict(state=implings(npcs=[imp(sid, at)], sdraws=six(k) + six(k + 1), doubles=[0.1 + 0.3 * k],
+                                             draws=[1, 0, 3]),
+                              ops=[hook("init"), op("implTicks", n=1299), hook("tick"), op("implTicks", n=1200),
+                                   hook("tick"), op("implTicks", n=1300), hook("tick"), hook("tick"), hook("clip")]))
+    for sid in [1026, 6067]:
+        cases.append(dict(state=implings(npcs=[imp(sid)], sdraws=[1, 2, 0], doubles=[0.6], draws=[2]),
+                          ops=[hook("init"), op("implTicks", n=2000), hook("tick"), hook("tick")]))
+    cases.append(dict(state=implings(npcs=[imp(-1)]), ops=[hook("init"), op("implTicks", n=2000), hook("tick")]))
+    cases.append(dict(state=implings(npcs=[imp(1024)]), ops=[hook("tick"), hook("respawn"), hook("clip")]))
+    cases.append(dict(state=implings(npcs=[imp(6066)], draws=[1]), ops=[hook("respawn"), hook("tick")]))
+    # The controller's spawner transforms and is deregistered when caught.
+    cases.append(dict(state=implings(sdraws=[0, 0, 0, 0, 0], doubles=[0.5]), ops=[
+        low, op("implTicks", n=1300), hook("tick"), hook("death"), hook("drops")]))
+    # ImplingBehavior: onCreation, tick's chat roll, onRespawn (the teleport graphic, a null teleport location),
+    # canBeAttackedBy, onDeathFinished (overworld, Puro Puro, a transformed Puro spawner), the drops, the clipper.
+    for i in [1028, 6055, 6064, 1035]:
+        cases.append(dict(state=implings(npcs=[imp(i, teleport=[2349, 3611, 0])], draws=[1, 0, 5]), ops=[
+            hook("init"), hook("tick"), hook("tick"), hook("tick"), hook("respawn"), hook("drops"), hook("clip"),
+            hook("death")]))
+    cases.append(dict(state=implings(npcs=[imp(1028)]), ops=[hook("respawn")]))
+    attack = lambda style, message=True, **kw: hook("attack", style=style, message=message, **kw)
+    cases.append(dict(state=implings(npcs=[imp(1028), imp(1029)]), ops=[
+        attack("MELEE"), attack("MELEE", False), attack("RANGE"), attack("MAGIC"), attack("MAGIC", by=1)]))
+    for book in [193, 430]:
+        for message in [True, False]:
+            cases.append(dict(state=implings(npcs=[imp(1028)], book=book, spell=12), ops=[attack("MAGIC", message)]))
+    for spell in [12, 30, 56, 1, 11]:
+        for message in [True, False]:
+            cases.append(dict(state=implings(npcs=[imp(6056)], spell=spell), ops=[attack("MAGIC", message)]))
+    cases.append(dict(state=implings(npcs=[imp(6065, (2592, 4333, 0))], sdraws=[0, 0, 0, 0, 0], doubles=[0.5], draws=[1]), ops=[
+        hook("init"), op("implTicks", n=1300), hook("tick"), hook("death"), hook("tick"), hook("death")]))
     return cases
 
 

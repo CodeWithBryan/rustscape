@@ -33,6 +33,24 @@ public final class W {
         }
     }
 
+    /** A player's spell (properties.spell): its id. */
+    public static final class Spell {
+        private final int id;
+        public Spell(int id) { this.id = id; }
+        public int getSpellId() { return id; }
+    }
+    /** The unseeded Random of Collections.shuffle (WeightedTable.roll's shuffled()): the case's next "sdraws" entry. */
+    public static int shuffleDraw(int bound) {
+        JSONArray draws = (JSONArray) state.get("sdraws");
+        int v = ((Number) draws.remove(0)).intValue();
+        emit("shuffle", bound, v);
+        return v;
+    }
+    /** A behaviour's class name (the shared default is "default"). */
+    public static String behaviorName(Object b) {
+        if (core.game.node.entity.npc.NPCBehavior.isDefault((core.game.node.entity.npc.NPCBehavior) b)) return "default";
+        return b.getClass().getSimpleName();
+    }
     public static Player player;
     public static final List<NPC> npcs = new ArrayList<>();
     public static final List<Scenery> sceneries = new ArrayList<>();

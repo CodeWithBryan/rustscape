@@ -14,6 +14,8 @@ public final class Player extends Entity {
     public String getUsername() { return (String) W.state.get("name"); }
     @Override public Location getLocation() { return W.playerLocation(); }
     public void sendMessage(String message) { W.emit("message", message); }
+    private final core.game.node.entity.player.link.SpellBookManager spellBook = new core.game.node.entity.player.link.SpellBookManager();
+    public core.game.node.entity.player.link.SpellBookManager getSpellBookManager() { return spellBook; }
     public Inventory getInventory() { return inventory; }
     public Equipment getEquipment() { return equipment; }
     public PacketDispatch getPacketDispatch() { return packets; }

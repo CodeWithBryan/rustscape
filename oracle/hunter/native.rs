@@ -6,6 +6,7 @@
 //! log must equal the original's.
 use rs09_server::world::hunter::bnet::{self, BNetPulse};
 use rs09_server::world::hunter::falconry::{self, FalconCatch};
+use rs09_server::world::hunter::implings::{self, Controller, Impling, SpawnType, Spawner};
 use rs09_server::world::hunter::pitfall;
 use rs09_server::world::hunter::tracking::{self, Tracker, TrailDefinition};
 use rs09_server::world::hunter::{
@@ -73,6 +74,11 @@ pub struct World {
     cleared: HashSet<usize>,
     falcon_owner: HashMap<usize, String>,
     falcon_catch: HashMap<usize, FalconCatch>,
+    /// Implings: the controller's companion state, the NPCs' ids after a
+    /// transform and their "transformTime" attributes.
+    imp: Controller<usize>,
+    imp_ids: HashMap<usize, i32>,
+    imp_times: HashMap<usize, i32>,
 }
 impl World {
     fn emit(&mut self, row: Value) {
@@ -832,6 +838,45 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             world.falcons = kept;
             Ok(Value::Array(done))
         }
+        "implTables" => Ok(impling_tables()),
+        "implRegister" => {
+            // ImplingController.defineCommands (the behaviours' registration is id-based here).
+            world.emit(json!(["defineCommand", "implings", "ADMIN"]));
+            Ok(world.imp_state(Value::Null))
+        }
+        "implCycle" => {
+            world.imp.next_cycle = op["n"].as_i64().unwrap() as i32;
+            Ok(world.imp_state(Value::Null))
+        }
+        "implTicks" => {
+            world.state.insert("ticks".into(), op["n"].clone());
+            Ok(Value::Null)
+        }
+        "implTick" => {
+            implings::controller_tick(world)?;
+            Ok(world.imp_state(Value::Null))
+        }
+        "implClear" => {
+            implings::clear_some(world, op["n"].as_u64().unwrap() as usize)?;
+            Ok(world.imp_state(Value::Null))
+        }
+        "implGenerateAt" => {
+            let kind = match op["type"].as_str().unwrap() {
+                "Standard" => SpawnType::Standard,
+                "LowTierOnly" => SpawnType::LowTierOnly,
+                "MidTierOnly" => SpawnType::MidTierOnly,
+                "HighTierOnly" => SpawnType::HighTierOnly,
+                _ => SpawnType::HighPuroTierOnly,
+            };
+            implings::generate_spawners_at(world, loc(&op["at"]), kind)?;
+            Ok(world.imp_state(Value::Null))
+        }
+        "implDeregister" => {
+            let n = op["npc"].as_u64().unwrap() as usize;
+            let r = implings::deregister(world, &n, op["graceful"] == json!(true))?;
+            Ok(world.imp_state(json!(r)))
+        }
+        "implHook" => impling_hook(world, op),
         "falconTable" => Ok(Value::Array(
             FalconCatch::ALL
                 .iter()
@@ -1832,6 +1877,348 @@ impl pitfall::Host for World {
 }
 
 /// Replays one case and returns its results in the corpus's form.
+fn impling_tables() -> Value {
+    let mut all: Vec<Value> = Impling::ALL
+        .iter()
+        .map(|i| json!([i.name(), i.npc_id(), i.puro_id()]))
+        .collect();
+    for sp in Spawner::ALL {
+        let mut row = vec![json!(sp.name()), json!(sp.npc_id())];
+        let table = sp.table();
+        for (i, w) in &table {
+            row.push(json!(i.name()));
+            row.push(json!(bits(*w)));
+        }
+        row.push(json!(bits(table.iter().fold(0.0, |a, (_, w)| a + w))));
+        row.push(json!(Spawner::for_id(sp.npc_id()).map(|s| s.name())));
+        all.push(Value::Array(row));
+    }
+    for (name, kind) in [
+        ("Standard", SpawnType::Standard),
+        ("LowTierOnly", SpawnType::LowTierOnly),
+        ("MidTierOnly", SpawnType::MidTierOnly),
+        ("HighTierOnly", SpawnType::HighTierOnly),
+        ("HighPuroTierOnly", SpawnType::HighPuroTierOnly),
+    ] {
+        let mut row = vec![json!(name), json!(kind.spawn_rolls())];
+        for (s, w) in kind.table() {
+            row.push(json!(s.name()));
+            row.push(json!(bits(w)));
+        }
+        all.push(Value::Array(row));
+    }
+    for ((kind, locations), name) in implings::spawn_locations()
+        .into_iter()
+        .zip(["StandardSpawns", "LowTierOnlySpawns"])
+    {
+        let kind = if kind == SpawnType::Standard {
+            "Standard"
+        } else {
+            "LowTierOnly"
+        };
+        let mut row = vec![json!(name), json!(kind)];
+        row.extend(locations.iter().map(|l| json!(l)));
+        all.push(Value::Array(row));
+    }
+    all.push(json!(Impling::all_ids()));
+    all.push(json!(
+        Spawner::ALL.iter().map(|s| s.npc_id()).collect::<Vec<_>>()
+    ));
+    Value::Array(all)
+}
+
+/// NPCBehavior.forId(id)'s class name.
+fn behaviour_name(id: i32) -> &'static str {
+    if Impling::is_impling(id) {
+        "ImplingBehavior"
+    } else if Spawner::is_spawner(id) {
+        "ImplingSpawnerBehavior"
+    } else {
+        "default"
+    }
+}
+
+fn impling_hook(world: &mut World, op: &Value) -> Result<Value> {
+    use implings::Host as _;
+    let n = op["npc"].as_u64().unwrap() as usize;
+    let id = world.npc_id_now(n);
+    let impling = Impling::is_impling(id);
+    let spawner = Spawner::is_spawner(id);
+    let result = match op["hook"].as_str().unwrap() {
+        "tick" => json!(if impling {
+            implings::impling_tick(world, &n)?
+        } else if spawner {
+            implings::spawner_tick(world, &n)?
+        } else {
+            true
+        }),
+        "create" => {
+            world.on_creation(n)?;
+            Value::Null
+        }
+        "init" => {
+            world.npc_init(&n)?;
+            Value::Null
+        }
+        "respawn" => {
+            if impling {
+                implings::impling_on_respawn(world, &n)?;
+            } else if spawner {
+                implings::spawner_on_respawn(world, &n)?;
+            }
+            Value::Null
+        }
+        "death" => {
+            if impling {
+                implings::impling_on_death_finished(world, &n)?;
+            }
+            Value::Null
+        }
+        "drops" => {
+            let mut drops = vec![(526, 1), (995, 10)];
+            if impling {
+                implings::impling_on_drop_table_rolled(&mut drops);
+            }
+            json!(drops.len())
+        }
+        "attack" => {
+            let by = op["by"].as_u64().map(|b| b as usize);
+            let style = match op["style"].as_str().unwrap() {
+                "MELEE" => implings::Style::Melee,
+                "RANGE" => implings::Style::Range,
+                _ => implings::Style::Magic,
+            };
+            json!(if impling {
+                implings::impling_can_be_attacked_by(
+                    world,
+                    &by,
+                    style,
+                    op["message"] == json!(true),
+                )?
+            } else {
+                true
+            })
+        }
+        "clip" => {
+            if impling || spawner {
+                let flag = world.number("clip");
+                world.emit(json!(["clipping", 0, 2348, 3610, flag]));
+                json!(implings::clipper_flag(flag))
+            } else {
+                Value::Null
+            }
+        }
+        other => panic!("{other}"),
+    };
+    let mut st = world.imp_state(result);
+    let now = world.npc_id_now(n);
+    st["behavior"] = json!(behaviour_name(now));
+    st["id"] = json!(now);
+    Ok(st)
+}
+
+impl World {
+    fn imp_state(&self, result: Value) -> Value {
+        json!({
+            "result": result,
+            "cycle": self.imp.next_cycle,
+            "active": self.imp.active.iter().map(|n| format!("n{n}")).collect::<Vec<_>>(),
+        })
+    }
+    /// The NPC's id now: after a transform, else as made.
+    fn npc_id_now(&self, n: usize) -> i32 {
+        if let Some(id) = self.imp_ids.get(&n) {
+            return *id;
+        }
+        if let Some(id) = self.created.get(&n) {
+            return *id;
+        }
+        self.npc(n)["id"].as_i64().unwrap() as i32
+    }
+    fn npc_id_made(&self, n: usize) -> i32 {
+        if let Some(id) = self.created.get(&n) {
+            return *id;
+        }
+        self.npc(n)["id"].as_i64().unwrap() as i32
+    }
+    /// behavior.onCreation of the NPC's behaviour.
+    fn on_creation(&mut self, n: usize) -> Result<()> {
+        let id = self.npc_id_now(n);
+        if Impling::is_impling(id) {
+            implings::impling_on_creation(self, &n)
+        } else if Spawner::is_spawner(id) {
+            implings::spawner_on_creation(self, &n)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl implings::Draws for World {
+    fn shuffle_draw(&mut self, bound: i32) -> Result<i32> {
+        let draws = self.state["sdraws"].as_array_mut().unwrap();
+        if draws.is_empty() {
+            return Err(Error::Index);
+        }
+        let v = draws.remove(0).as_i64().unwrap() as i32;
+        self.emit(json!(["shuffle", bound, v]));
+        Ok(v)
+    }
+    fn random_double(&mut self, a: f64, b: f64) -> Result<f64> {
+        let draws = self.state["doubles"].as_array_mut().unwrap();
+        if draws.is_empty() {
+            return Err(Error::Index);
+        }
+        let v = draws.remove(0).as_f64().unwrap();
+        self.emit(json!(["randomDouble", bits(v)]));
+        let (min, max) = (a.min(b), a.max(b));
+        Ok(min + (max - min) * v)
+    }
+}
+
+impl implings::Host for World {
+    type Npc = usize;
+    /// The attacker: the player (None) or a case NPC.
+    type Entity = Option<usize>;
+    fn controller(&mut self) -> &mut Controller<usize> {
+        &mut self.imp
+    }
+    fn npc_create(&mut self, id: i32, at: Loc) -> Result<usize> {
+        falconry::Host::npc_create(self, id, at)
+    }
+    fn npc_init(&mut self, n: &usize) -> Result<()> {
+        self.emit(json!(["npcInit", format!("n{n}")]));
+        self.on_creation(*n)
+    }
+    fn poof_clear(&mut self, n: &usize) -> Result<()> {
+        self.emit(json!(["poofClear", format!("n{n}")]));
+        Ok(())
+    }
+    fn npc_clear(&mut self, n: &usize) -> Result<()> {
+        falconry::Host::npc_clear(self, n)
+    }
+    fn npc_id(&mut self, n: &usize) -> Result<i32> {
+        Ok(self.npc_id_now(*n))
+    }
+    fn original_id(&mut self, n: &usize) -> Result<i32> {
+        Ok(self.npc_id_made(*n))
+    }
+    fn npc_location(&mut self, n: &usize) -> Result<Loc> {
+        Ok(self.npc_locations[*n])
+    }
+    fn teleport_location(&mut self, n: &usize) -> Result<Option<Loc>> {
+        self.emit(json!(["teleportLocation", format!("n{n}")]));
+        Ok(self
+            .state
+            .get("npcs")
+            .and_then(|a| a.get(*n))
+            .and_then(|v| v.get("teleport"))
+            .map(loc))
+    }
+    fn set_walks(&mut self, n: &usize, walks: bool) -> Result<()> {
+        self.emit(json!(["walks", format!("n{n}"), walks]));
+        Ok(())
+    }
+    fn set_never_walks(&mut self, n: &usize, never: bool) -> Result<()> {
+        self.emit(json!(["neverWalks", format!("n{n}"), never]));
+        Ok(())
+    }
+    fn set_walk_radius(&mut self, n: &usize, radius: i32) -> Result<()> {
+        self.emit(json!(["walkRadius", format!("n{n}"), radius]));
+        Ok(())
+    }
+    fn set_respawn_ticks(&mut self, n: &usize, ticks: i32) -> Result<()> {
+        self.emit(json!(["respawnTicks", format!("n{n}"), ticks]));
+        Ok(())
+    }
+    fn set_respawn(&mut self, n: &usize, respawn: bool) -> Result<()> {
+        self.emit(json!(["respawn", format!("n{n}"), respawn]));
+        Ok(())
+    }
+    fn set_invisible(&mut self, n: &usize, invisible: bool) -> Result<()> {
+        self.emit(json!(["setInvisible", format!("n{n}"), invisible]));
+        Ok(())
+    }
+    fn transform(&mut self, n: &usize, id: i32) -> Result<()> {
+        self.emit(json!(["transform", format!("n{n}"), id]));
+        self.imp_ids.insert(*n, id);
+        Ok(())
+    }
+    fn re_transform(&mut self, n: &usize) -> Result<()> {
+        self.emit(json!(["reTransform", format!("n{n}")]));
+        self.imp_ids.remove(n);
+        Ok(())
+    }
+    fn set_behaviour(&mut self, _: &usize, _: i32) -> Result<()> {
+        // NPCBehavior.forId(id): the behaviour follows the id here.
+        Ok(())
+    }
+    fn world_ticks(&mut self) -> Result<i32> {
+        self.emit(json!(["worldTicks"]));
+        Ok(self.number("ticks"))
+    }
+    fn int_attribute(&mut self, n: &usize, key: &str) -> Result<i32> {
+        let label = format!("n{n}");
+        self.emit(json!(["getAttribute", label, key]));
+        let v = self.imp_times.get(n).copied().unwrap_or(0);
+        self.emit(json!(["getAttribute", label, key, v]));
+        Ok(v)
+    }
+    fn set_int_attribute(&mut self, n: &usize, key: &str, value: i32) -> Result<()> {
+        let label = format!("n{n}");
+        self.emit(json!(["setAttribute", label, key, value]));
+        self.emit(json!(["setAttribute", label, key, value]));
+        self.imp_times.insert(*n, value);
+        Ok(())
+    }
+    fn remove_attribute(&mut self, n: &usize, key: &str) -> Result<()> {
+        self.emit(json!(["removeAttribute", format!("n{n}"), key]));
+        self.imp_times.remove(n);
+        Ok(())
+    }
+    fn send_graphics(&mut self, id: i32, at: Option<Loc>) -> Result<()> {
+        // Kotlin's non-null parameter check.
+        let at = at.ok_or(Error::Null)?;
+        self.emit(json!(["sendGraphics", id, at]));
+        Ok(())
+    }
+    fn send_chat(&mut self, n: &usize, text: &str) -> Result<()> {
+        self.emit(json!(["chat", format!("n{n}"), text, -1]));
+        Ok(())
+    }
+    fn roll(&mut self, chance: i32) -> Result<bool> {
+        if chance <= 1 {
+            return Ok(true);
+        }
+        Ok(Host::random(self, chance)? == 1)
+    }
+    fn log_error(&mut self, _: &str, message: &str) -> Result<()> {
+        self.emit(json!(["log", "ERR", message]));
+        Ok(())
+    }
+    fn is_player(&mut self, e: &Option<usize>) -> Result<bool> {
+        Ok(e.is_none())
+    }
+    fn spell_book(&mut self, _: &Option<usize>) -> Result<i32> {
+        let book = self
+            .state
+            .get("book")
+            .and_then(Value::as_i64)
+            .unwrap_or(192) as i32;
+        self.emit(json!(["spellBook", book]));
+        Ok(book)
+    }
+    fn spell_id(&mut self, _: &Option<usize>) -> Result<i32> {
+        self.emit(json!(["spell"]));
+        let spell = self.state.get("spell").and_then(Value::as_i64);
+        spell.map(|s| s as i32).ok_or(Error::Null)
+    }
+    fn message(&mut self, _: &Option<usize>, text: &str) -> Result<()> {
+        self.emit(json!(["apiMessage", text]));
+        Ok(())
+    }
+}
+
 pub fn replay(case: &Value) -> Value {
     let state = case["state"].as_object().unwrap().clone();
     let mut world = World {
@@ -1871,6 +2258,9 @@ pub fn replay(case: &Value) -> Value {
         cleared: HashSet::new(),
         falcon_owner: HashMap::new(),
         falcon_catch: HashMap::new(),
+        imp: Controller::default(),
+        imp_ids: HashMap::new(),
+        imp_times: HashMap::new(),
     };
     for o in world.state["objects"].as_array().unwrap().clone() {
         let s = world

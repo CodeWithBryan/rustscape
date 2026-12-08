@@ -1697,6 +1697,12 @@ impl<S: Services> navigation::Context for Routing<'_, '_, S> {
         match s {
             dispatch::Supplier::World => world.services.clipping(world.state, z, x, y),
             dispatch::Supplier::Water => world.services.water_clipping(world.state, z, x, y),
+            // ImplingClipper: the world's flag without the solid tile and
+            // tile object bits.
+            dispatch::Supplier::Custom(dispatch::IMPLING_CLIPPER) => world
+                .services
+                .clipping(world.state, z, x, y)
+                .map(crate::world::hunter::implings::clipper_flag),
             dispatch::Supplier::Custom(_) => Err(Error::Unsupported("custom clipping")),
         }
         .map_err(ferror)

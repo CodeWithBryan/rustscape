@@ -53,5 +53,9 @@ public abstract class Entity extends Node {
         Properties(Entity owner) { this.owner = owner; }
         public Location getSpawnLocation() { return W.spawn(owner); }
         public void setTeleportLocation(Location location) { W.emit("teleport", W.label(owner), W.loc(location)); }
+        /** The NPC's declared "teleport" location. */
+        public Location getTeleportLocation() { W.emit("teleportLocation", W.label(owner)); return W.npcLocation(owner, "teleport"); }
+        /** The player's declared spell ("spell"), null when none is declared. */
+        public W.Spell getSpell() { Object v = W.state.get("spell"); W.emit("spell"); return v == null ? null : new W.Spell(((Number) v).intValue()); }
     }
 }

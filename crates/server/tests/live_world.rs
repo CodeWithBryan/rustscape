@@ -10701,6 +10701,87 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     tracking_part(address, &players).await;
     falconry_part(address, &players).await;
     matthias_part(address, saves).await;
+    impling_spawn_part(address, &players).await;
+}
+
+/// ImplingController (docs/hunter.md): its first tick made one low-tier
+/// spawner (1024, invisible) at each LowTierOnlySpawns site; this part logs
+/// in at the Isafdar site (2277,3186), where no other part goes, so the
+/// spawner has not ticked (its region was inactive) and its transform time
+/// (180 seconds after the boot) has passed: on its first tick
+/// ImplingSpawnerBehavior turns it into a low-tier impling with the 1119
+/// graphic. `implingman` (Hunter 99, a butterfly net worn, an impling jar)
+/// catches it ("Catch", BNetPulse), gets the impling's jar and sees the
+/// impling gone (ImplingBehavior.onDeathFinished: deregistered and cleared).
+async fn impling_spawn_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let name = "implingman";
+    const LOW_TIER: [i32; 6] = [1028, 1029, 1030, 1031, 1032, 1033];
+    write_save_with(
+        players,
+        "traceone",
+        name,
+        [2277, 3188, 0],
+        &[(0, 11260, 1)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("99".into());
+            save["skills"][21]["dynamic"] = Value::String("99".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "10010", "amount": "1", "charge": "1000"}
+            ]);
+        },
+    );
+    let (code, hunter) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut hunter = hunter.unwrap();
+    hunter
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(240), "a spawned impling", |c| {
+            !nearest_npcs(c, &LOW_TIER).is_empty()
+        })
+        .await;
+    let (_, at) = nearest_npcs(&hunter, &LOW_TIER)[0];
+    eprintln!("{name} sees a low-tier impling at {at:?} (its spawner transformed)");
+    let caught = "You manage to catch the impling and squeeze it into a jar.";
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut from = hunter.messages.len();
+    let mut tries = 0;
+    while !hunter_said(&hunter, from, caught) {
+        assert!(
+            Instant::now() < deadline,
+            "{name} caught no impling in two minutes"
+        );
+        if let Some((index, _)) = nearest_npcs(&hunter, &LOW_TIER).first() {
+            tries += 1;
+            from = hunter.messages.len();
+            hunter.send(npc_option1(*index as i32)).await;
+        }
+        let mut ping = Instant::now();
+        let until = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < until && !hunter_said(&hunter, from, caught) {
+            assert!(!hunter.closed, "{name} was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+    }
+    let jars = [11238, 11240, 11242, 11244, 11246, 11248];
+    hunter
+        .until_pinging(Duration::from_secs(5), "the impling's jar", |c| {
+            hunter_amount(c, 11260) == 0 && jars.iter().any(|j| hunter_amount(c, *j) == 1)
+        })
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the impling cleared", |c| {
+            nearest_npcs(c, &LOW_TIER).is_empty()
+        })
+        .await;
+    eprintln!("{name} caught the spawned impling ({tries} swing(s)) and it was cleared");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// MathiasFlaconryDialogue (docs/mathias-flaconry-dialogue.md): Matthias

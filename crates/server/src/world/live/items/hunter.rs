@@ -98,6 +98,8 @@ pub struct HunterState {
     pub tracking: super::tracking::TrackingState,
     /// Falconry (`items::falconry`).
     pub falconry: super::falconry::FalconryState,
+    /// The impling classes (`items::implings`).
+    pub implings: super::implings::ImplingState,
 }
 
 /// A trap owner's static Hunter and Summoning levels and which of the

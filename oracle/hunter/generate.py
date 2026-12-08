@@ -58,6 +58,14 @@ UNMODIFIED = [
     HUNTER + "falconry/FalconryCatchPulse.java",
     HUNTER + "falconry/FalconryZone.kt",
     HUNTER + "falconry/PiscFalconryListener.kt",
+    HUNTER + "implings/ImplingData.kt",
+    HUNTER + "implings/ImplingController.kt",
+    HUNTER + "implings/ImplingBehavior.kt",
+    HUNTER + "implings/ImplingSpawnerBehavior.kt",
+    "content/global/skill/magic/spellconsts/Modern.kt",
+    "core/api/TickListener.kt",
+    "core/game/system/command/Privilege.kt",
+    "core/tools/TickUtils.kt",
     "content/global/handlers/item/ImplingJarListener.kt",
     "core/api/Container.kt",
     "core/api/utils/WeightedItem.kt",
@@ -129,6 +137,11 @@ OBSERVED = [
     "core/game/node/entity/player/link/diary/AchievementDiaryManager.java",
     "core/game/interaction/InteractionListener.kt",
     "content/global/activity/ttrail/TreasureTrailManager.java",
+    "core/game/node/entity/npc/NPCBehavior.kt",
+    "core/api/Commands.kt",
+    "core/api/utils/WeightedTable.kt",
+    "core/game/world/map/build/ChunkFlags.java",
+    "core/game/node/entity/player/link/SpellBookManager.java",
 ]
 # Identity hashes (HashMap and HashSet order over objects without their own
 # hashCode) follow the JVM build and its run: hashCode=2 gives every object
@@ -176,6 +189,15 @@ def splices():
     slots = re.findall(r"^\s+val (?:SLOT_CLUE_(?:EASY|MEDIUM|HARD)|CLUE_SCROLL_SLOTS) = .*$", table, re.M)
     if len(slots) != 4:
         raise RuntimeError("WeightBasedTable's clue slot constants differ from the four this adapter expects")
+    weighted = read(SERVER / "core/api/utils/WeightedTable.kt")
+    weighted = weighted[weighted.index("/**"):]
+    if weighted.count("this.shuffled()") != 1:
+        raise RuntimeError("WeightedTable.roll's shuffled() differs from the one call this adapter replaces")
+    weighted = weighted.replace("this.shuffled()", "this.oracleShuffled()")
+    flags = read(SERVER / "core/game/world/map/build/ChunkFlags.java")
+    books = re.findall(r"^\s+((?:MODERN|ANCIENT|LUNAR)\(\d+\))", read(SERVER / "core/game/node/entity/player/link/SpellBookManager.java"), re.M)
+    if len(books) != 3:
+        raise RuntimeError("SpellBook differs from the three books this adapter expects")
     hash_start = location.index("    @JvmInline\n    value class LocationHash")
     return {
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
@@ -204,6 +226,10 @@ def splices():
         "/* DROP_RATES */": line(read(SERVER / "core/game/node/entity/npc/drop/DropFrequency.java"), "static int[] RATES"),
         "/* EQUIPMENT_SLOTS */": line(read(SERVER / "core/game/container/impl/EquipmentContainer.java"), "public static final int SLOT_HAT = 0"),
         "/* CLUE_SLOTS */": "\n".join(slots),
+        "/* WEIGHTED_TABLE */": weighted,
+        "/* TILE_OBJECT */": line(flags, "public static final int TILE_OBJECT"),
+        "/* SOLID_TILE */": line(flags, "public static final int SOLID_TILE"),
+        "/* SPELL_BOOKS */": ", ".join(books),
         "/* IS_PLUS_N */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static boolean isPlusN(String word)"),
     }
 

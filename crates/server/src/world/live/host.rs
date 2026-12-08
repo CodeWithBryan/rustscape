@@ -330,6 +330,10 @@ impl Live {
                         .and_then(|_| self.remove_npc_timer(&npc, "poison:immunity"))
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}")))
                 }),
+                Deferred::ImplingRespawn(node) => Some(
+                    self.implings_respawn(node)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::NpcTimers(node) => {
                     self.npc_timers_due.push(node);
                     None
