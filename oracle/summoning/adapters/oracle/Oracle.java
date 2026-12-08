@@ -6,6 +6,9 @@ import content.global.skill.summoning.SummoningPouch;
 import content.global.skill.summoning.SummoningScroll;
 import content.global.skill.summoning.SummoningTrainingRoom;
 import content.global.skill.summoning.familiar.BurdenInterfacePlugin;
+import content.global.skill.summoning.pet.IncubatorEgg;
+import content.global.skill.summoning.pet.IncubatorHandler;
+import content.global.skill.summoning.pet.IncubatorTimer;
 import core.game.component.Component;
 import core.game.interaction.NodeUsageEvent;
 import core.game.node.item.Item;
@@ -53,6 +56,7 @@ public final class Oracle {
         W.state = (JSONObject) new JSONParser().parse(((JSONObject) c.get("state")).toJSONString());
         W.pulse = null;
         W.input = null;
+        W.timer = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -187,6 +191,62 @@ public final class Oracle {
                 W.pulse.stop();
                 return W.pulse.isRunning();
             }
+            case "incRegister":
+                new IncubatorHandler().defineListeners();
+                return null;
+            case "incTables": {
+                JSONArray eggs = new JSONArray();
+                for (IncubatorEgg e : IncubatorEgg.values())
+                    eggs.add(W.list(e.name(), e.ordinal(), e.getEgg().getId(), e.getEgg().getAmount(), e.getLevel(), e.getInucbationTime(),
+                                    e.getProduct().getId(), e.getProduct().getAmount()));
+                JSONArray lookups = new JSONArray();
+                for (Object id : (JSONArray) op.get("ids")) {
+                    IncubatorEgg e = IncubatorEgg.forItem(new Item(((Number) id).intValue()));
+                    lookups.add(W.list(id, name(e)));
+                }
+                IncubatorHandler h = new IncubatorHandler();
+                IncubatorTimer t = new IncubatorTimer();
+                return W.list(eggs, lookups, ints(h.getEggIds()), ints(h.getIncubators()), t.getIdentifier(), t.getRunInterval(),
+                              t.getInitialRunDelay(), t.isSoft(), t.isAuto(), t.getFlags().length);
+            }
+            case "incUse":
+                return W.useWith.invoke(W.player, new Item(number(op, "egg"), number(op, "amount")),
+                                        new Scenery(number(op, "with"), new Location(0, 0, 0)));
+            case "incOption":
+                return W.listeners.get((String) op.get("option")).invoke(W.player, new Scenery(number(op, "id"), new Location(0, 0, 0)));
+            case "incParse": {
+                IncubatorTimer t = new IncubatorTimer();
+                W.timer = t;
+                t.parse((JSONObject) op.get("root"), W.player);
+                return null;
+            }
+            case "incSave": {
+                if (W.timer == null) return "no timer";
+                JSONObject root = new JSONObject();
+                ((IncubatorTimer) W.timer).save(root, W.player);
+                return root;
+            }
+            case "incOnRegister":
+                if (W.timer == null) return "no timer";
+                W.timer.onRegister(Boolean.TRUE.equals(op.get("npc")) ? new core.game.node.entity.npc.NPC() : W.player);
+                return null;
+            case "incRun":
+                if (W.timer == null) return "no timer";
+                return W.timer.run(Boolean.TRUE.equals(op.get("npc")) ? new core.game.node.entity.npc.NPC() : W.player);
+            case "incClear":
+                W.timer = null;
+                return null;
+            case "incEgg": {
+                IncubatorTimer.IncubatingEgg e = IncubatorTimer.Companion.getEggFor(W.player, number(op, "region"));
+                return e == null ? null : W.list(e.getRegion(), e.getEgg().name(), e.getEndTime(), e.getFinished());
+            }
+            case "incRegisterEgg":
+                IncubatorTimer.Companion.registerEgg(W.player, number(op, "region"), IncubatorEgg.values()[number(op, "egg")]);
+                return null;
+            case "incRemoveEgg":
+                return name(IncubatorTimer.Companion.removeEgg(W.player, number(op, "region")));
+            case "incVarbit":
+                return IncubatorTimer.Companion.varbitForRegion(number(op, "region"));
             default:
                 throw new IllegalArgumentException(kind);
         }

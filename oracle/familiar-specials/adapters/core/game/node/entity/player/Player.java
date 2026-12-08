@@ -6,6 +6,16 @@ public class Player extends Entity {
     public final java.util.Map<String, Object> attributes = new java.util.HashMap<>();
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String name, T fail) { Object v = attributes.get(name); return v == null ? fail : (T) v; }
+    public core.game.container.Container getInventory() { throw new UnsupportedOperationException(); }
+    public content.global.skill.summoning.familiar.FamiliarManager getFamiliarManager() { throw new UnsupportedOperationException(); }
+    public void sendMessage(String text) { W.emit("message", key, text); }
+    public Settings getSettings() { return new Settings(this); }
+    public static final class Settings {
+        private final Player p;
+        Settings(Player p) { this.p = p; }
+        public double getRunEnergy() { W.emit("run_energy", p.key); return W.number("runEnergy", 50); }
+        public void updateRunEnergy(double amount) { W.emit("update_run_energy", p.key, W.bits(amount)); }
+    }
     public Dispatch getPacketDispatch() { return new Dispatch(this); }
     public static final class Dispatch {
         private final Player p;

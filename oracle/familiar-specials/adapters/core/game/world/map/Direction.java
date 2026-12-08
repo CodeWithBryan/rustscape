@@ -7,4 +7,5 @@ public enum Direction {
     public int getStepX() { return stepX; }
     public int getStepY() { return stepY; }
     /* LOGICAL_DIRECTION */
+    public static Direction get(int value) { throw new UnsupportedOperationException("Direction.get is not used by the driver"); }
 }
