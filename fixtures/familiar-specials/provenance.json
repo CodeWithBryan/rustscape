@@ -78,7 +78,7 @@
     "oracle/familiar-specials/cases.py": "032662f8c073aed93a33c1ecc14f224ea96a28450404b9f0dbab587ba59c3f24",
     "oracle/familiar-specials/generate.py": "f6616dc300d8051b026f2c1ac9b41d491bce2ccf9ac7337b7967822583929ae3",
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
-    "oracle/summoning/generate.py": "0b39ffbbaa182e8b7aa58af4227e18a0d224a4502dbf727698d51eb6ba3bd78c",
+    "oracle/summoning/generate.py": "1b57b8fc2aaf239d0749ac9d7f84a8d67ad30b540452edee3bf065acd91cc0cd",
     "reference/server/Server/src/main/content/global/skill/crafting/gem/Gems.java": "9602e240dc1f67e3a8153ae8a0348aed9884daa799c71cac1eb021df6f31f92b",
     "reference/server/Server/src/main/content/global/skill/fishing/Fish.kt": "8e0b546348a23a96d3cb87c098d84fe7ccd921de209b7b9bedee3b062688b184",
     "reference/server/Server/src/main/content/global/skill/summoning/familiar/AlbinoRatNPC.java": "103cbdda8a993116b5efe6b3db580330c6f5fa08e400dec39ed68abbd47da932",

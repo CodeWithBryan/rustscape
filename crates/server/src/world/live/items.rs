@@ -1124,6 +1124,23 @@ impl item_option::Context for Ctx<'_> {
                 .rune_pouch_handle(&p, id, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_pet_item_plugin(&h) {
+            // FamiliarItemOptionPlugin.handle (super::familiars::pets).
+            let p = self.player_of(player)?;
+            let item = {
+                let i = Self::item(node)?;
+                let i = i.read();
+                crate::world::summoning::pets::Item {
+                    id: i.id(),
+                    amount: i.amount(),
+                    slot: i.index,
+                }
+            };
+            return self
+                .0
+                .pet_item_option(&p, item, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         let extinguish = Live::is_extinguish_plugin(&h);
         if !Live::is_summon_plugin(&h) && !extinguish {
             return refused(&format!(

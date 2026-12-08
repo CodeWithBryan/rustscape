@@ -952,10 +952,8 @@ pub fn passive_action<H: Host>(h: &mut H, class: Class) -> Result<()> {
                 produce_item(h, class, Item::one(fish.0))?;
             }
         }
-        Class::Ibis => {
-            if h.random(15)? < 4 {
-                produce_random(h, class)?;
-            }
+        Class::Ibis if h.random(15)? < 4 => {
+            produce_random(h, class)?;
         }
         _ => {}
     }

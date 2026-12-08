@@ -17043,7 +17043,10 @@ async fn familiar_skill_scenario(address: std::net::SocketAddr, saves: &std::pat
 ///   the interface open (its close event closes the store tab).
 /// - The kitten: dropped (DropListener's summon), it grows and gets hungry
 ///   for a few ticks, the save keeps it as currentPet with its details, a
-///   relog restores it, and "Pick-up" (NPC option 1) puts it back.
+///   relog restores it, bones used on it (FamiliarFeedPlugin) answer
+///   "Nothing interesting happens.", raw shrimps are eaten ("Your pet
+///   happily eats the Raw shrimps."), and "Pick-up" (NPC option 1) puts it
+///   back.
 /// - A save naming a familiar whose class is not installed (6873): the
 ///   login succeeds, nothing is spawned, and the save writes it back.
 async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
@@ -17061,6 +17064,8 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             (3, 1511, 1),
             (4, 1511, 1),
             (5, 995, 100),
+            (6, 526, 1),
+            (7, 317, 1),
         ],
         |save| {
             save["quests"]["questStages"]
@@ -17377,6 +17382,28 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     .await;
     let (kitten, at) = nearest_npcs(&one, &[761])[0];
     eprintln!("famone: the kitten restored: NPC 761 (index {kitten}) at {at:?}");
+    // FamiliarFeedPlugin: bones are a pet food (a dog's), not the kitten's.
+    let from = one.messages.len();
+    let slot = one.slot_of(93, 526).expect("the bones");
+    one.send(use_with_npc(526, slot, kitten as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the kitten refuses bones", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "Nothing interesting happens.")
+    })
+    .await;
+    assert!(one.slot_of(93, 526).is_some(), "the bones are kept");
+    let from = one.messages.len();
+    let slot = one.slot_of(93, 317).expect("the raw shrimps");
+    one.send(use_with_npc(317, slot, kitten as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the kitten fed", |c| {
+        c.slot_of(93, 317).is_none()
+            && c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "Your pet happily eats the Raw shrimps.")
+    })
+    .await;
+    eprintln!("famone: the kitten refused bones and ate the raw shrimps");
     one.send(npc_option1(kitten as i32)).await;
     one.until_pinging(Duration::from_secs(15), "the kitten picked up", |c| {
         c.slot_of(93, 1555).is_some() && nearest_npcs(c, &[761]).is_empty()

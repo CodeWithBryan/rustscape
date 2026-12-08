@@ -15,3 +15,6 @@ fun sendInputDialogue(player: Player, type: InputType, prompt: String, handler: 
 }
 
 /* SEND_INPUT_BOOLEAN */
+
+// Pets.getNpcId's log: recorded.
+fun log(origin: Class<*>, type: core.tools.Log, message: String) { W.emit("log", origin.name, type.name, message) }

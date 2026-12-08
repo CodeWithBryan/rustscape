@@ -8,8 +8,9 @@
   suite::summoning::`, `cargo xtask summoning-oracle --check` (JDK 11) and the
   live_world `summoning` scenario (`RS09_LIVE_SCENARIOS=summoning`); after
   touching the familiar side also the rules of docs/familiars.md. Preserve the
-  1,989 cases (the first 1,904 unchanged from before the training room but
-  for the registrations case; the 85 room cases are last). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
+  2,058 cases (the first 1,904 unchanged from before the training room but
+  for the registrations case; the 85 room cases next; the 69 pet cases of
+  `pets.rs` last, the first 1,989 unchanged by them). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
   live binding in `world/live/familiars.rs`) run the same, plus the live_world
   `familiar` scenario.
 - Keep the quirks the corpus pins:
@@ -52,6 +53,24 @@
   `containsItem` and adds the bones only when none are held. Keep the
   refusals of `ActivityManager.start("fluffy cutscene")` and
   `CutscenePlugin.stop` by name until the activity framework is installed.
+- Pets (`world/summoning/pets.rs`, FamiliarFeedPlugin and
+  FamiliarItemOptionPlugin; live binding `world/live/familiars/pets.rs`):
+  keep `FEED_FOODS` and `FEED_NPCS` the original's arrays in order (60 and
+  173 ids); food on an NPC that is not a familiar is a ClassCastException,
+  on a familiar that is not a pet false, on a pet `eat` then true;
+  registration skips a pet whose baby definition is null but throws
+  (NullPointerException) at a null grown or overgrown one after the
+  earlier puts (the corpus's adapter answers null for listed ids; the
+  original's `ItemDefinition.forId` never does, so the live host answers
+  every definition present and a put on an id outside the map is lost on
+  a fresh definition, as in the original); "drop" summons the item as a pet, "release" of 7771
+  summons it, of anything else removes the item and only then says "Run
+  along; I'm setting you free."; every option answers true. In the live
+  world the item option handlers are installed but never reached for a
+  pet: DropListener (an InteractionListener, run first) takes "drop", and
+  no pet item has a "release" option in the cache (7771 has "Release",
+  which is not "release"). After touching them run the summoning suite
+  and oracle check and the live_world `familiar` scenario.
 - The live world installs the classes the class scan names: the component
   plugin of 669 and 673, ObeliskHandler as `UseWithHandler` 28 on the seven
   ids, ObeliskOptionPlugin through `SceneryDefinition.setOptionHandler`, and
@@ -109,6 +128,8 @@
 | `familiar/BurdenInterfacePlugin` (665 and 671) | `burden::handle`, `burden::input` |
 | `CS2Mapping.load` | `live::items::summoning::decode_cs2` (no corpus) |
 | `SummoningTrainingRoom` (`newInstance`'s seven handler keys, `handle`) | `training_room::OPTIONS`, `training_room::handle` (`FluffyCutscene` not ported) |
+| `familiar/FamiliarFeedPlugin` (`newInstance`, `handle`) | `pets::FEED_FOODS`, `pets::FEED_NPCS`, `pets::feed` |
+| `familiar/FamiliarItemOptionPlugin` (`newInstance`, `handle`) | `pets::register_item_options`, `pets::item_option` |
 | `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`, `MinotaurFamiliarNPC` (constructors, `getIds`, overrides, `specialMove`, the pulses they submit) | `specials::Class` (`construction`, `special_move`, `pulse`) |
 
 Every outside call is a `creation::Host` method: interfaces, run scripts,
@@ -124,7 +145,7 @@ SummoningCreator, SummoningCreationPlugin, ObeliskOptionPlugin,
 SummoningPouch, SummoningScroll, BurdenInterfacePlugin, SummoningTrainingRoom, InputType, Event, Pulse, SkillPulse,
 NodeUsageEvent, Plugin and Initializable unchanged over recording adapters
 (the scope string in fixtures/summoning/provenance.json lists them). The
-fixture holds 1,989 cases: the registrations (with the training room's
+fixture holds 2,058 cases: the registrations (with the training room's
 seven handler keys) and both enums constant by
 constant with every slot lookup and `SummoningScroll.forPouch` of every
 pouch; renew and infuse over levels; every opcode
@@ -146,6 +167,17 @@ the cutscene's start answering false, and the search with the bones held,
 one bone, no space and already searched. The cutscene classes are compiled
 over adapters (ActivityManager records `activityStart`, a cutscene's `stop`
 `cutsceneStop`, ClimbActionHandler `climbLadder` and `climb`) and never run.
+The last 69 cases are the pets: FamiliarItemOptionPlugin's registration
+with every definition present and with a missing baby (1555, 12522) or
+grown (1561) definition and a missing 7771, food (a cat's, a dog's, coins,
+-1) on a pet, a familiar and another NPC, and "drop", "release", "Release"
+and "examine" on kittens, cats, 7771, 7772, a puppy and coins, held and
+not, and a release of a stack of two. FamiliarFeedPlugin,
+FamiliarItemOptionPlugin and Pets are compiled unchanged (Pet and
+SystemLogger only observed): `ItemDefinition.forId` answers null for the
+case's missing definitions and records `getHandlers().put`, and
+FamiliarManager's `eat` and `summon` are recorded (world/familiars' corpus
+covers them).
 `tests/summoning.rs` replays every operation's result, failure class and
 recorded calls.
 
@@ -313,9 +345,32 @@ combat.") without using a scroll; after the player attacks a chicken, Slime
 Spray uses a scroll. The scrolls' experience is not checked there (the base
 save has not finished the tutorial, so Skills caps it).
 
+## Pets: feeding and the item options
+
+`pets::feed` is FamiliarFeedPlugin's handle (UseWithHandler 29 on the 60
+foods and 173 pet NPCs in the live world, `use_handler_handle` in
+`live/items/milking.rs`): the NPC's familiar is looked up through the
+familiar manager (`UsedWith`), and a pet eats through
+`familiars::manager::Manager::eat` ("Your pet happily eats the ..." or
+"Nothing interesting happens."). `pets::register_item_options` and
+`pets::item_option` are FamiliarItemOptionPlugin: the live world puts its
+"drop" and "release" handlers on the pets' item definitions at boot, and
+`handler_handle` in `live/items.rs` dispatches them, though no pet item
+reaches them (see the rules). Growing, hunger, running away, dropping a
+pet (DropListener) and picking it up are world/familiars (`pet`,
+`manager`) and were live already.
+
+The live_world `familiar` scenario uses bones on the dropped kitten
+("Nothing interesting happens.", the bones kept) and raw shrimps (eaten,
+"Your pet happily eats the Raw shrimps."). The Falador diary task of an
+ibis summoned on Port Sarim's jetty (`SummonFamiliarPlugin`) is bound
+too, with no live check.
+
 ## Not ported
 
-Here: `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
+Here: the incubator (`IncubatorHandler`, its timer and eggs), the pets'
+dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
+`FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
 listener, and every familiar class but the eighteen of `specials` (their

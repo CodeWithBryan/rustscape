@@ -145,6 +145,38 @@ public final class Oracle {
                 W.input.invoke(value instanceof Number ? (Object) ((Number) value).intValue() : value);
                 return null;
             }
+            case "petRegister": {
+                // FamiliarFeedPlugin() and FamiliarItemOptionPlugin's newInstance, made here so the registrations case
+                // is unchanged; the handlers they add are taken back out of the case's world.
+                int before = W.handlers.size();
+                content.global.skill.summoning.familiar.FamiliarFeedPlugin feed = new content.global.skill.summoning.familiar.FamiliarFeedPlugin();
+                try {
+                    feed.newInstance(null);
+                    new content.global.skill.summoning.familiar.FamiliarItemOptionPlugin().newInstance(null);
+                } catch (RuntimeException e) {
+                    while (W.handlers.size() > before) W.handlers.remove(before);
+                    throw e;
+                } catch (Throwable e) {
+                    throw new IllegalStateException(e);
+                }
+                JSONArray added = new JSONArray();
+                while (W.handlers.size() > before) {
+                    W.Handler h = W.handlers.remove(before);
+                    added.add(W.list(h.id, h.type, h.handler == feed));
+                }
+                return W.list(ints(feed.allowedNodes), added);
+            }
+            case "feed": {
+                Object with = op.get("with");
+                core.game.node.Node node = "pet".equals(with) ? new content.global.skill.summoning.pet.Pet()
+                    : "familiar".equals(with) ? new content.global.skill.summoning.familiar.Familiar()
+                    : new core.game.node.entity.npc.NPC();
+                return new content.global.skill.summoning.familiar.FamiliarFeedPlugin().handle(
+                    new NodeUsageEvent(W.player, 0, new Item(number(op, "food")), node));
+            }
+            case "petOption":
+                return new content.global.skill.summoning.familiar.FamiliarItemOptionPlugin().handle(
+                    W.player, new Item(number(op, "id"), number(op, "amount")), (String) op.get("option"));
             case "pulse": {
                 if (W.pulse == null) return "no pulse";
                 boolean done = W.pulse.pulse();

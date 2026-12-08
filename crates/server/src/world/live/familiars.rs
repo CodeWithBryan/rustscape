@@ -43,9 +43,10 @@
 //!
 //! Not ported here (refused by name): the familiar dialogues (343823 and
 //! the per-NPC "interact"), the dismiss dialogue (`DismissDialoguePlugin`;
-//! the tab's "Dismiss now" works), pet feeding, `FamiliarItemOptionPlugin`'s
-//! "release" and the incubator (obelisks and pouch creation are
-//! `world::summoning`, super::items::summoning).
+//! the tab's "Dismiss now" works) and the incubator (obelisks and pouch
+//! creation are `world::summoning`, super::items::summoning; pet feeding and
+//! `FamiliarItemOptionPlugin` are [`pets`]).
+pub mod pets;
 pub mod pouches;
 pub mod specials;
 
@@ -711,8 +712,24 @@ impl Live {
         }
         let manager = self.familiar_manager(p)?;
         manager.summon(self, item, false, true)?;
-        // The Falador diary task needs an IbisNPC, which is not installed:
-        // `getFamiliar() instanceof IbisNPC` is false for every familiar here.
+        // The Falador diary task: an IbisNPC summoned on Port Sarim's jetty
+        // (`ZoneBorders(..., 0)` checks no plane).
+        let ibis = manager
+            .familiar()
+            .is_some_and(|f| f.class() == Class::Content(sp::Class::Ibis));
+        let inside = self
+            .familiar_node_location(p.node())
+            .is_some_and(|[x, y, _]| {
+                ((3011..=3017).contains(&x) && (3222..=3229).contains(&y))
+                    || ((3011..=3015).contains(&x) && (3220..=3221).contains(&y))
+            });
+        if ibis && inside {
+            let finished = super::subclasses::with_diaries(self, p, |h, owner| {
+                crate::world::player_managers::diary::finish_task(h, owner, owner, Some(3), 2, 9)
+            });
+            self.inner.drain(p);
+            finished.map_err(bind)?;
+        }
         Ok(true)
     }
     fn wolf_whistle_stage(&mut self, p: &P) -> Result<i32> {
@@ -1971,7 +1988,16 @@ impl fm::Host for Live {
             .ok_or(Error::Null)
     }
     fn item_definition_name(&mut self, id: i32) -> Result<String> {
-        refuse("ItemDefinition.getName from the familiar framework (pet feeding)")
+        // ItemDefinition.forId(id).getName(): `Definition.name` starts as
+        // "null" (a fresh definition for an id outside the map too).
+        Ok(self
+            .inner
+            .items
+            .for_id(id)
+            .read()
+            .name
+            .clone()
+            .unwrap_or_else(|| "null".into()))
     }
     fn ground_item(
         &mut self,

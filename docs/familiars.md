@@ -268,8 +268,9 @@ The individual familiar classes (their specials, dialogues, `configureFamiliar`
 listeners) and the special move bodies (pouch and scroll creation at the
 obelisks, renewing points and `BurdenInterfacePlugin` are docs/summoning.md;
 in the live world a special move's checks run up to `specialMove`),
-remote viewing, the incubator, the familiar dialogue/feed/item/NPC option
-plugins, and `Familiar.getCombatStyle` overrides (the port answers MAGIC, the
+remote viewing, the incubator, the familiar dialogue and NPC option
+plugins (the feed and item option plugins are `world::summoning::pets`,
+docs/summoning.md; the NPC options are bound live), and `Familiar.getCombatStyle` overrides (the port answers MAGIC, the
 base; no content class of the corpus overrides it).
 `PlayerSaver.saveFamiliarManager` is checked by the native `saved_active`
 test and the live_world `familiar` scenario only, not by this corpus.
