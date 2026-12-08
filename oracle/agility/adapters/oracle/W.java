@@ -119,6 +119,56 @@ public final class W {
     /** The option handlers put on scenery definitions this case, by "id:option:name". */
     public static final java.util.Map<String, Object> handlers = new java.util.HashMap<>();
     public static JSONObject state;
+    /** The case's "locals" made into NPCs (once per case), for getLocalNPCs. */
+    public static List<NPC> locals;
+    public static List<NPC> locals() {
+        if (locals == null) {
+            locals = new ArrayList<>();
+            Object all = state.get("locals");
+            if (all != null)
+                for (Object o : (JSONArray) all) {
+                    JSONArray a = (JSONArray) o;
+                    NPC npc = new NPC(((Number) a.get(0)).intValue());
+                    npc.place(new Location(((Number) a.get(1)).intValue(), ((Number) a.get(2)).intValue(), ((Number) a.get(3)).intValue()));
+                    locals.add(npc);
+                }
+        }
+        return new ArrayList<>(locals);
+    }
+    /** The inventory's count of an item: the case's "held" by id, else 0. */
+    public static int held(int id) { return intEntry("held", id, 0); }
+    /** A node argument: an entity's label, or a scenery as ["scenery", id, [x, y, z]]. */
+    public static Object node(core.game.node.Node n) {
+        if (n instanceof core.game.node.scenery.Scenery) return list("scenery", n.getId(), loc(n.getLocation()));
+        return label(n);
+    }
+    /** ContentAPI's attribute store, by entity: the case's "store" holds the player's first values. */
+    private static final java.util.Map<Object, java.util.Map<String, Object>> STORE = new java.util.IdentityHashMap<>();
+    public static void resetStore() { STORE.clear(); locals = null; }
+    private static java.util.Map<String, Object> storeOf(Object entity) {
+        java.util.Map<String, Object> m = STORE.get(entity);
+        if (m == null) {
+            m = new java.util.HashMap<>();
+            Object initial = state.get("store");
+            if (entity == player && initial != null)
+                for (Object k : ((JSONObject) initial).keySet()) {
+                    Object v = ((JSONObject) initial).get(k);
+                    m.put((String) k, v instanceof Number && !(v instanceof Long && ((Long) v) > Integer.MAX_VALUE) ? (Object) ((Number) v).intValue() : v);
+                }
+            STORE.put(entity, m);
+        }
+        return m;
+    }
+    public static Object stored(Object entity, String key) { return storeOf(entity).get(key); }
+    public static void store(Object entity, String key, Object value) { storeOf(entity).put(key, value); }
+    public static void unstore(Object entity, String key) { storeOf(entity).remove(key); }
+    /** A stored value as recorded: an entity's label, "millis" for a Long (only System.currentTimeMillis() is one
+     *  here), else the value. */
+    public static Object value(Object v) {
+        if (v instanceof core.game.node.entity.Entity) return label(v);
+        if (v instanceof Long) return "millis";
+        return v;
+    }
     public static JSONArray trace;
 
     @SuppressWarnings("unchecked")

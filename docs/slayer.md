@@ -233,6 +233,9 @@ manager itself is the caller's argument).
 - A null NPC name in the blocked-task list is refused (Null) rather than
   sent as a null string.
 
+- The helm's "disassemble" removes `node.asItem()` as the original
+  does: `Container.remove(item)`, the first slot holding the helm's id,
+  not necessarily the clicked slot.
 - A save file without a `slayer` section (every file the live world wrote
   before this port) is loaded with a fresh manager instead of failing the
   login as the original's `data["slayer"] as JSONObject` would; the
@@ -241,11 +244,7 @@ manager itself is the caller's argument).
 
 ## Not ported
 
-- The Slayer helm's "disassemble" live: item definition option handlers
-  have no live registry (the corpus covers it; the live install counts it
-  as not ported), and ActivateEnchantedGem's item option registration is
-  refused for the same reason (EnchantedGemListener answers "activate"
-  first, in the original too). PetRockListener is not installed (its
+- PetRockListener is not installed (its
   dialogue file would run on the same `EverydayFile`).
 - The slayer master shops: the package has no shop code; a master's
   "Trade" is the shop system's (`shops.json` rows by NPC id,
@@ -268,7 +267,8 @@ manager itself is the caller's argument).
   rs09-server --test all suite::slayer::`, and live_world's `slayer` (it
   includes the gem and the rewards) and
   `slayercombat` scenarios (`RS09_LIVE_SCENARIOS=slayer,slayercombat`)
-  for any change to the live binding; a change to the combat hooks also
+  for any change to the live binding (the helm's "disassemble" also runs
+  `slayerhelm`); a change to the combat hooks also
   runs `suite::combat_pulse::` and `suite::npc_behaviour::`.
 - Keep the class bodies after (the scream: before) their super calls, as
   the corpus records them; BansheeNPC's `onImpact` neutralizes the state

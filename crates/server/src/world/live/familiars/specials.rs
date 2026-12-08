@@ -413,6 +413,16 @@ impl sp::Host for SpecialHost<'_> {
             .map_err(bind)
     }
     fn decrement_prayer_points(&mut self, entity: &P, amount: f64) -> Result<()> {
+        if self.live.inner.is_npc_node(entity.node()) {
+            // Abyssal Drain or the spirit saratrice's gaze on an NPC: an
+            // NPC's Skills.prayerPoints has no place in the NPC rows and
+            // nothing here reads it (as the spell host, live/magic.rs).
+            self.live
+                .inner
+                .not_ported
+                .skip("Skills.decrementPrayerPoints of an NPC (prayer points are not kept in the NPC rows)");
+            return Ok(());
+        }
         cp::Host::decrement_prayer_points(self.live, entity, amount).map_err(bind)
     }
     fn run_energy(&mut self, player: &P) -> Result<f64> {

@@ -4,6 +4,7 @@ import content.global.skill.crafting.StuddedArmourPlugin.StudArmourPulse;
 import content.global.skill.crafting.StuddedArmourPlugin.StuddedArmour;
 import content.global.skill.crafting.armour.SnakeSkin;
 import content.global.skill.crafting.armour.SnakeSkinPulse;
+import content.region.fremennik.neitiznot.handlers.YakArmourPlugin;
 import core.game.dialogue.SkillDialogueHandler;
 import core.game.interaction.UseWithHandler;
 import core.game.node.entity.player.Player;
@@ -31,6 +32,11 @@ public final class W {
     public static SkillDialogueHandler handler;
     /** The pulse the case's last PulseManager.run kept. */
     public static Pulse pulse;
+    /** TanningInterface's on(324) handler and its component id. */
+    public static Object iface;
+    public static int ifaceId;
+    /** The handler the case's last sendInputDialogue kept. */
+    public static Object input;
 
     @SuppressWarnings("unchecked")
     public static void emit(String name, Object... args) {
@@ -89,6 +95,9 @@ public final class W {
             if (run instanceof StudArmourPulse) {
                 kind = "studs";
                 of = ((StuddedArmour) field(StudArmourPulse.class, run, "armour")).name();
+            } else if (run instanceof YakArmourPlugin.YakArmourPulse) {
+                kind = "yak";
+                of = field(YakArmourPlugin.YakArmourPulse.class, run, "index").toString();
             } else {
                 kind = "skin";
                 of = ((SnakeSkin) field(SnakeSkinPulse.class, run, "skin")).name();

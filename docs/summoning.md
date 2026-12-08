@@ -443,13 +443,16 @@ withdraw-all moves the produced item (raw cod, raw pike, seaweed or an oyster)
 into the inventory.
 
 The live_world `familiarcombat` scenario (Lumbridge chicken pen, Summoning
-13, Wolf Whistle done): the wolf's Howl on a chicken uses a howl scroll
+54, Wolf Whistle done): the wolf's Howl on a chicken uses a howl scroll
 and the chicken runs; Howl from the tab's
 special button (the owner as the node) is refused; the snail's Slime Spray
 out of combat is refused ("Your familiar cannot fight whilst you are not in
 combat.") without using a scroll; after the player attacks a chicken, Slime
-Spray uses a scroll. The scrolls' experience is not checked there (the base
-save has not finished the tutorial, so Skills caps it).
+Spray uses a scroll. Then (Summoning 54) the abyssal parasite's Abyssal
+Drain and the spirit saratrice's Petrifying Gaze each use a scroll on a
+chicken in combat, and the world keeps running. The scrolls' experience is
+not checked there (the base save has not finished the tutorial, so Skills
+caps it).
 
 ## Other familiar classes
 
@@ -480,7 +483,10 @@ order):
 The new `specials::Host` services (levels, lifepoints, prayer points, run
 energy, `random(a, b)`, the attack animation, bonuses, the combat pulse's
 `attack`, `applyPoison`, `manualHit`, the `charged` field) are answered by
-the live combat libraries in `familiars/specials.rs`. The corpus drives
+the live combat libraries in `familiars/specials.rs`. An NPC's
+`Skills.decrementPrayerPoints` (Abyssal Drain or the saratrice's gaze on a
+monster) is skipped by name: NPC prayer points are not kept in the NPC rows
+and nothing reads them (as the spell host does). The corpus drives
 each class with `getText`, `visualizeSpecialMove`, `isCharged`,
 `isAllowed` (the burdens), the special against every target kind and
 answer, the draws, bonus arrays, run energy and lifepoint states the

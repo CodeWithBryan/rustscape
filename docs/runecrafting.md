@@ -8,8 +8,13 @@ registrations and `handle`), `RuneCraftPulse.java` (crafting at the altars),
 `CombinationRunePlugin.java` with `CombinationRune.java` (combination runes),
 `TalismanEnchantingListener.kt` (binding talismans into tiaras and talisman
 staves at the altars), `RunePouchPlugin.kt` with `PouchManager.kt` (the
-essence pouches) and the data enums of `RunecraftingData.kt` (`Staff`,
-`Tiara`, `Talisman`, `MysteriousRuins`, `Altar`) with `Rune.java`.
+essence pouches), `abyss/AbyssPlugin.kt` (the abyss: the Mage of Zamorak's
+teleport, the Dark mage's repair option, the outer ring's obstacles and
+passages, the inner rifts) with `abyss/AbyssalNPC.java` (the abyssal
+creatures' pouch drop) and the data enums of `RunecraftingData.kt` (`Staff`,
+`Tiara`, `Talisman`, `MysteriousRuins`, `Altar`) with `Rune.java`. The abyss's
+two dialogues are content-kit ports: docs/dark-mage-dialogue.md and
+docs/zamorak-mage-dialogue.md (Enter the Abyss, varp 492).
 
 | original | here |
 |---|---|
@@ -23,6 +28,8 @@ essence pouches) and the data enums of `RunecraftingData.kt` (`Staff`,
 | `MysteriousRuinListener` (`defineListeners`, `handleTalisman`, `handleTiaraOrStaff`, the teleport and varbit scripts) | `ruins::registrations`, `ruins::handle_talisman`, `ruins::handle_tiara_or_staff`, `ruins::Script`, `ruins::equip_changed` |
 | `TalismanEnchantingListener` (`defineListeners`, `handleTalismanUse` and its dialogue action, `checkRequirements`, `enchantTalisman` and its queued script) | `enchant::registrations`, `enchant::handle_use`, `enchant::dialogue_action`, `enchant::script` (`ruins::Script::Enchant`) |
 | `RunePouchPlugin.handle`, `PouchManager` (`addToPouch`, `withdrawFromPouch`, `checkAmount`, `checkRequirement`, `isDecayedPouch`, `repair`) | `pouch::handle`, `pouch::add_to_pouch`, `pouch::withdraw_from_pouch`, `pouch::check_amount`, `pouch::check_requirement`, `pouch::is_decayed`, `pouch::repair`; the state, `save` and `parse` are `player::persisted::pouches` |
+| `AbyssPlugin` (`defineListeners`, `teleport` and its pulse, `handleObstacle` and its queued script, `AbyssLocation`, `innerRing`) | `abyss::registrations`, `abyss::handle`, `abyss::teleport`, `abyss::teleport_step` (`WorldPulse::Abyss`), `abyss::handle_obstacle`, `abyss::obstacle_step` (`ruins::Script::Obstacle`), `abyss::AbyssLoc`, `abyss::inner_ring` |
+| `AbyssalNPC.finalizeDeath` (the pouch drop) | `abyss::abyssal_finalize_death`, `abyss::abyssal_pouch` |
 | `Rune`, `Staff`, `Tiara`, `Talisman`, `MysteriousRuins`, `Altar` and their `forX` lookups | `data::RUNES`, `STAFFS`, `TIARAS`, `TALISMANS`, `RUINS`, `ALTARS`, `rune_for_item`, `talisman_for_item`, `ruins_for_object`, `altar_for_object`, ... |
 
 Every call outside these classes is a required method of
@@ -34,8 +41,8 @@ Every call outside these classes is a required method of
 - Run `cargo test -p rs09-server --test all suite::runecrafting::`, `cargo
   xtask runecrafting-oracle --check` (JDK 11) and the live_world
   `runecrafting` scenario (`RS09_LIVE_SCENARIOS=runecrafting`); also the
-  `rune_mysteries` quest scenario when the essence teleport changes. Preserve
-  the 962 cases.
+  `rune_mysteries` quest scenario when the essence teleport changes, and the
+  `abyss` scenario when the abyss changes. Preserve the 1,034 cases.
 - Keep the quirks the corpus pins:
   - `handle` asks `QuestRepository.isComplete(RUNE_MYSTERIES)` (stage >= 100)
     first; an administrator passes without it, anyone else gets "You need to
@@ -108,13 +115,27 @@ Every call outside these classes is a required method of
 - Pulses are `WorldPulse` values submitted to the live world's pulser; their
   classes are the original's (`EssenceTeleport$teleport$1`, `$home$1`,
   `RunecraftingPlugin$1`). A new pulse adds a variant there, not a closure.
+- The abyss's quirks the corpus pins:
+  - Kotlin's `Random.Default` (AbyssLocation.random, the teleport) is the
+    thread's `ThreadLocalRandom`: the oracle seeds it per case and the native
+    side steps the same SplitMix generator (`Host::kotlin_random_double`);
+    live, it is the world's `generators.thread_local` stream, never the
+    shared `RandomFunction.RANDOM`.
+  - `Math.atan2` is StrictMath's fdlibm (`abyss::fdlibm`), not Rust's
+    `atan2`: one ulp decides a segment.
+  - `innerRing` attracts until a tile is valid; the original loops for ever
+    when none is. Here it stops after `MAX_ATTRACT` steps with a binding
+    error (pinned by a case).
+  - "distract" draws the emote (`random(0, 32)`) before it reads the
+    weapon; the obstacle script draws `random(100)` before it reads the
+    level; a talisman staff passes the distraction without a roll.
 - Refuse unported dependencies by name through `Host` (the live binding's
   `refuse`); never answer one with a success.
 
 ## Evidence, and what it does not show
 
-- `fixtures/runecrafting/oracle.jsonl` (962 cases, 7,272 operations, 19,565
-  recorded calls) is recorded from the unmodified Kotlin/Java sources
+- `fixtures/runecrafting/oracle.jsonl` (1,034 cases, 8,404 operations; the
+  first 962 are the pre-abyss corpus, byte for byte) is recorded from the unmodified Kotlin/Java sources
   compiled with Kotlin 1.8.20/JDK 11 (`oracle/runecrafting/generate.py`,
   `cargo xtask runecrafting-oracle`), and `suite::runecrafting::` replays
   every case over this module (`oracle/runecrafting/native.rs`) and compares
@@ -146,7 +167,16 @@ Every call outside these classes is a required method of
   `MysteriousRuinListener`'s registrations, every talisman
   on every ruin id, the quest, Entrana and Lost City requirements, entry
   with tiaras, staves and omni pieces worn, the teleport scripts and the
-  equip and unequip varbit scripts.
+  equip and unequip varbit scripts; and the abyss: AbyssPlugin's
+  registrations, `AbyssLocation` over a grid of radii and angles with tiles
+  refusing teleports or holding objects, `fromAbs` and `innerRing` (and the
+  loop with every attracted tile refused), the Mage of Zamorak's teleport
+  under five seeds and its pulse, the Dark mage's repair option, exit-through
+  on every rift and other scenery with and without the requirements, the
+  passages, each obstacle without its tool and through its script's stages
+  at the level boundaries (passing and failing), the eyes with each weapon
+  and staff, and AbyssalNPC's pouch drop (the roll, each pouch held or
+  decayed, the medium pouch's attribute).
 - What the corpus does not establish (`scope` in
   `fixtures/runecrafting/provenance.json`): the player, NPC, items,
   scenery, definitions, projectiles, the pulser, teleports and every
@@ -187,6 +217,18 @@ Every call outside these classes is a required method of
   Distentor's or Cromperty's teleport, or the Wizards' Tower and Yanille
   returns. The `rune_mysteries` quest scenario stops before Sedridor's
   teleport (docs/rune-mysteries.md).
+- The live world's `abyss` scenario: `abyssman` (Rune Mysteries complete,
+  varp 492 = 4 from the save, Agility 99) sees the Edgeville Mage of
+  Zamorak (2257, shown as 2259 through the varp) and uses its Teleport: he
+  lands on the outer ring (radius 22 to 27 from [3039, 4832]). Moved by his
+  save beside the gap at [3049, 4849] (scenery 7149, a gap at varbit 625 =
+  0), "Squeeze-through" gives "You attempt to squeeze through the narrow
+  gap..." and "...and you manage to crawl through." and puts him on the
+  inner ring; "Exit-through" on the air rift (7139 at [3047, 4825]) takes
+  him to the air altar [2841, 4829, 0]. No live check asserts the skull,
+  the prayer drain, the other obstacles, their failures, the passages, the
+  Dark mage's repair or the abyssal creatures' pouch drop (the corpus
+  covers each).
 
 ## Live world
 
@@ -220,18 +262,29 @@ Every call outside these classes is a required method of
   `replaceAllItems` renames in the inventory, equipment and both banks;
   with a beast of burden summoned it is refused by name (its container is
   the original's fifth).
-- Refused by name: the abyss squeeze's overlay and minimap state,
+- AbyssPlugin is installed when the class scan reaches it
+  (`Live::define_abyss_listener`): its listeners (`AbyssOn`) take the
+  Mage of Zamorak's Teleport, the Dark mage's Repair-pouches, exit-through
+  on the rifts, go-through on the passages and the five obstacles (ahead of
+  RunecraftingPlugin's legacy "squeeze-through" handler, as the original's
+  listeners are). The teleport is a world pulse (`WorldPulse::Abyss`), the
+  obstacles a queued script (`ruins::Script::Obstacle`). The Edgeville
+  mage's morph (2257 to 2259) is the NPC definition's child read through
+  the player's varp (`Live::shown_npc_node`). Abyssal creatures
+  (2263 to 2265) drop the pouches through `npc_finalize_death`. The NPC
+  update masks' reset (`getUpdateMasks().reset()`, the teleport's last
+  pulse step) is a recorded not-ported skip: the NPC masks are not joined.
+- Refused by name: the abyss squeeze's overlay and minimap state (RunecraftingPlugin's handler only),
   `ClimbActionHandler` for the Ourania ladders,
   `FOGGlovesManager.updateCharges` (crafting at an altar wearing its Fist
   of Guthix gloves: refused after the essence is removed and the runes
   given, before the experience), the Great Orb Project team (a player with
   the `gop_team` attribute), `ItemDefinition.canEnterEntrana` (the law
   ruins), and `getItemFromEquipment` of any slot but the hat and weapon.
-- Not installed: the abyss.
 
 ## Not ported
 
 The Fist of Guthix gloves'
 charges, the Great Orb Project, Entrana's item check for the law ruins, the
-pouch repair's callers (the Dark Mage, Wizard Korvak), the abyss and its mage, and the scrying
-orb's dialogue.
+pouch repair through Wizard Korvak (WizardKorvakDialogue), and the abyss's
+NPC update masks' reset (skipped, see above).

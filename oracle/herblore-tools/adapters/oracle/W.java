@@ -105,6 +105,22 @@ public final class W {
         ids.addAll(items);
         emit("open", type, ids);
     }
+    public static final Map<String, core.game.interaction.OptionHandler> optionHandlers = new HashMap<>();
+    /** The declared inventory slots ("slots": slot to id). */
+    public static core.game.node.item.Item slot(int slot) {
+        Object slots = state.get("slots");
+        if (slots == null) return null;
+        Object id = ((JSONObject) slots).get(Integer.toString(slot));
+        if (id == null) return null;
+        core.game.node.item.Item item = new core.game.node.item.Item(((Number) id).intValue());
+        item.setSlot(slot);
+        return item;
+    }
+    @SuppressWarnings("unchecked")
+    public static void setSlot(int slot, int id) {
+        if (state.get("slots") == null) state.put("slots", new JSONObject());
+        ((JSONObject) state.get("slots")).put(Integer.toString(slot), (long) id);
+    }
     public static String name(int id) {
         JSONObject own = (JSONObject) state.get("names");
         String key = Integer.toString(id);

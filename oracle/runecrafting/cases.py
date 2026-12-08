@@ -109,6 +109,7 @@ def requests():
     cases += ruins()
     cases += enchanting()
     cases += pouches()
+    cases += abyss_cases()
     return cases
 
 
@@ -393,3 +394,91 @@ def pouches():
 
 def census(out):
     return dict(cases=len(out), operations=sum(len(c["ops"]) for c in out))
+
+
+# The abyss (AbyssPlugin, AbyssLoc, AbyssalNPC).
+ORIGIN = (3039, 4832)
+RIFTS = [7129, 7130, 7131, 7132, 7133, 7134, 7135, 7136, 7137, 7138, 7139, 7140, 7141]
+
+
+def abyss_on(type, id, option, at=(3039, 4809, 0)):
+    return dict(op="abyssOn", type=type, id=id, option=option, at=list(at))
+
+
+def ring(r0, r1):
+    """Every tile whose distance from the abyss's centre is in [r0, r1)."""
+    out = []
+    for dx in range(-30, 31):
+        for dy in range(-30, 31):
+            if r0 * r0 <= dx * dx + dy * dy < r1 * r1:
+                out.append([ORIGIN[0] + dx, ORIGIN[1] + dy, 0])
+    return out
+
+
+def abyss_cases():
+    import math
+    cases = []
+    listen = dict(op="abyssListeners")
+    cases.append(dict(state=state(), ops=[listen]))
+    # AbyssLoc over a grid of radii and angles, some tiles refusing teleports or holding objects.
+    angles = [k * math.pi / 12 for k in range(-12, 13)] + [k * math.pi / 12 + 0.01 for k in range(-12, 12)] + [
+        0.2617993877991494, -0.2617993877991494, 1e-9, -1e-9, 3.0, -3.0, 6.5, -6.5, 100.0]
+    for radius in [25.1, 25.0, 20.1, 7.5, 0.0, -3.0, 1e9, -1e9]:
+        ops = [dict(op="abyssLoc", radius=radius, angle=a) for a in angles]
+        cases.append(dict(state=state(blocked=ring(24.0, 26.0)[::3], objects=ring(19.0, 21.0)[::2]), ops=ops))
+    # fromAbs and innerRing.
+    points = [(ORIGIN[0] + dx, ORIGIN[1] + dy, 0) for dx in [-30, -23, -5, 0, 1, 7, 24] for dy in [-25, -8, 0, 3, 26]]
+    cases.append(dict(state=state(), ops=[dict(op="abyssFromAbs", at=list(p)) for p in points]))
+    for blocked, objects in [([], []), (ring(17.5, 18.5), []), (ring(16.0, 19.0), ring(14.0, 15.5)[::2])]:
+        ops = [dict(op="innerRing", at=list(p)) for p in points if p[:2] != ORIGIN]
+        cases.append(dict(state=state(blocked=blocked, objects=objects), ops=ops))
+    # The Mage of Zamorak's teleport (Random.Default's draws come from the thread's seed), then its pulse.
+    for seed, blocked, objects in [(1, [], []), (-7046029254386353131, [], []), (123456789, ring(24.5, 25.6), []),
+                                   (987654321987, ring(23.0, 25.6)[::2], ring(23.0, 25.6)[1::2]), (0, [], ring(24.0, 26.0))]:
+        ops = [listen, abyss_on("NPC", 2259, "teleport"), pulse(0), abyss_on("NPC", 2259, "teleport"), pulse(1)]
+        cases.append(dict(state=state(tlrSeed=seed, blocked=blocked, objects=objects), ops=ops))
+    # The NPCs' other options.
+    cases.append(dict(state=state(), ops=[listen, abyss_on("NPC", 2262, "repair-pouches"), abyss_on("NPC", 2262, "talk-to"),
+                                          abyss_on("NPC", 2259, "talk-to"), abyss_on("NPC", 2257, "teleport")]))
+    # exit-through on every rift, the altars and other scenery, with and without the requirements.
+    others = [2478, 2487, 0, 26847, 1, 7154, 7158]
+    for complete, entrana, requirements in [({"Rune Mysteries": True, "Lost City": True}, True,
+                                             {"Mourning's End Part II": True, "Legacy of Seergaze": True}),
+                                            ({"Rune Mysteries": True}, False, {}), ({}, True, {})]:
+        ops = [listen] + [abyss_on("SCENERY", i, "exit-through", (3040, 4840, 0)) for i in RIFTS + others]
+        cases.append(dict(state=state(complete=complete, entrana=entrana, requirements=requirements, location=[3050, 4830, 0]),
+                          ops=ops))
+    # The passages.
+    cases.append(dict(state=state(), ops=[listen] + [abyss_on("SCENERY", 7154, "go-through", p) for p in points[:12]]))
+    # The obstacles: no tool, then each one through its script's stages, passing and failing.
+    names = {"7158": "Rock", "7161": "Tendrils", "7165": "Boil", "7168": "Eyes", "7164": "Gap"}
+    stages = [dict(op="script", script=0, stage=k) for k in range(9)]
+    cases.append(dict(state=state(sceneryNames=names), ops=[listen, abyss_on("SCENERY", 7158, "mine"),
+                                                           abyss_on("SCENERY", 7161, "chop"),
+                                                           abyss_on("SCENERY", 7165, "burn-down"),
+                                                           abyss_on("SCENERY", 7158, "chop"),
+                                                           abyss_on("SCENERY", 7999, "mine")]))
+    at = (3039, 4808, 0)
+    for obstacle, option, extra in [(7158, "mine", dict(tool=625)), (7161, "chop", dict(tool=879)),
+                                    (7165, "burn-down", dict(inventory=stacks((590, 1)))), (7164, "squeeze-through", {})]:
+        for level, draw in [(1, 0), (1, 1), (50, 49), (50, 50), (99, 99), (120, 99)]:
+            st = state(sceneryNames=names, level=level, draws=[draw], **extra)
+            cases.append(dict(state=st, ops=[listen, abyss_on("SCENERY", obstacle, option, at)] + stages))
+    for weapon, emote in [(None, 0), (None, 31), (13630, 5), (13642, 31), (1265, 12), (13643, 3)]:
+        for level, draw in [(1, 1), (60, 30)]:
+            equipment = {"WEAPON": weapon} if weapon else {}
+            st = state(sceneryNames=names, level=level, draws=[emote, draw], equipment=equipment)
+            cases.append(dict(state=st, ops=[listen, abyss_on("SCENERY", 7168, "distract", at)] + stages))
+    # An obstacle script whose inner ring loops (the attracted tiles refused).
+    st = state(level=99, draws=[0], blocked=ring(17.0, 19.0), objects=ring(15.0, 16.5))
+    cases.append(dict(state=st, ops=[listen, abyss_on("SCENERY", 7164, "squeeze-through", at)] + stages))
+    # AbyssalNPC's pouch drop: the roll, each pouch held or decayed, the medium pouch's attribute.
+    for killer, draw, has, attr in [("npc", 0, [], {}), ("player", 12, [], {}), ("player", 749, [], {}),
+                                    ("player", 0, [], {}), ("player", 11, [5509], {}),
+                                    ("player", 11, [5509], {"/save:med-pouch-obtained": True}),
+                                    ("player", 5, [5509, 5511], {}), ("player", 5, [5509, 5510, 5513], {}),
+                                    ("player", 5, [5509, 5510, 5512, 5514], {}), ("player", 5, [5509, 5510, 5512, 5515], {}),
+                                    ("player", 5, [5509, 5510, 5512], {})]:
+        cases.append(dict(state=state(draws=[draw], has=has, attr=attr),
+                          ops=[dict(op="abyssalDeath", npc=2264, killer=killer)]))
+    return cases

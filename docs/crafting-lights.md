@@ -7,7 +7,7 @@ Scope: the pinned `content/global/skill/crafting/lightsources/`
 `SnelmCraftPulse`), with `SkillPulse`'s `start`, `pulse` and `stop`.
 `LightSource.getActiveLightSource` is ported only as the live binding's
 search (below). Studded and snakeskin armour are docs/crafting-armour.md.
-Tanning, yak armour and the rest of the crafting package are not ported.
+Tanning and yak armour are docs/crafting-armour.md; the rest of the crafting package is not ported.
 
 | original | here |
 |---|---|

@@ -107,6 +107,15 @@ public final class Oracle {
         java.util.Arrays.fill((Object[]) dispensers.get(null), null);
         BrimhavenArena.sawBladeActive = false;
         W.randomized = 0;
+        core.tools.RandomFunction.drawn = 0;
+        W.resetStore();
+        W.locals();
+        skullball = null;
+        // Kotlin's Random.Default (ThreadLocalRandom) starts from the case's "tlrSeed" when it has one.
+        if (W.state.get("tlrSeed") != null) {
+            java.util.concurrent.ThreadLocalRandom.current();
+            U.putLong(Thread.currentThread(), SEED, ((Number) W.state.get("tlrSeed")).longValue());
+        }
         random.setSeed(((Number) W.state.get("seed")).longValue());
         course = new GnomeStrongholdCourse();
         barbarian = new BarbarianOutpostCourse();
@@ -136,6 +145,39 @@ public final class Oracle {
             results.add(result);
         }
         return results;
+    }
+
+    /** Thread.threadLocalRandomSeed, which Kotlin's Random.Default draws from (ThreadLocalRandom). */
+    private static final sun.misc.Unsafe U;
+    private static final long SEED;
+    static {
+        try {
+            java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            U = (sun.misc.Unsafe) f.get(null);
+            SEED = U.objectFieldOffset(Thread.class.getDeclaredField("threadLocalRandomSeed"));
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+    /** The case's SkullballBehavior, made at its first use. */
+    private static content.region.morytania.werewolfagility.SkullballBehavior skullball;
+    private static content.region.morytania.werewolfagility.SkullballBehavior skullball() {
+        if (skullball == null) skullball = new content.region.morytania.werewolfagility.SkullballBehavior();
+        return skullball;
+    }
+    /** The MapArea a werewolf op names: the defined listener when it is of that class, else a new one. */
+    private static core.api.MapArea area(String name) throws Throwable {
+        if (name.endsWith("SkullballBehavior")) return skullball();
+        if (listener != null && listener.getClass().getName().equals(name)) return (core.api.MapArea) listener;
+        return (core.api.MapArea) Class.forName(name).getDeclaredConstructor().newInstance();
+    }
+    /** An entity of a werewolf op: "p" the player, else the k-th NPC made. */
+    private static core.game.node.entity.Entity entity(JSONObject op) {
+        Object e = op.get("entity");
+        if (e == null || "p".equals(e)) return W.player;
+        int k = ((Number) e).intValue();
+        return k < W.npcs.size() ? W.npcs.get(k) : null;
     }
 
     /** The classes whose static Animation objects ForceMovement.run may raise. */
@@ -258,16 +300,66 @@ public final class Oracle {
                 listener = Class.forName(text(op, "class")).getDeclaredConstructor().newInstance();
                 ((core.game.interaction.InteractionListener) listener).defineListeners();
                 return null;
+            case "listener_overrides":
+                ((core.game.interaction.InteractionListener) listener).defineDestinationOverrides();
+                return null;
             case "listener_on":
             case "listener_dest": {
-                String key = (kind.equals("listener_dest") ? "dest:" : "") + "SCENERY:" + n(op, "id") + ":" + text(op, "option");
+                String type = op.containsKey("type") ? text(op, "type") : "SCENERY";
+                String key = (kind.equals("listener_dest") ? "dest:" : "") + type + ":" + n(op, "id") + ":" + text(op, "option");
                 Object handler = W.listeners.get(key);
                 if (handler == null) return "none";
-                Scenery object = new Scenery(n(op, "id"), at(op, "loc"), n(op, "rot"));
+                core.game.node.Node object = type.equals("NPC")
+                        ? (n(op, "npc") < W.npcs.size() ? W.npcs.get(n(op, "npc")) : null)
+                        : new Scenery(n(op, "id"), at(op, "loc"), n(op, "rot"));
                 if (kind.equals("listener_on"))
                     return ((kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean>) handler).invoke(p, object);
                 return W.loc(((kotlin.jvm.functions.Function2<core.game.node.entity.Entity, core.game.node.Node, Location>) handler).invoke(p, object));
             }
+            case "area_borders": {
+                JSONArray all = new JSONArray();
+                for (core.game.world.map.zone.ZoneBorders b : area(text(op, "class")).defineAreaBorders()) all.add(b.describe());
+                return all;
+            }
+            case "area_leave":
+                area(text(op, "class")).areaLeave(entity(op), Boolean.TRUE.equals(op.get("logout")));
+                return null;
+            case "skull_start":
+                content.region.morytania.werewolfagility.SkullballCourse.Companion.startBall(p);
+                return null;
+            case "skull_clear":
+                content.region.morytania.werewolfagility.SkullballCourse.Companion.clearBall(p);
+                return null;
+            case "skull_tick":
+                return skullball().tick((core.game.node.entity.npc.NPC) entity(op));
+            case "skull_removal":
+                skullball().onRemoval((core.game.node.entity.npc.NPC) entity(op));
+                return null;
+            case "skull_show":
+                content.region.morytania.werewolfagility.SkullballBehavior.Companion.showGoal(p, (core.game.node.entity.npc.NPC) entity(op));
+                return null;
+            case "skull_define":
+                skullball().defineListeners();
+                return null;
+            case "npc_place":
+                // The harness moves an NPC it made without recording it.
+                if (n(op, "k") >= W.npcs.size()) return "no npc";
+                W.npcs.get(n(op, "k")).place(at(op, "loc"));
+                return null;
+            case "skull_clear_time": {
+                java.lang.reflect.Field f = content.region.morytania.werewolfagility.SkullballBehavior.class.getDeclaredField("clearTime");
+                f.setAccessible(true);
+                f.setInt(skullball(), n(op, "value"));
+                return null;
+            }
+            case "skull_started":
+                // The skullball's start time, `ago` milliseconds before now (the corpus picks ages half a second off
+                // a whole second, so the few milliseconds a case takes never change the seconds counted).
+                W.store(p, "skullball-starttime", System.currentTimeMillis() - ((Number) op.get("ago")).longValue());
+                return null;
+            case "calc":
+                return W.list(content.region.morytania.werewolfagility.SkullballBehavior.Companion.calcTime(p),
+                        content.region.morytania.werewolfagility.SkullballBehavior.Companion.calcExp(p));
             case "extension":
                 W.extension = Boolean.TRUE.equals(op.get("gnome")) ? new GnomeStrongholdCourse(p)
                         : Boolean.TRUE.equals(op.get("barb")) ? new BarbarianOutpostCourse(p)
