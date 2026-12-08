@@ -235,6 +235,10 @@ impl Live {
             if let Some(result) = self.hunter_net_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // FalconryCatchPulse: its stop() (the animation reset, unlock).
+            if let Some(result) = self.falconry_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // RuneCraftPulse: SkillPulse.stop() (no animation reset).
             if self.rune_craft_stopped(pulse) {
                 return Ok(());

@@ -14,4 +14,6 @@ public class RandomFunction {
     /* GET_CHANCE_ITEM */
     /* RANDOM_DOUBLE */
     /* SKILL_SUCCESS */
+    /** getRandom(maxValue): the original's Math.random() is unseeded; the case declares the draw. */
+    public static final int getRandom(int maxValue) { return oracle.W.mathRandom(maxValue); }
 }

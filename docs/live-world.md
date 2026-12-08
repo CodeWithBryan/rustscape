@@ -931,7 +931,7 @@ are dropped without being offered),
 the equip listeners' `removeWeakScripts` with no content listener (also on
 EquipmentContainer's own equip listener path, `inner.rs`), `FriendsListInterface.open`,
 `GameWorld.loginListeners`, `GameWorld.logoutListeners`, `GameWorld.tickListeners` other
-than GraveController and Shops,
+than GraveController, Shops, SpotManager and ImplingController,
 `PlayerMonitor` drop-trade
 log and DUPE_ALERT (logged only),
 LoginConfiguration's per-item equipment hooks, `Managers.tick`, NPC attributes (return-to-spawn,
@@ -1154,7 +1154,8 @@ MovementPulse with a `getDestination` override (no such handler class is install
 the dialogue plugin CowMilkingPlugin opens for "steal-cowbell" (70099; its 3807 without a bucket or a pail is the ported GillieGroatsDialogue),
 the dialogue plugins SmithingPlugin opens (82127843 for the dragon square and dragonfire shields, 62362 for the godsword),
 every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, chinchompas, salamanders, the hasta listener),
-the slot switch's bank calls; content NPC clipping suppliers;
+the slot switch's bank calls; content NPC clipping suppliers other than
+ImplingClipper;
 special attack handlers (`instant_spec`), `DialogueInterpreter.sendDialogue`
 from the tab libraries and prayer (a locked emote), the SALUTE, GOBLIN_BOW and GIVE_THANKS emotes,
 `AchievementDiary.updateTask`, tutorial content, `sendLastLoginInfo` of a host name, ContentAPI `runTask` with more than one repetition, a
@@ -1843,8 +1844,18 @@ reach with `dev = false`.
   PolarKebbitHunting (`items/tracking.rs` over `world/hunter/tracking.rs`:
   `SceneryPlugin::Tracking`, the reward pulses after the catch pulses, the
   trails in the tracking state, Kotlin's `random()` on the shared
-  generator). FalconryActivityPlugin and the impling spawner
-  (ImplingController) are not ported; an NPC's `faceLocation`
+  generator), and so is falconry (`items/falconry.rs` over
+  `world/hunter/falconry.rs`: FalconryActivityPlugin registered through
+  ActivityManager with a new instance zone at every start, FalconryPlugin
+  as a content NPC handler, its equipment plugin, FalconryCatchPulse as a
+  content pulse, the return pulse after the catch pulses and
+  PiscFalconryListener's map area; ActivityManager holds only falconry,
+  another name is refused by name; Matthias's dialogue 5093 is the
+  MathiasFlaconryDialogue port, docs/mathias-flaconry-dialogue.md). The impling
+  classes (`items/implings.rs`: ImplingController as a tick listener, the
+  spawner and impling behaviours' hooks dispatched on the NPC's id,
+  ImplingClipper as `dispatch::IMPLING_CLIPPER`; docs/hunter.md) are live;
+  Puro Puro's minigame classes are not; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
   whole world); the magic box's positioned graphic is
@@ -1980,8 +1991,8 @@ reach with `dev = false`.
   other shortcut classes, StileShortcut and the grapples
   (InteractionListeners in the world's registry, with flagInstant and
   the stile's destination override; ContentAPI forceMove's queued script;
-  ActivityManager's falconry, reached by the Falconry stile 19222, is
-  refused by name). The Agility Pyramid and the Brimhaven arena (its
+  the Falconry stile 19222 starts or leaves the falconry activity,
+  docs/hunter.md). The Agility Pyramid and the Brimhaven arena (its
   course, zone, traps, ticket exchange and BrimhavenListeners) are
   installed too (docs/agility.md); the Werewolf course is not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no

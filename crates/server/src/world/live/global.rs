@@ -1150,7 +1150,14 @@ impl gh::Host for GHost<'_> {
             .map_err(bind)
     }
     fn activity_start(&mut self, player: &Self::Node, name: &str, login: bool) -> Result<bool> {
-        refuse("activity_start")
+        // ActivityManager.start: the falconry activity (super::items::falconry).
+        if name != crate::world::hunter::falconry::NAME {
+            return refuse("activity_start");
+        }
+        let p = self.player(player)?;
+        self.live
+            .activity_start(&p, name, login)
+            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
     }
     fn set_varp(&mut self, player: &Self::Node, index: i32, value: i32, save: bool) -> Result<()> {
         // ContentAPI.setVarp(player, index, value, save).
@@ -1301,6 +1308,8 @@ impl gh::Host for GHost<'_> {
             inner: &mut self.live.inner,
             p: p.clone(),
             listeners,
+            in_falconry: None,
+            falconry_refused: false,
         };
         let result = crate::inventory::equipment::update(&p.0, &mut ctx);
         self.live.inner.drain(&p);

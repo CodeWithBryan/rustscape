@@ -21,6 +21,7 @@ pub mod listeners;
 mod lumbridge_cook_dialogue;
 mod lumbridge_guide_dialogue;
 mod magic_tutor_dialogue;
+mod mathias_flaconry_dialogue;
 mod npc_options;
 mod ranged_tutor_dialogue;
 mod rune_mysteries;

@@ -1097,6 +1097,8 @@ impl cp::Host for Live {
             inner: &mut self.inner,
             p: entity.clone(),
             listeners: Some(listeners),
+            in_falconry: None,
+            falconry_refused: false,
         };
         let result = equipment.replace(item.as_ref(), slot, true, &definitions, &mut ctx);
         self.inner.drain(entity);
