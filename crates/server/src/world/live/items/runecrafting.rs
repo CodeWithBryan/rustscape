@@ -730,8 +730,14 @@ impl rc::Host for Crafter<'_> {
         Ok(())
     }
     fn kotlin_random_double(&mut self) -> Result<f64> {
-        // Kotlin's Random.Default: the world's shared generator answers it.
-        Ok(self.live.inner.generators.shared_next_double())
+        // Kotlin's Random.Default is the world thread's ThreadLocalRandom
+        // (nextDouble() = nextDouble(0.0, 1.0)); RandomFunction.RANDOM is not
+        // advanced.
+        self.live
+            .inner
+            .generators
+            .thread_local_next_double(0.0, 1.0)
+            .map_err(|_| fail("ThreadLocalRandom.nextDouble: bad range"))
     }
     fn teleport_permitted(&mut self, [x, y, z]: Loc) -> Result<bool> {
         let live = &mut *self.live;
