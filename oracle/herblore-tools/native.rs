@@ -16,6 +16,8 @@ fn bits(v: f64) -> String {
 
 pub struct World<'a> {
     state: Map<String, Value>,
+    /// ItemDefinition's static option handlers registered this case.
+    options: Vec<String>,
     names: &'a Map<String, Value>,
     trace: Vec<Value>,
     /// The dialogue the case opened last.
@@ -183,6 +185,31 @@ impl tools::Host for World<'_> {
     }
 }
 
+impl tools::ToadHost for World<'_> {
+    fn replace(&mut self, id: i32, slot: i32) -> Result<Option<i32>> {
+        let key = slot.to_string();
+        let old = self
+            .state
+            .get("slots")
+            .and_then(|s| s.get(&key))
+            .and_then(Value::as_i64)
+            .map(|v| v as i32);
+        self.emit(json!(["replace", id, slot, old]));
+        let slots = self
+            .state
+            .entry("slots")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .unwrap();
+        slots.insert(key, json!(id));
+        Ok(old)
+    }
+    fn send_message(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["message", message]));
+        Ok(())
+    }
+}
+
 fn registrations() -> Value {
     let mut all = Vec::new();
     for (lambda, used, with) in tools::mix_registrations() {
@@ -307,6 +334,24 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             world.pulse = Some(pulse);
             stopped.map(|()| result)
         }
+        "toad_new" => {
+            // ItemDefinition.setOptionHandler("remove-legs", this).
+            world.emit(json!([
+                "setOptionHandler",
+                tools::REMOVE_LEGS,
+                "SwampToadPlugin"
+            ]));
+            world.options.push(tools::REMOVE_LEGS.into());
+            Ok(json!([true, tools::TOAD_WALKS, false, true]))
+        }
+        "toad" => {
+            let option = op["option"].as_str().unwrap();
+            if !world.options.iter().any(|o| o == option) {
+                return Ok(json!("no handler"));
+            }
+            let slot = op["slot"].as_i64().map(|s| s as i32);
+            tools::toad_handle(world, slot).map(|b| json!(b))
+        }
         other => panic!("unknown operation {other}"),
     }
 }
@@ -319,6 +364,7 @@ pub fn replay(case: &Value, names: &Map<String, Value>) -> Value {
         trace: Vec::new(),
         handler: None,
         pulse: None,
+        options: Vec::new(),
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

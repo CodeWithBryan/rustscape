@@ -23,6 +23,7 @@ class Location(var hash: LocationHash) : core.game.node.Node(null, null) {
     /* LOCATION_HASHCODE */
 
     /* LOCATION_TRANSFORM */
+    /* LOCATION_TRANSFORM_LOCATION */
     /* LOCATION_TRANSFORM_DIRECTION */
 
     /* LOCATION_HASH */

@@ -1522,6 +1522,16 @@ impl content::global::tool_leprechaun_dialogue::Host for Model {
     }
 }
 
+impl content::global::dark_mage_dialogue::Host for Model {
+    /// `player.pouchManager.repair()`.
+    fn player_pouch_manager_repair(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("pouchManager.repair", vec![])?;
+        Ok(self.source["pouchRepair"] == json!(true))
+    }
+}
+
+impl content::global::zamorak_mage_dialogue::Host for Model {}
+
 /// The port's overlay Container (oracle/mathias-flaconry-dialogue/stand-ins):
 /// EquipmentContainer's add(item, fire, fromInventory) ("equipRefused"
 /// answers false), remove(item, fire) and update().

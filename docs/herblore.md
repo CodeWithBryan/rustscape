@@ -23,7 +23,7 @@ makes outside these classes is a required method with no default.
 Elsewhere: grinding (`GrindItemPlugin`, `GrindingItem`), herb tar
 (`HerbTarPlugin`, `HerbTarPulse`, `Tars`) and barbarian mixes
 (`BarbarianMixListener`, `BarbarianPotion`) are docs/herblore-tools.md.
-Not ported: swamp toads (`SwampToadPlugin`). Drinking a potion is
+Swamp toads (`SwampToadPlugin`) are docs/herblore-tools.md too. Drinking a potion is
 docs/consumables.md.
 
 ## Evidence, and what it does not show

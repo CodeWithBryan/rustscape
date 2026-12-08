@@ -70,12 +70,15 @@ pub enum Script {
     UpdateVarbits,
     /// TalismanEnchantingListener's `enchantTalisman` lambda.
     Enchant { altar: &'static Altar, tiara: bool },
+    /// AbyssPlugin's `handleObstacle` lambda.
+    Obstacle(super::abyss::Obstacle),
 }
 impl Script {
     /// The script's body at `stage`.
     pub fn run<H: Host + ?Sized>(&self, h: &mut H, stage: i32) -> Result<bool> {
         match self {
             Self::Enchant { altar, tiara } => super::enchant::script(h, altar, *tiara, stage),
+            Self::Obstacle(o) => super::abyss::obstacle_step(h, *o, stage),
             Self::Teleport(ruin) => {
                 h.teleport(ruin.end)?;
                 if ruin.name == "EARTH" {

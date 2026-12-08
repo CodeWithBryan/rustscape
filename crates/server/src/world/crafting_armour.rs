@@ -2,7 +2,9 @@
 //! `StudArmourPulse` and `StuddedArmour`, `SnakeSkinPlugin` with
 //! `armour.SnakeSkin` and `armour.SnakeSkinPulse`, and `StitchCraftPlugin`:
 //! steel studs on leather chaps and bodies, snakeskin on a needle, and the
-//! needle on leather.
+//! needle on leather; and `content.region.fremennik.neitiznot.handlers.
+//! YakArmourPlugin` with its `YakArmourPulse`: the needle on cured
+//! yak-hide.
 //!
 //! Differential corpus: `fixtures/crafting-armour` (oracle/crafting-armour),
 //! replayed by `tests/crafting_armour.rs` over these functions with the
@@ -47,6 +49,19 @@ pub const STITCH_CLASS: &str = "content.global.skill.crafting.StitchCraftPlugin"
 /// The anonymous SkillDialogueHandlers.
 pub const STUDDED_DIALOGUE_CLASS: &str = "content.global.skill.crafting.StuddedArmourPlugin$1";
 pub const SNAKESKIN_DIALOGUE_CLASS: &str = "content.global.skill.crafting.SnakeSkinPlugin$1";
+/// YakArmourPlugin, its pulse and its anonymous SkillDialogueHandler.
+pub const YAK_CLASS: &str = "content.region.fremennik.neitiznot.handlers.YakArmourPlugin";
+pub const YAK_PULSE_CLASS: &str =
+    "content.region.fremennik.neitiznot.handlers.YakArmourPlugin$YakArmourPulse";
+pub const YAK_DIALOGUE_CLASS: &str =
+    "content.region.fremennik.neitiznot.handlers.YakArmourPlugin$1";
+/// The scanned class whose `newInstance` defines YakArmourPlugin.
+pub const YAK_DEFINED_BY: &str = "content.region.fremennik.neitiznot.handlers.NeitiznotZone";
+/// The cured yak-hide YakArmourPlugin is registered under.
+pub const CURED_YAK_HIDE: i32 = 10820;
+/// YakArmourPlugin's `BODY` and `LEGS`.
+pub const YAK_BODY: i32 = 10822;
+pub const YAK_LEGS: i32 = 10824;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
@@ -158,10 +173,16 @@ pub trait Host {
     /// `new SkillDialogueHandler(player, SkillDialogue.FIVE_OPTION,
     /// getSkins()) {..}.open()`: `used` is the event's used item, if any.
     fn open_skin_dialogue(&mut self, used: Option<i32>) -> Result<()>;
+    /// `new SkillDialogueHandler(player, SkillDialogue.TWO_OPTION, LEGS,
+    /// BODY) {..}.open()`: `used` is the event's used item, if any.
+    fn open_yak_dialogue(&mut self, used: Option<i32>) -> Result<()>;
     /// `player.getInventory().contains(id, amount)` (and `containsItem`).
     fn contains(&mut self, id: i32, amount: i32) -> Result<bool>;
     /// `player.getInventory().getAmount(item)`.
     fn amount(&mut self, id: i32) -> Result<i32>;
+    /// `player.getInventory().getAmount(item)` of an item that may be
+    /// null (0 for null).
+    fn amount_of(&mut self, id: Option<i32>) -> Result<i32>;
     /// `player.getInventory().remove(new Item(id, amount))`.
     fn remove(&mut self, id: i32, amount: i32) -> Result<bool>;
     /// `player.getInventory().remove(armour.getItem(), STEEL_STUDS)`: each
@@ -169,6 +190,8 @@ pub trait Host {
     fn remove_both(&mut self, first: i32, second: i32) -> Result<bool>;
     /// `player.getInventory().add(item)` of one; the answer is not read.
     fn add(&mut self, id: i32) -> Result<()>;
+    /// `player.sendMessage(message)`.
+    fn player_message(&mut self, message: &str) -> Result<()>;
     /// ContentAPI `removeItem(player, id, Container.INVENTORY)`.
     fn remove_item(&mut self, id: i32) -> Result<bool>;
     /// `player.getSkills().getLevel(Skills.CRAFTING)`.
@@ -260,6 +283,23 @@ pub fn stitch_handle<H: Host>(h: &mut H, used: Option<i32>) -> Result<bool> {
     Ok(true)
 }
 
+/// `YakArmourPlugin.handle(event)`: `used` is `event.getUsedItem()`'s id.
+pub fn yak_handle<H: Host>(h: &mut H, used: Option<i32>) -> Result<bool> {
+    h.open_yak_dialogue(used)?;
+    Ok(true)
+}
+
+/// The yak dialogue's `create(amount, index)`: index 1 is the body.
+pub fn yak_create<H: Host>(h: &mut H, amount: i32, index: i32) -> Result<()> {
+    let node = if index == 1 { YAK_BODY } else { YAK_LEGS };
+    h.run_pulse(ArmourPulse::new(Kind::Yak(index), Some(node), amount))
+}
+
+/// The yak dialogue's `getAll(index)`: the event's used item held.
+pub fn yak_get_all<H: Host>(h: &mut H, used: Option<i32>) -> Result<i32> {
+    h.amount_of(used)
+}
+
 /// `LeatherCrafting.decayThread(player)`.
 pub fn decay_thread<H: Host>(h: &mut H) -> Result<()> {
     let mut charges = h.thread_charges()?.wrapping_sub(1);
@@ -277,6 +317,8 @@ pub enum Kind {
     Studs(&'static Studded),
     /// A `SnakeSkinPulse`.
     Skin(&'static Skin),
+    /// A `YakArmourPulse` with its dialogue index (1 is the body).
+    Yak(i32),
 }
 
 /// A `StudArmourPulse` or a `SnakeSkinPulse`.
@@ -304,6 +346,7 @@ impl ArmourPulse {
         match self.kind {
             Kind::Studs(_) => STUD_PULSE_CLASS,
             Kind::Skin(_) => SNAKESKIN_PULSE_CLASS,
+            Kind::Yak(_) => YAK_PULSE_CLASS,
         }
     }
     fn check_requirements<H: Host>(&mut self, h: &mut H) -> Result<bool> {
@@ -342,6 +385,31 @@ impl ArmourPulse {
                         "You need {} snakeskins in order to do this.",
                         skin.required
                     ))?;
+                    return Ok(false);
+                }
+                h.close_interface()?;
+                Ok(true)
+            }
+            Kind::Yak(index) => {
+                let level = if index == 1 { 46 } else { 43 };
+                if h.level()? < level {
+                    h.send_dialogue(&format!(
+                        "You need a Crafting level of at least {level} in order to do this."
+                    ))?;
+                    return Ok(false);
+                }
+                if !h.contains(NEEDLE, 1)? {
+                    return Ok(false);
+                }
+                if !h.contains(THREAD, 1)? {
+                    h.send_dialogue("You need some thread to make anything out of leather.")?;
+                    return Ok(false);
+                }
+                let required = if index == 1 { 2 } else { 1 };
+                if !h.contains(CURED_YAK_HIDE, required)? {
+                    h.send_dialogue(
+                        "You don't have the required amount of yak-hide in order to do this.",
+                    )?;
                     return Ok(false);
                 }
                 h.close_interface()?;
@@ -395,6 +463,17 @@ impl ArmourPulse {
                     h.add(skin.product)?;
                     h.add_experience(skin.experience)?;
                     decay_thread(h)?;
+                }
+            }
+            Kind::Yak(index) => {
+                let required = if index == 1 { 2 } else { 1 };
+                if h.remove(CURED_YAK_HIDE, required)? {
+                    let node = self.node.ok_or(Error::Null)?;
+                    h.add(node)?;
+                    h.add_experience(32.0)?;
+                    decay_thread(h)?;
+                    let name = h.item_name(node)?.ok_or(Error::Null)?;
+                    h.player_message(&format!("You make {}.", name.to_lowercase()))?;
                 }
             }
         }

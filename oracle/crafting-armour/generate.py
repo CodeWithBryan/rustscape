@@ -33,6 +33,9 @@ UNMODIFIED = [
     CRAFTING + "armour/SnakeSkin.java",
     CRAFTING + "armour/SnakeSkinPulse.java",
     CRAFTING + "armour/LeatherCrafting.java",
+    CRAFTING + "TanningProduct.java",
+    "content/global/handlers/iface/TanningInterface.kt",
+    "content/region/fremennik/neitiznot/handlers/YakArmourPlugin.java",
     "core/api/Container.kt",
     "core/game/system/task/Pulse.java",
     "core/game/node/entity/skill/SkillPulse.java",
@@ -58,11 +61,15 @@ OBSERVED = [
     "core/game/node/entity/player/link/InterfaceManager.java",
     "core/game/world/update/flag/context/Animation.java",
     "core/game/container/Container.java",
+    "core/game/interaction/InterfaceListener.kt",
+    "core/game/node/entity/player/link/diary/DiaryType.java",
+    "core/game/node/entity/player/link/diary/AchievementDiaryManager.java",
+    "content/region/asgarnia/handlers/CraftingGuildListeners.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged StuddedArmourPlugin (with StuddedArmour and StudArmourPulse), SnakeSkinPlugin, StitchCraftPlugin, "
-    "SnakeSkin, SnakeSkinPulse, LeatherCrafting, core.api.Container, Pulse, SkillPulse, NodeUsageEvent, Plugin and "
+    "SnakeSkin, SnakeSkinPulse, LeatherCrafting, YakArmourPlugin (with YakArmourPulse), TanningProduct, TanningInterface, core.api.Container, Pulse, SkillPulse, NodeUsageEvent, Plugin and "
     "Initializable, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. ContentAPI's "
     "getAttribute and setAttribute, SkillDialogue's constants and forLength, and Animation's two short constructors and "
     "create are pinned text spliced verbatim. Player, Item, the inventory (a map of amounts: contains is true when at "
@@ -83,7 +90,15 @@ SCOPE = (
     "handler the last open kept, LeatherCrafting.decayThread, and pulse() and stop() of the pulse the last run kept, "
     "not Pulse.update(): nothing here establishes on which ticks a pulse runs, that a finished pulse is stopped, how "
     "PulseManager replaces a running pulse, which amounts and indexes SkillDialogueHandler passes, or how a use-with "
-    "reaches these handlers. No live world, original Container/Skills arithmetic, dialogue, interface, attribute "
+    "reaches these handlers. The yak and tanning cases (appended after the first 422) add Player.sendMessage (recorded "
+    "as playerMessage), the achievement diary manager's finishTask (recorded; DiaryType is a one-constant shell), "
+    "ContentAPI amountInInventory and sendInputDialogue (recorded, its handler kept for the driver's input operation, "
+    "which passes a number as an Int and anything else as given), and an InterfaceListener adapter whose on(id, "
+    "handler) keeps the handler: the driver invokes TanningInterface's on(324) lambda with the case's opcode and "
+    "button, TanningProduct.tan with forId(button), TanningProduct.open, forId and forItemId; how a button reaches the "
+    "listener and the input dialogue itself are not covered. CraftingGuildListeners is read for provenance only: its "
+    "tanner \"trade\" lambda (TanningProduct.open, then true) and its guild door are not compiled here. "
+    "No live world, original Container/Skills arithmetic, dialogue, interface, attribute "
     "persistence or item definition behaviour is established by this corpus."
 )
 
@@ -120,6 +135,7 @@ def splices():
         "/* SKILL_DIALOGUE_CONSTANTS */": ", ".join(constants),
         "/* FOR_LENGTH */": c.method(dialogue, "fun forLength(length2: Int): SkillDialogue?"),
         "/* NAMES */": corpus.names(),
+        "/* NAMES2 */": corpus.names2(),
         "/* ANIMATION_ID */": c.method(animation, "public Animation(int id)"),
         "/* ANIMATION_CREATE */": c.method(animation, "public static Animation create(int id)"),
         "/* ANIMATION_PRIORITY */": c.method(animation, "public Animation(int id, Priority priority)"),

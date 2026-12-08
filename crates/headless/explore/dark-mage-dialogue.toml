@@ -1,0 +1,10 @@
+# The Dark mage (DarkMageDialogue, docs/dark-mage-dialogue.md) at the centre
+# of the abyss: the talk about his portal and the pouches' repair. The seed
+# character has no damaged pouch, so the repair branch says so through the
+# second argument path only from AbyssPlugin's "repair-pouches"; here
+# "Can you repair my pouches?" runs pouchManager.repair() over the empty
+# manager and still shows its fixed reply.
+[[target]]
+npc = 2262
+at = [3039, 4835, 0]
+reach = ["And if we are unlucky?", "There, I've repaired them all."]

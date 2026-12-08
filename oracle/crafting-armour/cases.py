@@ -15,6 +15,16 @@ NAMES = {
 }
 
 
+YAK_HIDE, YAK_BODY, YAK_LEGS, COINS = 10820, 10822, 10824, 995
+# The yak and tanning cases' declared names (the hides, leathers and products of TanningProduct).
+NAMES2 = {
+    YAK_HIDE: "Cured yak-hide", YAK_BODY: "Yak-hide armour", YAK_LEGS: "Yak-hide armour", 1739: "Cowhide",
+    6287: "Snake hide", 7801: "Snake hide", 1753: "Green dragonhide", 1751: "Blue dragonhide", 1749: "Red dragonhide",
+    1747: "Black dragonhide", 1743: "Hard leather", 1745: "Green d-leather", 2505: "Blue dragon leather",
+    2507: "Red dragon leather", 2509: "Black dragon leather",
+}
+
+
 def text(name):
     return (MAIN / name).read_bytes().replace(b"\r", b"").decode("utf-8")
 
@@ -143,9 +153,63 @@ def requests():
     for charges in [None, -3, 0, 1, 2, 5, 6]:
         for holding in [{}, held((THREAD, 1)), held((THREAD, 3))]:
             cases.append(dict(state=state(charges=charges, held=holding), ops=[DECAY] * 12))
+    cases += yak_and_tanning(state, tools)
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
+
+
+def yak_and_tanning(state, tools):
+    """YakArmourPlugin, TanningProduct and TanningInterface (appended after the first 422 cases)."""
+    out = [dict(state=state(), ops=[dict(op="yak_registrations"), dict(op="tan_tables"), dict(op="names2")])]
+    # YakArmourPlugin.handle, the dialogue's getAll and create, and the pulse to its end.
+    for used in [YAK_HIDE, NEEDLE, None]:
+        for index in [0, 1, 2, -1]:
+            for amount in [1, 2, 0]:
+                out.append(dict(state=state(held=held(*tools, (YAK_HIDE, 5))),
+                                ops=[handle("yak", used, YAK_HIDE), every(), create(amount, index)] + [PULSE] * 11 + [STOP]))
+    for index in [0, 1]:
+        for at in [43, 42, 46, 45]:
+            for holding in [held(*tools, (YAK_HIDE, 4)), held((THREAD, 1), (YAK_HIDE, 2)), held((NEEDLE, 1), (YAK_HIDE, 2)),
+                            held(*tools, (YAK_HIDE, 1)), held(*tools), {}]:
+                for charges in [None, 1]:
+                    out.append(dict(state=state(level=at, held=holding, charges=charges),
+                                    ops=[handle("yak", YAK_HIDE, NEEDLE), create(3, index)] + [PULSE] * 16 + [STOP]))
+    for renamed in [{str(YAK_BODY): None}, {str(YAK_BODY): "YAK Body"}, {str(YAK_LEGS): ""}]:
+        for index in [0, 1]:
+            out.append(dict(state=state(held=held(*tools, (YAK_HIDE, 4)), renamed=renamed),
+                            ops=[handle("yak", YAK_HIDE, NEEDLE), create(1, index)] + [PULSE] * 6))
+    for changed in [dict(held={}), dict(level=1), dict(held=held(*tools, (YAK_HIDE, 1)))]:
+        out.append(dict(state=state(held=held(*tools, (YAK_HIDE, 10))),
+                        ops=[handle("yak", YAK_HIDE, NEEDLE), create(4, 1)] + [PULSE] * 6 + [change(**changed)] + [PULSE] * 12))
+
+    # TanningProduct.tan over each product, the amounts and coins held.
+    tan = lambda amount, button: dict(op="tan", amount=amount, button=button)
+    for button in range(0, 10):
+        for amount in [1, 3, 0, -1, 40]:
+            for hides, coins in [(5, 1000), (1, 1), (5, 3), (0, 1000), (5, 0), (2, 40)]:
+                hide = [1739, 1739, 6287, 7801, 1753, 1751, 1749, 1747][button - 1] if 1 <= button <= 8 else 1739
+                out.append(dict(state=state(held=held((hide, hides), (COINS, coins))), ops=[tan(amount, button)]))
+    for renamed in [{"1739": None}, {"1739": "COW Hide"}]:
+        for hides in [0, 1, 2]:
+            out.append(dict(state=state(held=held((1739, hides), (COINS, 0)), renamed=renamed), ops=[tan(5, 1), tan(1, 2)]))
+    # TanningInterface's on(324) over the opcodes and buttons, then the input dialogue's value.
+    iface = lambda opcode, button: dict(op="iface", opcode=opcode, button=button)
+    inp = lambda value: dict(op="input", value=value)
+    for opcode in [155, 196, 124, 234, 199, 9, 0]:
+        for button in [1, 2, 5, 8, 0, 9]:
+            out.append(dict(state=state(held=held((1739, 12), (1753, 2), (1747, 7), (COINS, 500))),
+                            ops=[iface(opcode, button), inp(3)]))
+    for value in [1, 7, 0, -2, "3", None, 2.5]:
+        out.append(dict(state=state(held=held((1751, 4), (COINS, 100))), ops=[inp(value), iface(199, 6), inp(value), inp(value)]))
+    for npc in [804, 2824, 1041, 0]:
+        out.append(dict(state=state(), ops=[dict(op="tan_open", npc=npc)]))
+    return out
+
+
+def names2():
+    """The yak and tanning cases' declared names as the ItemDefinition adapter's second table."""
+    return ",\n        ".join('{"%d", "%s"}' % (id, name) for id, name in NAMES2.items())
 
 
 def names():

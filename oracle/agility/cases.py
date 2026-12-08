@@ -666,6 +666,167 @@ def requests():
                     st = state()
                     st.update(tickets=tickets, glove=glove, remove=removed, names=NAMES)
                     add(st, [op("ticket_handle", button=button)])
+    werewolf(add)
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
+
+
+WW = "content.region.morytania.werewolfagility.AgilityCourse"
+SB = "content.region.morytania.werewolfagility.SkullballCourse"
+SBB = "content.region.morytania.werewolfagility.SkullballBehavior"
+STONES = [[3538, 9873, 0], [3538, 9875, 0], [3538, 9877, 0], [3540, 9877, 0], [3540, 9879, 0], [3540, 9881, 0], [3540, 9882, 0]]
+# NPCs around the course: the trainers (1663 the agility trainer, 1661 the boss, 1662 the skullball trainer) and others,
+# at distances that the comparator's truncation ranks as equal.
+LOCALS = [[1665, 3543, 3463, 0], [1663, 3541, 9902, 0], [1663, 3530, 9909, 0], [1661, 3538, 9870, 0],
+          [1662, 3560, 9880, 0], [1662, 3561, 9880, 0], [1659, 3555, 9871, 0]]
+GOALS = [[3555, 9870], [3556, 9883], [3558, 9891], [3557, 9900], [3558, 9906], [3563, 9911], [3575, 9905], [3574, 9888],
+         [3575, 9878], [3568, 9864], [3563, 9866]]
+
+
+def werewolf(add):
+    """The werewolf agility course (AgilityCourse.kt) and the skullball course (SkullballCourse.kt)."""
+    def ww(level=60, at=(3543, 3462, 0), **more):
+        st = state(at=at, level=level)
+        st.update(tlrSeed=7, durations={"1605": 4}, **more)
+        return st
+    define = [op("listener_define", **{"class": WW})]
+    add(ww(), define)
+    add(ww(), define + [op("listener_overrides")])
+    add(ww(), define + [op("listener_define", **{"class": WW}), op("listener_overrides")])
+    # The trapdoor and the ladder, with and without the ring (either kind).
+    for equipped in [[], [4202], [6465], [4202, 6465]]:
+        add(ww(equipped=equipped), define + [op("listener_on", id=5132, loc=[3543, 3462, 0], option="climb-down", rot=0)])
+    for oid, option in [(5131, "open"), (5132, "close"), (5130, "climb-up"), (5131, "climb-down"), (5130, "x")]:
+        add(ww(), define + [op("listener_on", id=oid, loc=[3543, 3462, 0], option=option, rot=1)])
+    add(ww(), [op("listener_on", id=5131, loc=[3543, 3462, 0], option="open", rot=0)])
+    # The stepping stones: each stone (the first has no stone before it), a stone not in the list, the level, the
+    # stick held, the boss there or not.
+    for i, stone in enumerate(STONES + [[3539, 9873, 0]]):
+        for level in [59, 60]:
+            add(ww(level=level, at=STONES[max(i - 1, 0)]),
+                define + [op("listener_overrides"), op("listener_dest", id=35996, loc=stone, option="jump-to", rot=0),
+                          op("listener_on", id=35996, loc=stone, option="jump-to", rot=0)])
+    for held in [0, 1]:
+        for locals_ in [[], LOCALS, LOCALS[:3], [[1661, 3540, 9870, 0], [1661, 3530, 9880, 0]]]:
+            for seed in [7, 11]:
+                st = ww(at=STONES[0], held={"4179": held}, locals=locals_)
+                st["tlrSeed"] = seed
+                add(st, define + [op("listener_on", id=35996, loc=STONES[1], option="jump-to", rot=0)])
+    # The hurdles, the pipe and the skull slope: from either side, at each level.
+    for oid, option, loc, stands in [(5133, "jump", [3538, 9893, 0], [[3538, 9892, 0], [3538, 9893, 0], [3538, 9895, 0]]),
+                                     (5134, "jump", [3539, 9893, 0], [[3539, 9892, 0]]),
+                                     (5135, "jump", [3540, 9893, 0], [[3540, 9894, 0]]),
+                                     (5152, "squeeze-through", [3540, 9899, 0], [[3540, 9898, 0], [3540, 9899, 0], [3540, 9900, 0]]),
+                                     (5136, "climb-up", [3533, 9910, 0], [[3534, 9910, 0], [3533, 9910, 0], [3532, 9910, 0]])]:
+        for at in stands:
+            for level in [59, 60, 99]:
+                for locals_ in [LOCALS, []] if level == 60 else [LOCALS]:
+                    add(ww(level=level, at=at, locals=locals_), define + [op("listener_on", id=oid, loc=loc, option=option, rot=0)])
+    for seed in range(1, 9):
+        st = ww(at=[3540, 9898, 0], locals=LOCALS)
+        st["tlrSeed"] = seed
+        add(st, define + [op("listener_on", id=5152, loc=[3540, 9899, 0], option="squeeze-through", rot=0)])
+    # The zip line: the level, the never-fail rule (Agility and Strength 80, 2 kg or less), each success chance band,
+    # the roll on either side of it, and every stage of the queued script.
+    zip_ops = define + [op("listener_on", id=5139, loc=[3528, 9911, 0], option="teeth-grip", rot=0)] + \
+        [op("script", k=0, stage=s) for s in range(5)]
+    for oid in [5139, 5140, 5141]:
+        add(ww(level=59, at=[3528, 9910, 0]), define + [op("listener_on", id=oid, loc=[3528, 9911, 0], option="teeth-grip", rot=0)])
+    for levels in [{"16": 80, "2": 80}, {"16": 80, "2": 79}, {"16": 79, "2": 99}, {"16": 60, "2": 1}, {"16": 99, "2": 99}]:
+        for weight in [-3.5, 0.0, 2.0, 2.5, 30.0, 79.9, 80.0, 120.0]:
+            for rd in [[0.0], [5.0], [19.99], [25.0], [39.0], [45.0], [60.0], [99.99]]:
+                for seed in [7, 3] if rd == [99.99] else [7]:
+                    st = ww(level=60, at=[3528, 9910, 0], levels=levels, weight=weight, rd=rd, locals=LOCALS)
+                    st["tlrSeed"] = seed
+                    add(st, zip_ops)
+    for count, seed in [(40, 1), (75, 2), (140, 3)]:
+        crowd = [[1600 + (i * 7) % 13, 3527 + ((i * 37) % 41) - 20, 9909 + ((i * 53) % 29) - 14, 0] for i in range(count)]
+        add(ww(at=[3528, 9910, 0], levels={"16": 99, "2": 99}, locals=crowd, rd=[seed]),
+            define + [op("listener_on", id=5139, loc=[3528, 9911, 0], option="teeth-grip", rot=0)])
+    add(ww(at=[3528, 9910, 0]), define + [op("area_borders", **{"class": WW})])
+    for logout in [False, True]:
+        add(ww(at=[3528, 9890, 0]), [op("area_leave", logout=logout, **{"class": WW})])
+
+    # The skullball course: the goal areas and the region, the ball made once, cleared, and the four NPC options.
+    def sb(at=(3554, 9862, 0), **more):
+        st = state(at=at, level=60)
+        st.update(tlrSeed=5, durations={"1605": 4}, **more)
+        return st
+    add(sb(), [op("area_borders", **{"class": SB}), op("area_borders", **{"class": SBB})])
+    for seed in range(1, 6):
+        st = sb()
+        st["tlrSeed"] = seed
+        add(st, [op("skull_start"), op("skull_start")])
+    add(sb(), [op("skull_clear")])
+    add(sb(), [op("skull_start"), op("skull_clear"), op("skull_clear"), op("skull_start")])
+    add(sb(store={"skullball-currentgoal": 3}), [op("skull_start"), op("skull_started", ago=1500), op("skull_clear")])
+    # Kicks: each strength, from each side, against walls and into the goals; another player's ball.
+    kicks = [("tap", 1), ("kick", 4), ("shoot", 9), ("show-goal", 0), ("x", 0)]
+    blocked_sets = [[], ["3554,9866,0"], ["3554,9864,0", "3554,9861,0"], ["3555,9864,0"]]
+    for option, _ in kicks:
+        for at in [[3554, 9861, 0], [3554, 9863, 0], [3553, 9862, 0], [3555, 9862, 0], [3553, 9861, 0]]:
+            for blocked in blocked_sets if option in ("kick", "shoot") else [[]]:
+                objects = {",".join(map(str, g)) + ",0": 5146 for g in GOALS[:10]}
+                objects["3554,9865,0"] = 5146
+                st = sb(at=at, blocked=blocked, objects=objects)
+                add(st, [op("skull_start"), op("npc_place", k=0, loc=[3554, 9862, 0]), op("skull_define"),
+                         op("listener_on", type="NPC", id=1659, npc=0, option=option)])
+    for username in ["p", "q"]:
+        st = sb(username=username, locals=[[1659, 3554, 9862, 0]])
+        add(st, [op("skull_define"), op("listener_on", type="NPC", id=1659, npc=0, option="kick"),
+                 op("skull_show", entity=0)])
+    # The final goal tunnel: a kick that reaches it stops there.
+    for blocked in [[], ["3563,9868,0"], ["3563,9862,0"]]:
+        st = sb(at=[3563, 9872, 0], blocked=blocked)
+        add(st, [op("skull_start"), op("npc_place", k=0, loc=[3563, 9871, 0]), op("skull_define"),
+                 op("listener_on", type="NPC", id=1659, npc=0, option="shoot")])
+    # show-goal at each goal number.
+    for goal in [0, 4, 5, 9, 10, 11]:
+        st = sb(store={"skullball-currentgoal": goal}, objects={",".join(map(str, g)) + ",0": 5146 for g in GOALS[:10]})
+        add(st, [op("skull_start"), op("skull_show", entity=0)])
+    st = sb(store={"skullball-currentgoal": 3})
+    add(st, [op("skull_start"), op("skull_show", entity=0)])
+    # A ball leaving a goal tile: the goal beside it (each side), the right goal or another, the first goal's timer,
+    # the hint at the next goal, the trainers' cheer; the ball of nobody; the player leaving.
+    for g, goal in enumerate(GOALS[:10]):
+        for current in sorted({g, max(g - 1, 0), 9}):
+            for side in [(1, 0), (0, 1), (-1, 0), (0, -1)] if g in (0, 9) else [(0, 1)]:
+                ball = [goal[0] - side[0], goal[1] - side[1], 0]
+                objects = {",".join(map(str, x)) + ",0": 5146 for x in GOALS[:10]}
+                st = sb(at=[3560, 9880, 0], store={"skullball-currentgoal": current}, objects=objects, locals=LOCALS)
+                b = len(LOCALS)
+                add(st, [op("skull_start"), op("npc_place", k=b, loc=ball), op("area_leave", entity=b, **{"class": SB})])
+    objects = {"3556,9870,0": 5146}
+    add(sb(objects=objects), [op("skull_start"), op("npc_place", k=0, loc=[3555, 9870, 0]), op("area_leave", entity=0, **{"class": SB})])
+    add(sb(objects={"3555,9870,0": 5145}), [op("skull_start"), op("npc_place", k=0, loc=[3554, 9870, 0]), op("area_leave", entity=0, **{"class": SB})])
+    add(sb(locals=[[1659, 3554, 9870, 0]], objects={"3555,9870,0": 5146}), [op("area_leave", entity=0, **{"class": SB})])
+    add(sb(store={"skullball-currentgoal": 0}, objects={"3555,9870,0": 5146}),
+        [op("skull_start"), op("skull_started", ago=9500), op("npc_place", k=0, loc=[3554, 9870, 0]), op("area_leave", entity=0, **{"class": SB})])
+    for logout in [False, True]:
+        add(sb(), [op("skull_start"), op("area_leave", entity="p", logout=logout, **{"class": SBB}),
+                   op("area_leave", entity="p", logout=logout, **{"class": SBB})])
+    add(sb(), [op("area_leave", entity="p", **{"class": SB})])
+    # The ball's tick: away from the tunnel, in it without every goal, in it with all ten (each sex, each time band),
+    # the eight-minute expiry, and the finish's queued script.
+    for goal in [0, 9, 10]:
+        for male in [True, False]:
+            for ago in [None, 500, 65500, 239500, 241500, 300500, 2490500, 2500500]:
+                if goal != 10 and ago not in (None, 500):
+                    continue
+                st = sb(store={"skullball-currentgoal": goal}, male=male, locals=LOCALS)
+                b = len(LOCALS)
+                ops = [op("skull_start"), op("skull_tick", entity=b), op("npc_place", k=b, loc=[3563, 9866, 0])]
+                if ago is not None:
+                    ops.append(op("skull_started", ago=ago))
+                ops += [op("skull_tick", entity=b), op("skull_tick", entity=b), op("script", k=0, stage=0),
+                        op("script", k=0, stage=1), op("script", k=0, stage=2)]
+                add(st, ops)
+    for value in [799, 800, 801]:
+        add(sb(store={"skullball-currentgoal": 2}),
+            [op("skull_start"), op("skull_clear_time", value=value), op("skull_tick", entity=0), op("skull_tick", entity=0),
+             op("skull_removal", entity=0), op("skull_tick", entity=0)])
+    add(sb(locals=[[1659, 3563, 9866, 0]]), [op("skull_tick", entity=0)])
+    for ago in [None, 500, 59500, 60500, 239500, 242500, 3000500]:
+        ops = [] if ago is None else [op("skull_started", ago=ago)]
+        add(sb(), ops + [op("calc")])

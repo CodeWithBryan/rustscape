@@ -16,8 +16,10 @@
 //! dialogue, super::otto) and the pulses' delays (the grinding pulse's 2,
 //! the tar pulse's own change to 4).
 //!
-//! Not ported: SwampToadPlugin (inventory item option handlers are refused
-//! by name in this world).
+//! SwampToadPlugin's "remove-legs" is an item definition option handler
+//! (`ItemDefinition.setOptionHandler`, dispatched by super::items'
+//! `handler_handle`): it replaces the clicked slot with the toad's legs
+//! through the canonical inventory's `replace`.
 use super::{
     super::host::Live,
     Ctx, Node, P,
@@ -43,6 +45,10 @@ use crate::{
 /// (`UseWithHandler.handle`, super::milking's `use_handler_handle`).
 pub const GRIND_HANDLER: usize = 4;
 pub const TAR_HANDLER: usize = 5;
+
+/// SwampToadPlugin's handler object.
+pub struct SwampToadPlugin;
+impl crate::definitions::option_handler::NativeOptionHandler for SwampToadPlugin {}
 
 /// The two `onUseWith` lambdas of BarbarianMixListener.
 pub struct Mix;
@@ -96,6 +102,24 @@ impl Grinder<'_> {
             .map_err(fail)
     }
 }
+impl tools::ToadHost for Grinder<'_> {
+    fn replace(&mut self, id: i32, slot: i32) -> Result<Option<i32>> {
+        // `player.getInventory().replace(new Item(id), slot)`.
+        let node = self.node();
+        let item = Everyday(Ctx(self.live)).native(id, 1);
+        let replaced = Ctx(self.live).with_container(
+            &node,
+            crate::world::packet_handlers::Container::Inventory,
+            |c, defs, ctx| c.replace(Some(&item), slot, true, defs, ctx),
+        );
+        self.live.inner.drain(&self.p);
+        Ok(replaced.map_err(fail)?.map(|old| old.read().id()))
+    }
+    fn send_message(&mut self, message: &str) -> Result<()> {
+        Host::send_message(self, message)
+    }
+}
+
 impl Host for Grinder<'_> {
     fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
         Ok(self.held(id))
@@ -293,7 +317,34 @@ impl Live {
             }
             self.round.herblore_tools.tar = Some(handler);
         }
+        if scanned.contains(&tools::SWAMP_TOAD_CLASS) {
+            // `ItemDefinition.setOptionHandler("remove-legs", this)`.
+            let plugin = crate::definitions::option_handler::Handler::new(
+                tools::SWAMP_TOAD_CLASS,
+                SwampToadPlugin,
+            );
+            crate::definitions::option_handler::set_option_handler(
+                &self.walk.ground.options.defaults(),
+                Some(tools::REMOVE_LEGS.into()),
+                Some(plugin),
+            );
+        }
         Ok(())
+    }
+
+    /// SwampToadPlugin's handler object.
+    pub fn is_swamp_toad_plugin(handle: &crate::definitions::option_handler::Handle) -> bool {
+        handle.read().value::<SwampToadPlugin>().is_some()
+    }
+
+    /// `SwampToadPlugin.handle(player, node, option)`: `slot` is the
+    /// item's slot, `None` when the node is no item.
+    pub fn swamp_toad_handle(&mut self, player: &P, slot: Option<i32>) -> Result<bool> {
+        let mut host = Grinder {
+            live: self,
+            p: player.clone(),
+        };
+        tools::toad_handle(&mut host, slot)
     }
 
     /// `BarbarianMixListener.defineListeners`.

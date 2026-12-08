@@ -178,11 +178,31 @@ def mix_cases(rows):
     return out
 
 
+SWAMP_TOAD, TOAD_LEGS = 2150, 2152
+
+
+def toad_cases():
+    """SwampToadPlugin: its registration, and remove-legs on items in declared slots (appended last)."""
+    out = []
+    new = dict(op="toad_new")
+    toad = lambda slot, option="remove-legs", id=SWAMP_TOAD: dict(op="toad", option=option, id=id, slot=slot)
+    out.append(dict(state=state(), ops=[new, new]))
+    for slot in [0, 5, 27]:
+        for slots in [{str(slot): SWAMP_TOAD}, {}, {str(slot): TOAD_LEGS}, {str(slot + 1): SWAMP_TOAD}]:
+            out.append(dict(state=state(slots=slots), ops=[new, toad(slot), toad(slot)]))
+    # The option on another item, the player as the node, and options no handler holds.
+    out.append(dict(state=state(slots={"3": 4}), ops=[new, toad(3, id=4)]))
+    out.append(dict(state=state(slots={"0": SWAMP_TOAD}), ops=[new, toad(None), toad(0, "Remove-legs"), toad(0, "eat")]))
+    out.append(dict(state=state(slots={"0": SWAMP_TOAD}), ops=[toad(0)]))
+    return out
+
+
 def requests():
     cases = [dict(state=state(), ops=[dict(op="registrations"), dict(op="tables")])]
     cases += grind_cases(grinding())
     cases += tar_cases(tars())
     cases += mix_cases(mixes())
+    cases += toad_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

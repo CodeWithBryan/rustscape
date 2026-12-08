@@ -368,10 +368,17 @@ impl LiveApi<'_> {
                     let said = self.live.npc_chat(npc.node(), text(a, 1)?).map_err(bind)?;
                     Reply::Bool(said)
                 }
-                Node::Player(_) => {
-                    return refuse(
-                        "Player.sendChat (the prepared player masks carry no ForceChat text)",
-                    );
+                // `entity.sendChat(text)`: the player's ForceChat mask.
+                Node::Player(p) => {
+                    let said = self
+                        .live
+                        .inner
+                        .canonical(p)
+                        .player
+                        .masks()
+                        .force_chat(&text(a, 1)?)
+                        .map_err(bind)?;
+                    Reply::Bool(said)
                 }
                 _ => return Err(Error::Cast),
             },

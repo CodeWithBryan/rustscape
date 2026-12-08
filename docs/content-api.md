@@ -106,8 +106,9 @@ with Kotlin 1.8.20 and replays every case against the Rust bodies
   ("ContentAPI member <name> (not bound live)"), as are pulses, queued
   scripts, the skill dialogue, clocks and Grand Exchange records; the
   binding builds no scripts, timers, familiars or zones, so their field
-  reads are never reached. A player's `sendChat` is refused (the prepared
-  player masks carry no ForceChat text).
+  reads are never reached. A player's `sendChat` registers the prepared
+  player masks' ForceChat (PlayerFlags530.ForceChat, 0x20: the text and a
+  0 byte).
 
 ## Corpus
 

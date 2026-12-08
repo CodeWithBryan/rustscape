@@ -126,6 +126,14 @@ pub fn npc_finalize_death(
         }
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
+    // AbyssalNPC.finalizeDeath (super::items::runecrafting).
+    let (n, k) = (P(npc.clone()), P(killer.clone()));
+    if live
+        .abyssal_finalize_death(&n, &k)
+        .map_err(|e| npc_death::Error::Binding(format!("{e:?}")))?
+    {
+        return Ok(());
+    }
     if npc_class(live, npc.node).is_none() {
         return npc_death::npc_finalize_death(live, npc, killer);
     }
