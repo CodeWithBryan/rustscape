@@ -11,6 +11,7 @@ public abstract class Entity extends Node {
     public boolean faceTemporary(Entity entity, Entity reset, int ticks) { W.emit("face_temporary", key, W.key(entity), W.key(reset), ticks); return true; }
     public boolean visualize(Animation animation, Graphics graphics) { W.emit("visualize", key, W.anim(animation), W.gfx(graphics)); return true; }
     public boolean animate(Animation animation) { W.emit("animate", key, W.anim(animation)); return true; }
+    public boolean animate(Animation animation, int delay) { W.emit("animate_delayed", key, W.anim(animation), delay); return true; }
     public boolean graphics(Graphics graphics) { W.emit("graphics", key, W.gfx(graphics), 0); return true; }
     public boolean graphics(Graphics graphics, int delay) { W.emit("graphics", key, W.gfx(graphics), delay); return true; }
     public final Skills skills = new Skills(this);

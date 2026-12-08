@@ -167,6 +167,26 @@
   the third; the shifter's `(int) (static Hitpoints * 0.10)` compared with
   the lifepoints; the spinner's `healDelay` (0 at construction) read
   against `GameWorld.getTicks()`, reread for the new delay.
+  Then the 171 cases of `specials/drops.rs` (2,217 in all; live_world
+  `familiardrops`): keep the spider's `eggDelay` field initializer (its
+  `getTicks()` runs for the class scan's prototype and again for each
+  instance, after the super call), its tick drawing `random(25)` only once
+  the delay has passed, `createEggs` drawing `random(8)` tries and each
+  `getEggLocation` drawing the coin flip before each offset (`-random(2)`
+  on 1) and refusing the owner's tile, a tile `isTeleportPermitted`
+  refuses and a tile with an object; the macaw's `specialDelay` refusal
+  (message, false) before its `random(15)` herb, its pulse dropping the
+  herb on the macaw's tile five ticks later and its `getRandom` of 40; the
+  fruit bat reading the owner's "fruit-bat" attribute (false while it is
+  above the ticks), its three draws (the third `random(10)` only when the
+  good draw failed), `animate(8321, 3)`, `lock(4)`, and its pulse
+  shuffling the eight tiles with `Collections.shuffle`'s own
+  `java.util.Random` (the oracle seeds it from the case's `shuffleSeed`;
+  the native replay ports the JDK's loop) before the papaya, then each
+  `rollWeightedChanceTable(FRUIT_FALL)` drawing `random(17)` before its
+  own shuffle and a tile only for a fruit that is not the empty entry (a
+  ninth tile throws IndexOutOfBoundsException). The live world draws the
+  shuffles from the world's random.
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -599,6 +619,24 @@ scroll and a second cast says the scorpion is already charging, Explode
 out of combat is refused, and the void spinner's Call to Arms uses its
 scroll and teleports the owner to 2659, 2658.
 
+## Three dropping classes
+
+`world/summoning/specials/drops.rs` ports `SpiritSpiderNPC` (Egg Spawn
+and its `handleFamiliarTick`), `MacawNPC` (a forager of the fifteen grimy
+herbs, `getRandom` 40; Herbcall and its pulse) and `FruitBatNPC` (a
+forager of eight fruits; Fruitfall and its pulse). The new
+`specials::Host` services: `positioned_graphic`
+(`PacketDispatch.sendPositionedGraphic`), `teleport_permitted`,
+`animate_delayed`, the owner's int attributes (`attribute_int`,
+`set_attribute_int`) and `shuffle_draw` (one draw of
+`Collections.shuffle`'s generator); `specials::constructed` runs a class's
+field initializers when the live world constructs it. `MacawDialogue` ("Interact": chat, `RemoteViewer`,
+withdraw) is refused with the other familiar dialogues. The live_world
+`familiardrops` scenario: Herbcall uses a scroll and drops a herb, a
+second cast within the minute is refused with the original's message and
+keeps the scroll; Fruitfall uses a scroll and a second cast within five
+ticks keeps it; Egg Spawn uses a scroll.
+
 ## Not ported
 
 Here: the pets'
@@ -606,19 +644,19 @@ dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the sixty-two of `specials` (summoning
+listener, and every familiar class but the sixty-five of `specials` (summoning
 one of their pouches answers `Invalid familiar`): `AbyssalTitanNPC` and
 `SpiritGraahkNPC` (Kotlin), `BeaverNPC`, `BunyipNPC`,
-`CompostMoundNPC`, `DreadfowlNPC`, `FruitBatNPC`, `HydraNPC`,
-`IronTitanNPC`, `MacawNPC`, `PackYakNPC`, `PyreLordNPC`,
-`SpiritCobraNPC`, `SpiritSpiderNPC` and `SteelTitanNPC`; the
+`CompostMoundNPC`, `DreadfowlNPC`, `HydraNPC`,
+`IronTitanNPC`, `PackYakNPC`, `PyreLordNPC`,
+`SpiritCobraNPC` and `SteelTitanNPC`; the
 `configureFamiliar` bodies of
 `DesertWyrmNPC` ("burrow"), `GiantEntNPC` (pure essence),
 `UnicornStallionNPC` (the "cure" option), `SmokeDevilNPC` (the
 "flames" option, whose handler does nothing), `ForgeRegentNPC` (logs on
 the familiar) and `VoidTorcherNPC` (the "strike" option, whose handler does
 nothing), and
-`GiantEntNPC.modifyFarmingReward`. Of the sixty-two, the familiar dialogues
+`GiantEntNPC.modifyFarmingReward`. Of the sixty-five, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the

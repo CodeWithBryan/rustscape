@@ -597,6 +597,50 @@ impl sp::Host for SpecialHost<'_> {
     fn item_name(&mut self, id: i32) -> Result<String> {
         fm::Host::item_definition_name(self.live, id).map_err(framework)
     }
+    fn positioned_graphic(
+        &mut self,
+        player: &P,
+        id: i32,
+        height: i32,
+        delay: i32,
+        location: Loc,
+    ) -> Result<()> {
+        // PacketDispatch.sendPositionedGraphic: nothing is sent to a player
+        // without a scene.
+        if !self.live.inner.is_player_node(player.node()) {
+            return Err(Error::Null);
+        }
+        self.live
+            .send_positioned_graphic(player, [id, height, delay], location);
+        Ok(())
+    }
+    fn teleport_permitted(&mut self, location: Loc) -> Result<bool> {
+        let [x, y, z] = location;
+        let live = &mut *self.live;
+        live.walk
+            .scene
+            .context(&mut live.walk.maps)
+            .teleport_permitted(Some(&crate::world::doors::Location::new(x, y, z)))
+            .map_err(|e| bind(e.0))
+    }
+    fn animate_delayed(&mut self, entity: &P, anim: Anim, delay: i32) -> Result<()> {
+        let priority = match anim.priority {
+            Priority::Mid => AnimPriority::Mid,
+            Priority::High => AnimPriority::High,
+        };
+        let animation = Animation::with(anim.id, delay, Some(priority));
+        cp::Host::animate(self.live, entity, Some(&animation)).map_err(bind)
+    }
+    fn attribute_int(&mut self, player: &P, key: &str, default: i32) -> Result<i32> {
+        fm::Host::attribute_int(self.live, player, key, default).map_err(framework)
+    }
+    fn set_attribute_int(&mut self, player: &P, key: &str, value: i32) -> Result<()> {
+        fm::Host::set_attribute_int(self.live, player, key, value).map_err(framework)
+    }
+    fn shuffle_draw(&mut self, bound: i32) -> Result<i32> {
+        // Collections.shuffle's own java.util.Random: the world's draws.
+        fm::Host::random(self.live, bound).map_err(framework)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
             SpecialPulse::Howl { wolf, npc } => vec![Some(wolf.node()), Some(npc.node())],
@@ -622,6 +666,10 @@ impl sp::Host for SpecialHost<'_> {
             }
             // Pulse(1, owner).
             SpecialPulse::CallToArms { owner, .. } => vec![Some(owner.node())],
+            // Pulse(5, owner).
+            SpecialPulse::Macaw { owner, .. } => vec![Some(owner.node())],
+            // Pulse(4, this).
+            SpecialPulse::FruitBat { familiar, .. } => vec![Some(familiar.node())],
         };
         self.live
             .submit_combat(

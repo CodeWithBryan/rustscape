@@ -88,6 +88,9 @@ public final class Oracle {
             case "SpiritScorpionNPC": return new SpiritScorpionNPC();
             case "GiantChinchompaNPC": return new GiantChinchompaNPC();
             case "ForgeRegentNPC": return new ForgeRegentNPC();
+            case "SpiritSpiderNPC": return new SpiritSpiderNPC();
+            case "MacawNPC": return new MacawNPC();
+            case "FruitBatNPC": return new FruitBatNPC();
             case "VoidRavagerNPC": return voids.new VoidRavagerNPC();
             case "VoidShifterNPC": return voids.new VoidShifterNPC();
             case "VoidSpinnerNPC": return voids.new VoidSpinnerNPC();
@@ -142,6 +145,10 @@ public final class Oracle {
             npc.key = extra;
             W.nodes.put(extra, npc);
         }
+        java.lang.reflect.Field shuffle = java.util.Collections.class.getDeclaredField("r");
+        shuffle.setAccessible(true);
+        shuffle.set(null, new java.util.Random(W.number("shuffleSeed", 0)));
+        if (W.state.get("fruitBat") != null) owner.attributes.put("fruit-bat", W.number("fruitBat", 0));
         if (W.flag("cutscene")) owner.attributes.put("in-cutscene", new CutscenePlugin());
         if (W.flag("wolfDial")) owner.attributes.put("wolf-dial", new DialoguePlugin());
         Familiar familiar = null;

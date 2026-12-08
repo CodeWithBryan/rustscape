@@ -1,6 +1,7 @@
 //! Native replay of the combat familiar special corpus: the case's declared
 //! state answers every query as the oracle's recording world does, and every
 //! recorded call is logged in the same form.
+use rs09_game_core::random::JavaRandom;
 use rs09_server::world::summoning::specials::{
     self, Anim, Class, Element, Error, Gaze, Gfx, Host, Item, Loc, Metal, NodeKind, Priority,
     Projectile, ProjectileKind, Result, SpecialPulse, Style, Void,
@@ -16,6 +17,10 @@ pub struct World {
     charged: bool,
     fields: HashMap<&'static str, i32>,
     last: Option<SpecialPulse<String>>,
+    /// The owner's int attributes (`"fruitBat"` seeds "fruit-bat").
+    attributes: HashMap<String, i32>,
+    /// `Collections.shuffle`'s generator, seeded with `"shuffleSeed"`.
+    shuffle: JavaRandom,
 }
 
 fn class(name: &str) -> Class {
@@ -82,6 +87,9 @@ fn class(name: &str) -> Class {
         "VoidShifterNPC" => Class::Void(Void::Shifter),
         "VoidSpinnerNPC" => Class::Void(Void::Spinner),
         "VoidTorcherNPC" => Class::Void(Void::Torcher),
+        "SpiritSpiderNPC" => Class::SpiritSpider,
+        "MacawNPC" => Class::Macaw,
+        "FruitBatNPC" => Class::FruitBat,
         other => panic!("{other}"),
     }
 }
@@ -580,6 +588,48 @@ impl Host for World {
             .unwrap_or("null")
             .to_owned())
     }
+    fn positioned_graphic(
+        &mut self,
+        _player: &String,
+        id: i32,
+        height: i32,
+        delay: i32,
+        l: Loc,
+    ) -> Result<()> {
+        self.emit(json!([
+            "positioned_graphic",
+            id,
+            height,
+            delay,
+            l[0],
+            l[1],
+            l[2]
+        ]));
+        Ok(())
+    }
+    fn teleport_permitted(&mut self, l: Loc) -> Result<bool> {
+        self.emit(json!(["teleport_permitted", l[0], l[1], l[2]]));
+        Ok(!self
+            .state
+            .get("blocked")
+            .and_then(Value::as_array)
+            .is_some_and(|tiles| tiles.contains(&json!([l[0], l[1], l[2]]))))
+    }
+    fn animate_delayed(&mut self, entity: &String, a: Anim, delay: i32) -> Result<()> {
+        self.emit(json!(["animate_delayed", entity, anim(a), delay]));
+        Ok(())
+    }
+    fn attribute_int(&mut self, _player: &String, key: &str, default: i32) -> Result<i32> {
+        Ok(self.attributes.get(key).copied().unwrap_or(default))
+    }
+    fn set_attribute_int(&mut self, player: &String, key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["set_attribute", player, key, value]));
+        self.attributes.insert(key.to_owned(), value);
+        Ok(())
+    }
+    fn shuffle_draw(&mut self, bound: i32) -> Result<i32> {
+        self.shuffle.next_bound(bound).ok_or(Error::Index)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
@@ -632,7 +682,14 @@ pub fn replay(case: &Value) -> Value {
         charged: false,
         fields: HashMap::new(),
         last: None,
+        attributes: HashMap::new(),
+        shuffle: JavaRandom::new(0),
     };
+    w.shuffle = JavaRandom::new(i64::from(w.number("shuffleSeed", 0)));
+    if w.state.get("fruitBat").is_some() {
+        let value = w.number("fruitBat", 0);
+        w.attributes.insert("fruit-bat".to_owned(), value);
+    }
     w.charged = w.flag("charged");
     let class = class(case["class"].as_str().unwrap());
     let id = case["id"].as_i64().unwrap();
@@ -641,7 +698,12 @@ pub fn replay(case: &Value) -> Value {
     for op in case["ops"].as_array().unwrap() {
         w.trace.clear();
         let result: Result<Value> = match op["op"].as_str().unwrap() {
-            "construct" => {
+            "construct" => 'construct: {
+                // The prototype's field initializers (its super call
+                // records nothing without an owner).
+                if let Err(e) = specials::constructed(&mut w, class) {
+                    break 'construct Err(e);
+                }
                 let c = class.construction();
                 w.emit(json!([
                     "familiar",
@@ -656,6 +718,9 @@ pub fn replay(case: &Value) -> Value {
                 }
                 if let Some(items) = &c.forager {
                     w.emit(json!(["forager", items]));
+                }
+                if let Err(e) = specials::constructed(&mut w, class) {
+                    break 'construct Err(e);
                 }
                 let boosts: Vec<Value> =
                     c.boosts.iter().map(|(s, b)| json!([s, bits(*b)])).collect();

@@ -78,6 +78,10 @@ UNMODIFIED = [
     FAMILIAR + "GiantChinchompaNPC.java",
     FAMILIAR + "ForgeRegentNPC.java",
     FAMILIAR + "VoidFamiliarNPC.java",
+    FAMILIAR + "SpiritSpiderNPC.java",
+    FAMILIAR + "MacawNPC.java",
+    FAMILIAR + "FruitBatNPC.java",
+    "core/game/node/item/WeightedChanceItem.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
     "core/game/system/task/Pulse.java",
@@ -105,8 +109,10 @@ OBSERVED = [
     "core/game/container/impl/EquipmentContainer.java",
     "core/game/container/Container.java",
     "content/data/consumables/Consumables.java",
+    "core/tools/RandomFunction.java",
+    "core/game/node/entity/player/link/PacketDispatch.java",
 ]
-JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
+JVM_FLAGS = ["-Xmx512m", "--add-opens", "java.base/java.util=ALL-UNNAMED", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged SpiritWolfNPC, ThornySnailNPC, ArcticBearNPC, SpiritJellyNPC, SpiritLarupiaNPC and MinotaurFamiliarNPC "
@@ -141,7 +147,12 @@ SCOPE = (
     "spliced verbatim; a player's inventory and equipment (toArray, get, freeSlots, remove, add), Item.getName, "
     "Consumables.getConsumableById, GameWorld.getTicks, Projectile.create, Entity's lock(), unlock, sendChat, "
     "Familiar.executeSpecialMove and dismiss, and the declared BattleState of adjustPlayerBattle are recording adapters too; "
-    "a pulse the driver runs again is the same object (its counter kept)."
+    "a pulse the driver runs again is the same object (its counter kept). SpiritSpiderNPC (its handleFamiliarTick and "
+    "egg drops), MacawNPC and FruitBatNPC (with WeightedChanceItem unchanged and RandomFunction.rollWeightedChanceTable "
+    "spliced verbatim) are driven the same way; RegionManager.isTeleportPermitted (false on the case's blocked tiles), "
+    "the packet dispatch's sendPositionedGraphic, the owner's setAttribute, Entity.animate(animation, delay) and "
+    "Location.equals are recording adapters, and java.util.Collections' shuffle source is replaced per case by "
+    "new Random(the case's shuffleSeed) through reflection (--add-opens java.base/java.util)."
 )
 
 
@@ -173,6 +184,8 @@ def splices():
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* SKILL_NAME */": re.search(r"public static final String\[\] SKILL_NAME = \{[^}]*\};", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* STYLES */": "\n    ".join(styles),
+        "/* ROLL_WEIGHTED_VARARGS */": c.method(read(SERVER / "core/tools/RandomFunction.java"), "public static Item rollWeightedChanceTable(WeightedChanceItem... table)"),
+        "/* ROLL_WEIGHTED */": c.method(read(SERVER / "core/tools/RandomFunction.java"), "public static Item rollWeightedChanceTable(List<WeightedChanceItem> table)"),
         "/* EQUIPMENT_SLOTS */": re.search(r"public static final int SLOT_HAT = 0,[^;]*;", read(SERVER / "core/game/container/impl/EquipmentContainer.java")).group(),
         "/* LOGICAL_DIRECTION */": c.method(direction, "public static Direction getLogicalDirection(Location location, Location l)"),
         "/* FISH */": fish_constants(),

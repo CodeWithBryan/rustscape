@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests() + combat_requests()
+    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests()
 
 
 SKILLING = [
@@ -298,6 +298,46 @@ def combat_requests():
         if name == "VoidSpinnerNPC":
             for ticks in [0, 1, 5, 100, -1]:
                 out.append(skilling(name, ident, base(ticks=ticks), ["tick", "tick", "tick"]))
+    return out
+
+
+DROPS = [("SpiritSpiderNPC", [6841, 6842]), ("MacawNPC", [6851, 6852]), ("FruitBatNPC", [6817])]
+# The egg tile draws: (x sign, x, y sign, y) per egg.
+SPIDER_EGGS = [[3], [0], [2, 1, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1], [1, 0, 1, 0, 0, 0, 0, 0], [2, 0, 1, 0, 1, 0, 1, 0, 0],
+               [8] + [0, 1, 1, 1] * 8, [4, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 1]]
+FRUIT_DRAWS = [[0, 50, 5, 2, 0, 0, 0], [9, 50, 0, 0], [8, 2, 7, 3, 1, 4, 1, 16, 1, 9, 1, 12, 1, 14, 1, 1, 1, 6, 1],
+               [8, 3, 1, 1, 0, 1], [8, 3, 4, 3, 0, 1, 17, 1, 8, 1], [8, 0, 7, 3, 1, 4, 1, 16, 1, 9, 1, 12, 1, 14, 1, 1, 1],
+               [8, 1, 7, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], [], [8]]
+
+
+def drop_requests():
+    out = []
+    for name, ids in DROPS:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(ticks=7), []))
+        out.append(skilling(name, ident, base(), ["text", "visualize", "random"]))
+        if name == "SpiritSpiderNPC":
+            for draws in SPIDER_EGGS:
+                for objects, blocked in [([], []), ([[3201, 3201, 0]], [[3200, 3199, 0]]), ([[3202, 3200, 0]], [[3202, 3201, 0]])]:
+                    out.append(skilling(name, ident, base(draws=list(draws), objects=objects, blocked=blocked), ["special"]))
+            for ticks in [0, 499, 500, 501, 2000]:
+                for chance in [[5], [4], [25]]:
+                    out.append(skilling(name, ident, base(ticks=ticks, draws=chance + [1, 0, 1, 0, 1] + chance + [0]),
+                                        ["tick", "tick"]))
+        if name == "MacawNPC":
+            for ticks in [0, 1, 100]:
+                for draws in [[0], [14], [7], [15], [-1], []]:
+                    out.append(skilling(name, ident, base(ticks=ticks, draws=list(draws)), ["special", "pulse", "special"]))
+            out.append(skilling(name, ident, base(draws=[3]), ["produce", "passive"]))
+        if name == "FruitBatNPC":
+            for draws in FRUIT_DRAWS:
+                for seed in [0, 1, 12345]:
+                    for attribute in [None, 0, 5, 6]:
+                        state = base(draws=list(draws), shuffleSeed=seed, ticks=5)
+                        if attribute is not None:
+                            state["fruitBat"] = attribute
+                        out.append(skilling(name, ident, state, ["special", "pulse", "special"]))
     return out
 
 

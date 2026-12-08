@@ -472,6 +472,12 @@ fn construct_class(
     if c.style == sp::Style::Melee {
         familiar.set_combat_style(CombatStyle::Melee);
     }
+    // The class's own field initializers (the spider's eggDelay).
+    let mut special = specials::SpecialHost {
+        live: host,
+        familiar: Some(familiar.clone()),
+    };
+    sp::constructed(&mut special, content).map_err(specials::to_framework)?;
     Ok(familiar)
 }
 

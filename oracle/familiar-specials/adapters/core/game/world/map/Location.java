@@ -11,6 +11,12 @@ public class Location {
     public Location transform(Direction dir, int steps) { return new Location(x + dir.getStepX() * steps, y + dir.getStepY() * steps, z); }
     public Location transform(int diffX, int diffY, int z) { return new Location(x + diffX, y + diffY, (this.z + z) % 4); }
     /* GET_DISTANCE */
+    @Override public boolean equals(Object o) {
+        if (!(o instanceof Location)) return false;
+        Location l = (Location) o;
+        return l.x == x && l.y == y && l.z == z;
+    }
+    @Override public int hashCode() { return (z << 30) | (x << 15) | y; }
     public double getDistance(Location other) {
         int dx = x - other.x, dy = y - other.y;
         return Math.sqrt(dx * dx + dy * dy);

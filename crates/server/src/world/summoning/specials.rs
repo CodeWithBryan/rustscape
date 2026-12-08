@@ -18,6 +18,7 @@
 //! See docs/summoning.md.
 
 pub mod combat;
+pub mod drops;
 pub mod other;
 pub mod support;
 pub use combat::{Battle, Counter, Void};
@@ -142,6 +143,15 @@ pub enum SpecialPulse<N> {
     Chinchompa { familiar: N, entities: Vec<N> },
     /// `VoidFamiliarNPC.callToArms`'s `Pulse(1, owner)` and its counter.
     CallToArms { owner: N, counter: Counter },
+    /// `MacawNPC`'s `Pulse(5, owner)`: the herb under the macaw.
+    Macaw { familiar: N, owner: N, herb: i32 },
+    /// `FruitBatNPC`'s `Pulse(4, this)`: the fruit around the owner.
+    FruitBat {
+        familiar: N,
+        owner: N,
+        any_fruit: bool,
+        other_fruit: i32,
+    },
 }
 
 /// The pinned `Skills` ids the classes use.
@@ -257,6 +267,10 @@ pub enum Class {
     GiantChinchompa,
     ForgeRegent,
     Void(Void),
+    // ---- the classes of `drops` (see there)
+    SpiritSpider,
+    Macaw,
+    FruitBat,
 }
 
 /// The three `ElementalTitanNPC` classes.
@@ -320,7 +334,7 @@ impl Class {
     /// Every class, in the class scan's order of the pinned build
     /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
     /// their `newInstance` order).
-    pub const ALL: [Class; 62] = [
+    pub const ALL: [Class; 65] = [
         Class::AbyssalLurker,
         Class::AbyssalParasite,
         Class::AlbinoRat,
@@ -339,6 +353,7 @@ impl Class {
         Class::EvilTurnip,
         Class::ElementalTitan(Element::Fire),
         Class::ForgeRegent,
+        Class::FruitBat,
         Class::GeyserTitan,
         Class::GiantChinchompa,
         Class::GiantEnt,
@@ -349,6 +364,7 @@ impl Class {
         Class::ElementalTitan(Element::Ice),
         Class::KaramthulhuOverlord,
         Class::LavaTitan,
+        Class::Macaw,
         Class::Magpie,
         Class::Minotaur(Metal::Bronze),
         Class::Minotaur(Metal::Iron),
@@ -368,6 +384,7 @@ impl Class {
         Class::SpiritLarupia,
         Class::SpiritMosquito,
         Class::SpiritScorpion,
+        Class::SpiritSpider,
         Class::SpiritTerrorbird,
         Class::SpiritTzKih,
         Class::SpiritWolf,
@@ -460,6 +477,7 @@ impl Class {
             | Class::GiantChinchompa
             | Class::ForgeRegent
             | Class::Void(_) => combat::name(self),
+            Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::name(self),
             Class::Cockatrice(gaze) => match gaze {
                 Gaze::Cockatrice => {
                     "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
@@ -522,6 +540,7 @@ impl Class {
         match self {
             Class::Magpie => 14,
             Class::EvilTurnip => 20,
+            Class::Macaw => 40,
             _ => 11,
         }
     }
@@ -629,6 +648,7 @@ impl Class {
             | Class::GiantChinchompa
             | Class::ForgeRegent
             | Class::Void(_) => combat::construction(self),
+            Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::construction(self),
             other => other::construction(other),
         }
     }
@@ -842,6 +862,28 @@ pub trait Host {
     /// `new Item(id).getName()`.
     fn item_name(&mut self, id: i32) -> Result<String>;
 
+    // ---- the classes of `drops`
+    /// `player.getPacketDispatch().sendPositionedGraphic(id, height, delay,
+    /// location)`.
+    fn positioned_graphic(
+        &mut self,
+        player: &Self::Node,
+        id: i32,
+        height: i32,
+        delay: i32,
+        location: Loc,
+    ) -> Result<()>;
+    /// `RegionManager.isTeleportPermitted(location)`.
+    fn teleport_permitted(&mut self, location: Loc) -> Result<bool>;
+    /// `entity.animate(animation, delay)`.
+    fn animate_delayed(&mut self, entity: &Self::Node, anim: Anim, delay: i32) -> Result<()>;
+    /// `player.getAttribute(key, default)` of an int (unrecorded).
+    fn attribute_int(&mut self, player: &Self::Node, key: &str, default: i32) -> Result<i32>;
+    /// `player.setAttribute(key, value)` of an int.
+    fn set_attribute_int(&mut self, player: &Self::Node, key: &str, value: i32) -> Result<()>;
+    /// One `nextInt(bound)` of `Collections.shuffle`'s random (unrecorded).
+    fn shuffle_draw(&mut self, bound: i32) -> Result<i32>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
@@ -1038,6 +1080,7 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
         | Class::GiantChinchompa
         | Class::ForgeRegent
         | Class::Void(_) => combat::special_move(h, class, node),
+        Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::special_move(h, class),
         other => other::special_move(h, other, node),
     }
 }
@@ -1221,6 +1264,17 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
         SpecialPulse::CallToArms { owner, counter } => {
             combat::call_to_arms_pulse(h, owner, counter)
         }
+        SpecialPulse::Macaw {
+            familiar,
+            owner,
+            herb,
+        } => drops::macaw_pulse(h, familiar, owner, *herb),
+        SpecialPulse::FruitBat {
+            owner,
+            any_fruit,
+            other_fruit,
+            ..
+        } => drops::fruitfall_pulse(h, owner, *any_fruit, *other_fruit),
     }
 }
 
@@ -1327,7 +1381,14 @@ pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
 
 /// The class's `handleFamiliarTick()` body (`Familiar`'s is empty).
 pub fn familiar_tick<H: Host>(h: &mut H, class: Class) -> Result<()> {
-    combat::familiar_tick(h, class)
+    combat::familiar_tick(h, class)?;
+    drops::familiar_tick(h, class)
+}
+
+/// The field initializers the class's constructor runs (a prototype's and
+/// each `construct`ed instance's).
+pub fn constructed<H: Host>(h: &mut H, class: Class) -> Result<()> {
+    drops::constructed(h, class)
 }
 
 /// The class's `adjustPlayerBattle(state)` (`Familiar`'s is empty).
