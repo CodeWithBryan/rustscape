@@ -1827,21 +1827,22 @@ impl gr::Host for Agile<'_> {
             super::super::scripts::Queued::AgilityListener(script),
         )
     }
-    fn activity_start(&mut self, _: &str, _: bool) -> Result<bool> {
-        // ActivityManager.start(player, "falconry", false).
+    fn activity_start(&mut self, name: &str, login: bool) -> Result<bool> {
+        // ActivityManager.start(player, "falconry", false) (super::falconry).
+        let p = self.p()?;
         self.live
-            .inner
-            .not_ported
-            .skip("ActivityManager.start (the falconry activity, StileShortcut)");
-        unbound("ActivityManager.start (the falconry activity)")
+            .activity_start(&p, name, login)
+            .map_err(|e| crate::world::agility::Error::Binding(format!("{e:?}")))
     }
-    fn activity_leave(&mut self, _: &str, _: bool) -> Result<bool> {
+    fn activity_leave(&mut self, name: &str, logout: bool) -> Result<bool> {
         // ActivityManager.getActivity("falconry").leave(player, false).
+        let p = self.p()?;
         self.live
-            .inner
-            .not_ported
-            .skip("ActivityManager.getActivity(falconry).leave (StileShortcut)");
-        unbound("ActivityManager.getActivity(falconry).leave")
+            .activity_leave(&p, name, logout)
+            .map_err(|e| match e {
+                crate::world::hunter::Error::Null => crate::world::agility::Error::Null,
+                e => crate::world::agility::Error::Binding(format!("{e:?}")),
+            })
     }
     fn in_equipment(&mut self, id: i32, amount: i32) -> Result<bool> {
         let p = self.p()?;

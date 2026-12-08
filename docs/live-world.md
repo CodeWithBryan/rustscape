@@ -1835,8 +1835,15 @@ reach with `dev = false`.
   PolarKebbitHunting (`items/tracking.rs` over `world/hunter/tracking.rs`:
   `SceneryPlugin::Tracking`, the reward pulses after the catch pulses, the
   trails in the tracking state, Kotlin's `random()` on the shared
-  generator). FalconryActivityPlugin and the impling spawner
-  (ImplingController) are not ported; an NPC's `faceLocation`
+  generator), and so is falconry (`items/falconry.rs` over
+  `world/hunter/falconry.rs`: FalconryActivityPlugin registered through
+  ActivityManager with a new instance zone at every start, FalconryPlugin
+  as a content NPC handler, its equipment plugin, FalconryCatchPulse as a
+  content pulse, the return pulse after the catch pulses and
+  PiscFalconryListener's map area; ActivityManager holds only falconry,
+  another name is refused by name; Matthias's dialogue 5093 is not ported
+  and is refused by name). The impling spawner
+  (ImplingController) is not ported; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
   whole world); the magic box's positioned graphic is
@@ -1972,8 +1979,8 @@ reach with `dev = false`.
   other shortcut classes, StileShortcut and the grapples
   (InteractionListeners in the world's registry, with flagInstant and
   the stile's destination override; ContentAPI forceMove's queued script;
-  ActivityManager's falconry, reached by the Falconry stile 19222, is
-  refused by name). The Agility Pyramid and the Brimhaven arena (its
+  the Falconry stile 19222 starts or leaves the falconry activity,
+  docs/hunter.md). The Agility Pyramid and the Brimhaven arena (its
   course, zone, traps, ticket exchange and BrimhavenListeners) are
   installed too (docs/agility.md); the Werewolf course is not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no

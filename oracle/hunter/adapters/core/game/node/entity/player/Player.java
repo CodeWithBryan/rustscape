@@ -10,6 +10,8 @@ public final class Player extends Entity {
     private final PacketDispatch packets = new PacketDispatch();
     public Player() { super(null, null); }
     @Override public String getName() { return (String) W.state.get("name"); }
+    /** The case's name (FalconryPlugin compares it with the falcon's owner). */
+    public String getUsername() { return (String) W.state.get("name"); }
     @Override public Location getLocation() { return W.playerLocation(); }
     public void sendMessage(String message) { W.emit("message", message); }
     public Inventory getInventory() { return inventory; }
@@ -18,6 +20,7 @@ public final class Player extends Entity {
     public static final class Inventory {
         public boolean containsItem(Item item) { W.emit("contains", item.getId(), item.getAmount()); return W.held(item.getId()) >= item.getAmount(); }
         public boolean contains(int id, int amount) { W.emit("contains", id, amount); return W.held(id) >= amount; }
+        public int getAmount(Item item) { W.emit("amount", item.getId()); return W.held(item.getId()); }
         public int freeSlots() { W.emit("freeSlots"); return W.number("free"); }
         public boolean remove(Item item) { return W.remove(item); }
         public boolean remove(Item... items) {
@@ -45,16 +48,28 @@ public final class Player extends Entity {
     public DialogueInterpreter getDialogueInterpreter() { return dialogues; }
     public static final class DialogueInterpreter {
         public void sendDialogue(String... messages) { W.emit("dialogue", String.join("|", messages)); }
+        /** open(id, args...): recorded with the arguments' kinds (FalconryPlugin's "quick-falconry"). */
+        @SuppressWarnings("unchecked")
+        public boolean open(int id, Object... args) {
+            org.json.simple.JSONArray a = new org.json.simple.JSONArray();
+            for (Object o : args) a.add(W.json(o));
+            W.emit("openDialogue", id, a);
+            return true;
+        }
     }
     public static final class Equipment {
         public boolean containsItem(Item item) { W.emit("equipped", item.getId()); return W.equipped(item.getId()); }
         public boolean contains(int id, int amount) { W.emit("equipped", id); return W.equipped(id); }
-        /** The declared weapon (the state's "weapon", or none); other slots are not declared. */
+        /** The declared weapon (the state's "weapon", or none); the other slots are the case's "slots" (slot -> id), when given. */
         public Item get(int slot) {
             W.emit("equipmentSlot", slot);
-            Object id = slot == 3 ? W.state.get("weapon") : null;
+            Object id = slot == 3 ? W.state.get("weapon") : W.slot(slot);
             return id == null ? null : new Item(((Number) id).intValue());
         }
+        /** remove(item): the id taken from the declared equipment (and the weapon slot when it is the weapon). */
+        public boolean remove(Item item) { return W.unequip(item.getId()); }
+        /** add(item, fire, fromInventory): recorded; the case's "equipRefused" refuses it, otherwise it is worn (a weapon-slot id of "weaponItems" becomes the weapon). */
+        public boolean add(Item item, boolean fire, boolean fromInventory) { return W.equip(item.getId(), fire, fromInventory); }
     }
     public static final class ZoneMonitor {
         public boolean isInZone(String name) { W.emit("inZone", name); return name.equals(W.state.get("zone")); }

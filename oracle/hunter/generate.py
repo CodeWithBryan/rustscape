@@ -53,6 +53,11 @@ UNMODIFIED = [
     HUNTER + "tracking/TrailDefinition.kt",
     HUNTER + "tracking/CommonKebbitEast.kt",
     HUNTER + "tracking/PolarKebbitHunting.kt",
+    HUNTER + "FalconryActivityPlugin.java",
+    HUNTER + "falconry/FalconCatch.java",
+    HUNTER + "falconry/FalconryCatchPulse.java",
+    HUNTER + "falconry/FalconryZone.kt",
+    HUNTER + "falconry/PiscFalconryListener.kt",
     "content/global/handlers/item/ImplingJarListener.kt",
     "core/api/Container.kt",
     "core/api/utils/WeightedItem.kt",
@@ -109,7 +114,14 @@ OBSERVED = [
     "core/game/node/entity/combat/DeathTask.java",
     "core/game/container/impl/EquipmentContainer.java",
     "core/game/world/map/zone/ZoneMonitor.java",
-    "content/global/skill/hunter/FalconryActivityPlugin.java",
+    "core/game/activity/ActivityPlugin.java",
+    "core/game/activity/ActivityManager.java",
+    "core/game/world/map/zone/MapZone.java",
+    "core/game/world/map/zone/ZoneBorders.java",
+    "core/api/MapArea.kt",
+    "core/game/node/entity/impl/Projectile.java",
+    "core/game/node/entity/player/link/HintIconManager.java",
+    "core/game/world/repository/Repository.kt",
     "core/api/utils/WeightBasedTable.kt",
     "core/game/node/entity/impl/ForceMovement.java",
     "core/game/node/entity/combat/CombatStyle.java",
@@ -118,7 +130,10 @@ OBSERVED = [
     "core/game/interaction/InteractionListener.kt",
     "content/global/activity/ttrail/TreasureTrailManager.java",
 ]
-JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
+# Identity hashes (HashMap and HashSet order over objects without their own
+# hashCode) follow the JVM build and its run: hashCode=2 gives every object
+# the identity hash 1, so such orders are the same on every JVM.
+JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = corpus.SCOPE
 
 

@@ -706,7 +706,10 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             return self.player_handler(id).map(|h| h.is_walk());
         }
         if self.walk.npc_dispatch {
-            return self.npc_handler(id).map(|_| true);
+            // FalconryPlugin.isWalk(): false.
+            return self
+                .npc_handler(id)
+                .map(|class| class != Some(crate::world::hunter::falconry::PLUGIN_CLASS));
         }
         if self.walk.scenery_dispatch {
             // A global handler's OptionHandler (super::scenery).
@@ -724,13 +727,19 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         _: &mut State,
         id: usize,
         _: Option<Node>,
-        _: Option<Node>,
+        node: Option<Node>,
     ) -> legacy::Result<bool> {
         if self.walk.player_dispatch {
             return self.player_handler(id).map(|h| h.is_walk_for());
         }
         if self.walk.npc_dispatch {
-            return self.npc_handler(id).map(|_| false);
+            let class = self.npc_handler(id)?;
+            if class == Some(crate::world::hunter::falconry::PLUGIN_CLASS) {
+                // FalconryPlugin.isWalk(player, node): Matthias and the falcon.
+                let npc = node.and_then(|n| self.npcs.rows.get(&n)).map(|row| row.id);
+                return Ok(crate::world::hunter::falconry::is_walk(npc).1);
+            }
+            return Ok(false);
         }
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_walk_for());

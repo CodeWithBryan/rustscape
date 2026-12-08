@@ -1,5 +1,9 @@
 package oracle;
 
+import content.global.skill.hunter.FalconryActivityPlugin;
+import content.global.skill.hunter.falconry.FalconCatch;
+import content.global.skill.hunter.falconry.PiscFalconryListener;
+import core.game.activity.ActivityManager;
 import content.global.skill.hunter.HunterGear;
 import content.global.skill.hunter.HunterManager;
 import content.global.skill.hunter.HunterNPC;
@@ -57,6 +61,7 @@ public final class Oracle {
     private static JSONArray run(JSONObject c) {
         // The trap hooks are the enum's own lists: a case starts with none.
         for (Traps t : Traps.values()) t.getHooks().clear();
+        ActivityManager.ACTIVITIES.clear();
         W.trace = null;
         W.reset((JSONObject) copy(c.get("state")));
         W.player = new Player();
@@ -86,6 +91,25 @@ public final class Oracle {
         }
         W.trace = null;
         return results;
+    }
+
+    /** The player, or the case's NPC "npc". */
+    private static core.game.node.entity.Entity entity(JSONObject op) {
+        return op.get("npc") == null ? W.player : W.npcs.get(num(op, "npc"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray falconTable() {
+        JSONArray all = new JSONArray();
+        for (FalconCatch c : FalconCatch.values()) {
+            JSONArray row = new JSONArray();
+            row.add(c.name()); row.add(c.getNpc()); row.add(c.getLevel()); row.add(W.bits(c.getExperience()));
+            row.add(c.getItem().getId()); row.add(c.getItem().getAmount());
+            FalconCatch byItem = FalconCatch.forItem(c.getItem());
+            row.add(byItem == null ? null : byItem.name());
+            all.add(row);
+        }
+        return all;
     }
 
     private static String failure(RuntimeException e) {
@@ -352,6 +376,62 @@ public final class Oracle {
                 }
                 return new JSONArray() {{ addAll(W.registered); }};
             }
+            case "falconTable": return falconTable();
+            case "falconryRegister": {
+                // ClassScanner's ACTIVITY branch: ActivityManager.register(new FalconryActivityPlugin()).
+                ActivityManager.register(new FalconryActivityPlugin());
+                return new JSONArray() {{ addAll(W.registered); }};
+            }
+            case "falconryStart":
+                return ActivityManager.start(W.player, "falconry", Boolean.TRUE.equals(op.get("login")));
+            case "falconryLeave":
+                // The registered plugin's leave, as StileShortcut and PiscFalconryListener call it (an instance zone's is the same body).
+                return ActivityManager.getActivity("falconry").leave(entity(op), Boolean.TRUE.equals(op.get("logout")));
+            case "falconryEnter":
+                return ActivityManager.getActivity("falconry").enter(entity(op));
+            case "falconryTeleport":
+                return ActivityManager.getActivity("falconry").teleport(W.player, num(op, "type"), null);
+            case "falconryInteract":
+                return ActivityManager.getActivity("falconry").interact(W.player, null, null);
+            case "falconrySpawn":
+                return W.loc(ActivityManager.getActivity("falconry").getSpawnLocation());
+            case "falconryOption": {
+                Node node = op.get("npc") == null ? null : W.npcs.get(num(op, "npc"));
+                return new FalconryActivityPlugin.FalconryPlugin().handle(W.player, node, (String) op.get("option"));
+            }
+            case "falconryWalk": {
+                FalconryActivityPlugin.FalconryPlugin plugin = new FalconryActivityPlugin.FalconryPlugin();
+                JSONArray a = new JSONArray();
+                a.add(plugin.isWalk());
+                a.add(plugin.isWalk(W.player, W.npcs.get(num(op, "npc"))));
+                return a;
+            }
+            case "falconryEquipment": {
+                // The equipment plugin FalconryPlugin.newInstance defined (its anonymous class), fired as EquipHandler does.
+                for (Object p : W.defined) {
+                    if (p.getClass().getName().endsWith("FalconryPlugin$1")) {
+                        Object r = ((core.plugin.Plugin<?>) p).fireEvent((String) op.get("event"), W.player, new Item(num(op, "item")));
+                        return W.json(r);
+                    }
+                }
+                return "none";
+            }
+            case "rename":
+                W.state.put("name", op.get("to"));
+                return null;
+            case "npcMove": {
+                // A plain NPC steps: its location is a new Location object.
+                W.npcs.get(num(op, "npc")).setLocation(W.location(op.get("to")));
+                return null;
+            }
+            case "piscBorders": {
+                JSONArray a = new JSONArray();
+                for (core.game.world.map.zone.ZoneBorders b : new PiscFalconryListener().defineAreaBorders()) a.add(b.json());
+                return a;
+            }
+            case "piscLeave":
+                new PiscFalconryListener().areaLeave(entity(op), Boolean.TRUE.equals(op.get("logout")));
+                return null;
             case "bnetTable": return bnetTable();
             case "jarTables": return jarTables();
             case "bnetInstall": {

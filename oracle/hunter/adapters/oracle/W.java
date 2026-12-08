@@ -42,6 +42,8 @@ public final class W {
     public static final List<Object> hooks = new ArrayList<>();
     public static final java.util.TreeSet<String> registered = new java.util.TreeSet<>();
     public static Pulse pulse;
+    /** The plugins ClassScanner.definePlugin was given, in order (no record). */
+    public static final List<Object> defined = new ArrayList<>();
     /** The handler ImplingJarListener registered. */
     public static kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean> listener;
     /** The handlers listeners registered, by "TYPE|id|option". */
@@ -54,7 +56,7 @@ public final class W {
 
     public static void reset(JSONObject s) {
         state = s;
-        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear(); handlers.clear(); destinations.clear(); trackers.clear();
+        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear(); defined.clear(); handlers.clear(); destinations.clear(); trackers.clear();
         pulse = null;
         listener = null;
         excluded.clear();
@@ -143,6 +145,58 @@ public final class W {
     public static boolean equipped(int id) {
         for (Object o : (JSONArray) state.get("equipment")) if (((Number) o).intValue() == id) return true;
         return false;
+    }
+    /** A declared equipment slot's id (the case's "slots"), or null. */
+    public static Object slot(int slot) {
+        JSONObject slots = (JSONObject) state.get("slots");
+        return slots == null ? null : slots.get(Integer.toString(slot));
+    }
+    @SuppressWarnings("unchecked")
+    public static boolean unequip(int id) {
+        boolean ok = equipped(id);
+        emit("unequip", id, ok);
+        if (ok) {
+            ((JSONArray) state.get("equipment")).removeIf(o -> ((Number) o).intValue() == id);
+            Object weapon = state.get("weapon");
+            if (weapon != null && ((Number) weapon).intValue() == id) state.remove("weapon");
+        }
+        return ok;
+    }
+    @SuppressWarnings("unchecked")
+    public static boolean equip(int id, boolean fire, boolean fromInventory) {
+        boolean ok = !flag("equipRefused");
+        emit("equip", id, fire, fromInventory, ok);
+        if (ok) {
+            ((JSONArray) state.get("equipment")).add((long) id);
+            JSONArray weapons = (JSONArray) state.get("weaponItems");
+            if (weapons != null) for (Object o : weapons) if (((Number) o).intValue() == id) state.put("weapon", (long) id);
+        }
+        return ok;
+    }
+    /** ContentAPI removeAll: every unit of the id from the inventory or the equipment. */
+    @SuppressWarnings("unchecked")
+    public static boolean removeAll(int id, String container) {
+        boolean ok;
+        if (container.equals("EQUIPMENT")) {
+            ok = equipped(id);
+            if (ok) {
+                ((JSONArray) state.get("equipment")).removeIf(o -> ((Number) o).intValue() == id);
+                Object weapon = state.get("weapon");
+                if (weapon != null && ((Number) weapon).intValue() == id) state.remove("weapon");
+            }
+        } else {
+            ok = held(id) > 0;
+            ((JSONObject) state.get("inv")).remove(Integer.toString(id));
+        }
+        emit("removeAll", id, container, ok);
+        return ok;
+    }
+    /** RandomFunction.getRandom(max): Math.random() is unseeded; the case's next "mdraws" entry answers it. */
+    public static int mathRandom(int max) {
+        JSONArray draws = (JSONArray) state.get("mdraws");
+        int v = ((Number) draws.remove(0)).intValue();
+        emit("mathRandom", max, v);
+        return v;
     }
     /** Kotlin's Collection.random() in the tracking classes: the case's next "kdraws" entry. */
     public static int kotlinRandom(int size) {

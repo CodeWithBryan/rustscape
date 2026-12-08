@@ -61,6 +61,7 @@ pub mod crafting_weaving;
 pub mod dig;
 pub mod doors;
 pub mod everyday;
+pub mod falconry;
 pub mod farmers;
 pub mod farming;
 pub mod firemaking;
@@ -1342,11 +1343,20 @@ impl equip::Context for Ctx<'_> {
     }
     fn fire_event(
         &mut self,
-        _: &crate::definitions::plugin::Handle,
-        _: &str,
-        _: &Node,
+        plugin: &crate::definitions::plugin::Handle,
+        identifier: &str,
+        player: &Node,
         _: &Node,
     ) -> Result<equip::Fired> {
+        // FalconryPlugin's equipment plugin (super::items::falconry).
+        if plugin.value::<falconry::FalconryEquipment>().is_some() {
+            let p = self.player_of(player)?;
+            return self
+                .0
+                .falconry_equipment_event(&p, identifier)
+                .map(equip::Fired::Bool)
+                .map_err(err);
+        }
         refused("an equipment plugin's fireEvent (equipment plugins are content)")
     }
     fn equipment_add(

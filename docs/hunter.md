@@ -13,9 +13,12 @@ HunterPlugin's `HunterNetPlugin` ("catch") and `HunterItemPlugin`
 (`content/global/handlers/item`); and pitfalls (`HunterPitfall.kt`:
 PitfallListeners and PitfallNPC, in `world::hunter::pitfall`); and kebbit
 tracking (`tracking`: HunterTracking with CommonKebbitEast and
-PolarKebbitHunting, TrailDefinition, in `world::hunter::tracking`).
-Falconry (`FalconryActivityPlugin`) and the impling spawner are not
-ported (see "Not ported").
+PolarKebbitHunting, TrailDefinition, in `world::hunter::tracking`); and
+falconry (`world::hunter::falconry`: FalconryActivityPlugin with its
+FalconryPlugin option handler and equipment plugin, FalconCatch,
+FalconryCatchPulse with its return pulse, and PiscFalconryListener).
+Matthias's dialogue (`MathiasFlaconryDialogue`, the falcon hire) and the impling
+spawner are not ported (see "Not ported").
 
 ## Rules for changes
 
@@ -25,7 +28,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 348 cases of fixtures/hunter; add cases at the end of
+  Preserve the 422 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. The pitfall cases' `System.currentTimeMillis()`
   is the oracle JVM's wall clock (the replay's is the state's `now`):
   only stamps far from both (long past, or the year 2100) are compared.
@@ -33,7 +36,11 @@ what must be preserved.
   `Random.Default`) is answered in the oracle by a same-package adapter
   (`adapters/content/global/skill/hunter/tracking/KotlinRandom.kt`, the
   case's `kdraws`) and in the library by `tracking::Host::kotlin_random`:
-  keep it apart from `RandomFunction.RANDOM` (`next_int`).
+  keep it apart from `RandomFunction.RANDOM` (`next_int`). Falconry's
+  `RandomFunction.getRandom` is `Math.random()` (unseeded): the oracle
+  answers it from the case's `mdraws`, the library through
+  `falconry::Host::math_random`. The generator runs the JVM with
+  `-XX:hashCode=2` (identity hashes pinned).
   Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -68,9 +75,14 @@ what must be preserved.
   and for pitfalls items/pitfall.rs with its hooks in live/items.rs
   `invoke_on`, live/talk.rs `listener_movement` (the `setDest`),
   live/combat/behaviour.rs (PitfallNPC's class) and items/agility.rs
-  `force_movement_run`, and for tracking items/tracking.rs with its
+  `force_movement_run`, for tracking items/tracking.rs with its
   `SceneryPlugin::Tracking` in live/scenery.rs, live/global.rs and
-  live/walk.rs)
+  live/walk.rs, and for falconry items/falconry.rs with its hooks in
+  items/hunter.rs, live/host.rs, items/milking.rs, ported/npc_options.rs,
+  ground_items.rs (`handler_walk`, `handler_walk_for`), live/items.rs and
+  combat/player_death.rs (the equipment plugin), items/agility.rs (the
+  Falconry stile) and live/global.rs (the login plugin's
+  `ActivityManager.start`))
   run `RS09_LIVE_SCENARIOS=hunter cargo test --release -p rs09-server
   --test live_world -- --nocapture` (under `flock /tmp/live_world.lock`
   on a shared machine). The binding has no JVM corpus; keep the
@@ -79,7 +91,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (348 cases, 4,394 operations, 25,643
+- `fixtures/hunter/oracle.jsonl` (422 cases, 5,344 operations, 27,246
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -155,7 +167,21 @@ what must be preserved.
   object inspected in rounds (tracks, nothing of interest, the end),
   "attack" with the noose wand worn, held or missing, and the reward
   pulse (fur, bones, meat, experience, the cleared trail; a full
-  inventory's rewards dropped). Not covered: `generateTrail` running out
+  inventory's rewards dropped); falconry (group 8,
+  FalconryActivityPlugin.java, FalconCatch.java, FalconryCatchPulse.java,
+  FalconryZone.kt and PiscFalconryListener.kt compiled unchanged): the
+  catch table, ActivityManager.register (the plugin's handlers and the
+  equipment plugin), start (a new instance and zone each time, the saved
+  attribute), enter, leave and logout with the glove and falcon in the
+  inventory, worn or both (removeItems), teleport, interact, the isWalk
+  answers, "quick-falconry" (dialogue 5093), the equipment plugin's
+  "unequip" in and out of the zone, "catch" (the distance, the level,
+  hands or shield worn, no falcon, a catch at several distances with
+  each `Math.random()` draw for each kebbit, a kebbit that moved, a miss
+  and a stop), the 100-tick return pulse (with and without Matthias in
+  the repository), "retrieve" (success, a full inventory, the falcon
+  after leave, the glove in the inventory, no falcon, another owner) and
+  PiscFalconryListener's borders and areaLeave. Not covered: `generateTrail` running out
   of tries (no draw sequence of these trails reaches it). ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
@@ -213,7 +239,16 @@ what must be preserved.
   imp's 450 by the tutorial's cap), then waits (at most six minutes from
   login) for an imp teleport's graphic (1119) in a chunk update (230)
   from one of the imps in view (HunterNPC.tick's one in 1000). No live
-  check asserts the teleport of `checkImpact` (a hit on an imp). No live check asserts an impling
+  check asserts the teleport of `checkImpact` (a hit on an imp). Its
+  `falconman` part logs in inside the Piscatoris falconry field (Hunter
+  60, the falcon 10024 worn, the saved "falconry" attribute: the login
+  plugin starts the activity), sees the falcon's "Remove" refused ("Leave
+  the area in order to remove your falcon."), "catch"es spotted kebbits
+  (5098) until one is caught (the glove 10023 worn meanwhile) and
+  "retrieve"s the Gyr Falcon (5094) for spotted kebbit fur (10125), bones,
+  Hunter experience and the falcon worn again. No live check climbs the
+  Falconry stile (19222; its tile is not asserted), leaves the field,
+  asserts a miss, the falcon's return pulse or "quick-falconry". No live check asserts an impling
   catch (no implings are spawned outside Puro Puro, where the zone is
   refused), a missed catch, a chinchompa release or a clue roll.
 
@@ -300,6 +335,21 @@ Deviations, by name:
   whose player left stops without its body. Kotlin's `Collection.random()`
   in the trackers draws the shared generator (the original's is the
   unseeded `Random.Default`).
+- Falconry (`items/falconry.rs`): ActivityManager holds only the falconry
+  activity (a stile or login start of another name is refused by name);
+  ActivityPlugin's own enter and leave set the safe zone, safe respawn and
+  (on leave) the spawn location but keep no "activity" attribute (its
+  object has no live reader); every `ActivityManager.start` registers a
+  new instance zone as the original does. The catch pulse compares the
+  kebbit's location by value (the original's `!=` is a reference
+  comparison, true for a moved kebbit). The falcons' "falcon:owner" and
+  "falcon:catch" attributes are kept in the falconry state and dropped
+  at the hunter tick once the falcon has left the world; the return pulse
+  runs with the catch pulses, and one whose player logged out still runs
+  its body (the projectile and the falcon's clear). Positioned sounds are
+  plain synth sounds; `Math.random()` draws the unseeded generators.
+  "quick-falconry" opens dialogue 5093, refused by name (MathiasFlaconryDialogue
+  is not ported).
 
 Pitfalls (`items/pitfall.rs`): PitfallListeners' `on` handlers and its
 `setDest` are in the InteractionListeners registry; the beasts get
@@ -312,8 +362,8 @@ their scenery handlers ("inspect", and "search"/"attack" on the burrows
 
 ## Not ported
 
-FalconryActivityPlugin (with FalconryCatchPulse, FalconCatch and
-PiscFalconryListener), `CommonKebbitWest` (an empty class in the original),
+`MathiasFlaconryDialogue` (content/region/kandarin/pisc: Matthias's
+talk-to, quick-falconry and the falcon hire for 500 coins), `CommonKebbitWest` (an empty class in the original),
 `ImpBoxListener` (the imp-in-a-box's banking), the impling spawner and
 behaviour (`implings`: ImplingController, ImplingBehavior,
 ImplingSpawnerBehavior), so no impling walks outside Puro Puro's NPC

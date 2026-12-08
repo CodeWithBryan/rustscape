@@ -1811,6 +1811,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.hunter_net_body(pulse) {
                 return result.map_err(fail);
             }
+            // FalconryCatchPulse (super::items::falconry).
+            if let Some(result) = self.falconry_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // EssenceTeleport's and RunecraftingPlugin's pulses
             // (super::items::runecrafting).
             if let Some(result) = self.runecrafting_pulse_body(pulse) {

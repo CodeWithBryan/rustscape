@@ -67,3 +67,20 @@ fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
     W.emit("addItemOrDrop", id, amount)
     W.add(core.game.node.item.Item(id, amount))
 }
+
+/** Adapter: the original's body. */
+fun removeAttribute(entity: Entity, attribute: String) {
+    entity.removeAttribute(attribute.replace("/save:", ""))
+}
+
+/** Adapter: records the call and takes every unit of the id from the declared container (inventory or equipment). */
+@JvmOverloads
+fun <T> removeAll(player: Player, item: T, container: Container = Container.INVENTORY): Boolean {
+    item ?: return false
+    val it = when (item) {
+        is core.game.node.item.Item -> item.id
+        is Int -> item
+        else -> throw IllegalStateException("Invalid value passed as item")
+    }
+    return W.removeAll(it, container.name)
+}

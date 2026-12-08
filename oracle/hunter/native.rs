@@ -5,6 +5,7 @@
 //! recorded call is logged in the same form; each operation's result and
 //! log must equal the original's.
 use rs09_server::world::hunter::bnet::{self, BNetPulse};
+use rs09_server::world::hunter::falconry::{self, FalconCatch};
 use rs09_server::world::hunter::pitfall;
 use rs09_server::world::hunter::tracking::{self, Tracker, TrailDefinition};
 use rs09_server::world::hunter::{
@@ -12,7 +13,7 @@ use rs09_server::world::hunter::{
     Trap, Who, data,
 };
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 fn bits(v: f64) -> String {
     format!("d:{:016x}", v.to_bits())
@@ -62,6 +63,16 @@ pub struct World {
     rewards: Vec<(String, i32, i32, bool)>,
     /// The kind whose handler or pulse runs.
     track_kind: String,
+    /// Falconry: whether the activity is registered, the catch pulse the
+    /// pulse manager last ran, the falcons' return pulses, the NPCs made
+    /// (their ids), the cleared NPCs and the falcons' attributes.
+    falconry: bool,
+    falcon_pulse: Option<falconry::CatchPulse<usize>>,
+    falcons: Vec<falconry::ReturnPulse<usize>>,
+    created: HashMap<usize, i32>,
+    cleared: HashSet<usize>,
+    falcon_owner: HashMap<usize, String>,
+    falcon_catch: HashMap<usize, FalconCatch>,
 }
 impl World {
     fn emit(&mut self, row: Value) {
@@ -794,6 +805,118 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             let w = wrapper_of(world, object())?;
             hunter::bait(world, w, num("item")).map(|()| Value::Null)
         }
+        "update" if world.falcon_pulse.is_some() => {
+            let mut pulse = world.falcon_pulse.take().unwrap();
+            let done = pulse.update(world, &());
+            world.falcon_pulse = Some(pulse);
+            done.map(|d| json!(d))
+        }
+        "stop" if world.falcon_pulse.is_some() => {
+            let mut pulse = world.falcon_pulse.take().unwrap();
+            let stopped = pulse.stop(world, &());
+            world.falcon_pulse = Some(pulse);
+            stopped.map(|()| Value::Null)
+        }
+        "world" if !world.falcons.is_empty() => {
+            let pulses = std::mem::take(&mut world.falcons);
+            let mut kept = Vec::new();
+            let mut done = Vec::new();
+            for mut p in pulses {
+                let d = p.update(world, &())?;
+                done.push(json!(d));
+                if !d {
+                    kept.push(p);
+                }
+            }
+            kept.append(&mut world.falcons);
+            world.falcons = kept;
+            Ok(Value::Array(done))
+        }
+        "falconTable" => Ok(Value::Array(
+            FalconCatch::ALL
+                .iter()
+                .map(|c| {
+                    json!([
+                        c.name(),
+                        c.npc(),
+                        c.level(),
+                        bits(c.experience()),
+                        c.item(),
+                        1,
+                        FalconCatch::for_item(c.item()).map(FalconCatch::name)
+                    ])
+                })
+                .collect(),
+        )),
+        "falconryRegister" => {
+            falconry::activity_register(world)?;
+            world.falconry = true;
+            Ok(json!(world.registered))
+        }
+        "falconryStart" => {
+            let login = op["login"].as_bool() == Some(true);
+            falconry::activity_start(world, &(), login).map(|b| json!(b))
+        }
+        "falconryLeave" | "falconryEnter" | "falconryTeleport" | "falconryInteract"
+        | "falconrySpawn" => {
+            world.emit(json!(["getActivity", falconry::NAME]));
+            if !world.falconry {
+                return Err(Error::Null);
+            }
+            let who = match op["npc"].as_u64() {
+                Some(n) => falconry::Who::Npc(n as usize),
+                None => falconry::Who::Player(()),
+            };
+            match op["op"].as_str().unwrap() {
+                "falconryLeave" => {
+                    let logout = op["logout"].as_bool() == Some(true);
+                    falconry::activity_leave(world, &who, logout).map(|b| json!(b))
+                }
+                "falconryEnter" => falconry::activity_enter(world, &who).map(|b| json!(b)),
+                "falconryTeleport" => falconry::activity_teleport(world, &()).map(|b| json!(b)),
+                "falconryInteract" => Ok(json!(falconry::activity_interact())),
+                _ => Ok(Value::Null),
+            }
+        }
+        "falconryOption" => {
+            let n = op["npc"].as_u64().ok_or(Error::Null)? as usize;
+            if n >= world.npc_locations.len() {
+                return Err(Error::Index);
+            }
+            let option = op["option"].as_str().unwrap();
+            falconry::handle(world, &(), &n, option).map(|b| json!(b))
+        }
+        "falconryWalk" => {
+            let n = num("npc") as usize;
+            let id = falconry::Host::npc_id(world, &n)?;
+            let (a, b) = falconry::is_walk(Some(id));
+            Ok(json!([a, b]))
+        }
+        "falconryEquipment" => {
+            if !world.falconry {
+                return Ok(json!("none"));
+            }
+            let event = op["event"].as_str().unwrap();
+            falconry::equipment_event(world, &(), event).map(|b| json!(b))
+        }
+        "npcMove" => {
+            let n = num("npc") as usize;
+            world.npc_locations[n] = loc(&op["to"]);
+            Ok(Value::Null)
+        }
+        "rename" => {
+            world.state.insert("name".into(), op["to"].clone());
+            Ok(Value::Null)
+        }
+        "piscBorders" => Ok(json!([falconry::AREA_BORDERS])),
+        "piscLeave" => {
+            let who = match op["npc"].as_u64() {
+                Some(n) => falconry::Who::Npc(n as usize),
+                None => falconry::Who::Player(()),
+            };
+            let logout = op["logout"].as_bool() == Some(true);
+            falconry::area_leave(world, &who, logout).map(|()| Value::Null)
+        }
         "update" if world.bnet.is_some() => {
             let mut pulse = world.bnet.take().unwrap();
             let done = pulse.update(world, &());
@@ -1034,6 +1157,386 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             "ignoreNpc": false, "walkRadius": pitfall::WALK_RADIUS
         })),
         other => panic!("unknown operation {other}"),
+    }
+}
+
+fn flabel(who: &falconry::Who<(), usize>) -> String {
+    match who {
+        falconry::Who::Player(()) => "player".into(),
+        falconry::Who::Npc(n) => format!("n{n}"),
+    }
+}
+
+impl World {
+    fn equipment_ids(&mut self) -> &mut Vec<Value> {
+        self.state["equipment"].as_array_mut().unwrap()
+    }
+    fn is_weapon(&self, id: i32) -> bool {
+        self.state["weapon"].as_i64() == Some(i64::from(id))
+    }
+    fn take_equipped(&mut self, id: i32) -> bool {
+        let ok = self
+            .equipment_ids()
+            .iter()
+            .any(|v| v.as_i64() == Some(i64::from(id)));
+        if ok {
+            self.equipment_ids()
+                .retain(|v| v.as_i64() != Some(i64::from(id)));
+            if self.is_weapon(id) {
+                self.state.remove("weapon");
+            }
+        }
+        ok
+    }
+}
+
+impl falconry::Host for World {
+    type Player = ();
+    type Npc = usize;
+
+    fn put_npc_handler(&mut self, id: i32, key: &str, class: &str) -> Result<()> {
+        let class = class.replace("content.global.skill.hunter.", "");
+        self.registered.insert(format!("npc|{key}|{id}|{class}"));
+        Ok(())
+    }
+    fn put_item_handler(&mut self, id: i32, key: &str, class: &str) -> Result<()> {
+        let class = class.replace("content.global.skill.hunter.", "");
+        self.registered.insert(format!("item|{key}|{id}|{class}"));
+        Ok(())
+    }
+    fn define_plugin(&mut self, class: &str) -> Result<()> {
+        self.emit(json!(["definePlugin", class]));
+        match class {
+            falconry::PLUGIN_CLASS => falconry::plugin_new_instance(self),
+            falconry::EQUIPMENT_CLASS => falconry::equipment_new_instance(self),
+            _ => Ok(()),
+        }
+    }
+    fn activity_registered(&mut self, _: &str) -> Result<bool> {
+        Ok(self.falconry)
+    }
+    fn get_activity(&mut self, name: &str) -> Result<bool> {
+        self.emit(json!(["getActivity", name]));
+        Ok(self.falconry)
+    }
+    fn unhandled_activity(&mut self, name: &str) -> Result<()> {
+        self.emit(json!(["unhandledActivity", name]));
+        Ok(())
+    }
+    fn zone_register(&mut self, name: &str, borders: [i32; 5]) -> Result<()> {
+        self.emit(json!(["zoneRegister", name, borders]));
+        Ok(())
+    }
+    fn activity_base_enter(&mut self, who: &falconry::Who<(), usize>) -> Result<bool> {
+        self.emit(json!(["activityEnter", flabel(who), falconry::NAME]));
+        self.emit(json!(["zoneEnter", flabel(who), falconry::NAME]));
+        Ok(true)
+    }
+    fn activity_base_leave(
+        &mut self,
+        who: &falconry::Who<(), usize>,
+        logout: bool,
+    ) -> Result<bool> {
+        self.emit(json!([
+            "activityLeave",
+            flabel(who),
+            falconry::NAME,
+            logout
+        ]));
+        self.emit(json!(["zoneLeave", flabel(who), falconry::NAME, logout]));
+        Ok(true)
+    }
+    fn set_attribute_true(&mut self, _: &(), key: &str) -> Result<()> {
+        self.emit(json!(["setAttribute", "player", key, true]));
+        Ok(())
+    }
+    fn remove_attribute(&mut self, _: &(), key: &str) -> Result<()> {
+        self.emit(json!(["removeAttribute", "player", key]));
+        Ok(())
+    }
+    fn in_zone(&mut self, _: &(), name: &str) -> Result<bool> {
+        self.emit(json!(["inZone", name]));
+        Ok(self.state.get("zone").and_then(Value::as_str) == Some(name))
+    }
+    fn inventory_amount(&mut self, _: &(), id: i32) -> Result<i32> {
+        self.emit(json!(["amount", id]));
+        Ok(self.held(id))
+    }
+    fn inventory_remove(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        Host::remove_item(self, p, id, amount)
+    }
+    fn inventory_add(&mut self, p: &(), id: i32) -> Result<bool> {
+        if self.state.get("full").and_then(Value::as_bool) == Some(true) {
+            self.emit(json!(["addRefused", id, 1]));
+            return Ok(false);
+        }
+        Host::add_item(self, p, id, 1)?;
+        Ok(true)
+    }
+    fn free_slots(&mut self, p: &()) -> Result<i32> {
+        Host::free_slots(self, p)
+    }
+    fn equipment_slot(&mut self, _: &(), slot: i32) -> Result<Option<i32>> {
+        self.emit(json!(["equipmentSlot", slot]));
+        let v = if slot == falconry::SLOT_WEAPON {
+            self.state.get("weapon").and_then(Value::as_i64)
+        } else {
+            self.state
+                .get("slots")
+                .and_then(|s| s.get(slot.to_string()))
+                .and_then(Value::as_i64)
+        };
+        Ok(v.map(|v| v as i32))
+    }
+    fn equipment_contains(&mut self, p: &(), id: i32) -> Result<bool> {
+        Host::equipped(self, p, id)
+    }
+    fn equipment_remove(&mut self, _: &(), id: i32) -> Result<bool> {
+        let ok = self.take_equipped(id);
+        self.emit(json!(["unequip", id, ok]));
+        Ok(ok)
+    }
+    fn equipment_add(&mut self, _: &(), id: i32, fire: bool, from_inventory: bool) -> Result<bool> {
+        let ok = self.state.get("equipRefused").and_then(Value::as_bool) != Some(true);
+        self.emit(json!(["equip", id, fire, from_inventory, ok]));
+        if ok {
+            self.equipment_ids().push(json!(id));
+            let weapon = self
+                .state
+                .get("weaponItems")
+                .and_then(Value::as_array)
+                .is_some_and(|w| w.iter().any(|v| v.as_i64() == Some(i64::from(id))));
+            if weapon {
+                self.state.insert("weapon".into(), json!(id));
+            }
+        }
+        Ok(ok)
+    }
+    fn remove_all(&mut self, _: &(), id: i32, equipment: bool) -> Result<bool> {
+        let ok = if equipment {
+            self.take_equipped(id)
+        } else {
+            let ok = self.held(id) > 0;
+            self.state["inv"]
+                .as_object_mut()
+                .unwrap()
+                .remove(&id.to_string());
+            ok
+        };
+        let kind = if equipment { "EQUIPMENT" } else { "INVENTORY" };
+        self.emit(json!(["removeAll", id, kind, ok]));
+        Ok(ok)
+    }
+    fn username(&mut self, _: &()) -> Result<String> {
+        Ok(self.state["name"].as_str().unwrap().to_string())
+    }
+    fn player_location(&mut self, _: &()) -> Result<Loc> {
+        Ok(loc(&self.state["loc"]))
+    }
+    fn level(&mut self, _: &(), skill: i32) -> Result<i32> {
+        self.emit(json!(["level", "player", skill]));
+        Ok(self.state["levels"]
+            .get(skill.to_string())
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as i32)
+    }
+    fn add_experience(&mut self, _: &(), skill: i32, xp: f64, player_mod: bool) -> Result<()> {
+        self.emit(json!(["xp", skill, bits(xp), player_mod]));
+        Ok(())
+    }
+    fn message(&mut self, _: &(), text: &str) -> Result<()> {
+        self.emit(json!(["message", text]));
+        Ok(())
+    }
+    fn send_dialogue(&mut self, _: &(), text: &str) -> Result<()> {
+        self.emit(json!(["dialogue", text]));
+        Ok(())
+    }
+    fn open_quick_falconry(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["openDialogue", falconry::MATTHIAS, [null, true]]));
+        Ok(())
+    }
+    fn face(&mut self, _: &(), npc: Option<&usize>) -> Result<()> {
+        self.emit(json!([
+            "faceEntity",
+            "player",
+            npc.map(|n| format!("n{n}"))
+        ]));
+        Ok(())
+    }
+    fn face_temporary(&mut self, _: &(), npc: &usize, ticks: i32) -> Result<()> {
+        self.emit(json!(["faceTemporary", "player", format!("n{npc}"), ticks]));
+        Ok(())
+    }
+    fn walk_reset(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["walkReset", "player"]));
+        Ok(())
+    }
+    fn lock(&mut self, _: &(), ticks: i32) -> Result<()> {
+        self.emit(json!(["lock", "player", ticks]));
+        Ok(())
+    }
+    fn unlock(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["unlock", "player"]));
+        Ok(())
+    }
+    fn reset_animation(&mut self, p: &()) -> Result<()> {
+        Host::reset_animation(self, p)
+    }
+    fn audio(
+        &mut self,
+        _: &(),
+        id: i32,
+        delay: i32,
+        loops: i32,
+        location: Option<Loc>,
+        radius: i32,
+    ) -> Result<()> {
+        self.emit(json!(["audio", id, delay, loops, location, radius]));
+        Ok(())
+    }
+    fn run_pulse(&mut self, p: &(), mut pulse: falconry::CatchPulse<usize>) -> Result<()> {
+        self.emit(json!(["run", "player"]));
+        let started = pulse.start(self, p);
+        let running = pulse.running;
+        self.falcon_pulse = Some(pulse);
+        started?;
+        if running {
+            self.emit(json!(["submit"]));
+        }
+        Ok(())
+    }
+    fn hint_icon(&mut self, _: &(), npc: &usize) -> Result<i32> {
+        self.emit(json!(["hintIcon", format!("n{npc}")]));
+        Ok(self
+            .state
+            .get("hintSlot")
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as i32)
+    }
+    fn remove_hint_icon(&mut self, _: &(), slot: i32) -> Result<()> {
+        self.emit(json!(["removeHintIcon", slot]));
+        Ok(())
+    }
+    fn npc_location(&mut self, n: &usize) -> Result<Loc> {
+        self.npc_locations.get(*n).copied().ok_or(Error::Index)
+    }
+    fn npc_walk_reset(&mut self, n: &usize) -> Result<()> {
+        self.emit(json!(["walkReset", format!("n{n}")]));
+        Ok(())
+    }
+    fn npc_lock(&mut self, n: &usize, ticks: i32) -> Result<()> {
+        self.emit(json!(["lock", format!("n{n}"), ticks]));
+        Ok(())
+    }
+    fn npc_id(&mut self, n: &usize) -> Result<i32> {
+        if let Some(id) = self.created.get(n) {
+            return Ok(*id);
+        }
+        Ok(self.npc(*n)["id"].as_i64().ok_or(Error::Index)? as i32)
+    }
+    fn npc_active(&mut self, n: &usize) -> Result<bool> {
+        Ok(!self.cleared.contains(n))
+    }
+    fn npc_finalize_death(&mut self, n: &usize, _: &()) -> Result<()> {
+        self.emit(json!(["finalizeDeath", format!("n{n}"), "player"]));
+        Ok(())
+    }
+    fn npc_create(&mut self, id: i32, at: Loc) -> Result<usize> {
+        let n = self.npc_locations.len();
+        self.npc_locations.push(at);
+        self.created.insert(n, id);
+        self.emit(json!(["npcCreate", format!("n{n}"), id, at]));
+        Ok(n)
+    }
+    fn npc_init(&mut self, n: &usize) -> Result<()> {
+        self.emit(json!(["npcInit", format!("n{n}")]));
+        Ok(())
+    }
+    fn npc_clear(&mut self, n: &usize) -> Result<()> {
+        self.emit(json!(["npcClear", format!("n{n}")]));
+        self.cleared.insert(*n);
+        Ok(())
+    }
+    fn set_falcon_owner(&mut self, n: &usize, name: &str) -> Result<()> {
+        self.emit(json!([
+            "setAttribute",
+            format!("n{n}"),
+            "falcon:owner",
+            name
+        ]));
+        self.falcon_owner.insert(*n, name.into());
+        Ok(())
+    }
+    fn set_falcon_catch(&mut self, n: &usize, catch: FalconCatch) -> Result<()> {
+        self.emit(json!([
+            "setAttribute",
+            format!("n{n}"),
+            "falcon:catch",
+            "FalconCatch"
+        ]));
+        self.falcon_catch.insert(*n, catch);
+        Ok(())
+    }
+    fn falcon_owner(&mut self, n: &usize) -> Result<String> {
+        self.emit(json!(["getAttribute", format!("n{n}"), "falcon:owner"]));
+        Ok(self.falcon_owner.get(n).cloned().unwrap_or_default())
+    }
+    fn falcon_catch(&mut self, n: &usize) -> Result<Option<FalconCatch>> {
+        self.emit(json!(["getAttribute", format!("n{n}"), "falcon:catch"]));
+        Ok(self.falcon_catch.get(n).copied())
+    }
+    fn find_npc(&mut self, id: i32) -> Result<Option<usize>> {
+        self.emit(json!(["findNpc", id]));
+        for n in 0..self.npc_locations.len() {
+            if falconry::Host::npc_id(self, &n)? == id {
+                return Ok(Some(n));
+            }
+        }
+        Ok(None)
+    }
+    fn projectile(
+        &mut self,
+        source: &falconry::Who<(), usize>,
+        victim: &falconry::Who<(), usize>,
+        id: i32,
+        start_height: i32,
+        end_height: i32,
+        delay: i32,
+        speed: i32,
+        angle: i32,
+        distance: i32,
+    ) -> Result<()> {
+        self.emit(json!([
+            "projectile",
+            flabel(source),
+            flabel(victim),
+            id,
+            start_height,
+            end_height,
+            delay,
+            speed,
+            angle,
+            distance
+        ]));
+        Ok(())
+    }
+    fn submit_return(&mut self, _: &(), pulse: falconry::ReturnPulse<usize>) -> Result<()> {
+        self.emit(json!(["submitWorld"]));
+        self.falcons.push(pulse);
+        Ok(())
+    }
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        Host::random(self, bound)
+    }
+    fn math_random(&mut self, max: i32) -> Result<i32> {
+        let draws = self.state["mdraws"].as_array_mut().unwrap();
+        if draws.is_empty() {
+            return Err(Error::Index);
+        }
+        let v = draws.remove(0).as_i64().unwrap() as i32;
+        self.emit(json!(["mathRandom", max, v]));
+        Ok(v)
     }
 }
 
@@ -1361,6 +1864,13 @@ pub fn replay(case: &Value) -> Value {
         track_ints: HashMap::new(),
         rewards: Vec::new(),
         track_kind: String::new(),
+        falconry: false,
+        falcon_pulse: None,
+        falcons: Vec::new(),
+        created: HashMap::new(),
+        cleared: HashSet::new(),
+        falcon_owner: HashMap::new(),
+        falcon_catch: HashMap::new(),
     };
     for o in world.state["objects"].as_array().unwrap().clone() {
         let s = world

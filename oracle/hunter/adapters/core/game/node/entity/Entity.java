@@ -27,6 +27,8 @@ public abstract class Entity extends Node {
         W.emit("visualize", W.label(this), animation.getId(), graphics.getId());
         return true;
     }
+    public boolean face(Entity entity) { W.emit("faceEntity", W.label(this), W.label(entity)); return true; }
+    public boolean faceTemporary(Entity entity, int ticks) { W.emit("faceTemporary", W.label(this), W.label(entity), ticks); return true; }
     public void attack(Node node) { W.emit("attack", W.label(this), W.label(node)); }
     public void startDeath(Entity killer) { W.emit("startDeath", W.label(this), W.label(killer)); }
     public void removeAttribute(String key) { getAttributes().removeAttribute(key); }

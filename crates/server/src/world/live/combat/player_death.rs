@@ -410,10 +410,21 @@ impl pd::Host for Live {
     }
     fn fire_unequip(
         &mut self,
-        _: crate::definitions::plugin::Handle,
-        _: &NodeHandle,
+        plugin: crate::definitions::plugin::Handle,
+        player: &NodeHandle,
         _: &ItemHandle,
     ) -> Result<()> {
+        // FalconryPlugin's equipment plugin: its answer is not read here.
+        if plugin
+            .value::<crate::world::live::items::falconry::FalconryEquipment>()
+            .is_some()
+        {
+            let p = crate::world::live::P(player.clone());
+            return self
+                .falconry_equipment_event(&p, "unequip")
+                .map(|_| ())
+                .map_err(binding);
+        }
         refused("equipment plugins' fireEvent(\"unequip\") (content)")
     }
     fn item_name(&mut self, id: i32) -> Result<Option<String>> {

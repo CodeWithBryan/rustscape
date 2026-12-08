@@ -7,6 +7,18 @@ import oracle.W;
 public class NPC extends Entity {
     protected int walkRadius = 11;
     public NPC(int id, Location location) { super(null, location); this.id = id; }
+    private boolean cleared;
+    /** NPC.create(id, location): a plain NPC added to the case's NPCs (its label is its index). */
+    public static NPC create(int id, Location location) {
+        NPC npc = new NPC(id, location);
+        W.npcs.add(npc);
+        W.emit("npcCreate", W.label(npc), id, W.loc(location));
+        return npc;
+    }
+    public void init() { W.emit("npcInit", W.label(this)); }
+    /** clear(): recorded; the NPC is inactive from then on. */
+    public void clear() { W.emit("npcClear", W.label(this)); cleared = true; }
+    @Override public boolean isActive() { return !cleared; }
     @Override public boolean isInvisible() { W.emit("invisible", W.label(this)); return W.npcFlag(this, "invisible"); }
     protected Location getMovementDestination() { W.emit("baseDestination", W.label(this)); return W.npcLocation(this, "base"); }
     public void handleDrops(Player p, Entity killer) { W.emit("baseDrops", W.label(this)); }

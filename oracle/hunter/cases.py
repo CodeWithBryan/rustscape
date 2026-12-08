@@ -12,8 +12,7 @@ SCOPE = (
     "the base getMovementDestination, handleDrops and checkImpact, teleport), Scenery and SceneryBuilder, "
     "GroundItem and GroundItemManager, RegionManager.getObject, GameWorld (ticks, dev mode, Pulser.submit), "
     "AnimationDefinition durations, the item, scenery and NPC names, the definitions' handler maps, ClassScanner, "
-    "OptionHandler, UseWithHandler, NodeUsageEvent, ChanceItem, DeathTask, the zone monitor and FalconryActivityPlugin "
-    "(a stand-in that only answers newInstance), WeightBasedTable (keeps each table's entries in order with the clue "
+    "OptionHandler, UseWithHandler, NodeUsageEvent, ChanceItem, DeathTask, the zone monitor, WeightBasedTable (keeps each table's entries in order with the clue "
     "slot last; excluding and roll are recorded and roll answers the case's declared loot: positions, weights and slots "
     "are the drop-tables corpus's), InteractionListener (keeps the registered handler), TreasureTrailManager.hasClue, "
     "ContentAPI removeItem and addItemOrDrop are recording adapters whose results come from "
@@ -29,7 +28,14 @@ SCOPE = (
     "CommonKebbitEast, PolarKebbitHunting) are compiled unchanged; ForceMovement, CombatStyle, the diary manager, the "
     "dialogue interpreter and ContentAPI's varps are recording adapters, the pitfalls' System.currentTimeMillis() "
     "stamps are compared only far from the wall clock, and the tracking classes' Kotlin Collection.random() is a "
-    "same-package adapter answering the case's declared draws (Random.Default is unseeded in the original)."
+    "same-package adapter answering the case's declared draws (Random.Default is unseeded in the original). "
+    "Falconry (FalconryActivityPlugin with FalconryPlugin and its equipment plugin, FalconCatch, FalconryCatchPulse "
+    "with its return pulse, FalconryZone and PiscFalconryListener) is compiled unchanged; ActivityPlugin, "
+    "ActivityManager, MapZone, ZoneBorders, MapArea, Projectile, HintIconManager and Repository are recording "
+    "adapters, and RandomFunction.getRandom's Math.random() answers the case's declared mdraws (unseeded in the "
+    "original). The driver calls the activity's register, start, enter, leave, teleport and interact, the "
+    "plugin's handle and isWalk, the equipment plugin's fireEvent, the catch pulse's update and stop, the "
+    "return pulse's update and PiscFalconryListener's areaLeave; no stile, login plugin or zone dispatch is run."
 )
 
 ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
@@ -458,8 +464,107 @@ def requests():
             cases.append(dict(state=tracking(kind, locs, z, kdraws=[0] * 8, **changes), ops=[
                 define, op("track", kind=kind, object=start_objects[0], option="inspect")] + inspect_all * 3
                 + attack_all + [op("pulses", n=4), trail]))
+    cases.extend(falconry_cases())
     for i, c in enumerate(cases):
         c["id"] = i
+    return cases
+
+
+FALCON_NAMES = {"5093": "Matthias", "5094": "Gyr Falcon", "5098": "Spotted kebbit", "5099": "Dark kebbit",
+                "5100": "Dashing kebbit"}
+MATTHIAS = dict(id=5093, loc=[2375, 3607, 0], spawn=[2375, 3607, 0])
+
+
+def kebbit(i=5098, at=(2376, 3582, 0)):
+    return dict(id=i, loc=list(at), spawn=list(at))
+
+
+def falconry(**changes):
+    """Group 8: falconry. Matthias is NPC 0, a kebbit NPC 1; the falcon (10024) is worn in the weapon slot."""
+    base = state(name="falconer", levels={"21": 60}, equipment=[10024], weapon=10024, weaponItems=[10023, 10024],
+                 inv={}, free=28, loc=[2376, 3586, 0], npcs=[dict(MATTHIAS), kebbit()], npcNames=FALCON_NAMES,
+                 mdraws=[], draws=[])
+    base.update(changes)
+    return base
+
+
+def falconry_cases():
+    cases = []
+    REG = op("falconryRegister")
+    # FalconCatch, the registrations, the activity's start (login or not, unregistered), enter, leave, teleport,
+    # interact and spawn location.
+    cases.append(dict(state=falconry(), ops=[op("falconTable"), REG]))
+    cases.append(dict(state=falconry(), ops=[op("falconryStart"), REG, op("falconryStart"),
+                                             op("falconryStart", login=True), op("falconryEnter"),
+                                             op("falconryEnter", npc=1), op("falconrySpawn"), op("falconryInteract")]))
+    for inv, equipment, weapon in [({}, [10024], 10024), ({"10023": 1, "10024": 2}, [10023], 10023),
+                                   ({"10023": 3}, [], None), ({}, [1323], 1323)]:
+        for logout in [False, True]:
+            st = falconry(inv=dict(inv), equipment=list(equipment), weapon=weapon)
+            cases.append(dict(state=st, ops=[REG, op("falconryStart"), op("falconryLeave", logout=logout)]))
+        cases.append(dict(state=falconry(inv=dict(inv), equipment=list(equipment), weapon=weapon),
+                          ops=[REG, op("falconryTeleport", type=0), op("falconryTeleport", type=1)]))
+    cases.append(dict(state=falconry(), ops=[REG, op("falconryLeave", npc=1), op("falconryLeave", npc=1, logout=True)]))
+    # FalconryPlugin: "quick-falconry", the walk answers, an unknown option, the equipment plugin's events.
+    cases.append(dict(state=falconry(), ops=[op("falconryOption", npc=0, option="quick-falconry"),
+                                             op("falconryOption", npc=0, option="talk-to")]))
+    falcon = dict(id=5094, loc=[2376, 3583, 0], spawn=[2376, 3583, 0])
+    cases.append(dict(state=falconry(npcs=[dict(MATTHIAS), kebbit(), falcon]),
+                      ops=[op("falconryWalk", npc=0), op("falconryWalk", npc=1), op("falconryWalk", npc=2)]))
+    for zone in ["falconry", None]:
+        cases.append(dict(state=falconry(zone=zone), ops=[
+            REG, op("falconryEquipment", event="unequip", item=10024), op("falconryEquipment", event="equip", item=10024),
+            op("falconryEquipment", event="unequip", item=10023)]))
+    # FalconryCatchPulse: each refusal (too far, the level, hands or shield worn, no weapon, another weapon).
+    catch = op("falconryOption", npc=1, option="catch")
+    for changes in [dict(loc=[2376, 3598, 0]), dict(loc=[2391, 3582, 0]), dict(loc=[2376, 3597, 0]),
+                    dict(levels={"21": 42}), dict(slots={"9": 1059}), dict(slots={"5": 1171}),
+                    dict(equipment=[10024], weapon=None), dict(equipment=[], weapon=1323), dict(equipment=[])]:
+        cases.append(dict(state=falconry(**changes), ops=[REG, catch, UPDATE, UPDATE]))
+    for n, level in [(5099, 56), (5099, 57), (5100, 68), (5100, 69)]:
+        cases.append(dict(state=falconry(levels={"21": level}, npcs=[dict(MATTHIAS), kebbit(n)]),
+                          ops=[REG, catch, UPDATE]))
+    # Catches at several distances (getDistance and the locks), a success and a miss on the Math.random() draw,
+    # each level against each kebbit; a success's falcon, its hint icon, the swoop sound, and the falcon's return
+    # after 100 ticks (the projectile to Matthias); the falcon's pulse without Matthias.
+    world100 = [WORLD] * 100
+    for at in [[2376, 3582, 0], [2376, 3583, 0], [2376, 3586, 0], [2380, 3590, 0], [2376, 3597, 0]]:
+        for draw in [0, 3]:
+            cases.append(dict(state=falconry(loc=at, mdraws=[draw]), ops=[REG, catch] + [UPDATE] * 8 + [WORLD]))
+    for n in [5098, 5099, 5100]:
+        for level, draw in [(69, 1), (69, 2), (99, 1), (60, 2), (99, 0)]:
+            cases.append(dict(state=falconry(levels={"21": level}, npcs=[dict(MATTHIAS), kebbit(n)], mdraws=[draw]),
+                              ops=[REG, catch, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE]))
+    cases.append(dict(state=falconry(mdraws=[3]), ops=[REG, catch, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE] + world100 + [WORLD]))
+    cases.append(dict(state=falconry(mdraws=[3], npcs=[kebbit()]), ops=[
+        REG, op("falconryOption", npc=0, option="catch"), UPDATE, UPDATE, UPDATE, UPDATE, UPDATE] + world100))
+    # The kebbit moved since the pulse began: RandomFunction.random(1, 3) == 2.
+    for draw in [0, 1]:
+        cases.append(dict(state=falconry(draws=[draw]), ops=[REG, catch, op("npcMove", npc=1, to=[2377, 3582, 0]),
+                                                             UPDATE, UPDATE, UPDATE, UPDATE, UPDATE]))
+    # A miss puts the falcon back; a stop unlocks the player.
+    cases.append(dict(state=falconry(mdraws=[0]), ops=[REG, catch, UPDATE, op("stop"), UPDATE, UPDATE]))
+    # "retrieve": another player's falcon, a full inventory, the glove worn or carried, no catch attribute.
+    retrieve = op("falconryOption", npc=2, option="retrieve")
+    for changes in [dict(), dict(free=0), dict(full=True)]:
+        cases.append(dict(state=falconry(mdraws=[3], **changes), ops=[REG, catch, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, retrieve,
+                                                                      retrieve] + world100))
+    cases.append(dict(state=falconry(mdraws=[3]), ops=[
+        REG, catch, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, op("falconryLeave"), retrieve]))
+    cases.append(dict(state=falconry(mdraws=[3]), ops=[
+        REG, catch, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, op("falconryLeave"), op("falconryEquipment", event="unequip", item=10024),
+        retrieve]))
+    cases.append(dict(state=falconry(mdraws=[3], inv={"10023": 1}), ops=[
+        REG, catch, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, op("piscLeave"), retrieve]))
+    cases.append(dict(state=falconry(npcs=[dict(MATTHIAS), kebbit(), falcon]), ops=[retrieve]))
+    cases.append(dict(state=falconry(name="other", mdraws=[3]), ops=[REG, catch, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE, UPDATE,
+                                                                     op("rename", to="falconer"), retrieve]))
+    # PiscFalconryListener: its borders, a player leaving (not at logout), an NPC, and before registration.
+    for logout in [False, True]:
+        cases.append(dict(state=falconry(inv={"10023": 2, "10024": 1}), ops=[REG, op("piscBorders"),
+                                                                             op("piscLeave", logout=logout)]))
+    cases.append(dict(state=falconry(), ops=[REG, op("piscLeave", npc=1)]))
+    cases.append(dict(state=falconry(), ops=[op("piscLeave")]))
     return cases
 
 
