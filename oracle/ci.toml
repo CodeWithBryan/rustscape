@@ -1354,6 +1354,19 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original combat familiar classes: their special moves and pulses (familiar-specials)"
+xtask = ["familiar-specials-oracle", "--check"]
+inputs = [
+  "oracle/familiar-specials/**",
+  "oracle/summoning/generate.py",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/familiar-specials/**",
+]
+
+[[check]]
 name = "Reproduce original cooking recipes: dough, recipe mixes, tea, churns, wine (cooking-recipes)"
 xtask = ["cooking-recipes-oracle", "--check"]
 inputs = [

@@ -190,6 +190,20 @@ def requests():
     cases.append(dict(state=state(stage=50, held={"12047": 1, "12425": 1}, activityStarts=False), ops=[room("climb-up", 28572)]))
     for extra in [{}, dict(held={"2859": 2}), dict(held={"2859": 1}), dict(space=False), dict(attrs={"searched-body": True})]:
         cases.append(dict(state=state(stage=30, **extra), ops=[room("search", 28586), room("search", 28586)]))
+    # FamiliarFeedPlugin and FamiliarItemOptionPlugin (the pet cases, last): their registrations (with a missing baby and
+    # a missing grown definition), food on a pet, a familiar and another NPC, and "drop"/"release" on pet items.
+    for missing in [[], [1555], [12522], [1561], [7771]]:
+        cases.append(dict(state=state(missingDefs=missing), ops=[dict(op="petRegister")]))
+    for with_ in ["pet", "familiar", "npc"]:
+        for food in [321, 1927, 526, 995, -1]:
+            cases.append(dict(state=state(), ops=[{"op": "feed", "with": with_, "food": food}]))
+    for id in [1555, 1561, 7771, 7772, 12522, 995]:
+        for opt in ["drop", "release", "Release", "examine"]:
+            for holding in [{}, {str(id): 1}]:
+                cases.append(dict(state=state(held=holding), ops=[dict(op="petOption", id=id, amount=1, option=opt)]))
+    cases.append(dict(state=state(held={"1555": 1}), ops=[dict(op="petOption", id=1555, amount=2, option="release"),
+                                                         dict(op="petOption", id=1555, amount=1, option="release"),
+                                                         dict(op="petOption", id=1555, amount=1, option="release")]))
     for n, case in enumerate(cases):
         case["id"] = n
     return cases

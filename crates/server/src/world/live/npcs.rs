@@ -176,6 +176,18 @@ impl npc_walk::Services for WalkHost<'_> {
                     .push(super::walk::Deferred::NpcRestoreTimers(node));
                 Ok(())
             }
+            npc::Event::BehaviorRespawn
+                if self
+                    .npcs
+                    .rows
+                    .get(&node)
+                    .is_some_and(|row| super::items::implings::owns(row.id)) =>
+            {
+                // The impling classes' onRespawn needs the whole world.
+                self.deferred
+                    .push(super::walk::Deferred::ImplingRespawn(node));
+                Ok(())
+            }
             npc::Event::BehaviorRespawn | npc::Event::Respawn | npc::Event::PauseAggression(_) => {
                 // Through npc_behaviour with the start-up's NPC store.
                 let owned = npc_behaviour::tick::event(&mut *self.npcs, &node, &event)
@@ -356,6 +368,19 @@ impl Live {
                     .ids
                     .contains(&row.id)
         });
+        // ImplingBehavior's and ImplingSpawnerBehavior's tick
+        // (super::items::implings): both answer true, so the kernel's
+        // behaviour query goes on as RockSlug's does.
+        if reaches_entity_tick
+            && self
+                .inner
+                .npcs
+                .rows
+                .get(&node)
+                .is_some_and(|row| super::items::implings::owns(row.id))
+        {
+            self.implings_npc_tick(node).map_err(npc::Error::Binding)?;
+        }
         if reaches_entity_tick && rockslug {
             crate::world::slayer::combat::rockslug_tick(
                 &mut super::slayer::LiveCombat { live: self },

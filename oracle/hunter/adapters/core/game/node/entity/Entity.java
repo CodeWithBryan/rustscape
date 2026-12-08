@@ -27,6 +27,8 @@ public abstract class Entity extends Node {
         W.emit("visualize", W.label(this), animation.getId(), graphics.getId());
         return true;
     }
+    public boolean face(Entity entity) { W.emit("faceEntity", W.label(this), W.label(entity)); return true; }
+    public boolean faceTemporary(Entity entity, int ticks) { W.emit("faceTemporary", W.label(this), W.label(entity), ticks); return true; }
     public void attack(Node node) { W.emit("attack", W.label(this), W.label(node)); }
     public void startDeath(Entity killer) { W.emit("startDeath", W.label(this), W.label(killer)); }
     public void removeAttribute(String key) { getAttributes().removeAttribute(key); }
@@ -51,5 +53,9 @@ public abstract class Entity extends Node {
         Properties(Entity owner) { this.owner = owner; }
         public Location getSpawnLocation() { return W.spawn(owner); }
         public void setTeleportLocation(Location location) { W.emit("teleport", W.label(owner), W.loc(location)); }
+        /** The NPC's declared "teleport" location. */
+        public Location getTeleportLocation() { W.emit("teleportLocation", W.label(owner)); return W.npcLocation(owner, "teleport"); }
+        /** The player's declared spell ("spell"), null when none is declared. */
+        public W.Spell getSpell() { Object v = W.state.get("spell"); W.emit("spell"); return v == null ? null : new W.Spell(((Number) v).intValue()); }
     }
 }

@@ -4,7 +4,21 @@ import org.json.simple.JSONObject;
 public final class ItemDefinition {
     private final int id;
     private ItemDefinition(int id) { this.id = id; }
-    public static ItemDefinition forId(int id) { return new ItemDefinition(id); }
+    /** Null for an id the case lists in "missingDefs". */
+    public static ItemDefinition forId(int id) {
+        org.json.simple.JSONArray missing = (org.json.simple.JSONArray) oracle.W.state.get("missingDefs");
+        if (missing != null) for (Object m : missing) if (((Number) m).intValue() == id) return null;
+        return new ItemDefinition(id);
+    }
+    /** getHandlers(): a map whose put is recorded. */
+    public java.util.Map<String, Object> getHandlers() {
+        return new java.util.HashMap<String, Object>() {
+            @Override public Object put(String key, Object value) {
+                oracle.W.emit("putHandler", id, key, value.getClass().getName());
+                return null;
+            }
+        };
+    }
     public String getExamine() {
         oracle.W.emit("examine", id);
         JSONObject examine = (JSONObject) oracle.W.state.get("examine");

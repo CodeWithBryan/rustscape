@@ -67,3 +67,49 @@ fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
     W.emit("addItemOrDrop", id, amount)
     W.add(core.game.node.item.Item(id, amount))
 }
+
+/** Adapter: the original's body. */
+fun removeAttribute(entity: Entity, attribute: String) {
+    entity.removeAttribute(attribute.replace("/save:", ""))
+}
+
+/** Adapter: records the call and takes every unit of the id from the declared container (inventory or equipment). */
+@JvmOverloads
+fun <T> removeAll(player: Player, item: T, container: Container = Container.INVENTORY): Boolean {
+    item ?: return false
+    val it = when (item) {
+        is core.game.node.item.Item -> item.id
+        is Int -> item
+        else -> throw IllegalStateException("Invalid value passed as item")
+    }
+    return W.removeAll(it, container.name)
+}
+
+/** Adapter: records the call (the world pulse that hides and clears the NPC is the host's). */
+fun poofClear(npc: core.game.node.entity.npc.NPC) { W.emit("poofClear", W.label(npc)) }
+
+/** Adapter: records the call. */
+fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) { W.emit("interfaceText", string, iface, child) }
+
+/** Adapter: records the call. */
+fun openInterface(player: Player, id: Int) { W.emit("openInterface", id) }
+
+/** Adapter: records the call (no delay is given by the impling classes). */
+@JvmOverloads
+fun sendChat(entity: Entity, message: String, delay: Int = -1) { W.emit("chat", W.label(entity), message, delay) }
+
+/** Adapter: the declared tick, recorded. */
+fun getWorldTicks(): Int { W.emit("worldTicks"); return W.number("ticks") }
+
+/** Adapter: recorded; the entity's attribute map. */
+fun <T> getAttribute(entity: Entity, attribute: String, default: T): T {
+    val v = entity.getAttribute(attribute.replace("/save:", ""), default)
+    W.emit("getAttribute", W.label(entity), attribute, W.json(v))
+    return v
+}
+
+/** Adapter: recorded; the entity's attribute map. */
+fun <T> setAttribute(entity: Entity, attribute: String, value: T) {
+    W.emit("setAttribute", W.label(entity), attribute, W.json(value))
+    entity.setAttribute(attribute.replace("/save:", ""), value)
+}

@@ -187,6 +187,11 @@ impl Live {
             super::hunter::USE_HANDLER => Some(self.hunter_use_handle(player, event).map_err(bind)),
             // SummoningCreationPlugin.ObeliskHandler.handle.
             super::summoning::OBELISK_HANDLER => Some(self.obelisk_use(player).map_err(bind)),
+            // FamiliarFeedPlugin.handle (super::super::familiars::pets).
+            super::super::familiars::pets::FEED_HANDLER => Some(
+                self.pet_feed(player, event)
+                    .map_err(|e| Error::Binding(format!("{e:?}"))),
+            ),
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))
@@ -237,6 +242,10 @@ impl Live {
             }
             // BNetPulse: SkillPulse.stop() (no animation reset).
             if let Some(result) = self.hunter_net_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // FalconryCatchPulse: its stop() (the animation reset, unlock).
+            if let Some(result) = self.falconry_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // RuneCraftPulse: SkillPulse.stop() (no animation reset).
