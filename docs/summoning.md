@@ -354,8 +354,19 @@ four cheese; the crab's Stony Shell (Defence 1 to 5) and net fishing with
 the crab out until shrimps are caught (the crab's passive runs at every
 roll; what it produces is random and only logged); the magpie's Thieving
 Fingers (Thieving 1 to 3); the ibis's Fish Rain (fish on the ground around
-the player). No live check covers the lobster, the turnip or the kyatt,
-the forager tick's production, or a boost changing a skilling roll.
+the player). No live check covers the lobster, the turnip or the kyatt.
+
+The live_world `familiarboosts` scenario checks two things the brief asked
+for. A Hunter boost (arctic bear +7, spirit larupia +5) does not let a
+Hunter 22 player lay a box trap (level 27): the original's Hunter never
+reads `FamiliarManager.getBoost` (only the mining, woodcutting and fishing
+success rolls do) and checks the static level, so the scenario pins the
+refusal ("You need a Hunter level of at least 27 ...") with each familiar
+out. Then a granite crab is summoned at Draynor's net fishing spot and the
+player nets until the forager tick says "Your familar has produced an
+item." (dropping the catch when the inventory fills); the tab's
+withdraw-all moves the produced item (raw cod, raw pike, seaweed or an oyster)
+into the inventory.
 
 The live_world `familiarcombat` scenario (Lumbridge chicken pen, Summoning
 13, Wolf Whistle done): the wolf's Howl on a chicken uses a howl scroll

@@ -1976,6 +1976,7 @@ async fn drive(
                 "familiarcombat" => familiar_combat_scenario(address, saves).await,
                 "familiarskill" => familiar_skill_scenario(address, saves).await,
                 "familiarclasses" => familiar_classes_scenario(address, saves).await,
+                "familiarboosts" => familiar_boosts_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
@@ -2096,6 +2097,7 @@ async fn drive(
     familiar_combat_scenario(address, saves).await;
     familiar_skill_scenario(address, saves).await;
     familiar_classes_scenario(address, saves).await;
+    familiar_boosts_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
@@ -17020,6 +17022,165 @@ async fn familiar_skill_scenario(address: std::net::SocketAddr, saves: &std::pat
         fish(&one)
     );
     dismiss(&mut one, 6991, "the ibis dismissed").await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A familiar's skill boost and a forager's production (docs/summoning.md,
+/// "Skilling familiars"):
+/// - Hunter: the arctic bear (Hunter +7) and the spirit larupia (Hunter +5)
+///   carry their boost (`FamiliarManager.getBoost`), but the pinned Hunter
+///   reads only the static level (no Hunter code calls `getBoost`): with
+///   Hunter 22 and either summoned at the Piscatoris ferrets, "lay" on a
+///   box trap (level 27) is still refused, and the Hunter level the skill
+///   tab shows is unchanged.
+/// - Fishing with a granite crab (a forager) at Draynor's net spot: its
+///   passive produces a fish into its container ("Your familar has
+///   produced an item."), and the tab's withdraw-all hands it over (cod,
+///   pike, seaweed or an oyster).
+async fn familiar_boosts_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let summoner = |save: &mut Value| {
+        save["quests"]["questStages"]
+            .as_array_mut()
+            .expect("the save's quest stages")
+            .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+        save["skills"][23]["static"] = Value::String("99".into());
+        save["skills"][23]["dynamic"] = Value::String("99".into());
+    };
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+    let level = |c: &Client, skill: i32| c.skills.get(&skill).map_or(-1, |s| s.0);
+
+    // Hunter: the boost does not open the box trap's level 27.
+    write_save_with(
+        &players,
+        "traceone",
+        "fambear",
+        [2314, 3506, 0],
+        &[(0, 12057, 1), (1, 12784, 1), (2, 10008, 1)],
+        |save| {
+            summoner(save);
+            save["skills"][21]["static"] = Value::String("22".into());
+            save["skills"][21]["dynamic"] = Value::String("22".into());
+        },
+    );
+    let mut one = enter(address, "fambear").await;
+    for (pouch, npc, name) in [
+        (12057, 6839, "arctic bear"),
+        (12784, 7337, "spirit larupia"),
+    ] {
+        summon(&mut one, pouch, npc, name).await;
+        let hunter = level(&one, 21);
+        let from = one.messages.len();
+        let slot = one.slot_of(93, 10008).expect("the box trap");
+        one.send(item_option1(10008, slot)).await;
+        one.until_pinging(Duration::from_secs(10), "the box trap refused", |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m.starts_with("You need a Hunter level of at least 27"))
+        })
+        .await;
+        assert_eq!(level(&one, 21), 22, "the Hunter level stays 22");
+        assert_eq!(one.slot_of(93, 10008), Some(slot), "the box trap is kept");
+        eprintln!(
+            "familiarboosts: with the {name} (Hunter boost on the object) Hunter {hunter} still refuses the box trap (level 27)"
+        );
+        dismiss(&mut one, npc, "dismissed").await;
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A forager's production: the granite crab while net fishing.
+    write_save_with(
+        &players,
+        "traceone",
+        "famcrab",
+        [3088, 3228, 0],
+        &[(0, 12009, 1), (1, 303, 1)],
+        summoner,
+    );
+    let mut one = enter(address, "famcrab").await;
+    summon(&mut one, 12009, 6796, "the granite crab summoned").await;
+    let spot = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 316)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until_pinging(Duration::from_secs(15), "a net fishing spot", |c| {
+        spot(c).is_some()
+    })
+    .await;
+    let from = one.messages.len();
+    let index = spot(&one).unwrap();
+    one.send(npc_option1(index)).await;
+    let produced = "Your familar has produced an item.";
+    let deadline = Instant::now() + Duration::from_secs(400);
+    let mut ping = Instant::now();
+    while !one.messages[from..].iter().any(|(_, m)| m == produced) {
+        assert!(
+            Instant::now() < deadline,
+            "the crab produced nothing while fishing"
+        );
+        assert!(!one.closed, "famcrab was disconnected");
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+        // Fishing stops when the inventory fills: drop the shrimps and cast again.
+        let shrimps = one.slot_of(93, 317);
+        let used = one
+            .containers
+            .get(&93)
+            .map_or(0, |s| s.values().filter(|(item, _)| *item > 0).count());
+        if used >= 27 {
+            if let Some(slot) = shrimps {
+                one.send(item_option5(317, slot)).await;
+                one.pump(Duration::from_millis(700)).await;
+            }
+            if let Some(index) = spot(&one) {
+                one.send(npc_option1(index)).await;
+            }
+        }
+    }
+    // Withdraw-all from the tab (one slot at least is free).
+    one.pump(Duration::from_secs(1)).await;
+    let fish = [341, 349, 401, 407];
+    let count = |c: &Client| -> i32 {
+        fish.iter()
+            .map(|id| c.slot_of(93, *id).map_or(0, |_| 1))
+            .sum()
+    };
+    let before = count(&one);
+    one.send(if_button(155, 662, 67, -1)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the produced fish withdrawn",
+        |c| count(c) > before,
+    )
+    .await;
+    eprintln!(
+        "familiarboosts: the granite crab produced {:?} while net fishing",
+        fish.iter()
+            .filter(|id| one.slot_of(93, **id).is_some())
+            .collect::<Vec<_>>()
+    );
+    dismiss(&mut one, 6796, "the granite crab dismissed").await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
