@@ -110,6 +110,12 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   return pulses and HouseManager$2 are visit pulses (`Pending::Spawn`, `Pending::Return`). The manager's saved
   fields are written back after every step. Unloading the house's regions clears the servant with the other
   NPCs of the instance (`DynamicRegion.flagInactive`'s `npc.clear()`, world/live/regions.rs).
+- The house teleport tablet (8013, HouseTeleTabOptionListener, ported in `world/global_items/tablets.rs` and
+  checked by global-items-oracle): live, world/live/house_tablet.rs registers its "break" lambda when the scan
+  names the listener and runs `tablets::house_tablet` over a `global_items::Host` that answers the tablet's
+  calls (the house's exit location, `preEnter`, the enter location and `postEnter` through `visit`, the TELETABS
+  teleport, the lock, the inventory) and refuses every other Host call by name. The rest of the global-items
+  library is still not installed (docs/global-items.md).
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -170,7 +176,8 @@ character with the same house and Construction 20 hires Rick (4235) at the Ardou
 bank, it enters the house (the butler 4243 spawned), sends the butler to the bank for planks ("Go to the
 bank/sawmill...", "Go to the bank", "Planks"), receives 26 when the butler returns 11 ticks later ("I have
 returned with what you asked me to"), leaves (the butler gone with the house) and the save holds one use and 4
-planks left in the bank. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+planks left in the bank. Last, "Break" on one of two house tablets (8013) beside the portal teleports it into
+the garden and leaves one tablet. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -236,9 +243,7 @@ BuildRoomDialogue's "You can't build this room inside your dungeon." and "There'
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 WorkbenchListeners'
 flatpack mode (refused by name at the build button), StaySeated (a seated player's move is refused by name), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the house teleport tablet
-(HouseTeleTabOptionListener is ported in `world/global_items`, whose library `--world` does not install:
-docs/global-items.md), the room content (altars, portals, the costume room, the games room,
+portal dialogue's third option, refused by name: the name input prompt), the room content (altars, portals, the costume room, the games room,
 the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known

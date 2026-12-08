@@ -1801,6 +1801,10 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<bones::Bury>().is_some() {
             return self.0.bone_bury(p, n).map_err(lerr);
         }
+        // HouseTeleTabOptionListener's "break" (super::house_tablet).
+        if f.value::<super::house_tablet::Break>().is_some() {
+            return self.0.house_tablet_break(p, n).map_err(lerr);
+        }
         // HerbCleanListener's "clean" (super::herblore).
         if f.value::<herblore::Clean>().is_some() {
             return self.0.herb_clean(p, n).map_err(lerr);

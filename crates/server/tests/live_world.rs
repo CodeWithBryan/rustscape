@@ -21851,6 +21851,56 @@ async fn house_servant_part(
                 .is_some_and(|b| b.iter().any(|i| i["id"] == "960" && i["amount"] == "4"))
     })
     .await;
+
+    house_tablet_part(address, saves, hirer, exit).await;
+}
+
+/// The house teleport tablet (HouseTeleTabOptionListener over
+/// `global_items::tablets::house_tablet`): "Break" on one of two tablets
+/// (8013) beside the Rimmington portal teleports into the house's garden
+/// and takes one tablet; then Leave House.
+async fn house_tablet_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    write_save_with(&players, name, name, exit, &[(0, 8013, 2)], |_| {});
+    let mut one = enter(address, name).await;
+    one.pump(Duration::from_secs(2)).await;
+    let scenes = one.scenes.len();
+    one.send(item_option1(8013, 0)).await;
+    one.until_pinging(Duration::from_secs(20), "the tablet's teleport", |c| {
+        let at = c.position();
+        c.scenes.len() > scenes
+            && c.scenes
+                .last()
+                .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+                .map(|g| [g[0], g[1], g[2]])
+                == Some([232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(
+        inventory.get(&0),
+        Some(&(8013, 1)),
+        "{name}: one tablet broken"
+    );
+    eprintln!("{name}: the house tablet teleported into the garden");
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the
