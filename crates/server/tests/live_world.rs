@@ -17032,8 +17032,10 @@ async fn summoning_creation_part(address: std::net::SocketAddr, saves: &std::pat
 
 /// Combat familiars' special moves (world::summoning::specials, the familiar
 /// combat rules joined): a saved character in the Lumbridge chicken pen with
-/// Wolf Whistle complete, Summoning 13, a spirit wolf pouch with five howl
-/// scrolls and a thorny snail pouch with five slime spray scrolls.
+/// Wolf Whistle complete, Summoning 54, a spirit wolf pouch with five howl
+/// scrolls, a thorny snail pouch with five slime spray scrolls, an abyssal
+/// parasite pouch with five abyssal drain scrolls and a spirit saratrice
+/// pouch with five petrifying gaze scrolls.
 /// - The wolf's Howl (a howl scroll used on a chicken, packet 239 from 662):
 ///   the scroll goes (5 to 4) and the chicken runs off (it moves away from
 ///   where it stood). (The scroll's experience is not checked: the base
@@ -17044,6 +17046,10 @@ async fn summoning_creation_part(address: std::net::SocketAddr, saves: &std::pat
 ///   cannot fight whilst you are not in combat." and no scroll is used.
 /// - The player attacks a chicken, then Slime Spray on it: the scroll goes
 ///   (5 to 4) and the snail's hit pulse runs on the world pulser.
+/// - Summoning 54: the abyssal parasite's Abyssal Drain and the spirit
+///   saratrice's Petrifying Gaze (both drain prayer points) on a chicken in
+///   combat: the scroll goes (5 to 4) and the world keeps running (an NPC's
+///   prayer drain is skipped by name, not sent to the player skills).
 async fn familiar_combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let at = [3232, 3294, 0];
@@ -17052,15 +17058,25 @@ async fn familiar_combat_scenario(address: std::net::SocketAddr, saves: &std::pa
         "traceone",
         "famfight",
         at,
-        &[(0, 12047, 1), (1, 12425, 5), (2, 12019, 1), (3, 12459, 5)],
+        &[
+            (0, 12047, 1),
+            (1, 12425, 5),
+            (2, 12019, 1),
+            (3, 12459, 5),
+            (4, 12035, 1),
+            (5, 12454, 5),
+            (6, 12099, 1),
+            (7, 12458, 5),
+        ],
         |save| {
             save["quests"]["questStages"]
                 .as_array_mut()
                 .expect("the save's quest stages")
                 .push(serde_json::json!({"questId": "146", "questStage": "100"}));
-            save["skills"][23]["static"] = Value::String("13".into());
-            save["skills"][23]["dynamic"] = Value::String("13".into());
-            save["skills"][23]["experience"] = Value::String("2107.0".into());
+            // Summoning 54: the abyssal parasite's level.
+            save["skills"][23]["static"] = Value::String("54".into());
+            save["skills"][23]["dynamic"] = Value::String("54".into());
+            save["skills"][23]["experience"] = Value::String("150872.0".into());
         },
     );
     let mut one = enter(address, "famfight").await;
@@ -17200,7 +17216,61 @@ async fn familiar_combat_scenario(address: std::net::SocketAddr, saves: &std::pa
     one.pump(Duration::from_secs(3)).await;
     eprintln!("famfight: Slime Spray used in combat");
     one.send(if_button(196, 662, 53, -1)).await;
-    one.pump(Duration::from_secs(2)).await;
+    one.until_pinging(Duration::from_secs(10), "the thorny snail dismissed", |c| {
+        nearest_npcs(c, &[6806]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+
+    // The prayer drains on an NPC (Skills.decrementPrayerPoints of an NPC,
+    // skipped by name): the abyssal parasite's Abyssal Drain and the spirit
+    // saratrice's Petrifying Gaze, each on a chicken in combat; the scroll
+    // goes and the world goes on (the player keeps pinging).
+    for (pouch, npc, scroll, what) in [
+        (12035, 6818, 12454, "Abyssal Drain"),
+        (12099, 6879, 12458, "Petrifying Gaze"),
+    ] {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+        let mut drained = false;
+        for (index, tile) in chickens(&one).into_iter().take(4) {
+            eprintln!("famfight attacks chicken {index} at {tile:?} for {what}");
+            one.send(frame(3, &[&la16(index as i32)])).await;
+            one.pump(Duration::from_millis(1800)).await;
+            one.send(spell_on_npc(662, 65, index)).await;
+            let end = Instant::now() + Duration::from_secs(6);
+            let mut ping = Instant::now();
+            while Instant::now() < end && held(&one, scroll) == 5 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            if held(&one, scroll) == 4 {
+                drained = true;
+                break;
+            }
+            one.send(frame(93, &[])).await;
+        }
+        assert!(
+            drained,
+            "{what} used a scroll on a chicken in combat (5 to 4)"
+        );
+        // The world is still running after the drain (it panicked here
+        // when an NPC's prayer drain went to the player-only skills).
+        one.pump(Duration::from_secs(3)).await;
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), "the familiar dismissed", |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.send(frame(93, &[])).await;
+        one.pump(Duration::from_secs(2)).await;
+        eprintln!("famfight: {what} on a chicken in combat");
+    }
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
