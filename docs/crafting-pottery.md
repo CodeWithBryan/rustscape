@@ -4,8 +4,8 @@ Scope: the pinned `content/global/skill/crafting/PotteryPlugin.java` (with
 its inner `FireOvenPlugin` and `FireUseHandler`), `pottery/PotteryItem.java`,
 `pottery/PotteryPulse.java` and `pottery/FirePotteryPulse.java`, with
 `SkillPulse`'s `start`, `pulse` and `stop`. Cooking's
-`FireOptionPotteryPlugin`, tanning, light sources, snelms and the rest
-of the crafting package are not ported; weaving is
+`FireOptionPotteryPlugin`, light sources, snelms and the rest
+of the crafting package (tanning: docs/crafting-armour.md) are not ported; weaving is
 docs/crafting-weaving.md and studded and snakeskin armour
 docs/crafting-armour.md, and light sources and snelms
 docs/crafting-lights.md.

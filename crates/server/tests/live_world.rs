@@ -1926,6 +1926,12 @@ async fn drive(
                 }
                 "combat" => combat_scenario(address, saves).await,
                 "runecrafting" => runecrafting_scenario(address, saves, accounts).await,
+                "abyss" => abyss_scenario(address, saves).await,
+                "werewolf" => werewolf_scenario(address, saves).await,
+                "swamptoad" => swamp_toad_scenario(address, saves).await,
+                "slayerhelm" => slayer_helm_scenario(address, saves).await,
+                "tanning" => tanning_scenario(address, saves).await,
+                "yakarmour" => yak_armour_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -1975,6 +1981,10 @@ async fn drive(
                 "familiar" => familiar_scenario(address, saves).await,
                 "familiarcombat" => familiar_combat_scenario(address, saves).await,
                 "familiarskill" => familiar_skill_scenario(address, saves).await,
+                "familiarclasses" => familiar_classes_scenario(address, saves).await,
+                "familiarboosts" => familiar_boosts_scenario(address, saves).await,
+                "familiarsupport" => familiar_support_scenario(address, saves).await,
+                "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
@@ -2094,6 +2104,10 @@ async fn drive(
     familiar_scenario(address, saves).await;
     familiar_combat_scenario(address, saves).await;
     familiar_skill_scenario(address, saves).await;
+    familiar_classes_scenario(address, saves).await;
+    familiar_boosts_scenario(address, saves).await;
+    familiar_support_scenario(address, saves).await;
+    incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
@@ -2115,6 +2129,12 @@ async fn drive(
     }
     quests_scenario(address, saves).await;
     runecrafting_scenario(address, saves, accounts).await;
+    abyss_scenario(address, saves).await;
+    werewolf_scenario(address, saves).await;
+    swamp_toad_scenario(address, saves).await;
+    slayer_helm_scenario(address, saves).await;
+    tanning_scenario(address, saves).await;
+    yak_armour_scenario(address, saves).await;
     house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
@@ -17364,6 +17384,620 @@ async fn familiar_skill_scenario(address: std::net::SocketAddr, saves: &std::pat
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// Four more familiar classes (docs/summoning.md, "Other familiar classes"),
+/// each special from the tab's button (the owner is the special's node):
+/// - the bloated leech's Blood Drain raises the drained Attack (2 -> 2 +
+///   ceil(10 * 0.2)) and hits the owner for 1 to 5 (`random(1, 5)`);
+/// - the unicorn stallion's Healing Aura heals 15% of 20 lifepoints;
+/// - out of combat the smoke devil's Dust Cloud is refused with the
+///   owner-attackable message and the spirit Tz-Kih's Fireball Assault finds
+///   only the owner and itself: both keep their scrolls.
+async fn familiar_support_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famsupport",
+        [3088, 3228, 0],
+        &[
+            (0, 12061, 1),
+            (1, 12444, 5),
+            (2, 12039, 1),
+            (3, 12434, 5),
+            (4, 12085, 1),
+            (5, 12468, 5),
+            (6, 12808, 1),
+            (7, 12839, 5),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            for (skill, stat, dynamic) in [(23, "99", "99"), (0, "10", "2"), (3, "20", "20")] {
+                save["skills"][skill]["static"] = Value::String(stat.into());
+                save["skills"][skill]["dynamic"] = Value::String(dynamic.into());
+            }
+            save["skills"][3]["lifepoints"] = Value::String("20".into());
+            // ImpactHandler.handleImpact misses every hit on a player who
+            // has not finished the tutorial.
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(
+                    serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}),
+                );
+        },
+    );
+    // The tutorial is complete: the welcome screen first.
+    let mut one = enter_welcomed(address, "famsupport", 8).await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let level = |c: &Client, skill: i32| c.skills.get(&skill).map_or(-1, |s| s.0);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // Bloated leech: Blood Drain.
+    summon(&mut one, 12061, 6843, "the bloated leech summoned").await;
+    assert_eq!(level(&one, 0), 2, "the drained Attack");
+    let before = level(&one, 3);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Blood Drain", |c| {
+        held(c, 12444) == 4 && level(c, 0) >= 4 && level(c, 3) < before
+    })
+    .await;
+    let hitpoints = level(&one, 3);
+    assert!(
+        (before - 5..before).contains(&hitpoints),
+        "a hit of 1 to 5: {before} -> {hitpoints}"
+    );
+    eprintln!(
+        "famsupport: Blood Drain raised Attack 2 -> {}, lifepoints {before} -> {hitpoints}",
+        level(&one, 0)
+    );
+    dismiss(&mut one, 6843, "the bloated leech dismissed").await;
+
+    // Unicorn stallion: Healing Aura.
+    summon(&mut one, 12039, 6822, "the unicorn stallion summoned").await;
+    let hitpoints = level(&one, 3);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Healing Aura", |c| {
+        held(c, 12434) == 4 && level(c, 3) > hitpoints
+    })
+    .await;
+    // (int) (getMaximumLifepoints() * 0.15): 3 of 20.
+    assert_eq!(
+        level(&one, 3),
+        (hitpoints + 3).min(20),
+        "Healing Aura from {hitpoints}"
+    );
+    eprintln!(
+        "famsupport: Healing Aura healed {hitpoints} -> {}",
+        level(&one, 3)
+    );
+    dismiss(&mut one, 6822, "the unicorn stallion dismissed").await;
+
+    // Smoke devil: Dust Cloud out of combat.
+    summon(&mut one, 12085, 6865, "the smoke devil summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Dust Cloud refused", |c| {
+        said(
+            c,
+            from,
+            "Your familiar cannot fight whilst you are not in combat.",
+        )
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(held(&one, 12468), 5, "the dust cloud scroll is kept");
+    eprintln!("famsupport: Dust Cloud refused out of combat");
+    dismiss(&mut one, 6865, "the smoke devil dismissed").await;
+
+    // Spirit Tz-Kih: Fireball Assault with no target.
+    summon(&mut one, 12808, 7361, "the spirit tz-kih summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        held(&one, 12839),
+        5,
+        "the fireball assault scroll is kept: {:?}",
+        &one.messages[from..]
+    );
+    eprintln!(
+        "famsupport: Fireball Assault kept its scroll ({:?})",
+        &one.messages[from..]
+    );
+    dismiss(&mut one, 7361, "the spirit tz-kih dismissed").await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The incubator (docs/summoning.md, "The incubator"): Yanille's incubator
+/// (28352 at 2581, 3079, the one the cache's map places; varbit 4221 shows
+/// the "Take-egg"/"Inspect" incubator 28359 when it is 1).
+/// - A penguin egg used on it is taken and the varbit is set; "Inspect"
+///   names the egg, "Take-egg" refuses an unfinished one, and the logout
+///   save holds the egg's row (`incubation.eggs`) with its end time 30
+///   minutes (3,000 ticks) after the use.
+/// - A save whose egg's end time has passed: the parse's `onRegister` sets
+///   the varbit, the timer's first run (50 ticks after the login) says the
+///   egg has hatched, "Inspect" says so, and "Take-egg" hands over the baby
+///   penguin.
+async fn incubator_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const INCUBATOR: i32 = 28352;
+    const AT: [i32; 2] = [2581, 3079];
+    const EGG: i32 = 12483;
+    const PENGUIN: i32 = 12481;
+    let players = saves.join("players");
+    let varbit = cache_varbit(4221);
+    let said = |c: &Client, from: usize, f: &dyn Fn(&str) -> bool| {
+        c.messages[from..].iter().any(|(_, m)| f(m))
+    };
+
+    write_save(
+        &players,
+        "traceone",
+        "incubone",
+        [2581, 3081, 0],
+        &[(0, EGG, 1)],
+    );
+    let mut one = enter(address, "incubone").await;
+    let start = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    one.send(use_with_scenery(EGG, 0, INCUBATOR, AT[0], AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the egg in the incubator", |c| {
+        c.slot_of(93, EGG).is_none() && client_varbit(c, varbit) == Some(1)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(scenery_option(2, INCUBATOR, AT[0], AT[1])).await;
+    one.until_pinging(Duration::from_secs(10), "Inspect", |c| {
+        said(c, from, &|m| {
+            m.starts_with("There is currently") && m.ends_with("egg incubating.")
+        })
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(scenery_option(1, INCUBATOR, AT[0], AT[1])).await;
+    one.until_pinging(Duration::from_secs(10), "Take-egg refused", |c| {
+        said(c, from, &|m| m == "That egg hasn't finished incubating!")
+    })
+    .await;
+    let before = save_stamp(&players, "incubone");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "incubone",
+        before,
+        "the incubating egg",
+        None,
+        |s| s["core_data"]["timers"]["incubation"]["eggs"].is_array(),
+    )
+    .await;
+    let row = &save["core_data"]["timers"]["incubation"]["eggs"][0];
+    assert_eq!(row[0], "10288", "the egg's region: {row}");
+    assert_eq!(row[1], "0", "a penguin egg: {row}");
+    assert_eq!(row[3], false, "not finished: {row}");
+    let end: i64 = row[2].as_str().unwrap().parse().unwrap();
+    assert!(
+        (start + 1_800_000..start + 1_800_000 + 60_000).contains(&end),
+        "the end time {end} is 30 minutes after the use ({start})"
+    );
+    eprintln!("incubator: the penguin egg went in, Inspect and Take-egg answered, saved {row}");
+
+    write_save_with(
+        &players,
+        "traceone",
+        "incubtwo",
+        // West of the incubator, where the egg's use walks the first
+        // player (an option clicked from 2581, 3081 stops the walk at
+        // 2578, 3081 without arriving; not investigated here).
+        [2580, 3079, 0],
+        &[],
+        |save| {
+            save["core_data"]["timers"] =
+                serde_json::json!({"incubation": {"eggs": [["10288", "0", "1000", false]]}});
+        },
+    );
+    let mut two = enter(address, "incubtwo").await;
+    two.until_pinging(Duration::from_secs(10), "the parsed egg's varbit", |c| {
+        client_varbit(c, varbit) == Some(1)
+    })
+    .await;
+    two.until_pinging(Duration::from_secs(60), "the egg hatched", |c| {
+        said(c, 0, &|m| m.contains("egg has finished hatching."))
+    })
+    .await;
+    let from = two.messages.len();
+    two.send(scenery_option(2, INCUBATOR, AT[0], AT[1])).await;
+    two.until_pinging(Duration::from_secs(15), "Inspect of the hatched egg", |c| {
+        said(c, from, &|m| m == "The egg inside has finished incubating.")
+    })
+    .await;
+    let from = two.messages.len();
+    two.send(scenery_option(1, INCUBATOR, AT[0], AT[1])).await;
+    two.until_pinging(Duration::from_secs(15), "the baby penguin taken", |c| {
+        c.slot_of(93, PENGUIN).is_some() && client_varbit(c, varbit) == Some(0)
+    })
+    .await;
+    assert!(
+        said(&two, from, &|m| m.starts_with("You take your ")
+            && m.ends_with(" out of the incubator.")),
+        "the take message: {:?}",
+        &two.messages[from..]
+    );
+    eprintln!("incubator: the parsed egg hatched and the baby penguin was taken out");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A familiar's skill boost and a forager's production (docs/summoning.md,
+/// "Skilling familiars"):
+/// - Hunter: the arctic bear (Hunter +7) and the spirit larupia (Hunter +5)
+///   carry their boost (`FamiliarManager.getBoost`), but the pinned Hunter
+///   reads only the static level (no Hunter code calls `getBoost`): with
+///   Hunter 22 and either summoned at the Piscatoris ferrets, "lay" on a
+///   box trap (level 27) is still refused, and the Hunter level the skill
+///   tab shows is unchanged.
+/// - Fishing with a granite crab (a forager) at Draynor's net spot: its
+///   passive produces a fish into its container ("Your familar has
+///   produced an item."), and the tab's withdraw-all hands it over (cod,
+///   pike, seaweed or an oyster).
+async fn familiar_boosts_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let summoner = |save: &mut Value| {
+        save["quests"]["questStages"]
+            .as_array_mut()
+            .expect("the save's quest stages")
+            .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+        save["skills"][23]["static"] = Value::String("99".into());
+        save["skills"][23]["dynamic"] = Value::String("99".into());
+    };
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+    let level = |c: &Client, skill: i32| c.skills.get(&skill).map_or(-1, |s| s.0);
+
+    // Hunter: the boost does not open the box trap's level 27.
+    write_save_with(
+        &players,
+        "traceone",
+        "fambear",
+        [2314, 3506, 0],
+        &[(0, 12057, 1), (1, 12784, 1), (2, 10008, 1)],
+        |save| {
+            summoner(save);
+            save["skills"][21]["static"] = Value::String("22".into());
+            save["skills"][21]["dynamic"] = Value::String("22".into());
+        },
+    );
+    let mut one = enter(address, "fambear").await;
+    for (pouch, npc, name) in [
+        (12057, 6839, "arctic bear"),
+        (12784, 7337, "spirit larupia"),
+    ] {
+        summon(&mut one, pouch, npc, name).await;
+        let hunter = level(&one, 21);
+        let from = one.messages.len();
+        let slot = one.slot_of(93, 10008).expect("the box trap");
+        one.send(item_option1(10008, slot)).await;
+        one.until_pinging(Duration::from_secs(10), "the box trap refused", |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m.starts_with("You need a Hunter level of at least 27"))
+        })
+        .await;
+        assert_eq!(level(&one, 21), 22, "the Hunter level stays 22");
+        assert_eq!(one.slot_of(93, 10008), Some(slot), "the box trap is kept");
+        eprintln!(
+            "familiarboosts: with the {name} (Hunter boost on the object) Hunter {hunter} still refuses the box trap (level 27)"
+        );
+        dismiss(&mut one, npc, "dismissed").await;
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A forager's production: the granite crab while net fishing.
+    write_save_with(
+        &players,
+        "traceone",
+        "famcrab",
+        [3088, 3228, 0],
+        &[(0, 12009, 1), (1, 303, 1)],
+        summoner,
+    );
+    let mut one = enter(address, "famcrab").await;
+    summon(&mut one, 12009, 6796, "the granite crab summoned").await;
+    let spot = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 316)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until_pinging(Duration::from_secs(15), "a net fishing spot", |c| {
+        spot(c).is_some()
+    })
+    .await;
+    let from = one.messages.len();
+    let index = spot(&one).unwrap();
+    one.send(npc_option1(index)).await;
+    let produced = "Your familar has produced an item.";
+    let deadline = Instant::now() + Duration::from_secs(400);
+    let mut ping = Instant::now();
+    while !one.messages[from..].iter().any(|(_, m)| m == produced) {
+        assert!(
+            Instant::now() < deadline,
+            "the crab produced nothing while fishing"
+        );
+        assert!(!one.closed, "famcrab was disconnected");
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+        // Fishing stops when the inventory fills: drop the shrimps and cast again.
+        let shrimps = one.slot_of(93, 317);
+        let used = one
+            .containers
+            .get(&93)
+            .map_or(0, |s| s.values().filter(|(item, _)| *item > 0).count());
+        if used >= 27 {
+            if let Some(slot) = shrimps {
+                one.send(item_option5(317, slot)).await;
+                one.pump(Duration::from_millis(700)).await;
+            }
+            if let Some(index) = spot(&one) {
+                one.send(npc_option1(index)).await;
+            }
+        }
+    }
+    // Withdraw-all from the tab (one slot at least is free).
+    one.pump(Duration::from_secs(1)).await;
+    let fish = [341, 349, 401, 407];
+    let count = |c: &Client| -> i32 {
+        fish.iter()
+            .map(|id| c.slot_of(93, *id).map_or(0, |_| 1))
+            .sum()
+    };
+    let before = count(&one);
+    one.send(if_button(155, 662, 67, -1)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the produced fish withdrawn",
+        |c| count(c) > before,
+    )
+    .await;
+    eprintln!(
+        "familiarboosts: the granite crab produced {:?} while net fishing",
+        fish.iter()
+            .filter(|id| one.slot_of(93, **id).is_some())
+            .collect::<Vec<_>>()
+    );
+    dismiss(&mut one, 6796, "the granite crab dismissed").await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The familiar classes ported after the first eighteen (docs/summoning.md,
+/// "Other familiar classes"): a character with Summoning 99 and Wolf
+/// Whistle done in Draynor summons each, uses its special from the tab's
+/// special button (the owner as the node) and checks what it did:
+/// - the war tortoise's Testudo: Defence +9;
+/// - the obsidian golem's Volcanic Strength: Strength +9;
+/// - the spirit terrorbird's Tireless Run: Agility +2;
+/// - the fire titan's Titan's Constitution: lifepoints +8 past the
+///   maximum, then Defence raised by an eighth;
+/// - the abyssal lurker's Abyssal Stealth: Thieving +4 (Agility to the
+///   static level + 4, below the terrorbird's boost); then
+///   "Store" refuses a log ("Your familiar can only hold unnoted essence.").
+///
+/// Each special uses one scroll.
+async fn familiar_classes_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3088, 3228, 0];
+    write_save_with(
+        &players,
+        "traceone",
+        "famclass",
+        at,
+        &[
+            (0, 12031, 1),
+            (1, 12439, 5),
+            (2, 12792, 1),
+            (3, 12826, 5),
+            (4, 12007, 1),
+            (5, 12441, 5),
+            (6, 12802, 1),
+            (7, 12824, 5),
+            (8, 12037, 1),
+            (9, 12427, 5),
+            (10, 1511, 1),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "famclass").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let level = |c: &Client, skill: i32| c.skills.get(&skill).map_or(-1, |s| s.0);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // War tortoise: Testudo.
+    summon(&mut one, 12031, 6815, "the war tortoise summoned").await;
+    let defence = level(&one, 1);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Testudo", |c| {
+        held(c, 12439) == 4 && level(c, 1) == defence + 9
+    })
+    .await;
+    eprintln!(
+        "famclass: Testudo raised Defence {defence} -> {}",
+        level(&one, 1)
+    );
+    dismiss(&mut one, 6815, "the war tortoise dismissed").await;
+
+    // Obsidian golem: Volcanic Strength.
+    summon(&mut one, 12792, 7345, "the obsidian golem summoned").await;
+    let strength = level(&one, 2);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Volcanic Strength", |c| {
+        held(c, 12826) == 4 && level(c, 2) == strength + 9
+    })
+    .await;
+    eprintln!(
+        "famclass: Volcanic Strength raised Strength {strength} -> {}",
+        level(&one, 2)
+    );
+    dismiss(&mut one, 7345, "the obsidian golem dismissed").await;
+
+    // Spirit terrorbird: Tireless Run.
+    summon(&mut one, 12007, 6794, "the spirit terrorbird summoned").await;
+    let agility = level(&one, 16);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Tireless Run", |c| {
+        held(c, 12441) == 4 && level(c, 16) == agility + 2
+    })
+    .await;
+    eprintln!(
+        "famclass: Tireless Run raised Agility {agility} -> {}",
+        level(&one, 16)
+    );
+    dismiss(&mut one, 6794, "the spirit terrorbird dismissed").await;
+
+    // Fire titan: Titan's Constitution.
+    summon(&mut one, 12802, 7355, "the fire titan summoned").await;
+    let hitpoints = level(&one, 3);
+    let defence = level(&one, 1);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Titan's Constitution", |c| {
+        held(c, 12824) == 4 && level(c, 3) == hitpoints + 8
+    })
+    .await;
+    eprintln!(
+        "famclass: Titan's Constitution: lifepoints {hitpoints} -> {}, Defence {defence} -> {}",
+        level(&one, 3),
+        level(&one, 1)
+    );
+    dismiss(&mut one, 7355, "the fire titan dismissed").await;
+
+    // Abyssal lurker: Abyssal Stealth, then a log refused by "Store".
+    summon(&mut one, 12037, 6820, "the abyssal lurker summoned").await;
+    let agility = level(&one, 16);
+    let thieving = level(&one, 17);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Abyssal Stealth", |c| {
+        held(c, 12427) == 4 && level(c, 17) == thieving + 4
+    })
+    .await;
+    // Skills.updateLevel(skill, 4) caps at the static level + 4: the
+    // Agility Tireless Run raised above it is set down to that cap.
+    assert_eq!(level(&one, 16), (agility + 4).min(1 + 4), "Agility capped");
+    let lurker = nearest_npcs(&one, &[6820])[0].0;
+    let from = one.messages.len();
+    let opened = one.opened.len();
+    one.send(npc_option3(lurker as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the store interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 671)
+    })
+    .await;
+    let slot = one.slot_of(93, 1511).expect("the log");
+    one.send(if_button(155, 665, 0, slot)).await;
+    one.until_pinging(Duration::from_secs(10), "the log refused", |c| {
+        said(c, from, "Your familiar can only hold unnoted essence.")
+    })
+    .await;
+    assert_eq!(held(&one, 1511), 1, "the log stays in the inventory");
+    eprintln!(
+        "famclass: Abyssal Stealth: Agility {agility} -> {}, Thieving {thieving} -> {}; the lurker refused a log",
+        level(&one, 16),
+        level(&one, 17)
+    );
+    dismiss(&mut one, 6820, "the abyssal lurker dismissed").await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// Summoning (the live world's familiars): a saved character with Wolf
 /// Whistle complete (quest 146 at stage 100) and Summoning 13 in Lumbridge,
 /// with a spirit wolf pouch (12047), a kitten (1555) and a thorny snail
@@ -22444,6 +23078,511 @@ async fn house_chapel_part(
         |s| s["skills"][5]["experience"] == "27.0",
     )
     .await;
+}
+
+/// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`
+/// has Rune Mysteries complete and Enter the Abyss done (varp 492 = 4, from
+/// the save), so the Edgeville Mage of Zamorak (2257) shows as the
+/// teleporting mage (2259) and its Teleport option takes him to the abyss's
+/// outer ring. Placed by the gap north-east of the centre (the obstacle
+/// 7149, a gap at varbit 625 = 0) with Agility 99, he squeezes through to
+/// the inner ring, then exits through the air rift (7139) to the air altar.
+async fn abyss_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said = |c: &Client, from: usize, line: &str| {
+        c.messages[from..].iter().any(|(_, m)| m.contains(line))
+    };
+    let in_abyss = |c: &Client| {
+        let [x, y, z] = c.position();
+        z == 0 && (3000..3080).contains(&x) && (4800..4870).contains(&y)
+    };
+    let radius = |at: [i32; 3]| {
+        let (dx, dy) = (f64::from(at[0] - 3039), f64::from(at[1] - 4832));
+        (dx * dx + dy * dy).sqrt()
+    };
+    let edgeville = [3105, 3552, 0];
+    write_save_with(&players, "traceone", "abyssman", edgeville, &[], |save| {
+        save["skills"][16]["static"] = Value::String("99".into());
+        save["skills"][16]["dynamic"] = Value::String("99".into());
+        save["quests"]["questStages"] = serde_json::json!([{"questId": "27", "questStage": "100"}]);
+        save["varps"] = serde_json::json!([
+            {"index": "492", "bitArray": [{"offset": "0", "value": "4"}]}
+        ]);
+    });
+    let mut man = enter(address, "abyssman").await;
+    let mage = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 2257)
+            .map(|(i, _)| *i as i32)
+    };
+    man.until(
+        Duration::from_secs(15),
+        "the Mage of Zamorak in view",
+        |c| mage(c).is_some(),
+    )
+    .await;
+    // Teleport is the cache's fourth option of 2259 (2257 shows none).
+    npc_action_until(
+        &mut man,
+        "the mage's teleport",
+        mage,
+        |index| npc_option(4, index),
+        in_abyss,
+    )
+    .await;
+    eprintln!("abyssman: the mage's Teleport to {:?}", man.position());
+    let mut ping = Instant::now();
+    let ring = radius(man.position());
+    assert!(
+        (22.0..27.0).contains(&ring),
+        "the outer ring: radius {ring}"
+    );
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let saved = players.join("abyssman.json");
+    let mut save: Value = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+    save["core_data"]["location"] = Value::String("3052,4854,0".into());
+    std::fs::write(&saved, serde_json::to_string(&save).unwrap()).unwrap();
+    let mut man = enter(address, "abyssman").await;
+    for _ in 0..10 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = man.messages.len();
+    man.send(scenery_option(1, 7149, 3049, 4849)).await;
+    man.until_pinging(Duration::from_secs(40), "the inner ring", |c| {
+        radius(c.position()) < 17.0
+    })
+    .await;
+    assert!(
+        said(
+            &man,
+            from,
+            "You attempt to squeeze through the narrow gap..."
+        ) && said(&man, from, "...and you manage to crawl through."),
+        "the gap's messages: {:?}",
+        &man.messages[from..]
+    );
+    eprintln!("abyssman: through the gap to {:?}", man.position());
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 7139, 3047, 4825)).await;
+    man.until_pinging(Duration::from_secs(40), "the air altar", |c| {
+        c.position() == [2841, 4829, 0]
+    })
+    .await;
+    eprintln!("abyssman: the air rift to the air altar");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// SwampToadPlugin's "remove-legs" (an item definition option handler):
+/// `toadman` holds swamp toads (2150) in slots 0 and 3 and removes the legs
+/// of the one in slot 3, which becomes toad's legs (2152) with the
+/// plugin's message; slot 0 keeps its toad.
+async fn swamp_toad_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let slot = |c: &Client, slot: i32| {
+        c.containers
+            .get(&93)
+            .and_then(|s| s.get(&slot))
+            .map(|i| i.0)
+    };
+    write_save(
+        &players,
+        "traceone",
+        "toadman",
+        [3222, 3218, 0],
+        &[(0, 2150, 1), (3, 2150, 1)],
+    );
+    let mut man = enter(address, "toadman").await;
+    man.until_pinging(Duration::from_secs(10), "the toads", |c| {
+        slot(c, 3) == Some(2150)
+    })
+    .await;
+    let from = man.messages.len();
+    man.send(item_option1(2150, 3)).await;
+    man.until_pinging(Duration::from_secs(10), "the toad's legs", |c| {
+        slot(c, 3) == Some(2152)
+    })
+    .await;
+    man.until_pinging(Duration::from_secs(5), "the plugin's message", |c| {
+        c.messages[from..].iter().any(|(_, m)| {
+            m == "You pull the legs off the toad. Poor toad. At least they'll grow back."
+        })
+    })
+    .await;
+    assert_eq!(slot(&man, 0), Some(2150), "slot 0 keeps its toad");
+    eprintln!("toadman: removed the legs of the toad in slot 3");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// SlayerHelmCraftPlugin's anonymous "disassemble" (an item definition
+/// option handler, the helm's fourth option): `helmfull` (the helm and 25
+/// bronze daggers, two slots free) is told there is no space and keeps the
+/// helm; `helmman` (the helm alone, in slot 2) gets the nose peg, earmuffs,
+/// face mask, black mask and spiny helmet in its place.
+async fn slayer_helm_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let held = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .is_some_and(|s| s.values().any(|i| i.0 == id))
+    };
+    let mut full = vec![(0, 13263, 1)];
+    for slot in 1..26 {
+        full.push((slot, 1205, 1));
+    }
+    write_save(&players, "traceone", "helmfull", [3222, 3218, 0], &full);
+    let mut one = enter(address, "helmfull").await;
+    one.until_pinging(Duration::from_secs(10), "the helm", |c| held(c, 13263))
+        .await;
+    let from = one.messages.len();
+    one.send(item_option4(13263, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "no space", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You don't have enough inventory space.")
+    })
+    .await;
+    assert!(held(&one, 13263), "helmfull keeps the helm");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save(
+        &players,
+        "traceone",
+        "helmman",
+        [3222, 3218, 0],
+        &[(2, 13263, 1)],
+    );
+    let mut man = enter(address, "helmman").await;
+    man.until_pinging(Duration::from_secs(10), "the helm", |c| held(c, 13263))
+        .await;
+    let from = man.messages.len();
+    man.send(item_option4(13263, 2)).await;
+    man.until_pinging(Duration::from_secs(10), "the parts", |c| {
+        !held(c, 13263) && [4168, 4166, 4164, 8921, 4551].iter().all(|&id| held(c, id))
+    })
+    .await;
+    man.until_pinging(Duration::from_secs(5), "the message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You dissasemble your Slayer helm.")
+    })
+    .await;
+    eprintln!("helmman: disassembled the Slayer helm");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Tanning (TanningProduct, TanningInterface): `tanman` trades with Ellis
+/// (2824; Shops' "trade" listener answers with TanningProduct.open, the
+/// interface 324), tans one cowhide into soft leather (opcode 155 on
+/// button 1: a coin, "The tanner tans your cowhide.", the interface
+/// closed), trades again and tans two green dragonhides with the amount
+/// prompt (opcode 199 on button 5, then 2: 40 coins).
+async fn tanning_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let count = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .map(|i| {
+                i.values()
+                    .filter(|(i, _)| *i == id)
+                    .map(|(_, n)| *n)
+                    .sum::<i32>()
+            })
+            .unwrap_or(0)
+    };
+    write_save(
+        &players,
+        "traceone",
+        "tanman",
+        [3274, 3196, 0],
+        &[
+            (0, 995, 100),
+            (1, 1739, 1),
+            (2, 1739, 1),
+            (3, 1753, 1),
+            (4, 1753, 1),
+        ],
+    );
+    let mut one = enter(address, "tanman").await;
+    one.until_pinging(Duration::from_secs(10), "the hides", |c| {
+        count(c, 1753) == 2
+    })
+    .await;
+    let ellis = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 2824)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until_pinging(Duration::from_secs(15), "Ellis", |c| ellis(c).is_some())
+        .await;
+    let opened = one.opened.len();
+    npc_action_until(&mut one, "the tanning interface", ellis, npc_option3, |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 324)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(if_button(155, 324, 1, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the soft leather", |c| {
+        count(c, 1741) == 1 && count(c, 1739) == 1 && count(c, 995) == 99
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "the tanner's message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "The tanner tans your cowhide.")
+    })
+    .await;
+    let opened = one.opened.len();
+    npc_action_until(
+        &mut one,
+        "the tanning interface again",
+        ellis,
+        npc_option3,
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 324),
+    )
+    .await;
+    let from = one.messages.len();
+    one.send(if_button(199, 324, 5, -1)).await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(frame(23, &[&2i32.to_be_bytes()])).await;
+    one.until_pinging(Duration::from_secs(10), "the green leather", |c| {
+        count(c, 1745) == 2 && count(c, 1753) == 0 && count(c, 995) == 59
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "the tanner's message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "The tanner tans 2 green dragonhides for you.")
+    })
+    .await;
+    eprintln!("tanman: tanned a cowhide and two green dragonhides at Ellis");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// YakArmourPlugin (defined by NeitiznotZone): `yakman` (Crafting 99,
+/// needle, thread, three cured yak-hides) uses a hide on the needle, picks
+/// the body (the TWO_OPTION dialogue's "Make 1" of the second item) and
+/// gets the yak-hide body for two hides with "You make yak-hide armour.".
+async fn yak_armour_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let count = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .map(|i| {
+                i.values()
+                    .filter(|(i, _)| *i == id)
+                    .map(|(_, n)| *n)
+                    .sum::<i32>()
+            })
+            .unwrap_or(0)
+    };
+    write_save_with(
+        &players,
+        "traceone",
+        "yakman",
+        [3222, 3218, 0],
+        &[
+            (0, 1733, 1),
+            (1, 1734, 5),
+            (2, 10820, 1),
+            (3, 10820, 1),
+            (4, 10820, 1),
+        ],
+        |save| {
+            save["skills"][12]["static"] = Value::String("99".into());
+            save["skills"][12]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "yakman").await;
+    one.until_pinging(Duration::from_secs(10), "the hides", |c| {
+        count(c, 10820) == 3
+    })
+    .await;
+    let texts = one.texts.len();
+    one.send(use_item_on_item(10820, 2, 1733, 0)).await;
+    one.until_pinging(Duration::from_secs(20), "the yak dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at >> 16 == 303 && t.contains("Yak-hide"))
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(continue_option(303, 10)).await;
+    one.until_pinging(Duration::from_secs(20), "the yak-hide body", |c| {
+        count(c, 10822) == 1 && count(c, 10820) == 1
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "the message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You make yak-hide armour.")
+    })
+    .await;
+    eprintln!("yakman: made a yak-hide body");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Werewolf agility course (AgilityCourse). `wolfguest` (no ring of
+/// charos) opens the Canifis trapdoor and is turned away by the werewolf
+/// guard's NPC dialogue; `wolfman` (ring of charos worn, Agility and
+/// Strength 99) climbs down to the course, jumps the first stepping stone
+/// (the destination override walks him to the stone before it), jumps a
+/// hurdle (20 experience) and rides the death slide (never failing at these
+/// levels and weight: 200 experience, landing at its end).
+async fn werewolf_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said = |c: &Client, from: usize, line: &str| {
+        c.messages[from..].iter().any(|(_, m)| m.contains(line))
+    };
+    let xp = |c: &Client| c.skills.get(&16).map_or(0, |(_, e)| *e);
+    let trapdoor = [3543, 3463, 0];
+    write_save(&players, "traceone", "wolfguest", trapdoor, &[]);
+    let mut guest = enter(address, "wolfguest").await;
+    let mut ping = Instant::now();
+    for _ in 0..5 {
+        guest
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    guest.send(scenery_option(1, 5131, 3543, 3462)).await;
+    for _ in 0..10 {
+        guest
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let texts = guest.texts.len();
+    guest.send(scenery_option(1, 5132, 3543, 3462)).await;
+    guest
+        .until_pinging(Duration::from_secs(15), "the guard's refusal", |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t.contains("You can't go down there, human."))
+        })
+        .await;
+    assert_eq!(guest.position(), trapdoor, "wolfguest stays above");
+    eprintln!("wolfguest: turned away by the werewolf guard");
+    guest.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let wolfman = |at: [i32; 3]| {
+        write_save_with(&players, "traceone", "wolfman", at, &[], |save| {
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "12", "id": "4202", "amount": "1", "charge": "1000"}
+            ]);
+            for skill in [2, 16] {
+                save["skills"][skill]["static"] = Value::String("99".into());
+                save["skills"][skill]["dynamic"] = Value::String("99".into());
+            }
+            // tutorial:complete: Skills.addExperience caps the experience
+            // of an unfinished tutorial at 175.
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(
+                    serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}),
+                );
+        });
+    };
+    wolfman(trapdoor);
+    let mut man = enter_welcomed(address, "wolfman", 0).await;
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 5131, 3543, 3462)).await;
+    for _ in 0..10 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 5132, 3543, 3462)).await;
+    man.until_pinging(Duration::from_secs(15), "the course below", |c| {
+        c.position() == [3549, 9865, 0]
+    })
+    .await;
+    eprintln!("wolfman: down the trapdoor to {:?}", man.position());
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The first stepping stone (index 1): the override's destination is
+    // the stone before it.
+    wolfman([3538, 9871, 0]);
+    let mut man = enter_welcomed(address, "wolfman", 0).await;
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 35996, 3538, 9875)).await;
+    man.until_pinging(Duration::from_secs(20), "the stepping stone", |c| {
+        c.position() == [3538, 9875, 0]
+    })
+    .await;
+    eprintln!("wolfman: over the first stepping stone");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A hurdle from its south side.
+    wolfman([3539, 9890, 0]);
+    let mut man = enter_welcomed(address, "wolfman", 0).await;
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let before = xp(&man);
+    man.send(scenery_option(1, 5133, 3539, 9893)).await;
+    man.until_pinging(Duration::from_secs(20), "over the hurdle", |c| {
+        c.position()[1] > 9893 && xp(c) > before
+    })
+    .await;
+    assert_eq!(xp(&man) - before, 20, "the hurdle's experience");
+    eprintln!("wolfman: over the hurdle to {:?}", man.position());
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The death slide.
+    wolfman([3528, 9908, 0]);
+    let mut man = enter_welcomed(address, "wolfman", 0).await;
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let before = xp(&man);
+    let from = man.messages.len();
+    man.send(scenery_option(1, 5139, 3528, 9911)).await;
+    man.until_pinging(Duration::from_secs(40), "the end of the death slide", |c| {
+        c.position() == [3528, 9873, 0] && xp(c) > before
+    })
+    .await;
+    assert_eq!(xp(&man) - before, 200, "the death slide's experience");
+    assert!(
+        said(
+            &man,
+            from,
+            "You bravely cling on to the death slide by your teeth ..."
+        ) && said(&man, from, ".. and land safely on your feet."),
+        "the death slide's messages: {:?}",
+        &man.messages[from..]
+    );
+    eprintln!("wolfman: down the death slide");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

@@ -55,6 +55,7 @@ pub mod crafting_leather;
 pub mod crafting_lights;
 pub mod crafting_pottery;
 pub mod crafting_stations;
+pub mod crafting_tanning;
 pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
@@ -73,6 +74,7 @@ pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
 pub mod implings;
+pub mod incubator;
 pub mod leprechaun;
 pub mod milking;
 pub mod mining;
@@ -914,17 +916,29 @@ impl Base for Ctx<'_> {
         })?;
         Ok(found.map(|p| Node::Player(p.0)))
     }
-    fn shown_npc(&mut self, npc: &Node, _: &Node) -> Result<Node> {
-        // NPC.getShownNPC: the NPC itself unless its definition has child
-        // ids (a varbit/varp morph), which are not resolved here.
-        let Node::Npc(h) = npc else {
+    fn shown_npc(&mut self, npc: &Node, player: &Node) -> Result<Node> {
+        // NPC.getShownNPC: the child a morphing NPC shows the player
+        // (super::runtime_npcs).
+        let (Node::Npc(h), Node::Player(p)) = (npc, player) else {
             return Err(Error::Cast);
         };
-        let row = self.0.inner.npcs.rows.get(&h.node).ok_or(Error::Null)?;
-        if row.definition.read().child_npc_ids.is_some() {
-            return refused("NPC.getShownNPC for a morphing NPC (child ids)");
+        if !self.0.inner.npcs.rows.contains_key(&h.node) {
+            return Err(Error::Null);
         }
-        Ok(npc.clone())
+        let shown = self
+            .0
+            .shown_npc_node(h.node, &P(p.clone()))
+            .map_err(|e| Error::Binding(Some(e)))?;
+        if shown == h.node {
+            return Ok(npc.clone());
+        }
+        let handle = self
+            .0
+            .inner
+            .state
+            .retain_node(shown)
+            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))?;
+        Ok(Node::Npc(handle))
     }
     fn ground(&mut self, id: i32, location: [i32; 3], player: &Node) -> Result<Option<Node>> {
         let p = self.player_of(player)?;
@@ -1115,6 +1129,39 @@ impl item_option::Context for Ctx<'_> {
             return self
                 .0
                 .runecrafting_handle(&p, &node, None, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_swamp_toad_plugin(&h) {
+            // SwampToadPlugin's "remove-legs" (super::herblore_tools):
+            // `((Item) node).getSlot()`.
+            let p = self.player_of(player)?;
+            let slot = match node {
+                Node::Item(item) => Some(item.read().index),
+                Node::Ground(g) => Some(g.read().item.read().index),
+                _ => None,
+            };
+            return self
+                .0
+                .swamp_toad_handle(&p, slot)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_activate_enchanted_gem(&h) {
+            // ActivateEnchantedGem (super::talk; EnchantedGemListener's
+            // "activate" answers first).
+            let p = self.player_of(player)?;
+            return self
+                .0
+                .activate_enchanted_gem(&p)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_slayer_helm_disassemble(&h) {
+            // SlayerHelmCraftPlugin's anonymous "disassemble" (super::slayer):
+            // `node.asItem()`.
+            let p = self.player_of(player)?;
+            let item = Self::item(node)?;
+            return self
+                .0
+                .slayer_helm_disassemble(&p, item)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
         if Live::is_rune_pouch_plugin(&h) {
@@ -1767,6 +1814,14 @@ impl listeners::Context for Ctx<'_> {
                 .agility_listener_on(&listener, &player, object)
                 .map_err(lerr);
         }
+        // The Werewolf agility course's handlers (super::agility::werewolf).
+        if let Some(listener) = f.value::<agility::werewolf::WerewolfFn>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(object) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self.0.werewolf_on(&listener, &player, object).map_err(lerr);
+        }
         // BrimhavenListeners' handlers (super::agility).
         if let Some(listener) = f.value::<agility::BrimListener>() {
             let player = self.player_of(p).map_err(lerr)?;
@@ -1795,6 +1850,13 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // IncubatorHandler's "inspect" and "take-egg" (super::incubator).
+        if f.value::<incubator::Inspect>().is_some() {
+            return self.0.incubator_option(false, p).map_err(lerr);
+        }
+        if f.value::<incubator::TakeEgg>().is_some() {
+            return self.0.incubator_option(true, p).map_err(lerr);
+        }
         // BarbFishInteractionListeners (super::barbarian).
         if f.value::<barbarian::SearchBed>().is_some() {
             return self.0.barbarian_search_bed(p, n).map_err(lerr);
@@ -1806,6 +1868,10 @@ impl listeners::Context for Ctx<'_> {
         // lambdas (super::runecrafting).
         if f.value::<runecrafting::RuinEnter>().is_some() {
             return self.0.ruin_enter(p, n).map_err(lerr);
+        }
+        // AbyssPlugin's `on` lambdas (super::runecrafting).
+        if let Some(listener) = f.value::<runecrafting::AbyssOn>() {
+            return self.0.abyss_on(listener.0, p, n).map_err(lerr);
         }
         if f.value::<runecrafting::RuinEquip>().is_some() {
             return self.0.ruin_equip(p).map_err(lerr);

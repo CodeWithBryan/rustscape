@@ -1,4 +1,4 @@
-# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid, the Brimhaven arena and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`, `world::agility_brimhaven`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid, the Brimhaven arena, the Werewolf course and skullball and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`, `world::agility_brimhaven`, `world::agility_werewolf`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
@@ -19,9 +19,13 @@ Pyramid (`pyramid/`: AgilityPyramidCourse, AgilityPyramidZone,
 MovingBlockNPC and RollingBlock), and the Brimhaven arena (`brimhaven/`:
 BrimhavenCourse, BrimhavenArena, FloorSpikes, SpinningBlades, BladeTrap,
 DartTrap and PressurePad, with `content/global/handlers/iface/AgilityTicketInterface.java`,
-the ticket exchange). The Werewolf course and skullball (the pinned
-source has no Ape Atoll course) and BarbarianGuardDialogue are not
-ported.
+the ticket exchange), and the Werewolf course
+(`content/region/morytania/werewolfagility/`: AgilityCourse and
+SkullballCourse with SkullballBehavior). The course's dialogues
+(AgilityBossDialogue, SkullballBossDialogue, SkullballTrainerDialogue,
+WerewolfGuardDialogue and AgilityTrainerDialogue's "give-stick" listener)
+and BarbarianGuardDialogue are not ported; the pinned source has no Ape
+Atoll course.
 
 | original | here |
 |---|---|
@@ -50,6 +54,9 @@ ported.
 | BrimhavenArena `configure`, `enter`, `leave`, `interact`, `move`, `locationUpdate`, `setDispenser`, `handlePlankSwitching`, `PlankSet`, `DISPENSERS`, `LOCATION_TRAPS`, `sawBladeActive` and its Pulse | `arena_configure`, `arena_enter`, `arena_leave`, `arena_interact`, `arena_move`, `arena_location_update`, `set_dispenser`, `PLANK_SETS`, `dispensers`, `TRAPS`, `BrimHost::{dispenser, brim_trap, saw_blade_active}`, `BrimPulse::Arena` |
 | FloorSpikes, SpinningBlades, BladeTrap, DartTrap and PressurePad `handle` and their Pulses | `trap_handle` (`Trap`), `BrimPulse::{Spikes, Blades, Saw, Darts, Pad}` |
 | AgilityTicketInterface `newInstance` and `handle`, StringUtils.formatDisplayName | `ticket_configure`, `ticket_handle`, `format_display_name` |
+| Werewolf AgilityCourse `defineListeners` (the trapdoor, ladder, stepping stones, hurdles, pipes, skull slope and death slide), `defineDestinationOverrides`, its queued scripts, `defineAreaBorders`, `areaLeave` and the companion `nearestWerewolfSay` | `agility_werewolf::{define_listeners, define_destination_overrides, handle, stone_destination, script, course_borders, course_area_leave}` (`Handler`, `Script`, `STONES`) |
+| SkullballCourse `defineListeners` (tap, kick, shoot, show-goal), `startBall`, `clearBall`, `nearestWerewolfSay`, `defineAreaBorders`, `areaLeave`, `calcTime`, `calcExp`; SkullballBehavior `tick`, `onRemoval`, `defineAreaBorders`, `areaLeave`, `moveBall`, `generatePath`, `showGoal` | `start_ball`, `clear_ball`, `skullball_borders`, `skullball_area_leave`, `calc_time`, `calc_exp`, `tick`, `on_removal`, `behavior_borders`, `behavior_area_leave`, `move_ball`, `show_goal` (`Behavior`, `GOALS`) |
+| `RandomFunction.getSkillSuccessChance`, Kotlin's `sortedWith` (JDK 11 TimSort, `world::java_sort`) | `skill_success_chance`, `java_sort::sort` |
 
 The bodies are functions over `agility::Host`, which extends
 `force_movement::Host` (the pyramid's over `agility_pyramid::PyramidHost`,
@@ -59,8 +66,9 @@ these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (9394 cases; the Brimhaven arena's are
-  the last 1587) is recorded from the
+- `fixtures/agility/oracle.jsonl` (10018 cases; the Brimhaven arena's are
+  cases 7807 to 9393 and the Werewolf course's and skullball's the last
+  624) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -504,3 +512,25 @@ option handler of its ids.
   variant whose body runs with the whole world.
 - Run `RS09_LIVE_SCENARIOS=agilitymore` (and the gather scenario's earlier
   agility parts) after touching the live binding.
+- The Werewolf course is `world/agility_werewolf.rs` over its own
+  `agility_werewolf::Host` (which extends the grapples'); its corpus cases
+  are the last 624 and seed Kotlin's `Random.Default` (ThreadLocalRandom)
+  per case from `tlrSeed`. Keep the quirks the corpus pins:
+  `findLocalNPCs(location, 1663)` passes the trainer's id as the distance
+  (the nearest NPC of any id talks), the nearest-werewolf comparator
+  `(a.dist - b.dist).toInt()` is not transitive and is sorted with the
+  JDK's TimSort (`world::java_sort`, whose contract failure is an error),
+  and one SkullballBehavior instance (its `clearTime`) is shared by every
+  ball. Live it is `live/items/agility/werewolf.rs`: the course's
+  listeners are `WerewolfFn` entries of the registry (scenery, the stones'
+  override from `listener_movement`), its scripts `Queued::Werewolf`, its
+  MapArea the zone `AgilityCourseMapArea`. The skullball is not bound
+  (its ball is made only by the unported SkullballBossDialogue) and its
+  services refuse by name. Live, `findLocalNPCs(location, 1663)` walks
+  only the chunks that hold an NPC, in the original's order and with its
+  distance filter (the live chunk query refuses the 417 by 417 chunks the
+  original visits; the region loads of the empty ones are skipped, a
+  documented difference); `sendChat` of the player is its ForceChat mask
+  (docs/prepared-masks.md); ContentAPI `forceMove` without a direction
+  takes `Direction.getDirection` of the delta's larger axis, as the
+  original. Run `RS09_LIVE_SCENARIOS=werewolf` after touching it.

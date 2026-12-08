@@ -11,7 +11,7 @@ what must be preserved.
   world's `farming` scenario (`RS09_LIVE_SCENARIOS=farming`) after any
   change to `world/live/farming.rs`, `world/live/items/farming.rs`,
   `world/live/items/seedlings.rs`, the farmed-tree arms of
-  `world/live/items/woodcutting.rs`, the CropGrowth arms of the command host or the timers' `Farmed` wrapper.
+  `world/live/items/woodcutting.rs`, the CropGrowth arms of the command host or the timers' `Farmed` wrapper (which also answers the summoning incubator's IncubatorTimer: run the live_world `incubator` scenario too, docs/summoning.md).
   Preserve the 6,369 cases. The leprechaun dialogues are content-kit ports
   (`world/content/global/tool_leprechaun*_dialogue.rs`): after a change
   there run `cargo xtask tool-leprechaun-dialogue-oracle --check`,

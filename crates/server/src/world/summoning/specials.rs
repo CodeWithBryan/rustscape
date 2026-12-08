@@ -17,6 +17,10 @@
 //! (oracle/familiar-specials), replayed by `tests/familiar_specials.rs`.
 //! See docs/summoning.md.
 
+pub mod other;
+pub mod support;
+pub use other::{allowed, gaze_skill, is_charged, owner_special_graphics, text};
+
 /// A tile.
 pub type Loc = [i32; 3];
 
@@ -27,6 +31,8 @@ pub enum Error {
     Null,
     /// `ClassCastException` (`(Entity) special.getNode()` of a plain node).
     Cast,
+    /// `IndexOutOfBoundsException` (`SpiritTzKihNPC`'s list read).
+    Index,
     /// A service of the binding failed.
     Binding(String),
 }
@@ -117,6 +123,13 @@ pub enum SpecialPulse<N> {
     /// `IbisNPC`'s `Pulse(3, owner, this)`: two fish dropped around the
     /// owner.
     Ibis { owner: N },
+    /// `CockatriceFamiliarNPC.petrifyingGaze`'s `Pulse(1, owner, familiar,
+    /// target)`: the drain, a projectile and a hit of up to 10.
+    Gaze {
+        familiar: N,
+        target: Option<N>,
+        skill: i32,
+    },
 }
 
 /// The pinned `Skills` ids the classes use.
@@ -196,6 +209,68 @@ pub enum Class {
     Magpie,
     EvilTurnip,
     SpiritKyatt,
+    // ---- the classes of `other` (see there)
+    AbyssalLurker,
+    AbyssalParasite,
+    BarkerToad,
+    BullAnt,
+    SpiritTerrorbird,
+    WarTortoise,
+    SpiritKalphite,
+    KaramthulhuOverlord,
+    LavaTitan,
+    PrayingMantis,
+    SpiritDagannoth,
+    SwampTitan,
+    TalonBeast,
+    GiantEnt,
+    ObsidianGolem,
+    Wolpertinger,
+    ElementalTitan(Element),
+    GeyserTitan,
+    HoneyBadger,
+    VampireBat,
+    SpiritMosquito,
+    DesertWyrm,
+    StrangerPlant,
+    Cockatrice(Gaze),
+    // ---- the classes of `support` (see there)
+    BloatedLeech,
+    UnicornStallion,
+    SpiritTzKih,
+    SmokeDevil,
+}
+
+/// The three `ElementalTitanNPC` classes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Element {
+    Fire,
+    Ice,
+    Moss,
+}
+
+/// The seven classes `CockatriceFamiliarNPC.newInstance` defines, in its
+/// order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Gaze {
+    Cockatrice,
+    Guthatrice,
+    Zamatrice,
+    Pengatrice,
+    Coraxatrice,
+    Vulatrice,
+    Saratrice,
+}
+impl Gaze {
+    pub const ALL: [Gaze; 7] = [
+        Gaze::Cockatrice,
+        Gaze::Guthatrice,
+        Gaze::Zamatrice,
+        Gaze::Pengatrice,
+        Gaze::Coraxatrice,
+        Gaze::Vulatrice,
+        Gaze::Saratrice,
+    ];
 }
 
 /// What a class's `construct(owner, id)` passes to its super constructor,
@@ -224,14 +299,36 @@ pub struct Construction {
 }
 
 impl Class {
-    /// Every class, in the class scan's order of the pinned build.
-    pub const ALL: [Class; 18] = [
+    /// Every class, in the class scan's order of the pinned build
+    /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
+    /// their `newInstance` order).
+    pub const ALL: [Class; 54] = [
+        Class::AbyssalLurker,
+        Class::AbyssalParasite,
         Class::AlbinoRat,
         Class::ArcticBear,
+        Class::BarkerToad,
+        Class::BloatedLeech,
+        Class::BullAnt,
+        Class::Cockatrice(Gaze::Cockatrice),
+        Class::Cockatrice(Gaze::Guthatrice),
+        Class::Cockatrice(Gaze::Zamatrice),
+        Class::Cockatrice(Gaze::Pengatrice),
+        Class::Cockatrice(Gaze::Coraxatrice),
+        Class::Cockatrice(Gaze::Vulatrice),
+        Class::Cockatrice(Gaze::Saratrice),
+        Class::DesertWyrm,
         Class::EvilTurnip,
+        Class::ElementalTitan(Element::Fire),
+        Class::GeyserTitan,
+        Class::GiantEnt,
         Class::GraniteCrab,
         Class::GraniteLobster,
+        Class::HoneyBadger,
         Class::Ibis,
+        Class::ElementalTitan(Element::Ice),
+        Class::KaramthulhuOverlord,
+        Class::LavaTitan,
         Class::Magpie,
         Class::Minotaur(Metal::Bronze),
         Class::Minotaur(Metal::Iron),
@@ -239,12 +336,43 @@ impl Class {
         Class::Minotaur(Metal::Mithril),
         Class::Minotaur(Metal::Adamant),
         Class::Minotaur(Metal::Rune),
+        Class::ElementalTitan(Element::Moss),
+        Class::ObsidianGolem,
+        Class::PrayingMantis,
+        Class::SmokeDevil,
+        Class::SpiritDagannoth,
         Class::SpiritJelly,
+        Class::SpiritKalphite,
         Class::SpiritKyatt,
         Class::SpiritLarupia,
+        Class::SpiritMosquito,
+        Class::SpiritTerrorbird,
+        Class::SpiritTzKih,
         Class::SpiritWolf,
+        Class::StrangerPlant,
+        Class::SwampTitan,
+        Class::TalonBeast,
         Class::ThornySnail,
+        Class::UnicornStallion,
+        Class::VampireBat,
+        Class::WarTortoise,
+        Class::Wolpertinger,
     ];
+
+    /// The class scan names a class defining several of these in its
+    /// `newInstance` (`MinotaurFamiliarNPC`, `CockatriceFamiliarNPC`):
+    /// that class's name, or none.
+    pub fn definer(self) -> Option<&'static str> {
+        match self {
+            Class::Minotaur(_) => {
+                Some("content.global.skill.summoning.familiar.MinotaurFamiliarNPC")
+            }
+            Class::Cockatrice(_) => {
+                Some("content.global.skill.summoning.familiar.CockatriceFamiliarNPC")
+            }
+            _ => None,
+        }
+    }
 
     /// The original's class name.
     pub fn name(self) -> &'static str {
@@ -261,6 +389,68 @@ impl Class {
             Class::Magpie => "content.global.skill.summoning.familiar.MagpieNPC",
             Class::EvilTurnip => "content.global.skill.summoning.familiar.EvilTurnipNPC",
             Class::SpiritKyatt => "content.global.skill.summoning.familiar.SpiritKyattNPC",
+            Class::AbyssalLurker => "content.global.skill.summoning.familiar.AbyssalLurkerNPC",
+            Class::AbyssalParasite => "content.global.skill.summoning.familiar.AbyssalParasiteNPC",
+            Class::BarkerToad => "content.global.skill.summoning.familiar.BarkerToadNPC",
+            Class::BullAnt => "content.global.skill.summoning.familiar.BullAntNPC",
+            Class::SpiritTerrorbird => {
+                "content.global.skill.summoning.familiar.SpiritTerrorbirdNPC"
+            }
+            Class::WarTortoise => "content.global.skill.summoning.familiar.WarTortoiseNPC",
+            Class::SpiritKalphite => "content.global.skill.summoning.familiar.SpiritKalphiteNPC",
+            Class::KaramthulhuOverlord => {
+                "content.global.skill.summoning.familiar.KaramthulhuOverlordNPC"
+            }
+            Class::LavaTitan => "content.global.skill.summoning.familiar.LavaTitanNPC",
+            Class::PrayingMantis => "content.global.skill.summoning.familiar.PrayingMantisNPC",
+            Class::SpiritDagannoth => "content.global.skill.summoning.familiar.SpiritDagannothNPC",
+            Class::SwampTitan => "content.global.skill.summoning.familiar.SwampTitanNPC",
+            Class::TalonBeast => "content.global.skill.summoning.familiar.TalonBeastNPC",
+            Class::GiantEnt => "content.global.skill.summoning.familiar.GiantEntNPC",
+            Class::ObsidianGolem => "content.global.skill.summoning.familiar.ObsidianGolemNPC",
+            Class::Wolpertinger => "content.global.skill.summoning.familiar.WolpertingerNPC",
+            Class::ElementalTitan(Element::Fire) => {
+                "content.global.skill.summoning.familiar.FireTitanNPC"
+            }
+            Class::ElementalTitan(Element::Ice) => {
+                "content.global.skill.summoning.familiar.IceTitanNPC"
+            }
+            Class::ElementalTitan(Element::Moss) => {
+                "content.global.skill.summoning.familiar.MossTitanNPC"
+            }
+            Class::GeyserTitan => "content.global.skill.summoning.familiar.GeyserTitanNPC",
+            Class::HoneyBadger => "content.global.skill.summoning.familiar.HoneyBadgerNPC",
+            Class::VampireBat => "content.global.skill.summoning.familiar.VampireBatNPC",
+            Class::SpiritMosquito => "content.global.skill.summoning.familiar.SpiritMosquitoNPC",
+            Class::DesertWyrm => "content.global.skill.summoning.familiar.DesertWyrmNPC",
+            Class::StrangerPlant => "content.global.skill.summoning.familiar.StrangerPlantNPC",
+            Class::BloatedLeech => "content.global.skill.summoning.familiar.BloatedLeechNPC",
+            Class::UnicornStallion => "content.global.skill.summoning.familiar.UnicornStallionNPC",
+            Class::SpiritTzKih => "content.global.skill.summoning.familiar.SpiritTzKihNPC",
+            Class::SmokeDevil => "content.global.skill.summoning.familiar.SmokeDevilNPC",
+            Class::Cockatrice(gaze) => match gaze {
+                Gaze::Cockatrice => {
+                    "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
+                }
+                Gaze::Guthatrice => {
+                    "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritGuthatrice"
+                }
+                Gaze::Zamatrice => {
+                    "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritZamatrice"
+                }
+                Gaze::Pengatrice => {
+                    "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritPengatrice"
+                }
+                Gaze::Coraxatrice => {
+                    "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCoraxatrice"
+                }
+                Gaze::Vulatrice => {
+                    "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritVulatrice"
+                }
+                Gaze::Saratrice => {
+                    "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritSaratrice"
+                }
+            },
             Class::Minotaur(metal) => match metal {
                 Metal::Bronze => {
                     "content.global.skill.summoning.familiar.MinotaurFamiliarNPC$BronzeMinotaurNPC"
@@ -398,6 +588,11 @@ impl Class {
                 prototype: 7366,
                 ..plain(4900, 12812, 3, STYLE_ACCURATE, &[7365, 7366])
             },
+            Class::BloatedLeech
+            | Class::UnicornStallion
+            | Class::SpiritTzKih
+            | Class::SmokeDevil => support::construction(self),
+            other => other::construction(other),
         }
     }
 
@@ -523,6 +718,55 @@ pub trait Host {
     // ---- the world
     fn random(&mut self, max: i32) -> Result<i32>;
     fn randomize(&mut self, max: i32) -> Result<i32>;
+    // ---- the classes of `other`
+    /// `getSkills().getLevel(skill)`.
+    fn level(&mut self, entity: &Self::Node, skill: i32) -> Result<i32>;
+    /// `getSkills().getLifepoints()`.
+    fn lifepoints(&mut self, entity: &Self::Node) -> Result<i32>;
+    /// `getSkills().getMaximumLifepoints()`.
+    fn maximum_lifepoints(&mut self, entity: &Self::Node) -> Result<i32>;
+    /// `getSkills().healNoRestrictions(amount)`.
+    fn heal_no_restrictions(&mut self, entity: &Self::Node, amount: i32) -> Result<()>;
+    /// `getSkills().decrementPrayerPoints(amount)`.
+    fn decrement_prayer_points(&mut self, entity: &Self::Node, amount: f64) -> Result<()>;
+    /// `getSettings().getRunEnergy()`.
+    fn run_energy(&mut self, player: &Self::Node) -> Result<f64>;
+    /// `getSettings().updateRunEnergy(amount)`.
+    fn update_run_energy(&mut self, player: &Self::Node, amount: f64) -> Result<()>;
+    /// `RandomFunction.random(a, b)`.
+    fn random_range(&mut self, a: i32, b: i32) -> Result<i32>;
+    /// `getProperties().getAttackAnimation()`.
+    fn attack_animation(&mut self, entity: &Self::Node) -> Result<Option<Anim>>;
+    /// `getProperties().getBonuses()`.
+    fn bonuses(&mut self, entity: &Self::Node) -> Result<Vec<i32>>;
+    /// `getProperties().getCombatPulse().attack(target)`.
+    fn combat_attack(&mut self, entity: &Self::Node, target: Option<&Self::Node>) -> Result<()>;
+    /// ContentAPI `applyPoison(victim, source, severity)`.
+    fn apply_poison(
+        &mut self,
+        victim: &Self::Node,
+        source: &Self::Node,
+        severity: i32,
+    ) -> Result<()>;
+    /// `victim.getImpactHandler().manualHit(source, hit, NORMAL)`.
+    fn manual_hit(&mut self, victim: &Self::Node, source: &Self::Node, hit: i32) -> Result<()>;
+    /// The familiar's `charged` field (unrecorded).
+    fn charged(&mut self) -> Result<bool>;
+    /// `Familiar.charge()`.
+    fn charge(&mut self) -> Result<()>;
+    /// `Familiar.isCharged()` (world::familiars).
+    fn is_charged(&mut self) -> Result<bool>;
+
+    /// ContentAPI `curePoison(entity)`.
+    fn cure_poison(&mut self, entity: &Self::Node) -> Result<()>;
+    /// ContentAPI `removeTimer(entity, identifier)`.
+    fn remove_timer(&mut self, entity: &Self::Node, identifier: &str) -> Result<()>;
+    /// `RegionManager.getLocalEntities(location, distance)`.
+    fn local_entities(&mut self, at: Loc, distance: i32) -> Result<Vec<Self::Node>>;
+    /// `Familiar.canCombatSpecial(target, false)` (world::familiars): no
+    /// message.
+    fn can_combat_special_quiet(&mut self, target: Option<&Self::Node>) -> Result<bool>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
@@ -711,6 +955,10 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
             };
             bull_rush(h, metal, node, max_hit)
         }
+        Class::BloatedLeech | Class::UnicornStallion | Class::SpiritTzKih | Class::SmokeDevil => {
+            support::special_move(h, class, node)
+        }
+        other => other::special_move(h, other, node),
     }
 }
 
@@ -882,6 +1130,11 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
             }
             Ok(true)
         }
+        SpecialPulse::Gaze {
+            familiar,
+            target,
+            skill,
+        } => other::gaze_pulse(h, familiar, target.as_ref(), *skill),
     }
 }
 
@@ -975,6 +1228,13 @@ pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
             h.visualize(&owner, OWNER_SPECIAL_ANIM, OWNER_SPECIAL_GFX)?;
             Ok(true)
         }
-        _ => Ok(false),
+        _ => match owner_special_graphics(class) {
+            Some(gfx) => {
+                let owner = h.owner()?;
+                h.visualize(&owner, OWNER_SPECIAL_ANIM, Gfx::of(gfx))?;
+                Ok(true)
+            }
+            None => Ok(false),
+        },
     }
 }

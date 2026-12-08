@@ -11,8 +11,9 @@
 //! register, the two `UseWithHandler.handle` bodies ([`grind_handle`],
 //! [`tar_handle`]), their skill dialogues' callbacks ([`get_all`],
 //! [`create`]), the two pulses with `SkillPulse`'s `start`, `pulse` and
-//! `stop` ([`Pulse`]) and the listener's `handle` ([`mix`]). Not covered:
-//! `SwampToadPlugin`.
+//! `stop` ([`Pulse`]), the listener's `handle` ([`mix`]) and
+//! `SwampToadPlugin` (its "remove-legs" registration and [`toad_handle`],
+//! over [`ToadHost`]).
 
 /// `Skills.HERBLORE`.
 pub const HERBLORE: i32 = 15;
@@ -590,6 +591,34 @@ pub fn mix<H: Host>(h: &mut H, input: i32, egg: i32) -> Result<bool> {
         h.send_dialogue(
             "You feel you have learned more of barbarian ways. Otto might wish to talk to you more.",
         )?;
+    }
+    Ok(true)
+}
+
+/// `SwampToadPlugin`'s class (an item definition option handler).
+pub const SWAMP_TOAD_CLASS: &str = "content.global.skill.herblore.SwampToadPlugin";
+/// The option `newInstance` registers with `ItemDefinition.setOptionHandler`.
+pub const REMOVE_LEGS: &str = "remove-legs";
+/// `Item(2152)`, the toad's legs.
+pub const TOAD_LEGS: i32 = 2152;
+/// `isWalk()`: false (the option runs where the player stands).
+pub const TOAD_WALKS: bool = false;
+
+/// The calls SwampToadPlugin makes outside itself.
+pub trait ToadHost {
+    /// `player.getInventory().replace(new Item(2152), slot)`: the item that
+    /// was in the slot (`None` for an empty slot).
+    fn replace(&mut self, id: i32, slot: i32) -> Result<Option<i32>>;
+    /// `player.getPacketDispatch().sendMessage(message)`.
+    fn send_message(&mut self, message: &str) -> Result<()>;
+}
+
+/// `SwampToadPlugin.handle(player, node, option)`: `slot` is the item's
+/// slot, `None` when the node is not an Item (the cast fails).
+pub fn toad_handle<H: ToadHost + ?Sized>(h: &mut H, slot: Option<i32>) -> Result<bool> {
+    let slot = slot.ok_or(Error::Cast)?;
+    if h.replace(TOAD_LEGS, slot)?.is_some() {
+        h.send_message("You pull the legs off the toad. Poor toad. At least they'll grow back.")?;
     }
     Ok(true)
 }

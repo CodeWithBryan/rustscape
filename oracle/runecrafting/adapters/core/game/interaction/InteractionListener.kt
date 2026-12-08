@@ -16,6 +16,16 @@ interface InteractionListener : ContentInterface {
         for (id in ids) for (o in option) W.handlers["on:" + type.name + ":" + id + ":" + o.lowercase()] = handler
     }
 
+    fun on(id: Int, type: IntType, vararg option: String, handler: (player: Player, node: Node) -> Boolean) {
+        W.emit("listen.on", ints(intArrayOf(id)), type.name, strings(option))
+        for (o in option) W.handlers["on:" + type.name + ":" + id + ":" + o.lowercase()] = handler
+    }
+
+    fun on(type: IntType, vararg option: String, handler: (player: Player, node: Node) -> Boolean) {
+        W.emit("listen.onType", type.name, strings(option))
+        for (o in option) W.handlers["onType:" + type.name + ":" + o.lowercase()] = handler
+    }
+
     fun onUseWith(type: IntType, used: IntArray, vararg with: Int, handler: (player: Player, used: Node, with: Node) -> Boolean) {
         W.emit("listen.useWith", type.name, ints(used), ints(with))
         for (u in used) for (w in with) W.handlers["use:" + type.name + ":" + u + ":" + w] = handler

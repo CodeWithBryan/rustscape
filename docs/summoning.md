@@ -8,9 +8,10 @@
   suite::summoning::`, `cargo xtask summoning-oracle --check` (JDK 11) and the
   live_world `summoning` scenario (`RS09_LIVE_SCENARIOS=summoning`); after
   touching the familiar side also the rules of docs/familiars.md. Preserve the
-  2,058 cases (the first 1,904 unchanged from before the training room but
+  2,119 cases (the first 1,904 unchanged from before the training room but
   for the registrations case; the 85 room cases next; the 69 pet cases of
-  `pets.rs` last, the first 1,989 unchanged by them). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
+  `pets.rs` next, the first 1,989 unchanged by them; the 61 incubator cases
+  last). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
   live binding in `world/live/familiars.rs`) run the same, plus the live_world
   `familiar` scenario.
 - Keep the quirks the corpus pins:
@@ -71,6 +72,26 @@
   no pet item has a "release" option in the cache (7771 has "Release",
   which is not "release"). After touching them run the summoning suite
   and oracle check and the live_world `familiar` scenario.
+- The incubator (`world/summoning/incubator.rs`: IncubatorEgg,
+  IncubatorTimer, IncubatorHandler; live binding
+  `world/live/items/incubator.rs` and the `Farmed` timers context of
+  `world/live/farming.rs`; live_world `incubator`): its 61 cases are the
+  summoning corpus's last (2,119 in all; the first 2,058 unchanged). Run
+  the summoning suite and oracle check, and the live_world `incubator` and
+  `farming` scenarios after touching the timer context. Keep: the egg map's
+  `HashMap<Int, ...>` order (bucket by bucket of the table, which grows past
+  12 entries; a replaced region keeps its place) for `save`, `onRegister`
+  and `run`; `registerEgg`'s `onRegister` (through `registerTimer`) before
+  its own `setVarbit`, both saved; `ticksToSeconds(time * 100) * 1000` in
+  `Int` arithmetic; `isDone` as `endTime < now`, read once per unfinished
+  egg; the "hatched" message through `colorize` (the trailing `</col> `);
+  `parse` keeping the eggs read before a failure, `toBoolean()` ignoring
+  case, a missing or non-array `eggs` read as nothing; `isPlusN` ("an
+  hatchling", "a h", an empty name throws); "take-egg" answering false
+  without an egg and removing the egg (varbit 0) before `addItem`, whose
+  refusal loses it; no Summoning level check (the eggs' levels are never
+  read). The original's clock is `System.currentTimeMillis`, the corpus's
+  an adapter object of that name in the incubator's package.
 - The live world installs the classes the class scan names: the component
   plugin of 669 and 673, ObeliskHandler as `UseWithHandler` 28 on the seven
   ids, ObeliskOptionPlugin through `SceneryDefinition.setOptionHandler`, and
@@ -115,6 +136,37 @@
   Fish Rain's pulse drawing `random(2), random(2)` for the tile before
   `RegionManager.getObject` and the fish draw only for a free tile; the
   rat's lock and visualize only after a successful production.
+- The other familiar classes (`world/summoning/specials/other.rs`, the
+  same corpus; live_world `familiarclasses`): the corpus has 1,638 cases,
+  the first 665 unchanged and the 719 cases of these classes after them,
+  then the 254 cases of `specials/support.rs` (live_world
+  `familiarsupport`; keep the leech's 24-skill loop reading the static
+  level again for the amount and the maximum, `random(1, 5)` before its
+  self-hit; the unicorn's `(Player)` cast of the node (an NPC or plain node
+  throws ClassCastException, none NullPointerException) and its 7660/1298
+  owner visualize; the Tz-Kih's loop reading index `i` while the list
+  holds at least `i` entities, so a list of exactly one throws
+  IndexOutOfBoundsException after its first target; the smoke devil
+  removing only the first occurrence of itself and of its owner and
+  calling `canCombatSpecial(e, false)`).
+  Keep: each class's super call (a beast's container size, a forager's
+  items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
+  STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
+  golem Mining +7, wolpertinger Hunter +5, desert wyrm Mining +1);
+  `getText` (kalphite, golem, honey badger); the owner-only
+  `visualizeSpecialMove` overrides (7660 with 1296, 1295, 1310, 1306,
+  1399); the lurker's and parasite's `isAllowed` refusal before
+  `BurdenBeast`'s (`familiars::Host::allowed_override`); the honey badger's
+  own `isCharged` message; the specials that answer false (the kalphite's
+  is commented out in the original; the stranger plant answers false after
+  its hit, so no scroll is used); the geyser titan reading
+  `getBonuses()` once per index 5..10 and the visualize before the null
+  target throws; the elemental titans passing `(int)(1.125 * level)` as
+  the update amount (not a difference) and healing past the maximum
+  (`healNoRestrictions`); `petrifyingGaze` submitting its pulse with a
+  null target (the pulse throws), the Saratrice draining 3 prayer points
+  in place of a level. `SpiritPengatriceNPC` is not `@Initializable` (the
+  cockatrice class of 6883 is the one installed).
 
 ## Overview
 
@@ -130,6 +182,7 @@
 | `SummoningTrainingRoom` (`newInstance`'s seven handler keys, `handle`) | `training_room::OPTIONS`, `training_room::handle` (`FluffyCutscene` not ported) |
 | `familiar/FamiliarFeedPlugin` (`newInstance`, `handle`) | `pets::FEED_FOODS`, `pets::FEED_NPCS`, `pets::feed` |
 | `familiar/FamiliarItemOptionPlugin` (`newInstance`, `handle`) | `pets::register_item_options`, `pets::item_option` |
+| `pet/IncubatorEgg`, `pet/IncubatorTimer` (`parse`, `save`, `onRegister`, `run`, the companion), `pet/IncubatorHandler` | `incubator::Egg`, `incubator::Incubator`, `incubator::{egg_for, register_egg, remove_egg, varbit_for_region}`, `incubator::{inspect, take_egg, egg_on_incubator}` |
 | `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`, `MinotaurFamiliarNPC` (constructors, `getIds`, overrides, `specialMove`, the pulses they submit) | `specials::Class` (`construction`, `special_move`, `pulse`) |
 
 Every outside call is a `creation::Host` method: interfaces, run scripts,
@@ -337,8 +390,19 @@ four cheese; the crab's Stony Shell (Defence 1 to 5) and net fishing with
 the crab out until shrimps are caught (the crab's passive runs at every
 roll; what it produces is random and only logged); the magpie's Thieving
 Fingers (Thieving 1 to 3); the ibis's Fish Rain (fish on the ground around
-the player). No live check covers the lobster, the turnip or the kyatt,
-the forager tick's production, or a boost changing a skilling roll.
+the player). No live check covers the lobster, the turnip or the kyatt.
+
+The live_world `familiarboosts` scenario checks two things the brief asked
+for. A Hunter boost (arctic bear +7, spirit larupia +5) does not let a
+Hunter 22 player lay a box trap (level 27): the original's Hunter never
+reads `FamiliarManager.getBoost` (only the mining, woodcutting and fishing
+success rolls do) and checks the static level, so the scenario pins the
+refusal ("You need a Hunter level of at least 27 ...") with each familiar
+out. Then a granite crab is summoned at Draynor's net fishing spot and the
+player nets until the forager tick says "Your familar has produced an
+item." (dropping the catch when the inventory fills); the tab's
+withdraw-all moves the produced item (raw cod, raw pike, seaweed or an oyster)
+into the inventory.
 
 The live_world `familiarcombat` scenario (Lumbridge chicken pen, Summoning
 13, Wolf Whistle done): the wolf's Howl on a chicken uses a howl scroll
@@ -348,6 +412,54 @@ out of combat is refused ("Your familiar cannot fight whilst you are not in
 combat.") without using a scroll; after the player attacks a chicken, Slime
 Spray uses a scroll. The scrolls' experience is not checked there (the base
 save has not finished the tutorial, so Skills caps it).
+
+## Other familiar classes
+
+`world/summoning/specials/other.rs` ports 32 more classes (live from the
+class scan; `CockatriceFamiliarNPC.newInstance` defines its seven in
+order):
+
+- beasts of burden: `AbyssalLurkerNPC` (Abyssal Stealth: Agility and
+  Thieving +4; holds only unnoted essence), `AbyssalParasiteNPC` (Abyssal
+  Drain: a hit of up to 7 and 1 to 3 prayer points), `BullAntNPC`
+  (Unburden: run energy, refused at 100), `SpiritTerrorbirdNPC` (Tireless
+  Run: Agility +2 and run energy), `WarTortoiseNPC` (Testudo: Defence +9),
+  `SpiritKalphiteNPC` (its special answers false, as in the original);
+- specials that answer false: `KaramthulhuOverlordNPC`, `LavaTitanNPC`,
+  `PrayingMantisNPC`, `SpiritDagannothNPC`, `SwampTitanNPC`,
+  `TalonBeastNPC`, `GiantEntNPC` (a forager of oak logs);
+- owner boosts: `ObsidianGolemNPC` (Strength +9), `WolpertingerNPC`
+  (Magic +7), `FireTitanNPC`, `IceTitanNPC`, `MossTitanNPC`
+  (`ElementalTitanNPC`: Defence by an eighth, up to 8 lifepoints past the
+  maximum);
+- combat: `BarkerToadNPC`, `GeyserTitanNPC`, `HoneyBadgerNPC` (charge),
+  `VampireBatNPC` (a manual hit, sometimes healing the owner),
+  `SpiritMosquitoNPC` (an attack), `DesertWyrmNPC` (a forager without
+  items), `StrangerPlantNPC` (poison; a forager of strange fruit) and the
+  seven cockatrices (`petrifyingGaze` and its one-tick pulse, which the
+  live world runs on the familiar object of its NPC).
+
+The new `specials::Host` services (levels, lifepoints, prayer points, run
+energy, `random(a, b)`, the attack animation, bonuses, the combat pulse's
+`attack`, `applyPoison`, `manualHit`, the `charged` field) are answered by
+the live combat libraries in `familiars/specials.rs`. The corpus drives
+each class with `getText`, `visualizeSpecialMove`, `isCharged`,
+`isAllowed` (the burdens), the special against every target kind and
+answer, the draws, bonus arrays, run energy and lifepoint states the
+bodies read, and the pulses. The adapters that only let `DesertWyrmNPC`'s
+and `GiantEntNPC`'s `configureFamiliar` bodies compile (`OptionHandler`,
+`UseWithHandler`, `NPCDefinition`, `MiningNode`, `FarmingPatch`, ...) are
+never run there; in the live world those two `configureFamiliar` bodies
+(the wyrm's "burrow" option, pure essence on the ent) are named as
+not ported once at boot, and `GiantEntNPC.modifyFarmingReward` is not
+called.
+
+The live_world `familiarclasses` scenario (Draynor, Summoning 99) uses
+the tab's special button: Testudo (Defence +9), Volcanic Strength
+(Strength +9), Tireless Run (Agility +2), Titan's Constitution
+(lifepoints +8), Abyssal Stealth (Thieving +4; Agility capped at its
+static level plus 4), each using a scroll, and the lurker's "Store" refusing a log. The combat specials of
+these classes have no live check (from the tab their node is the owner).
 
 ## Pets: feeding and the item options
 
@@ -370,22 +482,98 @@ The live_world `familiar` scenario uses bones on the dropped kitten
 ibis summoned on Port Sarim's jetty (`SummonFamiliarPlugin`) is bound
 too, with no live check.
 
+## The incubator
+
+`incubator` ports `IncubatorEgg` (the eleven eggs: egg, level, incubation
+time, product), `IncubatorTimer` (`PersistTimer(500, "incubation")`, first
+run 50 ticks after registration; its `incubatingEggs` map is
+[`Incubator`], kept on the timer as `Timer::content`) and
+`IncubatorHandler` ("inspect" and "take-egg" on 28550, 28352 and 28359,
+and the eleven eggs used on them). An egg used on an incubator is taken
+from the inventory and registered for the player's region (`registerEgg`:
+the end time is the clock plus `ticksToSeconds(time * 100) * 1000`, 30 or
+60 minutes; the region's varbit, Taverley 4277 or Yanille 4221, is set to
+1 and saved; any other region's is -1). The timer's run finishes each egg
+past its end time with "Your <product> egg has finished hatching." (red)
+and stops when it holds no egg; "take-egg" hands the product over.
+
+Corpus: the summoning one (cases 2,058 to 2,118): the tables and the
+registrations; each egg's whole life in Taverley; Yanille, a region with
+no varbit and every incubator id; no egg held, too many, an item that is
+not an egg; three incubators at once with a refused `addItem`; the
+article of eight names (and a null and an empty one); the companion over
+seventeen regions (the map's order across a resize, replacement in place,
+removal), an NPC's run and `onRegister`; `parse` of saved rows, numbers,
+the boolean's spellings, repeated regions and every failure; `isDone`'s
+boundary. The adapters are the timer base classes without a manager (one
+timer slot for the player), the recorded `InteractionListener`, the clock
+(a `System` object in the incubator's package), the location, item names,
+`freeSlots`, `addItem`, `removeItem` (the original's body) and a recorded
+`setVarbit`.
+
+Live (`world/live/items/incubator.rs`): `IncubatorHandler` is installed
+from the class scan (the scenery listeners and the use-with pair); its
+handlers take the running timer's eggs out of the timer for the call and
+register a timer `registerEgg` starts in place (its `onRegister` runs
+then). The timer runs beside the engine timers through
+`world/live/farming.rs`'s `Farmed` context (resolved by its identifier
+when a save is parsed, saved with the other timers); while a save is
+parsed its `onRegister` writes the varbit into the save's projected varps
+(the farming varbit layouts carry 4277 and 4221; the varp itself is in
+the file, so it stays saved). The cache's map places only one incubator:
+28352 at 2581, 3079 in Yanille (a varbit wrapper: 28336, no options, at 0;
+28359, "Take-egg" and "Inspect", at 1). The live_world `incubator` scenario
+there: a penguin egg used on it (varbit 1), "Inspect" and "Take-egg"
+answered, the logout save's row and end time; a save whose egg is due:
+the parse sets the varbit, the first run says it hatched, "Inspect" says
+so, and "Take-egg" hands over the baby penguin. The second player starts
+west of the incubator (2580, 3079, where the egg's use walks the first):
+an option clicked from 2581, 3081 stops the walk at 2578, 3081 without
+arriving, which is not investigated here (the walk, not the incubator).
+
+## Four support classes
+
+`world/summoning/specials/support.rs` ports `BloatedLeechNPC` (Blood
+Drain: `curePoison`, `removeTimer(owner, "disease")`, every drained skill
+raised by a fifth of its static level up to it, then a manual hit of
+`random(1, 5)` on the owner), `UnicornStallionNPC` (Healing Aura on the
+player node: a heal of 15% of the maximum lifepoints; owner visualize
+7660/1298), `SpiritTzKihNPC` (Fireball Assault: up to two hits of 7 on
+the local entities within 8 of the owner) and `SmokeDevilNPC` (Dust
+Cloud: a manual hit of `random(6)` on every entity within 1 of it that
+`canCombatSpecial(e, false)` allows). The new `specials::Host` services
+are `cure_poison` and `remove_timer` (the live timer manager),
+`local_entities` (the special attacks' `RegionManager.getLocalEntities`)
+and `can_combat_special_quiet` (`world::familiars`). The unicorn's "cure"
+and the smoke devil's "flames" `configureFamiliar` plugins are named as
+not ported at boot. The live_world `familiarsupport` scenario (tutorial
+complete, since `handleImpact` misses every hit on a player who has not
+finished it): Blood Drain raises Attack 2 to 4 and hits the owner, Healing
+Aura heals 3 of 20, Dust Cloud out of combat is refused with the
+owner-attackable message, and Fireball Assault with only the owner and
+the familiar around keeps its scroll.
+
 ## Not ported
 
-Here: the incubator (`IncubatorHandler`, its timer and eggs), the pets'
+Here: the pets'
 dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the eighteen of `specials` (their
-specials, passives and dialogues; summoning one of their pouches answers
-`Invalid familiar`): among the skilling ones the beaver (its Multichop is a
-special on a tree), the desert wyrm (its "burrow" option of
-`configureFamiliar`), the macaw (its `MacawDialogue` and herb special), the
-fruit bat, compost mound, giant ent, stranger plant, cockatrices, void
-familiars, the spirit graahk, wolpertinger, the titans and every other
-class with a dialogue or option plugin. Of the eighteen, the familiar
-dialogues ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
+listener, and every familiar class but the fifty-four of `specials` (summoning
+one of their pouches answers `Invalid familiar`): `AbyssalTitanNPC` and
+`SpiritGraahkNPC` (Kotlin), `BeaverNPC`, `BunyipNPC`,
+`CompostMoundNPC`, `DreadfowlNPC`, `ForgeRegentNPC`, `FruitBatNPC`,
+`GiantChinchompaNPC`, `HydraNPC`, `IronTitanNPC`, `MacawNPC`,
+`PackYakNPC`, `PyreLordNPC`, `RavenousLocustNPC`,
+`SpiritCobraNPC`, `SpiritScorpionNPC`, `SpiritSpiderNPC`,
+`SteelTitanNPC` and the four
+classes of `VoidFamiliarNPC`; the `configureFamiliar` bodies of
+`DesertWyrmNPC` ("burrow"), `GiantEntNPC` (pure essence),
+`UnicornStallionNPC` (the "cure" option) and `SmokeDevilNPC` (the
+"flames" option, whose handler does nothing), and
+`GiantEntNPC.modifyFarmingReward`. Of the fifty-four, the familiar dialogues
+("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the
 cutscene's `stop` and the "wolf-dial" dialogue are refused by name),

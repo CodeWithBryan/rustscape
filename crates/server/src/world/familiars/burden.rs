@@ -99,6 +99,11 @@ impl<H: Host> Familiar<H> {
     /// non-abyssal familiar, bankability, and an abyssal familiar's
     /// unnoted essence only. Each pouch test looks the pouch up again.
     pub fn is_allowed(&self, host: &mut H, owner: &H::Node, item: &Item) -> Result<bool> {
+        // A class's override (the abyssal lurker's and parasite's) runs
+        // before `super.isAllowed`.
+        if !host.allowed_override(self, owner, item)? {
+            return Ok(false);
+        }
         if host.item_value(item)? > 50000 {
             host.packet_message(
                 owner,

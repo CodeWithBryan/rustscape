@@ -67,7 +67,10 @@ public abstract class Entity extends Node {
         if (v instanceof Boolean) return (T) v;
         return v == null ? fail : (T) (Object) ((Number) v).intValue();
     }
-    public void removeAttribute(String key) { oracle.W.emit("remove_attribute", oracle.W.label(this), key); }
+    public void removeAttribute(String key) {
+        oracle.W.emit("remove_attribute", oracle.W.label(this), key);
+        oracle.W.unstore(this, key);
+    }
     public void setAttribute(String key, Object value) { oracle.W.emit("set_attribute", oracle.W.label(this), key, value); }
     public final class Locks {
         public boolean isMovementLocked() {

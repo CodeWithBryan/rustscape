@@ -41,6 +41,11 @@ public final class W {
     public static Function1<Object, Unit> input;
     /** The pulse the case's last PulseManager.run kept. */
     public static Pulse pulse;
+    /** IncubatorHandler's "inspect" and "take-egg" handlers and its egg-on-incubator handler. */
+    public static final java.util.Map<String, kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean>> listeners = new java.util.HashMap<>();
+    public static kotlin.jvm.functions.Function3<Player, core.game.node.Node, core.game.node.Node, Boolean> useWith;
+    /** The player's one active timer (getTimer, hasTimerActive and registerTimer), reset for each case. */
+    public static core.game.system.timer.RSTimer timer;
 
     @SuppressWarnings("unchecked")
     public static void emit(String name, Object... args) {
@@ -69,6 +74,12 @@ public final class W {
         Option o = new Option();
         o.name = name; o.handler = handler;
         options.add(o);
+    }
+    @SuppressWarnings("unchecked")
+    public static JSONArray ints(int[] values) {
+        JSONArray row = new JSONArray();
+        for (int v : values) row.add(v);
+        return row;
     }
     public static String bits(double value) { return String.format("d:%016x", Double.doubleToRawLongBits(value)); }
     public static int number(String key) { return ((Number) state.get(key)).intValue(); }

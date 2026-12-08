@@ -16,6 +16,11 @@
 //! wrapped context unchanged. The patch map lives on the timer
 //! (`Timer::content`).
 //!
+//! The same context answers the summoning incubator's `IncubatorTimer`
+//! (`world::summoning::incubator`, super::items::incubator): its eggs live
+//! on the timer too, and the farming hosts answer its clock, messages and
+//! varbits.
+//!
 //! While a save file is written or parsed the varbits are the save's
 //! projected varp map (`CoreData::varps`, the timer callbacks' state: the
 //! file's `core_data.varp` is parsed into it before the timers, and
@@ -43,6 +48,7 @@ use crate::{
         crops,
         seedlings::{self, Garden, Seedlings, Stumps},
     },
+    world::summoning::incubator::{self, Incubator},
 };
 use std::{collections::HashMap, sync::Arc};
 
@@ -114,7 +120,10 @@ impl Live {
         let mut assets = self.inner.varbits.clone();
         let varbits = FarmingPatch::all()
             .map(|p| p.varbit())
-            .chain(CompostBins::ALL.iter().map(|b| b.varbit()));
+            .chain(CompostBins::ALL.iter().map(|b| b.varbit()))
+            // The incubators' varbits (super::items::incubator), which
+            // IncubatorTimer's onRegister sets while a save is parsed.
+            .chain([incubator::TAVERLEY_VARBIT, incubator::YANILLE_VARBIT]);
         for id in varbits {
             let definition = self
                 .inner
@@ -381,6 +390,34 @@ pub fn stump_timer(content: Stumps) -> Handle {
     Handle::new(timer)
 }
 
+/// A new `IncubatorTimer`: `PersistTimer(500, "incubation")`.
+pub fn incubator_timer(content: Incubator) -> Handle {
+    let mut timer = Timer::new(
+        incubator::INTERVAL,
+        incubator::IDENTIFIER.into(),
+        incubator::TIMER_CLASS.into(),
+        true,
+    );
+    timer.content = Some(Box::new(content));
+    Handle::new(timer)
+}
+
+fn is_incubator(timer: &Handle) -> bool {
+    timer.read().class_name == incubator::TIMER_CLASS
+}
+
+fn incubator_error(e: incubator::Error) -> Error {
+    match e {
+        incubator::Error::Null => Error::Null,
+        incubator::Error::Cast => Error::Type,
+        incubator::Error::Number => Error::Number,
+        incubator::Error::ArrayIndex
+        | incubator::Error::ListIndex
+        | incubator::Error::StringIndex => Error::Index,
+        incubator::Error::Binding(m) => Error::Binding(m),
+    }
+}
+
 fn is_seedlings(timer: &Handle) -> bool {
     timer.read().class_name == seedlings::SEEDLING_CLASS
 }
@@ -389,7 +426,7 @@ fn is_stumps(timer: &Handle) -> bool {
 }
 
 /// A SeedlingGrowth's or StumpGrowth's list taken out for an operation.
-fn take_any<T: 'static>(timer: &Handle, class: &str) -> Result<T> {
+pub(in crate::world::live) fn take_any<T: 'static>(timer: &Handle, class: &str) -> Result<T> {
     let mut t = timer.write();
     let content = t
         .content
@@ -403,7 +440,7 @@ fn take_any<T: 'static>(timer: &Handle, class: &str) -> Result<T> {
         }
     }
 }
-fn put_any<T: Send + Sync + 'static>(timer: &Handle, v: T) {
+pub(in crate::world::live) fn put_any<T: Send + Sync + 'static>(timer: &Handle, v: T) {
     timer.write().content = Some(Box::new(v));
 }
 
@@ -689,7 +726,7 @@ impl FarmState for CoreData {
 
 /// A timers context that can make the farming host of its player.
 pub trait FarmBinding {
-    type Farm<'a>: Garden
+    type Farm<'a>: Garden + incubator::Host
     where
         Self: 'a;
     /// The host, over `varps` when the callback's state projects them.
@@ -731,6 +768,23 @@ pub struct Farmed<'w, C> {
 }
 
 impl<C: FarmBinding> Farmed<'_, C> {
+    /// `f` over an IncubatorTimer's eggs with the farming host, which
+    /// answers the incubator's services (super::items::incubator).
+    fn incubator<T>(
+        &mut self,
+        timer: &Handle,
+        varps: Option<&mut Varps>,
+        f: impl FnOnce(&mut Incubator, &mut C::Farm<'_>) -> incubator::Result<T>,
+    ) -> Result<T> {
+        let mut eggs = take_any::<Incubator>(timer, incubator::TIMER_CLASS)?;
+        let result = {
+            let mut farm = self.inner.farm(varps);
+            f(&mut eggs, &mut farm)
+        };
+        put_any(timer, eggs);
+        result.map_err(incubator_error)
+    }
+
     fn crops<T>(
         &mut self,
         timer: &Handle,
@@ -911,7 +965,12 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
         manager: &mut Manager,
         state: &mut S,
     ) -> Result<()> {
-        if is_crops(timer) || is_compost(timer) || is_seedlings(timer) || is_stumps(timer) {
+        if is_crops(timer)
+            || is_compost(timer)
+            || is_seedlings(timer)
+            || is_stumps(timer)
+            || is_incubator(timer)
+        {
             return Ok(());
         }
         self.inner.before_register(timer, manager, state)
@@ -925,10 +984,21 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
             // player.
             return Ok(());
         }
+        if is_incubator(timer) {
+            let player = self.inner.is_player(state);
+            return self.incubator(timer, state.projected_varps(), |t, h| {
+                t.on_register(h, player)
+            });
+        }
         self.inner.on_register(timer, manager, state)
     }
     fn on_removal(&mut self, timer: &Handle, manager: &mut Manager, state: &mut S) -> Result<()> {
-        if is_crops(timer) || is_compost(timer) || is_seedlings(timer) || is_stumps(timer) {
+        if is_crops(timer)
+            || is_compost(timer)
+            || is_seedlings(timer)
+            || is_stumps(timer)
+            || is_incubator(timer)
+        {
             return Ok(());
         }
         self.inner.on_removal(timer, manager, state)
@@ -951,6 +1021,10 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
         if is_stumps(timer) {
             return self.run_stumps(timer, manager, state);
         }
+        if is_incubator(timer) {
+            let player = self.inner.is_player(state);
+            return self.incubator(timer, state.projected_varps(), |t, h| t.run(h, player));
+        }
         self.inner.run(timer, manager, state)
     }
     fn initial_delay(
@@ -970,6 +1044,9 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
         if is_seedlings(timer) || is_stumps(timer) {
             // RSTimer.getInitialRunDelay: the run interval.
             return Ok(seedlings::INTERVAL);
+        }
+        if is_incubator(timer) {
+            return Ok(incubator::INITIAL_DELAY);
         }
         self.inner.initial_delay(timer, manager, state)
     }
@@ -1002,6 +1079,9 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
                 |s: &mut Stumps, _| s.save(root),
             );
         }
+        if is_incubator(timer) {
+            return self.incubator(timer, state.projected_varps(), |t, _| t.save(root));
+        }
         self.inner.save(timer, root, manager, state)
     }
     fn parse(
@@ -1033,6 +1113,9 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
                 |s: &mut Stumps, _| s.parse(data),
             );
         }
+        if is_incubator(timer) {
+            return self.incubator(timer, state.projected_varps(), |t, _| t.parse(data));
+        }
         self.inner.parse(timer, data, manager, state)
     }
     fn resolve(
@@ -1056,6 +1139,9 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
         }
         if rs09_game_core::java_lower::lowercase_root(identifier) == seedlings::STUMP_IDENTIFIER {
             return Ok(Some(stump_timer(Stumps::default())));
+        }
+        if rs09_game_core::java_lower::lowercase_root(identifier) == incubator::IDENTIFIER {
+            return Ok(Some(incubator_timer(Incubator::default())));
         }
         self.inner.resolve(identifier, manager, state)
     }

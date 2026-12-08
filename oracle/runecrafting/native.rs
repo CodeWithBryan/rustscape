@@ -5,7 +5,7 @@
 //! each operation's result and log must equal the original's.
 use rs09_server::world::runecrafting::{
     self as rc, ALTARS, Error, Kind, Loc, Node, RUINS, RUNES, Result, STAFFS, TALISMANS, TIARAS,
-    WorldPulse, craft, enchant, essence, plugin, pouch, ruins,
+    WorldPulse, abyss, craft, enchant, essence, plugin, pouch, ruins,
 };
 use rs09_server::{
     definitions::item::{ItemDefinition, Registry, Shared},
@@ -32,6 +32,8 @@ pub struct World {
     enchanting: bool,
     /// The dialogue actions added, by their altar.
     actions: Vec<&'static rc::Altar>,
+    /// Whether the case defined AbyssPlugin's listeners.
+    abyss: bool,
 }
 
 #[derive(Clone)]
@@ -518,6 +520,98 @@ impl rc::Host for World {
         }
         Ok(())
     }
+    fn kotlin_random_double(&mut self) -> Result<f64> {
+        // ThreadLocalRandom.nextDouble over the case's seed (the oracle sets
+        // Thread.threadLocalRandomSeed); nothing is recorded.
+        let seed = self.state["tlrSeed"].as_i64().unwrap();
+        let seed = seed.wrapping_add(0x9e37_79b9_7f4a_7c15_u64 as i64);
+        self.state.insert("tlrSeed".into(), json!(seed));
+        let mut z = seed as u64;
+        z = (z ^ (z >> 33)).wrapping_mul(0xff51_afd7_ed55_8ccd);
+        z = (z ^ (z >> 33)).wrapping_mul(0xc4ce_b9fe_1a85_ec53);
+        z ^= z >> 33;
+        Ok((z >> 11) as f64 * (1.0 / (1u64 << 53) as f64))
+    }
+    fn teleport_permitted(&mut self, at: Loc) -> Result<bool> {
+        self.emit(json!(["teleportPermitted", at]));
+        Ok(!self
+            .state
+            .get("blocked")
+            .and_then(Value::as_array)
+            .is_some_and(|b| b.contains(&json!(at))))
+    }
+    fn object_at(&mut self, at: Loc) -> Result<bool> {
+        self.emit(json!(["getObject", at]));
+        Ok(self
+            .state
+            .get("objects")
+            .and_then(Value::as_array)
+            .is_some_and(|b| b.contains(&json!(at))))
+    }
+    fn npc_visualize(&mut self, _: &i32, anim: i32, gfx: i32) -> Result<()> {
+        self.emit(json!(["npcVisualize", anim, "MID", gfx, 0]));
+        Ok(())
+    }
+    fn npc_reset_masks(&mut self, _: &i32) -> Result<()> {
+        self.emit(json!(["npcMasksReset"]));
+        Ok(())
+    }
+    fn decrement_prayer_points(&mut self, amount: f64) -> Result<()> {
+        self.emit(json!(["decrementPrayer", bits(amount)]));
+        Ok(())
+    }
+    fn remove_timer(&mut self, class: &str) -> Result<()> {
+        self.emit(json!(["removeTimer", class]));
+        Ok(())
+    }
+    fn register_skulled(&mut self, interval: i32) -> Result<()> {
+        self.emit(json!(["spawnTimer", "Skulled", interval]));
+        self.emit(json!(["registerTimer", "Skulled"]));
+        Ok(())
+    }
+    fn open_npc_dialogue(&mut self, npc: &i32) -> Result<()> {
+        self.emit(json!(["npcId"]));
+        self.emit(json!(["openDialogue", npc, "npc", 2]));
+        Ok(())
+    }
+    fn tool_animation(&mut self, pickaxe: bool) -> Result<Option<(i32, &'static str)>> {
+        self.emit(json!(["getTool", pickaxe]));
+        Ok(self.state.get("tool").map(|t| (int(t), "MID")))
+    }
+    fn node_name(&mut self, node: &Node) -> Result<Option<String>> {
+        Ok(self
+            .state
+            .get("sceneryNames")
+            .and_then(|n| n.get(node.id.to_string()))
+            .and_then(Value::as_str)
+            .map(str::to_owned))
+    }
+    fn log(&mut self, origin: &str, level: &str, message: &str) -> Result<()> {
+        self.emit(json!(["log", origin, level, message]));
+        Ok(())
+    }
+    fn stat_level(&mut self, skill: i32) -> Result<i32> {
+        self.emit(json!(["statLevel", skill]));
+        Ok(self.number("level"))
+    }
+    fn has_item(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["hasItem", id]));
+        Ok(self.state["has"].as_array().unwrap().contains(&json!(id)))
+    }
+    fn attribute_bool(&mut self, key: &str, default: bool) -> Result<bool> {
+        self.emit(json!(["getAttribute", key]));
+        Ok(self.state["attr"]
+            .get(key)
+            .map_or(default, |v| v == &Value::Bool(true)))
+    }
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()> {
+        self.emit(json!(["setAttribute", key, value]));
+        Ok(())
+    }
+    fn create_drop(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["createDrop", id, [3021, 4812, 0]]));
+        Ok(())
+    }
     fn open_dialogue(&mut self, key: i32, item: i32) -> Result<()> {
         self.emit(json!(["openDialogue", key, item]));
         Ok(())
@@ -706,6 +800,14 @@ fn tables() -> Value {
     })
 }
 
+fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Npc => "NPC",
+        Kind::Scenery => "SCENERY",
+        Kind::Item => "ITEM",
+    }
+}
+
 fn failure(e: Error) -> Value {
     match e {
         Error::Null => json!("Null"),
@@ -725,6 +827,7 @@ pub fn replay(case: &Value) -> Value {
         listening: false,
         enchanting: false,
         actions: Vec::new(),
+        abyss: false,
     };
     let items = pouch_definitions();
     let factory = Factory::new(&items);
@@ -871,6 +974,95 @@ pub fn replay(case: &Value) -> Value {
                     amount: 1,
                 };
                 craft::combination_handle(&mut w, used, int(&op["with"])).map(|b| json!(b))
+            }
+            "abyssListeners" => {
+                for r in abyss::registrations() {
+                    let row = match r {
+                        abyss::Registration::Define(class) => json!(["definePlugin", class]),
+                        abyss::Registration::On {
+                            id: Some(id),
+                            kind,
+                            option,
+                            ..
+                        } => json!(["listen.on", [id], kind_name(kind), [option]]),
+                        abyss::Registration::On {
+                            id: None,
+                            kind,
+                            option,
+                            ..
+                        } => json!(["listen.onType", kind_name(kind), [option]]),
+                    };
+                    w.emit(row);
+                }
+                w.abyss = true;
+                Ok(Value::Null)
+            }
+            "abyssOn" => {
+                let kind = if op["type"] == "NPC" {
+                    Kind::Npc
+                } else {
+                    Kind::Scenery
+                };
+                let id = int(&op["id"]);
+                let option = op["option"].as_str().unwrap();
+                let at = op["at"].as_array().unwrap();
+                let listener = abyss::registrations().into_iter().find_map(|r| match r {
+                    abyss::Registration::On {
+                        id: Some(i),
+                        kind: k,
+                        option: o,
+                        listener,
+                    } if i == id && k == kind && o == option => Some(listener),
+                    _ => None,
+                });
+                let listener = listener.or_else(|| {
+                    abyss::registrations().into_iter().find_map(|r| match r {
+                        abyss::Registration::On {
+                            id: None,
+                            kind: k,
+                            option: o,
+                            listener,
+                        } if k == kind && o == option => Some(listener),
+                        _ => None,
+                    })
+                });
+                match listener.filter(|_| w.abyss) {
+                    None => Ok(json!("none")),
+                    Some(listener) => {
+                        let n = Node {
+                            kind,
+                            id,
+                            location: (kind == Kind::Scenery)
+                                .then(|| [int(&at[0]), int(&at[1]), int(&at[2])]),
+                        };
+                        abyss::handle(&mut w, listener, &n, Some(&id)).map(|b| json!(b))
+                    }
+                }
+            }
+            "abyssLoc" => {
+                let l = abyss::AbyssLoc {
+                    radius: op["radius"].as_f64().unwrap(),
+                    angle: op["angle"].as_f64().unwrap(),
+                };
+                let segment = l.segment();
+                let abs = l.to_abs();
+                let attract = bits(l.attract(1).radius);
+                l.is_valid(&mut w).map(|valid| {
+                    json!({"segment": segment, "abs": abs, "attract": attract, "valid": valid})
+                })
+            }
+            "abyssFromAbs" => {
+                let at = op["at"].as_array().unwrap();
+                let l = abyss::AbyssLoc::from_abs([int(&at[0]), int(&at[1]), int(&at[2])]);
+                Ok(json!([bits(l.radius), bits(l.angle)]))
+            }
+            "innerRing" => {
+                let at = op["at"].as_array().unwrap();
+                abyss::inner_ring(&mut w, [int(&at[0]), int(&at[1]), int(&at[2])]).map(|l| json!(l))
+            }
+            "abyssalDeath" => {
+                w.emit(json!(["superFinalizeDeath"]));
+                abyss::abyssal_finalize_death(&mut w, op["killer"] == "player").map(|_| Value::Null)
             }
             "multiplier" => {
                 let rune = rc::rune_for_name(op["rune"].as_str().unwrap()).unwrap();

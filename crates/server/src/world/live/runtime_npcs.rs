@@ -496,3 +496,63 @@ impl npc_init::Context for Runtime<'_> {
             .with_init(|i| npc_init::Context::behavior_created(i, node))
     }
 }
+
+impl Live {
+    /// `NPC.getShownNPC(player)`: the child of a morphing NPC that
+    /// `NPCDefinition.getChildNPC(player)` names (through the player's
+    /// varbit or varp), among the NPC's children; the NPC itself when it
+    /// does not morph or no child has that id.
+    pub fn shown_npc_node(&mut self, npc: usize, player: &P) -> std::result::Result<usize, String> {
+        let debug = |e: &dyn std::fmt::Debug| format!("{e:?}");
+        let Some(row) = self.inner.npcs.rows.get(&npc) else {
+            return Ok(npc);
+        };
+        let definition = row.definition.clone();
+        let Some(children) = self.inner.state.children(npc).map_err(|e| debug(&e))? else {
+            return Ok(npc);
+        };
+        let (ids, file, config) = {
+            let d = definition.read();
+            (d.child_npc_ids.clone(), d.config_file_id, d.config_id)
+        };
+        let Some(ids) = ids else {
+            return Ok(npc);
+        };
+        let ids = ids.read().clone();
+        if ids.is_empty() {
+            return Ok(npc);
+        }
+        // NPCDefinition.getChildNPC(player).
+        let value = if file != -1 {
+            self.inner
+                .variables(player, |ctx, owner| {
+                    crate::player::variables::get_varbit(ctx, Some(owner), file)
+                })
+                .map_err(|e| debug(&e))?
+        } else if config != -1 {
+            self.inner
+                .variables(player, |ctx, owner| {
+                    crate::player::variables::get_varp(ctx, Some(owner), config)
+                })
+                .map_err(|e| debug(&e))?
+        } else {
+            -1
+        };
+        let len = ids.len() as i32;
+        let id = if value < 0 || value >= len.wrapping_sub(1) || ids[value as usize] == -1 {
+            ids[ids.len() - 1]
+        } else {
+            ids[value as usize]
+        };
+        if id == -1 {
+            return Ok(npc);
+        }
+        let children = children.read().clone();
+        for child in children.into_iter().flatten() {
+            if self.inner.npcs.rows.get(&child).is_some_and(|r| r.id == id) {
+                return Ok(child);
+            }
+        }
+        Ok(npc)
+    }
+}

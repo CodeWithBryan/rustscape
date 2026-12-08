@@ -87,6 +87,9 @@ UNMODIFIED = [
     AGILITY + "brimhaven/DartTrap.java",
     AGILITY + "brimhaven/PressurePad.java",
     "content/global/handlers/iface/AgilityTicketInterface.java",
+    "core/game/dialogue/FacialExpression.java",
+    "content/region/morytania/werewolfagility/AgilityCourse.kt",
+    "content/region/morytania/werewolfagility/SkullballCourse.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -140,6 +143,10 @@ OBSERVED = [
     "core/game/node/entity/impl/Projectile.java",
     "core/net/packet/context/CameraContext.java",
     "core/game/world/map/Region.java",
+    "core/api/MapArea.kt",
+    "core/game/node/entity/npc/NPCBehavior.kt",
+    "core/game/world/map/RegionManager.kt",
+    "core/cache/def/impl/AnimationDefinition.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -151,7 +158,8 @@ SCOPE = (
     "AlKharidGrapple, CatherbyGrappleShortcut, FaladorGrapple (AbstractFaladorGrapple, FaladorGrappleNorth and -South), "
     "KaramjaGrapple, WallGrappleInterface (WallGrappleInterfaceImpl), WaterOrbGrapple, YanilleGrapple, AgilityPyramidCourse, "
     "AgilityPyramidZone, MovingBlockNPC, RollingBlock, MovementHook, BrimhavenCourse, BrimhavenArena, FloorSpikes, "
-    "SpinningBlades, BladeTrap, DartTrap, PressurePad, AgilityTicketInterface, IntType, "
+    "SpinningBlades, BladeTrap, DartTrap, PressurePad, AgilityTicketInterface, the Werewolf course's AgilityCourse and "
+    "SkullballCourse (werewolfagility; with SkullballBehavior, FacialExpression and the MapArea and NPCBehavior shells), IntType, "
     "core/api/utils/Vector, Quests.kt, MapDistance, ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin, Initializable and Script.kt (QueueStrength), "
     "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP, TeleportManager.WILDY_TELEPORT, "
@@ -190,7 +198,16 @@ SCOPE = (
     "with the object's type, SceneryBuilder.replace, the scenery's getCharge and setCharge (the case's \"charges\"), the pulse "
     "manager's clear and isMovingPulse (the case's \"moving\"), PacketRepository.send of ClearMinimapFlag and CameraViewPacket, "
     "Projectile.create(start, end, ...).send, Graphics.send at a location, the skills' updateLevel and ComponentDefinition's "
-    "setPlugin; StringUtils.formatDisplayName is pinned text), and what the sources print (System.out, recorded at the end of "
+    "setPlugin; StringUtils.formatDisplayName is pinned text), the Werewolf course's service inputs (ContentAPI's "
+    "sendNPCDialogue, findLocalNPC and both findLocalNPCs (the case's \"locals\"; the nearest-werewolf sort is the JDK's own "
+    "TimSort over the recorded location reads), sendChat, inInventory (the case's \"held\"), removeItem, rewardXP, getDynLevel, "
+    "produceGroundItem, spawnProjectile, registerHintIcon (both), clearHintIcon, getAttribute, setAttribute and removeAttribute "
+    "(a per-case attribute store, the case's \"store\"), animateScenery, setInterfaceText and openInterface, the settings' weight, "
+    "isMale and getUsername (the case's \"weight\", \"male\" and \"username\"), RandomFunction.random(double, double) (the case's "
+    "\"rd\"), Kotlin's Random.Default (ThreadLocalRandom seeded per case from \"tlrSeed\"), new NPC(id) with place, setRespawn, "
+    "setWalks and clear, RegionManager.isTeleportPermitted (the case's \"blocked\"), AnimationDefinition.forId's duration (the "
+    "case's \"durations\") and System.currentTimeMillis (recorded as \"millis\"); Location.transform(Location), "
+    "RandomFunction.getSkillSuccessChance and ZoneBorders.forRegion are pinned text), and what the sources print (System.out, recorded at the end of "
     "its operation), MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
@@ -198,7 +215,9 @@ SCOPE = (
     "each shortcut class's newInstance(null) and the handle and getDestination of the handler it put on a definition, "
     "getCourse, flag and the logout listeners, the pyramid zone's configure, enter and move, the course's addConfig and transformLevel, "
     "the Brimhaven arena's configure, enter, leave, interact, move and locationUpdate, the ticket interface's newInstance and handle, "
-    "and the MovingBlockNPC's init, tick and checkBlock, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
+    "the MovingBlockNPC's init, tick and checkBlock, the Werewolf course's listener lambdas, destination override and queued "
+    "scripts' stages, its MapAreas' defineAreaBorders and areaLeave, SkullballCourse's startBall, clearBall, calcTime and calcExp, "
+    "SkullballBehavior's tick and onRemoval, and pulse() and stop() of each submitted pulse itself, not Pulse.update() "
     "or a pulse runner (each case starts with the static Animation objects ForceMovement.run raises at their first "
     "priority): nothing here establishes on which ticks a pulse runs, what the walking queue's path is, what a "
     "MovementPulse does, how an option reaches the course, or what a lock does."
@@ -262,6 +281,9 @@ def splices():
         "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
         "/* LOCATION_REGION_ID */": line(location, "val regionId: Int get()"),
         "/* FORMAT_DISPLAY_NAME */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static String formatDisplayName(String name)"),
+        "/* LOCATION_TRANSFORM_LOCATION */": line(location, "fun transform(l: Location): Location"),
+        "/* SKILL_SUCCESS_CHANCE */": c.method(read(SERVER / "core/tools/RandomFunction.java"), "public static double getSkillSuccessChance(double low, double high, int level)"),
+        "/* FOR_REGION */": c.method(read(SERVER / "core/game/world/map/zone/ZoneBorders.java"), "public static ZoneBorders forRegion(int regionId)"),
         "/* ZONE_CONFIGURE */": c.method(read(SERVER / "core/game/world/map/zone/ZoneBuilder.java"), "public static void configure(MapZone zone)"),
     }
 
