@@ -615,6 +615,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_impling_jars()?;
     // PitfallListeners (an InteractionListener of the contentInterfaces scan).
     live.install_pitfalls()?;
+    // CommonKebbitEast and PolarKebbitHunting (HunterTracking plugins).
+    live.install_tracking()?;
     live.install_runecrafting()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]

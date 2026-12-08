@@ -126,6 +126,8 @@ pub enum SceneryPlugin {
     Hunter,
     /// RunecraftingPlugin (super::items::runecrafting).
     Runecrafting,
+    /// HunterTracking's subclasses (super::items::tracking).
+    Tracking(crate::world::hunter::tracking::Kind),
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -145,6 +147,7 @@ impl SceneryPlugin {
             Self::Agility(course) => course.class(),
             Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
+            Self::Tracking(kind) => crate::world::hunter::tracking::class_of(kind),
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -162,7 +165,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
-            | Self::Agility(_) => true,
+            | Self::Agility(_)
+            | Self::Tracking(_) => true,
             // HunterPlugin.isWalk(): false.
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
@@ -184,7 +188,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
-            | Self::Agility(_) => false,
+            | Self::Agility(_)
+            | Self::Tracking(_) => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
@@ -207,7 +212,8 @@ impl SceneryPlugin {
             | Self::Churn
             | Self::Loom
             | Self::Agility(_)
-            | Self::Hunter => true,
+            | Self::Hunter
+            | Self::Tracking(_) => true,
             Self::Runecrafting => true,
         }
     }
@@ -296,6 +302,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Hunter);
+        }
+        if let Some(plugin) = handler.value::<super::items::tracking::TrackingPlugin>() {
+            return Ok(SceneryPlugin::Tracking(plugin.0));
         }
         if let Some(course) = handler.value::<super::items::agility::CoursePlugin>() {
             return Ok(SceneryPlugin::Agility(*course));

@@ -27,6 +27,12 @@ public final class Player extends Entity {
         }
         /** add(item, player): the original drops what does not fit; the declared inventory always takes it. */
         public boolean add(Item item, Player player) { W.emit("addOrDrop", item.getId(), item.getAmount()); W.add(item); return true; }
+        /** add(item): a case's "full" inventory refuses it (HunterTracking's rewards). */
+        public boolean add(Item item) {
+            if (W.flag("full")) { W.emit("addRefused", item.getId(), item.getAmount()); return false; }
+            W.add(item);
+            return true;
+        }
         public boolean add(Item... items) {
             for (Item item : items) W.add(item);
             return true;
@@ -35,6 +41,11 @@ public final class Player extends Entity {
     private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries = new core.game.node.entity.player.link.diary.AchievementDiaryManager();
     public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     public ZoneMonitor getZoneMonitor() { return new ZoneMonitor(); }
+    private final DialogueInterpreter dialogues = new DialogueInterpreter();
+    public DialogueInterpreter getDialogueInterpreter() { return dialogues; }
+    public static final class DialogueInterpreter {
+        public void sendDialogue(String... messages) { W.emit("dialogue", String.join("|", messages)); }
+    }
     public static final class Equipment {
         public boolean containsItem(Item item) { W.emit("equipped", item.getId()); return W.equipped(item.getId()); }
         public boolean contains(int id, int amount) { W.emit("equipped", id); return W.equipped(id); }

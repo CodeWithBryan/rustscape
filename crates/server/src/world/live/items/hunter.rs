@@ -94,6 +94,8 @@ pub struct HunterState {
     pub owners: std::collections::HashMap<usize, Owner>,
     /// The pitfalls (`items::pitfall`).
     pub pitfall: super::pitfall::PitfallState,
+    /// Kebbit tracking (`items::tracking`).
+    pub tracking: super::tracking::TrackingState,
 }
 
 /// A trap owner's static Hunter and Summoning levels and which of the
@@ -832,6 +834,7 @@ impl Live {
         state.attribute.retain(|(q, _)| *q != node);
         state.tick_hooks.retain(|(q, _)| *q != node);
         self.pitfall_logout(node);
+        self.tracking_logout(node);
         result
     }
 
@@ -874,6 +877,7 @@ impl Live {
         kept.append(&mut self.walk.hunter.catches);
         self.walk.hunter.catches = kept;
         self.pitfall_tick();
+        self.tracking_tick();
         Ok(())
     }
 

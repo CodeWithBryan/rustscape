@@ -6,6 +6,7 @@
 //! log must equal the original's.
 use rs09_server::world::hunter::bnet::{self, BNetPulse};
 use rs09_server::world::hunter::pitfall;
+use rs09_server::world::hunter::tracking::{self, Tracker, TrailDefinition};
 use rs09_server::world::hunter::{
     self as hunter, CatchPulse, Error, Host, Hunting, Loc, Placement, Result, SkillPulse, Target,
     Trap, Who, data,
@@ -52,6 +53,15 @@ pub struct World {
     last_pit: HashMap<usize, Loc>,
     collapses: Vec<(Loc, i32)>,
     pit_defined: bool,
+    /// The tracking plugins by kind, the player's trail lists and Integer
+    /// attributes, and the submitted reward pulses (kind, delay, updates so
+    /// far, success).
+    trackers: HashMap<String, Tracker>,
+    trails: HashMap<String, Vec<TrailDefinition>>,
+    track_ints: HashMap<String, i32>,
+    rewards: Vec<(String, i32, i32, bool)>,
+    /// The kind whose handler or pulse runs.
+    track_kind: String,
 }
 impl World {
     fn emit(&mut self, row: Value) {
@@ -940,6 +950,18 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                         k += 1;
                     }
                 }
+                let mut k = 0;
+                while k < world.rewards.len() {
+                    world.rewards[k].2 += 1;
+                    if world.rewards[k].2 >= world.rewards[k].1 {
+                        let (kind, _, _, success) = world.rewards.remove(k);
+                        let t = world.trackers.get(&kind).ok_or(Error::Null)?.clone();
+                        tracking::reward_pulse(world, &t, &(), success)?;
+                        done.push(i);
+                    } else {
+                        k += 1;
+                    }
+                }
             }
             Ok(json!(done))
         }
@@ -962,11 +984,169 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 .insert(num("npc") as usize, loc(&op["value"]));
             Ok(Value::Null)
         }
+        "trackDefine" => {
+            let kind = op["kind"].as_str().unwrap().to_owned();
+            let mut t = Tracker::new(if kind == "polar" {
+                tracking::Kind::Polar
+            } else {
+                tracking::Kind::Common
+            });
+            t.new_instance(world)?;
+            let class = t.class().replace("content.global.skill.hunter.", "");
+            for (id, option) in t.handlers() {
+                world
+                    .registered
+                    .insert(format!("scenery|option:{option}|{id}|{class}"));
+            }
+            world.trackers.insert(kind, t);
+            Ok(json!(world.registered))
+        }
+        "track" => {
+            let kind = op["kind"].as_str().unwrap().to_owned();
+            let t = world.trackers.get(&kind).ok_or(Error::Null)?.clone();
+            let s = *world.sceneries.get(object()).ok_or(Error::Index)?;
+            world.track_kind = kind;
+            let option = op["option"].as_str().unwrap();
+            tracking::handle(world, &t, &(), (s.id, s.location), option).map(|b| json!(b))
+        }
+        "trail" => {
+            let kind = op["kind"].as_str().unwrap();
+            let t = world.trackers.get(kind).ok_or(Error::Null)?;
+            let show = |d: &TrailDefinition| {
+                let l = |[x, y, z]: Loc| format!("[{x}, {y}, {z}]");
+                format!(
+                    "{} {} [varbit: {}] [{}] [inverted: {}]",
+                    l(d.start),
+                    l(d.end),
+                    d.varbit,
+                    d.kind.name(),
+                    d.inverted
+                )
+            };
+            Ok(json!({
+                "trail": world.trails.get(t.attribute).map(|v| v.iter().map(show).collect::<Vec<_>>()),
+                "index": world.track_ints.get(t.index_attribute),
+                "linking": t.linking.iter().map(show).collect::<Vec<_>>(),
+            }))
+        }
         "pitNpc" => Ok(json!({
             "ids": pitfall::BEAST_IDS, "attackable": false, "ignorePlayer": true,
             "ignoreNpc": false, "walkRadius": pitfall::WALK_RADIUS
         })),
         other => panic!("unknown operation {other}"),
+    }
+}
+
+impl tracking::Host for World {
+    type Player = ();
+    fn kotlin_random(&mut self, size: i32) -> Result<i32> {
+        let draws = self.state["kdraws"].as_array_mut().unwrap();
+        if draws.is_empty() {
+            return Err(Error::Index);
+        }
+        let v = draws.remove(0).as_i64().unwrap() as i32;
+        self.emit(json!(["kotlinRandom", size, v]));
+        Ok(v)
+    }
+    fn next_int(&mut self, bound: i32) -> Result<i32> {
+        Host::next_int(self, bound)
+    }
+    fn trail(&mut self, _: &(), key: &str) -> Result<Option<Vec<TrailDefinition>>> {
+        self.emit(json!(["getAttribute", "player", key]));
+        Ok(self.trails.get(key).cloned())
+    }
+    fn set_trail(&mut self, _: &(), key: &str, trail: &[TrailDefinition]) -> Result<()> {
+        self.emit(json!(["setAttribute", "player", key, "ArrayList"]));
+        self.trails.insert(key.into(), trail.to_vec());
+        Ok(())
+    }
+    fn sync_trail(&mut self, _: &(), key: &str, trail: &[TrailDefinition]) -> Result<()> {
+        self.trails.insert(key.into(), trail.to_vec());
+        Ok(())
+    }
+    fn int_attribute(&mut self, _: &(), key: &str, default: i32) -> Result<i32> {
+        self.emit(json!(["getAttribute", "player", key]));
+        Ok(*self.track_ints.get(key).unwrap_or(&default))
+    }
+    fn set_int_attribute(&mut self, _: &(), key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["setAttribute", "player", key, value]));
+        self.track_ints.insert(key.into(), value);
+        Ok(())
+    }
+    fn remove_attribute(&mut self, _: &(), key: &str) -> Result<()> {
+        self.emit(json!(["removeAttribute", "player", key]));
+        self.trails.remove(key);
+        self.track_ints.remove(key);
+        Ok(())
+    }
+    fn level(&mut self, p: &(), skill: i32) -> Result<i32> {
+        bnet::Host::level(self, p, skill)
+    }
+    fn send_dialogue(&mut self, _: &(), text: &str) -> Result<()> {
+        self.emit(json!(["dialogue", text]));
+        Ok(())
+    }
+    fn log_warn(&mut self, _: &str, message: &str) -> Result<()> {
+        self.emit(json!(["log", "WARN", message]));
+        Ok(())
+    }
+    fn varp(&mut self, _: &(), varp: i32) -> Result<i32> {
+        self.emit(json!(["getVarp", varp]));
+        Ok(0)
+    }
+    fn set_varp(&mut self, _: &(), varp: i32, value: i32) -> Result<()> {
+        self.emit(json!(["varp", varp, value, false]));
+        Ok(())
+    }
+    fn set_varbit(&mut self, _: &(), varbit: i32, value: i32) -> Result<()> {
+        self.emit(json!(["varbit", varbit, value, false]));
+        Ok(())
+    }
+    fn equipment_contains(&mut self, p: &(), id: i32, _: i32) -> Result<bool> {
+        Host::equipped(self, p, id)
+    }
+    fn inventory_contains(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        Host::contains(self, p, id, amount)
+    }
+    fn lock(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["lockForever", "player"]));
+        Ok(())
+    }
+    fn unlock(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["unlock", "player"]));
+        Ok(())
+    }
+    fn animate(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["animatorAnimate", "player", id]));
+        Ok(())
+    }
+    fn audio(&mut self, p: &(), id: i32) -> Result<()> {
+        Host::audio(self, p, id, 0, None, 8)
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Host::animation_duration(self, id)
+    }
+    fn submit_reward(&mut self, _: &(), delay: i32, success: bool) -> Result<()> {
+        self.emit(json!(["submitWorld"]));
+        let kind = self.track_kind.clone();
+        self.rewards.push((kind, delay, 0, success));
+        Ok(())
+    }
+    fn add_item(&mut self, p: &(), id: i32) -> Result<bool> {
+        if self.state.get("full").and_then(Value::as_bool) == Some(true) {
+            self.emit(json!(["addRefused", id, 1]));
+            return Ok(false);
+        }
+        Host::add_item(self, p, id, 1)?;
+        Ok(true)
+    }
+    fn create_ground(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["createGroundItem", id, 1]));
+        Ok(())
+    }
+    fn add_experience(&mut self, _: &(), skill: i32, xp: f64) -> Result<()> {
+        self.emit(json!(["xp", skill, bits(xp), false]));
+        Ok(())
     }
 }
 
@@ -1176,6 +1356,11 @@ pub fn replay(case: &Value) -> Value {
         last_pit: HashMap::new(),
         collapses: Vec::new(),
         pit_defined: false,
+        trackers: HashMap::new(),
+        trails: HashMap::new(),
+        track_ints: HashMap::new(),
+        rewards: Vec::new(),
+        track_kind: String::new(),
     };
     for o in world.state["objects"].as_array().unwrap().clone() {
         let s = world
@@ -1199,6 +1384,9 @@ pub fn replay(case: &Value) -> Value {
             Err(Error::Cast) => result.insert("throws".into(), json!("Cast")),
             Err(Error::Arithmetic) => {
                 result.insert("throws".into(), json!("java.lang.ArithmeticException"))
+            }
+            Err(Error::NoSuchElement) => {
+                result.insert("throws".into(), json!("java.util.NoSuchElementException"))
             }
             Err(other) => panic!("binding failure: {other:?}"),
         };

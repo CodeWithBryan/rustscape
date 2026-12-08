@@ -437,6 +437,37 @@ public final class Oracle {
                 r.put("walkRadius", n.walkRadius());
                 return r;
             }
+            // Kebbit tracking (HunterTracking and its subclasses).
+            case "trackDefine": {
+                String k = (String) op.get("kind");
+                content.global.skill.hunter.tracking.HunterTracking t = "polar".equals(k)
+                    ? new content.global.skill.hunter.tracking.PolarKebbitHunting()
+                    : new content.global.skill.hunter.tracking.CommonKebbitEast();
+                try { t.newInstance(null); } catch (RuntimeException e) { throw e; } catch (Throwable e) { throw new IllegalStateException(e); }
+                W.trackers.put(k, t);
+                JSONArray a = new JSONArray();
+                a.addAll(W.registered);
+                return a;
+            }
+            case "track": {
+                content.global.skill.hunter.tracking.HunterTracking t =
+                    (content.global.skill.hunter.tracking.HunterTracking) W.trackers.get((String) op.get("kind"));
+                return t.handle(W.player, scenery(op), (String) op.get("option"));
+            }
+            case "trail": {
+                content.global.skill.hunter.tracking.HunterTracking t =
+                    (content.global.skill.hunter.tracking.HunterTracking) W.trackers.get((String) op.get("kind"));
+                Object list = W.player.getAttributes().peek(t.getAttribute());
+                JSONObject r = new JSONObject();
+                JSONArray a = new JSONArray();
+                if (list != null) for (Object d : (java.util.List<?>) list) a.add(d.toString());
+                r.put("trail", list == null ? null : a);
+                r.put("index", W.player.getAttributes().peek(t.getIndexAttribute()));
+                JSONArray links = new JSONArray();
+                for (Object d : t.getLinkingTrails()) links.add(d.toString());
+                r.put("linking", links);
+                return r;
+            }
             default:
                 throw new IllegalStateException(kind);
         }

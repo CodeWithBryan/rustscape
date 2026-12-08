@@ -1829,8 +1829,12 @@ reach with `dev = false`.
   its `on` handlers and `setDest` in the InteractionListeners registry,
   the collapse pulses after the catch pulses, PitfallNPC as the beasts'
   NPC class, the jump as `ForceMovement.run`, the attributes in the
-  pitfall state) is installed. FalconryActivityPlugin, tracking and the
-  impling spawner (ImplingController) are not ported; an NPC's `faceLocation`
+  pitfall state) is installed, and so are CommonKebbitEast and
+  PolarKebbitHunting (`items/tracking.rs` over `world/hunter/tracking.rs`:
+  `SceneryPlugin::Tracking`, the reward pulses after the catch pulses, the
+  trails in the tracking state, Kotlin's `random()` on the shared
+  generator). FalconryActivityPlugin and the impling spawner
+  (ImplingController) are not ported; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
   whole world); the magic box's positioned graphic is

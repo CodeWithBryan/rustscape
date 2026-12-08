@@ -25,9 +25,11 @@ SCOPE = (
     "ground item behaviour is established by this corpus. BNetPulse.isSuccessful and ImplingNode.isBroken divide by an "
     "unseeded new Random() draw and RandomFunction.getChanceItem shuffles with Collections.shuffle: the cases are "
     "designed so that no outcome depends on them (a failed catch and an opened ImplingNode jar are not covered). "
-    "HunterPitfall.kt (PitfallListeners, PitfallNPC) is compiled unchanged; ForceMovement, CombatStyle and the diary "
-    "manager are recording adapters, and the pitfalls' System.currentTimeMillis() stamps are compared only far from "
-    "the wall clock."
+    "HunterPitfall.kt (PitfallListeners, PitfallNPC) and the tracking classes (HunterTracking, TrailDefinition, "
+    "CommonKebbitEast, PolarKebbitHunting) are compiled unchanged; ForceMovement, CombatStyle, the diary manager, the "
+    "dialogue interpreter and ContentAPI's varps are recording adapters, the pitfalls' System.currentTimeMillis() "
+    "stamps are compared only far from the wall clock, and the tracking classes' Kotlin Collection.random() is a "
+    "same-package adapter answering the case's declared draws (Random.Default is unseeded in the original)."
 )
 
 ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
@@ -412,6 +414,50 @@ def requests():
     # PitfallNPC.
     for i in [5103, 5104, 5105, 5108, 7497]:
         cases.append(dict(state=pit(), ops=[op("pitNpc", id=i, at=G)]))
+    # Kebbit tracking (group 7): HunterTracking with CommonKebbitEast and PolarKebbitHunting. A scenery stands on
+    # every trail location; the cases inspect them all in rounds (tracks, nothing of interest, the end), then
+    # attack them all and run the reward pulses. Kotlin's random() draws "kdraws".
+    common_locs = sorted({(2354, 3595), (2354, 3594), (2361, 3611), (2360, 3612), (2360, 3602), (2355, 3601),
+                          (2349, 3604), (2357, 3607), (2354, 3609), (2355, 3608), (2351, 3608), (2358, 3599),
+                          (2352, 3603), (2358, 3603)})
+    polar_locs = sorted({(2712, 3831), (2718, 3832), (2716, 3827), (2713, 3827), (2708, 3819), (2708, 3825),
+                         (2718, 3820), (2712, 3815), (2715, 3820), (2721, 3827), (2714, 3821), (2718, 3829),
+                         (2711, 3819), (2711, 3819)})
+    holes = {(2354, 3595): 19439, (2354, 3594): 19439, (2361, 3611): 19440, (2360, 3612): 19440,
+             (2712, 3831): 19640, (2718, 3820): 19641}
+    def tracking(kind, locs, z, **changes):
+        objects = [dict(id=holes.get(l, 19428 if kind == "common" else 19435), loc=[l[0], l[1], z], rot=0) for l in locs]
+        base = state(levels={"21": 1}, equipment=[10150], inv={}, durations={"5259": 4, "5256": 3}, draws=[0] * 4,
+                     objects=objects, loc=[locs[0][0], locs[0][1], z])
+        base.update(changes)
+        return base
+    for kind, locs, z in [("common", common_locs, 0), ("polar", polar_locs, 1)]:
+        n = len(locs)
+        define = op("trackDefine", kind=kind)
+        trail = op("trail", kind=kind)
+        inspect_all = [op("track", kind=kind, object=i, option="inspect") for i in range(n)]
+        attack_all = [op("track", kind=kind, object=i, option="attack") for i in range(n)]
+        start_objects = [i for i, l in enumerate(locs) if l in holes]
+        cases.append(dict(state=tracking(kind, locs, z, kdraws=[1]), ops=[define, trail]))
+        # Inspecting with no trail: an object that starts none, and the level check.
+        other = next(i for i, l in enumerate(locs) if l not in holes)
+        cases.append(dict(state=tracking(kind, locs, z, kdraws=[0]), ops=[
+            define, op("track", kind=kind, object=other, option="inspect"),
+            op("track", kind=kind, object=other, option="attack"), trail]))
+        cases.append(dict(state=tracking(kind, locs, z, kdraws=[0], levels={"21": 0}), ops=[
+            define, op("track", kind=kind, object=start_objects[0], option="inspect"), trail]))
+        # Whole trails from each start, with several draws.
+        for start in start_objects:
+            for draws in ([0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 0, 1, 0, 1, 0, 1], [0, 2, 1, 0, 1, 0, 1, 0],
+                          [0, 1, 1, 1, 1, 1, 1, 1], [0, 2, 0, 0, 0, 0, 0, 0]):
+                cases.append(dict(state=tracking(kind, locs, z, kdraws=list(draws)), ops=[
+                    define, op("track", kind=kind, object=start, option="inspect"), trail] + inspect_all + [trail]
+                    + inspect_all + inspect_all + [trail] + attack_all + [op("pulses", n=4), trail]))
+        # The noose wand in the inventory, none, and a full inventory.
+        for changes in [dict(equipment=[], inv={"10150": 1}), dict(equipment=[]), dict(full=True)]:
+            cases.append(dict(state=tracking(kind, locs, z, kdraws=[0] * 8, **changes), ops=[
+                define, op("track", kind=kind, object=start_objects[0], option="inspect")] + inspect_all * 3
+                + attack_all + [op("pulses", n=4), trail]))
     for i, c in enumerate(cases):
         c["id"] = i
     return cases

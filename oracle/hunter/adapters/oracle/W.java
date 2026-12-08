@@ -54,7 +54,7 @@ public final class W {
 
     public static void reset(JSONObject s) {
         state = s;
-        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear(); handlers.clear(); destinations.clear();
+        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear(); handlers.clear(); destinations.clear(); trackers.clear();
         pulse = null;
         listener = null;
         excluded.clear();
@@ -144,11 +144,20 @@ public final class W {
         for (Object o : (JSONArray) state.get("equipment")) if (((Number) o).intValue() == id) return true;
         return false;
     }
+    /** Kotlin's Collection.random() in the tracking classes: the case's next "kdraws" entry. */
+    public static int kotlinRandom(int size) {
+        JSONArray draws = (JSONArray) state.get("kdraws");
+        int v = ((Number) draws.remove(0)).intValue();
+        emit("kotlinRandom", size, v);
+        return v;
+    }
     public static int duration(int id) { return ((Number) ((JSONObject) state.get("durations")).get(Integer.toString(id))).intValue(); }
     public static String name(String table, int id) {
         Object v = ((JSONObject) state.get(table)).get(Integer.toString(id));
         return v == null ? "null" : (String) v;
     }
+    /** The tracking plugins a case defined, by kind ("common", "polar"). */
+    public static final java.util.HashMap<String, Object> trackers = new java.util.HashMap<>();
     public static Location playerLocation() { return location(state.get("loc")); }
     private static JSONObject npc(Object entity) { return (JSONObject) ((JSONArray) state.get("npcs")).get(npcs.indexOf(entity)); }
     public static Location spawn(Object entity) {

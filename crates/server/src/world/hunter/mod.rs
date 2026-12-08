@@ -14,6 +14,7 @@ pub mod bnet;
 pub mod data;
 pub mod pitfall;
 pub mod pulses;
+pub mod tracking;
 
 pub use data::{NetTrap, NodeClass, SettingClass, Trap};
 use rs09_game_core::java_lower::lowercase_root;
@@ -40,6 +41,8 @@ pub enum Error {
     Arithmetic,
     /// `ClassCastException`.
     Cast,
+    /// `NoSuchElementException` (Kotlin's `random()` of an empty list).
+    NoSuchElement,
     /// A service failed.
     Binding(String),
 }

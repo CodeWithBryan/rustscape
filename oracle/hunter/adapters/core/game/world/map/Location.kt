@@ -19,6 +19,12 @@ class Location(var hash: LocationHash) : core.game.node.Node(null, null) {
     /* LOCATION_HASHCODE */
     /* LOCATION_TOSTRING */
 
+    // withinDistance(other, dist) (the original's body; its default distance is not used here).
+    fun withinDistance(other: Location, dist: Int): Boolean {
+        if (other.z != z) return false
+        return getDistance(this, other) <= dist
+    }
+
     /* LOCATION_TRANSFORM */
     /* LOCATION_TRANSFORM_DIRECTION */
 

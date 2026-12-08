@@ -16,6 +16,9 @@ public abstract class Entity extends Node {
     public final core.game.node.entity.skill.Skills skills = new core.game.node.entity.skill.Skills(this);
     public Entity(String name, Location location) { super(name, location); }
     public void lock(int time) { W.emit("lock", W.label(this), time); }
+    /** lock(): ActionLocks.lock(Integer.MAX_VALUE - GameWorld.getTicks()). */
+    public void lock() { W.emit("lockForever", W.label(this)); }
+    public void unlock() { W.emit("unlock", W.label(this)); }
     public void moveStep() { W.emit("moveStep", W.label(this)); }
     public boolean faceLocation(Location location) { W.emit("face", W.label(this), W.loc(location)); return true; }
     public boolean animate(Animation animation) { W.emit("animate", W.label(this), animation.getId(), animation.getPriority().name()); return true; }

@@ -11,8 +11,10 @@ used on a set trap); butterfly and impling netting (`bnet`: `BNetTypes`,
 HunterPlugin's `HunterNetPlugin` ("catch") and `HunterItemPlugin`
 ("release", "loot"), and `ImplingJarListener`'s "loot" on the impling jars
 (`content/global/handlers/item`); and pitfalls (`HunterPitfall.kt`:
-PitfallListeners and PitfallNPC, in `world::hunter::pitfall`). Falconry
-(`FalconryActivityPlugin`), tracking and the impling spawner are not
+PitfallListeners and PitfallNPC, in `world::hunter::pitfall`); and kebbit
+tracking (`tracking`: HunterTracking with CommonKebbitEast and
+PolarKebbitHunting, TrailDefinition, in `world::hunter::tracking`).
+Falconry (`FalconryActivityPlugin`) and the impling spawner are not
 ported (see "Not ported").
 
 ## Rules for changes
@@ -23,10 +25,15 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 306 cases of fixtures/hunter; add cases at the end of
+  Preserve the 348 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. The pitfall cases' `System.currentTimeMillis()`
   is the oracle JVM's wall clock (the replay's is the state's `now`):
   only stamps far from both (long past, or the year 2100) are compared.
+  The tracking classes' Kotlin `Collection.random()` (the unseeded
+  `Random.Default`) is answered in the oracle by a same-package adapter
+  (`adapters/content/global/skill/hunter/tracking/KotlinRandom.kt`, the
+  case's `kdraws`) and in the library by `tracking::Host::kotlin_random`:
+  keep it apart from `RandomFunction.RANDOM` (`next_int`).
   Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -61,7 +68,9 @@ what must be preserved.
   and for pitfalls items/pitfall.rs with its hooks in live/items.rs
   `invoke_on`, live/talk.rs `listener_movement` (the `setDest`),
   live/combat/behaviour.rs (PitfallNPC's class) and items/agility.rs
-  `force_movement_run`)
+  `force_movement_run`, and for tracking items/tracking.rs with its
+  `SceneryPlugin::Tracking` in live/scenery.rs, live/global.rs and
+  live/walk.rs)
   run `RS09_LIVE_SCENARIOS=hunter cargo test --release -p rs09-server
   --test live_world -- --nocapture` (under `flock /tmp/live_world.lock`
   on a shared machine). The binding has no JVM corpus; keep the
@@ -70,7 +79,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (306 cases, 2,178 operations, 9,592
+- `fixtures/hunter/oracle.jsonl` (348 cases, 4,394 operations, 25,643
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -135,7 +144,19 @@ what must be preserved.
   bones, experience, the Karamja diary task for a graahk, which finishes
   and sends the message even without the two free slots), "tease" (the
   level by name, the stick, the attack) and PitfallNPC (ids, isAttackable,
-  isIgnoreAttackRestrictions, walkRadius). ImplingJarListener.kt, WeightedItem, IntType and
+  isIgnoreAttackRestrictions, walkRadius); kebbit tracking (group 7,
+  HunterTracking.kt, TrailDefinition.kt, CommonKebbitEast.kt and
+  PolarKebbitHunting.kt compiled unchanged): each tracker's `newInstance`
+  (its draw, `addExtraTrails`, the registrations and the resulting
+  linking list), "inspect" with no trail on a non-start object and at
+  hunter level 0, whole trails generated from each start object with
+  several draws (the tunnels of the polar trails, a draw past a short
+  candidate list failing with an IndexOutOfBoundsException), every
+  object inspected in rounds (tracks, nothing of interest, the end),
+  "attack" with the noose wand worn, held or missing, and the reward
+  pulse (fur, bones, meat, experience, the cleared trail; a full
+  inventory's rewards dropped). Not covered: `generateTrail` running out
+  of tries (no draw sequence of these trails reaches it). ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
   recording adapters (as in oracle/thieving).
@@ -264,10 +285,28 @@ Deviations, by name:
   location. `Entity.faceLocation` of an NPC
   (`DeadfallSetting.canCatch`) registers the NPC's face-location mask
   (`Live::npc_face_location`).
+- PitfallListeners' and HunterTracking's player attributes (the pit count
+  and stamps, the teased beast, a beast's last pit; the trails and their
+  indices) are kept in the pitfall and tracking states, not the attribute
+  maps (the original's are not saved either). Their pulses (a pit's
+  collapse, a kebbit's reward) run with the catch pulses, and a pulse
+  whose player left stops without its body. Kotlin's `Collection.random()`
+  in the trackers draws the shared generator (the original's is the
+  unseeded `Random.Default`).
+
+Pitfalls (`items/pitfall.rs`): PitfallListeners' `on` handlers and its
+`setDest` are in the InteractionListeners registry; the beasts get
+PitfallNPC's class (`combat/behaviour.rs`) and `walkRadius` 22, and a jump
+is `ForceMovement.run` (`items/agility.rs` `force_movement_run`). Tracking
+(`items/tracking.rs`): CommonKebbitEast and PolarKebbitHunting install
+their scenery handlers ("inspect", and "search"/"attack" on the burrows
+19428 and 19435) as `SceneryPlugin::Tracking` (OptionHandler's walk:
+`isWalk()` true, no destination override, delayed).
 
 ## Not ported
 
-FalconryActivityPlugin, tracking (`tracking`),
+FalconryActivityPlugin (with FalconryCatchPulse, FalconCatch and
+PiscFalconryListener), `CommonKebbitWest` (an empty class in the original),
 `ImpBoxListener` (the imp-in-a-box's banking), the impling spawner and
 behaviour (`implings`: ImplingController, ImplingBehavior,
 ImplingSpawnerBehavior), so no impling walks outside Puro Puro's NPC

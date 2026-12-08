@@ -9960,6 +9960,148 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     ground_lay_part(address, &players).await;
     magic_box_part(address, &players).await;
     pitfall_part(address, &players).await;
+    tracking_part(address, &players).await;
+}
+
+/// CommonKebbitEast (HunterTracking) at the Piscatoris kebbit burrows:
+/// "inspect" on the burrow 19439 at 2353,3595 lays a trail (the trail
+/// varbits of varp 919), then the plants and bushes along it are searched
+/// until the tracks end ("It looks like something is moving around in
+/// there."), and "attack" with a noose wand on the bush at the trail's end
+/// catches the kebbit: common kebbit fur, bones, raw beast meat and 36
+/// Hunter experience after the kebbit's animation. The trail is random, so
+/// every plant ("inspect", first option) and bush ("search", first option;
+/// "attack" second) on the trails is tried in turn, starting again after
+/// each new track; a miss on a wrong bush only plays the miss animation.
+async fn tracking_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    write_save_with(
+        players,
+        "traceone",
+        "trackman",
+        [2354, 3597, 0],
+        &[(0, 10150, 1)],
+        |_| {},
+    );
+    let (code, track) = Client::login(address, "trackman").await;
+    assert_eq!(code, 2, "trackman's login");
+    let mut track = track.unwrap();
+    track
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let before = track.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    let texts_since = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    // The burrow lays a trail: varp 919 changes.
+    let mut laid = false;
+    for attempt in 0..4 {
+        let frame = track.frames.len();
+        track.send(scenery_option(1, 19439, 2353, 3595)).await;
+        let mut ping = Instant::now();
+        let end = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < end && !laid {
+            track
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            laid = varps(&track)
+                .iter()
+                .any(|(f, v, value)| *f >= frame && *v == 919 && *value != 0);
+        }
+        eprintln!("trackman's burrow inspect {attempt}: trail laid {laid}");
+        if laid {
+            break;
+        }
+    }
+    assert!(laid, "trackman's trail (varp 919)");
+    let plants = [
+        (19359, 2358, 3599),
+        (19360, 2352, 3603),
+        (19361, 2358, 3603),
+        (19364, 2355, 3608),
+        (19365, 2351, 3608),
+    ];
+    let bushes = [
+        (19428, 2349, 3604),
+        (19428, 2354, 3609),
+        (19428, 2355, 3601),
+        (19428, 2357, 3607),
+        (19428, 2360, 3602),
+    ];
+    let spots: Vec<_> = plants.iter().chain(bushes.iter()).copied().collect();
+    let mut found_end = false;
+    let mut tracks = 0;
+    'rounds: for _ in 0..8 {
+        for &(id, x, y) in &spots {
+            let from = track.texts.len();
+            track.send(scenery_option(1, id, x, y)).await;
+            let mut ping = Instant::now();
+            let end = Instant::now() + Duration::from_secs(12);
+            let mut said = None;
+            while Instant::now() < end && said.is_none() {
+                track
+                    .pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+                for line in [
+                    "You discover some tracks nearby.",
+                    "It looks like something is moving around in there.",
+                    "You search but find nothing of interest.",
+                ] {
+                    if texts_since(&track, from, line) {
+                        said = Some(line);
+                    }
+                }
+            }
+            eprintln!("trackman searched {id} at {x},{y}: {said:?}");
+            match said {
+                Some("You discover some tracks nearby.") => {
+                    tracks += 1;
+                    continue 'rounds;
+                }
+                Some("It looks like something is moving around in there.") => {
+                    found_end = true;
+                    break 'rounds;
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(
+        found_end,
+        "trackman followed the trail to its end ({tracks} tracks)"
+    );
+    // "attack" the bushes until the kebbit is caught.
+    let mut caught = false;
+    for &(id, x, y) in &bushes {
+        track.send(scenery_option(2, id, x, y)).await;
+        let mut ping = Instant::now();
+        let end = Instant::now() + Duration::from_secs(12);
+        while Instant::now() < end && !caught {
+            track
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            caught = hunter_amount(&track, 10121) == 1;
+        }
+        eprintln!("trackman attacked the bush at {x},{y}: caught {caught}");
+        if caught {
+            break;
+        }
+    }
+    assert!(caught, "trackman's common kebbit fur");
+    track.pump(Duration::from_secs(1)).await;
+    assert_eq!(hunter_amount(&track, 526), 1, "trackman's bones");
+    assert_eq!(hunter_amount(&track, 9986), 1, "trackman's raw beast meat");
+    let after = track.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    assert!(
+        after > before,
+        "trackman's hunter experience ({before} -> {after})"
+    );
+    eprintln!(
+        "trackman tracked and caught a common kebbit ({tracks} tracks, {before} -> {after} xp)"
+    );
+    track.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// PitfallListeners at the two graahk pits at 2766,3010 (scenery 19264,

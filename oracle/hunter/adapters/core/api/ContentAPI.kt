@@ -15,6 +15,8 @@ fun playAudio(player: Player, id: Int, delay: Int = 0, loops: Int = 1, location:
 
 /** Adapter: records the call (a varbit of the player). */
 @JvmOverloads
+fun getVarp(player: Player, varpIndex: Int): Int { W.emit("getVarp", varpIndex); return 0 }
+fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) { W.emit("varp", varpIndex, value, save) }
 fun setVarbit(player: Player, varbitId: Int, value: Int, save: Boolean = false) { W.emit("varbit", varbitId, value, save) }
 
 /** Adapter: records the call (splitLines(message, 86) of the short texts the cases send is the text itself). */
