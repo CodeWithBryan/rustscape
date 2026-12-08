@@ -79,6 +79,12 @@ pub mod commands;
 #[path = "../config.rs"]
 pub mod config;
 
+#[path = "../construction.rs"]
+pub mod construction;
+
+#[path = "../construction_house.rs"]
+pub mod construction_house;
+
 #[path = "../consumables.rs"]
 pub mod consumables;
 
@@ -498,6 +504,9 @@ pub mod spells;
 
 #[path = "../startup.rs"]
 pub mod startup;
+
+#[path = "../summoning.rs"]
+pub mod summoning;
 
 #[path = "../teleport.rs"]
 pub mod teleport;

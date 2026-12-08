@@ -31,13 +31,17 @@ through this framework.
 
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
-CommandSet, QuestCommandSet, CooksAssistant and RuneMysteries over recording
-adapters. The ContentAPI quest functions and ClassScanner's QUEST branch are
-inserted as original text. The corpus (fixtures/quests) has 2,623 cases: 102
-designed and 2,521 injected failures (every recorded call of a marked operation
-fails once in turn), with 4,484 operations. RuneMysteries' cases draw its
-journal at every stage (0 to 50, 99, 100, and with an argument other than the
-stage), finish it with the reward screen and its close, and start it. `cargo test -p rs09-server --test all
+CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries and WolfWhistle over
+recording adapters. The ContentAPI quest functions, `inInventory` and
+ClassScanner's QUEST branch are inserted as original text. The corpus
+(fixtures/quests) has 6,444 cases: 140 designed and 6,304 injected failures
+(every recorded call of a marked operation fails once in turn). RuneMysteries'
+cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
+other than the stage), finish it with the reward screen and its close, and
+start it. WolfWhistle's (docs/wolf-whistle.md) draw its journal at every stage
+band with the inventory, the "has-key" attribute and the Summoning levels each
+branch reads, finish it (the charms added or not) and run `getConfig` for every
+branch of varp 1178. `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -65,7 +69,7 @@ Not covered by the corpus:
 
 The world registers the original's 66 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -76,10 +80,12 @@ What a `NotPorted` object does with a member its class overrides
 
 - `getConfig` and `updateVarps` are named skips: that quest's varp is not sent
   and its own varps are not set. `syncronizeTab` runs at every login, so refusing
-  them would refuse every login. Nineteen classes are skipped this way: seven
-  override `getConfig` (GoblinDiplomacy, WolfWhistle, DwarfCannon, ElementalWorkshopQuest, LostTribe, AnimalMagnetism and WhatLiesBelow) and twelve override `updateVarps` (DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
+  them would refuse every login. Eighteen classes are skipped this way: six
+  override `getConfig` (GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, LostTribe, AnimalMagnetism and WhatLiesBelow) and twelve override `updateVarps` (DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
   skip is counted under its class's name (`Foo.getConfig (...)`,
-  `Foo.updateVarps (...)`).
+  `Foo.updateVarps (...)`). WolfWhistle's `getConfig` is ported
+  (`live::quests::PORTED`): its varp 1178 is sent natively at login, so the
+  login-tick comparison keeps 61 quest tab entries.
 - Everything else (`drawJournal`, `finish`, `start`, `reset`, `hasRequirements`,
   `setStage`, `questCloseEvent`) is refused by name and logged. Clicking such a
   quest in the quest tab refuses the click.
@@ -165,7 +171,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 2,623 cases (102 designed, 2,521 injected failures).
+  Preserve the 6,444 cases (140 designed, 6,304 injected failures).
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);

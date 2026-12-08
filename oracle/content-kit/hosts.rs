@@ -881,7 +881,11 @@ mod quest_kit {
     use rs09_server::{
         player::persisted::{IntHashMap, quests::Repository},
         world::{
-            content::lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
+            content::{
+                self,
+                lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
+                taverley::wolf_whistle::WolfWhistle,
+            },
             dialogue::{self as d, Error as DError, NodeHandle, Text},
             dialogue_dsl::{self as dsl, CloseEvent},
             quests::{
@@ -894,6 +898,7 @@ mod quest_kit {
     const COOKS_ASSISTANT: &str =
         "content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant";
     const RUNE_MYSTERIES: &str = rs09_server::world::content::lumbridge::rune_mysteries::CLASS;
+    const WOLF_WHISTLE: &str = rs09_server::world::content::taverley::wolf_whistle::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -951,6 +956,7 @@ mod quest_kit {
                 let quest: Arc<dyn Quest> = match name.as_str() {
                     Some(COOKS_ASSISTANT) => Arc::new(CooksAssistant::default()),
                     Some(RUNE_MYSTERIES) => Arc::new(RuneMysteries::default()),
+                    Some(WOLF_WHISTLE) => Arc::new(WolfWhistle::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 quests::scan_register(&mut this, &mut registry, quest)?;
@@ -1167,6 +1173,44 @@ mod quest_kit {
             let args = vec![json!(0), json!(skill), json!(experience)];
             self.emit("addExperience", args)
         }
+        fn api_in_inventory(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            content::Services::api_in_inventory(self.m, &node, id, amount).map_err(lift)
+        }
+        fn get_varp(&mut self, _: Player, id: i32) -> Result<i32> {
+            let node = self.node();
+            content::Services::get_varp(self.m, &node, id).map_err(lift)
+        }
+        fn skill_level(&mut self, _: Player, skill: i32) -> Result<i32> {
+            use rs09_server::world::content::lumbridge::tutors::Host as _;
+            let node = self.node();
+            self.m.skill_level(&node, skill).map_err(lift)
+        }
+        fn static_level(&mut self, _: Player, skill: i32) -> Result<i32> {
+            use rs09_server::world::content::lumbridge::tutors::Host as _;
+            let node = self.node();
+            self.m.static_level(&node, skill).map_err(lift)
+        }
+        /// The overlay Container's `add(item, player)` of a new Item: the
+        /// recorded add, then `GroundItemManager.create(item, player)` when
+        /// it fails.
+        fn inventory_add(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            // `new Item(id, amount)` (recorded), then the add.
+            let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+            let node = self.node();
+            let inventory = super::Container::Inventory;
+            if content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)? {
+                return Ok(true);
+            }
+            let args = vec![json!(id), json!(amount), json!(0)];
+            self.emit("groundCreatePlayer", args)?;
+            Ok(false)
+        }
+        fn open_info_bars(&mut self, _: Player) -> Result<()> {
+            let node = self.node();
+            d::Host::manager(self.m, &node).map_err(lift)?;
+            self.emit("openInfoBars", vec![json!(0)])
+        }
     }
 }
 
@@ -1342,6 +1386,18 @@ impl content::global::slayer_master_dialogue::Host for Model {
     }
 }
 
+/// The quest kit's GroundItemManager.create(item, player).
+impl content::taverley::pikkupstix_dialogue::Host for Model {
+    fn ground_create_player(&mut self, _: &NodeHandle, item: &usize) -> Result<()> {
+        let id = rs09_server::world::dialogue::Host::item_id(self, item)?;
+        let amount = rs09_server::world::dialogue::Host::item_amount(self, item)?;
+        self.emit(
+            "groundCreatePlayer",
+            vec![json!(id), json!(amount), json!(0)],
+        )
+    }
+}
+
 /// The overlay Player's QuestRepository through the quest framework, and
 /// the quest kit's GroundItemManager, Skillcape, EssenceTeleport, Player
 /// `lock` and GameWorld Pulser stand-ins.
@@ -1377,6 +1433,86 @@ impl content::lumbridge::rune_mysteries::Host for Model {
     }
     fn submit_retrieval_pulse(&mut self, _: &NodeHandle, delay: i32) -> Result<()> {
         self.emit("submitPulse", vec![json!(delay)])
+    }
+}
+
+/// The estate agent's HouseManager stand-in
+/// (oracle/content-kit/stand-ins/content/global/skill/construction/HouseManager.java):
+/// the location and style from the case's "house" (NOWHERE and BASIC_WOOD
+/// when absent), changed by the calls; and Location.isInRegion over the
+/// player's location (the case's "at", Lumbridge by default).
+fn house(model: &mut Model) -> &mut J {
+    if !model.kit.contains_key("house") {
+        use rs09_server::world::construction::tables;
+        let h = &model.source["house"];
+        let location = h["location"].as_str().map_or(0, |n| {
+            tables::HOUSE_LOCATIONS
+                .iter()
+                .position(|l| l.name == n)
+                .unwrap()
+        });
+        let style = h["style"].as_str().map_or(0, |n| {
+            tables::HOUSING_STYLES
+                .iter()
+                .position(|s| s.name == n)
+                .unwrap()
+        });
+        model.kit.insert(
+            "house".into(),
+            json!({"location": location, "style": style}),
+        );
+    }
+    model.kit.get_mut("house").unwrap()
+}
+
+fn house_value(model: &mut Model, key: &str) -> usize {
+    house(model)[key].as_u64().unwrap() as usize
+}
+
+impl content::global::estate_agent_dialogue::Host for Model {
+    fn house_has_house(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("hasHouse", vec![json!(0)])?;
+        Ok(house_value(self, "location") != 0)
+    }
+    fn house_location(&mut self, _: &NodeHandle) -> Result<usize> {
+        self.emit("houseLocation", vec![json!(0)])?;
+        Ok(house_value(self, "location"))
+    }
+    fn house_set_location(&mut self, _: &NodeHandle, location: usize) -> Result<()> {
+        use rs09_server::world::construction::tables::HOUSE_LOCATIONS;
+        self.emit(
+            "setHouseLocation",
+            vec![json!(0), json!(HOUSE_LOCATIONS[location].name)],
+        )?;
+        house(self)["location"] = json!(location);
+        Ok(())
+    }
+    fn house_style(&mut self, _: &NodeHandle) -> Result<usize> {
+        self.emit("houseStyle", vec![json!(0)])?;
+        Ok(house_value(self, "style"))
+    }
+    fn house_redecorate(&mut self, _: &NodeHandle, style: usize) -> Result<()> {
+        use rs09_server::world::construction::tables::HOUSING_STYLES;
+        self.emit(
+            "redecorate",
+            vec![json!(0), json!(HOUSING_STYLES[style].name)],
+        )?;
+        house(self)["style"] = json!(style);
+        Ok(())
+    }
+    fn house_create_new_house_at(&mut self, _: &NodeHandle, location: usize) -> Result<()> {
+        use rs09_server::world::construction::tables::HOUSE_LOCATIONS;
+        self.emit(
+            "createNewHouseAt",
+            vec![json!(0), json!(HOUSE_LOCATIONS[location].name)],
+        )?;
+        let h = house(self);
+        h["style"] = json!(0);
+        h["location"] = json!(location);
+        Ok(())
+    }
+    fn location_in_region(&mut self, l: &(i32, i32, i32), region: i32) -> Result<bool> {
+        Ok((l.0 >> 6 << 8 | (l.1 >> 6)) == region)
     }
 }
 

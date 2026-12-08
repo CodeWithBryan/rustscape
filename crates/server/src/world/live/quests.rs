@@ -29,6 +29,7 @@ use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
 };
+use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
 use rs09_game_core::random::JavaRandom;
@@ -39,11 +40,12 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 2] = [
+pub const PORTED: [(&str, MakeQuest); 3] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
     (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
+    (wolf_whistle::CLASS, || Arc::new(WolfWhistle::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -395,6 +397,73 @@ impl quests::Host for QuestHost<'_> {
             .map_err(binding)?;
         self.inner.drain(&p);
         result.map_err(binding)
+    }
+    fn api_in_inventory(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI.inInventory: player.inventory.contains(id, amount).
+        self.inventory_contains(player, id, amount)
+    }
+    fn get_varp(&mut self, player: Player, id: i32) -> Result<i32> {
+        // ContentAPI.getVarp: player.varpMap[id] ?: 0.
+        let p = self.p(player)?;
+        self.inner
+            .variables(&p, |ctx, owner| {
+                crate::player::variables::get_varp(ctx, Some(owner), id)
+            })
+            .map_err(binding)
+    }
+    fn skill_level(&mut self, player: Player, skill: i32) -> Result<i32> {
+        let p = self.p(player)?;
+        let level = self
+            .inner
+            .with_profile(&p, |profile| {
+                profile.skills.dynamic_levels.get(skill as usize).copied()
+            })
+            .map_err(binding)?;
+        level.ok_or_else(|| Error::Index(format!("Index {skill} out of bounds for length 24")))
+    }
+    fn static_level(&mut self, player: Player, skill: i32) -> Result<i32> {
+        self.stat_level(player, skill)
+    }
+    fn inventory_add(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // Container.add(item, player): add(item, true, -1), else
+        // GroundItemManager.create(item, player).
+        let p = self.p(player)?;
+        let canonical = self.inner.canonical(&p).player.clone();
+        let mut inventory = canonical.inventory();
+        let inner = &mut *self.inner;
+        let added = canonical
+            .apply(
+                &mut inner.state,
+                &mut inner.frames,
+                super::now_millis,
+                |_, defs, ctx| {
+                    let item = crate::inventory::item::Handle::new(
+                        crate::inventory::item::Item::new(id, amount, 0, defs),
+                    );
+                    inventory.add(Some(&item), true, -1, defs, ctx)
+                },
+            )
+            .map_err(binding)?;
+        inner.drain(&p);
+        if added {
+            return Ok(true);
+        }
+        // The quest host holds the world's Inner only; the ground item
+        // manager is the walk state's.
+        let why = format!(
+            "not ported in the live world: GroundItemManager.create({id} x{amount}, player) \
+             from a quest class (a full inventory)"
+        );
+        self.inner.log_line(format!("Refused: {why}"));
+        Err(Error::Binding(why))
+    }
+    fn open_info_bars(&mut self, player: Player) -> Result<()> {
+        self.flush()?;
+        let p = self.p(player)?;
+        let manager = self.manager(&p);
+        let opened = interfaces::open_info_bars(&mut *self.inner, &manager).map_err(binding);
+        self.inner.drain(&p);
+        opened
     }
 }
 

@@ -7,6 +7,7 @@
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
+use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
     commands, quest, repository,
@@ -300,6 +301,33 @@ impl Host for World {
     fn add_experience(&mut self, _: Player, skill: i32, experience: f64) -> Result<()> {
         self.emit(json!(["add_experience", skill, experience]))
     }
+    /// `inInventory` (original text): `player.inventory.contains`.
+    fn api_in_inventory(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        self.inventory_contains(player, id, amount)
+    }
+    fn get_varp(&mut self, _: Player, id: i32) -> Result<i32> {
+        self.emit(json!(["get_varp", id]))?;
+        Ok(self.acting()["varps"].get(id.to_string()).map_or(0, int))
+    }
+    fn skill_level(&mut self, _: Player, skill: i32) -> Result<i32> {
+        self.emit(json!(["skill_level", skill]))?;
+        Ok(self.acting()["dynamic"]
+            .get(skill.to_string())
+            .map_or(1, int))
+    }
+    fn static_level(&mut self, _: Player, skill: i32) -> Result<i32> {
+        self.emit(json!(["static_level", skill]))?;
+        Ok(self.acting()["levels"]
+            .get(skill.to_string())
+            .map_or(1, int))
+    }
+    fn inventory_add(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_add", id, amount]))?;
+        Ok(self.acting()["room"].as_bool().unwrap_or(true))
+    }
+    fn open_info_bars(&mut self, _: Player) -> Result<()> {
+        self.emit(json!(["open_info_bars"]))
+    }
 }
 
 fn error_text(error: &Error) -> String {
@@ -318,6 +346,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "rune" {
         return Arc::new(RuneMysteries::default());
+    }
+    if spec["kind"] == "wolf" {
+        return Arc::new(WolfWhistle::default());
     }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
@@ -556,7 +587,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 2623);
+    assert_eq!(provenance["caseCount"], 6444);
 }
 
 #[test]

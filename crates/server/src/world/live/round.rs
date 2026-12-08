@@ -88,6 +88,8 @@ pub struct Round {
     /// The battlestaff task and the two glass pulses
     /// (super::items::crafting_wares).
     pub crafting_wares: super::items::crafting_wares::CraftingWaresWorld,
+    /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
+    pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
     pub crafting_jewellery: super::items::crafting_jewellery::CraftingJewelleryWorld,
     /// The three leather pulses (super::items::crafting_leather).
@@ -154,6 +156,8 @@ impl super::host::Live {
         self.inner.entity_hooks.remove(&node);
         // The player's SlayerManager (saved already) goes with it.
         self.inner.slayer.managers.remove(&node);
+        // The player's HouseManager and HouseZone, once its house is torn down.
+        self.house_logout(node);
         let trade = &mut self.round.trade;
         trade.modules.remove(&node);
         trade.targets.remove(&node);

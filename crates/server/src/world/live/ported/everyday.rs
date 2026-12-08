@@ -279,7 +279,7 @@ impl Live {
 
     /// `interfaceManager.open(Component(id))`, with the world's interface
     /// context (super::super::global_ui).
-    pub(super) fn content_open_interface(&mut self, player: &NodeHandle, id: i32) -> d::Result<()> {
+    pub(crate) fn content_open_interface(&mut self, player: &NodeHandle, id: i32) -> d::Result<()> {
         let p = self.content_player(player)?;
         let opened = self
             .with_world_ui(&p, |ui, m| {
@@ -292,7 +292,7 @@ impl Live {
     }
 
     /// `interfaceManager.close()`.
-    pub(super) fn content_close_interface(&mut self, player: &NodeHandle) -> d::Result<bool> {
+    pub(crate) fn content_close_interface(&mut self, player: &NodeHandle) -> d::Result<bool> {
         let p = self.content_player(player)?;
         let closed = self
             .with_world_ui(&p, |ui, m| interfaces::close(ui, m))

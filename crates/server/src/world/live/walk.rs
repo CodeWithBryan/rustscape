@@ -966,6 +966,10 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Churn => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Loom => return Ok(None),
+                // ObeliskOptionPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::Obelisk => return Ok(None),
+                // SummoningTrainingRoom has no getDestination override.
+                super::scenery::SceneryPlugin::TrainingRoom => return Ok(None),
                 // BarbarianOutpostCourse.getDestination(node, n).
                 super::scenery::SceneryPlugin::Agility(
                     super::items::agility::CoursePlugin::Barbarian,
@@ -1124,6 +1128,8 @@ impl player_walk::Services for WalkHost<'_> {
                 }
                 // RunecraftingPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Runecrafting => return Ok(None),
+                // PortalOptionPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::HousePortal => return Ok(None),
                 // HunterTracking has no getDestination override.
                 super::scenery::SceneryPlugin::Tracking(_) => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),

@@ -15,12 +15,23 @@ def cooks(when='before'):
     return dict(kind='cooks', quest='COOKS_ASSISTANT', when=when)
 
 
+def wolf(when='before'):
+    return dict(kind='wolf', quest='WOLF_WHISTLE', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
 
-def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None):
+def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
+           room=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
+    if dynamic:
+        out['dynamic'] = {str(k): v for k, v in dynamic.items()}
+    if varps:
+        out['varps'] = {str(k): v for k, v in varps.items()}
+    if room is not None:
+        out['room'] = room
     if levels:
         out['levels'] = {str(k): v for k, v in levels.items()}
     if inventory:
@@ -43,7 +54,8 @@ RUNE = quest('RUNE_MYSTERIES', 27, 26, 1, [63, 0, 1, 6])
 NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level', 'open_interface', 'close_interface',
                  'interface_text', 'string', 'packet_message', 'run_script', 'item_zoom', 'open_component', 'player_message',
                  'player_by_name', 'attribute', 'remove_attribute', 'inventory_contains', 'add_experience', 'print_stack_trace',
-                 'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random']
+                 'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random',
+                 'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -269,7 +281,39 @@ def rune_cases():
                                  op('get_config', quest='RUNE_MYSTERIES', stage=10), op('to_string', quest='RUNE_MYSTERIES')]), 0
 
 
+def wolf_cases():
+    # WolfWhistle (the unchanged class): the journal draws from the stage argument only (getStage is never read), so
+    # each case sets the saved stage and the argument alike; its middle blocks read the inventory (inInventory), the
+    # "has-key" attribute and the Summoning levels (getLevel, then getStaticLevel). The finish with the reward screen,
+    # the experience, the charms (added, or not: room false), the attribute, the varbit, the tab (getConfig reads varp
+    # 1178) and the info bars; getConfig for every branch of varp 1178.
+    W, KEY, POUCH, HOWL, BONES = 146, 12528, 12047, 12425, 2859
+    journal = [
+        (0, None, None, None, 0), (5, None, None, None, None), (10, None, None, None, 0), (20, None, None, None, None),
+        (30, None, None, None, 0), (30, {BONES: 2}, None, None, None), (40, None, None, None, 0),
+        (40, {KEY: 1}, None, None, 0), (40, None, {'has-key': True}, None, 0), (40, {POUCH: 1}, None, None, None),
+        (40, {HOWL: 1}, {'has-key': True}, None, None), (40, {POUCH: 2}, None, None, None),
+        (40, {BONES: 2, 12155: 2, 12158: 2, 12183: 14}, {'has-key': True}, None, 0),
+        (45, {KEY: 1, POUCH: 2}, None, None, None), (50, None, None, None, 0), (50, {POUCH: 1, HOWL: 5}, None, None, None),
+        (60, None, None, ({23: 1}, {23: 2}), 0), (60, None, None, ({23: 2}, {23: 2}), 0), (60, None, None, ({23: 3}, {23: 2}), None),
+        (99, None, None, ({23: 1}, {23: 1}), None), (100, None, None, ({23: 1}, {23: 5}), 0)]
+    for stage, inventory, attributes, levels, sweep in journal:
+        dynamic, static = levels or (None, None)
+        yield case([wolf(), DORIC], [op('draw_journal', quest='WOLF_WHISTLE', stage=stage)],
+                   [player(stages=[(W, stage)], inventory=inventory, attributes=attributes, dynamic=dynamic, levels=static)]), sweep
+    for room, varp, sweep in [(True, None, 0), (False, 4101, 0), (True, 2048, None)]:
+        yield case([wolf(), DORIC], [op('finish', quest='WOLF_WHISTLE'), op('close_reward'), op('draw_journal', quest='WOLF_WHISTLE', stage=100)],
+                   [player(stages=[(W, 60)], points=3, room=room, varps={1178: varp} if varp is not None else None,
+                           dynamic={23: 1}, levels={23: 1})]), sweep
+    for stage, varp in [(0, 0), (0, 4101), (-3, 4101), (10, 0), (10, 4096), (10, 4101), (50, 2048), (100, 0), (100, 5),
+                        (100, 4101), (100, 2048), (100, 28893), (150, 5)]:
+        yield case([wolf(), DORIC], [op('get_config', quest='WOLF_WHISTLE', stage=stage)],
+                   [player(stages=[(W, stage)], varps={1178: varp} if varp else None)]), None
+    yield case([wolf(), DORIC], [op('start', quest='WOLF_WHISTLE'), op('draw_journal', quest='WOLF_WHISTLE', stage=10),
+                                 op('get_config', quest='WOLF_WHISTLE', stage=10), op('to_string', quest='WOLF_WHISTLE')]), 0
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases]:
+                  rune_cases, wolf_cases]:
         yield from group()

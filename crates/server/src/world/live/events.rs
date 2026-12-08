@@ -168,6 +168,10 @@ pub enum LiveEvent {
         new: i32,
     },
     PrayerPointsRecharge,
+    /// `SummoningPointsRechargeEvent(obelisk)`: the obelisk's id.
+    SummoningPointsRecharge {
+        obelisk: i32,
+    },
     XpGain {
         skill: i32,
         amount: f64,
@@ -207,6 +211,7 @@ impl LiveEvent {
             Self::ItemShopSell => EventClass::ItemShopSell,
             Self::DynamicSkillLevelChange { .. } => EventClass::DynamicSkillLevelChange,
             Self::PrayerPointsRecharge => EventClass::PrayerPointsRecharge,
+            Self::SummoningPointsRecharge { .. } => EventClass::SummoningPointsRecharge,
             Self::XpGain { .. } => EventClass::XpGain,
             Self::PrayerActivated(_) => EventClass::PrayerActivated,
             Self::PrayerDeactivated(_) => EventClass::PrayerDeactivated,
@@ -240,6 +245,7 @@ impl LiveEvent {
             }
             Self::DynamicSkillLevelChange { skill, old, new } => format!(" {skill} {old} {new}"),
             Self::XpGain { skill, amount } => format!(" {skill} {amount}"),
+            Self::SummoningPointsRecharge { obelisk } => format!(" {obelisk}"),
             Self::PrayerActivated(t) | Self::PrayerDeactivated(t) => format!(" {t:?}"),
             Self::Teleport
             | Self::DialogueOpen

@@ -170,18 +170,21 @@ marks a projectile ChunkFlags landscape, so the copied marks are always false.
 
 ## Not ported or not joined
 
-- Nothing installs the library in `rs09-server --world`: the live world's
-  `update_scene_graph` still writes the normal rebuild, its region activation
-  calls the static region_activity functions, its NPC host answers
-  `region_dynamic` false and NPC.clear is unbound. Installing means: the live
-  host implements `dynamic_region::Host` (reserved areas and region removal
-  from its scene, the multiway zone of its zone host, familiar recall, NPC
-  clear, ground item destruction) and `Build`; its update_scene_graph calls
-  `dynamic_scene::update_scene_graph`; region activation, the activity pulse
-  body, check_inactive and unload go through `dynamic_region::*`; and
-  `region_dynamic` answers `dynamic_region::is_dynamic`.
-- The region specification DSL (`core.api.regionspec`), HouseManager and
-  the content that builds instances are not ported. The activity and
+- Installed in `rs09-server --world` for the construction houses
+  (docs/construction.md, world/live/house.rs): the live host implements
+  `dynamic_region::Host` (world/live/regions.rs: reserved areas and region
+  removal from its scene, the multiway zone of its zone host) and `Build`
+  (the house `Visitor`); its update_scene_graph calls
+  `dynamic_scene::update_scene_graph`; region activation and check_inactive
+  (entity regions, the viewport traversal) go through `dynamic_region::*`.
+  Still not joined: the live NPC host answers `region_dynamic` false (no
+  NPC is put on an instance), the region activity pulse unloads nothing,
+  and unloading an instance that holds a familiar, an NPC or a ground item
+  is refused by name (`recall_familiar`, `clear_npc`,
+  `destroy_ground_item`; `is_familiar` answers false).
+- The region specification DSL (`core.api.regionspec`) is
+  `world/regionspec.rs` and HouseManager's house is ported
+  (docs/construction.md); the other content that builds instances is not. The activity and
   cutscene framework is `world/activities` (docs/activities.md).
 - A copied NPC's own creation (NPC.create, init) and the familiar recall
   script are services; the recall script never runs in the corpus.

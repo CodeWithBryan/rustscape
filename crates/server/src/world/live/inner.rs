@@ -136,6 +136,8 @@ pub struct WorldSettings {
 pub struct Inner {
     /// The players' familiar managers and `FAMILIARS` (super::familiars).
     pub familiars: super::familiars::FamiliarWorld,
+    /// The players' HouseManagers (super::construction).
+    pub houses: super::construction::HouseWorld,
     pub state: State,
     pub frames: BTreeMap<Node, Vec<Frame>>,
     pub items: Arc<Items>,
@@ -385,6 +387,7 @@ impl Inner {
                 ticks: self.ticks,
                 skipped: Vec::new(),
                 familiars: None,
+                house: None,
                 slayer_hook: None,
                 slayer: None,
             },
@@ -412,6 +415,7 @@ impl Inner {
             ticks: self.ticks,
             skipped: Vec::new(),
             familiars: None,
+            house: None,
             slayer_hook,
             slayer: self.slayer.managers.remove(&p.node()),
         };
@@ -435,6 +439,11 @@ impl Inner {
         // the load (super::familiars).
         if let Some(data) = rest.familiars {
             self.familiars.pending.insert(p.node(), data);
+        }
+        // The save file's HouseManager, installed after the load
+        // (super::construction).
+        if let Some(parsed) = rest.house {
+            self.houses.pending.insert(p.node(), parsed);
         }
         if let (true, Some(manager)) = (had_slayer, rest.slayer) {
             self.slayer.managers.insert(p.node(), manager);
@@ -668,6 +677,13 @@ impl interfaces::Context for Inner {
         if let Some(result) = self.deposit_box_close_event(&event) {
             return result;
         }
+        // BurdenBeast.openInterface's close event (super::familiars).
+        if event.value::<super::familiars::BurdenClose>().is_some() {
+            let p = self.current()?;
+            let manager = self.canonical(&p).player.manager();
+            interfaces::close_single_tab(self, &manager)?;
+            return Ok(true);
+        }
         // Quest.finish's reward component (super::quests).
         if let Some(result) = self.quest_reward_close_event(&event, c) {
             return result;
@@ -840,6 +856,15 @@ impl interfaces::Context for Inner {
             .attributes()
             .get("runscript")
             .is_some())
+    }
+    fn remove_runscript(&mut self) -> interfaces::Result<()> {
+        // `player.removeAttribute("runscript")`: InterfaceManager.close()
+        // inside an amount prompt's handler (the packet's `finally` removes
+        // it again); a DSL callback the attribute marks stays with the
+        // talk state, which the response has already taken.
+        let p = self.current()?;
+        self.canonical(&p).player.attributes().remove("runscript");
+        Ok(())
     }
 }
 
@@ -2001,14 +2026,18 @@ impl interaction_options::Context for OptionsContext<'_> {
 // ---------------------------------------------------- the save file's services
 
 /// The services that stay outside the canonical player during a save or a
-/// load: content hooks and house parsing are not ported; the familiars'
-/// part of the file is kept for `FamiliarManager.parse`, which needs the
-/// world (super::familiars).
+/// load: content hooks are not ported; the familiars' part of the file is
+/// kept for `FamiliarManager.parse`, which needs the world
+/// (super::familiars); the parsed HouseManager is kept for the world
+/// (super::construction).
 pub struct Rest {
     pub hooks: usize,
     pub ticks: i32,
     pub skipped: Vec<&'static str>,
     pub familiars: Option<rs09_game_core::java_json::Json>,
+    /// `HouseManager.parse(data)`'s manager and the template regions its
+    /// rooms load (super::construction).
+    pub house: Option<(crate::world::construction::house::Manager, Vec<i32>)>,
     /// The persist-player hook index of SlayerManager, and the player's
     /// manager while a save or a load runs (super::slayer).
     pub slayer_hook: Option<usize>,
@@ -2077,8 +2106,9 @@ impl Remaining for Rest {
         self.familiars = Some(data.clone());
         Ok(())
     }
-    fn parse_house(&mut self, _: &rs09_game_core::java_json::Json) -> save::Result<()> {
-        self.skipped.push("HouseManager.parse (not ported)");
+    fn parse_house(&mut self, data: &rs09_game_core::java_json::Json) -> save::Result<()> {
+        // HouseManager.parse: the manager the world installs after the load.
+        self.house = Some(super::construction::parse(data)?);
         Ok(())
     }
 }

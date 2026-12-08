@@ -1342,6 +1342,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Summoning creation: SummoningCreator, SummoningCreationPlugin and ObeliskOptionPlugin (summoning)"
+xtask = ["summoning-oracle", "--check"]
+inputs = [
+  "oracle/summoning/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/summoning/**",
+]
+
+[[check]]
 name = "Reproduce original cooking recipes: dough, recipe mixes, tea, churns, wine (cooking-recipes)"
 xtask = ["cooking-recipes-oracle", "--check"]
 inputs = [
@@ -1351,4 +1363,19 @@ inputs = [
   "oracle/auth/json.lock.json",
   "oracle/bank/constants.lock.json",
   "fixtures/cooking-recipes/**",
+]
+
+[[check]]
+name = "Reproduce original construction data: HouseManager, rooms, hotspots, decorations (construction)"
+xtask = ["construction-oracle", "--check"]
+tools = ["tools/port_construction_tables.py"]
+inputs = [
+  "oracle/construction/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/construction/**",
+  "tools/port_construction_tables.py",
+  "crates/server/src/world/construction/tables.rs",
 ]

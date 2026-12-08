@@ -105,6 +105,14 @@ fn export_region(assets: &CacheAssets, id: i32, objects: &mut BTreeSet<i32>) -> 
 }
 
 pub fn generate(root: &Path, args: &[String]) -> Result<()> {
+    export_and_run(root, args, "dynamic-regions")
+}
+
+/// The same export for another corpus over real cache regions
+/// (`oracle/<name>/generate.py`, run directory `runs/<name>-oracle`):
+/// oracle/construction-house/generate.py is the one other.
+pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
+    let script = format!("oracle/{name}/generate.py");
     cache_assets::verify(root)?;
     let upstream = crate::verify_reference(root)?;
     let keys_source = crate::git(
@@ -157,7 +165,7 @@ pub fn generate(root: &Path, args: &[String]) -> Result<()> {
     if !logs.0.is_empty() {
         return Err(format!("unexpected definition logs: {:?}", logs.0).into());
     }
-    let directory = root.join("runs/dynamic-regions-oracle");
+    let directory = root.join(format!("runs/{name}-oracle"));
     fs::create_dir_all(&directory)?;
     let input = directory.join("cache-input.json");
     let missing_path = directory.join("missing.json");
@@ -211,11 +219,7 @@ pub fn generate(root: &Path, args: &[String]) -> Result<()> {
             return Err("cache discovery does not converge".into());
         }
         fs::write(&input, export(&regions)?)?;
-        let mut command = crate::login_oracle::invocation(
-            root,
-            &forwarded,
-            "oracle/dynamic-regions/generate.py",
-        )?;
+        let mut command = crate::login_oracle::invocation(root, &forwarded, &script)?;
         command
             .arg("--cache-input")
             .arg(&input)
@@ -240,8 +244,7 @@ pub fn generate(root: &Path, args: &[String]) -> Result<()> {
         }
     }
     println!("{} cache regions exported.", regions.len());
-    let mut command =
-        crate::login_oracle::invocation(root, args, "oracle/dynamic-regions/generate.py")?;
+    let mut command = crate::login_oracle::invocation(root, args, &script)?;
     command.arg("--cache-input").arg(&input);
     print!("{}", String::from_utf8(run(&mut command)?.stdout)?);
     Ok(())

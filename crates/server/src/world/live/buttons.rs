@@ -86,6 +86,13 @@ impl interface_listeners::Context for Buttons<'_> {
                 .summoning_tab_button(&P(player.clone()), button.opcode, button.button)
                 .map_err(ui);
         }
+        // ConstructionInterface's on(398) (super::house).
+        if callback.value::<super::house::HouseOptions>().is_some() {
+            return self
+                .live
+                .house_options_button(&P(player.clone()), button)
+                .map_err(ui);
+        }
         // GlassCraftingListener's on(542) (super::items::crafting_wares).
         if let Some(result) = self.live.glass_button(&callback, player, button) {
             return result.map_err(ui);
@@ -227,6 +234,22 @@ impl interface_packets::Context for Buttons<'_> {
             .is_some()
         {
             return self.live.jewellery_button(&Self::p(p), b).map_err(ui);
+        }
+        // SummoningCreationPlugin on 669 and 673 (super::items::summoning).
+        if plugin
+            .value::<super::items::summoning::CreationPlugin>()
+            .is_some()
+        {
+            let id = c.read().id;
+            return self.live.summoning_button(&Self::p(p), id, b).map_err(ui);
+        }
+        // BurdenInterfacePlugin on 665 and 671 (super::familiars).
+        if plugin.value::<super::familiars::BurdenPlugin>().is_some() {
+            let id = c.read().id;
+            return self
+                .live
+                .burden_button(&Self::p(p), id, b.opcode, b.button, b.slot)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
         }
         // LeatherCraftInterface on 154 (super::items::crafting_leather).
         if plugin

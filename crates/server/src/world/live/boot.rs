@@ -411,6 +411,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         frames: BTreeMap::new(),
         factory: crate::inventory::container::Factory::new(&items),
         familiars: Default::default(),
+        houses: Default::default(),
         items,
         registry: std::mem::take(&mut world.interfaces),
         options: interaction_options::Constants::default(),
@@ -597,6 +598,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_wares()?;
     live.install_crafting_stations()?;
     live.install_crafting_jewellery()?;
+    // SummoningCreationPlugin, ObeliskOptionPlugin and CS2Mapping 1186
+    // from the enum archive (super::items::summoning).
+    let enums = Archive::open(store.clone(), 17, None, Limits::default()).ok();
+    live.install_summoning(enums.as_ref())?;
+    live.install_training_room()?;
     live.install_crafting_leather()?;
     live.install_crafting_pottery()?;
     live.install_cooking_recipes()?;
@@ -625,6 +631,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // CommonKebbitEast and PolarKebbitHunting (HunterTracking plugins).
     live.install_tracking()?;
     live.install_runecrafting()?;
+    live.install_houses()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
             .as_i64()

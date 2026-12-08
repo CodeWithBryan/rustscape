@@ -1235,7 +1235,13 @@ impl dsl::Host for Model {
     type Location = (i32, i32, i32);
     fn location(&mut self, _: &NodeHandle) -> Result<Option<(i32, i32, i32)>> {
         self.emit("location", vec![json!(0)])?;
-        Ok((self.source["noLocation"] != json!(true)).then_some((3222, 3218, 0)))
+        // Lumbridge, or the case's "at" ([x, y, z]: the estate agent's overlay
+        // Player answers it), or null with "noLocation".
+        let at = self.source["at"].as_array().map(|a| {
+            let n = |i: usize| a[i].as_i64().unwrap() as i32;
+            (n(0), n(1), n(2))
+        });
+        Ok((self.source["noLocation"] != json!(true)).then_some(at.unwrap_or((3222, 3218, 0))))
     }
     fn face_location(&mut self, npc: &usize, l: &(i32, i32, i32)) -> Result<()> {
         self.emit("faceLocation", vec![json!(npc), json!([l.0, l.1, l.2])])

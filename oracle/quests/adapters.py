@@ -68,12 +68,28 @@ public class Entity {
 '''
 
 ADAPTERS['core/game/container/Container.java'] = '''package core.game.container;
-// The inventory: contains is recorded and answered from the case.
+// The inventory: contains is recorded and answered from the case; add(item, player) (the add, or the item dropped
+// for the player) is one recorded call answered by the case's "room" (default true).
 public class Container {
     public boolean contains(int id, int amount) {
         oracle.Support.emit("inventory_contains", id, amount);
         return oracle.Support.amount(id) >= amount;
     }
+    public boolean add(core.game.node.item.Item item, core.game.node.entity.player.Player player) {
+        oracle.Support.emit("inventory_add", item.getId(), item.getAmount());
+        return oracle.Support.room();
+    }
+}
+'''
+
+ADAPTERS['core/game/node/item/Item.java'] = '''package core.game.node.item;
+// The id and the amount.
+public class Item {
+    private final int id, amount;
+    public Item(int id) { this(id, 1); }
+    public Item(int id, int amount) { this.id = id; this.amount = amount; }
+    public int getId() { return id; }
+    public int getAmount() { return amount; }
 }
 '''
 
@@ -83,6 +99,8 @@ public class Skills {
     /* ORIGINAL_SKILL_CONSTANTS */
     /* ORIGINAL_SKILL_NAME */
     public void addExperience(int slot, double experience) { oracle.Support.emit("add_experience", slot, experience); }
+    public int getLevel(int slot) { oracle.Support.emit("skill_level", slot); return oracle.Support.dynamic(slot); }
+    public int getStaticLevel(int slot) { oracle.Support.emit("static_level", slot); return oracle.Support.level(slot); }
 }
 '''
 
@@ -106,6 +124,7 @@ public class InterfaceManager {
         oracle.Support.opened(component);
         return component;
     }
+    public void openInfoBars() { oracle.Support.emit("open_info_bars"); }
 }
 '''
 
@@ -194,6 +213,11 @@ fun playJingle(player: Player, jingleId: Int) {
 
 fun log(origin: Class<*>, type: Log, message: String) {
     oracle.Support.emit("log", origin.getName(), type.name, message)
+}
+
+fun getVarp(player: Player, varpIndex: Int): Int {
+    oracle.Support.emit("get_varp", varpIndex)
+    return oracle.Support.varp(varpIndex)
 }
 
 fun getStatLevel(entity: Entity, skill: Int): Int {

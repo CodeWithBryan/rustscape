@@ -108,6 +108,10 @@ struct Client {
     locs: Vec<(usize, bool, [i32; 2], i32, i32)>,
     /// The last zone origin (26/112), relative to the scene base.
     zone_origin: [i32; 2],
+    /// BuildDynamicScene (214) frames: (frame number, each copied chunk's
+    /// absolute [chunk x, chunk y, plane] -> its source [chunk x, chunk y,
+    /// plane, rotation]).
+    scenes: Vec<(usize, SceneChunks)>,
 }
 
 /// Item metadata for the ground reducer: the test reads lists, not piles.
@@ -220,6 +224,7 @@ impl Client {
                 texts: Vec::new(),
                 locs: Vec::new(),
                 zone_origin: [0, 0],
+                scenes: Vec::new(),
             }),
         )
     }
@@ -253,6 +258,15 @@ impl Client {
         while let Some(frame) = self.decoder.next_frame().expect("a server frame") {
             let n = self.frames.len();
             match frame.opcode {
+                214 => {
+                    let (base, local, chunks) = dynamic_scene(&frame.payload);
+                    self.base = Some(base);
+                    self.players = players::State::new(local[0], local[1]);
+                    self.ground = ground::State::default();
+                    self.ground.plane = base[2];
+                    self.ground.self_id = self.index;
+                    self.scenes.push((n, chunks));
+                }
                 162 => {
                     let (base, local) = rebuild_base(&frame.payload);
                     self.base = Some(base);
@@ -514,6 +528,57 @@ fn rebuild_base(payload: &[u8]) -> ([i32; 3], [i32; 2]) {
     )
 }
 
+/// A dynamic scene's copied chunks: absolute [chunk x, chunk y, plane] ->
+/// source [chunk x, chunk y, plane, rotation].
+type SceneChunks = HashMap<[i32; 3], [i32; 4]>;
+
+/// BuildDynamicScene (214): the absolute scene base, the local position
+/// and the copied chunks of the 13 by 13 build area (absolute [chunk x,
+/// chunk y, plane] -> source [chunk x, chunk y, plane, rotation]).
+fn dynamic_scene(payload: &[u8]) -> ([i32; 3], [i32; 2], SceneChunks) {
+    let ip2add = |lo: u8, hi: u8| (i32::from(hi) << 8) | i32::from(lo.wrapping_sub(128));
+    let local_x = ip2add(payload[0], payload[1]);
+    let zone_x = ip2add(payload[2], payload[3]);
+    let plane = i32::from(128u8.wrapping_sub(payload[4]));
+    let local_y = ip2add(payload[5], payload[6]);
+    let tail = &payload[payload.len() - 2..];
+    let zone_y = (i32::from(tail[0]) << 8) | i32::from(tail[1]);
+    let mut position = 7 * 8;
+    let mut bits = |n: usize| {
+        let mut value = 0i32;
+        for _ in 0..n {
+            let bit = (payload[position / 8] >> (7 - position % 8)) & 1;
+            value = (value << 1) | i32::from(bit);
+            position += 1;
+        }
+        value
+    };
+    let mut chunks = HashMap::new();
+    for z in 0..4 {
+        for x in 0..13 {
+            for y in 0..13 {
+                if bits(1) == 1 {
+                    let v = bits(26);
+                    chunks.insert(
+                        [zone_x - 6 + x, zone_y - 6 + y, z],
+                        [
+                            (v >> 14) & 0x3ff,
+                            (v >> 3) & 0x7ff,
+                            (v >> 24) & 3,
+                            (v >> 1) & 3,
+                        ],
+                    );
+                }
+            }
+        }
+    }
+    (
+        [(zone_x - 6) * 8, (zone_y - 6) * 8, plane],
+        [local_x, local_y],
+        chunks,
+    )
+}
+
 /// The original's entries of one session at the first tick it received
 /// any, each with its call stack (None for entries written directly).
 fn original_login_tick(scenario: &str, session: &str) -> Vec<(String, Option<Vec<String>>)> {
@@ -586,8 +651,8 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 ];
 /// The quest tab's entries the native login writes: the points varp, then
 /// a varp or varbit for each registered quest whose class does not override
-/// getConfig.
-const QUEST_TAB_NATIVE: usize = 60;
+/// getConfig, and the ported overrides' (WolfWhistle's varp 1178).
+const QUEST_TAB_NATIVE: usize = 61;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
@@ -1861,6 +1926,7 @@ async fn drive(
                 }
                 "combat" => combat_scenario(address, saves).await,
                 "runecrafting" => runecrafting_scenario(address, saves, accounts).await,
+                "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
                 "goblins" => goblins_scenario(address, saves).await,
@@ -1907,6 +1973,7 @@ async fn drive(
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
                 "familiar" => familiar_scenario(address, saves).await,
+                "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 "events" => events_scenario(address, saves).await,
@@ -2023,6 +2090,7 @@ async fn drive(
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
     familiar_scenario(address, saves).await;
+    summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
@@ -2043,6 +2111,7 @@ async fn drive(
     }
     quests_scenario(address, saves).await;
     runecrafting_scenario(address, saves, accounts).await;
+    house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
     }
@@ -16462,6 +16531,370 @@ async fn eat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// Summoning creation, then the training room ([`training_room_part`]).
+/// Creation at the obelisk 28731 at [2716, 3211, 0]
+/// (ObeliskOptionPlugin, SummoningCreationPlugin, ObeliskHandler and
+/// CreatePulse), played as a player would:
+/// - "Renew-points" (option 2) at Summoning 5 of 10 restores the points; a
+///   second time answers that they are full.
+/// - "Infuse-pouch" (option 1) opens 669; "Infuse-5" (opcode 196) of the
+///   spirit wolf pouch (slot 0) with the items of two makes two pouches,
+///   4.8 experience each, after the obelisk's four-tick wait.
+/// - A pouch used on the obelisk opens 673; "Transform" (155) of the howl
+///   scroll (slot 0) turns one pouch into ten scrolls.
+/// - The made pouch summons a spirit wolf, one point of ten; the thorny
+///   snail's pouch needs level 13 to summon; the obelisk renews the point.
+/// - "Infuse-X" (234) of the dreadfowl pouch (slot 1, level 4) asks for the
+///   amount and, at level 10 with no gold charm left, refuses.
+/// - "Infuse" of the thorny snail pouch (slot 3, level 13) refuses the
+///   level.
+async fn summoning_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    logged: Option<&std::sync::Mutex<Vec<String>>>,
+) {
+    summoning_creation_part(address, saves).await;
+    training_room_part(address, saves, logged).await;
+}
+
+/// SummoningTrainingRoom (summoning::training_room, live/items/summoning.rs)
+/// in Pikkupstix's house in Taverley, played by a character on Wolf Whistle
+/// with the trapdoor key:
+/// - at stage 10 "Open" on the trapdoor (4039 at 2927, 3444, whose varp 1178
+///   child is 28675) answers "The trapdoor is locked."; "Climb-up" on the
+///   stairs (28572) starts FluffyCutscene, which the live world refuses by
+///   name (the activity framework is not installed): the player stays put;
+/// - at stage 40 (`::setqueststage`) "Open" takes the key and sets varp 1178
+///   to 4101 (open, saved), "Climb-down" (28676) climbs to the obelisk
+///   cellar at 2209, 5348, the cellar ladder (28714) climbs back to 2926,
+///   3444, and "Close" sets 1178 to 2053.
+async fn training_room_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    logged: Option<&std::sync::Mutex<Vec<String>>>,
+) {
+    const TRAPDOOR: (i32, i32, i32) = (4039, 2927, 3444);
+    const STAIRS: (i32, i32, i32) = (28572, 2925, 3442);
+    const LADDER: (i32, i32, i32) = (28714, 2209, 5349);
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "trainee",
+        [2926, 3444, 0],
+        &[(0, 12528, 1)],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "10"}));
+        },
+    );
+    let mut one = enter(address, "trainee").await;
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let last_varp = |c: &Client, id: i32| {
+        varps(c)
+            .iter()
+            .rev()
+            .find(|(_, v, _)| *v == id)
+            .map(|(_, _, value)| *value)
+    };
+    let key = |c: &Client| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.values().any(|(id, _)| *id == 12528))
+    };
+
+    // Stage 10: locked; the stairs start the cutscene, refused by name.
+    let from = one.messages.len();
+    one.send(scenery_option(1, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the trapdoor locked", |c| {
+        said(c, from, "The trapdoor is locked.")
+    })
+    .await;
+    assert!(key(&one), "the key stays before stage 40");
+    let before = logged.map_or(0, |l| l.lock().unwrap().len());
+    one.send(scenery_option(1, STAIRS.0, STAIRS.1, STAIRS.2))
+        .await;
+    if let Some(logged) = logged {
+        one.until_pinging(Duration::from_secs(20), "the cutscene refused", |_| {
+            logged.lock().unwrap()[before..]
+                .iter()
+                .any(|l| l.contains("ActivityManager.start(") && l.contains("fluffy cutscene"))
+        })
+        .await;
+    } else {
+        one.pump(Duration::from_secs(4)).await;
+    }
+    assert_eq!(
+        one.position()[2],
+        0,
+        "the refused climb leaves the player downstairs"
+    );
+    eprintln!("trainee: the trapdoor is locked at stage 10 and the stairs' cutscene is refused");
+
+    // Stage 40: the key opens it; down to the obelisk and back; closed.
+    let said_to = one.messages.len();
+    one.send(command("setqueststage 146 40")).await;
+    one.until_pinging(Duration::from_secs(5), "::setqueststage", |c| {
+        c.messages[said_to..]
+            .iter()
+            .any(|(_, m)| m.contains("to stage 40"))
+    })
+    .await;
+    one.send(scenery_option(1, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the trapdoor opened", |c| {
+        last_varp(c, 1178) == Some(4101) && !key(c)
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(scenery_option(1, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "down to the obelisk", |c| {
+        c.position() == [2209, 5348, 0]
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(scenery_option(1, LADDER.0, LADDER.1, LADDER.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "back up the ladder", |c| {
+        c.position() == [2926, 3444, 0]
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(scenery_option(2, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the trapdoor closed", |c| {
+        last_varp(c, 1178) == Some(2053)
+    })
+    .await;
+    eprintln!(
+        "trainee: opened the trapdoor with the key, climbed to the obelisk and back, closed it"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Pouch and scroll creation (see [`summoning_scenario`]'s list above).
+async fn summoning_creation_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let obelisk = (28731, 2716, 3211);
+    let inventory = [
+        (0, 12158, 2),
+        (1, 12183, 20),
+        (2, 12155, 1),
+        (3, 12155, 1),
+        (4, 2859, 1),
+        (5, 2859, 1),
+        (6, 12019, 1),
+    ];
+    write_save_with(
+        &players,
+        "traceone",
+        "summoner",
+        [2719, 3211, 0],
+        &inventory,
+        |save| {
+            // Wolf Whistle done: SummonFamiliarPlugin's gate.
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("10".into());
+            save["skills"][23]["dynamic"] = Value::String("5".into());
+            // The experience stays under the 175 an unfinished tutorial caps it at.
+            save["skills"][23]["experience"] = Value::String("0.0".into());
+        },
+    );
+    let mut one = enter(address, "summoner").await;
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+
+    // Renew-points: 5 of 10, then full.
+    let from = one.messages.len();
+    one.send(scenery_option(2, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the points renewed", |c| {
+        said(c, from, "You renew your summoning points.")
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "Summoning back at 10", |c| {
+        c.skills.get(&23).map(|s| s.0) == Some(10)
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(scenery_option(2, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the points already full", |c| {
+        said(c, from, "You already have full summoning points.")
+    })
+    .await;
+    eprintln!(
+        "summoner renewed the summoning points at {:?}",
+        one.position()
+    );
+
+    // Infuse-pouch, then Infuse-5 of the spirit wolf pouch: two are made.
+    let opened = one.opened.len();
+    one.send(scenery_option(1, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the pouch interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 669)
+    })
+    .await;
+    one.send(if_button(196, 669, 15, 0)).await;
+    one.until_pinging(Duration::from_secs(20), "two spirit wolf pouches", |c| {
+        amount(c, 12047) == 2
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        (
+            amount(&one, 12158),
+            amount(&one, 12183),
+            amount(&one, 12155),
+            amount(&one, 2859)
+        ),
+        (0, 6, 0, 0),
+        "the charms, 14 shards, the pouches and the bones are used"
+    );
+    assert_eq!(
+        one.skills.get(&23).map(|s| s.1),
+        Some(9),
+        "two pouches are 9.6 experience"
+    );
+
+    // A pouch used on the obelisk opens 673; Transform makes ten scrolls.
+    let opened = one.opened.len();
+    let slot = (0..28)
+        .find(|&s| {
+            one.containers
+                .get(&93)
+                .and_then(|slots| slots.get(&s))
+                .is_some_and(|(id, _)| *id == 12047)
+        })
+        .expect("a spirit wolf pouch");
+    one.send(use_with_scenery(
+        12047, slot, obelisk.0, obelisk.1, obelisk.2,
+    ))
+    .await;
+    one.until_pinging(Duration::from_secs(20), "the scroll interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 673)
+    })
+    .await;
+    one.send(if_button(155, 673, 15, 0)).await;
+    one.until_pinging(Duration::from_secs(20), "ten howl scrolls", |c| {
+        amount(c, 12425) == 10
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(amount(&one, 12047), 1, "one pouch is transformed");
+
+    // The made pouch summons a spirit wolf (FamiliarManager.summon): one
+    // point of the ten; the thorny snail's pouch needs level 13; the
+    // obelisk renews the point.
+    let from = one.messages.len();
+    let slot = (0..28)
+        .find(|&s| {
+            one.containers
+                .get(&93)
+                .and_then(|slots| slots.get(&s))
+                .is_some_and(|(id, _)| *id == 12019)
+        })
+        .expect("the thorny snail pouch");
+    one.send(item_option4(12019, slot)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the thorny snail's summon level",
+        |c| {
+            said(
+                c,
+                from,
+                "You need a Summoning level of 13 to summon this familiar.",
+            )
+        },
+    )
+    .await;
+    let slot = (0..28)
+        .find(|&s| {
+            one.containers
+                .get(&93)
+                .and_then(|slots| slots.get(&s))
+                .is_some_and(|(id, _)| *id == 12047)
+        })
+        .expect("the spirit wolf pouch");
+    one.send(item_option4(12047, slot)).await;
+    one.until_pinging(Duration::from_secs(20), "the spirit wolf summoned", |c| {
+        amount(c, 12047) == 0 && !nearest_npcs(c, &[6829]).is_empty()
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "one summoning point spent", |c| {
+        c.skills.get(&23).map(|s| s.0) == Some(9)
+    })
+    .await;
+    one.send(scenery_option(2, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the point renewed", |c| {
+        c.skills.get(&23).map(|s| s.0) == Some(10)
+    })
+    .await;
+    eprintln!("summoner summoned the made spirit wolf and renewed its point");
+
+    // Infuse-X of the dreadfowl pouch: the prompt, then the refusal.
+    let from = one.messages.len();
+    let opened = one.opened.len();
+    one.send(scenery_option(1, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the pouch interface again", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 669)
+    })
+    .await;
+    one.send(if_button(234, 669, 15, 1)).await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(frame(23, &[&3i32.to_be_bytes()])).await;
+    one.until_pinging(Duration::from_secs(20), "the missing items", |c| {
+        said(c, from, "You don't have the required item(s) to make this.")
+    })
+    .await;
+    // Thorny snail at level 10: the level.
+    let opened = one.opened.len();
+    one.send(scenery_option(1, obelisk.0, obelisk.1, obelisk.2))
+        .await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the pouch interface a third time",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 669),
+    )
+    .await;
+    one.send(if_button(155, 669, 15, 3)).await;
+    one.until_pinging(Duration::from_secs(20), "the thorny snail's level", |c| {
+        said(
+            c,
+            from,
+            "You need a Summoning level of at least 13 in order to do this.",
+        )
+    })
+    .await;
+    eprintln!("summoner infused two spirit wolf pouches and transformed one into ten howl scrolls");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// Summoning (the live world's familiars): a saved character with Wolf
 /// Whistle complete (quest 146 at stage 100) and Summoning 13 in Lumbridge,
 /// with a spirit wolf pouch (12047), a kitten (1555) and a thorny snail
@@ -16476,7 +16909,11 @@ async fn eat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
 ///   exactly one wolf each time.
 /// - "Dismiss now" (196 on 662:53) dismisses it.
 /// - The thorny snail: summoned, the tab's withdraw-all answers "Your
-///   familiar is not carrying any items.", dismissed.
+///   familiar is not carrying any items."; the tab's special move without
+///   a scroll is refused; "Store" (NPC option 3) opens the beast of burden
+///   interface (671, container 30); Store-1 stores a log, Store-X 40 coins,
+///   Withdraw-1 takes the log back, Withdraw-all the rest; dismissed with
+///   the interface open (its close event closes the store tab).
 /// - The kitten: dropped (DropListener's summon), it grows and gets hungry
 ///   for a few ticks, the save keeps it as currentPet with its details, a
 ///   relog restores it, and "Pick-up" (NPC option 1) puts it back.
@@ -16490,7 +16927,14 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         "traceone",
         "famone",
         start,
-        &[(0, 12047, 1), (1, 1555, 1), (2, 12019, 1)],
+        &[
+            (0, 12047, 1),
+            (1, 1555, 1),
+            (2, 12019, 1),
+            (3, 1511, 1),
+            (4, 1511, 1),
+            (5, 995, 100),
+        ],
         |save| {
             save["quests"]["questStages"]
                 .as_array_mut()
@@ -16695,6 +17139,76 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         said(c, from, "Your familiar is not carrying any items.")
     })
     .await;
+    // The tab's special move (any other button): no scroll held.
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the special without a scroll",
+        |c| {
+            said(
+                c,
+                from,
+                "You do not have enough scrolls left to do this special move.",
+            )
+        },
+    )
+    .await;
+    // "Store": the beast of burden interface.
+    let (snail, _) = nearest_npcs(&one, &[6806])[0];
+    let opened = one.opened.len();
+    one.send(npc_option3(snail as i32)).await;
+    one.until_pinging(
+        Duration::from_secs(15),
+        "the beast of burden interface",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 671) && c.containers.contains_key(&30),
+    )
+    .await;
+    let held = |c: &Client, container: i32, id: i32| -> i32 {
+        c.containers
+            .get(&container)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    // Store-1 (155 on 665:0) of a log.
+    let log = one.slot_of(93, 1511).expect("a log");
+    one.send(if_button(155, 665, 0, log)).await;
+    one.until_pinging(Duration::from_secs(10), "a log stored", |c| {
+        held(c, 30, 1511) == 1 && held(c, 93, 1511) == 1
+    })
+    .await;
+    // Store-X (234) of the coins, 40.
+    let coins = one.slot_of(93, 995).expect("the coins");
+    one.send(if_button(234, 665, 0, coins)).await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(frame(23, &[&40i32.to_be_bytes()])).await;
+    one.until_pinging(Duration::from_secs(10), "40 coins stored", |c| {
+        held(c, 30, 995) == 40 && held(c, 93, 995) == 60
+    })
+    .await;
+    // Withdraw-1 (155 on 671:27) of the log, then Withdraw-all (671:29).
+    let stored = one.containers[&30]
+        .iter()
+        .find(|(_, (id, _))| *id == 1511)
+        .map(|(slot, _)| *slot)
+        .expect("the stored log");
+    one.send(if_button(155, 671, 27, stored)).await;
+    one.until_pinging(Duration::from_secs(10), "the log withdrawn", |c| {
+        held(c, 30, 1511) == 0 && held(c, 93, 1511) == 2
+    })
+    .await;
+    one.send(if_button(155, 671, 29, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "everything withdrawn", |c| {
+        held(c, 30, 995) == 0 && held(c, 93, 995) == 100
+    })
+    .await;
+    eprintln!("famone: stored a log and 40 coins in the thorny snail and withdrew them");
     one.send(if_button(196, 662, 53, -1)).await;
     one.until_pinging(Duration::from_secs(10), "the thorny snail dismissed", |c| {
         nearest_npcs(c, &[6806]).is_empty() && varp(c, 448) == Some(-1)
@@ -18115,6 +18629,7 @@ fn dialogue_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "items",
             "holds",
             "end",
+            "saved",
             "step",
         ],
         "the scenario",
@@ -18261,6 +18776,8 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             "{name}: the inventory's [id, amount] stacks"
         );
     }
+    let players = saves.join("players");
+    let before = save_stamp(&players, &character);
     match spec.get("end").and_then(|v| v.as_str()).unwrap_or("close") {
         "close" => conversation_ends(one).await,
         "stay" => {
@@ -18268,6 +18785,33 @@ async fn dialogue_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             tokio::time::sleep(Duration::from_secs(2)).await;
         }
         other => panic!("{name}: end {other:?} (close or stay)"),
+    }
+    // `saved`: JSON pointers into the logout's save and the values they hold.
+    if let Some(saved) = spec.get("saved").and_then(|v| v.as_table()) {
+        let expected: Vec<(String, Value)> = saved
+            .iter()
+            .map(|(pointer, value)| (pointer.clone(), serde_json::to_value(value).unwrap()))
+            .collect();
+        let save = logout_save(
+            &players,
+            &character,
+            before,
+            "the saved values",
+            None,
+            |save| {
+                expected
+                    .iter()
+                    .all(|(pointer, value)| save.pointer(pointer) == Some(value))
+            },
+        )
+        .await;
+        for (pointer, value) in &expected {
+            assert_eq!(
+                save.pointer(pointer),
+                Some(value),
+                "{name}: the save's {pointer}"
+            );
+        }
     }
     eprintln!("{name}: the dialogue scenario passed");
 }
@@ -18339,6 +18883,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "items",
             "holds",
             "absent",
+            "configs",
             "step",
         ],
         "the scenario",
@@ -18523,8 +19068,17 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             .find(|(_, v, _)| *v == id)
             .map(|(_, _, value)| *value)
     };
-    // The quest's tab config at a stage (Quest.getConfig's base body).
+    // The quest's tab config at a stage: the scenario's `configs` row for a
+    // class that overrides getConfig, else Quest.getConfig's base body.
+    let overrides: Vec<Vec<i32>> = stacks("configs");
     let config = |stage: i32| -> (i32, i32) {
+        if !overrides.is_empty() {
+            let row = overrides
+                .iter()
+                .find(|c| c[0] == stage)
+                .unwrap_or_else(|| panic!("{name}: no `configs` row for stage {stage}"));
+            return (row[1], row[2]);
+        }
         let c = rs09_server::world::player_tabs::quests::base_config(row.configs, stage)
             .unwrap_or_else(|e| panic!("{name}: the config of stage {stage}: {e:?}"));
         assert_eq!(c.len(), 2, "{name}: a varbit config is not checked yet");
@@ -20618,6 +21172,167 @@ async fn slayer_save_part(address: std::net::SocketAddr, saves: &std::path::Path
         "a file without the section gets a fresh manager's"
     );
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A player-owned house (docs/construction.md): a character buys the
+/// starter house from the Varrock estate agent (4247), is moved by its save
+/// to Rimmington and enters through the house portal (15478 at 2951,
+/// 3222: PortalOptionPlugin, the "con:portal" dialogue's "Go to your
+/// house"). The house is a dynamic region built from the saved rooms
+/// (BuildDynamicScene, 214): the player stands in a copy of the basic wood
+/// style's garden chunk (232, 633), behind the load interface (399), with
+/// varps 261 (building mode) and 262 (rooms). The settings tab's House
+/// button (261:8) opens the house options (398), whose building mode
+/// button (14) rebuilds the house with varp 261 = 1, and Leave House (13)
+/// returns to the portal's exit (2953, 3224).
+async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let name = "housebuyer";
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        name,
+        [3240, 3476, 0],
+        &[(0, 995, 1500)],
+        |_| {},
+        4247,
+    )
+    .await;
+    talk_to_any(&mut one, &[4247], "Housing Agency! What", 242).await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "How can I get a house?", 228),
+        (
+            Press::Pick("How can I get a house?"),
+            "How can I get a house?",
+            64,
+        ),
+        (
+            Press::Next,
+            "I can sell you a starting house in Rimmington for",
+            244,
+        ),
+        (Press::Next, "Do you want to buy a starter house?", 241),
+        (Press::Next, "Yes please!", 228),
+        (Press::Pick("Yes please!"), "Yes please!", 64),
+        (
+            Press::Next,
+            "Thank you. Go through the Rimmington house portal",
+            243,
+        ),
+    ] {
+        converse(&mut one, npc, press, expect, chatbox).await;
+    }
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the bought house", None, |s| {
+        s["houseData"]["location"] == "1"
+    })
+    .await;
+    // A login and logout that never touch the house keep it: the save view
+    // starts as the loaded manager.
+    let mut one = enter(address, name).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the house kept", None, |s| {
+        s["houseData"]["location"] == "1"
+    })
+    .await;
+    // The same save, moved beside the Rimmington portal.
+    let exit = [2953, 3224, 0];
+    write_save_with(&players, name, name, exit, &[], |_| {});
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house")
+    })
+    .await;
+    let (frames, scenes) = (one.frames.len(), one.scenes.len());
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    assert_eq!(at >> 16, 232, "{name}: four options");
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the house's scene", |c| {
+        c.scenes.len() > scenes
+            && c.updates
+                .last()
+                .is_some_and(|(n, _)| *n > c.scenes[scenes].0)
+    })
+    .await;
+    let garden = |c: &Client| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+    };
+    let entered = one.position();
+    eprintln!("{name}: in the house at {entered:?}");
+    assert_eq!(
+        garden(&one).map(|c| [c[0], c[1], c[2]]),
+        Some([232, 633, 0]),
+        "{name}: the entry tile is in a copy of the garden chunk"
+    );
+    assert!(
+        one.opened[..]
+            .iter()
+            .any(|(n, id)| *n >= frames && *id == 399),
+        "{name}: the load interface (399)"
+    );
+    let set = |c: &Client, from: usize, id: i32| {
+        varps(c)
+            .into_iter()
+            .filter(|(n, i, _)| *n >= from && *i == id)
+            .map(|(_, _, v)| v)
+            .next_back()
+    };
+    assert_eq!(set(&one, frames, 261), Some(0), "{name}: building mode off");
+    assert_eq!(set(&one, frames, 262), Some(1), "{name}: one room");
+
+    // The house options: building mode on.
+    let (frames, messages) = (one.frames.len(), one.messages.len());
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options (398)", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    let scenes = one.scenes.len();
+    one.send(button(398, 14)).await;
+    one.until_pinging(Duration::from_secs(20), "building mode", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m == "Building mode is now on.")
+            && c.scenes.len() > scenes
+    })
+    .await;
+    assert_eq!(set(&one, frames, 261), Some(1), "{name}: building mode on");
+    assert_eq!(
+        garden(&one).map(|c| [c[0], c[1], c[2]]),
+        Some([232, 633, 0]),
+        "{name}: still in the garden"
+    );
+
+    // Leave House: back to the portal's exit.
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the exit after leaving",
+        None,
+        |s| s["core_data"]["location"] == "2953,3224,0" && s["houseData"]["location"] == "1",
+    )
+    .await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

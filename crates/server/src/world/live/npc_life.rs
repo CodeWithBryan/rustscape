@@ -76,7 +76,7 @@ impl behaviour::Host for Lifecycle<'_, '_> {
     }
     fn style_handler(&self, _: CombatStyle) {}
     fn region_dynamic(&self, _: &i32) -> bool {
-        // No DynamicRegion is built in this world.
+        // No NPC is put on a DynamicRegion (the houses hold none).
         false
     }
     fn max_players(&self) -> i32 {

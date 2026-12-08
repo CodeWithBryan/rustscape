@@ -1,5 +1,6 @@
 //! Ported content of `content/region/asgarnia/taverley/`.
 //!
-//! Empty until its first port adds a sorted `pub mod <module>;` line here
-//! (docs/content-porting.md); created ahead so ports never edit
-//! world/content/mod.rs.
+//! Each port adds a sorted `pub mod <module>;` line here
+//! (docs/content-porting.md).
+pub mod pikkupstix_dialogue;
+pub mod wolf_whistle;
