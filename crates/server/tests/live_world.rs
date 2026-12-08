@@ -10627,7 +10627,381 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     deadfall_part(address, &players).await;
     rabbit_snare_part(address, &players).await;
     ground_lay_part(address, &players).await;
+    magic_box_part(address, &players).await;
+    pitfall_part(address, &players).await;
+    tracking_part(address, &players).await;
 }
+
+/// CommonKebbitEast (HunterTracking) at the Piscatoris kebbit burrows:
+/// "inspect" on the burrow 19439 at 2353,3595 lays a trail (the trail
+/// varbits of varp 919), then the plants and bushes along it are searched
+/// until the tracks end ("It looks like something is moving around in
+/// there."), and "attack" with a noose wand on the bush at the trail's end
+/// catches the kebbit: common kebbit fur, bones, raw beast meat and 36
+/// Hunter experience after the kebbit's animation. The trail is random, so
+/// every plant ("inspect", first option) and bush ("search", first option;
+/// "attack" second) on the trails is tried in turn, starting again after
+/// each new track; a miss on a wrong bush only plays the miss animation.
+async fn tracking_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    write_save_with(
+        players,
+        "traceone",
+        "trackman",
+        [2354, 3597, 0],
+        &[(0, 10150, 1)],
+        |_| {},
+    );
+    let (code, track) = Client::login(address, "trackman").await;
+    assert_eq!(code, 2, "trackman's login");
+    let mut track = track.unwrap();
+    track
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let before = track.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    let texts_since = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    // The burrow lays a trail: varp 919 changes.
+    let mut laid = false;
+    for attempt in 0..4 {
+        let frame = track.frames.len();
+        track.send(scenery_option(1, 19439, 2353, 3595)).await;
+        let mut ping = Instant::now();
+        let end = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < end && !laid {
+            track
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            laid = varps(&track)
+                .iter()
+                .any(|(f, v, value)| *f >= frame && *v == 919 && *value != 0);
+        }
+        eprintln!("trackman's burrow inspect {attempt}: trail laid {laid}");
+        if laid {
+            break;
+        }
+    }
+    assert!(laid, "trackman's trail (varp 919)");
+    let plants = [
+        (19359, 2358, 3599),
+        (19360, 2352, 3603),
+        (19361, 2358, 3603),
+        (19364, 2355, 3608),
+        (19365, 2351, 3608),
+    ];
+    let bushes = [
+        (19428, 2349, 3604),
+        (19428, 2354, 3609),
+        (19428, 2355, 3601),
+        (19428, 2357, 3607),
+        (19428, 2360, 3602),
+    ];
+    let spots: Vec<_> = plants.iter().chain(bushes.iter()).copied().collect();
+    let mut found_end = false;
+    let mut tracks = 0;
+    'rounds: for _ in 0..8 {
+        for &(id, x, y) in &spots {
+            let from = track.texts.len();
+            track.send(scenery_option(1, id, x, y)).await;
+            let mut ping = Instant::now();
+            let end = Instant::now() + Duration::from_secs(12);
+            let mut said = None;
+            while Instant::now() < end && said.is_none() {
+                track
+                    .pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+                for line in [
+                    "You discover some tracks nearby.",
+                    "It looks like something is moving around in there.",
+                    "You search but find nothing of interest.",
+                ] {
+                    if texts_since(&track, from, line) {
+                        said = Some(line);
+                    }
+                }
+            }
+            eprintln!("trackman searched {id} at {x},{y}: {said:?}");
+            match said {
+                Some("You discover some tracks nearby.") => {
+                    tracks += 1;
+                    continue 'rounds;
+                }
+                Some("It looks like something is moving around in there.") => {
+                    found_end = true;
+                    break 'rounds;
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(
+        found_end,
+        "trackman followed the trail to its end ({tracks} tracks)"
+    );
+    // "attack" the bushes until the kebbit is caught.
+    let mut caught = false;
+    for &(id, x, y) in &bushes {
+        track.send(scenery_option(2, id, x, y)).await;
+        let mut ping = Instant::now();
+        let end = Instant::now() + Duration::from_secs(12);
+        while Instant::now() < end && !caught {
+            track
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            caught = hunter_amount(&track, 10121) == 1;
+        }
+        eprintln!("trackman attacked the bush at {x},{y}: caught {caught}");
+        if caught {
+            break;
+        }
+    }
+    assert!(caught, "trackman's common kebbit fur");
+    track.pump(Duration::from_secs(1)).await;
+    assert_eq!(hunter_amount(&track, 526), 1, "trackman's bones");
+    assert_eq!(hunter_amount(&track, 9986), 1, "trackman's raw beast meat");
+    let after = track.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    assert!(
+        after > before,
+        "trackman's hunter experience ({before} -> {after})"
+    );
+    eprintln!(
+        "trackman tracked and caught a common kebbit ({tracks} tracks, {before} -> {after} xp)"
+    );
+    track.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// PitfallListeners at the two graahk pits at 2766,3010 (scenery 19264,
+/// varbit 2969) and 2762,3005 (19265, varbit 2970), beside the horned
+/// graahk 5105 that spawns at 2766,3013: "trap" with a knife and logs
+/// spikes each pit (a log each), "tease" with the teasing stick sets the
+/// graahk on the player, and "jump" carries the player over a pit
+/// (ForceMovement, three tiles). The graahk follows the jump with
+/// getSkillSuccessChance(50, 100, 99), about two in five: a miss lands it
+/// beside the player and it will not take the same pit next, so the part
+/// alternates the pits until a varp change shows a pit caught (state 3).
+/// "dismantle" on the caught graahk's pit gives big bones, a graahk fur
+/// (good or tatty), Hunter experience and "You've caught a horned graahk!".
+async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let pits = [(19264, 2766, 3010), (19265, 2762, 3005)];
+    write_save_with(
+        players,
+        "traceone",
+        "pitman",
+        [2767, 3012, 0],
+        &[(0, 946, 1), (1, 1511, 1), (2, 1511, 1), (3, 10029, 1)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("99".into());
+            save["skills"][21]["dynamic"] = Value::String("99".into());
+            // Hitpoints 99: the graahk's hits are survived.
+            save["skills"][3]["static"] = Value::String("99".into());
+            save["skills"][3]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let (code, pit) = Client::login(address, "pitman").await;
+    assert_eq!(code, 2, "pitman's login");
+    let mut pit = pit.unwrap();
+    pit.until(Duration::from_secs(10), "the rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    let before = pit.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    // "trap" both pits: a log each (the knife is kept), and the pit's varp.
+    let mut pit_varps = vec![];
+    for (n, (id, x, y)) in pits.iter().enumerate() {
+        let frame = pit.frames.len();
+        pit.send(scenery_option(PITFALL_TRAP, *id, *x, *y)).await;
+        pit.until_pinging(Duration::from_secs(15), "a pit trapped", |c| {
+            hunter_amount(c, 1511) == 1 - n as i32 && hunter_amount(c, 946) == 1
+        })
+        .await;
+        pit.pump(Duration::from_secs(1)).await;
+        let set = varps(&pit).into_iter().rev().find(|(f, _, _)| *f >= frame);
+        let (_, varp, _) = set.expect("the trapped pit's varp");
+        pit_varps.push(varp);
+    }
+    // "tease" the graahk.
+    let graahk = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .filter(|(_, n)| n.type_id == 5105)
+            .min_by_key(|(i, _)| {
+                npc_tile(c, **i).map_or(i32::MAX, |t| chebyshev(t, [2766, 3013, 0]))
+            })
+            .map(|(i, _)| *i as i32)
+    };
+    pit.until(Duration::from_secs(15), "a horned graahk", |c| {
+        graahk(c).is_some()
+    })
+    .await;
+    let index = graahk(&pit).unwrap();
+    // The tease runs on arrival beside the wandering graahk: asked again
+    // until the graahk turns on pitman (its face-entity mask or its attack
+    // animation, 5228).
+    let mut teased = false;
+    for attempt in 0..6 {
+        let masks = pit.npc_masks.len();
+        pit.send(npc_option(PITFALL_TEASE, index)).await;
+        let mut ping = Instant::now();
+        let end = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < end && !teased {
+            pit.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            teased = pit.npc_masks[masks..].iter().any(|(i, m)| {
+                *i == index as usize
+                    && (m.face_entity.is_some_and(|e| e != 65535 && e != -1)
+                        || m.animation.is_some_and(|[a, _]| a == 5228))
+            });
+        }
+        eprintln!(
+            "pitman's tease {attempt}: {teased}, pitman at {:?}, the graahk at {:?}",
+            pit.position(),
+            npc_tile(&pit, index as usize)
+        );
+        if teased {
+            break;
+        }
+    }
+    assert!(teased, "the graahk teased");
+    // "jump" until the graahk falls into a pit. The graahk walks with the
+    // NPCs' dumb pathfinder, so a pit between it and pitman can hold it
+    // back: each attempt walks pitman to the jump spot nearest the graahk
+    // (not of the pit it last missed, which it will not take twice), waits
+    // for it to follow within three tiles (the original's `getDistance <
+    // 3.0`), teases it again if it wandered off or did not follow, and
+    // jumps.
+    let mut caught = None;
+    let mut missed: Option<usize> = None;
+    let euclid =
+        |a: [i32; 3], b: [i32; 3]| (((a[0] - b[0]).pow(2) + (a[1] - b[1]).pow(2)) as f64).sqrt();
+    for attempt in 0..16 {
+        let Some(g) = npc_tile(&pit, index as usize) else {
+            pit.pump(Duration::from_secs(1)).await;
+            continue;
+        };
+        let mut spots = vec![];
+        for (n, &(_, x, y)) in pits.iter().enumerate() {
+            if missed == Some(n) {
+                continue;
+            }
+            for spot in [
+                [x, y - 1, 0],
+                [x + 1, y - 1, 0],
+                [x, y + 2, 0],
+                [x + 1, y + 2, 0],
+            ] {
+                spots.push((n, spot));
+            }
+        }
+        let (n, spot) = *spots
+            .iter()
+            .min_by(|a, b| euclid(a.1, g).total_cmp(&euclid(b.1, g)))
+            .unwrap();
+        if euclid(spot, g) > 8.0 {
+            // The graahk has wandered: tease it again (pitman walks to it).
+            eprintln!("pitman's attempt {attempt}: the graahk at {g:?} is far, teased again");
+            pit.send(npc_option(PITFALL_TEASE, index)).await;
+            pit.pump_pinging(&mut Instant::now(), Duration::from_secs(4))
+                .await;
+            continue;
+        }
+        pit.send(actions::worldspace_walk(spot[0], spot[1], false))
+            .await;
+        track_walk(&mut pit, Duration::from_secs(10), spot).await;
+        let mut ping = Instant::now();
+        let end = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < end
+            && npc_tile(&pit, index as usize).is_none_or(|t| euclid(t, pit.position()) >= 3.0)
+        {
+            pit.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if pit.position() != spot
+            || npc_tile(&pit, index as usize).is_none_or(|t| euclid(t, spot) >= 3.0)
+        {
+            eprintln!(
+                "pitman's attempt {attempt}: at {:?} for {spot:?}, the graahk at {:?} did not \
+                 follow, teased again",
+                pit.position(),
+                npc_tile(&pit, index as usize)
+            );
+            pit.send(npc_option(PITFALL_TEASE, index)).await;
+            pit.pump_pinging(&mut Instant::now(), Duration::from_secs(4))
+                .await;
+            continue;
+        }
+        let (id, x, y) = pits[n];
+        let frame = pit.frames.len();
+        let masks = pit.npc_masks.len();
+        pit.send(scenery_option(PITFALL_JUMP, id, x, y)).await;
+        let end = Instant::now() + Duration::from_secs(6);
+        while Instant::now() < end {
+            pit.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            if varps(&pit)
+                .iter()
+                .any(|(f, v, _)| *f >= frame && pit_varps.contains(v))
+            {
+                caught = Some((id, x, y));
+                break;
+            }
+        }
+        let leapt = pit.npc_masks[masks..]
+            .iter()
+            .any(|(i, m)| *i == index as usize && m.animation.is_some_and(|[a, _]| a == 5232));
+        if leapt {
+            missed = Some(n);
+        }
+        eprintln!(
+            "pitman's jump {attempt} from {spot:?} over {x},{y} (the graahk at {g:?}): {}",
+            if caught.is_some() {
+                "the graahk fell in"
+            } else if leapt {
+                "the graahk leapt over"
+            } else {
+                "no catch"
+            }
+        );
+        if caught.is_some() {
+            break;
+        }
+    }
+    let (id, x, y) = caught.expect("a graahk caught in sixteen attempts");
+    // "dismantle" the caught graahk, once the jump's ForceMovement has
+    // unlocked pitman (a locked player's interaction is dropped).
+    pit.pump(Duration::from_secs(3)).await;
+    let from = pit.messages.len();
+    pit.send(scenery_option(PITFALL_DISMANTLE, id, x, y)).await;
+    pit.until_pinging(Duration::from_secs(15), "the graahk looted", |c| {
+        hunter_said(c, from, "You've caught a horned graahk!")
+    })
+    .await;
+    pit.pump(Duration::from_secs(1)).await;
+    assert_eq!(hunter_amount(&pit, 532), 1, "pitman's big bones");
+    assert_eq!(
+        hunter_amount(&pit, 10099) + hunter_amount(&pit, 10097),
+        1,
+        "pitman's graahk fur"
+    );
+    let after = pit.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    assert!(
+        after > before,
+        "pitman's hunter experience ({before} -> {after})"
+    );
+    eprintln!("pitman trapped, teased, jumped and looted a horned graahk ({before} -> {after} xp)");
+    pit.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The options' indices in the cache definitions: 19227 "Trap" (third),
+/// 19228 "Jump" (first), 19231 "Dismantle" (second) and the graahk's
+/// "Tease" (first).
+const PITFALL_TRAP: i32 = 3;
+const PITFALL_JUMP: i32 = 1;
+const PITFALL_DISMANTLE: i32 = 2;
+const PITFALL_TEASE: i32 = 1;
 
 fn hunter_amount(c: &Client, id: i32) -> i32 {
     c.containers
@@ -10842,6 +11216,123 @@ async fn hunter_login(
         })
         .await;
     hunter
+}
+
+/// Whether a chunk update (230) since `frame` carries a GraphicUpdateFlag
+/// (17) of graphic `id`.
+fn hunter_chunk_graphic(c: &Client, frame: usize, id: i32) -> bool {
+    let [hi, lo] = [(id >> 8) as u8, id as u8];
+    c.frames[frame..].iter().any(|f| {
+        f.opcode == 230
+            && f.payload
+                .windows(4)
+                .any(|w| w[0] == 17 && w[2] == hi && w[3] == lo)
+    })
+}
+
+/// MagicBoxSetting: a magic box (10025) "activate"d among the Falador
+/// imps (708) at 2934,3301 until an imp walks in. The catch's
+/// PacketDispatch.sendPositionedGraphic (932, PositionedGraphic's 17) is
+/// seen, the box is caught (19226) and "check" hands back an imp-in-a-box
+/// (10027) in place of the magic box, with Hunter experience (the tutorial's cap holds it
+/// under the 450 the imp gives). HunterNPC.tick's imp teleport (one in 1000
+/// a tick for every imp) sends sendGraphics(1119, location) as a chunk
+/// GraphicUpdateFlag: the part waits for one from the imps in view.
+async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let mut hunter = hunter_login(
+        address,
+        players,
+        "impman",
+        [2936, 3303, 0],
+        &[(0, 10025, 1)],
+    )
+    .await;
+    let start = hunter.frames.len();
+    let begun = Instant::now();
+    let before = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut tries = 0;
+    let caught = loop {
+        assert!(
+            Instant::now() < deadline,
+            "no imp was caught in five minutes"
+        );
+        tries += 1;
+        let at = hunter.position();
+        let (frame, from) = (hunter.frames.len(), hunter.messages.len());
+        let slot = hunter.slot_of(93, 10025).expect("a magic box to lay");
+        hunter.send(item_option1(10025, slot)).await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the magic box laid", |c| {
+                hunter_said(c, from, "You begin setting up the trap.")
+                    && hunter_added(c, frame, at, 19223)
+            })
+            .await;
+        let fell = "The magic box that you laid has fallen over.";
+        let mut ping = Instant::now();
+        while !hunter_added(&hunter, frame, at, 19226) && !hunter_said(&hunter, from, fell) {
+            assert!(!hunter.closed, "impman was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if hunter_added(&hunter, frame, at, 19226) {
+            // MagicBoxSetting.handleCatch at counter 2 on a success.
+            assert!(
+                hunter.frames[frame..]
+                    .iter()
+                    .any(|f| f.opcode == 17 && f.payload.get(1..3) == Some(&[3, 164][..])),
+                "the magic box's positioned graphic 932"
+            );
+            break at;
+        }
+        hunter
+            .until_pinging(Duration::from_secs(5), "the fallen box", |c| {
+                c.ground_ids(at).contains(&10025)
+            })
+            .await;
+        hunter.send(take(10025, at[0], at[1])).await;
+        hunter
+            .until_pinging(Duration::from_secs(10), "the box picked up", |c| {
+                c.slot_of(93, 10025).is_some()
+            })
+            .await;
+        hunter.pump(Duration::from_secs(1)).await;
+    };
+    hunter
+        .send(scenery_option1(19226, caught[0], caught[1]))
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(15), "the box checked", |c| {
+            hunter_amount(c, 10027) == 1 && hunter_amount(c, 10025) == 0
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let after = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    assert!(
+        after > before,
+        "impman's hunter experience ({before} -> {after})"
+    );
+    // An imp's teleport graphic (1119) from the imps in view.
+    let window = Duration::from_secs(360);
+    let mut ping = Instant::now();
+    while !hunter_chunk_graphic(&hunter, start, 1119) {
+        assert!(
+            begun.elapsed() < window,
+            "no imp teleport graphic (1119) in six minutes"
+        );
+        assert!(!hunter.closed, "impman was disconnected");
+        hunter
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    eprintln!(
+        "impman caught an imp in a magic box at {caught:?} (laid {tries} time(s)), {} xp, and saw an imp teleport after {:?}",
+        after - before,
+        begun.elapsed()
+    );
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// HunterPlugin's "lay" on a ground item: a bird snare (10006) dropped in

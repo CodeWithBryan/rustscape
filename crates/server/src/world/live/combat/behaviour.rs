@@ -56,7 +56,14 @@ impl Live {
             let id = self.inner.npcs.rows.get(&node).map(|row| row.id)?;
             let behaviour = super::super::slayer::behaviour_for(id)
                 .unwrap_or_else(|| Arc::new(DefaultBehaviour));
-            let mut ai = Ai::new(behaviour, Arc::new(PlainNpc));
+            // PitfallNPC's class (super::super::items::pitfall).
+            let class: Arc<dyn crate::world::npc_behaviour::NpcClass<Live>> =
+                if self.is_pitfall_npc(id) {
+                    Arc::new(super::super::items::pitfall::PitfallNpcClass)
+                } else {
+                    Arc::new(PlainNpc)
+                };
+            let mut ai = Ai::new(behaviour, class);
             ai.invisible = invisible;
             ai.task = super::super::slayer::npc_task_level(id);
             if let Some((radius, switching, chance, tolerance)) = fields {

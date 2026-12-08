@@ -51,6 +51,7 @@ pub mod fishing_spots;
 pub mod follow;
 pub mod global;
 pub mod global_ui;
+pub mod graphics;
 pub mod graves;
 pub mod ground;
 pub mod ground_items;

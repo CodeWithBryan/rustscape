@@ -2133,6 +2133,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // HunterTracking.handle(player, node, option).
+                super::scenery::SceneryPlugin::Tracking(kind) => match call.target.as_ref() {
+                    Some(object) => self
+                        .tracking_handle(&p, kind, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // RunecraftingPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Runecrafting => match call.target.as_ref() {
                     Some(object) => {

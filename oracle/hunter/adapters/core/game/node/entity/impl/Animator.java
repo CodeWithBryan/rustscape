@@ -5,6 +5,7 @@ import oracle.W;
 public final class Animator {
     private final Object owner;
     public Animator(Object owner) { this.owner = owner; }
+    public boolean animate(Animation animation) { W.emit("animatorAnimate", W.label(owner), animation.getId()); return true; }
     public void forceAnimation(Animation animation) { W.emit("forceAnimation", W.label(owner), animation.getId()); }
     /* PRIORITY */
 }

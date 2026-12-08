@@ -1526,6 +1526,20 @@ impl Live {
                         let [x, y, z] = self.ported_dest(&ported, &player, &target)?;
                         Some(Location::new(x, y, z))
                     }
+                    // PitfallListeners' setDest reads the player's side
+                    // of the pit (super::items::pitfall).
+                    None if function
+                        .value::<super::items::pitfall::PitfallDestination>()
+                        .is_some() =>
+                    {
+                        let INode::Scenery(pit) = &target else {
+                            return Err(listeners::Error::Type);
+                        };
+                        let [x, y, z] = self
+                            .pitfall_destination(player.node, pit)
+                            .map_err(|e| listeners::Error::Binding(format!("{e:?}")))?;
+                        Some(Location::new(x, y, z))
+                    }
                     None => match function.value::<super::items::agility::ListenerFn>() {
                         // StileShortcut's override (super::items::agility).
                         Some(_) => {

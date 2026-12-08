@@ -1827,13 +1827,27 @@ reach with `dev = false`.
   handler) are installed; the NPC "dead"/"looting" attributes BNetPulse
   uses are kept in the hunter state and ImplingLoot's tables are made at
   the first loot (the original makes them at the class scan).
-  FalconryActivityPlugin, pitfalls, tracking and the impling spawner
+  PitfallListeners (`items/pitfall.rs` over `world/hunter/pitfall.rs`:
+  its `on` handlers and `setDest` in the InteractionListeners registry,
+  the collapse pulses after the catch pulses, PitfallNPC as the beasts'
+  NPC class, the jump as `ForceMovement.run`, the attributes in the
+  pitfall state) is installed, and so are CommonKebbitEast and
+  PolarKebbitHunting (`items/tracking.rs` over `world/hunter/tracking.rs`:
+  `SceneryPlugin::Tracking`, the reward pulses after the catch pulses, the
+  trails in the tracking state, Kotlin's `random()` on the shared
+  generator). FalconryActivityPlugin and the impling spawner
   (ImplingController) are not ported; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
-  whole world); the magic box's positioned graphic, the imp teleport and
-  the "puro puro" zone (PuroPuroPlugin, asked for an impling's experience
-  inside Puro Puro's region) are refused by name. Thieving chests are
+  whole world); the magic box's positioned graphic is
+  `PacketDispatch.sendPositionedGraphic` (`live/graphics.rs`, shared with
+  the telekinetic grab), and HunterNPC's imp teleport (its `tick` and
+  `checkImpact` rolls) runs getPathableRandomLocalCoordinate over the live
+  pathfinder, `Graphics.send(1119, location)` as a chunk GraphicUpdateFlag
+  (`live/graphics.rs`, a `chunk_sync::Flag::Foreign`) and an INSTANT
+  teleport (the NPC's teleport location); the "puro puro" zone
+  (PuroPuroPlugin, asked for an impling's experience inside Puro Puro's
+  region) is refused by name. Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):
