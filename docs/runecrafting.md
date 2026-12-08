@@ -118,7 +118,9 @@ Every call outside these classes is a required method of
 - The abyss's quirks the corpus pins:
   - Kotlin's `Random.Default` (AbyssLocation.random, the teleport) is the
     thread's `ThreadLocalRandom`: the oracle seeds it per case and the native
-    side steps the same SplitMix generator (`Host::kotlin_random_double`).
+    side steps the same SplitMix generator (`Host::kotlin_random_double`);
+    live, it is the world's `generators.thread_local` stream, never the
+    shared `RandomFunction.RANDOM`.
   - `Math.atan2` is StrictMath's fdlibm (`abyss::fdlibm`), not Rust's
     `atan2`: one ulp decides a segment.
   - `innerRing` attracts until a tile is valid; the original loops for ever
