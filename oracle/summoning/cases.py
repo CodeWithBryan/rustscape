@@ -204,6 +204,99 @@ def requests():
     cases.append(dict(state=state(held={"1555": 1}), ops=[dict(op="petOption", id=1555, amount=2, option="release"),
                                                          dict(op="petOption", id=1555, amount=1, option="release"),
                                                          dict(op="petOption", id=1555, amount=1, option="release")]))
+    cases += incubator_cases()
     for n, case in enumerate(cases):
         case["id"] = n
+    return cases
+
+
+def incubator_eggs():
+    source = (MAIN / "pet/IncubatorEgg.java").read_bytes().replace(b"\r", b"").decode("utf-8")
+    rows = re.findall(r"^\s*([A-Z_]+)\(new Item\((\d+)\), (\d+), (\d+), new Item\((\d+)\)\)[,;]\s*$", source, re.M)
+    if len(rows) != 11:
+        raise RuntimeError("IncubatorEgg differs from the 11 constants this corpus expects")
+    return [dict(name=n, egg=int(e), level=int(l), time=int(t), product=int(p)) for n, e, l, t, p in rows]
+
+
+def incubator_cases():
+    """IncubatorHandler, IncubatorTimer and IncubatorEgg (appended last, so the earlier cases keep their ids)."""
+    eggs = incubator_eggs()
+    TAVERLEY, YANILLE, ELSEWHERE = [2930, 3450, 0], [2600, 3100, 0], [3200, 3200, 0]
+    names = {str(e["product"]): e["name"].replace("_", " ").capitalize() for e in eggs}
+    def state(**changes):
+        base = dict(held={}, loc=TAVERLEY, now=1000000, free=28, names=names)
+        base.update(changes)
+        return base
+    def use(egg, amount=1, with_=28550):
+        return {"op": "incUse", "egg": egg, "amount": amount, "with": with_}
+    def opt(option, id=28550):
+        return dict(op="incOption", option=option, id=id)
+    def at(region):
+        return dict(op="incEgg", region=region)
+    def set_(**state):
+        return dict(op="set", state=state)
+    SAVE, RUN = dict(op="incSave"), dict(op="incRun")
+    cases = []
+    ids = [e["egg"] for e in eggs] + [e["product"] for e in eggs] + [0, -1, 995, 12482]
+    cases.append(dict(state=state(), ops=[dict(op="incTables", ids=ids), dict(op="incRegister")]
+                      + [dict(op="incVarbit", region=r) for r in [11573, 10288, 0, -1, 12850, 11574]]))
+    # Each egg through its whole life in Taverley: in, refused twice, inspected, run before and after it is done,
+    # taken out (with and without room), and the empty timer's run.
+    for e in eggs:
+        done = 1000000 + e["time"] * 100 * 600 // 1000 * 1000
+        cases.append(dict(state=state(held={str(e["egg"]): 1}), ops=[
+            opt("inspect"), opt("take-egg"), use(e["egg"]), at(11573), use(e["egg"]), opt("inspect"), opt("take-egg"),
+            SAVE, RUN, set_(now=done), RUN, set_(now=done + 1), RUN, RUN, opt("inspect"), set_(free=0), opt("take-egg"),
+            set_(free=1), opt("take-egg"), at(11573), opt("take-egg"), SAVE, RUN]))
+    # Where the egg goes: Yanille, elsewhere (varbit -1); other incubator ids; nothing held; too many; not an egg.
+    for loc in [YANILLE, ELSEWHERE]:
+        for with_ in [28550, 28352, 28359]:
+            cases.append(dict(state=state(loc=loc, held={"12483": 1}), ops=[use(12483, 1, with_), opt("inspect", with_), SAVE]))
+    for held, egg, amount in [({}, 12483, 1), ({"12483": 1}, 12483, 2), ({"995": 5}, 995, 1), ({"12483": 3}, 12483, 3)]:
+        cases.append(dict(state=state(held=held), ops=[use(egg, amount), at(11573), SAVE]))
+    # Two incubators, a third region, and a refused addItem.
+    cases.append(dict(state=state(held={"12483": 1, "11964": 1, "5077": 1}), ops=[
+        use(12483), set_(loc=YANILLE), use(11964), set_(loc=ELSEWHERE), use(5077), SAVE, dict(op="incOnRegister"),
+        set_(now=99999999), RUN, RUN, set_(loc=TAVERLEY, adds=False), opt("take-egg"), opt("inspect"), SAVE,
+        set_(loc=YANILLE, adds=True), opt("take-egg"), SAVE, RUN]))
+    # The names: a vowel, an h before and not before an e, one letter, upper case, no name and an empty one.
+    for name in ["Owl", "hatchling", "Hen", "h", "H", "ULU", "x", None, ""]:
+        changed = dict(names)
+        if name is None:
+            del changed["12481"]
+        else:
+            changed["12481"] = name
+        cases.append(dict(state=state(held={"12483": 1}, names=changed), ops=[
+            use(12483), opt("inspect"), set_(now=99999999), RUN, opt("take-egg")]))
+    # The companion: registerEgg over a running timer and in place of an egg, removeEgg, getEggFor; the HashMap's order
+    # (buckets, the spread of high bits, growth past 12 entries); the run and onRegister of an NPC.
+    regions = [11573, 10288, 0, 16, 32, 5, 65536 + 5, 131072, -1, 12850, 48, 64, 80, 96, 1 << 20, 7, 23]
+    ops = [dict(op="incRegisterEgg", region=r, egg=i % 11) for i, r in enumerate(regions)]
+    ops += [SAVE, dict(op="incOnRegister"), dict(op="incRemoveEgg", region=16), dict(op="incRemoveEgg", region=16),
+            dict(op="incRegisterEgg", region=16, egg=3), dict(op="incRegisterEgg", region=0, egg=10), SAVE, at(0), at(99),
+            set_(now=10**12), RUN, SAVE, dict(op="incRun", npc=True), dict(op="incOnRegister", npc=True)]
+    cases.append(dict(state=state(), ops=ops))
+    cases.append(dict(state=state(), ops=[dict(op="incRemoveEgg", region=11573), at(11573), dict(op="incRegisterEgg", region=11573, egg=0),
+                                          dict(op="incRegisterEgg", region=11573, egg=1), at(11573), dict(op="incRemoveEgg", region=11573),
+                                          dict(op="incRemoveEgg", region=11573), RUN, dict(op="incClear"), RUN, SAVE]))
+    # parse: saved roots (strings and booleans as save writes them), numbers, the boolean's spellings, repeats, and
+    # every failure (with what was parsed before it kept).
+    def parse(eggs_):
+        return dict(op="incParse", root={"eggs": eggs_} if eggs_ is not ... else {})
+    good = [["11573", "0", "1000001", False], ["10288", "10", "5", True]]
+    rows = [
+        good, [], ..., [[11573, 3, 2000000, "true"]], [["11573", "3", "2000000", "TRUE"]], [["11573", "3", "2000000", "yes"]],
+        [["11573", "3", "2000000", None]], [["11573", "1", "5", False], ["11573", "2", "6", True]],
+        [["11573", "0", "1", False], None], [["11573", "0", "1", False], 5], [["11573", "0", "1"]], [["abc", "0", "1", False]],
+        [["11573", "11", "1", False]], [["11573", "-1", "1", False]], [["11573", "0", "x", False]], [[1.5, "0", "1", False]],
+        [[None, "0", "1", False]], [["11573", "0", "9223372036854775807", False]], [["+11573", "0", "-5", False]],
+        [["11573", "0", "1", False, "extra"]], [[]],
+    ]
+    for row in rows:
+        cases.append(dict(state=state(), ops=[parse(row), SAVE, dict(op="incOnRegister"), RUN, at(11573), at(10288)]))
+    for root in [{"eggs": "none"}, {"eggs": None}, {"eggs": {"a": 1}}]:
+        cases.append(dict(state=state(), ops=[dict(op="incParse", root=root), SAVE, RUN]))
+    # The boundary of isDone (endTime < now) after a parse.
+    for now in [999, 1000, 1001]:
+        cases.append(dict(state=state(now=now), ops=[parse([["11573", "4", "1000", False]]), RUN, opt("inspect"), RUN]))
     return cases

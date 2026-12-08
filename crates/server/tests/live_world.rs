@@ -1977,6 +1977,7 @@ async fn drive(
                 "familiarskill" => familiar_skill_scenario(address, saves).await,
                 "familiarclasses" => familiar_classes_scenario(address, saves).await,
                 "familiarboosts" => familiar_boosts_scenario(address, saves).await,
+                "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
@@ -2098,6 +2099,7 @@ async fn drive(
     familiar_skill_scenario(address, saves).await;
     familiar_classes_scenario(address, saves).await;
     familiar_boosts_scenario(address, saves).await;
+    incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
@@ -17023,6 +17025,128 @@ async fn familiar_skill_scenario(address: std::net::SocketAddr, saves: &std::pat
     );
     dismiss(&mut one, 6991, "the ibis dismissed").await;
     one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The incubator (docs/summoning.md, "The incubator"): Yanille's incubator
+/// (28352 at 2581, 3079, the one the cache's map places; varbit 4221 shows
+/// the "Take-egg"/"Inspect" incubator 28359 when it is 1).
+/// - A penguin egg used on it is taken and the varbit is set; "Inspect"
+///   names the egg, "Take-egg" refuses an unfinished one, and the logout
+///   save holds the egg's row (`incubation.eggs`) with its end time 30
+///   minutes (3,000 ticks) after the use.
+/// - A save whose egg's end time has passed: the parse's `onRegister` sets
+///   the varbit, the timer's first run (50 ticks after the login) says the
+///   egg has hatched, "Inspect" says so, and "Take-egg" hands over the baby
+///   penguin.
+async fn incubator_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const INCUBATOR: i32 = 28352;
+    const AT: [i32; 2] = [2581, 3079];
+    const EGG: i32 = 12483;
+    const PENGUIN: i32 = 12481;
+    let players = saves.join("players");
+    let varbit = cache_varbit(4221);
+    let said = |c: &Client, from: usize, f: &dyn Fn(&str) -> bool| {
+        c.messages[from..].iter().any(|(_, m)| f(m))
+    };
+
+    write_save(
+        &players,
+        "traceone",
+        "incubone",
+        [2581, 3081, 0],
+        &[(0, EGG, 1)],
+    );
+    let mut one = enter(address, "incubone").await;
+    let start = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    one.send(use_with_scenery(EGG, 0, INCUBATOR, AT[0], AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the egg in the incubator", |c| {
+        c.slot_of(93, EGG).is_none() && client_varbit(c, varbit) == Some(1)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(scenery_option(2, INCUBATOR, AT[0], AT[1])).await;
+    one.until_pinging(Duration::from_secs(10), "Inspect", |c| {
+        said(c, from, &|m| {
+            m.starts_with("There is currently") && m.ends_with("egg incubating.")
+        })
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(scenery_option(1, INCUBATOR, AT[0], AT[1])).await;
+    one.until_pinging(Duration::from_secs(10), "Take-egg refused", |c| {
+        said(c, from, &|m| m == "That egg hasn't finished incubating!")
+    })
+    .await;
+    let before = save_stamp(&players, "incubone");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(
+        &players,
+        "incubone",
+        before,
+        "the incubating egg",
+        None,
+        |s| s["core_data"]["timers"]["incubation"]["eggs"].is_array(),
+    )
+    .await;
+    let row = &save["core_data"]["timers"]["incubation"]["eggs"][0];
+    assert_eq!(row[0], "10288", "the egg's region: {row}");
+    assert_eq!(row[1], "0", "a penguin egg: {row}");
+    assert_eq!(row[3], false, "not finished: {row}");
+    let end: i64 = row[2].as_str().unwrap().parse().unwrap();
+    assert!(
+        (start + 1_800_000..start + 1_800_000 + 60_000).contains(&end),
+        "the end time {end} is 30 minutes after the use ({start})"
+    );
+    eprintln!("incubator: the penguin egg went in, Inspect and Take-egg answered, saved {row}");
+
+    write_save_with(
+        &players,
+        "traceone",
+        "incubtwo",
+        // West of the incubator, where the egg's use walks the first
+        // player (an option clicked from 2581, 3081 stops the walk at
+        // 2578, 3081 without arriving; not investigated here).
+        [2580, 3079, 0],
+        &[],
+        |save| {
+            save["core_data"]["timers"] =
+                serde_json::json!({"incubation": {"eggs": [["10288", "0", "1000", false]]}});
+        },
+    );
+    let mut two = enter(address, "incubtwo").await;
+    two.until_pinging(Duration::from_secs(10), "the parsed egg's varbit", |c| {
+        client_varbit(c, varbit) == Some(1)
+    })
+    .await;
+    two.until_pinging(Duration::from_secs(60), "the egg hatched", |c| {
+        said(c, 0, &|m| m.contains("egg has finished hatching."))
+    })
+    .await;
+    let from = two.messages.len();
+    two.send(scenery_option(2, INCUBATOR, AT[0], AT[1])).await;
+    two.until_pinging(Duration::from_secs(15), "Inspect of the hatched egg", |c| {
+        said(c, from, &|m| m == "The egg inside has finished incubating.")
+    })
+    .await;
+    let from = two.messages.len();
+    two.send(scenery_option(1, INCUBATOR, AT[0], AT[1])).await;
+    two.until_pinging(Duration::from_secs(15), "the baby penguin taken", |c| {
+        c.slot_of(93, PENGUIN).is_some() && client_varbit(c, varbit) == Some(0)
+    })
+    .await;
+    assert!(
+        said(&two, from, &|m| m.starts_with("You take your ")
+            && m.ends_with(" out of the incubator.")),
+        "the take message: {:?}",
+        &two.messages[from..]
+    );
+    eprintln!("incubator: the parsed egg hatched and the baby penguin was taken out");
+    two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

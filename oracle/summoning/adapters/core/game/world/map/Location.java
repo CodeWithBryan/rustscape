@@ -14,4 +14,6 @@ public final class Location {
     public int getX() { return x; }
     public int getY() { return y; }
     public int getZ() { return z; }
+    /** The original's regionId: x shr 6 shl 8 or (y shr 6). */
+    public int getRegionId() { return x >> 6 << 8 | (y >> 6); }
 }

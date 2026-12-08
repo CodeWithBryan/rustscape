@@ -8,9 +8,10 @@
   suite::summoning::`, `cargo xtask summoning-oracle --check` (JDK 11) and the
   live_world `summoning` scenario (`RS09_LIVE_SCENARIOS=summoning`); after
   touching the familiar side also the rules of docs/familiars.md. Preserve the
-  2,058 cases (the first 1,904 unchanged from before the training room but
+  2,119 cases (the first 1,904 unchanged from before the training room but
   for the registrations case; the 85 room cases next; the 69 pet cases of
-  `pets.rs` last, the first 1,989 unchanged by them). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
+  `pets.rs` next, the first 1,989 unchanged by them; the 61 incubator cases
+  last). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
   live binding in `world/live/familiars.rs`) run the same, plus the live_world
   `familiar` scenario.
 - Keep the quirks the corpus pins:
@@ -71,6 +72,26 @@
   no pet item has a "release" option in the cache (7771 has "Release",
   which is not "release"). After touching them run the summoning suite
   and oracle check and the live_world `familiar` scenario.
+- The incubator (`world/summoning/incubator.rs`: IncubatorEgg,
+  IncubatorTimer, IncubatorHandler; live binding
+  `world/live/items/incubator.rs` and the `Farmed` timers context of
+  `world/live/farming.rs`; live_world `incubator`): its 61 cases are the
+  summoning corpus's last (2,119 in all; the first 2,058 unchanged). Run
+  the summoning suite and oracle check, and the live_world `incubator` and
+  `farming` scenarios after touching the timer context. Keep: the egg map's
+  `HashMap<Int, ...>` order (bucket by bucket of the table, which grows past
+  12 entries; a replaced region keeps its place) for `save`, `onRegister`
+  and `run`; `registerEgg`'s `onRegister` (through `registerTimer`) before
+  its own `setVarbit`, both saved; `ticksToSeconds(time * 100) * 1000` in
+  `Int` arithmetic; `isDone` as `endTime < now`, read once per unfinished
+  egg; the "hatched" message through `colorize` (the trailing `</col> `);
+  `parse` keeping the eggs read before a failure, `toBoolean()` ignoring
+  case, a missing or non-array `eggs` read as nothing; `isPlusN` ("an
+  hatchling", "a h", an empty name throws); "take-egg" answering false
+  without an egg and removing the egg (varbit 0) before `addItem`, whose
+  refusal loses it; no Summoning level check (the eggs' levels are never
+  read). The original's clock is `System.currentTimeMillis`, the corpus's
+  an adapter object of that name in the incubator's package.
 - The live world installs the classes the class scan names: the component
   plugin of 669 and 673, ObeliskHandler as `UseWithHandler` 28 on the seven
   ids, ObeliskOptionPlugin through `SceneryDefinition.setOptionHandler`, and
@@ -151,6 +172,7 @@
 | `SummoningTrainingRoom` (`newInstance`'s seven handler keys, `handle`) | `training_room::OPTIONS`, `training_room::handle` (`FluffyCutscene` not ported) |
 | `familiar/FamiliarFeedPlugin` (`newInstance`, `handle`) | `pets::FEED_FOODS`, `pets::FEED_NPCS`, `pets::feed` |
 | `familiar/FamiliarItemOptionPlugin` (`newInstance`, `handle`) | `pets::register_item_options`, `pets::item_option` |
+| `pet/IncubatorEgg`, `pet/IncubatorTimer` (`parse`, `save`, `onRegister`, `run`, the companion), `pet/IncubatorHandler` | `incubator::Egg`, `incubator::Incubator`, `incubator::{egg_for, register_egg, remove_egg, varbit_for_region}`, `incubator::{inspect, take_egg, egg_on_incubator}` |
 | `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`, `MinotaurFamiliarNPC` (constructors, `getIds`, overrides, `specialMove`, the pulses they submit) | `specials::Class` (`construction`, `special_move`, `pulse`) |
 
 Every outside call is a `creation::Host` method: interfaces, run scripts,
@@ -446,9 +468,58 @@ The live_world `familiar` scenario uses bones on the dropped kitten
 ibis summoned on Port Sarim's jetty (`SummonFamiliarPlugin`) is bound
 too, with no live check.
 
+## The incubator
+
+`incubator` ports `IncubatorEgg` (the eleven eggs: egg, level, incubation
+time, product), `IncubatorTimer` (`PersistTimer(500, "incubation")`, first
+run 50 ticks after registration; its `incubatingEggs` map is
+[`Incubator`], kept on the timer as `Timer::content`) and
+`IncubatorHandler` ("inspect" and "take-egg" on 28550, 28352 and 28359,
+and the eleven eggs used on them). An egg used on an incubator is taken
+from the inventory and registered for the player's region (`registerEgg`:
+the end time is the clock plus `ticksToSeconds(time * 100) * 1000`, 30 or
+60 minutes; the region's varbit, Taverley 4277 or Yanille 4221, is set to
+1 and saved; any other region's is -1). The timer's run finishes each egg
+past its end time with "Your <product> egg has finished hatching." (red)
+and stops when it holds no egg; "take-egg" hands the product over.
+
+Corpus: the summoning one (cases 2,058 to 2,118): the tables and the
+registrations; each egg's whole life in Taverley; Yanille, a region with
+no varbit and every incubator id; no egg held, too many, an item that is
+not an egg; three incubators at once with a refused `addItem`; the
+article of eight names (and a null and an empty one); the companion over
+seventeen regions (the map's order across a resize, replacement in place,
+removal), an NPC's run and `onRegister`; `parse` of saved rows, numbers,
+the boolean's spellings, repeated regions and every failure; `isDone`'s
+boundary. The adapters are the timer base classes without a manager (one
+timer slot for the player), the recorded `InteractionListener`, the clock
+(a `System` object in the incubator's package), the location, item names,
+`freeSlots`, `addItem`, `removeItem` (the original's body) and a recorded
+`setVarbit`.
+
+Live (`world/live/items/incubator.rs`): `IncubatorHandler` is installed
+from the class scan (the scenery listeners and the use-with pair); its
+handlers take the running timer's eggs out of the timer for the call and
+register a timer `registerEgg` starts in place (its `onRegister` runs
+then). The timer runs beside the engine timers through
+`world/live/farming.rs`'s `Farmed` context (resolved by its identifier
+when a save is parsed, saved with the other timers); while a save is
+parsed its `onRegister` writes the varbit into the save's projected varps
+(the farming varbit layouts carry 4277 and 4221; the varp itself is in
+the file, so it stays saved). The cache's map places only one incubator:
+28352 at 2581, 3079 in Yanille (a varbit wrapper: 28336, no options, at 0;
+28359, "Take-egg" and "Inspect", at 1). The live_world `incubator` scenario
+there: a penguin egg used on it (varbit 1), "Inspect" and "Take-egg"
+answered, the logout save's row and end time; a save whose egg is due:
+the parse sets the varbit, the first run says it hatched, "Inspect" says
+so, and "Take-egg" hands over the baby penguin. The second player starts
+west of the incubator (2580, 3079, where the egg's use walks the first):
+an option clicked from 2581, 3081 stops the walk at 2578, 3081 without
+arriving, which is not investigated here (the walk, not the incubator).
+
 ## Not ported
 
-Here: the incubator (`IncubatorHandler`, its timer and eggs), the pets'
+Here: the pets'
 dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are

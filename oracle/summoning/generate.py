@@ -37,6 +37,12 @@ UNMODIFIED = [
     SUMMONING + "familiar/FamiliarFeedPlugin.java",
     SUMMONING + "familiar/FamiliarItemOptionPlugin.java",
     SUMMONING + "pet/Pets.java",
+    SUMMONING + "pet/IncubatorEgg.java",
+    SUMMONING + "pet/IncubatorHandler.kt",
+    SUMMONING + "pet/IncubatorTimer.kt",
+    "core/game/interaction/IntType.kt",
+    "core/tools/Globals.kt",
+    "core/tools/TickUtils.kt",
     "core/api/InputType.kt",
     "core/game/event/Event.kt",
     "core/game/system/task/Pulse.java",
@@ -72,6 +78,13 @@ OBSERVED = [
     "core/game/world/update/flag/context/Animation.java",
     "core/game/world/update/flag/context/Graphics.java",
     "core/plugin/ClassScanner.kt",
+    "core/game/interaction/InteractionListener.kt",
+    "core/game/system/timer/RSTimer.kt",
+    "core/game/system/timer/PersistTimer.kt",
+    "core/game/system/timer/TimerManager.kt",
+    "core/game/world/map/Location.kt",
+    "core/game/node/item/Item.java",
+    "core/tools/StringUtils.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -105,7 +118,18 @@ SCOPE = (
     "inventory as a Container (declared slots read by capacity, get and the original getAmount) and BurdenBeast's transfer and "
     "withdrawAll (recorded, not run: world/familiars' own corpus covers them) are adapters; the driver calls handle with the "
     "component, opcode, button and slot it names and item 0. The tables operation also answers SummoningScroll.forPouch for "
-    "every pouch id and a few others."
+    "every pouch id and a few others. The incubator: IncubatorHandler, IncubatorTimer and IncubatorEgg (unchanged, with "
+    "IntType, core.tools' Globals and TickUtils, and StringUtils.isPlusN spliced verbatim) over adapters: the timer base "
+    "classes (no manager: the player's one timer slot answers getTimer and hasTimerActive, and registerTimer records, then "
+    "calls beforeRegister and onRegister as TimerManager.registerTimer does), InteractionListener's on and onUseWith "
+    "(recorded, their handlers kept for the driver), the clock (an object named System in the incubator's package, which "
+    "the unmodified IncubatorTimer resolves before java.lang.System: the case's \"now\", each read recorded), the player's "
+    "location (the case's \"loc\"), the item names (the case's \"names\"), freeSlots (the case's \"free\"), addItem "
+    "(recorded, the case's \"adds\"), removeItem (the original's body over the inventory adapter) and setVarbit (recorded; "
+    "the varbit definition and varp arithmetic are not modelled). The driver calls the handlers with a scenery node, and the "
+    "timer's parse, save, onRegister, run (for the player or an NPC) and the companion's getEggFor, registerEgg, removeEgg "
+    "and varbitForRegion; IncubatorEgg.forItem for every egg and a few other ids. No timer scheduling (the initial delay, "
+    "the run interval, removal after run answers false) is established here."
 )
 
 
@@ -138,6 +162,7 @@ def splices():
         "/* ANIMATION_CREATE */": c.method(animation, "public static Animation create(int id)"),
         "/* ANIMATION_PRIORITY */": c.method(animation, "public Animation(int id, Priority priority)"),
         "/* GRAPHICS_CREATE */": c.method(graphics, "public static Graphics create(int id)"),
+        "/* IS_PLUS_N */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static boolean isPlusN(String word)"),
     }
 
 
