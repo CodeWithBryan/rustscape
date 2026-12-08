@@ -1978,8 +1978,11 @@ reach with `dev = false`.
   on(324) and its amount prompt; live_world `tanning`) and
   YakArmourPlugin (defined by NeitiznotZone; live_world `yakarmour`) are
   installed (`items/crafting_tanning.rs`, `items/crafting_armour.rs`,
-  docs/crafting-armour.md); the tanners' dialogues and
-  CraftingGuildListeners are not ported, and the rest of the crafting
+  docs/crafting-armour.md); the tanners' dialogues (EllisDialogue,
+  TannerDialogue, SbottDialogue: docs/tanner-dialogues.md) and
+  CraftingGuildListeners with TheDoorDialogues (the guild door and the
+  tanner's trade: docs/crafting-guild-listeners.md, live_world
+  `craftingguild`) are live content-kit ports; the rest of the crafting
   package is not.
   Agility's Gnome Stronghold and Barbarian Outpost courses are installed
   (`items/agility.rs` over `world/agility.rs`, docs/agility.md; the

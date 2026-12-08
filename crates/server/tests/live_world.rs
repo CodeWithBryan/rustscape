@@ -1932,6 +1932,7 @@ async fn drive(
                 "slayerhelm" => slayer_helm_scenario(address, saves).await,
                 "tanning" => tanning_scenario(address, saves).await,
                 "yakarmour" => yak_armour_scenario(address, saves).await,
+                "craftingguild" => crafting_guild_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -2127,6 +2128,7 @@ async fn drive(
     slayer_helm_scenario(address, saves).await;
     tanning_scenario(address, saves).await;
     yak_armour_scenario(address, saves).await;
+    crafting_guild_scenario(address, saves).await;
     house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
@@ -7039,6 +7041,7 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     eprintln!("prayaltar recharged 3 to 43 prayer points at the altar 36972 at {ALTAR:?}");
     pray.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+
 
     // LogCraftableListeners: a knife on logs opens the four-option make-X
     // dialogue (305). A shortbow needs level 5 and is refused with a
@@ -22488,6 +22491,102 @@ async fn yak_armour_scenario(address: std::net::SocketAddr, saves: &std::path::P
     })
     .await;
     eprintln!("yakman: made a yak-hide body");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// CraftingGuildListeners (the listener kit) and TheDoorDialogues: the
+/// guild door (2647) opened from the entrance tile. `guildlow` (Crafting
+/// below 40) gets the Master Crafter's "only experienced crafters" line;
+/// `guildbare` (Crafting 40, no apron) his "Where's your brown apron?";
+/// `guildman` (Crafting 40, the brown apron worn) his welcome, and the door
+/// walks him into the guild. Upstairs, the tanner's "trade" (804) opens the
+/// tanning interface.
+async fn crafting_guild_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let entrance = [2933, 3289, 0];
+    let crafter = |name: &str, apron: bool| {
+        write_save_with(&players, "traceone", name, entrance, &[], |save| {
+            save["skills"][12]["static"] = Value::String("40".into());
+            save["skills"][12]["dynamic"] = Value::String("40".into());
+            if apron {
+                save["core_data"]["equipment"] = serde_json::json!([
+                    {"slot": "4", "id": "1757", "amount": "1", "charge": "1000"}
+                ]);
+            }
+        });
+    };
+    let said = |c: &Client, from: usize, line: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(line))
+    };
+    let mut ping = Instant::now();
+    for (name, line) in [
+        (
+            "guildlow",
+            "Sorry, only experienced crafters are allowed in here.",
+        ),
+        (
+            "guildbare",
+            "Where's your brown apron? You can't come in here",
+        ),
+        ("guildman", "Welcome to the Guild of Master Craftsmen."),
+    ] {
+        match name {
+            "guildlow" => write_save(&players, "traceone", name, entrance, &[]),
+            _ => crafter(name, name == "guildman"),
+        }
+        let mut one = enter(address, name).await;
+        for _ in 0..5 {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        let texts = one.texts.len();
+        one.send(scenery_option(1, 2647, 2933, 3289)).await;
+        one.until_pinging(Duration::from_secs(15), "the Master Crafter", |c| {
+            said(c, texts, line)
+        })
+        .await;
+        if name == "guildman" {
+            one.until_pinging(Duration::from_secs(15), "inside the guild", |c| {
+                c.position()[1] < 3289
+            })
+            .await;
+        } else {
+            for _ in 0..5 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            assert_eq!(one.position(), entrance, "{name} stays outside");
+        }
+        eprintln!("{name}: {line} ({:?})", one.position());
+        one.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+
+    // Upstairs: the tanner's "trade".
+    write_save(&players, "traceone", "guildtrade", [2933, 3286, 1], &[]);
+    let mut one = enter(address, "guildtrade").await;
+    let tanner = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 804)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until_pinging(Duration::from_secs(15), "the tanner", |c| {
+        tanner(c).is_some()
+    })
+    .await;
+    let opened = one.opened.len();
+    npc_action_until(
+        &mut one,
+        "the tanning interface",
+        tanner,
+        npc_option3,
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 324),
+    )
+    .await;
+    eprintln!("guildtrade: the tanner's trade opened the tanning interface");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

@@ -96,6 +96,12 @@ impl<H: Host> File<H> {
     pub fn npc(&self) -> Option<H::Npc> {
         read(&self.0.state).npc.clone()
     }
+    /// `npc = value`: DialogueFile's `npc` property set (a file that builds
+    /// its own NPC, as TheDoorDialogues' `npc = NPC(805)`).
+    pub fn set_npc(&self, npc: Option<H::Npc>) {
+        let old = std::mem::replace(&mut write(&self.0.state).npc, npc);
+        drop(old);
+    }
     pub fn interpreter(&self) -> Option<Interpreter<H>> {
         read(&self.0.state).interpreter.clone()
     }

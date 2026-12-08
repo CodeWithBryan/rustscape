@@ -1,0 +1,42 @@
+# The Crafting Guild's tanner (804, TannerDialogue in world/content/asgarnia,
+# docs/tanner-dialogues.md), upstairs in the guild: Talk-to without hides,
+# "Leather is rather weak stuff." and his three pages to the player's thanks.
+npc = 804
+at = [2933, 3286, 1]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Greetings friend. I am a manufacturer of leather."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Leather is rather weak stuff."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Leather is rather weak stuff."
+expect = "Leather is rather weak stuff."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Normal leather may be quite weak"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Alternatively you could try hard leather."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I can also tan snake hides and dragonhides"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks, I'll bear it in mind."
+chatbox = 64

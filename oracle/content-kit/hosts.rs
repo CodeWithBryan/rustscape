@@ -1587,4 +1587,19 @@ impl content::pisc::mathias_flaconry_dialogue::Host for Model {
     }
 }
 
+/// The tanners' dialogues (global::tanners): the kit's TanningProduct stand-in records `open(player, npc)`.
+impl content::global::tanners::Host for Model {
+    fn tanning_product_open(&mut self, _: &NodeHandle, npc: i32) -> Result<()> {
+        self.emit("TanningProduct.open", vec![json!(0), json!(npc)])
+    }
+}
+
+/// CraftingGuildListeners' location check: the listener kit's Location
+/// equality (the same x, y and z), unrecorded.
+impl content::asgarnia::crafting_guild_listeners::Host for Model {
+    fn location_equals(&mut self, l: &(i32, i32, i32), at: [i32; 3]) -> Result<bool> {
+        Ok([l.0, l.1, l.2] == at)
+    }
+}
+
 // content-scaffold: recording hosts

@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original CraftingGuildListeners content (crafting-guild-listeners)"
+xtask = ["crafting-guild-listeners-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
