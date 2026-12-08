@@ -36,6 +36,8 @@ pub struct View {
     pub size: i32,
     pub scenery: Option<Scenery>,
 }
+/// [`Supplier::Custom`]'s ImplingClipper (`world::hunter::implings::clipper_flag`).
+pub const IMPLING_CLIPPER: usize = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Supplier {
     World,

@@ -41,6 +41,23 @@ pub fn add(
 
 /// `player.equipment.remove(item)`.
 pub fn remove(live: &mut Live, p: &P, item: &Handle) -> inventory::Result<bool> {
+    with(live, p, |c, defs, ctx| {
+        c.remove(Some(item), None, true, defs, ctx)
+    })
+}
+
+/// `f` on the player's equipment with the live equipment context (its
+/// listeners fire as `player.equipment`'s do): `remove(item, fire)`,
+/// `update()`.
+pub fn with<T>(
+    live: &mut Live,
+    p: &P,
+    f: impl FnOnce(
+        &mut inventory::container::Container,
+        &crate::definitions::item::Registry,
+        &mut EquipmentContext<'_>,
+    ) -> inventory::Result<T>,
+) -> inventory::Result<T> {
     let mut container = live.inner.canonical(p).player.equipment();
     let definitions = live.inner.items.clone();
     let listeners = Some(live.item_actions.listeners.clone());
@@ -49,7 +66,7 @@ pub fn remove(live: &mut Live, p: &P, item: &Handle) -> inventory::Result<bool> 
         p: p.clone(),
         listeners,
     };
-    let result = container.remove(Some(item), None, true, &definitions, &mut ctx);
+    let result = f(&mut container, &definitions, &mut ctx);
     live.inner.drain(p);
     result
 }

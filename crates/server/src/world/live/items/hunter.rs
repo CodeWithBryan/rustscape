@@ -96,6 +96,10 @@ pub struct HunterState {
     pub pitfall: super::pitfall::PitfallState,
     /// Kebbit tracking (`items::tracking`).
     pub tracking: super::tracking::TrackingState,
+    /// Falconry (`items::falconry`).
+    pub falconry: super::falconry::FalconryState,
+    /// The impling classes (`items::implings`).
+    pub implings: super::implings::ImplingState,
 }
 
 /// A trap owner's static Hunter and Summoning levels and which of the
@@ -671,6 +675,8 @@ impl Live {
             }
         }
         self.install_hunter_nets()?;
+        // ClassScanner.definePlugin(new FalconryActivityPlugin()).
+        self.install_falconry()?;
         self.walk.hunter.installed = true;
         self.walk.hunter.dev = self.inner.settings.dev_mode;
         Ok(())
@@ -878,6 +884,7 @@ impl Live {
         self.walk.hunter.catches = kept;
         self.pitfall_tick();
         self.tracking_tick();
+        self.falconry_tick();
         // Free the managers of logged-out players, then drop the wrappers of
         // dismantled, expired and logged-out traps that no pulse still holds
         // (managers first: a freed manager's trap list no longer pins them).

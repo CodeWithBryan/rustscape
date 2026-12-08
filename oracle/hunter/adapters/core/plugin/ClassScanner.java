@@ -4,6 +4,7 @@ import oracle.W;
 public final class ClassScanner {
     public static void definePlugin(Plugin<?> plugin) {
         W.emit("definePlugin", plugin.getClass().getName());
+        W.defined.add(plugin);
         try {
             plugin.newInstance(null);
         } catch (Throwable e) {
