@@ -93,6 +93,13 @@ impl interface_listeners::Context for Buttons<'_> {
                 .house_options_button(&P(player.clone()), button)
                 .map_err(ui);
         }
+        // ConstructionInterface's on(396) (super::furnish).
+        if super::furnish::is_build_interface(&callback) {
+            return self
+                .live
+                .house_build_button(&P(player.clone()), button)
+                .map_err(ui);
+        }
         // GlassCraftingListener's on(542) (super::items::crafting_wares).
         if let Some(result) = self.live.glass_button(&callback, player, button) {
             return result.map_err(ui);

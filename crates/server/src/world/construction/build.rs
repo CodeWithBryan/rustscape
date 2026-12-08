@@ -73,13 +73,13 @@ pub fn is_door_hotspot(id: i32) -> bool {
     DOOR_HOTSPOTS.contains(&id)
 }
 
-fn hotspot_named(name: &str) -> usize {
+pub(super) fn hotspot_named(name: &str) -> usize {
     tables::HOTSPOTS
         .iter()
         .position(|h| h.name == name)
         .expect("a BuildHotspot of the table")
 }
-fn decoration_named(name: &str) -> usize {
+pub(super) fn decoration_named(name: &str) -> usize {
     tables::DECORATIONS
         .iter()
         .position(|d| d.name == name)
@@ -100,7 +100,12 @@ pub fn crest_adjusted_id(decoration: usize, style: usize, crest: usize) -> i32 {
     decoration_object(&tables::DECORATIONS[decoration], style).wrapping_add(crest as i32)
 }
 
-fn chunk_of(region: &region::Handle, x: usize, y: usize, z: usize) -> Result<HandleChunk> {
+pub(super) fn chunk_of(
+    region: &region::Handle,
+    x: usize,
+    y: usize,
+    z: usize,
+) -> Result<HandleChunk> {
     let chunks = region.read().chunks.clone().ok_or(Error::Null)?;
     let chunk = chunks.read()[x][y][z].clone().ok_or(Error::Null)?;
     Ok(chunk)
@@ -169,7 +174,7 @@ pub fn room_exits<A: Assets, S: Services<A>>(
     Ok(exit)
 }
 
-fn replace<A: Assets, S: Services<A>>(
+pub(super) fn replace<A: Assets, S: Services<A>>(
     world: &mut World<'_, A, S>,
     object: &Scenery,
     id: i32,

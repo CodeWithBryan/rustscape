@@ -11,6 +11,7 @@ PARLOUR, GARDEN, KITCHEN, DINING, WORKSHOP, BEDROOM, SKILL_HALL, GAMES, COMBAT, 
 STUDY, COSTUME, CHAPEL, PORTAL_CHAMBER, FORMAL_GARDEN, THRONE = range(10, 16)
 OUBLIETTE, CORRIDOR, JUNCTION, DUNGEON_STAIRS, PIT, TREASURE = range(16, 22)
 ROOF2, ROOF3, ROOF4, SKILL_HALL_2, QUEST_HALL_2 = range(22, 27)
+THRONE = 15
 
 NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'musicUnlock', 'submit', 'message', 'unseat',
                  'animate', 'logoutListener', 'removeLogoutListener', 'removeAll', 'log', 'lock', 'debug', 'closeInterface']
@@ -162,6 +163,155 @@ def cases():
         {'op': 'attr', 'key': 'poh_entry', 'value': {'house': 'owner'}},
         {'op': 'expel'}, {'op': 'construct'}, {'op': 'enterDungeon'},
     ]))
+    out += furnishing()
+    return out
+
+
+# ------------------------------------------------------------------ furnishing (BuildingUtils, BuildOptionPlugin, ConstructionInterface)
+HAMMER, SAW, CAN8, PLANK, OAK_PLANK, STEEL_NAILS, BRONZE_NAILS, CLOTH, STEEL_BAR = 2347, 8794, 5340, 960, 8778, 1539, 4819, 8790, 2353
+
+
+def at(cx, cy, ox, oy, z=None):
+    return ['BASE', cx * 8 + ox, cy * 8 + oy] + ([z] if z is not None else [])
+
+
+def build(location, hid):
+    return {'op': 'option', 'location': location, 'id': hid, 'option': 'build'}
+
+
+def remove(location, oid):
+    return {'op': 'option', 'location': location, 'id': oid, 'option': 'remove'}
+
+
+def button(slot, b=132):
+    return {'op': 'button', 'button': b, 'slot': slot}
+
+
+def ticks(n):
+    return [{'op': 'tick', 'count': 1} for _ in range(n)]
+
+
+def furnisher(level, inventory, **extra):
+    p = {'name': 'owner', 'location': RIMMINGTON_EXIT, 'level': level, 'inventory': [list(i) for i in inventory]}
+    p.update(extra)
+    return p
+
+
+def fcase(name, ops, player, random=None, players=None):
+    c = {'name': name, 'players': players or [player], 'ops': ops, 'furnish': True}
+    if random is not None:
+        c['random'] = random
+    return c
+
+
+def furnishing():
+    out = []
+    tools = [(HAMMER, 1), (SAW, 1)]
+    enter = [{'op': 'enter', 'build': True}, {'op': 'arrive'}]
+    # The garden: plants with the watering can, a tree, the portal kept, refusals.
+    leaf = at(4, 3, 4, 5)
+    tree = at(4, 3, 1, 5)
+    out.append(fcase('garden furnished', STARTER + [
+        build(leaf, 15367),
+    ] + enter + [
+        build(leaf, 15367), button(0), {'op': 'objectAt', 'location': leaf},
+    ] + ticks(3) + [
+        {'op': 'objectAt', 'location': leaf}, {'op': 'decorationOf', 'location': leaf},
+        remove(leaf, 13434), {'op': 'dialogue', 'button': 1},
+        build(leaf, 15367), button(2),
+        build(tree, 15362), button(0),
+    ] + ticks(3) + [
+        build(tree, 15362), button(2),
+        remove(tree, 13418), remove(tree, 13411), {'op': 'dialogue', 'button': 2}, remove(tree, 13411), {'op': 'dialogue', 'button': 1},
+        remove(at(4, 3, 3, 3), 13405), {'op': 'dialogue', 'button': 1},
+        build(at(4, 3, 3, 1), 15366), button(0),
+        {'op': 'give', 'id': 8431, 'amount': 1}, build(at(4, 3, 3, 1), 15366), button(0),
+    ] + ticks(3) + [
+        {'op': 'decorationOf', 'location': at(4, 3, 3, 1)},
+        build(at(4, 3, 0, 0), 15365), button(4), button(1), button(5), button(7), button(0, 5),
+    ], furnisher(6, tools + [(CAN8, 1), (8431, 2), (8417, 1)])))
+    # A parlour (turned east): chairs with nails, the linked rug, the recursive bookcase and curtains.
+    for rotation in [0, 1]:
+        room_ops = STARTER + [room(0, 5, 3, PARLOUR, rotation)] + enter
+        if rotation == 0:
+            chair, rug_end, rug_corner, bookcase, curtain = at(5, 3, 2, 4), at(5, 3, 2, 3), at(5, 3, 2, 2), at(5, 3, 0, 1), at(5, 3, 2, 0)
+        else:
+            chair, rug_end, rug_corner, bookcase, curtain = at(5, 3, 4, 5), at(5, 3, 3, 5), at(5, 3, 2, 5), at(5, 3, 1, 7), at(5, 3, 0, 5)
+        out.append(fcase(f'parlour turned {rotation} furnished', room_ops + [
+            {'op': 'objectAt', 'location': chair, 'id': 15410},
+            build(chair, 15410), button(0),
+        ] + ticks(9) + [
+            {'op': 'decorationOf', 'location': chair},
+            build(rug_end, 15414), button(0),
+        ] + ticks(3) + [
+            remove(rug_end, 13588), remove(rug_corner, 13588), {'op': 'dialogue', 'button': 1},
+            build(bookcase, 15416), button(0),
+        ] + ticks(15) + [
+            build(curtain, 15419), button(0),
+        ] + ticks(12) + [
+            remove(bookcase, 13597), {'op': 'dialogue', 'button': 1},
+            {'op': 'toggle', 'enable': False}, {'op': 'arrive'}, {'op': 'toggle', 'enable': True}, {'op': 'arrive'},
+            remove(curtain, 13603), {'op': 'dialogue', 'button': 1},
+        ], furnisher(10, tools + [(PLANK, 20), (STEEL_NAILS, 30), (CLOTH, 10)]), random=[0, 3, 0, 1, 2, 5, 0, 4]))
+    # Nails: none, too few, bronze bent until they run out; an administrator builds for free.
+    out.append(fcase('nails and rights', STARTER + [room(0, 5, 3, PARLOUR, 0)] + enter + [
+        build(at(5, 3, 2, 4), 15410), button(0),
+        {'op': 'give', 'id': BRONZE_NAILS, 'amount': 3}, build(at(5, 3, 2, 4), 15410), button(0),
+    ] + ticks(9) + [
+        {'op': 'give', 'id': BRONZE_NAILS, 'amount': 2}, build(at(5, 3, 4, 3), 15412), button(0),
+    ] + ticks(9) + [
+        {'op': 'decorationOf', 'location': at(5, 3, 4, 3)},
+    ], furnisher(5, tools + [(PLANK, 6)]), random=[0, 0, 1, 0, 0, 0]))
+    out.append(fcase('an administrator builds', STARTER + [room(0, 5, 3, PARLOUR, 0)] + enter + [
+        build(at(5, 3, 2, 4), 15410), button(4), button(2),
+        build(at(5, 3, 3, 7), 15418), button(4), button(2),
+    ] + ticks(3) + [
+        {'op': 'decorationOf', 'location': at(5, 3, 3, 7), 'id': 13609},
+        {'op': 'give', 'id': STEEL_NAILS, 'amount': 5}, build(at(5, 3, 2, 4), 15410), button(4),
+    ] + ticks(9) + [
+        {'op': 'decorationOf', 'location': at(5, 3, 2, 4), 'id': 13583},
+    ], furnisher(1, [], admin=True, staff=True), random=[1, 1, 1]))
+    # Staircases between skill halls, rugs under them, the upper hall's properties.
+    hall = [room(0, 4, 4, SKILL_HALL, 0), room(1, 4, 4, SKILL_HALL, 0)]
+    stairs = at(4, 4, 3, 3)
+    out.append(fcase('skill hall staircase', STARTER + hall + enter + [
+        build(at(4, 4, 2, 2), 15377), button(0),
+    ] + ticks(3) + [
+        build(stairs, 15380),
+        remove(at(4, 4, 2, 2), 13590), {'op': 'dialogue', 'button': 1},
+        build(stairs, 15380), button(0),
+    ] + ticks(3) + [
+        {'op': 'decorationOf', 'location': stairs},
+        {'op': 'objectAt', 'location': at(4, 4, 3, 3, 1)},
+        build(at(4, 4, 2, 2), 15377),
+        remove(stairs, 13497), {'op': 'dialogue', 'button': 1},
+        {'op': 'objectAt', 'location': at(4, 4, 3, 3, 1)},
+    ], furnisher(30, tools + [(OAK_PLANK, 20), (STEEL_BAR, 8), (CLOTH, 6)])))
+    # The throne room's crest decorations, the workshop's upgrade-only bench, door hotspots, misses.
+    out.append(fcase('crests, upgrades, doors and misses', STARTER + [
+        room(0, 5, 3, THRONE, 0), room(0, 3, 3, WORKSHOP, 0)] + enter + [
+        build(at(5, 3, 3, 7), 15434), button(6),
+    ] + ticks(3) + [
+        build(at(5, 3, 3, 7), 15434), button(0),
+    ] + ticks(3) + [
+        {'op': 'objectAt', 'location': at(5, 3, 3, 7), 'id': 13606}, {'op': 'objectAt', 'location': at(5, 3, 4, 7), 'id': 13606},
+        {'op': 'decorationOf', 'location': at(5, 3, 4, 7), 'id': 13606},
+        remove(at(5, 3, 4, 7), 13606), {'op': 'dialogue', 'button': 1},
+        {'op': 'objectAt', 'location': at(5, 3, 3, 7), 'id': 15434},
+        {'op': 'crest', 'crest': 2},
+        build(at(5, 3, 4, 7), 15434), button(0),
+    ] + ticks(3) + [
+        {'op': 'objectAt', 'location': at(5, 3, 3, 7), 'id': 13800}, {'op': 'decorationOf', 'location': at(5, 3, 3, 7), 'id': 13800},
+        remove(at(5, 3, 3, 7), 13800), {'op': 'dialogue', 'button': 1},
+        {'op': 'objectAt', 'location': at(5, 3, 4, 7), 'id': 15434},
+        build(at(3, 3, 3, 4), 15439), button(1), button(6), button(11), button(2),
+        build(at(3, 3, 4, 4), 15439),
+        {'op': 'place', 'location': at(4, 3, 3, 3)},
+        build(at(4, 3, 3, 0), 15313), build(at(4, 3, 7, 3), 15313), build(at(5, 3, 3, 0), 15313),
+        {'op': 'place', 'location': at(5, 3, 3, 3)}, build(at(5, 3, 3, 0), 15313), build(at(4, 3, 7, 3), 15313),
+        build(at(4, 3, 3, 3), 13405), remove(at(5, 3, 3, 3), 15434), button(0), {'op': 'dialogue', 'button': 1},
+        {'op': 'toggle', 'enable': False}, {'op': 'arrive'}, build(at(5, 3, 4, 7), 15434), remove(at(5, 3, 4, 7), 13800),
+    ], furnisher(70, tools + [(OAK_PLANK, 20), (8780, 4)])))
     return out
 
 

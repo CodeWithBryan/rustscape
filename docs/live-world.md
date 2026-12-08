@@ -950,7 +950,9 @@ parsed manager is the player's after the load, and `leave` at logout leaves
 the house the player is in (HouseZone's logout listener). The scene
 rebuild is `dynamic_scene::update_scene_graph` (BuildDynamicScene inside a
 house's DynamicRegion, the normal rebuild elsewhere) and region activation
-goes through `dynamic_region::*` (docs/dynamic-regions.md).
+goes through `dynamic_region::*` (docs/dynamic-regions.md). Furniture
+(world/live/furnish.rs): BuildingUtils' build pulse is a content pulse of
+the player's pulse manager; a stopped one is dropped (Pulse.stop).
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

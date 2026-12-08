@@ -70,7 +70,7 @@ pub struct Visits {
     pub portal: Option<option_handler::Handle>,
 }
 
-fn fail(e: impl std::fmt::Debug) -> Error {
+pub(super) fn fail(e: impl std::fmt::Debug) -> Error {
     Error::Service(format!("{e:?}"))
 }
 fn zfail(e: zones::Error) -> Error {

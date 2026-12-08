@@ -136,6 +136,8 @@ pub enum SceneryPlugin {
     Tracking(crate::world::hunter::tracking::Kind),
     /// PortalOptionPlugin (super::house).
     HousePortal,
+    /// BuildOptionPlugin (super::furnish).
+    HouseBuild,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -160,6 +162,7 @@ impl SceneryPlugin {
             Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
             Self::Tracking(kind) => crate::world::hunter::tracking::class_of(kind),
             Self::HousePortal => super::house::PORTAL_CLASS,
+            Self::HouseBuild => super::furnish::BUILD_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -182,7 +185,8 @@ impl SceneryPlugin {
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_)
-            | Self::HousePortal => true,
+            | Self::HousePortal
+            | Self::HouseBuild => true,
             // HunterPlugin.isWalk(): false.
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
@@ -209,7 +213,8 @@ impl SceneryPlugin {
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_)
-            | Self::HousePortal => false,
+            | Self::HousePortal
+            | Self::HouseBuild => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
@@ -237,7 +242,8 @@ impl SceneryPlugin {
             | Self::Obelisk
             | Self::TrainingRoom
             | Self::Tracking(_)
-            | Self::HousePortal => true,
+            | Self::HousePortal
+            | Self::HouseBuild => true,
             Self::Runecrafting => true,
         }
     }
@@ -356,6 +362,9 @@ impl WalkHost<'_> {
         }
         if handler.value::<super::house::PortalPlugin>().is_some() {
             return Ok(SceneryPlugin::HousePortal);
+        }
+        if handler.value::<super::furnish::BuildPlugin>().is_some() {
+            return Ok(SceneryPlugin::HouseBuild);
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

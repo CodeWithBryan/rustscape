@@ -16,6 +16,7 @@ use rs09_server::{
         construction::{
             self, Error, Manager, Result,
             build::{Builder, Regions, dynamic_error},
+            furnish::{self, BuildPulse, Furnish, Spot},
             visit::{self, House, Visit},
         },
         doors::{self, Location},
@@ -78,6 +79,17 @@ fn java_string(v: &Value) -> Value {
             .collect();
         return json!(format!("{{location=[{}]}}", l.join(", ")));
     }
+    for key in ["scenery", "hotspot", "ints"] {
+        if let Some(l) = v.get(key) {
+            let l: Vec<String> = l
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c.as_str().map_or_else(|| c.to_string(), str::to_owned))
+                .collect();
+            return json!(format!("{{{key}=[{}]}}", l.join(", ")));
+        }
+    }
     v.clone()
 }
 
@@ -87,6 +99,55 @@ struct Player {
     teleport: Option<Location>,
     attributes: BTreeMap<String, Value>,
     logout: BTreeMap<String, Option<Location>>,
+    /// The furnishing model (oracle.Inventory, the skills, the rights).
+    inventory: [Option<(i32, i32)>; 28],
+    level: i32,
+    admin: bool,
+    staff: bool,
+    /// The con:hsobject attribute's node.
+    hotspot_object: Option<doors::Handle>,
+}
+impl Player {
+    fn contains(&self, id: i32, amount: i32) -> bool {
+        let mut count = 0;
+        for &(i, a) in self.inventory.iter().flatten() {
+            if i == id {
+                count += a;
+                if count >= amount {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+    fn add(&mut self, id: i32, amount: i32) {
+        if let Some(slot) = self.inventory.iter_mut().flatten().find(|(i, _)| *i == id) {
+            slot.1 += amount;
+            return;
+        }
+        if let Some(slot) = self.inventory.iter_mut().find(|s| s.is_none()) {
+            *slot = Some((id, amount));
+        }
+    }
+    fn take(&mut self, id: i32, amount: i32) -> bool {
+        if !self.contains(id, amount) {
+            return false;
+        }
+        let mut left = amount;
+        for slot in self.inventory.iter_mut() {
+            if left == 0 {
+                break;
+            }
+            let Some((i, a)) = *slot else { continue };
+            if i != id {
+                continue;
+            }
+            let take = left.min(a);
+            left -= take;
+            *slot = if a == take { None } else { Some((i, a - take)) };
+        }
+        true
+    }
 }
 
 enum Pending {
@@ -94,6 +155,8 @@ enum Pending {
     Close(String),
     /// HouseZone$1: the house torn down.
     Teardown(House, i32, i32),
+    /// BuildingUtils$1 on the player's pulse manager, with its ticks.
+    Build(String, BuildPulse, i32),
 }
 
 /// What building an instance reaches beyond the scene: only its error log.
@@ -134,6 +197,11 @@ pub struct Model {
     multiway: Option<Zone<Model>>,
     frames: Vec<String>,
     diagnostics: usize,
+    furnish: bool,
+    random: Vec<i32>,
+    randoms: usize,
+    /// The open RemoveDialogue's object.
+    dialogue: Option<(String, doors::Handle)>,
 }
 macro_rules! world {
     ($m:expr) => {
@@ -186,16 +254,36 @@ impl Model {
         }
         self.player(name).location = to;
     }
-    fn location_arg(&self, v: &Value) -> Option<Location> {
+    fn location_arg(&self, v: &Value) -> Result<Option<Location>> {
         if v.is_null() {
-            return None;
+            return Ok(None);
         }
         if v[0] == "BASE" {
-            let house = self.houses["owner"].regions().house.unwrap();
+            // Support.location: a house never built is a NullPointerException.
+            let house = self.houses["owner"].regions().house.ok_or(Error::Null)?;
             let [x, y, z] = dynamic::base_location(&house).coordinates();
-            return Some(Location::new(x + num(&v[1]), y + num(&v[2]), z));
+            let dz = v.get(3).map_or(0, num);
+            return Ok(Some(Location::new(x + num(&v[1]), y + num(&v[2]), z + dz)));
         }
-        Some(Location::new(num(&v[0]), num(&v[1]), num(&v[2])))
+        Ok(Some(Location::new(num(&v[0]), num(&v[1]), num(&v[2]))))
+    }
+    /// Support.object: `RegionManager.getObject(x, y, z, id, -1)`.
+    fn object_arg(&mut self, a: &Value) -> Result<Option<doors::Handle>> {
+        let l = self.location_arg(&a["location"])?.ok_or(Error::Null)?;
+        let id = a.get("id").map_or(-1, num);
+        world!(self).object(l, id, -1).map_err(dynamic_error)
+    }
+    fn scenery_value(o: &doors::Handle) -> Value {
+        let o = o.read();
+        let [x, y, z] = o.location.coordinates();
+        json!({ "scenery": [o.id, x, y, z] })
+    }
+    fn set_attribute(&mut self, player: &str, key: &str, v: Value) {
+        self.emit(
+            "setAttribute",
+            vec![json!(player), json!(key), java_string(&v)],
+        );
+        self.player(player).attributes.insert(key.into(), v);
     }
 
     fn act(&mut self, a: &Value) -> Result<Value> {
@@ -249,13 +337,13 @@ impl Model {
             "isLoaded" => json!(visit::is_loaded(self, &house)?),
             "isInHouse" => json!(visit::is_in_house(self, &house, &p)?),
             "roomAt" => {
-                let l = self.location_arg(&a["location"]).ok_or(Error::Null)?;
+                let l = self.location_arg(&a["location"])?.ok_or(Error::Null)?;
                 let regions = house.regions();
                 let m = house.manager.read();
                 json!(m.room_at(&regions, &l)?.map(|r| r.properties().name))
             }
             "hotspotAt" => {
-                let l = self.location_arg(&a["location"]).ok_or(Error::Null)?;
+                let l = self.location_arg(&a["location"])?.ok_or(Error::Null)?;
                 let regions = house.regions();
                 let m = house.manager.read();
                 json!(m.hotspot_at(&regions, &l, num(&a["id"]))?)
@@ -309,7 +397,7 @@ impl Model {
                 coords(to.as_ref())
             }
             "place" => {
-                let to = self.location_arg(&a["location"]);
+                let to = self.location_arg(&a["location"])?;
                 self.place(&p, to);
                 Value::Null
             }
@@ -355,10 +443,73 @@ impl Model {
                             Pending::Teardown(house, region, dungeon) => {
                                 visit::teardown(self, &house, region, dungeon)?
                             }
+                            Pending::Build(name, mut pulse, ticks) => {
+                                // Pulse.update: the hotspot object's check, then
+                                // every third tick the body.
+                                if !pulse.object.read().active {
+                                    continue;
+                                }
+                                if ticks + 1 < 3 {
+                                    self.queue.push(Pending::Build(name, pulse, ticks + 1));
+                                    continue;
+                                }
+                                let done = match pulse.pulse(self, &name) {
+                                    Ok(done) => done,
+                                    Err(_) => {
+                                        self.rest.events.push(json!(["stackTrace"]));
+                                        true
+                                    }
+                                };
+                                if !done {
+                                    self.queue.push(Pending::Build(name, pulse, 0));
+                                }
+                            }
                         }
                     }
                 }
                 json!(self.queue.len())
+            }
+            "option" => {
+                let object = self.object_arg(a)?;
+                let option = a["option"].as_str().unwrap().to_owned();
+                json!(furnish::handle_option(self, &p, object.as_ref(), &option)?)
+            }
+            "button" => {
+                let interface = a.get("interface").map_or(396, num);
+                assert_eq!(interface, 396, "only the build interface is replayed");
+                json!(furnish::build_button(
+                    self,
+                    &p,
+                    num(&a["button"]),
+                    a.get("slot").map_or(0, num)
+                )?)
+            }
+            "dialogue" => match self.dialogue.take() {
+                None => Value::Null,
+                Some((name, object)) => {
+                    furnish::remove_answer(self, &name, &object, num(&a["button"]))?;
+                    self.emit("dialogueEnd", vec![json!(name)]);
+                    json!(true)
+                }
+            },
+            "give" => {
+                self.player(&p)
+                    .add(num(&a["id"]), a.get("amount").map_or(1, num));
+                Value::Null
+            }
+            "level" => {
+                self.player(&p).level = num(&a["level"]);
+                Value::Null
+            }
+            "objectAt" => self
+                .object_arg(a)?
+                .map_or(Value::Null, |o| Self::scenery_value(&o)),
+            "decorationOf" => {
+                let object = self.object_arg(a)?.ok_or(Error::Null)?;
+                let own = self.houses[&p].clone();
+                furnish::decoration_of(self, &own, &p, &object)?.map_or(Value::Null, |d| {
+                    json!(construction::tables::DECORATIONS[d].name)
+                })
             }
             other => panic!("unknown op {other}"),
         })
@@ -537,14 +688,24 @@ impl Model {
             .players
             .iter()
             .map(|(name, p)| {
-                json!({
+                let mut v = json!({
                     "name": name,
                     "location": coords(p.location.as_ref()),
                     "teleport": coords(p.teleport.as_ref()),
                     "attributes": p.attributes,
                     "logout": p.logout.keys().collect::<Vec<_>>(),
                     "lastScene": null,
-                })
+                });
+                if self.furnish {
+                    let items: Vec<_> = p
+                        .inventory
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, s)| s.map(|(id, a)| json!([i, id, a])))
+                        .collect();
+                    v["inventory"] = json!(items);
+                }
+                v
             })
             .collect();
         let mut s = serde_json::Map::new();
@@ -1020,6 +1181,211 @@ impl Visit for Model {
     }
 }
 
+impl Furnish for Model {
+    fn send_string(
+        &mut self,
+        player: &String,
+        interface: i32,
+        child: i32,
+        text: &str,
+    ) -> Result<()> {
+        self.emit(
+            "string",
+            vec![json!(player), json!(interface), json!(child), json!(text)],
+        );
+        Ok(())
+    }
+    fn send_items(
+        &mut self,
+        player: &String,
+        interface: i32,
+        child: i32,
+        key: i32,
+        items: &[Option<i32>],
+    ) -> Result<()> {
+        self.emit(
+            "container",
+            vec![
+                json!(player),
+                json!(interface),
+                json!(child),
+                json!(key),
+                json!(items),
+            ],
+        );
+        Ok(())
+    }
+    fn open_component(&mut self, player: &String, id: i32) -> Result<()> {
+        self.emit("openComponent", vec![json!(player), json!(id)]);
+        Ok(())
+    }
+    fn close_interface(&mut self, player: &String) -> Result<()> {
+        self.emit("closeInterface", vec![json!(player)]);
+        Ok(())
+    }
+    fn level(&mut self, player: &String, _: i32) -> Result<i32> {
+        Ok(self.players[player].level)
+    }
+    fn player_static_level(&mut self, _: &String, skill: i32) -> Result<i32> {
+        // The Skills adapter: recorded, answered 1.
+        self.emit("staticLevel", vec![json!(skill)]);
+        Ok(1)
+    }
+    fn contains(&mut self, player: &String, id: i32, amount: i32) -> Result<bool> {
+        Ok(self.players[player].contains(id, amount))
+    }
+    fn remove(&mut self, player: &String, id: i32, amount: i32) -> Result<bool> {
+        self.emit("remove", vec![json!(player), json!(id), json!(amount)]);
+        Ok(self.player(player).take(id, amount))
+    }
+    fn remove_all_of(&mut self, player: &String, items: &[(i32, i32)]) -> Result<bool> {
+        let mut all = true;
+        for &(id, amount) in items {
+            if !self.remove(player, id, amount)? {
+                all = false;
+            }
+        }
+        Ok(all)
+    }
+    fn slot_of(&mut self, player: &String, id: i32) -> Result<Option<i32>> {
+        Ok(self.players[player]
+            .inventory
+            .iter()
+            .position(|s| s.is_some_and(|(i, _)| i == id))
+            .map(|s| s as i32))
+    }
+    fn replace_slot(&mut self, player: &String, id: i32, slot: i32) -> Result<()> {
+        self.emit("replace", vec![json!(player), json!(id), json!(slot)]);
+        self.player(player).inventory[slot as usize] = Some((id, 1));
+        Ok(())
+    }
+    fn add_or_drop(&mut self, player: &String, id: i32, amount: i32) -> Result<()> {
+        self.emit(
+            "addItemOrDrop",
+            vec![json!(player), json!(id), json!(amount)],
+        );
+        self.player(player).add(id, amount);
+        Ok(())
+    }
+    fn is_admin(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].admin)
+    }
+    fn is_staff(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].staff)
+    }
+    fn animate(&mut self, player: &String, id: i32) -> Result<()> {
+        self.emit("animate", vec![json!(player), json!(id)]);
+        Ok(())
+    }
+    fn unlock(&mut self, player: &String) -> Result<()> {
+        self.emit("unlock", vec![json!(player)]);
+        Ok(())
+    }
+    fn add_experience(&mut self, _: &String, skill: i32, xp: f64) -> Result<()> {
+        // String.valueOf(double) of a whole number.
+        self.emit(
+            "experience",
+            vec![json!(skill), json!(format!("{xp:.1}")), json!(true)],
+        );
+        Ok(())
+    }
+    fn random(&mut self, max: i32) -> Result<i32> {
+        let v = self.random.get(self.randoms).copied().unwrap_or(1);
+        self.randoms += 1;
+        self.emit("random", vec![json!(max), json!(v)]);
+        Ok(v)
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        self.emit("itemName", vec![json!(id)]);
+        Ok(format!("item {id}"))
+    }
+    fn requirement_name(&mut self, id: i32) -> Result<String> {
+        Ok(format!("item {id}"))
+    }
+    fn dialogue_lines(&mut self, player: &String, lines: &[&str]) -> Result<()> {
+        self.emit("dialogueLines", vec![json!(player), json!(lines)]);
+        Ok(())
+    }
+    fn set_hotspot(&mut self, player: &String, spot: Spot) -> Result<()> {
+        let v = json!({ "hotspot": [player, spot.z, spot.x, spot.y, spot.index] });
+        self.set_attribute(player, furnish::ATTRIBUTE_HOTSPOT, v);
+        Ok(())
+    }
+    fn set_hotspot_object(
+        &mut self,
+        player: &String,
+        object: Option<&doors::Handle>,
+    ) -> Result<()> {
+        let v = object.map_or(Value::Null, Self::scenery_value);
+        self.set_attribute(player, furnish::ATTRIBUTE_HOTSPOT_OBJ, v);
+        self.player(player).hotspot_object = object.cloned();
+        Ok(())
+    }
+    fn hotspot(&mut self, player: &String) -> Result<Option<Spot>> {
+        Ok(self.players[player]
+            .attributes
+            .get(furnish::ATTRIBUTE_HOTSPOT)
+            .and_then(|v| v.get("hotspot"))
+            .map(|h| Spot {
+                z: num(&h[1]) as usize,
+                x: num(&h[2]) as usize,
+                y: num(&h[3]) as usize,
+                index: num(&h[4]) as usize,
+            }))
+    }
+    fn hotspot_object(&mut self, player: &String) -> Result<Option<doors::Handle>> {
+        Ok(self.players[player].hotspot_object.clone())
+    }
+    fn flatpack_mode(&mut self, player: &String) -> Result<bool> {
+        self.attribute(player, furnish::ATTRIBUTE_FLATPACK_MODE)
+    }
+    fn run_build(&mut self, player: &String, pulse: BuildPulse) -> Result<()> {
+        self.emit(
+            "runPulse",
+            vec![
+                json!(player),
+                json!("content.global.skill.construction.BuildingUtils$1"),
+                json!(3),
+            ],
+        );
+        self.queue.push(Pending::Build(player.clone(), pulse, 0));
+        Ok(())
+    }
+    fn open_remove_decoration(&mut self, player: &String, object: &doors::Handle) -> Result<()> {
+        self.emit(
+            "openDialogue",
+            vec![
+                json!(player),
+                json!("con:removedec"),
+                json!([Self::scenery_value(object)]),
+            ],
+        );
+        self.emit(
+            "options",
+            vec![
+                json!(player),
+                json!("Really remove it?"),
+                json!(["Yes", "No"]),
+            ],
+        );
+        self.dialogue = Some((player.clone(), object.clone()));
+        Ok(())
+    }
+    fn open_remove_room(&mut self, player: &String, pos: [i32; 2]) -> Result<()> {
+        // RemovalDialogue is not registered in this corpus.
+        self.emit(
+            "openDialogue",
+            vec![
+                json!(player),
+                json!("con:remove"),
+                json!(["room", { "ints": pos }]),
+            ],
+        );
+        self.emit("unknownDialogue", vec![json!("con:remove")]);
+        Ok(())
+    }
+}
+
 fn error_name(e: &Error) -> String {
     match e {
         Error::Null => "Null".into(),
@@ -1059,6 +1425,12 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         multiway: None,
         frames: vec![],
         diagnostics: 0,
+        furnish: input["furnish"] == json!(true),
+        random: input["random"]
+            .as_array()
+            .map_or(vec![], |r| r.iter().map(num).collect()),
+        randoms: 0,
+        dialogue: None,
     };
     for p in input["players"].as_array().unwrap() {
         let name = p["name"].as_str().unwrap().to_owned();
@@ -1073,8 +1445,21 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
                 teleport: None,
                 attributes: BTreeMap::new(),
                 logout: BTreeMap::new(),
+                inventory: [None; 28],
+                level: p.get("level").map_or(1, num),
+                admin: p["admin"] == json!(true),
+                staff: p["staff"] == json!(true),
+                hotspot_object: None,
             },
         );
+        for item in p
+            .get("inventory")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            model.player(&name).add(num(&item[0]), num(&item[1]));
+        }
         model
             .houses
             .insert(name.clone(), House::new(Manager::default()));
