@@ -1147,7 +1147,7 @@ Lunar Isle seal, a morphing NPC's shown NPC, random event and holiday NPC
 conversations, the barcrawl and gnome cooking dialogues, a
 TradeCloseEvent reached by an interface close without the world (deaths
 and the other interface paths that close through the plain context);
-shops: content item views, tanning; trade: `AssistSession.open`, the money-doubling bots;
+shops: content item views; trade: `AssistSession.open`, the money-doubling bots;
 consumables: `Player.sendChat`, the Trouble Brewing rum's pulses and
 teleport, diary tasks, queued scripts other than the dose message; scenery:
 the hardcoded constructed scenery of `processSceneryAction`, scenery option handlers that are not global handlers or DoorManagingPlugin (other
@@ -1973,8 +1973,14 @@ reach with `dev = false`.
   binding is not): LanternCrafting, LightSourceLighter (dispatching
   `LitLightSourceEvent`) and SnelmCraftPlugin under their items,
   LightSourceExtinguisher as the item definitions' "extinguish" option
-  handler, and SnelmCraftPulse. Tanning and the rest of the crafting
-  package are not ported.
+  handler, and SnelmCraftPulse. Tanning (TanningProduct.open from the
+  Shops "trade" of the tanner, Ellis and Sbott, TanningInterface's
+  on(324) and its amount prompt; live_world `tanning`) and
+  YakArmourPlugin (defined by NeitiznotZone; live_world `yakarmour`) are
+  installed (`items/crafting_tanning.rs`, `items/crafting_armour.rs`,
+  docs/crafting-armour.md); the tanners' dialogues and
+  CraftingGuildListeners are not ported, and the rest of the crafting
+  package is not.
   Agility's Gnome Stronghold and Barbarian Outpost courses are installed
   (`items/agility.rs` over `world/agility.rs`, docs/agility.md; the
   library is replayed against the JVM corpus `fixtures/agility`, the live

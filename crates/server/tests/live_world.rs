@@ -1930,6 +1930,8 @@ async fn drive(
                 "werewolf" => werewolf_scenario(address, saves).await,
                 "swamptoad" => swamp_toad_scenario(address, saves).await,
                 "slayerhelm" => slayer_helm_scenario(address, saves).await,
+                "tanning" => tanning_scenario(address, saves).await,
+                "yakarmour" => yak_armour_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -2123,6 +2125,8 @@ async fn drive(
     werewolf_scenario(address, saves).await;
     swamp_toad_scenario(address, saves).await;
     slayer_helm_scenario(address, saves).await;
+    tanning_scenario(address, saves).await;
+    yak_armour_scenario(address, saves).await;
     house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
@@ -22330,6 +22334,161 @@ async fn slayer_helm_scenario(address: std::net::SocketAddr, saves: &std::path::
     .await;
     eprintln!("helmman: disassembled the Slayer helm");
     man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Tanning (TanningProduct, TanningInterface): `tanman` trades with Ellis
+/// (2824; Shops' "trade" listener answers with TanningProduct.open, the
+/// interface 324), tans one cowhide into soft leather (opcode 155 on
+/// button 1: a coin, "The tanner tans your cowhide.", the interface
+/// closed), trades again and tans two green dragonhides with the amount
+/// prompt (opcode 199 on button 5, then 2: 40 coins).
+async fn tanning_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let count = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .map(|i| {
+                i.values()
+                    .filter(|(i, _)| *i == id)
+                    .map(|(_, n)| *n)
+                    .sum::<i32>()
+            })
+            .unwrap_or(0)
+    };
+    write_save(
+        &players,
+        "traceone",
+        "tanman",
+        [3274, 3196, 0],
+        &[
+            (0, 995, 100),
+            (1, 1739, 1),
+            (2, 1739, 1),
+            (3, 1753, 1),
+            (4, 1753, 1),
+        ],
+    );
+    let mut one = enter(address, "tanman").await;
+    one.until_pinging(Duration::from_secs(10), "the hides", |c| {
+        count(c, 1753) == 2
+    })
+    .await;
+    let ellis = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 2824)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until_pinging(Duration::from_secs(15), "Ellis", |c| ellis(c).is_some())
+        .await;
+    let opened = one.opened.len();
+    npc_action_until(&mut one, "the tanning interface", ellis, npc_option3, |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 324)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(if_button(155, 324, 1, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the soft leather", |c| {
+        count(c, 1741) == 1 && count(c, 1739) == 1 && count(c, 995) == 99
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "the tanner's message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "The tanner tans your cowhide.")
+    })
+    .await;
+    let opened = one.opened.len();
+    npc_action_until(
+        &mut one,
+        "the tanning interface again",
+        ellis,
+        npc_option3,
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 324),
+    )
+    .await;
+    let from = one.messages.len();
+    one.send(if_button(199, 324, 5, -1)).await;
+    one.pump(Duration::from_secs(1)).await;
+    one.send(frame(23, &[&2i32.to_be_bytes()])).await;
+    one.until_pinging(Duration::from_secs(10), "the green leather", |c| {
+        count(c, 1745) == 2 && count(c, 1753) == 0 && count(c, 995) == 59
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "the tanner's message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "The tanner tans 2 green dragonhides for you.")
+    })
+    .await;
+    eprintln!("tanman: tanned a cowhide and two green dragonhides at Ellis");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// YakArmourPlugin (defined by NeitiznotZone): `yakman` (Crafting 99,
+/// needle, thread, three cured yak-hides) uses a hide on the needle, picks
+/// the body (the TWO_OPTION dialogue's "Make 1" of the second item) and
+/// gets the yak-hide body for two hides with "You make yak-hide armour.".
+async fn yak_armour_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let count = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .map(|i| {
+                i.values()
+                    .filter(|(i, _)| *i == id)
+                    .map(|(_, n)| *n)
+                    .sum::<i32>()
+            })
+            .unwrap_or(0)
+    };
+    write_save_with(
+        &players,
+        "traceone",
+        "yakman",
+        [3222, 3218, 0],
+        &[
+            (0, 1733, 1),
+            (1, 1734, 5),
+            (2, 10820, 1),
+            (3, 10820, 1),
+            (4, 10820, 1),
+        ],
+        |save| {
+            save["skills"][12]["static"] = Value::String("99".into());
+            save["skills"][12]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "yakman").await;
+    one.until_pinging(Duration::from_secs(10), "the hides", |c| {
+        count(c, 10820) == 3
+    })
+    .await;
+    let texts = one.texts.len();
+    one.send(use_item_on_item(10820, 2, 1733, 0)).await;
+    one.until_pinging(Duration::from_secs(20), "the yak dialogue", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, at, t)| *at >> 16 == 303 && t.contains("Yak-hide"))
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(continue_option(303, 10)).await;
+    one.until_pinging(Duration::from_secs(20), "the yak-hide body", |c| {
+        count(c, 10822) == 1 && count(c, 10820) == 1
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(5), "the message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You make yak-hide armour.")
+    })
+    .await;
+    eprintln!("yakman: made a yak-hide body");
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

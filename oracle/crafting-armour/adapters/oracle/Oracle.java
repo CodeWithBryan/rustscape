@@ -6,6 +6,10 @@ import content.global.skill.crafting.StuddedArmourPlugin;
 import content.global.skill.crafting.StuddedArmourPlugin.StuddedArmour;
 import content.global.skill.crafting.armour.LeatherCrafting;
 import content.global.skill.crafting.armour.SnakeSkin;
+import content.global.handlers.iface.TanningInterface;
+import content.global.skill.crafting.TanningProduct;
+import content.region.fremennik.neitiznot.handlers.YakArmourPlugin;
+import core.game.component.Component;
 import core.game.dialogue.SkillDialogueHandler;
 import core.game.interaction.NodeUsageEvent;
 import core.game.interaction.UseWithHandler;
@@ -25,6 +29,9 @@ public final class Oracle {
     private static StuddedArmourPlugin studded;
     private static SnakeSkinPlugin skin;
     private static StitchCraftPlugin stitch;
+    private static YakArmourPlugin yak;
+    /** YakArmourPlugin's addHandler calls, kept apart so the first case's registrations row is unchanged. */
+    private static final java.util.List<W.Handler> yakHandlers = new java.util.ArrayList<>();
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -34,6 +41,11 @@ public final class Oracle {
         skin.newInstance(null);
         stitch = new StitchCraftPlugin();
         stitch.newInstance(null);
+        int before = W.handlers.size();
+        yak = new YakArmourPlugin();
+        yak.newInstance(null);
+        while (W.handlers.size() > before) yakHandlers.add(W.handlers.remove(before));
+        new TanningInterface().defineInterfaceListeners();
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
         for (String line; (line = in.readLine()) != null; ) {
@@ -50,6 +62,7 @@ public final class Oracle {
         W.state = (JSONObject) new JSONParser().parse(((JSONObject) c.get("state")).toJSONString());
         W.pulse = null;
         W.handler = null;
+        W.input = null;
         W.player.attributes.clear();
         Object charges = W.state.get("charges");
         if (charges != null) W.player.attributes.store("threadCharges", ((Number) charges).intValue());
@@ -94,6 +107,7 @@ public final class Oracle {
         switch (name) {
             case "studs": return studded;
             case "skin": return skin;
+            case "yak": return yak;
             default: return stitch;
         }
     }
@@ -131,6 +145,60 @@ public final class Oracle {
                 JSONArray rows = new JSONArray();
                 for (String[] row : core.cache.def.impl.ItemDefinition.NAMES) rows.add(W.list(Integer.parseInt(row[0]), row[1]));
                 return rows;
+            }
+            case "yak_registrations": {
+                JSONArray all = new JSONArray();
+                all.add(W.list("allowed", yak.getClass().getName(), ints(yak.allowedNodes)));
+                for (W.Handler h : yakHandlers) all.add(W.list("addHandler", h.handler.getClass().getName(), h.id, h.type));
+                all.add(W.list("interface", W.ifaceId));
+                return all;
+            }
+            case "tan_tables": {
+                JSONArray rows = new JSONArray();
+                for (TanningProduct t : TanningProduct.values())
+                    rows.add(W.list(t.name(), t.getButton(), t.getItem(), t.getProduct()));
+                JSONArray ids = new JSONArray();
+                for (int id = -1; id < 11; id++) {
+                    TanningProduct t = TanningProduct.forId(id);
+                    ids.add(t == null ? null : t.name());
+                }
+                rows.add(ids);
+                JSONArray items = new JSONArray();
+                for (int id : new int[] {1739, 6287, 7801, 1753, 1751, 1749, 1747, 6289, 0}) {
+                    TanningProduct t = TanningProduct.forItemId(id);
+                    items.add(t == null ? null : t.name());
+                }
+                rows.add(items);
+                return rows;
+            }
+            case "names2": {
+                JSONArray rows = new JSONArray();
+                for (String[] row : core.cache.def.impl.ItemDefinition.NAMES2) rows.add(W.list(Integer.parseInt(row[0]), row[1]));
+                return rows;
+            }
+            case "tan": {
+                // TanningProduct.tan(player, amount, forId(button)).
+                TanningProduct.tan(W.player, number(op, "amount"), TanningProduct.forId(number(op, "button")));
+                return null;
+            }
+            case "tan_open":
+                TanningProduct.open(W.player, number(op, "npc"));
+                return null;
+            case "iface": {
+                // TanningInterface's on(324) handler, as the listener registry would invoke it.
+                @SuppressWarnings("unchecked")
+                kotlin.jvm.functions.Function6<Object, Object, Object, Object, Object, Object, Boolean> f =
+                    (kotlin.jvm.functions.Function6<Object, Object, Object, Object, Object, Object, Boolean>) W.iface;
+                return f.invoke(W.player, new Component(324), number(op, "opcode"), number(op, "button"), 0, -1);
+            }
+            case "input": {
+                // The kept sendInputDialogue handler with the value (a number as an Int, anything else as given).
+                if (W.input == null) return "no input";
+                @SuppressWarnings("unchecked")
+                kotlin.jvm.functions.Function1<Object, Object> f = (kotlin.jvm.functions.Function1<Object, Object>) W.input;
+                Object value = op.get("value");
+                f.invoke(value instanceof Number ? (Object) Integer.valueOf(((Number) value).intValue()) : value);
+                return null;
             }
             case "set":
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));

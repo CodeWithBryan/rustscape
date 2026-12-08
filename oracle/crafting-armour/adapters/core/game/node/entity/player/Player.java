@@ -13,6 +13,10 @@ public final class Player extends Entity {
     private final PacketDispatch packets = new PacketDispatch();
     private final InterfaceManager interfaces = new InterfaceManager();
     private final DialogueInterpreter interpreter = new DialogueInterpreter();
+    private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries = new core.game.node.entity.player.link.diary.AchievementDiaryManager();
+    public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
+    /** Player.sendMessage: the packet dispatch's, recorded under its own name. */
+    public void sendMessage(String message) { W.emit("playerMessage", message); }
     @Override public int getId() { return 0; }
     public boolean animate(Animation animation) {
         W.emit("playerAnimate", animation.getId(), animation.getDelay(), animation.getPriority() == null ? null : animation.getPriority().name());
@@ -47,7 +51,12 @@ public final class Player extends Entity {
         }
         /** An addition always succeeds. */
         public boolean add(Item item) { W.give(item.getId(), item.getAmount()); W.emit("add", item.getId(), item.getAmount()); return true; }
-        public int getAmount(Item item) { W.emit("getAmount", item.getId()); return W.amount(item.getId()); }
+        /** Container.getAmount: 0 for a null item. */
+        public int getAmount(Item item) {
+            if (item == null) { W.emit("getAmount", (Object) null); return 0; }
+            W.emit("getAmount", item.getId());
+            return W.amount(item.getId());
+        }
     }
     public static final class PacketDispatch {
         public void sendMessage(String message) { W.emit("message", message); }

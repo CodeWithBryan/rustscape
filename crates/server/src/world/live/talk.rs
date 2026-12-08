@@ -879,6 +879,8 @@ pub enum Script {
     Smith(super::items::smithing::SmithScript),
     /// GlassCraftingListener's amount handler (`crafting_wares::glass_input`).
     Glass(super::items::crafting_wares::GlassScript),
+    /// TanningInterface's amount handler (`crafting_tanning::input`).
+    Tan(super::items::crafting_tanning::TanScript),
     /// JewelleryInterface's amount handler (`crafting_jewellery::input`).
     Jewellery(super::items::crafting_jewellery::JewelleryScript),
     /// SummoningCreationPlugin's Infuse-X / Transform-X handler
@@ -1064,6 +1066,14 @@ impl input::Context for Prompt<'_> {
                         .map_err(|_| input::Error::Number)?,
                 };
                 self.live.glass_amount(&script, amount).map_err(ierror)
+            }
+            Script::Tan(script) => {
+                // `value as Int`: a text answer is no Int.
+                let value = match &value {
+                    Response::Int(n) => Some(*n),
+                    Response::Text(_) => None,
+                };
+                self.live.tan_amount(&script, value).map_err(ierror)
             }
             Script::Jewellery(script) => {
                 use crate::world::crafting_jewellery::Input;
@@ -1378,6 +1388,25 @@ impl Live {
             InputType::Amount,
             utf16(prompt),
             Script::Glass(script),
+        );
+        self.inner.drain(p);
+        result
+    }
+    /// `sendInputDialogue(player, true, prompt, handler)` of
+    /// TanningInterface's Make-X.
+    pub fn tan_prompt(
+        &mut self,
+        p: &P,
+        prompt: &str,
+        script: super::items::crafting_tanning::TanScript,
+    ) -> input::Result<()> {
+        let owner = p.0.clone();
+        let result = input::send(
+            &mut Prompt { live: self },
+            &owner,
+            InputType::Numeric,
+            utf16(prompt),
+            Script::Tan(script),
         );
         self.inner.drain(p);
         result

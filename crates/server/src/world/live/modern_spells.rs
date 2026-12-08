@@ -739,6 +739,22 @@ fn diary_kind(name: &str) -> Result<usize> {
 }
 
 impl Live {
+    /// `player.getAchievementDiaryManager().finishTask(player, diary,
+    /// level, task)` with a `DiaryType` by name.
+    pub fn diary_finish_task(&mut self, p: &P, diary: &str, level: i32, task: i32) -> Result<()> {
+        let kind = diary_kind(diary)?;
+        super::subclasses::with_diaries(self, p, |h, owner| {
+            crate::world::player_managers::diary::finish_task(
+                h,
+                owner,
+                owner,
+                Some(kind),
+                level,
+                task,
+            )
+        })
+        .map_err(bind)
+    }
     /// `SpellListeners.run(button, type, book, player, node)` for the
     /// standard book's listeners (`world::spells::modern`).
     pub fn modern_spell_listener(

@@ -25,7 +25,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   definitions in the corpus are authored inputs. `rs09-server --world`
   installs the library (world/live/shopping.rs: start-up at boot, the tick
   listener, the NPC listeners with the destination override, 620/621, the
-  amount prompts); the Grand Exchange recirculation, tanning, item views
+  amount prompts); the Grand Exchange recirculation, item views
   and the quest-gated listeners stay refused there. ShoppingPlugin.java is
   commented out in the pinned source.
 
@@ -205,7 +205,7 @@ manager and interface manager and the `shop`, `shop-cont` and `shop-main`
 attributes; `Player.sendMessage`, `ContentAPI.sendMessage`, `sendDialogue`,
 `Player.debug`, the session write, `getExamine`, `player.dispatch` of the two
 shop events, content item views, `sendInputDialogue`,
-`GrandExchange.addBotOffer`, `TanningProduct.open`, the quest reads,
+`GrandExchange.addBotOffer`, `TanningProduct.open` (live: crafting_tanning::open, docs/crafting-armour.md), the quest reads,
 `sendNPCDialogue`, the NPC's `facing_booth` attribute, other container
 listeners, other InterfaceListeners callbacks and the InterfaceManager services
 listed in `ui.rs`.

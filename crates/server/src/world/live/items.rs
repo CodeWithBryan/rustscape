@@ -55,6 +55,7 @@ pub mod crafting_leather;
 pub mod crafting_lights;
 pub mod crafting_pottery;
 pub mod crafting_stations;
+pub mod crafting_tanning;
 pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;

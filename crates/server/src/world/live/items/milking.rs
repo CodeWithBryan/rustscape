@@ -158,7 +158,8 @@ impl Live {
             // StuddedArmourPlugin, SnakeSkinPlugin and StitchCraftPlugin.
             super::crafting_armour::STUDS_HANDLER
             | super::crafting_armour::SKIN_HANDLER
-            | super::crafting_armour::STITCH_HANDLER => Some(
+            | super::crafting_armour::STITCH_HANDLER
+            | super::crafting_armour::YAK_HANDLER => Some(
                 self.crafting_armour_handle(handler, player, event)
                     .map_err(bind),
             ),

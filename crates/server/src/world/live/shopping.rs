@@ -306,8 +306,18 @@ impl shops::Host for ShopHost<'_> {
         );
         Ok(false)
     }
-    fn tanning(&mut self, _: &NodeHandle, _: i32) -> Result<()> {
-        refuse("TanningProduct.open (content)")
+    fn tanning(&mut self, p: &NodeHandle, _: i32) -> Result<()> {
+        // TanningProduct.open(player, npc): the npc is not read;
+        // `getInterfaceManager().open(new Component(324))`
+        // (world::crafting_tanning::open).
+        let m = self.interface_manager(p)?;
+        let c = self.ui_component(p, crate::world::crafting_tanning::INTERFACE)?;
+        crate::world::interfaces::open(
+            &mut crate::world::shops::ui::Ui::new(self, p),
+            &m,
+            Some(c),
+        )?;
+        Ok(())
     }
     fn quest_points(&mut self, owner: &NodeHandle) -> Result<i32> {
         // ContentAPI getQuestPoints (world::live::quests).
