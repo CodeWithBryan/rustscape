@@ -63,6 +63,7 @@ pub mod firemaking;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod fletching_logs;
+pub mod fletching_zogre;
 pub mod force_movement;
 pub mod gathering;
 pub mod global_handlers;

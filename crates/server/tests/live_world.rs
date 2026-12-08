@@ -7391,6 +7391,78 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     bolt.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 
+    // ZogreFletchingListeners: at Zogre Flesh Eaters' stage 7 (quest index
+    // 40, read through the quest framework) the comp ogre bow is refused
+    // (it needs 8), and bronze nails on flighted ogre arrows open the
+    // ONE_OPTION dialogue (309); "Make 1" runs one task pulse, which makes
+    // six bronze brutal arrows.
+    let inventory = [(0, 4827, 1), (1, 4819, 12), (2, 2865, 12)];
+    write_save_with(
+        &players,
+        "traceone",
+        "fletchzogre",
+        start,
+        &inventory,
+        |save| {
+            for skill in [4, 9] {
+                save["skills"][skill]["static"] = Value::String("99".into());
+                save["skills"][skill]["dynamic"] = Value::String("99".into());
+            }
+            save["quests"]["questStages"] =
+                serde_json::json!([{"questId": "40", "questStage": "7"}]);
+        },
+    );
+    let (code, zogre) = Client::login(address, "fletchzogre").await;
+    assert_eq!(code, 2, "fletchzogre's login");
+    let mut zogre = zogre.unwrap();
+    zogre
+        .until(Duration::from_secs(10), "fletchzogre's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let from = zogre.messages.len();
+    zogre.send(item_option2(4827, 0)).await;
+    zogre
+        .until_pinging(Duration::from_secs(20), "the bow refused", |c| {
+            said(
+                c,
+                from,
+                "You need to complete part of Zogre Flesh Eaters to equip this.",
+            )
+        })
+        .await;
+    assert_eq!(
+        amount(&zogre, 4827),
+        1,
+        "the comp ogre bow stays in the inventory"
+    );
+    let opened = zogre.opened.len();
+    zogre.send(use_item_on_item(4819, 1, 2865, 2)).await;
+    zogre
+        .until_pinging(Duration::from_secs(20), "the brutal arrow dialogue", |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 309)
+        })
+        .await;
+    zogre.send(continue_option(309, 6)).await;
+    zogre
+        .until_pinging(Duration::from_secs(20), "the brutal arrows", |c| {
+            amount(c, 4773) == 6 && said(c, from, "You make 6 brutal arrows.")
+        })
+        .await;
+    zogre.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        (
+            amount(&zogre, 4773),
+            amount(&zogre, 4819),
+            amount(&zogre, 2865)
+        ),
+        (6, 6, 6),
+        "one task pulse: six of each"
+    );
+    eprintln!("fletchzogre: comp ogre bow refused at stage 7, 6 bronze brutal arrows made");
+    zogre.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
     // ThievingListeners: a man's "Pickpocket" option. A success gives the
     // MAN table's three coins and 8 experience; a failure stuns the player
     // and hits for 1. The chance at level 1 is 181/256, so the attempts

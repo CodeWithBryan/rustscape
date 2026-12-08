@@ -65,7 +65,10 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   (world/fletching_ammo.rs, run live by
   world/live/items/fletching_ammo.rs; broad bolts are always refused and
   darts need a save that already holds Tourist Trap complete;
-  ZogreFletchingListeners is not ported; docs/fletching-ammo.md; the three
+  docs/fletching-ammo.md), ZogreFletchingListeners (world/fletching_zogre.rs,
+  run live by world/live/items/fletching_zogre.rs: the comp ogre bow's
+  equip gate and brutal arrows, the quest stage read through the quest
+  framework; docs/fletching-ammo.md; the four
   fletching libraries are replayed against the JVM corpus
   fixtures/fletching from oracle/fletching, their live bindings are not),
   pickpocketing (world/thieving_pickpocket.rs, run live by

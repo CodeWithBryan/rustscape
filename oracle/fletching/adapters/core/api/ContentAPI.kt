@@ -2,6 +2,7 @@ package core.api
 
 import content.data.Quests
 import content.global.skill.slayer.SlayerFlags
+import core.game.dialogue.SkillDialogueHandler
 import core.game.interaction.QueueStrength
 import core.game.node.entity.Entity
 import core.game.node.entity.player.Player
@@ -10,10 +11,14 @@ import core.game.world.update.flag.context.Animation
 import oracle.W
 
 // Adapters: each answers from the case's declared state or records its call.
-// isQuestStarted, isQuestComplete and removeItemsIfPlayerHasEnough are the pinned functions,
-// spliced verbatim over these adapters.
+// isQuestStarted, isQuestComplete, removeItemsIfPlayerHasEnough, sendSkillDialogue and SkillDialogueBuilder are
+// the pinned text, spliced verbatim over these adapters.
 
 fun getDynLevel(entity: Entity, skill: Int): Int = W.level(skill)
+fun getStatLevel(entity: Entity, skill: Int): Int { W.emit("statLevel", skill); return W.level(skill) }
+/** runTask's pulse on the player's pulse manager: kept for the driver's "pulse" operation, which runs it as the
+ * original's `Pulse(delay)` body does (`task.invoke(); return --cycles <= 0`). */
+fun runTask(entity: Entity, delay: Int = 0, repeatTimes: Int = 1, task: () -> Unit) { W.runTask(delay, repeatTimes, task) }
 fun sendDialogue(player: Player, message: String) { W.emit("dialogue", message) }
 fun sendMessage(player: Player, message: String) { W.emit("message", message) }
 fun getQuestStage(player: Player, quest: Quests): Int = W.questStage(quest.name)
@@ -62,3 +67,7 @@ fun Int.asItem(): Item = Item(this)
 /* IS_QUEST_COMPLETE */
 
 /* REMOVE_ITEMS_IF_PLAYER_HAS_ENOUGH */
+
+/* SEND_SKILL_DIALOGUE */
+
+/* SKILL_DIALOGUE_BUILDER */

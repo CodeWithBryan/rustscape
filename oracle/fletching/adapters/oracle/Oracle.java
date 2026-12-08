@@ -8,6 +8,7 @@ import content.global.skill.fletching.gem.GemBoltListeners;
 import content.global.skill.fletching.grapple.GrappleListeners;
 import content.global.skill.fletching.log.LogCraftableListeners;
 import content.global.skill.fletching.stringing.StringingListeners;
+import content.region.kandarin.feldip.quest.zogreflesheaters.ZogreFletchingListeners;
 import core.game.node.entity.player.Player;
 import core.game.node.item.Item;
 import java.io.BufferedReader;
@@ -41,6 +42,7 @@ public final class Oracle {
         new LimbingListener().defineListeners();
         new GemBoltListeners().defineListeners();
         new GrappleListeners().defineListeners();
+        new ZogreFletchingListeners().defineListeners();
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
         for (String line; (line = in.readLine()) != null; ) {
@@ -57,6 +59,7 @@ public final class Oracle {
         W.state = (JSONObject) new JSONParserCopy().copy(c.get("state"));
         W.handler = null;
         W.scripts.clear();
+        W.tasks.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -109,12 +112,25 @@ public final class Oracle {
                 // A declared model of the use-with lookup: the pair as used, then flipped.
                 int used = number(op, "used"), with = number(op, "with");
                 for (W.Registration r : W.registrations)
-                    if (has(r.used, used) && has(r.with, with))
+                    if (r.handler != null && has(r.used, used) && has(r.with, with))
                         return r.handler.invoke(PLAYER, new Item(used), new Item(with));
                 for (W.Registration r : W.registrations)
-                    if (has(r.used, with) && has(r.with, used))
+                    if (r.handler != null && has(r.used, with) && has(r.with, used))
                         return r.handler.invoke(PLAYER, new Item(with), new Item(used));
                 return "unhandled";
+            }
+            case "equip": {
+                // InteractionListeners.run(id, player, node, isEquip=true): the handler kept under "equip:<id>".
+                int id = number(op, "id");
+                for (W.Equip e : W.equips)
+                    if (e.id == id) return e.handler.invoke(PLAYER, new Item(id));
+                return "unhandled";
+            }
+            case "pulse": {
+                // The task the case names by its place in the running order, or the last one run.
+                int n = op.containsKey("n") ? number(op, "n") : W.tasks.size() - 1;
+                if (n < 0 || n >= W.tasks.size()) return "no task";
+                return W.tasks.get(n).pulse();
             }
             case "create":
                 if (W.handler == null) return "no handler";

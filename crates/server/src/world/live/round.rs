@@ -88,6 +88,8 @@ pub struct Round {
     /// The battlestaff task and the two glass pulses
     /// (super::items::crafting_wares).
     pub crafting_wares: super::items::crafting_wares::CraftingWaresWorld,
+    /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
+    pub zogre: super::items::fletching_zogre::ZogreWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
     pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).

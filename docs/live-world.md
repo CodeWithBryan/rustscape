@@ -1812,8 +1812,13 @@ reach with `dev = false`.
   installed (`items/fletching_ammo.rs` over `world/fletching_ammo.rs`,
   same corpus, docs/fletching-ammo.md): broad bolts are always refused,
   and darts are refused unless the save already holds Tourist Trap at
-  stage 100, which nothing here sets; ZogreFletchingListeners is not
-  ported. Pickpocketing is installed (`items/pickpocket.rs` over
+  stage 100, which nothing here sets. ZogreFletchingListeners is
+  installed (`items/fletching_zogre.rs` over `world/fletching_zogre.rs`,
+  same corpus, docs/fletching-ammo.md; live_world `gather`,
+  `fletchzogre`): the comp ogre bow's onEquip gate (Zogre Flesh Eaters
+  stage 8) and nails on flighted ogre arrows (stage 7, the static
+  Fletching level, the ONE_OPTION dialogue and `runTask`'s pulse), the
+  stage read through the quest framework. Pickpocketing is installed (`items/pickpocket.rs` over
   `world/thieving_pickpocket.rs`, docs/thieving-pickpocket.md; the
   library is replayed against the JVM corpus `fixtures/thieving`, the
   live binding is not): ThievingListeners' "pickpocket" option rolls the

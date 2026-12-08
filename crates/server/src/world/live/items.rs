@@ -70,6 +70,7 @@ pub mod fishing;
 pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
+pub mod fletching_zogre;
 pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
@@ -1755,6 +1756,11 @@ impl listeners::Context for Ctx<'_> {
                 None,
             )
             .map_err(lerr);
+        }
+        // ZogreFletchingListeners' comp ogre bow gate
+        // (super::fletching_zogre).
+        if f.value::<fletching_zogre::ZogreEquip>().is_some() {
+            return self.0.zogre_equip(p).map_err(lerr);
         }
         // ConsumableListener's "eat" and "drink" (super::eating).
         if f.value::<super::eating::ConsumableListener>().is_some() {
