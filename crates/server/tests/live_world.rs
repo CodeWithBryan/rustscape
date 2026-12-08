@@ -10699,6 +10699,348 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     magic_box_part(address, &players).await;
     pitfall_part(address, &players).await;
     tracking_part(address, &players).await;
+    falconry_part(address, &players).await;
+    matthias_part(address, saves).await;
+    impling_spawn_part(address, &players).await;
+}
+
+/// ImplingController (docs/hunter.md): its first tick made one low-tier
+/// spawner (1024, invisible) at each LowTierOnlySpawns site; this part logs
+/// in at the Isafdar site (2277,3186), where no other part goes, so the
+/// spawner has not ticked (its region was inactive) and its transform time
+/// (180 seconds after the boot) has passed: on its first tick
+/// ImplingSpawnerBehavior turns it into a low-tier impling with the 1119
+/// graphic. `implingman` (Hunter 99, a butterfly net worn, an impling jar)
+/// catches it ("Catch", BNetPulse), gets the impling's jar and sees the
+/// impling gone (ImplingBehavior.onDeathFinished: deregistered and cleared).
+async fn impling_spawn_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let name = "implingman";
+    const LOW_TIER: [i32; 6] = [1028, 1029, 1030, 1031, 1032, 1033];
+    write_save_with(
+        players,
+        "traceone",
+        name,
+        [2277, 3188, 0],
+        &[(0, 11260, 1)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("99".into());
+            save["skills"][21]["dynamic"] = Value::String("99".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "10010", "amount": "1", "charge": "1000"}
+            ]);
+        },
+    );
+    let (code, hunter) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut hunter = hunter.unwrap();
+    hunter
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(240), "a spawned impling", |c| {
+            !nearest_npcs(c, &LOW_TIER).is_empty()
+        })
+        .await;
+    let (_, at) = nearest_npcs(&hunter, &LOW_TIER)[0];
+    eprintln!("{name} sees a low-tier impling at {at:?} (its spawner transformed)");
+    let caught = "You manage to catch the impling and squeeze it into a jar.";
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut from = hunter.messages.len();
+    let mut tries = 0;
+    while !hunter_said(&hunter, from, caught) {
+        assert!(
+            Instant::now() < deadline,
+            "{name} caught no impling in two minutes"
+        );
+        if let Some((index, _)) = nearest_npcs(&hunter, &LOW_TIER).first() {
+            tries += 1;
+            from = hunter.messages.len();
+            hunter.send(npc_option1(*index as i32)).await;
+        }
+        let mut ping = Instant::now();
+        let until = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < until && !hunter_said(&hunter, from, caught) {
+            assert!(!hunter.closed, "{name} was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+    }
+    let jars = [11238, 11240, 11242, 11244, 11246, 11248];
+    hunter
+        .until_pinging(Duration::from_secs(5), "the impling's jar", |c| {
+            hunter_amount(c, 11260) == 0 && jars.iter().any(|j| hunter_amount(c, *j) == 1)
+        })
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the impling cleared", |c| {
+            nearest_npcs(c, &LOW_TIER).is_empty()
+        })
+        .await;
+    eprintln!("{name} caught the spawned impling ({tries} swing(s)) and it was cleared");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MathiasFlaconryDialogue (docs/mathias-flaconry-dialogue.md): Matthias
+/// (5093) hires out a falcon at Hunter 43 for 500 coins. `matthiasman`
+/// (Hunter 60, 500 coins) talks to him through the greeting, "Could I have a
+/// go with your bird?", the price and "Ok, that seems reasonable.": the
+/// glove line, the coins gone and the falcon (10024) worn. Then
+/// quick-falconry (his third option, FalconryPlugin's open(5093, null,
+/// true)) finds the falcon worn ("Hello again.") and "I think I'll leave it
+/// for now." hands it back.
+async fn matthias_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let name = "matthiasman";
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        name,
+        [2375, 3605, 0],
+        &[(0, 995, 500)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("60".into());
+            save["skills"][21]["dynamic"] = Value::String("60".into());
+        },
+        5093,
+    )
+    .await;
+    let steps: [(Press, &str, i32); 12] = [
+        (Press::Talk, "Hello there.", 64),
+        (Press::Next, "Greetings. Can I help you at all?", 241),
+        (Press::Next, "Could I have a go with your bird?", 230),
+        (
+            Press::Pick("Could I have a go with your bird?"),
+            "Could I have a go with your bird?",
+            64,
+        ),
+        (Press::Next, "Training falcons is a lot of work", 243),
+        (Press::Next, "I have some tamer birds", 244),
+        (Press::Next, "500 gold pieces sound?", 242),
+        (Press::Next, "Ok, that seems reasonable.", 228),
+        (
+            Press::Pick("Ok, that seems reasonable."),
+            "Ok, that seems reasonable.",
+            64,
+        ),
+        (
+            Press::Next,
+            "The falconer gives you a large leather glove",
+            211,
+        ),
+        (Press::Next, "Don't worry; I'll keep an eye on you", 242),
+        (Press::Next, "", 0),
+    ];
+    for (press, expect, chatbox) in steps {
+        if expect.is_empty() {
+            // The last Continue: stage 99 ends the dialogue.
+            let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+            one.send(continue_option(last >> 16, 5)).await;
+            one.pump(Duration::from_secs(1)).await;
+            continue;
+        }
+        converse(&mut one, npc, press, expect, chatbox).await;
+    }
+    let worn = |c: &Client| {
+        c.containers
+            .get(&94)
+            .and_then(|slots| slots.get(&3))
+            .map(|(id, _)| *id)
+    };
+    one.until_pinging(Duration::from_secs(10), "the falcon worn", |c| {
+        worn(c) == Some(10024) && hunter_amount(c, 995) == 0
+    })
+    .await;
+    eprintln!("{name} hired a falcon from Matthias for 500 coins");
+    // Quick-falconry: the falcon worn, "Hello again.".
+    let from = one.texts.len();
+    one.send(npc_option(3, npc)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "quick-falconry's Hello again.",
+        |c| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("Hello again."))
+        },
+    )
+    .await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "Ah, you're back.", 242),
+        (Press::Next, "It's certainly harder than it looks.", 64),
+        (Press::Next, "Sorry, but I was talking to the falcon", 242),
+        (Press::Next, "I think I'll leave it for now.", 228),
+        (
+            Press::Pick("I think I'll leave it for now."),
+            "I think I'll leave it for now.",
+            64,
+        ),
+        (
+            Press::Next,
+            "You give the falcon and glove back to Matthias.",
+            210,
+        ),
+    ] {
+        converse(&mut one, npc, press, expect, chatbox).await;
+    }
+    one.until_pinging(Duration::from_secs(10), "the falcon handed back", |c| {
+        worn(c) != Some(10024)
+    })
+    .await;
+    eprintln!("{name} handed the falcon back through quick-falconry");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Falconry at Piscatoris (FalconryActivityPlugin, FalconryCatchPulse,
+/// PiscFalconryListener): a player saved inside the falconry field with the
+/// "falconry" attribute and the falcon (10024) worn re-enters the activity
+/// at login (LoginValidationPlugin). Removing the falcon is refused inside
+/// the zone ("Leave the area in order to remove your falcon."). "Catch" on
+/// a spotted kebbit (5098) sends the falcon; a miss is tried again until
+/// "The falcon successfully swoops down and captures the kebbit." (the
+/// falconer's glove, 10023, is worn in its place), then
+/// "Retrieve" on the Gyr Falcon (5094) gives spotted kebbit fur (10125),
+/// bones and Hunter experience, and the falcon is worn again. Last,
+/// wielding a dagger over the falcon (EquipmentContainer's swap) is refused
+/// the same way and the dagger stays in the inventory.
+async fn falconry_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let name = "falconman";
+    write_save_with(
+        players,
+        "traceone",
+        name,
+        [2375, 3590, 0],
+        &[(0, 1205, 1)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("60".into());
+            save["skills"][21]["dynamic"] = Value::String("60".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "10024", "amount": "1", "charge": "1000"}
+            ]);
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"key": "falconry", "type": "bool", "value": true}));
+        },
+    );
+    let (code, hunter) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut hunter = hunter.unwrap();
+    hunter
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    hunter.pump(Duration::from_secs(2)).await;
+    let texts_since = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    // Remove (IF_ACTION 81) on the worn falcon, slot 3: refused in the zone.
+    let from = hunter.texts.len();
+    hunter
+        .send(frame(81, &[&sa16(3), &be16(10024), &be16(28), &be16(387)]))
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the removal refused", |c| {
+            texts_since(c, from, "Leave the area in order to remove your falcon.")
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let worn = |c: &Client| {
+        c.containers
+            .get(&94)
+            .and_then(|slots| slots.get(&3))
+            .map(|(id, _)| *id)
+    };
+    assert_eq!(worn(&hunter), Some(10024), "{name}'s falcon kept");
+    let before = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    let caught = "The falcon successfully swoops down and captures the kebbit.";
+    let deadline = Instant::now() + Duration::from_secs(240);
+    let mut tries = 0;
+    let mut from = hunter.messages.len();
+    while !hunter_said(&hunter, from, caught) {
+        assert!(
+            Instant::now() < deadline,
+            "no spotted kebbit was caught in four minutes"
+        );
+        let kebbits = nearest_npcs(&hunter, &[5098]);
+        if let (Some(10024), Some((index, _))) = (worn(&hunter), kebbits.first()) {
+            tries += 1;
+            from = hunter.messages.len();
+            hunter.send(npc_option1(*index as i32)).await;
+        }
+        let mut ping = Instant::now();
+        let until = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < until && !hunter_said(&hunter, from, caught) {
+            assert!(!hunter.closed, "{name} was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+    }
+    assert_eq!(
+        worn(&hunter),
+        Some(10023),
+        "{name}'s falcon flew off the glove"
+    );
+    eprintln!("{name}'s falcon caught a spotted kebbit ({tries} throw(s))");
+    hunter.pump(Duration::from_secs(2)).await;
+    let falcons = nearest_npcs(&hunter, &[5094]);
+    let (index, _) = *falcons.first().expect("the gyr falcon on the kebbit");
+    let from = hunter.messages.len();
+    hunter.send(npc_option1(index as i32)).await;
+    hunter
+        .until_pinging(Duration::from_secs(20), "the falcon retrieved", |c| {
+            hunter_said(
+                c,
+                from,
+                "You retrieve the falcon as well as the fur of the dead kebbit.",
+            )
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        hunter_amount(&hunter, 10125),
+        1,
+        "{name}'s spotted kebbit fur"
+    );
+    assert_eq!(hunter_amount(&hunter, 526), 1, "{name}'s bones");
+    assert_eq!(worn(&hunter), Some(10024), "{name}'s falcon back");
+    let after = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    assert!(
+        after > before,
+        "{name}'s hunter experience ({before} -> {after})"
+    );
+    eprintln!("{name} retrieved the falcon with the fur and bones ({before} -> {after} xp)");
+    // Wield a bronze dagger (1205) over the falcon: EquipmentContainer's
+    // replacement path fires the equipment plugin's "unequip", refused in
+    // the zone. The dagger goes back to the inventory; the original's
+    // rollback (`if (!containsItem(item)) add(item)`) puts the falcon back
+    // into the equipment's first free slot, not necessarily the weapon's.
+    let from = hunter.texts.len();
+    hunter.send(item_option2(1205, 0)).await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the swap refused", |c| {
+            texts_since(c, from, "Leave the area in order to remove your falcon.")
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    assert!(!hunter.closed, "{name} was disconnected by the swap");
+    assert_eq!(hunter_amount(&hunter, 1205), 1, "{name}'s dagger kept");
+    let falcon_worn = hunter
+        .containers
+        .get(&94)
+        .is_some_and(|slots| slots.values().any(|(id, _)| *id == 10024));
+    assert!(falcon_worn, "{name}'s falcon still in the equipment");
+    eprintln!("{name}: wielding a dagger over the falcon refused in the zone");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// CommonKebbitEast (HunterTracking) at the Piscatoris kebbit burrows:

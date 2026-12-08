@@ -55,6 +55,14 @@ impl Live {
             // super::super::slayer); task = Tasks.forId(id) (configure).
             let id = self.inner.npcs.rows.get(&node).map(|row| row.id)?;
             let behaviour = super::super::slayer::behaviour_for(id)
+                .or_else(|| {
+                    // ImplingBehavior and ImplingSpawnerBehavior
+                    // (super::super::items::implings).
+                    super::super::items::implings::owns(id).then(|| {
+                        Arc::new(super::super::items::implings::LiveImpling)
+                            as Arc<dyn crate::world::npc_behaviour::Behaviour<Live>>
+                    })
+                })
                 .unwrap_or_else(|| Arc::new(DefaultBehaviour));
             // PitfallNPC's class (super::super::items::pitfall).
             let class: Arc<dyn crate::world::npc_behaviour::NpcClass<Live>> =

@@ -69,6 +69,14 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // FalconryActivityPlugin's FalconryPlugin (super::super::items::falconry).
+        if class == crate::world::hunter::falconry::PLUGIN_CLASS {
+            if let Err(e) = self.falconry_option(&p, call.npc.node, &call.option) {
+                self.inner.log_line(format!("FalconryPlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         if class == super::super::slayer::REWARDS_MASTER_CLASS {
             // SlayerMasterPlugin (super::super::slayer): always true.
             if let Err(e) = self.slayer_master_rewards(&p) {

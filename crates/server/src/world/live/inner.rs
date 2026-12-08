@@ -1673,6 +1673,13 @@ pub struct EquipmentContext<'a> {
     /// InteractionListeners' registries (equip listeners), when the caller
     /// holds them.
     pub listeners: Option<crate::world::interaction_listeners::Registry>,
+    /// Whether the player is in the falconry zone, when the caller looked
+    /// (FalconryPlugin's equipment plugin answers `fireEvent("unequip")`
+    /// from it; see [`Self::unequip_plugin`]).
+    pub in_falconry: Option<bool>,
+    /// Set when FalconryPlugin's equipment plugin refused an unequip: the
+    /// caller sends its dialogue once the context is released.
+    pub falconry_refused: bool,
 }
 fn binding<E: std::fmt::Debug>(e: E) -> inventory::Error {
     inventory::Error::Binding(format!("{e:?}"))
@@ -1793,10 +1800,30 @@ impl equipment::Context for EquipmentContext<'_> {
     }
     fn unequip_plugin(
         &mut self,
-        _: crate::definitions::plugin::Handle,
+        plugin: crate::definitions::plugin::Handle,
         _: &NodeHandle,
         _: ItemHandle,
     ) -> inventory::Result<crate::definitions::property::Property> {
+        use crate::definitions::property::Property;
+        // FalconryPlugin's equipment plugin (world::hunter::falconry
+        // equipment_event): "unequip" in the falconry zone sends its
+        // dialogue and answers false, elsewhere true. The dialogue needs
+        // the live world, so the caller sends it after the operation.
+        if plugin
+            .value::<super::items::falconry::FalconryEquipment>()
+            .is_some()
+        {
+            return match self.in_falconry {
+                Some(true) => {
+                    self.falconry_refused = true;
+                    Ok(Property::Bool(false))
+                }
+                Some(false) => Ok(Property::Bool(true)),
+                None => Err(unbound(
+                    "the falconry equipment plugin outside player.equipment.add",
+                )),
+            };
+        }
         Err(unbound("unequip plugins (content)"))
     }
     fn interaction(
