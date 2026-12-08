@@ -136,6 +136,8 @@ pub struct WorldSettings {
 pub struct Inner {
     /// The players' familiar managers and `FAMILIARS` (super::familiars).
     pub familiars: super::familiars::FamiliarWorld,
+    /// The players' HouseManagers (super::construction).
+    pub houses: super::construction::HouseWorld,
     pub state: State,
     pub frames: BTreeMap<Node, Vec<Frame>>,
     pub items: Arc<Items>,
@@ -352,7 +354,7 @@ impl Inner {
     pub fn environment_run<T>(
         &mut self,
         p: &P,
-        f: impl FnOnce(&Player, &State, &mut Environment<'_, LiveTimers<'_, '_>, Rest>) -> T,
+        f: impl FnOnce(&Player, &State, &mut Environment<'_, LiveTimers<'_, '_, '_>, Rest>) -> T,
     ) -> T {
         let player = self.canonical(p).player.clone();
         // The timers of the file: content::Natives over the save host
@@ -369,6 +371,7 @@ impl Inner {
         let registry = self.timers.registry.clone();
         let first = !self.timers.registered;
         self.timers.registered = true;
+        let farming = self.saving_farming(p);
         let mut saving = super::timers::Saving {
             ticks: self.ticks,
             players,
@@ -384,18 +387,24 @@ impl Inner {
                 ticks: self.ticks,
                 skipped: Vec::new(),
                 familiars: None,
+                house: None,
                 slayer_hook: None,
                 slayer: None,
             },
             failures: Vec::new(),
+            farming,
         };
-        let mut timers = timers::content::Natives {
+        let mut natives = timers::content::Natives {
             host: &mut saving,
             entity: p.clone(),
             registry,
         };
-        if first && let Err(e) = super::timers::register_all(&mut timers) {
+        let mut timers = super::farming::Farmed {
+            inner: &mut natives,
+        };
+        if first && let Err(e) = super::timers::register_all(timers.inner) {
             timers
+                .inner
                 .host
                 .lines
                 .push(format!("ClassScanner.loadTimers: {e:?}"));
@@ -406,6 +415,7 @@ impl Inner {
             ticks: self.ticks,
             skipped: Vec::new(),
             familiars: None,
+            house: None,
             slayer_hook,
             slayer: self.slayer.managers.remove(&p.node()),
         };
@@ -429,6 +439,11 @@ impl Inner {
         // the load (super::familiars).
         if let Some(data) = rest.familiars {
             self.familiars.pending.insert(p.node(), data);
+        }
+        // The save file's HouseManager, installed after the load
+        // (super::construction).
+        if let Some(parsed) = rest.house {
+            self.houses.pending.insert(p.node(), parsed);
         }
         if let (true, Some(manager)) = (had_slayer, rest.slayer) {
             self.slayer.managers.insert(p.node(), manager);
@@ -542,6 +557,19 @@ impl interfaces::Context for Inner {
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result.map(|_| ());
             }
+            // ToolLeprechaunInterface's onOpen(125)
+            // (super::items::leprechaun): `openSingleTab(player, 126)`.
+            if callback
+                .value::<super::items::leprechaun::StoreListener>()
+                .is_some_and(|l| *l == super::items::leprechaun::StoreListener::Open)
+            {
+                let p = self.current()?;
+                let manager = self.canonical(&p).player.manager();
+                let side = self
+                    .registry
+                    .component(crate::world::farming::leprechaun::TOOLS_SIDE);
+                return interfaces::open_single_tab(self, &manager, &side).map(|_| ());
+            }
             // SilverCraftingListener's onOpen(438)
             // (super::items::crafting_stations).
             if let Some(result) = self.silver_open_listener(&callback) {
@@ -594,6 +622,17 @@ impl interfaces::Context for Inner {
             if welcome {
                 let p = self.current()?;
                 return social::Host::is_locked(self, &p, "login").map_err(ui_error_debug);
+            }
+            // ToolLeprechaunInterface's onClose(125)
+            // (super::items::leprechaun): `closeTabInterface(player)`, true.
+            if callback
+                .value::<super::items::leprechaun::StoreListener>()
+                .is_some_and(|l| *l == super::items::leprechaun::StoreListener::Close)
+            {
+                let p = self.current()?;
+                let manager = self.canonical(&p).player.manager();
+                interfaces::close_single_tab(self, &manager)?;
+                return Ok(true);
             }
             return Err(refused_listener(id, "onClose"));
         }
@@ -1987,14 +2026,18 @@ impl interaction_options::Context for OptionsContext<'_> {
 // ---------------------------------------------------- the save file's services
 
 /// The services that stay outside the canonical player during a save or a
-/// load: content hooks and house parsing are not ported; the familiars'
-/// part of the file is kept for `FamiliarManager.parse`, which needs the
-/// world (super::familiars).
+/// load: content hooks are not ported; the familiars' part of the file is
+/// kept for `FamiliarManager.parse`, which needs the world
+/// (super::familiars); the parsed HouseManager is kept for the world
+/// (super::construction).
 pub struct Rest {
     pub hooks: usize,
     pub ticks: i32,
     pub skipped: Vec<&'static str>,
     pub familiars: Option<rs09_game_core::java_json::Json>,
+    /// `HouseManager.parse(data)`'s manager and the template regions its
+    /// rooms load (super::construction).
+    pub house: Option<(crate::world::construction::house::Manager, Vec<i32>)>,
     /// The persist-player hook index of SlayerManager, and the player's
     /// manager while a save or a load runs (super::slayer).
     pub slayer_hook: Option<usize>,
@@ -2063,8 +2106,9 @@ impl Remaining for Rest {
         self.familiars = Some(data.clone());
         Ok(())
     }
-    fn parse_house(&mut self, _: &rs09_game_core::java_json::Json) -> save::Result<()> {
-        self.skipped.push("HouseManager.parse (not ported)");
+    fn parse_house(&mut self, data: &rs09_game_core::java_json::Json) -> save::Result<()> {
+        // HouseManager.parse: the manager the world installs after the load.
+        self.house = Some(super::construction::parse(data)?);
         Ok(())
     }
 }
@@ -2216,4 +2260,5 @@ impl settings::Context for Rest {
 
 /// The timers of a save file: the engine timers (`timers::content`) over
 /// the save host ([`super::timers::Saving`]).
-pub type LiveTimers<'n, 's> = timers::content::Natives<'n, super::timers::Saving<'s>>;
+pub type LiveTimers<'w, 'n, 's> =
+    super::farming::Farmed<'w, timers::content::Natives<'n, super::timers::Saving<'s>>>;

@@ -18,7 +18,9 @@ use crate::{
     world::{
         chunk::HandleChunk,
         doors::Location,
+        dynamic_region,
         entity_regions::{self, Kind as EntityKind},
+        ground_item,
         landscape::{Chunks, Mapscape},
         map_chunk_render,
         player_walk::{Node, NodeHandle},
@@ -216,10 +218,10 @@ impl entity_regions::Context for Live {
             .ok_or(entity_regions::Error::Null)
     }
     fn flag_active(&mut self, region: region::Handle) -> entity_regions::Result<()> {
-        region_activity::flag_active(self, &region).map_err(binding)
+        dynamic_region::flag_active(self, &region).map_err(binding)
     }
     fn check_inactive(&mut self, region: region::Handle) -> entity_regions::Result<()> {
-        region_activity::check_inactive(self, &region)
+        dynamic_region::check_inactive(self, &region)
             .map(|_| ())
             .map_err(binding)
     }
@@ -316,6 +318,39 @@ impl region::Context for Live {
         landscape_region: Option<i32>,
     ) -> region::Result<()> {
         region::Context::exception(&mut scene!(self), error, landscape_region)
+    }
+}
+
+/// DynamicRegion's services (`world::dynamic_region`): the instances the
+/// construction houses build (super::construction). Activation, the
+/// inactivity check and unloading reach a DynamicRegion's overrides through
+/// them; a plain region behaves as before.
+impl dynamic_region::Host for Live {
+    type Zones = Live;
+    fn reserved_areas(&mut self) -> zones::Result<dynamic_region::Reserved> {
+        Ok(self.walk.scene.reserved_areas.clone())
+    }
+    fn multiway_zone(&mut self) -> zones::Result<zones::Zone<Live>> {
+        self.zones.multiway.clone().ok_or(zones::Error::Null)
+    }
+    fn remove_region(&mut self, id: i32) -> zones::Result<Option<region::Handle>> {
+        // RegionManager.removeRegion's map removal; the walk's activation
+        // record goes with it, so a later region of the id is activated.
+        self.walk.active.remove(&id);
+        Ok(self.walk.scene.regions.remove(&id))
+    }
+    fn is_familiar(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        // An NPC on an instance being unloaded is refused below either way.
+        Ok(false)
+    }
+    fn recall_familiar(&mut self, _: &NodeHandle) -> zones::Result<()> {
+        refused("a familiar recalled from an unloaded instance (DynamicRegion.flagInactive)")
+    }
+    fn clear_npc(&mut self, _: &NodeHandle) -> zones::Result<()> {
+        refused("an NPC cleared from an unloaded instance (DynamicRegion.flagInactive)")
+    }
+    fn destroy_ground_item(&mut self, _: Option<&ground_item::Handle>) -> zones::Result<()> {
+        refused("a ground item destroyed with an unloaded instance (DynamicRegion.flagInactive)")
     }
 }
 
@@ -673,11 +708,11 @@ impl map_chunk_render::Context for Live {
         Ok(region_activity::is_active(region))
     }
     fn check_inactive(&mut self, region: &region::Handle) -> map_chunk_render::Result<()> {
-        region_activity::check_inactive(self, region)
+        dynamic_region::check_inactive(self, region)
             .map(|_| ())
             .map_err(merror)
     }
     fn flag_active(&mut self, region: &region::Handle) -> map_chunk_render::Result<()> {
-        region_activity::flag_active(self, region).map_err(merror)
+        dynamic_region::flag_active(self, region).map_err(merror)
     }
 }

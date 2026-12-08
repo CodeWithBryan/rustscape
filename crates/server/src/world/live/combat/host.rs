@@ -901,6 +901,9 @@ impl cp::Host for Live {
     }
     fn check_impact(&mut self, entity: &P, state: &mut BattleState<Self>) -> Result<()> {
         npc_behaviour::combat::check_impact(self, entity, state)?;
+        // HunterNPC.checkImpact's imp teleport after super (super::super::items::hunter).
+        self.hunter_imp_roll(entity.node(), crate::world::hunter::data::IMP_HIT_CHANCE)
+            .map_err(|e| Error::Binding(format!("HunterNPC.checkImpact: {e:?}")))?;
         // GargoyleNPC, KuraskNPC and DezertLizardNPC.checkImpact after super.
         self.slayer_check_impact(entity, state)
     }

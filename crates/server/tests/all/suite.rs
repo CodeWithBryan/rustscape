@@ -79,6 +79,12 @@ pub mod commands;
 #[path = "../config.rs"]
 pub mod config;
 
+#[path = "../construction.rs"]
+pub mod construction;
+
+#[path = "../construction_house.rs"]
+pub mod construction_house;
+
 #[path = "../consumables.rs"]
 pub mod consumables;
 
@@ -192,6 +198,9 @@ pub mod familiar_specials;
 
 #[path = "../familiars.rs"]
 pub mod familiars;
+
+#[path = "../farming.rs"]
+pub mod farming;
 
 #[path = "../fletching.rs"]
 pub mod fletching;

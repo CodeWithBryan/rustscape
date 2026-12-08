@@ -360,7 +360,10 @@ impl Live {
             return result.map_err(fail);
         }
         // NPC.tick() with a subclass's override (super::subclasses).
-        self.npc_class_tick(npc).map_err(fail)
+        self.npc_class_tick(npc).map_err(fail)?;
+        // HunterNPC.tick's imp teleport after super.tick() (super::items::hunter).
+        self.hunter_imp_roll(npc.node(), crate::world::hunter::data::IMP_TICK_CHANCE)
+            .map_err(fail)
     }
     /// Records an NPC step's outcome against the NPC and logs a failure
     /// (rate limited, super::faults); the failure is not passed on.
@@ -597,6 +600,9 @@ impl repository::Host<P> for Live {
         // other content of this world adds one.
         self.door_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("autowalk logout listener: {e}")))?;
+        // HouseZone's "houselogout" listener (super::house).
+        self.house_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("houselogout listener: {e}")))?;
         self.agility_logout_listeners(p)
             .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))
     }
@@ -637,11 +643,10 @@ impl repository::Host<P> for Live {
         let monitor = self.monitor(&p.0);
         monitor.clear(self).map(|_| ()).map_err(rfail)
     }
-    fn house_leave(&mut self, _: &P) -> repository::Result<()> {
-        self.inner
-            .not_ported
-            .skip("HouseManager.leave (construction not ported)");
-        Ok(())
+    fn house_leave(&mut self, p: &P) -> repository::Result<()> {
+        // HouseManager.leave (super::house).
+        self.house_leave_of(p)
+            .map_err(|e| repository::Error::Exception(format!("HouseManager.leave: {e:?}")))
     }
     fn publish_player_status(
         &mut self,
@@ -1046,7 +1051,15 @@ impl login::Host<P> for Live {
         // The familiarManager object the save host kept, taken now so a
         // failure below leaves nothing behind for a later login.
         let familiar_data = self.inner.familiars.pending.remove(&p.node());
-        let outcome = outcome.map_err(native)?;
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                self.inner.houses.pending.remove(&p.node());
+                return Err(native(e));
+            }
+        };
+        // The HouseManager the parse made (super::construction).
+        self.house_install(p);
         // FamiliarManager.parse(familiarData): the world parses it now
         // (super::familiars). A failure is the parse's own failure, printed
         // as PlayerParser.parse prints it.
@@ -1222,7 +1235,15 @@ impl login::Host<P> for Live {
             keys: &self.inner.keys,
             frames: Vec::new(),
         };
-        rebuild::send(&mut keys, &render).map_err(native)?;
+        // Player.updateSceneGraph: BuildDynamicScene in a DynamicRegion (a
+        // construction house), the normal rebuild elsewhere.
+        crate::world::dynamic_scene::update_scene_graph(
+            &mut self.walk.scene,
+            &mut keys,
+            &render,
+            false,
+        )
+        .map_err(native)?;
         let last = render.read().last_scene.clone();
         self.inner
             .state
@@ -1762,6 +1783,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.with_object_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // The farming handlers' pulses (super::items::farming).
+            if let Some(result) = self.farming_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // The cooking pulses (super::items::cooking).
             if let Some(result) = self.cooking_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -1802,6 +1827,10 @@ impl driver::Host<P> for Live {
             }
             // BNetPulse (super::items::hunter).
             if let Some(result) = self.hunter_net_body(pulse) {
+                return result.map_err(fail);
+            }
+            // HouseManager's and HouseZone's pulses (super::house).
+            if let Some(result) = self.house_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // EssenceTeleport's and RunecraftingPlugin's pulses
@@ -2185,6 +2214,7 @@ impl driver::Host<P> for Live {
         self.walk.scene.clear_updates();
         self.inner.combat.projectiles.clear();
         self.clear_scenery_animation_flags();
+        self.clear_graphic_flags();
         Ok(())
     }
     fn ground_items_pulse(&mut self) -> driver::Result<()> {

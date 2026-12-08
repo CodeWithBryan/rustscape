@@ -1,0 +1,19 @@
+# The Varrock estate agent (EstateAgentDialogue, docs/estate-agent-dialogue.md).
+# The explorer's saves hold no house, so each target reaches the no-house menu:
+# how to get a house (buying the starter house in Rimmington for 1000 coins,
+# or declining) and the lore of houses. The with-house branches (moving,
+# redecorating, the guidebook, the skillcape) are checked by the corpus and
+# need a save with a house, which a target file cannot name.
+[[target]]
+npc = 4247
+at = [3240, 3476, 0]
+label = "1000 coins"
+inventory = [[0, 995, 1000]]
+reach = ["Thank you. Go through the Rimmington house portal", "planks from the sawmill operator in Varrock."]
+gains = [[995, -1000]]
+
+[[target]]
+npc = 4247
+at = [3240, 3476, 0]
+label = "no coins"
+reach = ["You don't have enough money to buy a house,"]

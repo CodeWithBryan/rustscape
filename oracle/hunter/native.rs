@@ -5,6 +5,8 @@
 //! recorded call is logged in the same form; each operation's result and
 //! log must equal the original's.
 use rs09_server::world::hunter::bnet::{self, BNetPulse};
+use rs09_server::world::hunter::pitfall;
+use rs09_server::world::hunter::tracking::{self, Tracker, TrailDefinition};
 use rs09_server::world::hunter::{
     self as hunter, CatchPulse, Error, Host, Hunting, Loc, Placement, Result, SkillPulse, Target,
     Trap, Who, data,
@@ -42,6 +44,24 @@ pub struct World {
     /// The handlers the plugins' newInstance and the listener registered.
     registered: BTreeSet<String>,
     jar_defined: bool,
+    /// The pitfall listeners' player attributes (Integers and the clock
+    /// stamps), the teased beast, the beasts' last pits, the collapse
+    /// pulses (pit, updates so far) and whether defineListeners ran.
+    pit_ints: HashMap<String, i32>,
+    pit_stamps: HashMap<String, i64>,
+    pit_npc: Option<usize>,
+    last_pit: HashMap<usize, Loc>,
+    collapses: Vec<(Loc, i32)>,
+    pit_defined: bool,
+    /// The tracking plugins by kind, the player's trail lists and Integer
+    /// attributes, and the submitted reward pulses (kind, delay, updates so
+    /// far, success).
+    trackers: HashMap<String, Tracker>,
+    trails: HashMap<String, Vec<TrailDefinition>>,
+    track_ints: HashMap<String, i32>,
+    rewards: Vec<(String, i32, i32, bool)>,
+    /// The kind whose handler or pulse runs.
+    track_kind: String,
 }
 impl World {
     fn emit(&mut self, row: Value) {
@@ -884,7 +904,427 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             }
             bnet::jar_loot(world, &(), num("item"), num("amount")).map(|b| json!(b))
         }
+        "pitDefine" => {
+            world.pit_defined = true;
+            for r in pitfall::registrations() {
+                world.registered.insert(r);
+            }
+            Ok(json!(world.registered))
+        }
+        "pitDest" | "pitOn" => {
+            let s = *world.sceneries.get(object()).ok_or(Error::Index)?;
+            let option = op["option"].as_str().unwrap();
+            if !world.pit_defined {
+                return Err(Error::Null);
+            }
+            if op["op"] == "pitDest" {
+                if !pitfall::DEST_IDS.contains(&s.id) || !pitfall::DEST_OPTIONS.contains(&option) {
+                    return Err(Error::Null);
+                }
+                return pitfall::destination(world, &(), s.location).map(|l| json!(l));
+            }
+            if !pitfall::handles(s.id, option) {
+                return Err(Error::Null);
+            }
+            pitfall::pit_option(world, &(), s.id, option, s.location).map(|b| json!(b))
+        }
+        "tease" => {
+            let n = num("npc") as usize;
+            let id = world.npc(n)["id"].as_i64().unwrap() as i32;
+            if !world.pit_defined || !pitfall::BEAST_IDS.contains(&id) {
+                return Err(Error::Null);
+            }
+            pitfall::tease(world, &(), &n).map(|b| json!(b))
+        }
+        "pulses" => {
+            let mut done = Vec::new();
+            for i in 0..num("n") {
+                let mut k = 0;
+                while k < world.collapses.len() {
+                    world.collapses[k].1 += 1;
+                    if world.collapses[k].1 >= pitfall::COLLAPSE_DELAY {
+                        let (pit, _) = world.collapses.remove(k);
+                        pitfall::collapse(world, &(), pit)?;
+                        done.push(i);
+                    } else {
+                        k += 1;
+                    }
+                }
+                let mut k = 0;
+                while k < world.rewards.len() {
+                    world.rewards[k].2 += 1;
+                    if world.rewards[k].2 >= world.rewards[k].1 {
+                        let (kind, _, _, success) = world.rewards.remove(k);
+                        let t = world.trackers.get(&kind).ok_or(Error::Null)?.clone();
+                        tracking::reward_pulse(world, &t, &(), success)?;
+                        done.push(i);
+                    } else {
+                        k += 1;
+                    }
+                }
+            }
+            Ok(json!(done))
+        }
+        "place" => {
+            world.npc_locations[num("npc") as usize] = loc(&op["to"]);
+            Ok(Value::Null)
+        }
+        "attr" => {
+            let key = op["key"].as_str().unwrap().to_owned();
+            if op["kind"] == "long" {
+                world.pit_stamps.insert(key, op["value"].as_i64().unwrap());
+            } else {
+                world.pit_ints.insert(key, num("value"));
+            }
+            Ok(Value::Null)
+        }
+        "npcAttr" => {
+            world
+                .last_pit
+                .insert(num("npc") as usize, loc(&op["value"]));
+            Ok(Value::Null)
+        }
+        "trackDefine" => {
+            let kind = op["kind"].as_str().unwrap().to_owned();
+            let mut t = Tracker::new(if kind == "polar" {
+                tracking::Kind::Polar
+            } else {
+                tracking::Kind::Common
+            });
+            t.new_instance(world)?;
+            let class = t.class().replace("content.global.skill.hunter.", "");
+            for (id, option) in t.handlers() {
+                world
+                    .registered
+                    .insert(format!("scenery|option:{option}|{id}|{class}"));
+            }
+            world.trackers.insert(kind, t);
+            Ok(json!(world.registered))
+        }
+        "track" => {
+            let kind = op["kind"].as_str().unwrap().to_owned();
+            let t = world.trackers.get(&kind).ok_or(Error::Null)?.clone();
+            let s = *world.sceneries.get(object()).ok_or(Error::Index)?;
+            world.track_kind = kind;
+            let option = op["option"].as_str().unwrap();
+            tracking::handle(world, &t, &(), (s.id, s.location), option).map(|b| json!(b))
+        }
+        "trail" => {
+            let kind = op["kind"].as_str().unwrap();
+            let t = world.trackers.get(kind).ok_or(Error::Null)?;
+            let show = |d: &TrailDefinition| {
+                let l = |[x, y, z]: Loc| format!("[{x}, {y}, {z}]");
+                format!(
+                    "{} {} [varbit: {}] [{}] [inverted: {}]",
+                    l(d.start),
+                    l(d.end),
+                    d.varbit,
+                    d.kind.name(),
+                    d.inverted
+                )
+            };
+            Ok(json!({
+                "trail": world.trails.get(t.attribute).map(|v| v.iter().map(show).collect::<Vec<_>>()),
+                "index": world.track_ints.get(t.index_attribute),
+                "linking": t.linking.iter().map(show).collect::<Vec<_>>(),
+            }))
+        }
+        "pitNpc" => Ok(json!({
+            "ids": pitfall::BEAST_IDS, "attackable": false, "ignorePlayer": true,
+            "ignoreNpc": false, "walkRadius": pitfall::WALK_RADIUS
+        })),
         other => panic!("unknown operation {other}"),
+    }
+}
+
+impl tracking::Host for World {
+    type Player = ();
+    fn kotlin_random(&mut self, size: i32) -> Result<i32> {
+        let draws = self.state["kdraws"].as_array_mut().unwrap();
+        if draws.is_empty() {
+            return Err(Error::Index);
+        }
+        let v = draws.remove(0).as_i64().unwrap() as i32;
+        self.emit(json!(["kotlinRandom", size, v]));
+        Ok(v)
+    }
+    fn next_int(&mut self, bound: i32) -> Result<i32> {
+        Host::next_int(self, bound)
+    }
+    fn trail(&mut self, _: &(), key: &str) -> Result<Option<Vec<TrailDefinition>>> {
+        self.emit(json!(["getAttribute", "player", key]));
+        Ok(self.trails.get(key).cloned())
+    }
+    fn set_trail(&mut self, _: &(), key: &str, trail: &[TrailDefinition]) -> Result<()> {
+        self.emit(json!(["setAttribute", "player", key, "ArrayList"]));
+        self.trails.insert(key.into(), trail.to_vec());
+        Ok(())
+    }
+    fn sync_trail(&mut self, _: &(), key: &str, trail: &[TrailDefinition]) -> Result<()> {
+        self.trails.insert(key.into(), trail.to_vec());
+        Ok(())
+    }
+    fn int_attribute(&mut self, _: &(), key: &str, default: i32) -> Result<i32> {
+        self.emit(json!(["getAttribute", "player", key]));
+        Ok(*self.track_ints.get(key).unwrap_or(&default))
+    }
+    fn set_int_attribute(&mut self, _: &(), key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["setAttribute", "player", key, value]));
+        self.track_ints.insert(key.into(), value);
+        Ok(())
+    }
+    fn remove_attribute(&mut self, _: &(), key: &str) -> Result<()> {
+        self.emit(json!(["removeAttribute", "player", key]));
+        self.trails.remove(key);
+        self.track_ints.remove(key);
+        Ok(())
+    }
+    fn level(&mut self, p: &(), skill: i32) -> Result<i32> {
+        bnet::Host::level(self, p, skill)
+    }
+    fn send_dialogue(&mut self, _: &(), text: &str) -> Result<()> {
+        self.emit(json!(["dialogue", text]));
+        Ok(())
+    }
+    fn log_warn(&mut self, _: &str, message: &str) -> Result<()> {
+        self.emit(json!(["log", "WARN", message]));
+        Ok(())
+    }
+    fn varp(&mut self, _: &(), varp: i32) -> Result<i32> {
+        self.emit(json!(["getVarp", varp]));
+        Ok(0)
+    }
+    fn set_varp(&mut self, _: &(), varp: i32, value: i32) -> Result<()> {
+        self.emit(json!(["varp", varp, value, false]));
+        Ok(())
+    }
+    fn set_varbit(&mut self, _: &(), varbit: i32, value: i32) -> Result<()> {
+        self.emit(json!(["varbit", varbit, value, false]));
+        Ok(())
+    }
+    fn equipment_contains(&mut self, p: &(), id: i32, _: i32) -> Result<bool> {
+        Host::equipped(self, p, id)
+    }
+    fn inventory_contains(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        Host::contains(self, p, id, amount)
+    }
+    fn lock(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["lockForever", "player"]));
+        Ok(())
+    }
+    fn unlock(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["unlock", "player"]));
+        Ok(())
+    }
+    fn animate(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["animatorAnimate", "player", id]));
+        Ok(())
+    }
+    fn audio(&mut self, p: &(), id: i32) -> Result<()> {
+        Host::audio(self, p, id, 0, None, 8)
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Host::animation_duration(self, id)
+    }
+    fn submit_reward(&mut self, _: &(), delay: i32, success: bool) -> Result<()> {
+        self.emit(json!(["submitWorld"]));
+        let kind = self.track_kind.clone();
+        self.rewards.push((kind, delay, 0, success));
+        Ok(())
+    }
+    fn add_item(&mut self, p: &(), id: i32) -> Result<bool> {
+        if self.state.get("full").and_then(Value::as_bool) == Some(true) {
+            self.emit(json!(["addRefused", id, 1]));
+            return Ok(false);
+        }
+        Host::add_item(self, p, id, 1)?;
+        Ok(true)
+    }
+    fn create_ground(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["createGroundItem", id, 1]));
+        Ok(())
+    }
+    fn add_experience(&mut self, _: &(), skill: i32, xp: f64) -> Result<()> {
+        self.emit(json!(["xp", skill, bits(xp), false]));
+        Ok(())
+    }
+}
+
+impl pitfall::Host for World {
+    type Player = ();
+    type Npc = usize;
+    fn level(&mut self, p: &(), skill: i32) -> Result<i32> {
+        bnet::Host::level(self, p, skill)
+    }
+    fn message(&mut self, p: &(), text: &str) -> Result<()> {
+        Host::message(self, p, text)
+    }
+    fn api_message(&mut self, _: &(), text: &str) -> Result<()> {
+        self.emit(json!(["apiMessage", text]));
+        Ok(())
+    }
+    fn maximum_traps(&mut self, p: &()) -> Result<i32> {
+        self.emit(json!(["getAttribute", "player", hunter::MANAGER_ATTRIBUTE]));
+        manager(self)?;
+        hunter::maximum_traps(self, p)
+    }
+    fn int_attribute(&mut self, _: &(), key: &str, default: i32) -> Result<i32> {
+        self.emit(json!(["getAttribute", "player", key]));
+        Ok(*self.pit_ints.get(key).unwrap_or(&default))
+    }
+    fn set_int_attribute(&mut self, _: &(), key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["setAttribute", "player", key, value]));
+        self.pit_ints.insert(key.into(), value);
+        Ok(())
+    }
+    fn set_stamp(&mut self, _: &(), key: &str) -> Result<()> {
+        self.emit(json!(["setAttribute", "player", key, "long"]));
+        let now = self.state["now"].as_i64().unwrap();
+        self.pit_stamps.insert(key.into(), now);
+        Ok(())
+    }
+    fn stamp(&mut self, _: &(), key: &str) -> Result<i64> {
+        self.emit(json!(["getAttribute", "player", key]));
+        let now = self.state["now"].as_i64().unwrap();
+        Ok(*self.pit_stamps.get(key).unwrap_or(&now))
+    }
+    fn now_millis(&mut self) -> Result<i64> {
+        Ok(self.state["now"].as_i64().unwrap())
+    }
+    fn remove_attribute(&mut self, _: &(), key: &str) -> Result<()> {
+        self.emit(json!(["removeAttribute", "player", key]));
+        self.pit_ints.remove(key);
+        self.pit_stamps.remove(key);
+        Ok(())
+    }
+    fn contains(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        Host::contains(self, p, id, amount)
+    }
+    fn remove_item(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        Host::remove_item(self, p, id, amount)
+    }
+    fn add_item(&mut self, p: &(), id: i32, amount: i32) -> Result<()> {
+        Host::add_item(self, p, id, amount)
+    }
+    fn free_slots(&mut self, p: &()) -> Result<i32> {
+        Host::free_slots(self, p)
+    }
+    fn set_varbit(&mut self, _: &(), varbit: i32, value: i32) -> Result<()> {
+        self.emit(json!(["varbit", varbit, value, false]));
+        Ok(())
+    }
+    fn audio(
+        &mut self,
+        _: &(),
+        id: i32,
+        delay: i32,
+        loops: i32,
+        at: Option<Loc>,
+        radius: i32,
+    ) -> Result<()> {
+        self.emit(json!(["audio", id, delay, loops, at, radius]));
+        Ok(())
+    }
+    fn submit_collapse(&mut self, _: &(), pit: Loc) -> Result<()> {
+        self.emit(json!(["submitWorld"]));
+        self.collapses.push((pit, 0));
+        Ok(())
+    }
+    fn player_location(&mut self, p: &()) -> Result<Loc> {
+        Host::player_location(self, p)
+    }
+    fn force_jump(&mut self, _: &(), start: Loc, end: Loc, dir: pitfall::Dir) -> Result<()> {
+        self.emit(json!([
+            "forceMove",
+            "player",
+            start,
+            end,
+            pitfall::WALK_ANIMATION,
+            pitfall::JUMP_ANIMATION,
+            dir.name(),
+            16
+        ]));
+        Ok(())
+    }
+    fn pitfall_npc(&mut self, _: &()) -> Result<Option<usize>> {
+        self.emit(json!(["getAttribute", "player", pitfall::PITFALL_NPC]));
+        Ok(self.pit_npc)
+    }
+    fn set_pitfall_npc(&mut self, _: &(), n: &usize) -> Result<()> {
+        self.emit(json!([
+            "setAttribute",
+            "player",
+            pitfall::PITFALL_NPC,
+            "NPC"
+        ]));
+        self.pit_npc = Some(*n);
+        Ok(())
+    }
+    fn npc_location(&mut self, n: &usize) -> Result<Loc> {
+        Ok(self.npc_locations[*n])
+    }
+    fn npc_name(&mut self, n: &usize) -> Result<String> {
+        let id = self.npc(*n)["id"].as_i64().unwrap();
+        Ok(self.state["npcNames"]
+            .get(id.to_string())
+            .and_then(Value::as_str)
+            .unwrap_or("null")
+            .to_owned())
+    }
+    fn npc_last_pit(&mut self, n: &usize) -> Result<Option<Loc>> {
+        self.emit(json!(["getAttribute", format!("n{n}"), pitfall::LAST_PIT]));
+        Ok(self.last_pit.get(n).copied())
+    }
+    fn set_npc_last_pit(&mut self, n: &usize, pit: Loc) -> Result<()> {
+        self.emit(json!([
+            "setAttribute",
+            format!("n{n}"),
+            pitfall::LAST_PIT,
+            "Location"
+        ]));
+        self.last_pit.insert(*n, pit);
+        Ok(())
+    }
+    fn remove_npc_last_pit(&mut self, n: &usize) -> Result<()> {
+        self.emit(json!([
+            "removeAttribute",
+            format!("n{n}"),
+            pitfall::LAST_PIT
+        ]));
+        self.last_pit.remove(n);
+        Ok(())
+    }
+    fn next_double(&mut self) -> Result<f64> {
+        let draws = self.state["doubles"].as_array_mut().unwrap();
+        if draws.is_empty() {
+            return Err(Error::Index);
+        }
+        let v = draws.remove(0).as_f64().unwrap();
+        self.emit(json!(["randomDouble", bits(v)]));
+        Ok(v)
+    }
+    fn teleport_npc(&mut self, n: &usize, to: Loc) -> Result<()> {
+        self.emit(json!(["teleportNpc", format!("n{n}"), to, "INSTANT"]));
+        Ok(())
+    }
+    fn npc_start_death(&mut self, n: &usize) -> Result<()> {
+        self.emit(json!(["startDeath", format!("n{n}"), null]));
+        Ok(())
+    }
+    fn npc_animate(&mut self, n: &usize, id: i32) -> Result<()> {
+        self.emit(json!(["animate", format!("n{n}"), id, "HIGH"]));
+        Ok(())
+    }
+    fn npc_attack(&mut self, n: &usize, _: &()) -> Result<()> {
+        self.emit(json!(["attack", format!("n{n}"), "player"]));
+        Ok(())
+    }
+    fn add_experience(&mut self, p: &(), skill: i32, xp: f64) -> Result<()> {
+        Host::add_experience(self, p, skill, xp)
+    }
+    fn finish_task(&mut self, _: &(), diary: &str, level: i32, index: i32) -> Result<()> {
+        self.emit(json!(["finishTask", diary, level, index]));
+        Ok(())
     }
 }
 
@@ -910,6 +1350,17 @@ pub fn replay(case: &Value) -> Value {
         bnet: None,
         registered: BTreeSet::new(),
         jar_defined: false,
+        pit_ints: HashMap::new(),
+        pit_stamps: HashMap::new(),
+        pit_npc: None,
+        last_pit: HashMap::new(),
+        collapses: Vec::new(),
+        pit_defined: false,
+        trackers: HashMap::new(),
+        trails: HashMap::new(),
+        track_ints: HashMap::new(),
+        rewards: Vec::new(),
+        track_kind: String::new(),
     };
     for o in world.state["objects"].as_array().unwrap().clone() {
         let s = world
@@ -933,6 +1384,9 @@ pub fn replay(case: &Value) -> Value {
             Err(Error::Cast) => result.insert("throws".into(), json!("Cast")),
             Err(Error::Arithmetic) => {
                 result.insert("throws".into(), json!("java.lang.ArithmeticException"))
+            }
+            Err(Error::NoSuchElement) => {
+                result.insert("throws".into(), json!("java.util.NoSuchElementException"))
             }
             Err(other) => panic!("binding failure: {other:?}"),
         };

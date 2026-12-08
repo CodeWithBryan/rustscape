@@ -451,3 +451,6 @@ pub const LOGS: [i32; 18] = [
 
 /// The imps of `HunterNPC`'s teleport rolls (`NPCs.IMP_708`, `IMP_709`, `IMP_1531`).
 pub const IMPS: [i32; 3] = [708, 709, 1531];
+/// `IMP_TELEPORT_CHANCE_ON_TICK` and `IMP_TELEPORT_CHANCE_ON_HIT`.
+pub const IMP_TICK_CHANCE: i32 = 1000;
+pub const IMP_HIT_CHANCE: i32 = 10;

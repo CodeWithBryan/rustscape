@@ -25,6 +25,12 @@ public final class W {
             emit("random", bound, v);
             return v;
         }
+        @Override public double nextDouble() {
+            JSONArray draws = (JSONArray) state.get("doubles");
+            double v = ((Number) draws.remove(0)).doubleValue();
+            emit("randomDouble", bits(v));
+            return v;
+        }
     }
 
     public static Player player;
@@ -38,13 +44,17 @@ public final class W {
     public static Pulse pulse;
     /** The handler ImplingJarListener registered. */
     public static kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean> listener;
+    /** The handlers listeners registered, by "TYPE|id|option". */
+    public static final java.util.HashMap<String, kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean>> handlers = new java.util.HashMap<>();
+    /** The destination overrides (setDest) listeners registered, by "TYPE|id|option". */
+    public static final java.util.HashMap<String, kotlin.jvm.functions.Function2<core.game.node.entity.Entity, core.game.node.Node, Location>> destinations = new java.util.HashMap<>();
     private static final java.util.IdentityHashMap<Object, Object> excluded = new java.util.IdentityHashMap<>();
     public static JSONObject state;
     public static JSONArray trace;
 
     public static void reset(JSONObject s) {
         state = s;
-        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear();
+        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear(); handlers.clear(); destinations.clear(); trackers.clear();
         pulse = null;
         listener = null;
         excluded.clear();
@@ -86,6 +96,8 @@ public final class W {
         return o.getClass().getSimpleName();
     }
     public static Object json(Object value) {
+        // A Long is a System.currentTimeMillis() stamp (the pitfall's timestamps): the wall clock is not recorded.
+        if (value instanceof Long) return "long";
         if (value == null || value instanceof Number || value instanceof Boolean || value instanceof String) return value;
         return value.getClass().getSimpleName();
     }
@@ -132,11 +144,20 @@ public final class W {
         for (Object o : (JSONArray) state.get("equipment")) if (((Number) o).intValue() == id) return true;
         return false;
     }
+    /** Kotlin's Collection.random() in the tracking classes: the case's next "kdraws" entry. */
+    public static int kotlinRandom(int size) {
+        JSONArray draws = (JSONArray) state.get("kdraws");
+        int v = ((Number) draws.remove(0)).intValue();
+        emit("kotlinRandom", size, v);
+        return v;
+    }
     public static int duration(int id) { return ((Number) ((JSONObject) state.get("durations")).get(Integer.toString(id))).intValue(); }
     public static String name(String table, int id) {
         Object v = ((JSONObject) state.get(table)).get(Integer.toString(id));
         return v == null ? "null" : (String) v;
     }
+    /** The tracking plugins a case defined, by kind ("common", "polar"). */
+    public static final java.util.HashMap<String, Object> trackers = new java.util.HashMap<>();
     public static Location playerLocation() { return location(state.get("loc")); }
     private static JSONObject npc(Object entity) { return (JSONObject) ((JSONArray) state.get("npcs")).get(npcs.indexOf(entity)); }
     public static Location spawn(Object entity) {

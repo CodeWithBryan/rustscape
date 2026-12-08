@@ -16,6 +16,9 @@ public abstract class Entity extends Node {
     public final core.game.node.entity.skill.Skills skills = new core.game.node.entity.skill.Skills(this);
     public Entity(String name, Location location) { super(name, location); }
     public void lock(int time) { W.emit("lock", W.label(this), time); }
+    /** lock(): ActionLocks.lock(Integer.MAX_VALUE - GameWorld.getTicks()). */
+    public void lock() { W.emit("lockForever", W.label(this)); }
+    public void unlock() { W.emit("unlock", W.label(this)); }
     public void moveStep() { W.emit("moveStep", W.label(this)); }
     public boolean faceLocation(Location location) { W.emit("face", W.label(this), W.loc(location)); return true; }
     public boolean animate(Animation animation) { W.emit("animate", W.label(this), animation.getId(), animation.getPriority().name()); return true; }
@@ -24,6 +27,14 @@ public abstract class Entity extends Node {
         W.emit("visualize", W.label(this), animation.getId(), graphics.getId());
         return true;
     }
+    public void attack(Node node) { W.emit("attack", W.label(this), W.label(node)); }
+    public void startDeath(Entity killer) { W.emit("startDeath", W.label(this), W.label(killer)); }
+    public void removeAttribute(String key) { getAttributes().removeAttribute(key); }
+    /** The original's body: attributes.setAttribute(key, attributes.getAttribute(key, 0) + amount). */
+    public void incrementAttribute(String key, int amount) {
+        getAttributes().setAttribute(key, getAttributes().getAttribute(key, 0) + amount);
+    }
+    public void incrementAttribute(String key) { incrementAttribute(key, 1); }
     public void finalizeDeath(Entity killer) { W.emit("finalizeDeath", W.label(this), W.label(killer)); }
     public Animator getAnimator() { return animator; }
     public WalkingQueue getWalkingQueue() { return walking; }

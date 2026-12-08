@@ -1,0 +1,1108 @@
+//! Native replay of the construction house corpus: `construction::build`
+//! (the house and dungeon regions built from the rooms) and
+//! `construction::visit` (entering, leaving, building mode and HouseZone)
+//! over the real native scene, `dynamic_region` and `regionspec` with the
+//! exported cache regions, with recording stand-ins for what the oracle's
+//! adapters record (attributes, interfaces, varps, music, messages, logout
+//! listeners, the pulser). A player's arrival at its teleport target edits
+//! the chunk player lists as Support.place does; that and the pulser queue
+//! are scaffolding, not the port.
+use super::regions::{Bindings, MemoryAssets, cache, hex};
+use rs09_protocol::{buffer::Reader, game::Direction as Wire};
+use rs09_server::{
+    definitions::scenery as defs,
+    world::{
+        chunk::HandleChunk,
+        construction::{
+            self, Error, Manager, Result,
+            build::{Builder, Regions, dynamic_error},
+            visit::{self, House, Visit},
+        },
+        doors::{self, Location},
+        dynamic_region as dynamic, dynamic_scene, ground_item,
+        landscape::{Chunks, Mapscape},
+        player_walk::{NodeHandle, State},
+        region, region_activity,
+        scene::{Assets, Scene, World},
+        zones::{self, Borders, EntityKind, Monitor, Zone},
+    },
+};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::OnceLock,
+};
+
+fn num(v: &Value) -> i32 {
+    v.as_i64().unwrap() as i32
+}
+fn coords(l: Option<&Location>) -> Value {
+    l.map_or(Value::Null, |l| json!(l.coordinates()))
+}
+fn region_of(l: &Location) -> i32 {
+    let [x, y, _] = l.coordinates();
+    ((x >> 6) << 8) | (y >> 6)
+}
+fn borders_value(b: Option<&Borders>) -> Value {
+    b.map_or(Value::Null, |b| {
+        json!([
+            b.south_west_x(),
+            b.south_west_y(),
+            b.north_east_x(),
+            b.north_east_y()
+        ])
+    })
+}
+fn sha16(text: &str) -> String {
+    hex(&Sha256::digest(text.as_bytes()))[..16].to_owned()
+}
+/// A zones error as the construction library reports it.
+fn ze(e: zones::Error) -> Error {
+    match e {
+        zones::Error::Null => Error::Null,
+        other => dynamic_error(other),
+    }
+}
+/// The adapters' `String.valueOf` of a non-primitive attribute value.
+fn java_string(v: &Value) -> Value {
+    if let Some(o) = v.get("object") {
+        return json!(format!("{{object={}}}", o.as_str().unwrap()));
+    }
+    if let Some(l) = v.get("location") {
+        let l: Vec<String> = l
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.to_string())
+            .collect();
+        return json!(format!("{{location=[{}]}}", l.join(", ")));
+    }
+    v.clone()
+}
+
+struct Player {
+    node: NodeHandle,
+    location: Option<Location>,
+    teleport: Option<Location>,
+    attributes: BTreeMap<String, Value>,
+    logout: BTreeMap<String, Option<Location>>,
+}
+
+enum Pending {
+    /// HouseManager$1: the load interface closed.
+    Close(String),
+    /// HouseZone$1: the house torn down.
+    Teardown(House, i32, i32),
+}
+
+/// What building an instance reaches beyond the scene: only its error log.
+pub struct Rest {
+    events: Vec<Value>,
+}
+fn outside<T>(what: &str) -> zones::Result<T> {
+    Err(zones::Error::Binding(format!(
+        "{what} is outside this corpus"
+    )))
+}
+impl<A: Assets> dynamic::Build<A> for Rest {
+    fn update_scene_graph(&mut self, _: &mut Scene<A>, _: &NodeHandle) -> zones::Result<()> {
+        outside("a scene update")
+    }
+    fn npc_location(&mut self, _: &mut Scene<A>, _: &NodeHandle) -> zones::Result<Location> {
+        outside("an NPC")
+    }
+    fn copy_npc(&mut self, _: &mut Scene<A>, _: &NodeHandle, _: Location) -> zones::Result<()> {
+        outside("an NPC")
+    }
+    fn log_error(&mut self, _: &mut Scene<A>, message: &str) -> zones::Result<()> {
+        self.events.push(json!(["log", "ERR", message]));
+        Ok(())
+    }
+}
+
+pub struct Model {
+    scene: Scene<MemoryAssets>,
+    services: Bindings,
+    rest: Rest,
+    state: State,
+    players: BTreeMap<String, Player>,
+    by_node: HashMap<usize, String>,
+    houses: BTreeMap<String, House>,
+    zones: BTreeMap<String, Zone<Model>>,
+    queue: Vec<Pending>,
+    multiway: Option<Zone<Model>>,
+    frames: Vec<String>,
+    diagnostics: usize,
+}
+macro_rules! world {
+    ($m:expr) => {
+        $m.scene.context(&mut $m.services)
+    };
+}
+
+impl Model {
+    fn emit(&mut self, name: &str, args: Vec<Value>) {
+        let mut e = vec![json!(name)];
+        e.extend(args);
+        self.rest.events.push(Value::Array(e));
+    }
+    fn player(&mut self, name: &str) -> &mut Player {
+        self.players.get_mut(name).unwrap()
+    }
+    fn owner_of(&self, house: &House) -> String {
+        self.houses
+            .iter()
+            .find(|(_, h)| h.same(house))
+            .map(|(o, _)| o.clone())
+            .unwrap()
+    }
+    fn zone_of(&self, house: &House) -> Zone<Model> {
+        self.zones[&self.owner_of(house)].clone()
+    }
+    /// The chunk of a location in a dynamic region of the cache, if any
+    /// (the player lists of plain regions are not observed).
+    fn dynamic_chunk(&self, l: &Location) -> Option<HandleChunk> {
+        let r = self.scene.regions.get(&region_of(l))?.clone();
+        if !dynamic::is_dynamic(&r) {
+            return None;
+        }
+        let [x, y, z] = l.coordinates();
+        let chunks = r.read().chunks.clone()?;
+        let column = &chunks.read()[((x & 63) >> 3) as usize];
+        column[((y & 63) >> 3) as usize][z as usize].clone()
+    }
+    /// Support.place: off the old chunk's list, onto the new one's.
+    fn place(&mut self, name: &str, to: Option<Location>) {
+        let (node, from) = {
+            let p = &self.players[name];
+            (p.node.clone(), p.location.clone())
+        };
+        if let Some(c) = from.as_ref().and_then(|l| self.dynamic_chunk(l)) {
+            c.read().players.remove(&Some(node.clone()));
+        }
+        if let Some(c) = to.as_ref().and_then(|l| self.dynamic_chunk(l)) {
+            c.read().players.add(Some(node));
+        }
+        self.player(name).location = to;
+    }
+    fn location_arg(&self, v: &Value) -> Option<Location> {
+        if v.is_null() {
+            return None;
+        }
+        if v[0] == "BASE" {
+            let house = self.houses["owner"].regions().house.unwrap();
+            let [x, y, z] = dynamic::base_location(&house).coordinates();
+            return Some(Location::new(x + num(&v[1]), y + num(&v[2]), z));
+        }
+        Some(Location::new(num(&v[0]), num(&v[1]), num(&v[2])))
+    }
+
+    fn act(&mut self, a: &Value) -> Result<Value> {
+        let op = a["op"].as_str().unwrap();
+        let p = a
+            .get("player")
+            .and_then(Value::as_str)
+            .unwrap_or("owner")
+            .to_owned();
+        let owner = a
+            .get("house")
+            .and_then(Value::as_str)
+            .unwrap_or("owner")
+            .to_owned();
+        let house = self.houses[&owner].clone();
+        Ok(match op {
+            "createAt" => {
+                let mut m = house.manager.read().clone();
+                m.create_new_house_at(self, num(&a["location"]) as usize)?;
+                *house.manager.write() = m;
+                Value::Null
+            }
+            "room" => {
+                let style = house.manager.read().style;
+                let mut room =
+                    construction::Room::configure(self, num(&a["properties"]) as usize, style)?;
+                room.rotation = num(&a["rotation"]);
+                for s in a["spots"].as_array().unwrap() {
+                    room.hotspots[num(&s[0]) as usize].decoration_index = num(&s[1]);
+                }
+                let z = num(&a["z"]) as usize;
+                let mut m = house.manager.write();
+                m.rooms[z][num(&a["x"]) as usize][num(&a["y"]) as usize] = Some(room);
+                if z == 3 {
+                    m.has_dungeon = true;
+                }
+                Value::Null
+            }
+            "redecorate" => {
+                let mut m = house.manager.read().clone();
+                m.redecorate(self, num(&a["style"]) as usize)?;
+                *house.manager.write() = m;
+                Value::Null
+            }
+            "crest" => {
+                house.manager.write().crest = num(&a["crest"]) as usize;
+                Value::Null
+            }
+            "construct" => json!(visit::construct(self, &house)?.read().id()),
+            "enterLocation" => coords(visit::enter_location(self, &house)?.as_ref()),
+            "isLoaded" => json!(visit::is_loaded(self, &house)?),
+            "isInHouse" => json!(visit::is_in_house(self, &house, &p)?),
+            "roomAt" => {
+                let l = self.location_arg(&a["location"]).ok_or(Error::Null)?;
+                let regions = house.regions();
+                let m = house.manager.read();
+                json!(m.room_at(&regions, &l)?.map(|r| r.properties().name))
+            }
+            "hotspotAt" => {
+                let l = self.location_arg(&a["location"]).ok_or(Error::Null)?;
+                let regions = house.regions();
+                let m = house.manager.read();
+                json!(m.hotspot_at(&regions, &l, num(&a["id"]))?)
+            }
+            "hasExit" => {
+                let m = house.manager.read().clone();
+                let mut w = world!(self);
+                json!(m.has_exit(
+                    &mut w,
+                    num(&a["z"]),
+                    num(&a["x"]),
+                    num(&a["y"]),
+                    num(&a["direction"])
+                )?)
+            }
+            "preEnter" => {
+                visit::pre_enter(self, &house, &p, a["build"].as_bool().unwrap())?;
+                Value::Null
+            }
+            "enter" => {
+                visit::enter(self, &house, &p, a["build"].as_bool().unwrap())?;
+                Value::Null
+            }
+            "postEnter" => {
+                visit::post_enter(self, &house, &p, a["build"].as_bool().unwrap())?;
+                Value::Null
+            }
+            "toggle" => {
+                visit::toggle_building_mode(self, &house, &p, a["enable"].as_bool().unwrap())?;
+                Value::Null
+            }
+            "leave" => {
+                visit::leave(self, &p)?;
+                Value::Null
+            }
+            "expel" => {
+                visit::expel_guests(self, &house, &p)?;
+                Value::Null
+            }
+            "reload" => {
+                visit::reload(self, &house, &p, a["build"].as_bool().unwrap())?;
+                Value::Null
+            }
+            "enterDungeon" => {
+                visit::enter_dungeon(self, &house, &p)?;
+                Value::Null
+            }
+            "arrive" => {
+                let to = self.player(&p).teleport.take();
+                self.place(&p, to.clone());
+                coords(to.as_ref())
+            }
+            "place" => {
+                let to = self.location_arg(&a["location"]);
+                self.place(&p, to);
+                Value::Null
+            }
+            "zoneEnter" => json!(visit::zone_enter(self, &house, &p)?),
+            "zoneLeave" => json!(visit::zone_leave(
+                self,
+                &house,
+                &p,
+                a["logout"].as_bool().unwrap()
+            )?),
+            "zoneDeath" => json!(visit::zone_death(self, &p)?),
+            "zoneMove" => json!(visit::zone_move(self, &p)?),
+            "logout" => {
+                let key = a["key"].as_str().unwrap();
+                match self.player(&p).logout.get(key).cloned() {
+                    None => json!(false),
+                    Some(exit) => {
+                        // The listener: `p.setLocation(exit)`.
+                        self.emit("setLocation", vec![json!(p), coords(exit.as_ref())]);
+                        self.player(&p).location = exit;
+                        json!(true)
+                    }
+                }
+            }
+            "attr" => {
+                let key = a["key"].as_str().unwrap().to_owned();
+                let mut v = a["value"].clone();
+                if let Some(h) = v.get("house") {
+                    v = json!({ "object": format!("house:{}", h.as_str().unwrap()) });
+                }
+                if v.is_null() {
+                    self.player(&p).attributes.remove(&key);
+                } else {
+                    self.player(&p).attributes.insert(key, v);
+                }
+                Value::Null
+            }
+            "tick" => {
+                for _ in 0..num(&a["count"]) {
+                    for pending in std::mem::take(&mut self.queue) {
+                        match pending {
+                            Pending::Close(name) => self.emit("closeInterface", vec![json!(name)]),
+                            Pending::Teardown(house, region, dungeon) => {
+                                visit::teardown(self, &house, region, dungeon)?
+                            }
+                        }
+                    }
+                }
+                json!(self.queue.len())
+            }
+            other => panic!("unknown op {other}"),
+        })
+    }
+
+    // ------------------------------------------------------------ snapshot
+    fn house_value(&self, owner: &str, house: &House) -> Value {
+        let m = house.manager.read();
+        let mut rooms = vec![];
+        for z in 0..4 {
+            for x in 0..8 {
+                for y in 0..8 {
+                    let Some(r) = &m.rooms[z][x][y] else { continue };
+                    let spots: Vec<_> = r
+                        .hotspots
+                        .iter()
+                        .map(|s| json!([s.current_x, s.current_y, s.decoration_index]))
+                        .collect();
+                    rooms.push(json!([z, x, y, r.properties().name, r.rotation, spots]));
+                }
+            }
+        }
+        let regions = house.regions();
+        json!({
+            "owner": owner,
+            "location": m.location,
+            "style": m.style,
+            "crest": m.crest,
+            "buildingMode": m.building_mode,
+            "locked": m.locked,
+            "dungeon": m.has_dungeon,
+            "rooms": rooms,
+            "house": regions.house.map(|r| r.read().id()),
+            "dungeonRegion": regions.dungeon.map(|r| r.read().id()),
+        })
+    }
+    fn objects(r: &region::Handle) -> String {
+        use std::fmt::Write;
+        let mut s = String::new();
+        let chunks = r.read().chunks.clone().unwrap();
+        for z in 0..4 {
+            for x in 0..8 {
+                for y in 0..8 {
+                    let c = chunks.read()[x][y][z].clone().unwrap();
+                    let c = c.read();
+                    let [bx, by, bz] = c.base.coordinates();
+                    let [cx, cy, cz] = c.current_base.coordinates();
+                    writeln!(
+                        s,
+                        "chunk {x} {y} {z} rot {} base {bx},{by},{bz} current {cx},{cy},{cz}",
+                        c.rotation
+                    )
+                    .unwrap();
+                    let st = c.static_objects.read();
+                    let dy = c.objects.read();
+                    for ox in 0..8 {
+                        for oy in 0..8 {
+                            for i in 0..st[ox][oy].len() {
+                                for (layer, o) in [('s', &st[ox][oy][i]), ('d', &dy[ox][oy][i])] {
+                                    if let Some(o) = o {
+                                        let o = o.read();
+                                        let [lx, ly, lz] = o.location.coordinates();
+                                        writeln!(
+                                            s,
+                                            "{layer} {ox} {oy} {i} {} {} {} {lx},{ly},{lz}{}",
+                                            o.id,
+                                            o.shape,
+                                            o.rotation,
+                                            if o.constructed { " c" } else { "" }
+                                        )
+                                        .unwrap();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        s
+    }
+    /// RegionManager.getClippingFlag and getProjectileFlag over the region.
+    fn clipping(&self, r: &region::Handle) -> String {
+        use std::fmt::Write;
+        let [bx, by, _] = dynamic::base_location(r).coordinates();
+        let has_flags = r.read().has_flags;
+        let mut s = String::new();
+        for z in 0..4 {
+            for x in bx..bx + 64 {
+                for y in by..by + 64 {
+                    let key = (z << 22) | ((x >> 3) << 11) | (y >> 3);
+                    let index = ((x & 7) * 8 + (y & 7)) as usize;
+                    let flag = |p: bool| {
+                        if !has_flags {
+                            return -1;
+                        }
+                        self.scene
+                            .flags
+                            .get(&(key, p))
+                            .map_or(0, |f| f.read()[index])
+                    };
+                    write!(s, "{} {} ", flag(false), flag(true)).unwrap();
+                }
+                s.push('\n');
+            }
+        }
+        s
+    }
+    fn snapshot(&mut self) -> serde_json::Map<String, Value> {
+        let houses: Vec<_> = self
+            .houses
+            .iter()
+            .map(|(o, h)| self.house_value(o, h))
+            .collect();
+        let mut ids: Vec<_> = self.scene.regions.keys().copied().collect();
+        ids.sort();
+        let mut regions = vec![];
+        for id in ids {
+            let r = self.scene.regions[&id].clone();
+            if !dynamic::is_dynamic(&r) {
+                continue;
+            }
+            let zones: Vec<_> = region_activity::region_zones::<Model>(&r)
+                .unwrap()
+                .values()
+                .iter()
+                .map(|z| {
+                    let label = self
+                        .zones
+                        .iter()
+                        .find(|(_, zone)| zone.same(z.zone()))
+                        .map_or_else(
+                            || json!(z.zone().name()),
+                            |(o, _)| json!(format!("zone:{o}")),
+                        );
+                    json!([label, borders_value(Some(z.borders()))])
+                })
+                .collect();
+            let linked = dynamic::linked(&r)
+                .unwrap()
+                .map(|l| json!(l.iter().map(|r| r.read().id()).collect::<Vec<_>>()));
+            let objects = Self::objects(&r);
+            let clipping = self.clipping(&r);
+            if let Ok(dir) = std::env::var("CONSTRUCTION_HOUSE_NATIVE_DUMP") {
+                let dir = std::path::Path::new(&dir);
+                std::fs::write(dir.join(format!("{id}-objects.txt")), &objects).unwrap();
+                std::fs::write(dir.join(format!("{id}-clipping.txt")), &clipping).unwrap();
+            }
+            let (build, loaded) = {
+                let g = r.read();
+                (g.build, g.loaded)
+            };
+            regions.push(json!({
+                "id": id,
+                "template": dynamic::region_id(&r),
+                "base": coords(Some(&dynamic::base_location(&r))),
+                "borders": borders_value(dynamic::borders(&r).unwrap().as_ref()),
+                "build": build,
+                "active": region_activity::is_active(&r),
+                "loaded": loaded,
+                "zones": zones,
+                "linked": linked,
+                "parent": dynamic::parent(&r).unwrap().map(|p| p.read().id()),
+                "objects": sha16(&objects),
+                "clipping": sha16(&clipping),
+            }));
+        }
+        let reserved: Vec<_> = self
+            .scene
+            .reserved_areas
+            .values()
+            .iter()
+            .map(|b| borders_value(Some(b)))
+            .collect();
+        let players: Vec<_> = self
+            .players
+            .iter()
+            .map(|(name, p)| {
+                json!({
+                    "name": name,
+                    "location": coords(p.location.as_ref()),
+                    "teleport": coords(p.teleport.as_ref()),
+                    "attributes": p.attributes,
+                    "logout": p.logout.keys().collect::<Vec<_>>(),
+                    "lastScene": null,
+                })
+            })
+            .collect();
+        let mut s = serde_json::Map::new();
+        s.insert("houses".into(), json!(houses));
+        s.insert("regions".into(), json!(regions));
+        s.insert("reserved".into(), json!(reserved));
+        s.insert("queue".into(), json!(self.queue.len()));
+        s.insert("players".into(), json!(players));
+        s.insert("events".into(), json!(self.rest.events));
+        s.insert("frames".into(), json!(self.frames));
+        s
+    }
+}
+
+// ---------------------------------------------------------------- the world's services
+
+impl region::Context for Model {
+    fn archive_id(&mut self, name: &str) -> region::Result<i32> {
+        region::Context::archive_id(&mut world!(self), name)
+    }
+    fn mapscape_bytes(&mut self, group: i32) -> region::Result<Option<Vec<u8>>> {
+        region::Context::mapscape_bytes(&mut world!(self), group)
+    }
+    fn xtea(&mut self, region: i32) -> region::Result<[u32; 4]> {
+        region::Context::xtea(&mut world!(self), region)
+    }
+    fn landscape_bytes(&mut self, group: i32, key: [u32; 4]) -> region::Result<Option<Vec<u8>>> {
+        region::Context::landscape_bytes(&mut world!(self), group, key)
+    }
+    fn parse_mapscape(&mut self, r: &region::Handle, m: &Mapscape, b: &[u8]) -> region::Result<()> {
+        region::Context::parse_mapscape(&mut world!(self), r, m, b)
+    }
+    fn parse_landscape(
+        &mut self,
+        r: &region::Handle,
+        c: Option<Chunks>,
+        m: &Mapscape,
+        b: &[u8],
+        build: bool,
+    ) -> region::Result<()> {
+        region::Context::parse_landscape(&mut world!(self), r, c, m, b, build)
+    }
+    fn clip_mapscape(
+        &mut self,
+        r: &region::Handle,
+        c: Option<Chunks>,
+        m: &Mapscape,
+    ) -> region::Result<()> {
+        region::Context::clip_mapscape(&mut world!(self), r, c, m)
+    }
+    fn object(
+        &mut self,
+        l: Location,
+        id: i32,
+        shape: i32,
+    ) -> region::Result<Option<doors::Handle>> {
+        region::Context::object(&mut world!(self), l, id, shape)
+    }
+    fn remove(&mut self, h: &doors::Handle) -> region::Result<()> {
+        region::Context::remove(&mut world!(self), h)
+    }
+    fn add(&mut self, h: &doors::Handle) -> region::Result<()> {
+        region::Context::add(&mut world!(self), h)
+    }
+    fn exception(&mut self, e: &region::Error, id: Option<i32>) -> region::Result<()> {
+        region::Context::exception(&mut world!(self), e, id)
+    }
+}
+impl region_activity::Host for Model {
+    fn submit_pulse(&mut self, _: &rs09_server::pulses::Handle) -> zones::Result<()> {
+        outside("a region activity pulse")
+    }
+    fn npc_active(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        outside("an NPC")
+    }
+    fn add_renderable_npc(&mut self, _: &NodeHandle) -> zones::Result<()> {
+        outside("an NPC")
+    }
+    fn npc_region_inactivity(&mut self, _: &NodeHandle) -> zones::Result<()> {
+        outside("an NPC")
+    }
+    fn log_error(&mut self, message: &str) -> zones::Result<()> {
+        self.emit("log", vec![json!("ERR"), json!(message)]);
+        Ok(())
+    }
+    fn chunk_region(&mut self, region_id: i32) -> zones::Result<region::Handle> {
+        Ok(self.scene.region(region_id))
+    }
+}
+impl dynamic::Host for Model {
+    type Zones = Model;
+    fn reserved_areas(&mut self) -> zones::Result<dynamic::Reserved> {
+        Ok(self.scene.reserved_areas.clone())
+    }
+    fn multiway_zone(&mut self) -> zones::Result<Zone<Model>> {
+        if self.multiway.is_none() {
+            self.multiway = Some(Zone::new(Some("Multicombat"), true, &[], Label));
+        }
+        Ok(self.multiway.clone().unwrap())
+    }
+    fn remove_region(&mut self, id: i32) -> zones::Result<Option<region::Handle>> {
+        Ok(self.scene.regions.remove(&id))
+    }
+    fn is_familiar(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        Ok(false)
+    }
+    fn recall_familiar(&mut self, _: &NodeHandle) -> zones::Result<()> {
+        outside("a familiar")
+    }
+    fn clear_npc(&mut self, _: &NodeHandle) -> zones::Result<()> {
+        outside("an NPC")
+    }
+    fn destroy_ground_item(&mut self, _: Option<&ground_item::Handle>) -> zones::Result<()> {
+        outside("a ground item")
+    }
+}
+/// The stand-in zone objects (HouseZone's own members are `visit`'s): the
+/// replay calls the zone's enter/leave/move/death itself.
+struct Label;
+impl zones::Behavior<Model> for Label {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+fn unused<T>() -> zones::Result<T> {
+    outside("this zone service")
+}
+impl zones::Host for Model {
+    type Target = ();
+    type Opaque = ();
+    fn kind(&mut self, _: &NodeHandle) -> zones::Result<EntityKind> {
+        Ok(EntityKind::Player)
+    }
+    fn monitor(&mut self, _: &NodeHandle) -> zones::Result<Monitor<Self>> {
+        unused()
+    }
+    fn region(&mut self, region_id: i32) -> zones::Result<region::Handle> {
+        Ok(self.scene.region(region_id))
+    }
+    fn target_entity(&mut self, _: &()) -> zones::Result<Option<NodeHandle>> {
+        unused()
+    }
+    fn location(&mut self, entity: &NodeHandle) -> zones::Result<Option<Location>> {
+        let name = self.by_node[&entity.node].clone();
+        Ok(self.players[&name].location.clone())
+    }
+    fn is_artificial(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        unused()
+    }
+    fn entity_update_location(
+        &mut self,
+        _: &NodeHandle,
+        _: Option<&Location>,
+    ) -> zones::Result<()> {
+        unused()
+    }
+    fn set_invisible(&mut self, _: &NodeHandle, _: bool) -> zones::Result<()> {
+        unused()
+    }
+    fn entity_continue_attack(
+        &mut self,
+        _: &NodeHandle,
+        _: &NodeHandle,
+        _: Option<&()>,
+        _: bool,
+    ) -> zones::Result<bool> {
+        unused()
+    }
+    fn skull_wilderness(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        unused()
+    }
+    fn skull_level(&mut self, _: &NodeHandle) -> zones::Result<i32> {
+        unused()
+    }
+    fn packet_message(&mut self, _: &NodeHandle, _: &str) -> zones::Result<()> {
+        unused()
+    }
+    fn player_message(&mut self, _: &NodeHandle, _: &str) -> zones::Result<()> {
+        unused()
+    }
+    fn has_timer(&mut self, _: &NodeHandle, _: &str) -> zones::Result<bool> {
+        unused()
+    }
+    fn teleport_locked(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        unused()
+    }
+    fn target_item_id(&mut self, _: Option<&()>) -> zones::Result<i32> {
+        unused()
+    }
+    fn now_millis(&mut self) -> zones::Result<i64> {
+        unused()
+    }
+    fn multi_zone(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        unused()
+    }
+    fn entity_ignore_multi(&mut self, _: &NodeHandle, _: &NodeHandle) -> zones::Result<bool> {
+        unused()
+    }
+    fn familiar_owner(&mut self, _: &NodeHandle) -> zones::Result<Option<NodeHandle>> {
+        unused()
+    }
+    fn combat_attacker(&mut self, _: &NodeHandle) -> zones::Result<Option<NodeHandle>> {
+        unused()
+    }
+    fn combat_time(&mut self, _: &NodeHandle) -> zones::Result<Option<i64>> {
+        unused()
+    }
+    fn active(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        Ok(true)
+    }
+    fn id(&mut self, _: &NodeHandle) -> zones::Result<i32> {
+        unused()
+    }
+    fn music_playing(&mut self, _: &NodeHandle) -> zones::Result<bool> {
+        unused()
+    }
+    fn music_play_default(&mut self, _: &NodeHandle) -> zones::Result<()> {
+        unused()
+    }
+    fn music_unlock(&mut self, _: &NodeHandle, _: i32, _: Option<bool>) -> zones::Result<()> {
+        unused()
+    }
+    fn random_next_int(&mut self, _: i32) -> zones::Result<i32> {
+        unused()
+    }
+    fn fresh_random_next_int(&mut self, _: i32) -> zones::Result<i32> {
+        unused()
+    }
+    fn teleport_permitted(&mut self, _: &Location) -> zones::Result<bool> {
+        unused()
+    }
+}
+
+impl construction::Host for Model {
+    fn region_load(&mut self, id: i32) -> Result<()> {
+        let r = self.scene.region(id);
+        region::load(&mut world!(self), &r, Some(true)).map_err(dynamic_error)
+    }
+    fn log(&mut self, _: &str, level: &str, message: &str) {
+        self.emit("log", vec![json!(level), json!(message)]);
+    }
+    fn static_level(&mut self, _: i32) -> Result<i32> {
+        Err(Error::Service("no level is read in this corpus".into()))
+    }
+}
+impl Builder for Model {
+    type A = MemoryAssets;
+    type S = Bindings;
+    type B = Rest;
+    fn with_world<T>(
+        &mut self,
+        f: impl FnOnce(&mut World<'_, MemoryAssets, Bindings>, &mut Rest) -> Result<T>,
+    ) -> Result<T> {
+        let mut w = self.scene.context(&mut self.services);
+        f(&mut w, &mut self.rest)
+    }
+    fn flag_active(&mut self, region: &region::Handle) -> Result<()> {
+        dynamic::flag_active(self, region).map_err(ze)
+    }
+    fn link(&mut self, house: &region::Handle, dungeon: &region::Handle) -> Result<()> {
+        dynamic::link(self, house, std::slice::from_ref(dungeon)).map_err(ze)
+    }
+    fn configure_zone(&mut self, _: &Regions) -> Result<()> {
+        Err(Error::Service(
+            "visit::construct configures the zone".into(),
+        ))
+    }
+}
+impl Visit for Model {
+    type P = String;
+    fn own_house(&mut self, player: &String) -> Result<House> {
+        Ok(self.houses[player].clone())
+    }
+    fn entry_house(&mut self, player: &String) -> Result<Option<House>> {
+        Ok(self.players[player]
+            .attributes
+            .get("poh_entry")
+            .and_then(|v| v["object"].as_str())
+            .and_then(|o| o.strip_prefix("house:"))
+            .map(|o| self.houses[o].clone()))
+    }
+    fn set_entry_house(&mut self, player: &String, house: &House) -> Result<()> {
+        let v = json!({ "object": format!("house:{}", self.owner_of(house)) });
+        self.emit(
+            "setAttribute",
+            vec![json!(player), json!("poh_entry"), java_string(&v)],
+        );
+        self.player(player).attributes.insert("poh_entry".into(), v);
+        Ok(())
+    }
+    fn set_original_location(&mut self, player: &String, location: Option<Location>) -> Result<()> {
+        let v = location.map_or(Value::Null, |l| json!({ "location": l.coordinates() }));
+        self.emit(
+            "setAttribute",
+            vec![
+                json!(player),
+                json!(visit::ORIGINAL_LOCATION),
+                java_string(&v),
+            ],
+        );
+        self.player(player)
+            .attributes
+            .insert(visit::ORIGINAL_LOCATION.into(), v);
+        Ok(())
+    }
+    fn remove_original_location(&mut self, player: &String) -> Result<()> {
+        // ContentAPI removeAttribute strips "/save:" before removing.
+        self.emit(
+            "removeAttribute",
+            vec![json!(player), json!("original-loc")],
+        );
+        self.player(player).attributes.remove("original-loc");
+        Ok(())
+    }
+    fn attribute(&mut self, player: &String, key: &str) -> Result<bool> {
+        Ok(self.players[player].attributes.get(key) == Some(&json!(true)))
+    }
+    fn location(&mut self, player: &String) -> Result<Option<Location>> {
+        Ok(self.players[player].location.clone())
+    }
+    fn teleport_location(&mut self, player: &String) -> Result<Option<Location>> {
+        Ok(self.players[player].teleport.clone())
+    }
+    fn set_teleport(&mut self, player: &String, location: Option<Location>) -> Result<()> {
+        self.emit(
+            "teleportLocation",
+            vec![json!(player), coords(location.as_ref())],
+        );
+        self.player(player).teleport = location;
+        Ok(())
+    }
+    fn lock(&mut self, player: &String, ticks: i32) -> Result<()> {
+        self.emit("lock", vec![json!(player), json!(ticks)]);
+        Ok(())
+    }
+    fn debug(&mut self, player: &String, text: &str) -> Result<()> {
+        self.emit("debug", vec![json!(player), json!(text)]);
+        Ok(())
+    }
+    fn message(&mut self, player: &String, text: &str) -> Result<()> {
+        self.emit("message", vec![json!(player), json!(text)]);
+        Ok(())
+    }
+    fn animate_reset(&mut self, player: &String) -> Result<()> {
+        self.emit("animate", vec![json!(player), json!(-1)]);
+        Ok(())
+    }
+    fn open_load_interface(&mut self, player: &String) -> Result<()> {
+        self.emit(
+            "openComponent",
+            vec![json!(player), json!(visit::LOAD_INTERFACE)],
+        );
+        self.emit(
+            "playAudio",
+            vec![
+                json!(player),
+                json!(visit::TELEPORT_SOUND),
+                json!(0),
+                json!(1),
+                Value::Null,
+            ],
+        );
+        self.emit(
+            "submit",
+            vec![
+                json!("content.global.skill.construction.HouseManager$1"),
+                json!(1),
+            ],
+        );
+        self.queue.push(Pending::Close(player.clone()));
+        Ok(())
+    }
+    fn spawn_servant(&mut self, _: &String, _: &House) -> Result<()> {
+        Err(Error::Service("no servant in this corpus".into()))
+    }
+    fn set_varp(&mut self, player: &String, varp: i32, value: i32) -> Result<()> {
+        self.emit(
+            "setVarp",
+            vec![json!(player), json!(varp), json!(value), json!(false)],
+        );
+        Ok(())
+    }
+    fn unlock_music(&mut self, player: &String, id: i32) -> Result<()> {
+        self.emit("musicUnlock", vec![json!(player), json!(id), json!(true)]);
+        Ok(())
+    }
+    fn unseat(&mut self, player: &String, forced: bool) -> Result<()> {
+        self.emit("unseat", vec![json!(player), json!(forced)]);
+        Ok(())
+    }
+    fn players_on(&mut self, region: &region::Handle, z: usize) -> Result<Vec<String>> {
+        dynamic::assemble_player_list(region, z)
+            .map_err(ze)?
+            .into_iter()
+            .map(|n| n.map(|n| self.by_node[&n.node].clone()).ok_or(Error::Null))
+            .collect()
+    }
+    fn region_at(&mut self, location: &Location) -> Result<region::Handle> {
+        Ok(self.scene.region(region_of(location)))
+    }
+    fn is_active(&mut self, region: &region::Handle) -> Result<bool> {
+        Ok(region_activity::is_active(region))
+    }
+    fn register_region(&mut self, house: &House, id: i32) -> Result<()> {
+        self.zone_of(house).register_region(self, id).map_err(ze)
+    }
+    fn unregister_region(&mut self, house: &House, id: i32) -> Result<()> {
+        self.zone_of(house).unregister_region(self, id).map_err(ze)
+    }
+    fn register_logout(&mut self, player: &String, exit: Option<Location>) -> Result<()> {
+        self.emit(
+            "logoutListener",
+            vec![json!(player), json!(visit::LOGOUT_KEY)],
+        );
+        self.player(player)
+            .logout
+            .insert(visit::LOGOUT_KEY.into(), exit);
+        Ok(())
+    }
+    fn clear_logout(&mut self, player: &String) -> Result<()> {
+        self.emit(
+            "removeLogoutListener",
+            vec![json!(player), json!(visit::LOGOUT_KEY)],
+        );
+        self.player(player).logout.remove(visit::LOGOUT_KEY);
+        Ok(())
+    }
+    fn remove_timer(&mut self, player: &String, identifier: &str) -> Result<()> {
+        self.emit("removeTimer", vec![json!(player), json!(identifier)]);
+        Ok(())
+    }
+    fn remove_all(&mut self, player: &String, item: i32, beast_of_burden: bool) -> Result<()> {
+        let container = if beast_of_burden { "BoB" } else { "INVENTORY" };
+        self.emit(
+            "removeAll",
+            vec![json!(player), json!(item), json!(container)],
+        );
+        Ok(())
+    }
+    fn stop_moving(&mut self, player: &String) -> Result<()> {
+        self.emit("pulsesClear", vec![json!(player)]);
+        self.emit("walkingReset", vec![json!(player)]);
+        self.emit("write", vec![]);
+        let mut wire = vec![];
+        dynamic_scene::clear_minimap_flag()
+            .write(Wire::ServerToClient, None, &mut wire)
+            .map_err(|e| Error::Service(format!("{e:?}")))?;
+        self.frames.push(hex(&wire));
+        Ok(())
+    }
+    fn submit_teardown(&mut self, house: &House, region: i32, dungeon: i32) -> Result<()> {
+        self.emit(
+            "submit",
+            vec![
+                json!("content.global.skill.construction.HouseZone$1"),
+                json!(1),
+            ],
+        );
+        self.queue
+            .push(Pending::Teardown(house.clone(), region, dungeon));
+        Ok(())
+    }
+    fn remove_region(&mut self, id: i32) -> Result<()> {
+        dynamic::remove_region(self, id).map_err(ze)
+    }
+    fn region_by_id(&mut self, id: i32) -> Result<region::Handle> {
+        Ok(self.scene.region(id))
+    }
+    fn flag_inactive(&mut self, region: &region::Handle) -> Result<()> {
+        dynamic::flag_inactive(self, region, false)
+            .map(|_| ())
+            .map_err(ze)
+    }
+}
+
+fn error_name(e: &Error) -> String {
+    match e {
+        Error::Null => "Null".into(),
+        Error::Index => "Index".into(),
+        Error::IllegalArgument => "IllegalArgument".into(),
+        other => panic!("unexpected native error {other:?}"),
+    }
+}
+
+static CACHE: OnceLock<super::regions::Cache> = OnceLock::new();
+
+pub fn evaluate(input: &Value, cache_text: &str) -> Value {
+    let cache = CACHE.get_or_init(|| cache(cache_text));
+    struct Log;
+    impl defs::LogContext for Log {
+        fn log(&mut self, _: &mut defs::Registry, s: String) -> defs::Result<()> {
+            panic!("unexpected definition diagnostic: {s}")
+        }
+    }
+    let mut definitions = defs::Registry::default();
+    for (id, data) in &cache.definitions {
+        let h = definitions
+            .decode(&mut Log, *id, &mut Reader::new(data))
+            .unwrap();
+        definitions.definitions.insert(*id, h);
+    }
+    let mut model = Model {
+        scene: Scene::new(MemoryAssets(cache), definitions, doors::Registry::default()),
+        services: Bindings,
+        rest: Rest { events: vec![] },
+        state: State::default(),
+        players: BTreeMap::new(),
+        by_node: HashMap::new(),
+        houses: BTreeMap::new(),
+        zones: BTreeMap::new(),
+        queue: vec![],
+        multiway: None,
+        frames: vec![],
+        diagnostics: 0,
+    };
+    for p in input["players"].as_array().unwrap() {
+        let name = p["name"].as_str().unwrap().to_owned();
+        let node = model.state.add_npc_at(-1, None, [1, 2, 3, 4]);
+        let node = model.state.retain_node(node).unwrap();
+        model.by_node.insert(node.node, name.clone());
+        model.players.insert(
+            name.clone(),
+            Player {
+                node,
+                location: None,
+                teleport: None,
+                attributes: BTreeMap::new(),
+                logout: BTreeMap::new(),
+            },
+        );
+        model
+            .houses
+            .insert(name.clone(), House::new(Manager::default()));
+        model
+            .zones
+            .insert(name.clone(), Zone::new(Some("poh-zone"), true, &[], Label));
+        let l = &p["location"];
+        model.place(
+            &name,
+            Some(Location::new(num(&l[0]), num(&l[1]), num(&l[2]))),
+        );
+    }
+    let mut steps = vec![];
+    for a in input["ops"].as_array().unwrap() {
+        model.rest.events.clear();
+        model.frames.clear();
+        let result = match model.act(a) {
+            Ok(v) => json!({ "value": v }),
+            Err(e) => json!({ "error": error_name(&e) }),
+        };
+        let diagnostics = model.scene.diagnostics.len();
+        for _ in model.diagnostics..diagnostics {
+            model.rest.events.push(json!(["stackTrace"]));
+        }
+        model.diagnostics = diagnostics;
+        let mut s = model.snapshot();
+        s.insert("result".into(), result);
+        steps.push(Value::Object(s));
+    }
+    Value::Array(steps)
+}

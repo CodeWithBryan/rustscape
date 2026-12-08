@@ -86,12 +86,27 @@ impl interface_listeners::Context for Buttons<'_> {
                 .summoning_tab_button(&P(player.clone()), button.opcode, button.button)
                 .map_err(ui);
         }
+        // ConstructionInterface's on(398) (super::house).
+        if callback.value::<super::house::HouseOptions>().is_some() {
+            return self
+                .live
+                .house_options_button(&P(player.clone()), button)
+                .map_err(ui);
+        }
         // GlassCraftingListener's on(542) (super::items::crafting_wares).
         if let Some(result) = self.live.glass_button(&callback, player, button) {
             return result.map_err(ui);
         }
         // SilverCraftingListener's on(438) (super::items::crafting_stations).
         if let Some(result) = self.live.silver_button(&callback, player, button) {
+            return result.map_err(ui);
+        }
+        // ToolLeprechaunInterface's on(125) and on(126)
+        // (super::items::leprechaun).
+        if let Some(result) = self
+            .live
+            .leprechaun_listener(&callback, player, Some(button))
+        {
             return result.map_err(ui);
         }
         let Some(listener) = callback.value::<registry::Listener>().map(|l| *l) else {

@@ -1183,6 +1183,15 @@ impl<S: Services> World<'_, S> {
     ) -> Result<pathfinding::Path> {
         self.find_target_path(node, Target::Location(destination), finder, near)
     }
+    /// `Pathfinder.find(start, end, moverSize)` between two locations.
+    pub fn find_between(
+        &mut self,
+        start: Location,
+        end: Location,
+        mover_size: i32,
+    ) -> Result<pathfinding::Path> {
+        self.search_path(|nav, routing| nav.find_between(routing, start, end, mover_size))
+    }
     pub fn find_node_path(&mut self, node: Node, target: Node) -> Result<pathfinding::Path> {
         self.find_target_path(node, Target::Node(target), movement::SMART, true)
     }

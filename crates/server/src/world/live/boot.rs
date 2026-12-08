@@ -411,6 +411,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         frames: BTreeMap::new(),
         factory: crate::inventory::container::Factory::new(&items),
         familiars: Default::default(),
+        houses: Default::default(),
         items,
         registry: std::mem::take(&mut world.interfaces),
         options: interaction_options::Constants::default(),
@@ -618,10 +619,19 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_farming()?;
+    live.install_patch_options()?;
+    live.install_dig_up_dialogue()?;
+    live.install_sacks()?;
     live.install_hunter()?;
     // ImplingJarListener (an InteractionListener of the contentInterfaces scan).
     live.install_impling_jars()?;
+    // PitfallListeners (an InteractionListener of the contentInterfaces scan).
+    live.install_pitfalls()?;
+    // CommonKebbitEast and PolarKebbitHunting (HunterTracking plugins).
+    live.install_tracking()?;
     live.install_runecrafting()?;
+    live.install_houses()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
             .as_i64()

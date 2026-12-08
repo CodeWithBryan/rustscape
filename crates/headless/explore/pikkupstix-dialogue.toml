@@ -1,0 +1,93 @@
+# Pikkupstix (PikkupstixDialogue, docs/wolf-whistle.md) in his house in
+# Taverley. The dialogue reads Wolf Whistle's stage (quest index 146): the
+# story and the start (0), the reminders (10, 20), the wolf bones for the
+# supplies (30, with and without the bones), the pouch and scroll (40, 50),
+# the reward (60) and, after the quest, the topics, the shop and the
+# skillcapes (100, below and at Summoning 99 with and without the coins).
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "not started"
+reach = ["What are you doing here"]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "stage 10"
+quests = [[146, 10]]
+reach = ["Have you met the monster upstairs?"]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "stage 20"
+quests = [[146, 20]]
+reach = ["The teeth!"]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "stage 30, no bones"
+quests = [[146, 30]]
+reach = ["You need to bring two lots of wolf bones."]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "stage 30, two wolf bones"
+quests = [[146, 30]]
+inventory = [[0, 2859, 1], [1, 2859, 1]]
+reach = ["I have the wolf bones right here."]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "stage 40, no pouch"
+quests = [[146, 40]]
+reach = ["You need to bring me a wolf pouch and a howl scroll."]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "stage 40, pouch and scroll"
+quests = [[146, 40]]
+inventory = [[0, 12047, 1], [1, 12425, 1]]
+reach = ["Here is the pouch and scroll."]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "stage 50"
+quests = [[146, 50]]
+reach = ["Hurry up! Go remove the wolpertinger at last!"]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "stage 60"
+quests = [[146, 60]]
+reach = ["Feeling refreshed?"]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "complete"
+quests = [[146, 100]]
+reach = ["Welcome to my humble abode. How can I help"]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "complete, Summoning 99"
+quests = [[146, 100]]
+skills = [[23, 99]]
+reach = ["before! If anyone has the right to own a Skillcape of"]
+
+[[target]]
+npc = 6971
+at = [2925, 3443, 0]
+label = "complete, Summoning 99, 99000 coins"
+quests = [[146, 100]]
+skills = [[23, 99]]
+inventory = [[0, 995, 99000]]
+gains = [[995, -99000], [12169, 1], [12171, 1]]
