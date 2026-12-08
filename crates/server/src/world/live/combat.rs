@@ -88,6 +88,11 @@ pub enum Submitted {
     World(WorldPulse<Live>),
     /// `Entity.faceTemporary`'s reset pulse.
     FaceReset(P),
+    /// `Entity.faceTemporary(entity, reset, ticks)`'s pulse: face `reset`.
+    FaceTo(P, Option<P>),
+    /// A familiar's special move pulse or `sendFamiliarHit`'s pulse
+    /// (super::familiars::specials).
+    Familiar(super::familiars::specials::FamiliarPulse),
     /// `DeathTask`'s pulse (`NodeTask.schedule`).
     Death(npc_death::Task),
     /// `PrayerManager`'s head-icon pulse.
@@ -565,6 +570,10 @@ impl Live {
                     .map(|_| true)
                     .map_err(|e| format!("{e:?}"))
             }
+            Submitted::FaceTo(p, reset) => cp::Host::face(self, &p, reset.as_ref())
+                .map(|_| true)
+                .map_err(|e| format!("{e:?}")),
+            Submitted::Familiar(pulse) => super::familiars::specials::run(self, &pulse),
             Submitted::Death(task) => {
                 let result = death::death_pulse(self, &task);
                 if matches!(result, Ok(false)) {

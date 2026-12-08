@@ -400,7 +400,9 @@ impl zones::Host for Live {
     fn kind(&mut self, entity: &NodeHandle) -> zones::Result<zones::EntityKind> {
         Ok(match self.entity_kind(entity.node) {
             EntityKind::Player => zones::EntityKind::Player,
-            // No familiar is ever spawned in this world.
+            EntityKind::Npc if self.familiar_of_npc(entity.node).is_some() => {
+                zones::EntityKind::Familiar
+            }
             EntityKind::Npc => zones::EntityKind::Npc,
             EntityKind::Other => zones::EntityKind::Other,
         })
@@ -458,7 +460,15 @@ impl zones::Host for Live {
         // the style is the one of the isAttackable call in progress.
         let style = self.inner.combat.zone_style;
         let (e, t) = (P(entity.clone()), P(target.clone()));
-        let result = if self.inner.is_npc_node(entity.node) {
+        let result = if let Some(familiar) = self.familiar_of_npc(entity.node) {
+            // Familiar.continueAttack (super::familiars).
+            match style {
+                Some(style) => familiar
+                    .continue_attack(self, &t, style, message)
+                    .map_err(|e| crate::world::npc_behaviour::Error::Binding(format!("{e:?}"))),
+                None => Err(crate::world::npc_behaviour::Error::Null),
+            }
+        } else if self.inner.is_npc_node(entity.node) {
             crate::world::npc_behaviour::combat::npc_continue_attack(self, &e, &t, style, message)
         } else if self.inner.is_player_node(entity.node) {
             crate::world::npc_behaviour::combat::player_continue_attack(
@@ -525,8 +535,12 @@ impl zones::Host for Live {
         )
         .map_err(|e| zones::Error::Binding(format!("{e:?}")))
     }
-    fn familiar_owner(&mut self, _: &NodeHandle) -> zones::Result<Option<NodeHandle>> {
-        refused("familiars")
+    fn familiar_owner(&mut self, entity: &NodeHandle) -> zones::Result<Option<NodeHandle>> {
+        // ((Familiar) entity).getOwner() (super::familiars).
+        let familiar = self
+            .familiar_of_npc(entity.node)
+            .ok_or(zones::Error::Null)?;
+        Ok(familiar.owner().map(|p| p.0))
     }
     fn combat_attacker(&mut self, entity: &NodeHandle) -> zones::Result<Option<NodeHandle>> {
         // getAttribute("combat-attacker") (super::combat).

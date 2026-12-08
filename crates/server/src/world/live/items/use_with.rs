@@ -189,6 +189,8 @@ impl use_with::Context for Ctx<'_> {
                 super::summoning::OBELISK_HANDLER,
                 // HouseServantPlugin has none either.
                 super::super::servants::HOUSE_SERVANT_HANDLER,
+                // FamiliarFeedPlugin has none either.
+                super::super::familiars::pets::FEED_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

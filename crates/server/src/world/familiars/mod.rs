@@ -527,6 +527,12 @@ pub trait Host: Sized {
     ) -> Result<()>;
     /// A forager's `getRandom()` (11 unless the class overrides it).
     fn forager_random(&mut self, familiar: &Familiar<Self>) -> Result<i32>;
+    /// What the class's `produceItem(item)` override does after
+    /// `Forager`'s body answered true (nothing unless it overrides it).
+    fn produced(&mut self, familiar: &Familiar<Self>, item: &Item) -> Result<()>;
+    /// The class's `visualizeSpecialMove()` override: true when the class
+    /// has one and it ran in place of `Familiar`'s body.
+    fn visualize_override(&mut self, familiar: &Familiar<Self>) -> Result<bool>;
     /// `ContentAPI.log(origin.getClass(), level, message)`.
     fn log(&mut self, origin: Origin<'_, Self>, level: LogLevel, message: &str) -> Result<()>;
 }

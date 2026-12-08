@@ -7,14 +7,18 @@
 //!   when first asked for over the profile's persisted `PetStore`, so the
 //!   pet details the manager changes are what the save writes.
 //! - `FamiliarManager.FAMILIARS` is one [`Registry`] for the world. At boot
-//!   the two familiar classes ported here are constructed and registered
-//!   with `Familiar.newInstance` in the class scan's order:
-//!   `SpiritWolfNPC` (a plain combat familiar) and `ThornySnailNPC` (a beast
-//!   of burden of 3). Their `construct`, `getIds`, and the base `getText`,
-//!   `configureFamiliar`, `handleFamiliarTick` and `adjustPlayerBattle` are
-//!   answered natively ([`Class`]). Their `specialMove` bodies and every
-//!   other familiar class are refused by name; `SummoningScroll.forPouch`
-//!   is `world::summoning::data`.
+//!   the eighteen familiar classes of `world::summoning::specials` (eleven
+//!   combat, seven skilling) are constructed and registered with
+//!   `Familiar.newInstance` in the class scan's order. Their `construct`,
+//!   `getIds`, `specialMove`, a forager's `getRandom`, the ibis's
+//!   `produceItem` and the `visualizeSpecialMove` overrides
+//!   ([`specials`]), and the base `getText`, `configureFamiliar`,
+//!   `handleFamiliarTick` and `adjustPlayerBattle` are answered natively
+//!   ([`Class`]). Every other familiar class is refused by name;
+//!   `SummoningScroll.forPouch` is `world::summoning::data`.
+//! - The familiar combat rules (`isAttackable`, `continueAttack`, the swing
+//!   handler, assisting the owner) and the hit pulse are joined to the live
+//!   combat ([`specials`]).
 //! - A familiar's NPC is a base NPC made at runtime (`new NPC(id, null)`,
 //!   [`Live::npc_new`]); it is never an `AbstractNPC` and stays out of
 //!   `npc_classes`. Its `NPC.tick()` runs `Familiar.handleTickActions()` in
@@ -37,18 +41,19 @@
 //!   `PlayerSaver.saveFamiliarManager`'s current familiar is read off the
 //!   manager before each save.
 //!
-//! Not ported here (refused by name): the familiar classes' special move
-//! bodies, the familiar dialogues (343823 and the per-NPC "interact"), the
-//! dismiss dialogue (`DismissDialoguePlugin`; the tab's "Dismiss now"
-//! works), familiar combat rules (a
-//! familiar as attacker or target), pet feeding, `FamiliarItemOptionPlugin`'s
-//! "release" and the incubator (obelisks and pouch creation are
-//! `world::summoning`, super::items::summoning).
+//! Not ported here (refused by name): the familiar dialogues (343823 and
+//! the per-NPC "interact"), the dismiss dialogue (`DismissDialoguePlugin`;
+//! the tab's "Dismiss now" works) and the incubator (obelisks and pouch
+//! creation are `world::summoning`, super::items::summoning; pet feeding and
+//! `FamiliarItemOptionPlugin` are [`pets`]).
+pub mod pets;
 pub mod pouches;
+pub mod specials;
 
 use super::{P, combat::Attr, host::Live};
 use crate::player::save::ActiveFamiliar;
 use crate::world::summoning::burden as sb;
+use crate::world::summoning::specials as sp;
 use crate::{
     definitions::{item::Shared, option_handler},
     inventory::{
@@ -82,16 +87,12 @@ fn refuse<T>(what: &str) -> Result<T> {
 }
 
 /// The class scan names of the classes installed here.
-pub const SPIRIT_WOLF: &str = "content.global.skill.summoning.familiar.SpiritWolfNPC";
-pub const THORNY_SNAIL: &str = "content.global.skill.summoning.familiar.ThornySnailNPC";
 pub const SUMMON_PLUGIN: &str = "content.global.skill.summoning.familiar.SummonFamiliarPlugin";
 pub const NPC_PLUGIN: &str = "content.global.skill.summoning.familiar.FamiliarNPCOptionPlugin";
 pub const TAB_LISTENER: &str = "SummoningTabListener";
 /// WolfWhistle.java's index in the quest repository
 /// (`super(Quests.WOLF_WHISTLE, 146, 145, 1)`).
 pub const WOLF_WHISTLE: i32 = 146;
-/// `WeaponInterface.STYLE_ACCURATE`.
-const STYLE_ACCURATE: i32 = 0;
 /// The summoning tab (`SummoningTabListener`'s `on(662)`).
 pub const SUMMONING_TAB: i32 = 662;
 /// The options FamiliarNPCOptionPlugin puts on `NPCDefinition`.
@@ -100,30 +101,26 @@ pub const NPC_OPTIONS: [&str; 5] = ["pick-up", "interact-with", "interact", "sto
 /// The content class of a familiar object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {
-    /// `SpiritWolfNPC`: `super(owner, id, 600, 12047, 3, STYLE_ACCURATE)`.
-    SpiritWolf,
-    /// `ThornySnailNPC`: `BurdenBeast(owner, id, 1600, 12019, 3, 3)`.
-    ThornySnail,
+    /// A familiar class of `world::summoning::specials` (the combat ones:
+    /// `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`,
+    /// `SpiritJellyNPC`, `SpiritLarupiaNPC`, the six minotaurs; the skilling
+    /// ones: `AlbinoRatNPC`, `GraniteCrabNPC`, `GraniteLobsterNPC`,
+    /// `IbisNPC`, `MagpieNPC`, `EvilTurnipNPC`, `SpiritKyattNPC`).
+    Content(sp::Class),
     /// `Pet` (no content class).
     Pet,
 }
 impl Class {
     fn name(self) -> &'static str {
         match self {
-            Self::SpiritWolf => SPIRIT_WOLF,
-            Self::ThornySnail => THORNY_SNAIL,
+            Self::Content(class) => class.name(),
             Self::Pet => "content.global.skill.summoning.pet.Pet",
         }
     }
-    /// The no-argument constructor's NPC id (`this(null, id)`).
-    fn prototype_id(self) -> i32 {
-        match self {
-            Self::SpiritWolf => 6829,
-            Self::ThornySnail => 6806,
-            Self::Pet => -1,
-        }
-    }
 }
+
+/// `MinotaurFamiliarNPC`, whose `newInstance` defines its six classes.
+pub const MINOTAURS: &str = "content.global.skill.summoning.familiar.MinotaurFamiliarNPC";
 
 /// A container the framework names: the player's inventory, or a beast of
 /// burden's own `new Container(size)`.
@@ -428,34 +425,50 @@ fn wire(item: &Option<Item>) -> Option<WireItem> {
     })
 }
 
-/// `new <Class>(owner, id)`.
+/// `new <Class>(owner, id)`: the super constructor the class calls, then
+/// the boosts its constructor adds; the `isPoisonImmune` and
+/// `getCombatStyle` overrides are set on the object.
 fn construct_class(
     host: &mut Live,
     class: Class,
     owner: Option<P>,
     id: i32,
 ) -> Result<Familiar<Live>> {
-    match class {
-        Class::SpiritWolf => {
-            // SpiritWolfNPC also reads the owner's "in-cutscene" attribute
-            // (the Wolf Whistle cutscene, not ported: never set here), so its
-            // cutscene branches of init, startFollowing, call and
-            // getSpawnLocation never run.
-            let spec = Spec {
-                attack_style: STYLE_ACCURATE,
-                ..Spec::new(id, 600, 12047, 3)
-            };
-            Familiar::new(host, class, owner, spec, Shape::Plain)
-        }
-        Class::ThornySnail => Familiar::new(
-            host,
-            class,
-            owner,
-            Spec::new(id, 1600, 12019, 3),
-            Shape::Burden { container_size: 3 },
-        ),
-        Class::Pet => Err(Error::Binding("Pet has no construct(owner, id)".into())),
+    let Class::Content(content) = class else {
+        return Err(Error::Binding("Pet has no construct(owner, id)".into()));
+    };
+    // SpiritWolfNPC also reads the owner's "in-cutscene" attribute (the
+    // Wolf Whistle cutscene, not ported: never set here), so its cutscene
+    // branches of init, startFollowing, call and getSpawnLocation never run.
+    let c = content.construction();
+    let spec = Spec {
+        attack_style: c.attack_style,
+        ..Spec::new(id, c.ticks, c.pouch_id, c.special_cost)
+    };
+    let shape = match (&c.forager, c.burden) {
+        (Some(items), _) => Shape::Forager {
+            items: items
+                .iter()
+                .map(|&(id, amount)| Item::new(id, amount))
+                .collect(),
+        },
+        (None, Some(container_size)) => Shape::Burden { container_size },
+        (None, None) => Shape::Plain,
+    };
+    let familiar = Familiar::new(host, class, owner, spec, shape)?;
+    for (skill_id, bonus) in c.boosts {
+        familiar.add_boost(fm::SkillBonus {
+            skill: skill_id,
+            bonus,
+        });
     }
+    if c.poison_immune {
+        familiar.set_poison_immune();
+    }
+    if c.style == sp::Style::Melee {
+        familiar.set_combat_style(CombatStyle::Melee);
+    }
+    Ok(familiar)
 }
 
 /// The familiar's MovementPulse arrived: `pulse()` answers false.
@@ -588,29 +601,52 @@ impl Live {
     /// The familiar classes, SummonFamiliarPlugin, FamiliarNPCOptionPlugin
     /// and SummoningTabListener, each when the class scan names it.
     pub fn install_familiars(&mut self) -> std::result::Result<(), String> {
-        // In the class scan's order (FamiliarNPCOptionPlugin, SpiritWolfNPC,
-        // SummonFamiliarPlugin, ThornySnailNPC on the pinned build).
-        let installed = |name: &str| match name {
-            SPIRIT_WOLF => Some((Some(Class::SpiritWolf), SPIRIT_WOLF)),
-            THORNY_SNAIL => Some((Some(Class::ThornySnail), THORNY_SNAIL)),
-            SUMMON_PLUGIN => Some((None, SUMMON_PLUGIN)),
-            NPC_PLUGIN => Some((None, NPC_PLUGIN)),
-            _ => None,
+        // In the class scan's order of the pinned build (the section's
+        // order): the familiar classes of `world::summoning::specials`
+        // (MinotaurFamiliarNPC's newInstance defines its six classes in
+        // order), FamiliarNPCOptionPlugin and SummonFamiliarPlugin.
+        let installed = |name: &str| -> Option<(Vec<Class>, &'static str)> {
+            match name {
+                SUMMON_PLUGIN => Some((Vec::new(), SUMMON_PLUGIN)),
+                NPC_PLUGIN => Some((Vec::new(), NPC_PLUGIN)),
+                MINOTAURS => Some((
+                    [
+                        sp::Metal::Bronze,
+                        sp::Metal::Iron,
+                        sp::Metal::Steel,
+                        sp::Metal::Mithril,
+                        sp::Metal::Adamant,
+                        sp::Metal::Rune,
+                    ]
+                    .into_iter()
+                    .map(|m| Class::Content(sp::Class::Minotaur(m)))
+                    .collect(),
+                    MINOTAURS,
+                )),
+                _ => sp::Class::ALL
+                    .into_iter()
+                    .find(|c| !matches!(c, sp::Class::Minotaur(_)) && c.name() == name)
+                    .map(|c| (vec![Class::Content(c)], c.name())),
+            }
         };
         let scanned = crate::startup::scan::section("scan.initializable");
-        for (class, name) in scanned.into_iter().filter_map(installed) {
-            match class {
-                Some(class) => {
-                    // `new SpiritWolfNPC()` / `new ThornySnailNPC()`, then
-                    // Familiar.newInstance(null).
-                    let prototype = construct_class(self, class, None, class.prototype_id())
-                        .map_err(|e| format!("{name}: {e:?}"))?;
-                    let registry = self.inner.familiars.registry.clone();
-                    registry
-                        .new_instance(self, &prototype)
-                        .map_err(|e| format!("{name}: {e:?}"))?;
+        for (classes, name) in scanned.into_iter().filter_map(installed) {
+            match name {
+                _ if !classes.is_empty() => {
+                    for class in classes {
+                        // `new XNPC()`, then Familiar.newInstance(null).
+                        let Class::Content(content) = class else {
+                            continue;
+                        };
+                        let prototype = construct_class(self, class, None, content.prototype_id())
+                            .map_err(|e| format!("{name}: {e:?}"))?;
+                        let registry = self.inner.familiars.registry.clone();
+                        registry
+                            .new_instance(self, &prototype)
+                            .map_err(|e| format!("{name}: {e:?}"))?;
+                    }
                 }
-                None if name == SUMMON_PLUGIN => {
+                SUMMON_PLUGIN => {
                     // ItemDefinition.setOptionHandler("summon", this).
                     let plugin = option_handler::Handler::new(SUMMON_PLUGIN, SummonPlugin);
                     option_handler::set_option_handler(
@@ -620,7 +656,7 @@ impl Live {
                     );
                     self.inner.familiars.summon_plugin = Some(plugin);
                 }
-                None => {
+                _ => {
                     // NPCDefinition.setOptionHandler for the five options.
                     let plugin = option_handler::Handler::new(NPC_PLUGIN, NpcPlugin);
                     for option in NPC_OPTIONS {
@@ -676,8 +712,24 @@ impl Live {
         }
         let manager = self.familiar_manager(p)?;
         manager.summon(self, item, false, true)?;
-        // The Falador diary task needs an IbisNPC, which is not installed:
-        // `getFamiliar() instanceof IbisNPC` is false for every familiar here.
+        // The Falador diary task: an IbisNPC summoned on Port Sarim's jetty
+        // (`ZoneBorders(..., 0)` checks no plane).
+        let ibis = manager
+            .familiar()
+            .is_some_and(|f| f.class() == Class::Content(sp::Class::Ibis));
+        let inside = self
+            .familiar_node_location(p.node())
+            .is_some_and(|[x, y, _]| {
+                ((3011..=3017).contains(&x) && (3222..=3229).contains(&y))
+                    || ((3011..=3015).contains(&x) && (3220..=3221).contains(&y))
+            });
+        if ibis && inside {
+            let finished = super::subclasses::with_diaries(self, p, |h, owner| {
+                crate::world::player_managers::diary::finish_task(h, owner, owner, Some(3), 2, 9)
+            });
+            self.inner.drain(p);
+            finished.map_err(bind)?;
+        }
         Ok(true)
     }
     fn wolf_whistle_stage(&mut self, p: &P) -> Result<i32> {
@@ -1192,7 +1244,7 @@ impl fm::Host for Live {
     ) -> Result<()> {
         match pulse {
             Pulse::Follow => self.familiar_follow(mover, destination),
-            Pulse::Hit(_) => refuse("a familiar's hit pulse on a pulse manager"),
+            Pulse::Hit(_) => refuse("a familiar's hit pulse on a pulse manager (never run)"),
         }
     }
     fn pulse_clear(&mut self, node: &P) -> Result<()> {
@@ -1205,7 +1257,17 @@ impl fm::Host for Live {
             .map_err(bind)
     }
     fn submit_pulse(&mut self, delay: i32, nodes: &[P], pulse: Pulse<Self>) -> Result<()> {
-        refuse("Familiar.sendFamiliarHit's pulse (familiar specials are not ported)")
+        // GameWorld.getPulser().submit(new Pulse(delay, nodes) {...}).
+        let Pulse::Hit(hit) = pulse else {
+            return refuse("a familiar follow pulse on the world pulser");
+        };
+        self.submit_combat(
+            delay,
+            nodes.iter().map(|n| Some(n.node())).collect(),
+            "content.global.skill.summoning.familiar.Familiar$sendFamiliarHit$1",
+            super::combat::Submitted::Familiar(specials::FamiliarPulse::Hit(hit)),
+        )
+        .map_err(bind)
     }
     fn face(&mut self, node: &P, target: Option<&P>) -> Result<()> {
         self.entity_face(node, target).map_err(bind)
@@ -1324,7 +1386,15 @@ impl fm::Host for Live {
         style: CombatStyle,
         message: bool,
     ) -> Result<bool> {
-        refuse("Entity.isAttackable from a familiar (familiar combat rules are not joined)")
+        // node.isAttackable(attacker, style, message) by runtime class.
+        crate::world::combat_pulse::Host::entity_attackable(
+            self,
+            node,
+            attacker,
+            Some(style),
+            message,
+        )
+        .map_err(bind)
     }
     fn npc_is_attackable(
         &mut self,
@@ -1333,10 +1403,19 @@ impl fm::Host for Live {
         style: CombatStyle,
         message: bool,
     ) -> Result<bool> {
-        refuse("NPC.isAttackable from a familiar (familiar combat rules are not joined)")
+        // super.isAttackable: NPC.isAttackable.
+        crate::world::npc_behaviour::combat::npc_is_attackable(
+            self,
+            npc,
+            attacker,
+            Some(style),
+            message,
+        )
+        .map_err(bind)
     }
     fn npc_swing_handler(&mut self, npc: &P, swing: bool) -> Result<usize> {
-        refuse("NPC.getSwingHandler from a familiar (familiar combat rules are not joined)")
+        // super.getSwingHandler(swing): NPC.getSwingHandler.
+        super::combat::behaviour::npc_swing_handler(self, npc).map_err(bind)
     }
     fn combat_attacking(&mut self, node: &P) -> Result<bool> {
         Ok(self.inner.combat_is_attacking(node.node()))
@@ -1350,15 +1429,17 @@ impl fm::Host for Live {
             .and_then(|entry| entry.state.victim.clone()))
     }
     fn combat_attack(&mut self, node: &P, victim: &P) -> Result<()> {
-        refuse("CombatPulse.attack from a familiar (familiar combat rules are not joined)")
+        self.combat_attack(node, victim).map_err(bind)
     }
     fn combat_next_attack(&mut self, node: &P, ticks: i32) -> Result<()> {
-        refuse(
-            "CombatPulse.setNextAttack from a familiar special (familiar specials are not ported)",
-        )
+        crate::world::combat_pulse::pulse::set_next_attack(self, node, ticks).map_err(bind)?;
+        self.sync_combat();
+        Ok(())
     }
     fn combat_style(&mut self, node: &P) -> Result<CombatStyle> {
-        refuse("CombatPulse.getStyle from a familiar (familiar combat rules are not joined)")
+        // getProperties().getCombatPulse().getStyle(): the current handler's
+        // style (a player's from its weapon and spell).
+        Ok(crate::world::combat_pulse::Host::combat_pulse(self, node).style)
     }
     fn in_combat(&mut self, node: &P) -> Result<bool> {
         crate::world::npc_behaviour::combat::in_combat(self, node).map_err(bind)
@@ -1367,7 +1448,7 @@ impl fm::Host for Live {
         crate::world::zones::Host::multi_zone(self, &node.0).map_err(bind)
     }
     fn skull_wilderness(&mut self, player: &P) -> Result<bool> {
-        refuse("SkullManager.isWilderness from a familiar (familiar combat rules are not joined)")
+        crate::world::player_managers::skull::answers::is_wilderness(self, &player.0).map_err(bind)
     }
     fn npc_task(&mut self, npc: &P) -> Result<Option<i32>> {
         // NPC.getTask(): Tasks.forId(id) as configure() set it.
@@ -1456,7 +1537,18 @@ impl fm::Host for Live {
         Ok(())
     }
     fn visualize(&mut self, player: &P, anim: i32, gfx: i32) -> Result<()> {
-        refuse("Player.visualize from a familiar special (familiar specials are not ported)")
+        // owner.visualize(Animation.create(anim), Graphics.create(gfx)).
+        crate::world::combat_pulse::Host::visualize_entity(
+            self,
+            player,
+            Some(&crate::world::animation::Animation::new(anim)),
+            Some(crate::world::combat_swing::Graphics {
+                id: gfx,
+                height: 0,
+                delay: 0,
+            }),
+        )
+        .map_err(bind)
     }
     fn animate(&mut self, player: &P, anim: i32) -> Result<()> {
         crate::world::combat_pulse::Host::animate(
@@ -1592,22 +1684,44 @@ impl fm::Host for Live {
 
     // ---- combat services of the hit pulse and specials
     fn battle_state(&mut self, attacker: &P, victim: &P) -> Result<BattleState<Live>> {
-        refuse("new BattleState from a familiar special (familiar specials are not ported)")
+        Ok(BattleState::new(
+            Some(attacker.clone()),
+            Some(victim.clone()),
+        ))
     }
     fn accurate_impact(&mut self, style: CombatStyle, attacker: &P, victim: &P) -> Result<bool> {
-        refuse("isAccurateImpact from a familiar special (familiar specials are not ported)")
+        // CombatStyle.X.getSwingHandler().isAccurateImpact(attacker, victim).
+        let handler = match style {
+            CombatStyle::Melee => super::combat::MELEE,
+            CombatStyle::Range => super::combat::RANGE,
+            CombatStyle::Magic => super::combat::MAGIC,
+        };
+        let typed = crate::world::combat_pulse::Host::handler(self, &handler).style;
+        crate::world::combat_pulse::handler::is_accurate_impact(
+            self,
+            &handler,
+            Some(attacker),
+            Some(victim),
+            typed,
+            1.0,
+            1.0,
+        )
+        .map_err(bind)
     }
     fn set_estimated_hit(&mut self, state: &mut BattleState<Live>, hit: i32) -> Result<()> {
-        refuse("BattleState.setEstimatedHit from a familiar special")
+        state.estimated_hit = hit;
+        Ok(())
     }
     fn neutralize_hits(&mut self, state: &mut BattleState<Live>) -> Result<()> {
-        refuse("BattleState.neutralizeHits from a familiar special")
+        state.neutralize_hits();
+        Ok(())
     }
     fn set_poison_damage(&mut self, state: &mut BattleState<Live>, damage: i32) -> Result<()> {
-        refuse("BattleState.setPoisonDamage from a familiar special")
+        state.poison_damage = damage;
+        Ok(())
     }
     fn state_style(&mut self, state: &mut BattleState<Live>) -> Result<Option<CombatStyle>> {
-        refuse("BattleState.getStyle from a familiar special")
+        Ok(state.style)
     }
     fn handle_impact(
         &mut self,
@@ -1617,7 +1731,20 @@ impl fm::Host for Live {
         style: CombatStyle,
         state: &mut BattleState<Live>,
     ) -> Result<()> {
-        refuse("ImpactHandler.handleImpact from a familiar special")
+        // target.getImpactHandler().handleImpact(source, hit, style, state).
+        let result = crate::world::combat_pulse::impact::handle_impact(
+            self,
+            target,
+            Some(source),
+            hit,
+            Some(style),
+            None,
+            false,
+        )
+        .map(|_| ())
+        .map_err(bind);
+        self.sync_combat();
+        result
     }
     fn projectile(
         &mut self,
@@ -1629,21 +1756,47 @@ impl fm::Host for Live {
         delay: i32,
         speed: i32,
     ) -> Result<()> {
-        refuse("Projectile.magic from a familiar special")
+        // Projectile.magic(source, target, id, start, end, delay, speed).
+        let projectile = self
+            .projectile_speed_based(
+                source,
+                target,
+                id,
+                start_height,
+                end_height,
+                delay,
+                speed,
+                10.0,
+            )
+            .map_err(bind)?;
+        self.projectile_send(projectile).map_err(bind)
     }
     fn ticks(&mut self) -> Result<i32> {
         Ok(self.inner.ticks)
     }
     fn random(&mut self, max: i32) -> Result<i32> {
-        refuse(
-            "RandomFunction.random from the familiar framework (a forager's or a special's draw)",
-        )
+        // RandomFunction.random(maxValue): 0 without a positive bound.
+        if max <= 0 {
+            return Ok(0);
+        }
+        crate::world::combat_swing::Host::next_int(self, max).map_err(bind)
     }
     fn random_range(&mut self, a: i32, b: i32) -> Result<i32> {
-        refuse("RandomFunction.random(a, b) (a forager's passive delay)")
+        // RandomFunction.random(a, b).
+        let n = b.wrapping_sub(a).wrapping_abs();
+        let low = a.min(b);
+        Ok(low.wrapping_add(if n == 0 {
+            0
+        } else {
+            fm::Host::random(self, n)?
+        }))
     }
     fn randomize(&mut self, value: i32) -> Result<i32> {
-        refuse("RandomFunction.randomize from a familiar special")
+        // RandomFunction.randomize(value): 0 below 1.
+        if value < 1 {
+            return Ok(0);
+        }
+        crate::world::combat_swing::Host::next_int(self, value).map_err(bind)
     }
 
     // ---- containers and items
@@ -1770,7 +1923,10 @@ impl fm::Host for Live {
         self.on_store(c, |c| c.free_slots())
     }
     fn has_space_for(&mut self, c: &Store, item: &Item) -> Result<bool> {
-        refuse("Container.hasSpaceFor (a forager's production)")
+        // Container.hasSpaceFor(item): the amount fits its maximumAdd.
+        let handle = self.item_handle(item);
+        self.on_store(c, |c| c.has_space_for(Some(&handle)))?
+            .map_err(bind)
     }
     fn contains(&mut self, c: &Store, id: i32, amount: i32) -> Result<bool> {
         self.on_store(c, |c| c.contains(id, amount))
@@ -1832,7 +1988,16 @@ impl fm::Host for Live {
             .ok_or(Error::Null)
     }
     fn item_definition_name(&mut self, id: i32) -> Result<String> {
-        refuse("ItemDefinition.getName from the familiar framework (pet feeding)")
+        // ItemDefinition.forId(id).getName(): `Definition.name` starts as
+        // "null" (a fresh definition for an id outside the map too).
+        Ok(self
+            .inner
+            .items
+            .for_id(id)
+            .read()
+            .name
+            .clone()
+            .unwrap_or_else(|| "null".into()))
     }
     fn ground_item(
         &mut self,
@@ -1882,15 +2047,18 @@ impl fm::Host for Live {
         familiar: &Familiar<Self>,
         special: &FamiliarSpecial<Self>,
     ) -> Result<bool> {
-        refuse(&format!(
-            "{}.specialMove (familiar specials are not ported)",
-            familiar.class().name()
-        ))
+        let Class::Content(class) = familiar.class() else {
+            return refuse("Pet.specialMove");
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+        };
+        sp::special_move(&mut host, class, special.node.as_ref()).map_err(specials::to_framework)
     }
     fn ids(&mut self, familiar: &Familiar<Self>) -> Result<Vec<i32>> {
         match familiar.class() {
-            Class::SpiritWolf => Ok(vec![6829, 6830]),
-            Class::ThornySnail => Ok(vec![6806, 6807]),
+            Class::Content(class) => Ok(class.construction().ids.to_vec()),
             Class::Pet => refuse("Pet.getIds"),
         }
     }
@@ -1916,7 +2084,30 @@ impl fm::Host for Live {
         Ok(())
     }
     fn forager_random(&mut self, familiar: &Familiar<Self>) -> Result<i32> {
-        refuse("Forager.getRandom (no forager class is installed)")
+        match familiar.class() {
+            Class::Content(class) if class.is_forager() => Ok(class.forager_random()),
+            _ => Err(Error::Cast),
+        }
+    }
+    fn produced(&mut self, familiar: &Familiar<Self>, item: &Item) -> Result<()> {
+        let Class::Content(class) = familiar.class() else {
+            return Ok(());
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+        };
+        sp::produced(&mut host, class, *item).map_err(specials::to_framework)
+    }
+    fn visualize_override(&mut self, familiar: &Familiar<Self>) -> Result<bool> {
+        let Class::Content(class) = familiar.class() else {
+            return Ok(false);
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+        };
+        sp::visualize_override(&mut host, class).map_err(specials::to_framework)
     }
     fn log(&mut self, origin: Origin<'_, Self>, level: LogLevel, message: &str) -> Result<()> {
         let class = match origin {

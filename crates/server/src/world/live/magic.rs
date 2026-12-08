@@ -457,7 +457,7 @@ impl sp::Host for SpellHost<'_> {
     fn kind(&self, node: &P) -> NodeKind {
         match self.live.ckind(node) {
             cs::Kind::Player => NodeKind::Player,
-            cs::Kind::Npc => NodeKind::Npc,
+            cs::Kind::Npc | cs::Kind::Familiar => NodeKind::Npc,
             _ => NodeKind::Entity,
         }
     }

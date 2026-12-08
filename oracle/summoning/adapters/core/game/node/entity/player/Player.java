@@ -85,6 +85,8 @@ public final class Player extends Entity {
         }
         /** Recorded; true when the case's "space" (absent: true) says so. */
         public boolean hasSpaceFor(Item item) { W.emit("hasSpaceFor", item.getId(), item.getAmount()); return !Boolean.FALSE.equals(W.state.get("space")); }
+        /** Compile-only (Pets.hasPet, which no case calls). */
+        public boolean containsAtLeastOneItem(int id) { throw new UnsupportedOperationException("not modelled"); }
         /** An addition always succeeds. */
         public boolean add(Item item) { W.give(item.getId(), item.getAmount()); W.emit("add", item.getId(), item.getAmount()); return true; }
     }
