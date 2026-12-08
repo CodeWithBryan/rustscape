@@ -149,6 +149,12 @@ pub fn on_attack(
     entity: &P,
     target: &P,
 ) -> crate::world::combat_swing::Result<()> {
+    if let Some(familiar) = live.familiar_of_npc(entity.node()) {
+        // A familiar class's onAttack override (GiantChinchompaNPC's).
+        return live
+            .familiar_on_attack(&familiar)
+            .map_err(|e| crate::world::combat_swing::Error::Binding(format!("{e:?}")));
+    }
     if npc_class(live, entity.node()).is_none() {
         return Ok(());
     }

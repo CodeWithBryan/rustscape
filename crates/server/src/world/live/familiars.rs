@@ -123,6 +123,8 @@ impl Class {
 pub const MINOTAURS: &str = "content.global.skill.summoning.familiar.MinotaurFamiliarNPC";
 /// `CockatriceFamiliarNPC`, whose `newInstance` defines its seven classes.
 pub const COCKATRICES: &str = "content.global.skill.summoning.familiar.CockatriceFamiliarNPC";
+/// VoidFamiliarNPC: its newInstance defines the four void familiar classes.
+pub const VOIDS: &str = "content.global.skill.summoning.familiar.VoidFamiliarNPC";
 
 /// A container the framework names: the player's inventory, or a beast of
 /// burden's own `new Container(size)`.
@@ -470,6 +472,13 @@ fn construct_class(
     if c.style == sp::Style::Melee {
         familiar.set_combat_style(CombatStyle::Melee);
     }
+    // The class's own field initializers (the spider's eggDelay).
+    let mut special = specials::SpecialHost {
+        live: host,
+        familiar: Some(familiar.clone()),
+        removed: None,
+    };
+    sp::constructed(&mut special, content).map_err(specials::to_framework)?;
     Ok(familiar)
 }
 
@@ -487,6 +496,37 @@ impl Live {
             1000,
             &self.inner.items,
         ))
+    }
+    /// An operation on a player's equipment through its canonical listeners.
+    fn on_equipment<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(
+            &mut NativeContainer,
+            &crate::definitions::item::Registry,
+            &mut crate::inventory::player_binding::Context<
+                '_,
+                '_,
+                crate::player::owned::Services<'_>,
+            >,
+        ) -> inventory::Result<T>,
+    ) -> Result<T> {
+        if !self.inner.players.contains_key(&p.node()) {
+            return Err(Error::Null);
+        }
+        let canonical = self.inner.canonical(p).player.clone();
+        let mut target = canonical.equipment();
+        let inner = &mut self.inner;
+        let result = canonical
+            .apply(
+                &mut inner.state,
+                &mut inner.frames,
+                super::now_millis,
+                |_, defs, ctx| f(&mut target, defs, ctx),
+            )
+            .map_err(bind);
+        inner.drain(p);
+        result
     }
     /// An operation on a player's inventory through its canonical listeners.
     fn on_inventory<T>(
@@ -600,6 +640,20 @@ impl Live {
             .filter(|f| f.npc().node() == node)
     }
 
+    /// A familiar class's `onAttack(entity)` override, after `Entity`'s
+    /// empty body.
+    pub fn familiar_on_attack(&mut self, familiar: &Familiar<Live>) -> Result<()> {
+        let Class::Content(class) = familiar.class() else {
+            return Ok(());
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+            removed: None,
+        };
+        sp::on_attack(&mut host, class).map_err(specials::to_framework)
+    }
+
     /// The familiar classes, SummonFamiliarPlugin, FamiliarNPCOptionPlugin
     /// and SummoningTabListener, each when the class scan names it.
     pub fn install_familiars(&mut self) -> std::result::Result<(), String> {
@@ -611,7 +665,7 @@ impl Live {
             match name {
                 SUMMON_PLUGIN => Some((Vec::new(), SUMMON_PLUGIN)),
                 NPC_PLUGIN => Some((Vec::new(), NPC_PLUGIN)),
-                MINOTAURS | COCKATRICES => {
+                MINOTAURS | COCKATRICES | VOIDS => {
                     // newInstance defines its classes in order (ALL keeps
                     // them in that order).
                     let defined: Vec<Class> = sp::Class::ALL
@@ -619,10 +673,10 @@ impl Live {
                         .filter(|c| c.definer() == Some(name))
                         .map(Class::Content)
                         .collect();
-                    let name = if name == MINOTAURS {
-                        MINOTAURS
-                    } else {
-                        COCKATRICES
+                    let name = match name {
+                        MINOTAURS => MINOTAURS,
+                        COCKATRICES => COCKATRICES,
+                        _ => VOIDS,
                     };
                     Some((defined, name))
                 }
@@ -2056,6 +2110,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::special_move(&mut host, class, special.node.as_ref()).map_err(specials::to_framework)
     }
@@ -2082,6 +2137,12 @@ impl fm::Host for Live {
             Class::Content(sp::Class::SmokeDevil) => {
                 "SmokeDevilNPC.configureFamiliar (the \"flames\" option handler)"
             }
+            Class::Content(sp::Class::ForgeRegent) => {
+                "ForgeRegentNPC.configureFamiliar (logs on the forge regent)"
+            }
+            Class::Content(sp::Class::Void(sp::Void::Torcher)) => {
+                "VoidTorcherNPC.configureFamiliar (the \"strike\" option handler)"
+            }
             _ => return Ok(()),
         };
         self.inner.not_ported.default_answer(what);
@@ -2095,16 +2156,42 @@ impl fm::Host for Live {
         })
     }
     fn familiar_tick(&mut self, familiar: &Familiar<Self>) -> Result<()> {
-        // handleFamiliarTick(): the base's empty body (a pet has no class).
-        Ok(())
+        // handleFamiliarTick(): the class's body (the base's is empty; a
+        // pet has no class).
+        let Class::Content(class) = familiar.class() else {
+            return Ok(());
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+            removed: None,
+        };
+        sp::familiar_tick(&mut host, class).map_err(specials::to_framework)
     }
     fn adjust_player_battle(
         &mut self,
         familiar: &Familiar<Self>,
         state: &mut BattleState<Live>,
     ) -> Result<()> {
-        // adjustPlayerBattle(state): the base's empty body.
-        Ok(())
+        // adjustPlayerBattle(state): the class's body (the base's is empty).
+        let Class::Content(class) = familiar.class() else {
+            return Ok(());
+        };
+        let battle = sp::Battle {
+            style: state.style.map(|s| match s {
+                CombatStyle::Melee => sp::Style::Melee,
+                CombatStyle::Range => sp::Style::Range,
+                CombatStyle::Magic => sp::Style::Magic,
+            }),
+            weapon: state.weapon.as_ref().map(|w| (w.id, w.name.clone())),
+            victim: state.victim.clone(),
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+            removed: None,
+        };
+        sp::adjust_player_battle(&mut host, class, &battle).map_err(specials::to_framework)
     }
     fn forager_random(&mut self, familiar: &Familiar<Self>) -> Result<i32> {
         match familiar.class() {
@@ -2119,6 +2206,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::produced(&mut host, class, *item).map_err(specials::to_framework)
     }
@@ -2134,6 +2222,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::allowed(&mut host, class, *item).map_err(specials::to_framework)
     }
@@ -2144,6 +2233,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::visualize_override(&mut host, class).map_err(specials::to_framework)
     }
