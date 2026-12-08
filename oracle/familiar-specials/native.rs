@@ -1,0 +1,399 @@
+//! Native replay of the combat familiar special corpus: the case's declared
+//! state answers every query as the oracle's recording world does, and every
+//! recorded call is logged in the same form.
+use rs09_server::world::summoning::specials::{
+    self, Anim, Class, Error, Gfx, Host, Item, Loc, Metal, NodeKind, Priority, Projectile,
+    ProjectileKind, Result, SpecialPulse, Style,
+};
+use serde_json::{Map, Value, json};
+
+pub struct World {
+    state: Map<String, Value>,
+    trace: Vec<Value>,
+    pulses: Vec<SpecialPulse<String>>,
+    draws: Vec<i64>,
+}
+
+fn class(name: &str) -> Class {
+    match name {
+        "SpiritWolfNPC" => Class::SpiritWolf,
+        "ThornySnailNPC" => Class::ThornySnail,
+        "ArcticBearNPC" => Class::ArcticBear,
+        "SpiritJellyNPC" => Class::SpiritJelly,
+        "SpiritLarupiaNPC" => Class::SpiritLarupia,
+        "BronzeMinotaurNPC" => Class::Minotaur(Metal::Bronze),
+        "IronMinotaurNPC" => Class::Minotaur(Metal::Iron),
+        "SteelMinotaurNPC" => Class::Minotaur(Metal::Steel),
+        "MithrilMinotaurNPC" => Class::Minotaur(Metal::Mithril),
+        "AdamantMinotaurNPC" => Class::Minotaur(Metal::Adamant),
+        "RuneMinotaurNPC" => Class::Minotaur(Metal::Rune),
+        "AlbinoRatNPC" => Class::AlbinoRat,
+        "GraniteCrabNPC" => Class::GraniteCrab,
+        "GraniteLobsterNPC" => Class::GraniteLobster,
+        "IbisNPC" => Class::Ibis,
+        "MagpieNPC" => Class::Magpie,
+        "EvilTurnipNPC" => Class::EvilTurnip,
+        "SpiritKyattNPC" => Class::SpiritKyatt,
+        other => panic!("{other}"),
+    }
+}
+
+fn bits(v: f64) -> String {
+    format!("d:{:016x}", v.to_bits())
+}
+fn anim(a: Anim) -> Value {
+    json!([
+        a.id,
+        match a.priority {
+            Priority::Mid => "MID",
+            Priority::High => "HIGH",
+        }
+    ])
+}
+fn gfx(g: Gfx) -> Value {
+    json!([g.id, g.height])
+}
+fn style(s: Style) -> &'static str {
+    match s {
+        Style::Melee => "MELEE",
+        Style::Magic => "MAGIC",
+    }
+}
+
+impl World {
+    fn emit(&mut self, row: Value) {
+        self.trace.push(row);
+    }
+    fn flag(&self, name: &str) -> bool {
+        self.state
+            .get(name)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+    fn draw(&mut self, name: &str, max: i32) -> Result<i32> {
+        self.emit(json!([name, max]));
+        if self.draws.is_empty() {
+            return Err(Error::Binding("index".into()));
+        }
+        Ok(self.draws.remove(0) as i32)
+    }
+}
+
+impl Host for World {
+    type Node = String;
+    type State = ();
+    fn this(&mut self) -> Result<String> {
+        Ok("f".into())
+    }
+    fn owner(&mut self) -> Result<String> {
+        Ok("p".into())
+    }
+    fn kind(&mut self, node: &String) -> NodeKind {
+        match node.as_str() {
+            "t" => match self.state["target"].as_str() {
+                Some("npc") => NodeKind::Npc,
+                Some("player") => NodeKind::Player,
+                _ => NodeKind::Other,
+            },
+            "p" => NodeKind::Player,
+            _ => NodeKind::Npc,
+        }
+    }
+    fn location(&mut self, node: &String) -> Result<Option<Loc>> {
+        Ok(self.state["locations"].get(node.as_str()).map(|v| {
+            let v: Vec<i32> = v
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_i64().unwrap() as i32)
+                .collect();
+            [v[0], v[1], v[2]]
+        }))
+    }
+    fn npc_id(&mut self, _npc: &String) -> Result<i32> {
+        Ok(self.state["targetId"].as_i64().unwrap() as i32)
+    }
+    fn walk_radius(&mut self, _npc: &String) -> Result<i32> {
+        Ok(self.state["walkRadius"].as_i64().unwrap() as i32)
+    }
+    fn in_cutscene(&mut self) -> Result<bool> {
+        Ok(self.flag("cutscene"))
+    }
+    fn wolf_dialogue(&mut self) -> Result<bool> {
+        Ok(self.flag("wolfDial"))
+    }
+    fn can_attack(&mut self, target: Option<&String>) -> Result<bool> {
+        self.emit(json!(["can_attack", target]));
+        Ok(self.flag("canAttack"))
+    }
+    fn can_combat_special(&mut self, target: Option<&String>) -> Result<bool> {
+        self.emit(json!(["can_combat_special", target]));
+        Ok(self.flag("canCombatSpecial"))
+    }
+    fn visualize_special_move(&mut self) -> Result<()> {
+        self.emit(json!(["visualize_special_move"]));
+        Ok(())
+    }
+    fn send_familiar_hit(
+        &mut self,
+        target: Option<&String>,
+        max_hit: i32,
+        graphics: Option<Gfx>,
+    ) -> Result<()> {
+        self.emit(json!([
+            "send_familiar_hit",
+            target,
+            max_hit,
+            graphics.map(gfx)
+        ]));
+        Ok(())
+    }
+    fn familiar_projectile(&mut self, target: Option<&String>, id: i32) -> Result<()> {
+        self.emit(json!(["familiar_projectile", target, id]));
+        Ok(())
+    }
+    fn message(&mut self, player: &String, text: &str) -> Result<()> {
+        self.emit(json!(["message", player, text]));
+        Ok(())
+    }
+    fn play_audio(&mut self, player: &String, sound: i32) -> Result<()> {
+        self.emit(json!(["play_audio", player, sound]));
+        Ok(())
+    }
+    fn face_temporary(
+        &mut self,
+        entity: &String,
+        target: Option<&String>,
+        reset: Option<&String>,
+        ticks: i32,
+    ) -> Result<()> {
+        self.emit(json!(["face_temporary", entity, target, reset, ticks]));
+        Ok(())
+    }
+    fn visualize(&mut self, entity: &String, a: Anim, g: Gfx) -> Result<()> {
+        self.emit(json!(["visualize", entity, anim(a), gfx(g)]));
+        Ok(())
+    }
+    fn animate(&mut self, entity: &String, a: Anim) -> Result<()> {
+        self.emit(json!(["animate", entity, anim(a)]));
+        Ok(())
+    }
+    fn graphics(&mut self, entity: &String, g: Gfx, delay: i32) -> Result<()> {
+        self.emit(json!(["graphics", entity, gfx(g), delay]));
+        Ok(())
+    }
+    fn projectile(
+        &mut self,
+        source: &String,
+        target: Option<&String>,
+        p: Projectile,
+    ) -> Result<()> {
+        let kind = match p.kind {
+            ProjectileKind::Magic => "magic",
+            ProjectileKind::Ranged => "ranged",
+        };
+        self.emit(json!([
+            "projectile",
+            kind,
+            source,
+            target,
+            p.id,
+            p.start_height,
+            p.end_height,
+            p.delay,
+            p.angle,
+            p.speed
+        ]));
+        Ok(())
+    }
+    fn next_attack(&mut self, entity: &String, ticks: i32) -> Result<()> {
+        self.emit(json!(["next_attack", entity, ticks]));
+        Ok(())
+    }
+    fn static_level(&mut self, entity: &String, skill: i32) -> Result<i32> {
+        self.emit(json!(["static_level", entity, skill]));
+        Ok(self.state["level"].as_i64().unwrap() as i32)
+    }
+    fn update_level(
+        &mut self,
+        entity: &String,
+        skill: i32,
+        amount: i32,
+        maximum: i32,
+    ) -> Result<()> {
+        self.emit(json!(["update_level", entity, skill, amount, maximum]));
+        Ok(())
+    }
+    fn stun(&mut self, entity: &String, ticks: i32) -> Result<()> {
+        self.emit(json!(["stun", entity, ticks]));
+        Ok(())
+    }
+    fn walk_to(&mut self, entity: &String, d: Loc) -> Result<()> {
+        self.emit(json!(["find_path", entity, d[0], d[1], d[2]]));
+        self.emit(json!(["walk", entity, d[0], d[1], d[2]]));
+        Ok(())
+    }
+    fn cutscene_stop(&mut self, fade: bool) -> Result<()> {
+        self.emit(json!(["cutscene_stop", fade]));
+        Ok(())
+    }
+    fn wolf_dialogue_handle(&mut self) -> Result<()> {
+        self.emit(json!(["dialogue_handle", 0, 0]));
+        Ok(())
+    }
+    fn battle_state(&mut self, attacker: &String, victim: &String) -> Result<()> {
+        self.emit(json!(["battle_state", attacker, victim]));
+        Ok(())
+    }
+    fn accurate_impact(&mut self, s: Style, attacker: &String, victim: &String) -> Result<bool> {
+        self.emit(json!(["accurate_impact", style(s), attacker, victim]));
+        Ok(self.flag("accurate"))
+    }
+    fn set_estimated_hit(&mut self, _state: &mut (), hit: i32) -> Result<()> {
+        self.emit(json!(["set_estimated_hit", hit]));
+        Ok(())
+    }
+    fn handle_impact(
+        &mut self,
+        target: &String,
+        source: &String,
+        hit: i32,
+        s: Style,
+        _state: &mut (),
+    ) -> Result<()> {
+        self.emit(json!(["handle_impact", target, source, hit, style(s)]));
+        Ok(())
+    }
+    fn forager_produce(&mut self, item: Item) -> Result<bool> {
+        self.emit(json!(["forager_produce", item.id, item.amount]));
+        Ok(self.flag("produce"))
+    }
+    fn is_owner_attackable(&mut self) -> Result<bool> {
+        self.emit(json!(["is_owner_attackable"]));
+        Ok(self.flag("ownerAttackable"))
+    }
+    fn call(&mut self) -> Result<bool> {
+        self.emit(json!(["familiar_call"]));
+        Ok(true)
+    }
+    fn lock(&mut self, entity: &String, ticks: i32) -> Result<()> {
+        self.emit(json!(["lock", entity, ticks]));
+        Ok(())
+    }
+    fn update_level_by(&mut self, entity: &String, skill: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["update_level_by", entity, skill, amount]));
+        Ok(())
+    }
+    fn heal(&mut self, entity: &String, amount: i32) -> Result<()> {
+        self.emit(json!(["heal", entity, amount]));
+        Ok(())
+    }
+    fn add_experience(&mut self, player: &String, skill: i32, experience: f64) -> Result<()> {
+        self.emit(json!(["add_experience", player, skill, bits(experience)]));
+        Ok(())
+    }
+    fn object_at(&mut self, l: Loc) -> Result<bool> {
+        self.emit(json!(["object_at", l[0], l[1], l[2]]));
+        Ok(self
+            .state
+            .get("objects")
+            .and_then(Value::as_array)
+            .is_some_and(|tiles| tiles.iter().any(|t| *t == json!(l))))
+    }
+    fn ground_item(&mut self, item: Item, l: Loc, player: &String) -> Result<()> {
+        self.emit(json!([
+            "ground_item",
+            item.id,
+            item.amount,
+            l[0],
+            l[1],
+            l[2],
+            player
+        ]));
+        Ok(())
+    }
+    fn random(&mut self, max: i32) -> Result<i32> {
+        self.draw("random", max)
+    }
+    fn randomize(&mut self, max: i32) -> Result<i32> {
+        self.draw("randomize", max)
+    }
+    fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
+        self.emit(json!(["submit", delay]));
+        self.pulses.push(pulse);
+        Ok(())
+    }
+}
+
+/// Every operation of one case: `{value, error, trace}` as the oracle writes them.
+pub fn replay(case: &Value) -> Value {
+    let state = case["state"].as_object().unwrap().clone();
+    let draws = state["draws"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap())
+        .collect();
+    let mut w = World {
+        state,
+        trace: Vec::new(),
+        pulses: Vec::new(),
+        draws,
+    };
+    let class = class(case["class"].as_str().unwrap());
+    let id = case["id"].as_i64().unwrap();
+    let target: Option<String> = w.state["target"].as_str().map(|_| "t".to_owned());
+    let mut out = Vec::new();
+    for op in case["ops"].as_array().unwrap() {
+        w.trace.clear();
+        let result: Result<Value> = match op["op"].as_str().unwrap() {
+            "construct" => {
+                let c = class.construction();
+                w.emit(json!([
+                    "familiar",
+                    id,
+                    c.ticks,
+                    c.pouch_id,
+                    c.special_cost,
+                    c.attack_style
+                ]));
+                if let Some(size) = c.burden {
+                    w.emit(json!(["burden", size]));
+                }
+                if let Some(items) = &c.forager {
+                    w.emit(json!(["forager", items]));
+                }
+                let boosts: Vec<Value> =
+                    c.boosts.iter().map(|(s, b)| json!([s, bits(*b)])).collect();
+                Ok(json!([c.ids, "", c.poison_immune, style(c.style), boosts]))
+            }
+            "special" => specials::special_move(&mut w, class, target.as_ref()).map(Value::from),
+            "passive" => specials::passive_action(&mut w, class).map(|()| Value::Null),
+            "produce" => specials::produce_random(&mut w, class).map(Value::from),
+            "random" => Ok(json!(class.forager_random())),
+            "visualize" => specials::visualize_override(&mut w, class).map(|done| {
+                if !done {
+                    w.emit(json!(["visualize_special_move"]));
+                }
+                Value::Null
+            }),
+            "pulse" => {
+                if w.pulses.is_empty() {
+                    Err(Error::Binding("index".into()))
+                } else {
+                    let p = w.pulses.remove(0);
+                    specials::pulse(&mut w, &p).map(Value::from)
+                }
+            }
+            other => panic!("{other}"),
+        };
+        let (value, error) = match result {
+            Ok(v) => (v, Value::Null),
+            Err(Error::Null) => (Value::Null, json!("Null")),
+            Err(Error::Cast) => (Value::Null, json!("Cast")),
+            Err(Error::Binding(_)) => (Value::Null, json!("Index")),
+        };
+        out.push(json!({"error": error, "trace": w.trace.clone(), "value": value}));
+    }
+    Value::Array(out)
+}

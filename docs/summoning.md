@@ -8,8 +8,9 @@
   suite::summoning::`, `cargo xtask summoning-oracle --check` (JDK 11) and the
   live_world `summoning` scenario (`RS09_LIVE_SCENARIOS=summoning`); after
   touching the familiar side also the rules of docs/familiars.md. Preserve the
-  1,989 cases (the first 1,904 unchanged from before the training room but
-  for the registrations case; the 85 room cases are last). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
+  2,058 cases (the first 1,904 unchanged from before the training room but
+  for the registrations case; the 85 room cases next; the 69 pet cases of
+  `pets.rs` last, the first 1,989 unchanged by them). For `BurdenInterfacePlugin` (`world/summoning/burden.rs`, its
   live binding in `world/live/familiars.rs`) run the same, plus the live_world
   `familiar` scenario.
 - Keep the quirks the corpus pins:
@@ -52,12 +53,68 @@
   `containsItem` and adds the bones only when none are held. Keep the
   refusals of `ActivityManager.start("fluffy cutscene")` and
   `CutscenePlugin.stop` by name until the activity framework is installed.
+- Pets (`world/summoning/pets.rs`, FamiliarFeedPlugin and
+  FamiliarItemOptionPlugin; live binding `world/live/familiars/pets.rs`):
+  keep `FEED_FOODS` and `FEED_NPCS` the original's arrays in order (60 and
+  173 ids); food on an NPC that is not a familiar is a ClassCastException,
+  on a familiar that is not a pet false, on a pet `eat` then true;
+  registration skips a pet whose baby definition is null but throws
+  (NullPointerException) at a null grown or overgrown one after the
+  earlier puts (the corpus's adapter answers null for listed ids; the
+  original's `ItemDefinition.forId` never does, so the live host answers
+  every definition present and a put on an id outside the map is lost on
+  a fresh definition, as in the original); "drop" summons the item as a pet, "release" of 7771
+  summons it, of anything else removes the item and only then says "Run
+  along; I'm setting you free."; every option answers true. In the live
+  world the item option handlers are installed but never reached for a
+  pet: DropListener (an InteractionListener, run first) takes "drop", and
+  no pet item has a "release" option in the cache (7771 has "Release",
+  which is not "release"). After touching them run the summoning suite
+  and oracle check and the live_world `familiar` scenario.
 - The live world installs the classes the class scan names: the component
   plugin of 669 and 673, ObeliskHandler as `UseWithHandler` 28 on the seven
   ids, ObeliskOptionPlugin through `SceneryDefinition.setOptionHandler`, and
   decodes `CS2Mapping.forId(1186)` from the cache's archive 17 at boot.
   `SummoningPointsRechargeEvent` is dispatched; no hook of this world listens
   for it (the Fremennik diary's is not ported).
+- For the combat familiar classes (`world/summoning/specials.rs`:
+  `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`, `SpiritJellyNPC`,
+  `SpiritLarupiaNPC` and the six minotaurs of `MinotaurFamiliarNPC`; the
+  live binding `world/live/familiars/specials.rs`), run `cargo test -p
+  rs09-server --test all suite::familiar_specials::`, `cargo xtask
+  familiar-specials-oracle --check` (JDK 11) and the live_world
+  `familiarcombat` and `familiar` scenarios, plus the familiars rules of
+  docs/familiars.md. Preserve the 373 combat cases (the first 373 lines). Keep each class's super
+  call (ticks, pouch, cost, attack style, a beast's container size), its
+  boosts in order, the `isPoisonImmune` (the snail, every minotaur) and
+  `getCombatStyle` (MELEE for the steel and adamant minotaurs only)
+  overrides; the order of every call in each `specialMove`; Howl's
+  instanceof NPC test before the walk radius (> 20 refuses) and the
+  cutscene branch before `canAttack`; `(Entity) special.getNode()` of a
+  plain node is a cast failure; Slime Spray's pulse delay `2 +
+  floor(distance * 0.5)` read after the projectile, `setNextAttack(4)` and
+  its own hit pulse (randomize(8) only when accurate, MAGIC, graphic 1387);
+  `bullRush` draws `random(maxHit)` for the hit and, except bronze and rune,
+  `random(10) < 6` for the stun pulse; the arctic bear's projectile speed
+  25; the jelly and larupia drain the target's static level minus 3 / 1.
+- The skilling familiar classes share that module and corpus
+  (`AlbinoRatNPC`, `GraniteCrabNPC`, `GraniteLobsterNPC`, `IbisNPC`,
+  `MagpieNPC`, `EvilTurnipNPC`, `SpiritKyattNPC`); also run the live_world
+  `familiarskill` scenario. The corpus has 665 cases: the 373 combat cases
+  first and unchanged, the 292 skilling cases after them. Keep: a forager's
+  items and `getRandom` (11; the magpie 14, the turnip 20); the kyatt's
+  prototype id 7366 (its `getIds` starts with 7365); each
+  `handlePassiveAction`'s chance draw before the item draw (the crab
+  `random(4) == 1` and 5.5 Fishing experience only for cod and pike, the
+  lobster `random(40) == 1` and a tenth of the fish's experience, the ibis
+  `random(15) < 4` and `Forager.produceItem()`); the ibis's `produceItem`
+  override (10 Fishing experience for a swordfish it produced, also when
+  `Forager`'s tick produced it: `familiars::Host::produced`); the crab's and
+  the magpie's `visualizeSpecialMove` overrides (the magpie raises Thieving
+  by 2 there, not in its special; `familiars::Host::visualize_override`);
+  Fish Rain's pulse drawing `random(2), random(2)` for the tile before
+  `RegionManager.getObject` and the fish draw only for a free tile; the
+  rat's lock and visualize only after a successful production.
 
 ## Overview
 
@@ -71,6 +128,9 @@
 | `familiar/BurdenInterfacePlugin` (665 and 671) | `burden::handle`, `burden::input` |
 | `CS2Mapping.load` | `live::items::summoning::decode_cs2` (no corpus) |
 | `SummoningTrainingRoom` (`newInstance`'s seven handler keys, `handle`) | `training_room::OPTIONS`, `training_room::handle` (`FluffyCutscene` not ported) |
+| `familiar/FamiliarFeedPlugin` (`newInstance`, `handle`) | `pets::FEED_FOODS`, `pets::FEED_NPCS`, `pets::feed` |
+| `familiar/FamiliarItemOptionPlugin` (`newInstance`, `handle`) | `pets::register_item_options`, `pets::item_option` |
+| `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`, `MinotaurFamiliarNPC` (constructors, `getIds`, overrides, `specialMove`, the pulses they submit) | `specials::Class` (`construction`, `special_move`, `pulse`) |
 
 Every outside call is a `creation::Host` method: interfaces, run scripts,
 access masks, messages, the Summoning levels, the inventory, experience,
@@ -85,7 +145,7 @@ SummoningCreator, SummoningCreationPlugin, ObeliskOptionPlugin,
 SummoningPouch, SummoningScroll, BurdenInterfacePlugin, SummoningTrainingRoom, InputType, Event, Pulse, SkillPulse,
 NodeUsageEvent, Plugin and Initializable unchanged over recording adapters
 (the scope string in fixtures/summoning/provenance.json lists them). The
-fixture holds 1,989 cases: the registrations (with the training room's
+fixture holds 2,058 cases: the registrations (with the training room's
 seven handler keys) and both enums constant by
 constant with every slot lookup and `SummoningScroll.forPouch` of every
 pouch; renew and infuse over levels; every opcode
@@ -107,6 +167,17 @@ the cutscene's start answering false, and the search with the bones held,
 one bone, no space and already searched. The cutscene classes are compiled
 over adapters (ActivityManager records `activityStart`, a cutscene's `stop`
 `cutsceneStop`, ClimbActionHandler `climbLadder` and `climb`) and never run.
+The last 69 cases are the pets: FamiliarItemOptionPlugin's registration
+with every definition present and with a missing baby (1555, 12522) or
+grown (1561) definition and a missing 7771, food (a cat's, a dog's, coins,
+-1) on a pet, a familiar and another NPC, and "drop", "release", "Release"
+and "examine" on kittens, cats, 7771, 7772, a puppy and coins, held and
+not, and a release of a stack of two. FamiliarFeedPlugin,
+FamiliarItemOptionPlugin and Pets are compiled unchanged (Pet and
+SystemLogger only observed): `ItemDefinition.forId` answers null for the
+case's missing definitions and records `getHandlers().put`, and
+FamiliarManager's `eat` and `summon` are recorded (world/familiars' corpus
+covers them).
 `tests/summoning.rs` replays every operation's result, failure class and
 recorded calls.
 
@@ -164,14 +235,164 @@ and 40 coins (Store-1, Store-X) in a thorny snail, withdraws them (Withdraw-1,
 Withdraw-all), is refused the tab's special move without a scroll and
 dismisses the snail with the interface open.
 
+## Combat familiar special moves
+
+`world/summoning/specials.rs` ports eleven combat familiar classes: their
+constructor arguments and boosts, `getIds`, the `isPoisonImmune` and
+`getCombatStyle` overrides, the `specialMove` bodies (Howl, Slime Spray,
+the arctic bear's Arctic Blast, the jelly's Dissolve, the larupia's Rending
+and the minotaurs' Bull Rush) and the pulses they submit (the howled NPC
+running three tiles away along `Direction.getLogicalDirection`, the
+snail's magic hit, the minotaurs' stun). The framework members the bodies
+call (`canCombatSpecial`, `canAttack`, `sendFamiliarHit`,
+`visualizeSpecialMove`, `projectile`) are `world::familiars`' and reached
+through `specials::Host`.
+
+Oracle: `cargo xtask familiar-specials-oracle --check`
+(oracle/familiar-specials, JDK 11, `-XX:hashCode=2`) compiles the six
+class files, `FamiliarSpecial`, `SkillBonus`, `Pulse`, `Plugin` and
+`Initializable` unchanged over recording adapters (the Skills ids,
+WeaponInterface's styles and `getLogicalDirection` spliced verbatim;
+`Familiar` and `BurdenBeast` are adapters recording the super call and the
+framework members). 373 cases: each class constructed with both ids; the
+special refused, against a player, a plain node and null; against an NPC on
+seven tiles around the familiar with accurate and inaccurate impacts; five
+draw sequences (the minotaurs' hit and stun draws); two specials in a row;
+four target levels; and for the wolf the walk radius 0/20/21/100, the
+cutscene with NPC 6990 or another, with and without the wolf dialogue and
+`canAttack`, and `canAttack` false on every tile. After each special the
+submitted pulses run in order (a pulse with none submitted is the driver's
+index failure). `tests/familiar_specials.rs` replays every operation's
+value, failure class and recorded calls.
+
+The live world (`world/live/familiars/specials.rs`) installs the eleven
+classes from the class scan (`MinotaurFamiliarNPC.newInstance` defines its
+six in order) and answers `specialMove` with them. Joined with it:
+
+- the familiar combat rules: the live combat sees a familiar's NPC as
+  `Kind::Familiar` (the zones as `EntityKind::Familiar`); a familiar
+  victim answers `Familiar.isAttackable` (the owner's "betray" message, the
+  Wilderness and multicombat checks for a player attacker, then
+  `NPC.isAttackable`); a familiar attacker's `continueAttack` is
+  `Familiar.continueAttack` (through the zones' `continueAttack`); its swing
+  handler is `Familiar.getSwingHandler`. The framework's `combat_attack`,
+  `setNextAttack`, the combat pulse's style, `SkullManager.isWilderness`,
+  `NPC.isAttackable` and `NPC.getSwingHandler` are answered, so a combat
+  familiar assists its owner in a multicombat zone (`Familiar.handleTickActions`).
+  A familiar killed in combat finishes its death with `Familiar.finalizeDeath`
+  (`dismiss()`: the owner's manager, the summoning tab and varps, a beast of
+  burden's drop; no drop table and no respawn), dispatched in
+  `subclasses::npc_finalize_death` before the NPC classes.
+- the special move packet: a scroll used on an NPC or player from 662
+  (`executeSpecialMove(new FamiliarSpecial(target, iface, child, item))`);
+  the tab's special button passes the owner.
+- `sendFamiliarHit`'s pulse and the classes' pulses run on the world pulser
+  (`Submitted::Familiar`); `Entity.faceTemporary(entity, reset, ticks)`
+  faces `reset` afterwards (`Submitted::FaceTo`); BattleState,
+  `isAccurateImpact` of the style's swing handler, `handleImpact`,
+  `Projectile.magic`/`ranged` (speed by distance, or `setSpeed`), the stun
+  (`ContentAPI.stun`), `Pathfinder.find(...).walk`, `RandomFunction.random`,
+  `random(a, b)` and `randomize`, and the owner's special visualization.
+
+## Skilling familiars: forager production, passives, boosts
+
+The same module ports seven skilling familiar classes: the foragers
+`AlbinoRatNPC` (Cheese Feast: four cheese into its container, then a lock
+of the owner), `GraniteCrabNPC` (Fishing +1; Stony Shell: Defence +4),
+`GraniteLobsterNPC` (Fishing +4; Crushing Claw, a ranged hit of up to 14),
+`IbisNPC` (Fishing +3; Fish Rain: two fish on free tiles around the owner
+after three ticks), `MagpieNPC` (Thieving +3; Thieving Fingers: Thieving +2
+from its `visualizeSpecialMove`) and `EvilTurnipNPC` (Evil Flames, a magic
+hit of up to 10 that drains a Magic level), and `SpiritKyattNPC` (Hunter +5;
+Ambush: `isOwnerAttackable`, then `call`). A forager's `handlePassiveAction`
+(the crab's, lobster's and ibis's fish) runs from the fishing listener and
+pulse; `Forager.handleFamiliarTick` (world::familiars) produces one of its
+items every 100 to 440 ticks with a chance of 4 in `getRandom`.
+
+The corpus is the familiar-specials one (cases 373 to 664): each class
+constructed with each id; `getRandom`; `visualizeSpecialMove`;
+`Forager.produceItem()` with five draws and both production answers; the
+passive with every chance and item draw (out-of-range items included);
+the special for every production, `isOwnerAttackable` and
+`canCombatSpecial` answer, against a player, a plain node and null and on
+seven tiles; two specials in a row; Fish Rain's pulse with four object
+layouts and four draw sequences, and with too few draws. `Forager` is an
+adapter keeping `produceItem()`, `handlePassiveAction` and `getRandom` as
+the original's text; its `produceItem(item)` records and answers from the
+case (world/familiars' corpus covers its body). The `Fish` and `Gems`
+constants are spliced from the pinned `Fish.kt` and `Gems.java`.
+
+Live (`world/live/familiars.rs`, `familiars/specials.rs`,
+`items/woodcutting.rs`): the seven classes are installed from the class
+scan; a forager is constructed as `Shape::Forager` (a container of 30);
+`Container.hasSpaceFor` and `getRandom` are answered, so the forager tick
+produces; the boosts are on the objects (`FamiliarManager.getBoost`, which
+fishing, woodcutting and mining read). The gathering host answers
+FishingListener's forager services: `player.direction`, `Pathfinder.find`
+and `path.walk` (the forager steps ahead of the player) and
+`forager.handlePassiveAction`. The live_world `familiarskill` scenario
+(Draynor's net fishing spot, Summoning 99, every special from the tab's
+special button): the rat's Cheese Feast and the tab's withdraw-all of the
+four cheese; the crab's Stony Shell (Defence 1 to 5) and net fishing with
+the crab out until shrimps are caught (the crab's passive runs at every
+roll; what it produces is random and only logged); the magpie's Thieving
+Fingers (Thieving 1 to 3); the ibis's Fish Rain (fish on the ground around
+the player). No live check covers the lobster, the turnip or the kyatt,
+the forager tick's production, or a boost changing a skilling roll.
+
+The live_world `familiarcombat` scenario (Lumbridge chicken pen, Summoning
+13, Wolf Whistle done): the wolf's Howl on a chicken uses a howl scroll
+and the chicken runs; Howl from the tab's
+special button (the owner as the node) is refused; the snail's Slime Spray
+out of combat is refused ("Your familiar cannot fight whilst you are not in
+combat.") without using a scroll; after the player attacks a chicken, Slime
+Spray uses a scroll. The scrolls' experience is not checked there (the base
+save has not finished the tutorial, so Skills caps it).
+
+## Pets: feeding and the item options
+
+`pets::feed` is FamiliarFeedPlugin's handle (UseWithHandler 29 on the 60
+foods and 173 pet NPCs in the live world, `use_handler_handle` in
+`live/items/milking.rs`): the NPC's familiar is looked up through the
+familiar manager (`UsedWith`), and a pet eats through
+`familiars::manager::Manager::eat` ("Your pet happily eats the ..." or
+"Nothing interesting happens."). `pets::register_item_options` and
+`pets::item_option` are FamiliarItemOptionPlugin: the live world puts its
+"drop" and "release" handlers on the pets' item definitions at boot, and
+`handler_handle` in `live/items.rs` dispatches them, though no pet item
+reaches them (see the rules). Growing, hunger, running away, dropping a
+pet (DropListener) and picking it up are world/familiars (`pet`,
+`manager`) and were live already.
+
+The live_world `familiar` scenario uses bones on the dropped kitten
+("Nothing interesting happens.", the bones kept) and raw shrimps (eaten,
+"Your pet happily eats the Raw shrimps."). The Falador diary task of an
+ibis summoned on Port Sarim's jetty (`SummonFamiliarPlugin`) is bound
+too, with no live check.
+
 ## Not ported
 
-Here: `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
+Here: the incubator (`IncubatorHandler`, its timer and eggs), the pets'
+dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
+`FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, familiar combat and the familiar classes' special move bodies (`SpiritWolfNPC` and `ThornySnailNPC`
-are the only classes installed; docs/familiars.md lists what of the
-familiars runs). A Java exception inside
+listener, and every familiar class but the eighteen of `specials` (their
+specials, passives and dialogues; summoning one of their pouches answers
+`Invalid familiar`): among the skilling ones the beaver (its Multichop is a
+special on a tree), the desert wyrm (its "burrow" option of
+`configureFamiliar`), the macaw (its `MacawDialogue` and herb special), the
+fruit bat, compost mound, giant ent, stranger plant, cockatrices, void
+familiars, the spirit graahk, wolpertinger, the titans and every other
+class with a dialogue or option plugin. Of the eighteen, the familiar
+dialogues ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
+(`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
+Howl's cutscene branch; "in-cutscene" is never set in this world: the
+cutscene's `stop` and the "wolf-dial" dialogue are refused by name),
+`MinotaurFamiliarNPC.fireEvent`, and a special on an item, ground item or
+scenery (refused by name; no combat class takes one). The minotaurs'
+`isPoisonImmune` is answered through the familiar's
+`poison_immune_override`, which the live poison reads. A Java exception inside
 `CreatePulse.pulse` stops the pulse as `Pulse.update` does; the exception the
 original's `stop()` would then throw escapes as a binding error (it cannot
 happen in this world: the object at 2209, 5344 is in the cache).

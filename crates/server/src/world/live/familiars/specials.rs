@@ -1,0 +1,415 @@
+//! The combat familiar classes' special moves (`world::summoning::specials`)
+//! and the familiar framework's combat services, answered by the live world.
+//!
+//! A special runs on a [`SpecialHost`]: the live world with the familiar
+//! object the special belongs to. Its framework calls go back to the
+//! object's `world::familiars` members (`canCombatSpecial`,
+//! `sendFamiliarHit`, ...); the entity, projectile, combat and walking calls
+//! are the live combat libraries'. The pulses a special submits, and
+//! `Familiar.sendFamiliarHit`'s pulse, run on the world pulser
+//! (`Submitted::Familiar`).
+use super::super::{P, combat::Submitted, host::Live};
+use crate::world::{
+    animation::{Animation, Priority as AnimPriority},
+    combat_pulse as cp,
+    combat_swing::{self as cs, BattleState, CombatStyle, Graphics, Kind},
+    familiars::{self as fm, Familiar},
+    summoning::specials::{
+        self as sp, Anim, Error, Gfx, Item, Loc, NodeKind, Priority, Projectile, ProjectileKind,
+        Result, SpecialPulse, Style,
+    },
+};
+
+fn bind(e: impl std::fmt::Debug) -> Error {
+    Error::Binding(format!("{e:?}"))
+}
+
+/// A familiar framework failure as a special's.
+fn framework(e: fm::Error) -> Error {
+    match e {
+        fm::Error::Null => Error::Null,
+        fm::Error::Cast => Error::Cast,
+        other => Error::Binding(format!("{other:?}")),
+    }
+}
+
+/// A special's failure as the framework's (`specialMove` is a framework
+/// service).
+pub fn to_framework(e: Error) -> fm::Error {
+    match e {
+        Error::Null => fm::Error::Null,
+        Error::Cast => fm::Error::Cast,
+        Error::Binding(s) => fm::Error::Binding(s),
+    }
+}
+
+/// A pulse submitted by a familiar: a special's own, or
+/// `sendFamiliarHit`'s.
+pub enum FamiliarPulse {
+    Special(SpecialPulse<P>),
+    Hit(fm::familiar::HitPulse<Live>),
+}
+
+/// The live world running one familiar's special move.
+pub struct SpecialHost<'a> {
+    pub live: &'a mut Live,
+    /// The familiar object (`this`); none while a submitted pulse runs.
+    pub familiar: Option<Familiar<Live>>,
+}
+
+impl SpecialHost<'_> {
+    fn familiar(&self) -> Result<Familiar<Live>> {
+        self.familiar.clone().ok_or(Error::Null)
+    }
+    fn target(target: Option<&P>) -> Result<&P> {
+        target.ok_or(Error::Null)
+    }
+}
+
+fn style(s: Style) -> CombatStyle {
+    match s {
+        Style::Melee => CombatStyle::Melee,
+        Style::Magic => CombatStyle::Magic,
+    }
+}
+
+fn animation(a: Anim) -> Animation {
+    let priority = match a.priority {
+        Priority::Mid => AnimPriority::Mid,
+        Priority::High => AnimPriority::High,
+    };
+    Animation::with(a.id, 0, Some(priority))
+}
+
+fn graphics(g: Gfx, delay: i32) -> Graphics {
+    Graphics {
+        id: g.id,
+        height: g.height,
+        delay,
+    }
+}
+
+impl sp::Host for SpecialHost<'_> {
+    type Node = P;
+    type State = BattleState<Live>;
+
+    fn this(&mut self) -> Result<P> {
+        // A submitted pulse names its nodes; `this` is never read there.
+        Ok(self.familiar()?.npc())
+    }
+    fn owner(&mut self) -> Result<P> {
+        self.familiar()?.owner().ok_or(Error::Null)
+    }
+    fn kind(&mut self, node: &P) -> NodeKind {
+        match self.live.ckind(node) {
+            Kind::Npc | Kind::Familiar => NodeKind::Npc,
+            Kind::Player => NodeKind::Player,
+            Kind::Other => NodeKind::Other,
+        }
+    }
+    fn location(&mut self, node: &P) -> Result<Option<Loc>> {
+        Ok(self.live.cloc(node).map(|l| l.coordinates()))
+    }
+    fn npc_id(&mut self, npc: &P) -> Result<i32> {
+        let row = self
+            .live
+            .inner
+            .npcs
+            .rows
+            .get(&npc.node())
+            .ok_or(Error::Null)?;
+        Ok(row.id)
+    }
+    fn walk_radius(&mut self, npc: &P) -> Result<i32> {
+        // NPC.getWalkRadius(): the spawn's radius (or its override).
+        let row = self
+            .live
+            .inner
+            .npcs
+            .rows
+            .get(&npc.node())
+            .ok_or(Error::Null)?;
+        let f = row.brain.fields.read();
+        Ok(f.walk_radius_override.unwrap_or(f.radius))
+    }
+    fn in_cutscene(&mut self) -> Result<bool> {
+        // The owner's "in-cutscene" (the Wolf Whistle cutscene, which
+        // this world does not run: never set).
+        let owner = sp::Host::owner(self)?;
+        Ok(self
+            .live
+            .inner
+            .attribute(owner.node(), "in-cutscene")
+            .is_some())
+    }
+    fn wolf_dialogue(&mut self) -> Result<bool> {
+        let owner = sp::Host::owner(self)?;
+        Ok(self
+            .live
+            .inner
+            .attribute(owner.node(), "wolf-dial")
+            .is_some())
+    }
+    fn can_attack(&mut self, target: Option<&P>) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar
+            .can_attack(self.live, Self::target(target)?)
+            .map_err(framework)
+    }
+    fn can_combat_special(&mut self, target: Option<&P>) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar
+            .can_combat_special(self.live, Self::target(target)?, true)
+            .map_err(framework)
+    }
+    fn visualize_special_move(&mut self) -> Result<()> {
+        let familiar = self.familiar()?;
+        familiar
+            .visualize_special_move(self.live)
+            .map_err(framework)
+    }
+    fn send_familiar_hit(
+        &mut self,
+        target: Option<&P>,
+        max_hit: i32,
+        graphics: Option<Gfx>,
+    ) -> Result<()> {
+        let familiar = self.familiar()?;
+        familiar
+            .send_familiar_hit(
+                self.live,
+                Self::target(target)?,
+                max_hit,
+                graphics.map(|g| g.id),
+            )
+            .map_err(framework)
+    }
+    fn familiar_projectile(&mut self, target: Option<&P>, id: i32) -> Result<()> {
+        let familiar = self.familiar()?;
+        familiar
+            .projectile(self.live, Self::target(target)?, id)
+            .map_err(framework)
+    }
+    fn message(&mut self, player: &P, text: &str) -> Result<()> {
+        fm::Host::packet_message(self.live, player, text).map_err(framework)
+    }
+    fn play_audio(&mut self, player: &P, sound: i32) -> Result<()> {
+        fm::Host::play_audio(self.live, player, sound).map_err(framework)
+    }
+    fn face_temporary(
+        &mut self,
+        entity: &P,
+        target: Option<&P>,
+        reset: Option<&P>,
+        ticks: i32,
+    ) -> Result<()> {
+        // Entity.faceTemporary(entity, reset, ticks): face, then a pulse of
+        // ticks + 1 faces the reset entity.
+        self.live.entity_face(entity, target).map_err(bind)?;
+        self.live
+            .submit_combat(
+                ticks.wrapping_add(1),
+                vec![Some(entity.node())],
+                "core.game.node.entity.Entity$faceTemporary$1",
+                Submitted::FaceTo(entity.clone(), reset.cloned()),
+            )
+            .map_err(bind)
+    }
+    fn visualize(&mut self, entity: &P, anim: Anim, gfx: Gfx) -> Result<()> {
+        cp::Host::visualize_entity(
+            self.live,
+            entity,
+            Some(&animation(anim)),
+            Some(graphics(gfx, 0)),
+        )
+        .map_err(bind)
+    }
+    fn animate(&mut self, entity: &P, anim: Anim) -> Result<()> {
+        cp::Host::animate(self.live, entity, Some(&animation(anim))).map_err(bind)
+    }
+    fn graphics(&mut self, entity: &P, gfx: Gfx, delay: i32) -> Result<()> {
+        cs::Host::graphics(self.live, entity, graphics(gfx, delay)).map_err(bind)
+    }
+    fn projectile(&mut self, source: &P, target: Option<&P>, p: Projectile) -> Result<()> {
+        // Projectile.magic/ranged: speed (int) (46 + distance * 10 / 5)
+        // unless setSpeed replaced it.
+        let factor = match p.kind {
+            ProjectileKind::Magic => 10.0,
+            ProjectileKind::Ranged => 5.0,
+        };
+        let mut projectile = self
+            .live
+            .projectile_speed_based(
+                source,
+                Self::target(target)?,
+                p.id,
+                p.start_height,
+                p.end_height,
+                p.delay,
+                p.angle,
+                factor,
+            )
+            .map_err(bind)?;
+        if let Some(speed) = p.speed {
+            projectile.speed = speed;
+        }
+        self.live.projectile_send(projectile).map_err(bind)
+    }
+    fn next_attack(&mut self, entity: &P, ticks: i32) -> Result<()> {
+        cp::pulse::set_next_attack(self.live, entity, ticks).map_err(bind)?;
+        self.live.sync_combat();
+        Ok(())
+    }
+    fn static_level(&mut self, entity: &P, skill: i32) -> Result<i32> {
+        cs::Host::static_level(self.live, entity, skill).map_err(bind)
+    }
+    fn update_level(&mut self, entity: &P, skill: i32, amount: i32, maximum: i32) -> Result<()> {
+        cp::Host::update_level(self.live, entity, skill, amount, maximum)
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn stun(&mut self, entity: &P, ticks: i32) -> Result<()> {
+        crate::world::special_attacks::melee::stun(self.live, entity, ticks).map_err(bind)
+    }
+    fn walk_to(&mut self, entity: &P, destination: Loc) -> Result<()> {
+        // Pathfinder.find(entity, destination) (SMART, near) then
+        // path.walk(entity), through the live walk.
+        let [x, y, z] = destination;
+        let dest = crate::world::doors::Location::new(x, y, z);
+        let node = entity.node();
+        self.live
+            .with_walk(|world| {
+                let path = world.find_path(node, dest, crate::world::movement::SMART, true)?;
+                world.walk_path(node, path)
+            })
+            .map_err(bind)
+    }
+    fn cutscene_stop(&mut self, _fade: bool) -> Result<()> {
+        Err(Error::Binding(
+            "REFUSED CutscenePlugin.stop (the Wolf Whistle cutscene is not ported)".into(),
+        ))
+    }
+    fn wolf_dialogue_handle(&mut self) -> Result<()> {
+        Err(Error::Binding(
+            "REFUSED the \"wolf-dial\" dialogue (the Wolf Whistle cutscene is not ported)".into(),
+        ))
+    }
+    fn battle_state(&mut self, attacker: &P, victim: &P) -> Result<BattleState<Live>> {
+        fm::Host::battle_state(self.live, attacker, victim).map_err(framework)
+    }
+    fn accurate_impact(&mut self, s: Style, attacker: &P, victim: &P) -> Result<bool> {
+        fm::Host::accurate_impact(self.live, style(s), attacker, victim).map_err(framework)
+    }
+    fn set_estimated_hit(&mut self, state: &mut BattleState<Live>, hit: i32) -> Result<()> {
+        state.estimated_hit = hit;
+        Ok(())
+    }
+    fn handle_impact(
+        &mut self,
+        target: &P,
+        source: &P,
+        hit: i32,
+        s: Style,
+        state: &mut BattleState<Live>,
+    ) -> Result<()> {
+        fm::Host::handle_impact(self.live, target, source, hit, style(s), state).map_err(framework)
+    }
+    fn forager_produce(&mut self, item: Item) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar
+            .produce_item_base(self.live, &item)
+            .map_err(framework)
+    }
+    fn is_owner_attackable(&mut self) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar.is_owner_attackable(self.live).map_err(framework)
+    }
+    fn call(&mut self) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar.call(self.live).map_err(framework)
+    }
+    fn lock(&mut self, entity: &P, ticks: i32) -> Result<()> {
+        // Entity.lock(time): locks.lock(time).
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&entity.0).map_err(bind)?;
+        locks
+            .lock(ticks, state, &mut crate::world::action_locks::Clock)
+            .map_err(bind)
+    }
+    fn update_level_by(&mut self, entity: &P, skill: i32, amount: i32) -> Result<()> {
+        // Skills.updateLevel(skill, amount): the maximum is the static
+        // level plus the amount, or minus it for a drain.
+        let level = cs::Host::static_level(self.live, entity, skill).map_err(bind)?;
+        let maximum = if amount >= 0 {
+            level.wrapping_add(amount)
+        } else {
+            level.wrapping_sub(amount)
+        };
+        sp::Host::update_level(self, entity, skill, amount, maximum)
+    }
+    fn heal(&mut self, entity: &P, amount: i32) -> Result<()> {
+        cp::Host::heal(self.live, entity, amount)
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn add_experience(&mut self, player: &P, skill: i32, experience: f64) -> Result<()> {
+        fm::Host::add_experience(self.live, player, skill, experience, None).map_err(framework)
+    }
+    fn object_at(&mut self, location: Loc) -> Result<bool> {
+        let [x, y, z] = location;
+        let live = &mut *self.live;
+        Ok(live
+            .walk
+            .scene
+            .context(&mut live.walk.maps)
+            .object(crate::world::doors::Location::new(x, y, z), -1, -1)
+            .map_err(|e| bind(e.0))?
+            .is_some())
+    }
+    fn ground_item(&mut self, item: Item, location: Loc, player: &P) -> Result<()> {
+        // GroundItemManager.create(item, location, player): new
+        // GroundItem(item, location, 200, player).
+        fm::Host::ground_item(self.live, &item, Some(location), 200, player).map_err(framework)
+    }
+    fn random(&mut self, max: i32) -> Result<i32> {
+        fm::Host::random(self.live, max).map_err(framework)
+    }
+    fn randomize(&mut self, max: i32) -> Result<i32> {
+        fm::Host::randomize(self.live, max).map_err(framework)
+    }
+    fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
+        let checks = match &pulse {
+            SpecialPulse::Howl { wolf, npc } => vec![Some(wolf.node()), Some(npc.node())],
+            SpecialPulse::Slime { snail, target, .. } => {
+                vec![Some(snail.node()), Some(target.node())]
+            }
+            SpecialPulse::Stun { .. } => Vec::new(),
+            // Pulse(3, owner, this).
+            SpecialPulse::Ibis { owner } => {
+                vec![Some(owner.node()), Some(self.familiar()?.npc().node())]
+            }
+        };
+        self.live
+            .submit_combat(
+                delay,
+                checks,
+                "content.global.skill.summoning.familiar$specialMove$1",
+                Submitted::Familiar(FamiliarPulse::Special(pulse)),
+            )
+            .map_err(bind)
+    }
+}
+
+/// A submitted familiar pulse's body.
+pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, String> {
+    match pulse {
+        FamiliarPulse::Special(pulse) => {
+            let mut host = SpecialHost {
+                live,
+                familiar: None,
+            };
+            sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"))
+        }
+        FamiliarPulse::Hit(hit) => hit.pulse(live).map_err(|e| format!("{e:?}")),
+    }
+}

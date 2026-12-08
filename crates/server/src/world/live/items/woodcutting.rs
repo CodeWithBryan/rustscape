@@ -60,8 +60,10 @@ use crate::{
         player_managers::diary,
         player_walk::NodeHandle,
         scenery::{self as builder, ReplaceMode},
+        summoning::specials as sp,
     },
 };
+type Familiar<H> = crate::world::familiars::Familiar<H>;
 use rs09_game_core::java_lower::lowercase_root;
 use rs09_protocol::game::updates;
 
@@ -152,6 +154,8 @@ pub(super) struct Gather<'a> {
     error: Option<String>,
     /// The patch the last `FarmingPatch.getPatchFor` answered.
     patch: Option<crate::world::farming::FarmingPatch>,
+    /// The destination of the last `Pathfinder.find(forager, dest)`.
+    path: Option<[i32; 3]>,
 }
 
 impl Gather<'_> {
@@ -166,6 +170,17 @@ impl Gather<'_> {
             service.name()
         ));
         Err(Error::Service)
+    }
+    /// The player's familiar named by the token `familiar.getFamiliar()`
+    /// answered (its NPC's node).
+    fn forager_token(&mut self, token: Option<&Arg>) -> Result<Familiar<Live>> {
+        let Some(Arg::Int(token)) = token else {
+            return Err(Error::Reply);
+        };
+        match self.live.familiar_of_player(self.p.node()) {
+            Some(f) if f.npc().node() as i64 == *token => Ok(f),
+            _ => Err(Error::Reply),
+        }
     }
     fn player_node(&self) -> Node {
         Node::Player(self.p.0.clone())
@@ -426,7 +441,7 @@ impl Context for Gather<'_> {
             }
             S::FamiliarGetBoost | S::ApiGetFamiliarBoost => {
                 // FamiliarManager.getBoost(skill) (super::super::familiars):
-                // no installed familiar class adds a boost.
+                // the installed familiar classes' boosts.
                 let skill = int(args.first())?;
                 let node = self.p.node();
                 Ok(self
@@ -446,6 +461,59 @@ impl Context for Gather<'_> {
                         Arg::Int(f.npc().node() as i64),
                     ]),
                 })
+            }
+            S::PlayerDirection => {
+                // player.direction: its step.
+                let node = self.p.node();
+                let direction = match self.live.inner.state.actor(node) {
+                    Ok(actor) => actor.queue.entity().direction,
+                    Err(e) => return self.fail(e),
+                };
+                let (x, y) = direction.ok_or(Error::NullPointer)?.step();
+                Ok(Arg::List(vec![x.into(), y.into()]))
+            }
+            S::PathfinderFind => {
+                // Pathfinder.find(forager, dest): the path the forager walks.
+                let familiar = self.forager_token(args.first())?;
+                let dest = match args.get(1) {
+                    Some(Arg::List(v)) => match v.as_slice() {
+                        [Arg::Int(x), Arg::Int(y), Arg::Int(z)] => {
+                            [*x as i32, *y as i32, *z as i32]
+                        }
+                        _ => return Err(Error::Reply),
+                    },
+                    _ => return Err(Error::Reply),
+                };
+                self.path = Some(dest);
+                Ok(Arg::Int(familiar.npc().node() as i64))
+            }
+            S::PathWalk => {
+                // path.walk(forager), through the live walk (SMART, near).
+                let familiar = self.forager_token(args.get(1))?;
+                let dest = self.path.take().ok_or(Error::NullPointer)?;
+                let mut host = crate::world::live::familiars::specials::SpecialHost {
+                    live: self.live,
+                    familiar: Some(familiar.clone()),
+                };
+                if let Err(e) = sp::Host::walk_to(&mut host, &familiar.npc(), dest) {
+                    return self.fail(e);
+                }
+                Ok(Arg::Null)
+            }
+            S::ForagerHandlePassiveAction => {
+                // forager.handlePassiveAction() (world::summoning::specials).
+                let familiar = self.forager_token(args.first())?;
+                let crate::world::live::familiars::Class::Content(class) = familiar.class() else {
+                    return Err(Error::Reply);
+                };
+                let mut host = crate::world::live::familiars::specials::SpecialHost {
+                    live: self.live,
+                    familiar: Some(familiar),
+                };
+                if let Err(e) = sp::passive_action(&mut host, class) {
+                    return self.fail(e);
+                }
+                Ok(Arg::Null)
             }
             S::DiaryIsComplete => match text(args.first())? {
                 "SEERS_VILLAGE" => Ok(self.seers_level_complete(int(args.get(1))?)?.into()),
@@ -1158,6 +1226,7 @@ impl Live {
             skill,
             error: None,
             patch: None,
+            path: None,
         };
         f(&mut host).map_err(|e| match host.error.take() {
             Some(text) => io::Error::Binding(Some(text)),

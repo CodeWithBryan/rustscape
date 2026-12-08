@@ -280,8 +280,18 @@ impl<H: Host> Familiar<H> {
         Ok(())
     }
 
-    /// `produceItem(item)`.
+    /// `produceItem(item)`: `Forager`'s body, then the class's override
+    /// ([`Host::produced`]).
     pub fn produce_item(&self, host: &mut H, item: &Item) -> Result<bool> {
+        if !self.produce_item_base(host, item)? {
+            return Ok(false);
+        }
+        host.produced(self, item)?;
+        Ok(true)
+    }
+
+    /// `Forager.produceItem(item)`'s own body (`super.produceItem(item)`).
+    pub fn produce_item_base(&self, host: &mut H, item: &Item) -> Result<bool> {
         let container = self.container()?;
         let owner = self.owner_or_null()?;
         if !host.has_space_for(&container, item)? {

@@ -116,6 +116,16 @@ pub fn npc_finalize_death(
     npc: &crate::world::player_walk::NodeHandle,
     killer: &crate::world::player_walk::NodeHandle,
 ) -> npc_death::Result<()> {
+    // Familiar.finalizeDeath(killer): dismiss() (the owner's manager, the
+    // summoning tab and varps, a beast of burden's drop), not NPC's.
+    if let Some(familiar) = live.familiar_of_npc(npc.node) {
+        let owner = familiar.owner();
+        let result = familiar.finalize_death(live);
+        if let Some(owner) = owner {
+            live.inner.drain(&owner);
+        }
+        return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
+    }
     if npc_class(live, npc.node).is_none() {
         return npc_death::npc_finalize_death(live, npc, killer);
     }
