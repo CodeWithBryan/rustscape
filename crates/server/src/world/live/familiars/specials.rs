@@ -377,6 +377,101 @@ impl sp::Host for SpecialHost<'_> {
     fn randomize(&mut self, max: i32) -> Result<i32> {
         fm::Host::randomize(self.live, max).map_err(framework)
     }
+    fn level(&mut self, entity: &P, skill: i32) -> Result<i32> {
+        cs::Host::level(self.live, entity, skill).map_err(bind)
+    }
+    fn lifepoints(&mut self, entity: &P) -> Result<i32> {
+        cs::Host::lifepoints(self.live, entity).map_err(bind)
+    }
+    fn maximum_lifepoints(&mut self, entity: &P) -> Result<i32> {
+        cs::Host::maximum_lifepoints(self.live, entity).map_err(bind)
+    }
+    fn heal_no_restrictions(&mut self, entity: &P, amount: i32) -> Result<()> {
+        if let Some(row) = self.live.inner.npcs.rows.get_mut(&entity.node()) {
+            row.lifepoints = row.lifepoints.wrapping_add(amount);
+            return Ok(());
+        }
+        self.live
+            .with_skills(entity, |skills, _| skills.heal_no_restrictions(amount))
+            .map_err(bind)
+    }
+    fn decrement_prayer_points(&mut self, entity: &P, amount: f64) -> Result<()> {
+        cp::Host::decrement_prayer_points(self.live, entity, amount).map_err(bind)
+    }
+    fn run_energy(&mut self, player: &P) -> Result<f64> {
+        if !self.live.inner.is_player_node(player.node()) {
+            return Err(Error::Cast);
+        }
+        Ok(self
+            .live
+            .inner
+            .canonical(player)
+            .player
+            .settings()
+            .fields
+            .read()
+            .run_energy)
+    }
+    fn update_run_energy(&mut self, player: &P, amount: f64) -> Result<()> {
+        // Settings.updateRunEnergy(drain): energy - drain, kept in 0..100.
+        if !self.live.inner.is_player_node(player.node()) {
+            return Err(Error::Cast);
+        }
+        let settings = self.live.inner.canonical(player).player.settings();
+        let mut ctx = crate::world::live::inner::SettingsContext {
+            inner: &mut self.live.inner,
+            p: player.clone(),
+        };
+        settings.update_run_energy(&mut ctx, amount).map_err(bind)?;
+        self.live.inner.drain(player);
+        Ok(())
+    }
+    fn random_range(&mut self, a: i32, b: i32) -> Result<i32> {
+        fm::Host::random_range(self.live, a, b).map_err(framework)
+    }
+    fn attack_animation(&mut self, entity: &P) -> Result<Option<Anim>> {
+        let anim = cp::Host::attack_animation(self.live, entity).map_err(bind)?;
+        Ok(anim.map(|a| Anim {
+            id: a.id(),
+            priority: match a.priority() {
+                Some(AnimPriority::High) | Some(AnimPriority::VeryHigh) => Priority::High,
+                _ => Priority::Mid,
+            },
+        }))
+    }
+    fn bonuses(&mut self, entity: &P) -> Result<Vec<i32>> {
+        cs::Host::bonuses(self.live, entity)
+            .map_err(bind)?
+            .ok_or(Error::Null)
+    }
+    fn combat_attack(&mut self, entity: &P, target: Option<&P>) -> Result<()> {
+        fm::Host::combat_attack(self.live, entity, Self::target(target)?).map_err(framework)
+    }
+    fn apply_poison(&mut self, victim: &P, source: &P, severity: i32) -> Result<()> {
+        cp::Host::apply_poison(self.live, victim, source, severity).map_err(bind)
+    }
+    fn manual_hit(&mut self, victim: &P, source: &P, hit: i32) -> Result<()> {
+        cp::impact::manual_hit(
+            self.live,
+            victim,
+            Some(source),
+            hit,
+            Some(crate::world::combat_pulse::impact::HitsplatType::Normal),
+        )
+        .map(|_| ())
+        .map_err(bind)
+    }
+    fn charged(&mut self) -> Result<bool> {
+        Ok(self.familiar()?.charged())
+    }
+    fn charge(&mut self) -> Result<()> {
+        self.familiar()?.charge();
+        Ok(())
+    }
+    fn is_charged(&mut self) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar.is_charged(self.live).map_err(framework)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
             SpecialPulse::Howl { wolf, npc } => vec![Some(wolf.node()), Some(npc.node())],
@@ -388,6 +483,14 @@ impl sp::Host for SpecialHost<'_> {
             SpecialPulse::Ibis { owner } => {
                 vec![Some(owner.node()), Some(self.familiar()?.npc().node())]
             }
+            // Pulse(1, familiar.getOwner(), familiar, target).
+            SpecialPulse::Gaze {
+                familiar, target, ..
+            } => vec![
+                Some(sp::Host::owner(self)?.node()),
+                Some(familiar.node()),
+                target.as_ref().map(|t| t.node()),
+            ],
         };
         self.live
             .submit_combat(
@@ -404,10 +507,13 @@ impl sp::Host for SpecialHost<'_> {
 pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, String> {
     match pulse {
         FamiliarPulse::Special(pulse) => {
-            let mut host = SpecialHost {
-                live,
-                familiar: None,
+            // A pulse that calls the familiar's own members (the gaze's
+            // sendFamiliarHit) runs on its familiar object.
+            let familiar = match pulse {
+                SpecialPulse::Gaze { familiar, .. } => live.familiar_of_npc(familiar.node()),
+                _ => None,
             };
+            let mut host = SpecialHost { live, familiar };
             sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"))
         }
         FamiliarPulse::Hit(hit) => hit.pulse(live).map_err(|e| format!("{e:?}")),

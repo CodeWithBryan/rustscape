@@ -2,8 +2,8 @@
 //! state answers every query as the oracle's recording world does, and every
 //! recorded call is logged in the same form.
 use rs09_server::world::summoning::specials::{
-    self, Anim, Class, Error, Gfx, Host, Item, Loc, Metal, NodeKind, Priority, Projectile,
-    ProjectileKind, Result, SpecialPulse, Style,
+    self, Anim, Class, Element, Error, Gaze, Gfx, Host, Item, Loc, Metal, NodeKind, Priority,
+    Projectile, ProjectileKind, Result, SpecialPulse, Style,
 };
 use serde_json::{Map, Value, json};
 
@@ -12,6 +12,7 @@ pub struct World {
     trace: Vec<Value>,
     pulses: Vec<SpecialPulse<String>>,
     draws: Vec<i64>,
+    charged: bool,
 }
 
 fn class(name: &str) -> Class {
@@ -34,6 +35,38 @@ fn class(name: &str) -> Class {
         "MagpieNPC" => Class::Magpie,
         "EvilTurnipNPC" => Class::EvilTurnip,
         "SpiritKyattNPC" => Class::SpiritKyatt,
+        "AbyssalLurkerNPC" => Class::AbyssalLurker,
+        "AbyssalParasiteNPC" => Class::AbyssalParasite,
+        "BarkerToadNPC" => Class::BarkerToad,
+        "BullAntNPC" => Class::BullAnt,
+        "SpiritTerrorbirdNPC" => Class::SpiritTerrorbird,
+        "WarTortoiseNPC" => Class::WarTortoise,
+        "SpiritKalphiteNPC" => Class::SpiritKalphite,
+        "KaramthulhuOverlordNPC" => Class::KaramthulhuOverlord,
+        "LavaTitanNPC" => Class::LavaTitan,
+        "PrayingMantisNPC" => Class::PrayingMantis,
+        "SpiritDagannothNPC" => Class::SpiritDagannoth,
+        "SwampTitanNPC" => Class::SwampTitan,
+        "TalonBeastNPC" => Class::TalonBeast,
+        "GiantEntNPC" => Class::GiantEnt,
+        "ObsidianGolemNPC" => Class::ObsidianGolem,
+        "WolpertingerNPC" => Class::Wolpertinger,
+        "FireTitanNPC" => Class::ElementalTitan(Element::Fire),
+        "IceTitanNPC" => Class::ElementalTitan(Element::Ice),
+        "MossTitanNPC" => Class::ElementalTitan(Element::Moss),
+        "GeyserTitanNPC" => Class::GeyserTitan,
+        "HoneyBadgerNPC" => Class::HoneyBadger,
+        "VampireBatNPC" => Class::VampireBat,
+        "SpiritMosquitoNPC" => Class::SpiritMosquito,
+        "DesertWyrmNPC" => Class::DesertWyrm,
+        "StrangerPlantNPC" => Class::StrangerPlant,
+        "SpiritCockatrice" => Class::Cockatrice(Gaze::Cockatrice),
+        "SpiritGuthatrice" => Class::Cockatrice(Gaze::Guthatrice),
+        "SpiritZamatrice" => Class::Cockatrice(Gaze::Zamatrice),
+        "SpiritPengatrice" => Class::Cockatrice(Gaze::Pengatrice),
+        "SpiritCoraxatrice" => Class::Cockatrice(Gaze::Coraxatrice),
+        "SpiritVulatrice" => Class::Cockatrice(Gaze::Vulatrice),
+        "SpiritSaratrice" => Class::Cockatrice(Gaze::Saratrice),
         other => panic!("{other}"),
     }
 }
@@ -69,6 +102,15 @@ impl World {
             .get(name)
             .and_then(Value::as_bool)
             .unwrap_or(false)
+    }
+    fn number(&self, name: &str, fallback: i64) -> i32 {
+        self.state
+            .get(name)
+            .and_then(Value::as_i64)
+            .unwrap_or(fallback) as i32
+    }
+    fn level(&self) -> i32 {
+        self.state["level"].as_i64().unwrap() as i32
     }
     fn draw(&mut self, name: &str, max: i32) -> Result<i32> {
         self.emit(json!([name, max]));
@@ -318,6 +360,81 @@ impl Host for World {
     fn randomize(&mut self, max: i32) -> Result<i32> {
         self.draw("randomize", max)
     }
+    fn level(&mut self, entity: &String, skill: i32) -> Result<i32> {
+        self.emit(json!(["level", entity, skill]));
+        let level = World::level(self);
+        Ok(self.number("dynamic", level as i64))
+    }
+    fn lifepoints(&mut self, entity: &String) -> Result<i32> {
+        self.emit(json!(["lifepoints", entity]));
+        Ok(self.number("hp", 10))
+    }
+    fn maximum_lifepoints(&mut self, entity: &String) -> Result<i32> {
+        self.emit(json!(["maximum_lifepoints", entity]));
+        Ok(self.number("maxHp", 10))
+    }
+    fn heal_no_restrictions(&mut self, entity: &String, amount: i32) -> Result<()> {
+        self.emit(json!(["heal_no_restrictions", entity, amount]));
+        Ok(())
+    }
+    fn decrement_prayer_points(&mut self, entity: &String, amount: f64) -> Result<()> {
+        self.emit(json!(["decrement_prayer_points", entity, bits(amount)]));
+        Ok(())
+    }
+    fn run_energy(&mut self, player: &String) -> Result<f64> {
+        self.emit(json!(["run_energy", player]));
+        Ok(f64::from(self.number("runEnergy", 50)))
+    }
+    fn update_run_energy(&mut self, player: &String, amount: f64) -> Result<()> {
+        self.emit(json!(["update_run_energy", player, bits(amount)]));
+        Ok(())
+    }
+    fn random_range(&mut self, a: i32, b: i32) -> Result<i32> {
+        self.emit(json!(["random_range", a, b]));
+        if self.draws.is_empty() {
+            return Err(Error::Binding("index".into()));
+        }
+        Ok(self.draws.remove(0) as i32)
+    }
+    fn attack_animation(&mut self, entity: &String) -> Result<Option<Anim>> {
+        self.emit(json!(["attack_animation", entity]));
+        Ok(Some(Anim::mid(self.number("attackAnim", 0))))
+    }
+    fn bonuses(&mut self, entity: &String) -> Result<Vec<i32>> {
+        self.emit(json!(["bonuses", entity]));
+        Ok(self
+            .state
+            .get("bonuses")
+            .and_then(Value::as_array)
+            .ok_or(Error::Null)?
+            .iter()
+            .map(|v| v.as_i64().unwrap() as i32)
+            .collect())
+    }
+    fn combat_attack(&mut self, entity: &String, target: Option<&String>) -> Result<()> {
+        self.emit(json!(["combat_attack", entity, target]));
+        Ok(())
+    }
+    fn apply_poison(&mut self, victim: &String, source: &String, severity: i32) -> Result<()> {
+        self.emit(json!(["apply_poison", victim, source, severity]));
+        Ok(())
+    }
+    fn manual_hit(&mut self, victim: &String, source: &String, hit: i32) -> Result<()> {
+        self.emit(json!(["manual_hit", victim, source, hit]));
+        Ok(())
+    }
+    fn charged(&mut self) -> Result<bool> {
+        Ok(self.charged)
+    }
+    fn charge(&mut self) -> Result<()> {
+        self.emit(json!(["charge"]));
+        self.charged = true;
+        Ok(())
+    }
+    fn is_charged(&mut self) -> Result<bool> {
+        self.emit(json!(["is_charged"]));
+        Ok(self.charged)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
@@ -339,7 +456,9 @@ pub fn replay(case: &Value) -> Value {
         trace: Vec::new(),
         pulses: Vec::new(),
         draws,
+        charged: false,
     };
+    w.charged = w.flag("charged");
     let class = class(case["class"].as_str().unwrap());
     let id = case["id"].as_i64().unwrap();
     let target: Option<String> = w.state["target"].as_str().map(|_| "t".to_owned());
@@ -365,12 +484,31 @@ pub fn replay(case: &Value) -> Value {
                 }
                 let boosts: Vec<Value> =
                     c.boosts.iter().map(|(s, b)| json!([s, bits(*b)])).collect();
-                Ok(json!([c.ids, "", c.poison_immune, style(c.style), boosts]))
+                Ok(json!([
+                    c.ids,
+                    specials::text(class),
+                    c.poison_immune,
+                    style(c.style),
+                    boosts
+                ]))
             }
             "special" => specials::special_move(&mut w, class, target.as_ref()).map(Value::from),
             "passive" => specials::passive_action(&mut w, class).map(|()| Value::Null),
             "produce" => specials::produce_random(&mut w, class).map(Value::from),
             "random" => Ok(json!(class.forager_random())),
+            "text" => Ok(json!(specials::text(class))),
+            "charged" => specials::is_charged(&mut w, class).map(Value::from),
+            "allowed" => {
+                let item = Item::one(op["item"].as_i64().unwrap() as i32);
+                specials::allowed(&mut w, class, item).map(|go| {
+                    if go {
+                        w.emit(json!(["burden_is_allowed", "p", item.id, item.amount]));
+                        Value::from(w.flag("allowed"))
+                    } else {
+                        Value::from(false)
+                    }
+                })
+            }
             "visualize" => specials::visualize_override(&mut w, class).map(|done| {
                 if !done {
                     w.emit(json!(["visualize_special_move"]));

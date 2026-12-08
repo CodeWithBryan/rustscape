@@ -51,6 +51,7 @@ public final class W {
         }
         return false;
     }
+    public static int number(String name, int fallback) { Object v = state.get(name); return v == null ? fallback : ((Number) v).intValue(); }
     public static int walkRadius(String key) { return ((Number) state.get("walkRadius")).intValue(); }
     public static int level(String key, int slot) { return ((Number) state.get("level")).intValue(); }
     /** RandomFunction.random(max) and randomize(max): the case's next declared draw (recorded). */

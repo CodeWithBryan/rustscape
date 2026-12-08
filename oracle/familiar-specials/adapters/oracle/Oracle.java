@@ -34,6 +34,7 @@ public final class Oracle {
     /** The class's no-argument constructor (owner null), as the class scan makes it. */
     private static Familiar prototype(String name) {
         MinotaurFamiliarNPC minotaurs = new MinotaurFamiliarNPC();
+        CockatriceFamiliarNPC cockatrices = new CockatriceFamiliarNPC();
         switch (name) {
             case "SpiritWolfNPC": return new SpiritWolfNPC();
             case "ThornySnailNPC": return new ThornySnailNPC();
@@ -53,6 +54,38 @@ public final class Oracle {
             case "MagpieNPC": return new MagpieNPC();
             case "EvilTurnipNPC": return new EvilTurnipNPC();
             case "SpiritKyattNPC": return new SpiritKyattNPC();
+            case "AbyssalLurkerNPC": return new AbyssalLurkerNPC();
+            case "AbyssalParasiteNPC": return new AbyssalParasiteNPC();
+            case "BarkerToadNPC": return new BarkerToadNPC();
+            case "BullAntNPC": return new BullAntNPC();
+            case "SpiritTerrorbirdNPC": return new SpiritTerrorbirdNPC();
+            case "WarTortoiseNPC": return new WarTortoiseNPC();
+            case "SpiritKalphiteNPC": return new SpiritKalphiteNPC();
+            case "KaramthulhuOverlordNPC": return new KaramthulhuOverlordNPC();
+            case "LavaTitanNPC": return new LavaTitanNPC();
+            case "PrayingMantisNPC": return new PrayingMantisNPC();
+            case "SpiritDagannothNPC": return new SpiritDagannothNPC();
+            case "SwampTitanNPC": return new SwampTitanNPC();
+            case "TalonBeastNPC": return new TalonBeastNPC();
+            case "GiantEntNPC": return new GiantEntNPC();
+            case "ObsidianGolemNPC": return new ObsidianGolemNPC();
+            case "WolpertingerNPC": return new WolpertingerNPC();
+            case "FireTitanNPC": return new FireTitanNPC();
+            case "IceTitanNPC": return new IceTitanNPC();
+            case "MossTitanNPC": return new MossTitanNPC();
+            case "GeyserTitanNPC": return new GeyserTitanNPC();
+            case "HoneyBadgerNPC": return new HoneyBadgerNPC();
+            case "VampireBatNPC": return new VampireBatNPC();
+            case "SpiritMosquitoNPC": return new SpiritMosquitoNPC();
+            case "DesertWyrmNPC": return new DesertWyrmNPC();
+            case "StrangerPlantNPC": return new StrangerPlantNPC();
+            case "SpiritCockatrice": return cockatrices.new SpiritCockatrice();
+            case "SpiritGuthatrice": return cockatrices.new SpiritGuthatrice();
+            case "SpiritZamatrice": return cockatrices.new SpiritZamatrice();
+            case "SpiritPengatrice": return cockatrices.new SpiritPengatrice();
+            case "SpiritCoraxatrice": return cockatrices.new SpiritCoraxatrice();
+            case "SpiritVulatrice": return cockatrices.new SpiritVulatrice();
+            case "SpiritSaratrice": return cockatrices.new SpiritSaratrice();
             default: throw new IllegalArgumentException(name);
         }
     }
@@ -109,7 +142,7 @@ public final class Oracle {
                         for (SkillBonus b : familiar.getBoosts()) boosts.add(W.list(b.getSkillId(), W.bits(b.getBonus())));
                         JSONArray ids = new JSONArray();
                         for (int id : familiar.getIds()) ids.add(id);
-                        value = W.list(ids, familiar.getText(), familiar.isPoisonImmune(), familiar.getCombatStyle().name(), boosts);
+                        value = W.list(ids, familiar.text(), familiar.isPoisonImmune(), familiar.getCombatStyle().name(), boosts);
                         target = target(W.state);
                         break;
                     }
@@ -124,6 +157,15 @@ public final class Oracle {
                         break;
                     case "random":
                         value = ((Forager) familiar).getRandom();
+                        break;
+                    case "text":
+                        value = familiar.text();
+                        break;
+                    case "charged":
+                        value = familiar.isCharged();
+                        break;
+                    case "allowed":
+                        value = ((BurdenBeast) familiar).isAllowed(owner, new core.game.node.item.Item(((Number) op.get("item")).intValue(), 1));
                         break;
                     case "visualize":
                         familiar.visualizeSpecialMove();

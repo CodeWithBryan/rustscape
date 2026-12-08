@@ -1975,6 +1975,7 @@ async fn drive(
                 "familiar" => familiar_scenario(address, saves).await,
                 "familiarcombat" => familiar_combat_scenario(address, saves).await,
                 "familiarskill" => familiar_skill_scenario(address, saves).await,
+                "familiarclasses" => familiar_classes_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
@@ -2094,6 +2095,7 @@ async fn drive(
     familiar_scenario(address, saves).await;
     familiar_combat_scenario(address, saves).await;
     familiar_skill_scenario(address, saves).await;
+    familiar_classes_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
@@ -17018,6 +17020,179 @@ async fn familiar_skill_scenario(address: std::net::SocketAddr, saves: &std::pat
         fish(&one)
     );
     dismiss(&mut one, 6991, "the ibis dismissed").await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The familiar classes ported after the first eighteen (docs/summoning.md,
+/// "Other familiar classes"): a character with Summoning 99 and Wolf
+/// Whistle done in Draynor summons each, uses its special from the tab's
+/// special button (the owner as the node) and checks what it did:
+/// - the war tortoise's Testudo: Defence +9;
+/// - the obsidian golem's Volcanic Strength: Strength +9;
+/// - the spirit terrorbird's Tireless Run: Agility +2;
+/// - the fire titan's Titan's Constitution: lifepoints +8 past the
+///   maximum, then Defence raised by an eighth;
+/// - the abyssal lurker's Abyssal Stealth: Thieving +4 (Agility to the
+///   static level + 4, below the terrorbird's boost); then
+///   "Store" refuses a log ("Your familiar can only hold unnoted essence.").
+///
+/// Each special uses one scroll.
+async fn familiar_classes_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3088, 3228, 0];
+    write_save_with(
+        &players,
+        "traceone",
+        "famclass",
+        at,
+        &[
+            (0, 12031, 1),
+            (1, 12439, 5),
+            (2, 12792, 1),
+            (3, 12826, 5),
+            (4, 12007, 1),
+            (5, 12441, 5),
+            (6, 12802, 1),
+            (7, 12824, 5),
+            (8, 12037, 1),
+            (9, 12427, 5),
+            (10, 1511, 1),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "famclass").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let level = |c: &Client, skill: i32| c.skills.get(&skill).map_or(-1, |s| s.0);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // War tortoise: Testudo.
+    summon(&mut one, 12031, 6815, "the war tortoise summoned").await;
+    let defence = level(&one, 1);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Testudo", |c| {
+        held(c, 12439) == 4 && level(c, 1) == defence + 9
+    })
+    .await;
+    eprintln!(
+        "famclass: Testudo raised Defence {defence} -> {}",
+        level(&one, 1)
+    );
+    dismiss(&mut one, 6815, "the war tortoise dismissed").await;
+
+    // Obsidian golem: Volcanic Strength.
+    summon(&mut one, 12792, 7345, "the obsidian golem summoned").await;
+    let strength = level(&one, 2);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Volcanic Strength", |c| {
+        held(c, 12826) == 4 && level(c, 2) == strength + 9
+    })
+    .await;
+    eprintln!(
+        "famclass: Volcanic Strength raised Strength {strength} -> {}",
+        level(&one, 2)
+    );
+    dismiss(&mut one, 7345, "the obsidian golem dismissed").await;
+
+    // Spirit terrorbird: Tireless Run.
+    summon(&mut one, 12007, 6794, "the spirit terrorbird summoned").await;
+    let agility = level(&one, 16);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Tireless Run", |c| {
+        held(c, 12441) == 4 && level(c, 16) == agility + 2
+    })
+    .await;
+    eprintln!(
+        "famclass: Tireless Run raised Agility {agility} -> {}",
+        level(&one, 16)
+    );
+    dismiss(&mut one, 6794, "the spirit terrorbird dismissed").await;
+
+    // Fire titan: Titan's Constitution.
+    summon(&mut one, 12802, 7355, "the fire titan summoned").await;
+    let hitpoints = level(&one, 3);
+    let defence = level(&one, 1);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Titan's Constitution", |c| {
+        held(c, 12824) == 4 && level(c, 3) == hitpoints + 8
+    })
+    .await;
+    eprintln!(
+        "famclass: Titan's Constitution: lifepoints {hitpoints} -> {}, Defence {defence} -> {}",
+        level(&one, 3),
+        level(&one, 1)
+    );
+    dismiss(&mut one, 7355, "the fire titan dismissed").await;
+
+    // Abyssal lurker: Abyssal Stealth, then a log refused by "Store".
+    summon(&mut one, 12037, 6820, "the abyssal lurker summoned").await;
+    let agility = level(&one, 16);
+    let thieving = level(&one, 17);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Abyssal Stealth", |c| {
+        held(c, 12427) == 4 && level(c, 17) == thieving + 4
+    })
+    .await;
+    // Skills.updateLevel(skill, 4) caps at the static level + 4: the
+    // Agility Tireless Run raised above it is set down to that cap.
+    assert_eq!(level(&one, 16), (agility + 4).min(1 + 4), "Agility capped");
+    let lurker = nearest_npcs(&one, &[6820])[0].0;
+    let from = one.messages.len();
+    let opened = one.opened.len();
+    one.send(npc_option3(lurker as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the store interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 671)
+    })
+    .await;
+    let slot = one.slot_of(93, 1511).expect("the log");
+    one.send(if_button(155, 665, 0, slot)).await;
+    one.until_pinging(Duration::from_secs(10), "the log refused", |c| {
+        said(c, from, "Your familiar can only hold unnoted essence.")
+    })
+    .await;
+    assert_eq!(held(&one, 1511), 1, "the log stays in the inventory");
+    eprintln!(
+        "famclass: Abyssal Stealth: Agility {agility} -> {}, Thieving {thieving} -> {}; the lurker refused a log",
+        level(&one, 16),
+        level(&one, 17)
+    );
+    dismiss(&mut one, 6820, "the abyssal lurker dismissed").await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

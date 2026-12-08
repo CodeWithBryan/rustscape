@@ -115,6 +115,27 @@
   Fish Rain's pulse drawing `random(2), random(2)` for the tile before
   `RegionManager.getObject` and the fish draw only for a free tile; the
   rat's lock and visualize only after a successful production.
+- The other familiar classes (`world/summoning/specials/other.rs`, the
+  same corpus; live_world `familiarclasses`): the corpus has 1,384 cases,
+  the first 665 unchanged and the 719 cases of these classes after them.
+  Keep: each class's super call (a beast's container size, a forager's
+  items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
+  STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
+  golem Mining +7, wolpertinger Hunter +5, desert wyrm Mining +1);
+  `getText` (kalphite, golem, honey badger); the owner-only
+  `visualizeSpecialMove` overrides (7660 with 1296, 1295, 1310, 1306,
+  1399); the lurker's and parasite's `isAllowed` refusal before
+  `BurdenBeast`'s (`familiars::Host::allowed_override`); the honey badger's
+  own `isCharged` message; the specials that answer false (the kalphite's
+  is commented out in the original; the stranger plant answers false after
+  its hit, so no scroll is used); the geyser titan reading
+  `getBonuses()` once per index 5..10 and the visualize before the null
+  target throws; the elemental titans passing `(int)(1.125 * level)` as
+  the update amount (not a difference) and healing past the maximum
+  (`healNoRestrictions`); `petrifyingGaze` submitting its pulse with a
+  null target (the pulse throws), the Saratrice draining 3 prayer points
+  in place of a level. `SpiritPengatriceNPC` is not `@Initializable` (the
+  cockatrice class of 6883 is the one installed).
 
 ## Overview
 
@@ -345,6 +366,54 @@ combat.") without using a scroll; after the player attacks a chicken, Slime
 Spray uses a scroll. The scrolls' experience is not checked there (the base
 save has not finished the tutorial, so Skills caps it).
 
+## Other familiar classes
+
+`world/summoning/specials/other.rs` ports 32 more classes (live from the
+class scan; `CockatriceFamiliarNPC.newInstance` defines its seven in
+order):
+
+- beasts of burden: `AbyssalLurkerNPC` (Abyssal Stealth: Agility and
+  Thieving +4; holds only unnoted essence), `AbyssalParasiteNPC` (Abyssal
+  Drain: a hit of up to 7 and 1 to 3 prayer points), `BullAntNPC`
+  (Unburden: run energy, refused at 100), `SpiritTerrorbirdNPC` (Tireless
+  Run: Agility +2 and run energy), `WarTortoiseNPC` (Testudo: Defence +9),
+  `SpiritKalphiteNPC` (its special answers false, as in the original);
+- specials that answer false: `KaramthulhuOverlordNPC`, `LavaTitanNPC`,
+  `PrayingMantisNPC`, `SpiritDagannothNPC`, `SwampTitanNPC`,
+  `TalonBeastNPC`, `GiantEntNPC` (a forager of oak logs);
+- owner boosts: `ObsidianGolemNPC` (Strength +9), `WolpertingerNPC`
+  (Magic +7), `FireTitanNPC`, `IceTitanNPC`, `MossTitanNPC`
+  (`ElementalTitanNPC`: Defence by an eighth, up to 8 lifepoints past the
+  maximum);
+- combat: `BarkerToadNPC`, `GeyserTitanNPC`, `HoneyBadgerNPC` (charge),
+  `VampireBatNPC` (a manual hit, sometimes healing the owner),
+  `SpiritMosquitoNPC` (an attack), `DesertWyrmNPC` (a forager without
+  items), `StrangerPlantNPC` (poison; a forager of strange fruit) and the
+  seven cockatrices (`petrifyingGaze` and its one-tick pulse, which the
+  live world runs on the familiar object of its NPC).
+
+The new `specials::Host` services (levels, lifepoints, prayer points, run
+energy, `random(a, b)`, the attack animation, bonuses, the combat pulse's
+`attack`, `applyPoison`, `manualHit`, the `charged` field) are answered by
+the live combat libraries in `familiars/specials.rs`. The corpus drives
+each class with `getText`, `visualizeSpecialMove`, `isCharged`,
+`isAllowed` (the burdens), the special against every target kind and
+answer, the draws, bonus arrays, run energy and lifepoint states the
+bodies read, and the pulses. The adapters that only let `DesertWyrmNPC`'s
+and `GiantEntNPC`'s `configureFamiliar` bodies compile (`OptionHandler`,
+`UseWithHandler`, `NPCDefinition`, `MiningNode`, `FarmingPatch`, ...) are
+never run there; in the live world those two `configureFamiliar` bodies
+(the wyrm's "burrow" option, pure essence on the ent) are named as
+not ported once at boot, and `GiantEntNPC.modifyFarmingReward` is not
+called.
+
+The live_world `familiarclasses` scenario (Draynor, Summoning 99) uses
+the tab's special button: Testudo (Defence +9), Volcanic Strength
+(Strength +9), Tireless Run (Agility +2), Titan's Constitution
+(lifepoints +8), Abyssal Stealth (Thieving +4; Agility capped at its
+static level plus 4), each using a scroll, and the lurker's "Store" refusing a log. The combat specials of
+these classes have no live check (from the tab their node is the owner).
+
 ## Pets: feeding and the item options
 
 `pets::feed` is FamiliarFeedPlugin's handle (UseWithHandler 29 on the 60
@@ -373,15 +442,18 @@ dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the eighteen of `specials` (their
-specials, passives and dialogues; summoning one of their pouches answers
-`Invalid familiar`): among the skilling ones the beaver (its Multichop is a
-special on a tree), the desert wyrm (its "burrow" option of
-`configureFamiliar`), the macaw (its `MacawDialogue` and herb special), the
-fruit bat, compost mound, giant ent, stranger plant, cockatrices, void
-familiars, the spirit graahk, wolpertinger, the titans and every other
-class with a dialogue or option plugin. Of the eighteen, the familiar
-dialogues ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
+listener, and every familiar class but the fifty of `specials` (summoning
+one of their pouches answers `Invalid familiar`): `AbyssalTitanNPC` and
+`SpiritGraahkNPC` (Kotlin), `BeaverNPC`, `BloatedLeechNPC`, `BunyipNPC`,
+`CompostMoundNPC`, `DreadfowlNPC`, `ForgeRegentNPC`, `FruitBatNPC`,
+`GiantChinchompaNPC`, `HydraNPC`, `IronTitanNPC`, `MacawNPC`,
+`PackYakNPC`, `PyreLordNPC`, `RavenousLocustNPC`, `SmokeDevilNPC`,
+`SpiritCobraNPC`, `SpiritScorpionNPC`, `SpiritSpiderNPC`,
+`SpiritTzKihNPC`, `SteelTitanNPC`, `UnicornStallionNPC` and the four
+classes of `VoidFamiliarNPC`; the `configureFamiliar` bodies of
+`DesertWyrmNPC` ("burrow") and `GiantEntNPC` (pure essence), and
+`GiantEntNPC.modifyFarmingReward`. Of the fifty, the familiar dialogues
+("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the
 cutscene's `stop` and the "wolf-dial" dialogue are refused by name),

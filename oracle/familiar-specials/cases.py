@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests()
+    return out + skilling_requests() + other_requests()
 
 
 SKILLING = [
@@ -81,7 +81,8 @@ OBJECTS = [[], [[3201, 3200, 0]], [[3202, 3201, 0]], [[3201, 3200, 0], [3202, 32
 
 
 def skilling(name, ident, state, ops):
-    return {"class": name, "id": ident, "state": state, "ops": [dict(op="construct")] + [dict(op=o) for o in ops]}
+    return {"class": name, "id": ident, "state": state,
+            "ops": [dict(op="construct")] + [o if isinstance(o, dict) else dict(op=o) for o in ops]}
 
 
 def skilling_requests():
@@ -116,6 +117,71 @@ def skilling_requests():
                 for draws in [[0, 0, 0, 1, 1, 2], [1, 1, 3, 0, 1, 0], [1, 0, 2, 0, 0, 3], [0, 0, 4, 1, 1, 0]]:
                     out.append(skilling(name, ident, base(objects=objects, draws=draws), ["special", "pulse"]))
             out.append(skilling(name, ident, base(draws=[0, 0]), ["special", "pulse"]))
+    return out
+
+
+OTHER = [
+    ("AbyssalLurkerNPC", [6820, 6821]), ("AbyssalParasiteNPC", [6818, 6819]), ("BarkerToadNPC", [6889, 6890]),
+    ("BullAntNPC", [6867, 6868]), ("SpiritTerrorbirdNPC", [6794, 6795]), ("WarTortoiseNPC", [6815, 6816]),
+    ("SpiritKalphiteNPC", [6994, 6995]), ("KaramthulhuOverlordNPC", [6809, 6810]), ("LavaTitanNPC", [7341, 7342]),
+    ("PrayingMantisNPC", [6798, 6799]), ("SpiritDagannothNPC", [6804, 6805]), ("SwampTitanNPC", [7329, 7330]),
+    ("TalonBeastNPC", [7347, 7348]), ("GiantEntNPC", [6800, 6801]), ("ObsidianGolemNPC", [7345, 7346]),
+    ("WolpertingerNPC", [6869, 6870]), ("FireTitanNPC", [7355, 7356]), ("IceTitanNPC", [7359, 7360]),
+    ("MossTitanNPC", [7357, 7358]), ("GeyserTitanNPC", [7339, 7340]), ("HoneyBadgerNPC", [6845, 6846]),
+    ("VampireBatNPC", [6835, 6836]), ("SpiritMosquitoNPC", [7331, 7332]), ("DesertWyrmNPC", [6831, 6832]),
+    ("StrangerPlantNPC", [6827, 6828]), ("SpiritCockatrice", [6875, 6876]), ("SpiritGuthatrice", [6877, 6878]),
+    ("SpiritZamatrice", [6881, 6882]), ("SpiritPengatrice", [6883, 6884]), ("SpiritCoraxatrice", [6885, 6886]),
+    ("SpiritVulatrice", [6887, 6888]), ("SpiritSaratrice", [6879, 6880]),
+]
+BURDENS = {"AbyssalLurkerNPC", "AbyssalParasiteNPC", "BullAntNPC", "SpiritTerrorbirdNPC", "WarTortoiseNPC", "SpiritKalphiteNPC"}
+# Extra draws per class (the specials' random draws), each case's draws.
+OTHER_DRAWS = {
+    "AbyssalParasiteNPC": [[1], [2], [3], []],
+    "VampireBatNPC": [[0, 5], [3, 12], [4, 0], [9, 7], [2]],
+    "StrangerPlantNPC": [[1], [0], [2], []],
+    "GeyserTitanNPC": [[0], [3], [25], []],
+}
+GEYSER_BONUSES = [[0] * 15, [10] * 15, [50] * 15, [300] * 15, [-100] * 15, [0, 0, 0, 0, 0, 40, 40, 0, 0, 0, 0], [1, 2, 3]]
+TITAN_HP = [(10, 10, 10), (18, 10, 10), (15, 10, 10), (1, 99, 99), (17, 10, 3), (40, 32, 50)]
+
+
+def other_requests():
+    out = []
+    for name, ids in OTHER:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(), []))
+        out.append(skilling(name, ident, base(), ["text", "text"]))
+        out.append(skilling(name, ident, base(), ["visualize"]))
+        for charged in [False, True]:
+            out.append(skilling(name, ident, base(charged=charged), ["charged", "special", "charged", "special"]))
+        if name in BURDENS:
+            for item in [1436, 7936, 1437, 995]:
+                for allowed in [True, False]:
+                    out.append(skilling(name, ident, base(allowed=allowed), [dict(op="allowed", item=item)]))
+        for combat in [True, False]:
+            for attack in [True, False]:
+                out.append(skilling(name, ident, base(canCombatSpecial=combat, canAttack=attack, attackAnim=7260), ["special", "pulse"]))
+        for kind in ["player", "other", None]:
+            out.append(skilling(name, ident, base(target=kind, attackAnim=7260), ["special", "pulse"]))
+        for tile in TILES[:3]:
+            out.append(skilling(name, ident, at(tile, attackAnim=7260), ["special"]))
+        for draws in OTHER_DRAWS.get(name, []):
+            for bonuses in (GEYSER_BONUSES if name == "GeyserTitanNPC" else [None]):
+                state = base(draws=list(draws), bonuses=bonuses) if bonuses else base(draws=list(draws))
+                out.append(skilling(name, ident, state, ["special"]))
+        if name == "BullAntNPC" or name == "SpiritTerrorbirdNPC":
+            for energy in [100, 101, 99, 0]:
+                for level in [1, 50, 99]:
+                    out.append(skilling(name, ident, base(runEnergy=energy, level=level), ["special"]))
+        if name in ("FireTitanNPC", "IceTitanNPC", "MossTitanNPC"):
+            for hp, max_hp, dynamic in TITAN_HP:
+                for level in [1, 40, 99]:
+                    out.append(skilling(name, ident, base(hp=hp, maxHp=max_hp, dynamic=dynamic, level=level), ["special"]))
+        if name in ("WarTortoiseNPC", "WolpertingerNPC"):
+            for level in [0, 1, 99, 2147483647]:
+                out.append(skilling(name, ident, base(level=level), ["special"]))
+        out.append(skilling(name, ident, base(attackAnim=7260), ["special", "special", "pulse", "pulse", "visualize"]))
     return out
 
 
