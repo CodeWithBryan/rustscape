@@ -1,0 +1,87 @@
+# The Varrock estate agent (4247, EstateAgentDialogue in world/content/global,
+# docs/estate-agent-dialogue.md): a character without a house asks how to get
+# one and buys the starter house in Rimmington for 1000 of their 1500 coins,
+# then talks again: with a house the agent offers moving, redecorating and the
+# guidebook, which the character is given.
+# The HouseManager is the live world's (world/live/construction.rs): the
+# purchase writes the house to the save view, checked in the logout save.
+npc = 4247
+at = [3240, 3476, 0]
+character = "estatebuyer"
+inventory = [[0, 995, 1500]]
+items = 2
+holds = [[995, 500], [8463, 1]]
+
+# The save's house: Rimmington (1), basic wood (0), the garden at (0, 4, 3)
+# with the exit portal (decoration 0) on its centrepiece.
+[saved]
+"/houseData/location" = "1"
+"/houseData/style" = "0"
+"/houseData/rooms/0/x" = "4"
+"/houseData/rooms/0/y" = "3"
+"/houseData/rooms/0/properties" = "1"
+"/houseData/rooms/0/hotspots/0/decorationIndex" = "0"
+
+[[step]]
+press = "talk"
+expect = "Housing Agency! What"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How can I get a house?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "How can I get a house?"
+expect = "How can I get a house?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I can sell you a starting house in Rimmington for"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Do you want to buy a starter house?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes please!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes please!"
+expect = "Yes please!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you. Go through the Rimmington house portal"
+lines = ["Thank you. Go through the Rimmington house portal", "and you will find your house ready for you to start", "building in it."]
+chatbox = 243
+
+[[step]]
+press = "talk"
+expect = "Housing Agency! What"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Could I have a Construction guidebook?"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Could I have a Construction guidebook?"
+expect = "Could I have a Construction guidebook?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Certainly."
+chatbox = 241
