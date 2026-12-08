@@ -187,6 +187,10 @@ impl Live {
             super::hunter::USE_HANDLER => Some(self.hunter_use_handle(player, event).map_err(bind)),
             // SummoningCreationPlugin.ObeliskHandler.handle.
             super::summoning::OBELISK_HANDLER => Some(self.obelisk_use(player).map_err(bind)),
+            // HouseServantPlugin.handle (super::super::servants).
+            super::super::servants::HOUSE_SERVANT_HANDLER => {
+                Some(self.servant_use(player, event).map_err(bind))
+            }
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))

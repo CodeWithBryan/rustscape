@@ -21353,6 +21353,162 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         |s| s["core_data"]["location"] == "2953,3224,0" && s["houseData"]["location"] == "1",
     )
     .await;
+    house_servant_part(address, saves, name, exit).await;
+}
+
+/// House servants (HouseServantDialogue, HouseManager's
+/// checkForAndSpawnServant, the bank fetch's return pulse): the house's
+/// owner, at Construction 20 with 500 coins, hires Rick (4235) at the
+/// Ardougne guild. The save is then given a demon butler (the quickest
+/// fetch, 11 ticks) and 30 planks in the bank: entering the house spawns
+/// the butler (4243), which is sent to the bank for planks and comes back
+/// with 26 (its capacity); the save holds one use and 4 planks left in the
+/// bank. Leaving the house clears the butler with the house's regions.
+async fn house_servant_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let house = {
+        let text = std::fs::read_to_string(players.join(format!("{name}.json"))).unwrap();
+        let save: Value = serde_json::from_str(&text).unwrap();
+        save["houseData"].clone()
+    };
+    let hirer = "househirer";
+    let (mut one, rick) = near_npc(
+        address,
+        saves,
+        hirer,
+        [2669, 3331, 0],
+        &[(0, 995, 500)],
+        |save| {
+            save["houseData"] = house.clone();
+            save["skills"][22]["static"] = Value::String("20".into());
+            save["skills"][22]["dynamic"] = Value::String("20".into());
+        },
+        4235,
+    )
+    .await;
+    converse(
+        &mut one,
+        rick,
+        Press::Talk,
+        "You're not aristocracy, but I suppose you'd do. Do you",
+        242,
+    )
+    .await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "You're hired!", 230),
+        (Press::Pick("You're hired!"), "You're hired!", 64),
+        (
+            Press::Next,
+            "Alright, sir. I can start work immediately.",
+            241,
+        ),
+        (Press::Next, "The servant heads to your house.", 210),
+    ] {
+        converse(&mut one, rick, press, expect, chatbox).await;
+    }
+    one.pump(Duration::from_millis(600)).await;
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(inventory.get(&0), None, "{hirer}: Rick's 500 coins paid");
+    let before = save_stamp(&players, hirer);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, hirer, before, "Rick hired", None, |s| {
+        s["houseData"]["servant"]["type"] == "1" && s["houseData"]["servant"]["uses"] == "0"
+    })
+    .await;
+    eprintln!("{hirer}: Rick hired");
+
+    // A demon butler and 30 planks in the bank, beside the house portal.
+    write_save_with(&players, hirer, hirer, exit, &[], |save| {
+        save["houseData"]["servant"] =
+            serde_json::json!({"type": "5", "uses": "0", "greet": false});
+        save["core_data"]["bank"] = serde_json::json!([
+            {"slot": "0", "id": "960", "amount": "30", "charge": "1000"}]);
+    });
+    let mut one = enter(address, hirer).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house")
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the butler in the house", |c| {
+        c.npcs.actors.iter().any(|(_, n)| n.type_id == 4243)
+    })
+    .await;
+    eprintln!("{hirer}: the demon butler spawned at {:?}", one.position());
+    let butler = one
+        .npcs
+        .actors
+        .iter()
+        .find(|(_, n)| n.type_id == 4243)
+        .map(|(i, _)| *i as i32)
+        .unwrap();
+    converse(&mut one, butler, Press::Talk, "Yes, sir?", 242).await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "Go to the bank/sawmill...", 232),
+        (
+            Press::Pick("Go to the bank/sawmill..."),
+            "Go to the bank",
+            232,
+        ),
+        (Press::Pick("Go to the bank"), "Mahogany planks", 234),
+        (
+            Press::Pick("Planks"),
+            "I have returned with what you asked me to",
+            242,
+        ),
+    ] {
+        converse(&mut one, butler, press, expect, chatbox).await;
+    }
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the planks handed over", |c| {
+        c.containers
+            .get(&93)
+            .is_some_and(|i| i.values().filter(|(id, _)| *id == 960).count() == 26)
+    })
+    .await;
+    eprintln!("{hirer}: 26 planks fetched from the bank");
+
+    // Leave House: the butler is cleared with the house.
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert!(
+        !one.npcs.actors.iter().any(|(_, n)| n.type_id == 4243),
+        "{hirer}: the butler left with the house"
+    );
+    let before = save_stamp(&players, hirer);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, hirer, before, "the fetch's use", None, |s| {
+        s["houseData"]["servant"]["uses"] == "1"
+            && s["core_data"]["bank"]
+                .as_array()
+                .is_some_and(|b| b.iter().any(|i| i["id"] == "960" && i["amount"] == "4"))
+    })
+    .await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

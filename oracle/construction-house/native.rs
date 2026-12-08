@@ -18,6 +18,7 @@ use rs09_server::{
             build::{Builder, Regions, dynamic_error},
             furnish::{self, BuildPulse, Furnish, Spot},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
+            servant::{self, Expression, Fetch, Return, Servants, Speaker, Talk},
             visit::{self, House, Visit},
         },
         doors::{self, Location},
@@ -107,6 +108,10 @@ struct Player {
     staff: bool,
     /// The con:hsobject attribute's node.
     hotspot_object: Option<doors::Handle>,
+    /// The servant model: the appearance, the ironman mode, oracle.Bank.
+    male: bool,
+    ironman: String,
+    bank: BTreeMap<i32, i32>,
 }
 impl Player {
     fn contains(&self, id: i32, amount: i32) -> bool {
@@ -121,14 +126,16 @@ impl Player {
         }
         false
     }
-    fn add(&mut self, id: i32, amount: i32) {
+    fn add(&mut self, id: i32, amount: i32) -> bool {
         if let Some(slot) = self.inventory.iter_mut().flatten().find(|(i, _)| *i == id) {
             slot.1 += amount;
-            return;
+            return true;
         }
         if let Some(slot) = self.inventory.iter_mut().find(|s| s.is_none()) {
             *slot = Some((id, amount));
+            return true;
         }
+        false
     }
     fn take(&mut self, id: i32, amount: i32) -> bool {
         if !self.contains(id, amount) {
@@ -158,6 +165,20 @@ enum Pending {
     Teardown(House, i32, i32),
     /// BuildingUtils$1 on the player's pulse manager, with its ticks.
     Build(String, BuildPulse, i32),
+    /// HouseManager$2: the servant spawned.
+    Spawn(String, House),
+    /// HouseServantDialogue$1 or $2 with the ticks left.
+    Return(String, House, Return, i32),
+}
+
+/// A servant NPC (the Servant object of a house's manager).
+#[derive(Clone, Default)]
+struct ServantNpc {
+    name: String,
+    location: Option<Location>,
+    invisible: bool,
+    moving: bool,
+    last_fetch: Option<(i32, Fetch)>,
 }
 
 /// What building an instance reaches beyond the scene: only its error log.
@@ -207,6 +228,16 @@ pub struct Model {
     rooms: bool,
     /// The getStaticLevel answer.
     static_level: i32,
+    /// HouseServantPlugin and HouseServantDialogue are registered.
+    servants: bool,
+    /// Support.npcName's counter, the NPCs by name (id), the guild NPCs by
+    /// label and each house's servant NPC by owner.
+    copies: usize,
+    npc_ids: HashMap<String, i32>,
+    guild: BTreeMap<String, String>,
+    servant_npcs: BTreeMap<String, ServantNpc>,
+    /// The servant dialogue being handled ended (`end()` closed it).
+    ended: bool,
 }
 
 /// The open dialogue plugin.
@@ -215,6 +246,7 @@ enum Dialogue {
     Decoration(doors::Handle),
     Room(Box<RoomBuild>),
     Removal(Removal),
+    Servant(Talk<String>),
 }
 macro_rules! world {
     ($m:expr) => {
@@ -459,6 +491,22 @@ impl Model {
                             Pending::Teardown(house, region, dungeon) => {
                                 visit::teardown(self, &house, region, dungeon)?
                             }
+                            Pending::Spawn(name, house) => {
+                                if let Err(e) = servant::spawn(self, &name, &house) {
+                                    let _ = e;
+                                    self.rest.events.push(json!(["stackTrace"]));
+                                }
+                            }
+                            Pending::Return(name, house, pulse, ticks) => {
+                                if ticks > 1 {
+                                    self.queue
+                                        .push(Pending::Return(name, house, pulse, ticks - 1));
+                                    continue;
+                                }
+                                if servant::returned(self, &name, &house, pulse).is_err() {
+                                    self.rest.events.push(json!(["stackTrace"]));
+                                }
+                            }
                             Pending::Build(name, mut pulse, ticks) => {
                                 // Pulse.update: the hotspot object's check, then
                                 // every third tick the body.
@@ -514,6 +562,15 @@ impl Model {
                 // Without the room dialogues the open dialogue is dropped
                 // before `handle`; with them it stays open unless `end()`
                 // closes it (also when `handle` throws).
+                if let Dialogue::Servant(talk) = &mut dialogue {
+                    self.ended = false;
+                    let handled = talk.handle(self, &name, button);
+                    if !self.ended && self.dialogue.is_none() {
+                        self.dialogue = Some((name, dialogue));
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
                 let next = match &mut dialogue {
                     Dialogue::Decoration(object) => {
                         let object = object.clone();
@@ -521,6 +578,7 @@ impl Model {
                     }
                     Dialogue::Room(build) => build.handle(self, &name, button),
                     Dialogue::Removal(removal) => removal.handle(self, &name, button),
+                    Dialogue::Servant(_) => unreachable!(),
                 };
                 let keep = self.rooms && self.dialogue.is_none();
                 match next {
@@ -544,6 +602,51 @@ impl Model {
                         json!(next == Next::Open)
                     }
                 }
+            }
+            "servant" => {
+                if a["type"].is_null() {
+                    house.manager.write().servant = None;
+                    return Ok(Value::Null);
+                }
+                let kind = num(&a["type"]) as usize;
+                self.new_servant(&house, kind)?;
+                house.manager.write().servant = Some(construction::house::Servant {
+                    kind,
+                    uses: a.get("uses").map_or(0, num),
+                    item: a.get("item").map(|i| (num(&i[0]), num(&i[1]))),
+                    greet: a["greet"] == json!(true),
+                });
+                Value::Null
+            }
+            "npc" => {
+                let name = self.npc_new(num(&a["id"]));
+                self.guild
+                    .insert(a["label"].as_str().unwrap().to_owned(), name.clone());
+                json!(name)
+            }
+            "talk" => {
+                let npc = self.npc_arg(a, &owner)?;
+                let id = self.npc_ids[&npc];
+                json!(self.open_talk(&p, &npc, id, None)?)
+            }
+            "useWith" => {
+                let npc = self.npc_arg(a, &owner)?;
+                let item = a.get("item").map(num);
+                json!(servant::use_with(
+                    self,
+                    Some(&npc),
+                    item,
+                    |m, id, npc, item| {
+                        m.open_talk(&p, npc, id, Some((true, Some((item, 1)))))
+                            .map(|_| ())
+                    }
+                )?)
+            }
+            "bank" => {
+                self.player(&p)
+                    .bank
+                    .insert(num(&a["id"]), num(&a["amount"]));
+                Value::Null
             }
             "take" => {
                 let (id, amount) = (num(&a["id"]), a.get("amount").map_or(1, num));
@@ -603,6 +706,24 @@ impl Model {
             "rooms": rooms,
             "house": regions.house.map(|r| r.read().id()),
             "dungeonRegion": regions.dungeon.map(|r| r.read().id()),
+        })
+    }
+    /// Support.servantValue.
+    fn servant_value(&self, owner: &str, house: &House) -> Value {
+        let Some(s) = house.manager.read().servant.clone() else {
+            return Value::Null;
+        };
+        let npc = self.servant_npcs[owner].clone();
+        json!({
+            "type": construction::tables::SERVANTS[s.kind].name,
+            "uses": s.uses,
+            "item": s.item.map(|(i, a)| json!([i, a])),
+            "greet": s.greet,
+            "npc": npc.name,
+            "location": coords(npc.location.as_ref()),
+            "invisible": npc.invisible,
+            "lastFetch": npc.last_fetch.map(|(i, _)| json!({ "item": [i, 1] })),
+            "lastFetchType": npc.last_fetch.map(|(_, f)| f.name()),
         })
     }
     fn objects(r: &region::Handle) -> String {
@@ -681,7 +802,13 @@ impl Model {
         let houses: Vec<_> = self
             .houses
             .iter()
-            .map(|(o, h)| self.house_value(o, h))
+            .map(|(o, h)| {
+                let mut v = self.house_value(o, h);
+                if self.servants {
+                    v["servant"] = self.servant_value(o, h);
+                }
+                v
+            })
             .collect();
         let mut ids: Vec<_> = self.scene.regions.keys().copied().collect();
         ids.sort();
@@ -755,7 +882,15 @@ impl Model {
                     "logout": p.logout.keys().collect::<Vec<_>>(),
                     "lastScene": null,
                 });
-                if self.furnish {
+                if self.servants {
+                    v["bank"] = json!(
+                        p.bank
+                            .iter()
+                            .map(|(i, a)| json!([i, a]))
+                            .collect::<Vec<_>>()
+                    );
+                }
+                if self.furnish || self.servants {
                     let items: Vec<_> = p
                         .inventory
                         .iter()
@@ -1137,8 +1272,17 @@ impl Visit for Model {
         self.queue.push(Pending::Close(player.clone()));
         Ok(())
     }
-    fn spawn_servant(&mut self, _: &String, _: &House) -> Result<()> {
-        Err(Error::Service("no servant in this corpus".into()))
+    fn spawn_servant(&mut self, player: &String, house: &House) -> Result<()> {
+        self.emit(
+            "submit",
+            vec![
+                json!("content.global.skill.construction.HouseManager$2"),
+                json!(1),
+            ],
+        );
+        self.queue
+            .push(Pending::Spawn(player.clone(), house.clone()));
+        Ok(())
     }
     fn set_varp(&mut self, player: &String, varp: i32, value: i32) -> Result<()> {
         self.emit(
@@ -1481,6 +1625,307 @@ impl Rooms for Model {
     }
 }
 
+impl Model {
+    /// `new NPC(id)`: Support.npcName.
+    fn npc_new(&mut self, id: i32) -> String {
+        self.copies += 1;
+        let name = format!("npc{}", self.copies);
+        self.emit("npcNew", vec![json!(name), json!(id)]);
+        self.npc_ids.insert(name.clone(), id);
+        name
+    }
+    /// Support.npcArg: "servant" (the house's servant) or a guild label.
+    fn npc_arg(&self, a: &Value, owner: &str) -> Result<String> {
+        match a.get("npc").and_then(Value::as_str).unwrap_or("servant") {
+            "servant" => {
+                if self.houses[owner].manager.read().servant.is_none() {
+                    return Err(Error::Null);
+                }
+                Ok(self.servant_npcs[owner].name.clone())
+            }
+            label => Ok(self.guild[label].clone()),
+        }
+    }
+    fn servant_npc(&mut self, house: &House) -> &mut ServantNpc {
+        let owner = self.owner_of(house);
+        self.servant_npcs.get_mut(&owner).unwrap()
+    }
+    /// DialogueInterpreter.open(id, npc[, true, item]): the NPC's walking
+    /// queue reset and pulses cleared, then HouseServantDialogue's open.
+    fn open_talk(
+        &mut self,
+        player: &String,
+        npc: &String,
+        id: i32,
+        used: Option<(bool, Option<(i32, i32)>)>,
+    ) -> Result<bool> {
+        self.emit("walkingReset", vec![json!(npc)]);
+        self.emit("pulsesClear", vec![json!(npc)]);
+        if let Some(s) = self.servant_npcs.values_mut().find(|s| &s.name == npc) {
+            s.moving = false;
+        }
+        let mut args = vec![json!({ "npc": npc })];
+        if let Some((sawmill, logs)) = used {
+            args.push(json!(sawmill));
+            args.push(logs.map_or(Value::Null, |(i, a)| json!({ "item": [i, a] })));
+        }
+        self.emit(
+            "openDialogueId",
+            vec![json!(player), json!(id), json!(args)],
+        );
+        if !self.servants || !servant::SERVANT_IDS.contains(&id) {
+            return Ok(false);
+        }
+        self.dialogue = None;
+        let talk = Talk::open(self, player, npc.clone(), used)?;
+        self.dialogue = Some((player.clone(), Dialogue::Servant(talk)));
+        Ok(true)
+    }
+}
+
+impl Servants for Model {
+    type Npc = String;
+    fn npc_id(&mut self, npc: &String) -> Result<i32> {
+        Ok(self.npc_ids[npc])
+    }
+    fn ultimate_restricted(&mut self, player: &String) -> Result<bool> {
+        let mode = self.players[player].ironman.clone();
+        if mode == "ULTIMATE" {
+            self.emit(
+                "message",
+                vec![json!(player), json!("You can't do that as an Ironman.")],
+            );
+            return Ok(true);
+        }
+        Ok(false)
+    }
+    fn npc_says(
+        &mut self,
+        player: &String,
+        house: &House,
+        speaker: Speaker<String>,
+        expression: Option<Expression>,
+        lines: &[&str],
+    ) -> Result<()> {
+        let name = match speaker {
+            Speaker::Npc(npc) => npc,
+            Speaker::Servant => self.servant_npc(house).name.clone(),
+        };
+        let id = self.npc_ids[&name];
+        self.emit(
+            "dialogues",
+            vec![
+                json!(player),
+                json!(name),
+                json!(id),
+                json!(expression.map(Expression::name)),
+                json!(lines),
+            ],
+        );
+        Ok(())
+    }
+    fn npc_id_says(
+        &mut self,
+        player: &String,
+        id: i32,
+        expression: Option<Expression>,
+        lines: &[&str],
+    ) -> Result<()> {
+        self.emit(
+            "npcDialogue",
+            vec![
+                json!(player),
+                json!(id),
+                json!(expression.map(Expression::name)),
+                json!(lines),
+            ],
+        );
+        Ok(())
+    }
+    fn player_says(&mut self, player: &String, lines: &[&str]) -> Result<()> {
+        self.emit(
+            "dialogues",
+            vec![
+                json!(player),
+                json!(player),
+                json!(-1),
+                Value::Null,
+                json!(lines),
+            ],
+        );
+        Ok(())
+    }
+    fn plain_dialogue(&mut self, player: &String, lines: &[&str]) -> Result<()> {
+        self.emit("dialogue", vec![json!(player), json!(lines)]);
+        Ok(())
+    }
+    fn end_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit("dialogueEnd", vec![json!(player)]);
+        self.ended = true;
+        self.dialogue = None;
+        Ok(())
+    }
+    fn is_male(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].male)
+    }
+    fn free_slots(&mut self, player: &String) -> Result<i32> {
+        Ok(self.players[player]
+            .inventory
+            .iter()
+            .filter(|s| s.is_none())
+            .count() as i32)
+    }
+    fn amount(&mut self, player: &String, id: i32) -> Result<i32> {
+        Ok(self.players[player]
+            .inventory
+            .iter()
+            .flatten()
+            .filter(|(i, _)| *i == id)
+            .map(|(_, a)| a)
+            .sum())
+    }
+    fn add(&mut self, player: &String, id: i32, amount: i32) -> Result<bool> {
+        Ok(self.player(player).add(id, amount))
+    }
+    fn bank_amount(&mut self, player: &String, id: i32) -> Result<i32> {
+        Ok(self.players[player].bank.get(&id).copied().unwrap_or(0))
+    }
+    fn bank_remove(&mut self, player: &String, id: i32, amount: i32) -> Result<bool> {
+        self.emit("bankRemove", vec![json!(player), json!(id), json!(amount)]);
+        let bank = &mut self.player(player).bank;
+        let held = bank.get(&id).copied().unwrap_or(0);
+        if held < amount {
+            return Ok(false);
+        }
+        if held == amount {
+            bank.remove(&id);
+        } else {
+            bank.insert(id, held - amount);
+        }
+        Ok(true)
+    }
+    fn servant_item_name(&mut self, id: i32) -> Result<String> {
+        Ok(format!("item {id}"))
+    }
+    fn new_servant(&mut self, house: &House, kind: usize) -> Result<()> {
+        let name = self.npc_new(construction::tables::SERVANTS[kind].npc_id);
+        let owner = self.owner_of(house);
+        self.servant_npcs.insert(
+            owner,
+            ServantNpc {
+                name,
+                ..ServantNpc::default()
+            },
+        );
+        Ok(())
+    }
+    fn last_fetch(&mut self, house: &House) -> Result<Option<(i32, Fetch)>> {
+        Ok(self.servant_npc(house).last_fetch)
+    }
+    fn set_last_fetch(&mut self, house: &House, item: i32, fetch: Fetch) -> Result<()> {
+        let name = self.servant_npc(house).name.clone();
+        self.emit(
+            "setAttribute",
+            vec![
+                json!(name),
+                json!("con:lastfetch"),
+                json!(format!("{{item=[{item}, 1]}}")),
+            ],
+        );
+        self.emit(
+            "setAttribute",
+            vec![json!(name), json!("con:lastfetchtype"), json!(fetch.name())],
+        );
+        self.servant_npc(house).last_fetch = Some((item, fetch));
+        Ok(())
+    }
+    fn servant_follow(&mut self, house: &House, _: &String) -> Result<()> {
+        let npc = self.servant_npc(house);
+        npc.moving = true;
+        let name = npc.name.clone();
+        self.emit(
+            "runPulse",
+            vec![
+                json!(name),
+                json!("content.global.skill.construction.npc.HouseServantDialogue$3"),
+                json!("STANDARD"),
+            ],
+        );
+        Ok(())
+    }
+    fn servant_moving(&mut self, house: &House) -> Result<bool> {
+        Ok(self.servant_npc(house).moving)
+    }
+    fn servant_stop(&mut self, house: &House) -> Result<()> {
+        let npc = self.servant_npc(house);
+        npc.moving = false;
+        let name = npc.name.clone();
+        self.emit("pulsesClear", vec![json!(name), json!("STANDARD")]);
+        Ok(())
+    }
+    fn servant_invisible(&mut self, house: &House, invisible: bool) -> Result<()> {
+        let npc = self.servant_npc(house);
+        npc.invisible = invisible;
+        let name = npc.name.clone();
+        self.emit("setInvisible", vec![json!(name), json!(invisible)]);
+        Ok(())
+    }
+    fn servant_lock_movement(&mut self, house: &House, ticks: i32) -> Result<()> {
+        let name = self.servant_npc(house).name.clone();
+        self.emit("lockMovement", vec![json!(name), json!(ticks)]);
+        Ok(())
+    }
+    fn servant_unlock_movement(&mut self, house: &House) -> Result<()> {
+        let name = self.servant_npc(house).name.clone();
+        self.emit("unlockMovement", vec![json!(name)]);
+        Ok(())
+    }
+    fn servant_dismiss(&mut self, house: &House) -> Result<()> {
+        let npc = self.servant_npc(house);
+        npc.location = Some(Location::new(0, 0, 0));
+        let name = npc.name.clone();
+        self.emit("npcClear", vec![json!(name)]);
+        self.emit("setLocation", vec![json!(name), json!([0, 0, 0])]);
+        Ok(())
+    }
+    fn servant_spawn(
+        &mut self,
+        house: &House,
+        location: Option<Location>,
+        radius: i32,
+    ) -> Result<()> {
+        let npc = self.servant_npc(house);
+        npc.location = location.clone();
+        let name = npc.name.clone();
+        self.emit("setLocation", vec![json!(name), coords(location.as_ref())]);
+        self.emit("npcWalkRadius", vec![json!(name), json!(radius)]);
+        self.emit("npcWalks", vec![json!(name), json!(true)]);
+        self.emit("npcInit", vec![json!(name)]);
+        Ok(())
+    }
+    fn submit_return(
+        &mut self,
+        player: &String,
+        house: &House,
+        delay: i32,
+        pulse: Return,
+    ) -> Result<()> {
+        let class = match pulse {
+            Return::Sawmill(_) => "content.global.skill.construction.npc.HouseServantDialogue$1",
+            Return::Bank(_) => "content.global.skill.construction.npc.HouseServantDialogue$2",
+        };
+        self.emit("submit", vec![json!(class), json!(delay)]);
+        self.queue
+            .push(Pending::Return(player.clone(), house.clone(), pulse, delay));
+        Ok(())
+    }
+    fn open_servant(&mut self, player: &String, house: &House) -> Result<()> {
+        let npc = self.servant_npc(house).name.clone();
+        let id = self.npc_ids[&npc];
+        self.open_talk(player, &npc, id, None).map(|_| ())
+    }
+}
+
 fn error_name(e: &Error) -> String {
     match e {
         Error::Null => "Null".into(),
@@ -1530,6 +1975,12 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         static_level: input["answers"]["staticLevel"]
             .as_i64()
             .map_or(1, |v| v as i32),
+        servants: input["servants"] == json!(true),
+        copies: 0,
+        npc_ids: HashMap::new(),
+        guild: BTreeMap::new(),
+        servant_npcs: BTreeMap::new(),
+        ended: false,
     };
     for p in input["players"].as_array().unwrap() {
         let name = p["name"].as_str().unwrap().to_owned();
@@ -1549,6 +2000,15 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
                 admin: p["admin"] == json!(true),
                 staff: p["staff"] == json!(true),
                 hotspot_object: None,
+                male: p.get("male") != Some(&json!(false)),
+                ironman: p["ironman"].as_str().unwrap_or("NONE").to_owned(),
+                bank: p
+                    .get("bank")
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                    .map(|(k, v)| (k.parse().unwrap(), num(v)))
+                    .collect(),
             },
         );
         for item in p

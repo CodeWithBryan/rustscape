@@ -634,6 +634,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_houses()?;
     live.install_furnishing()?;
     live.install_rooms()?;
+    live.install_servants()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
             .as_i64()

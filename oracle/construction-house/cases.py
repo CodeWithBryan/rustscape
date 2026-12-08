@@ -14,7 +14,10 @@ ROOF2, ROOF3, ROOF4, SKILL_HALL_2, QUEST_HALL_2 = range(22, 27)
 THRONE = 15
 
 NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'musicUnlock', 'submit', 'message', 'unseat',
-                 'animate', 'logoutListener', 'removeLogoutListener', 'removeAll', 'log', 'lock', 'debug', 'closeInterface']
+                 'animate', 'logoutListener', 'removeLogoutListener', 'removeAll', 'log', 'lock', 'debug', 'closeInterface',
+                 # The servants.
+                 'npcInit', 'npcWalkRadius', 'npcClear', 'bankRemove', 'dialogues', 'openDialogueId', 'setInvisible',
+                 'lockMovement', 'unlockMovement', 'runPulse']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -165,6 +168,7 @@ def cases():
     ]))
     out += furnishing()
     out += rooms()
+    out += servants()
     return out
 
 
@@ -405,6 +409,145 @@ def rooms():
         build(at(5, 3, 7, 3, 1), 15313), answer(1), {'op': 'arrive'},
         {'op': 'roomAt', 'location': at(6, 3, 3, 3, 1)}, {'op': 'roomAt', 'location': at(6, 3, 3, 3, 2)},
     ], rich(80)))
+    return out
+
+
+# ------------------------------------------------------------------ servants (Servant, HouseServantDialogue, HouseServantPlugin)
+RICK, MAID, COOK, BUTLER, DEMON = 1, 2, 3, 4, 5
+GUILD = {RICK: 4235, MAID: 4237, COOK: 4239, BUTLER: 4241, DEMON: 4243}
+LOGS, OAK_LOGS, TEAK_LOGS = 1511, 1521, 6333
+
+
+def say(b=1):
+    return {'op': 'dialogue', 'button': b}
+
+
+def scase(name, ops, player, players=None):
+    c = {'name': name, 'players': players or [player], 'ops': ops, 'servants': True}
+    return c
+
+
+def master(level=50, inventory=(), **extra):
+    p = {'name': 'owner', 'location': RIMMINGTON_EXIT, 'level': level, 'inventory': [list(i) for i in inventory]}
+    p.update(extra)
+    return p
+
+
+def servants():
+    out = []
+    guild = lambda kind: {'op': 'npc', 'label': 'guild', 'id': GUILD[kind]}
+    talk_guild = {'op': 'talk', 'npc': 'guild'}
+    home = [{'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'tick', 'count': 1}]
+    # Hiring at the guild: the offer, the two unanswered options, "You're hired!", the fee.
+    out.append(scase('a butler hired', STARTER + [
+        guild(BUTLER), talk_guild, say(), say(1), say(2), say(3), say(), say(), say(),
+        {'op': 'talk', 'npc': 'guild'},
+    ], master(40, [(COINS, 6000)])))
+    out.append(scase('servants refused at the guild', STARTER + [
+        guild(RICK), talk_guild, say(),
+        guild(DEMON), talk_guild, say(), say(3), say(), say(), say(),
+        {'op': 'servant', 'type': MAID}, guild(COOK), talk_guild, say(),
+        guild(MAID), talk_guild,
+    ], master(19, [(COINS, 400)], male=False)))
+    out.append(scase('a maid hired by a lady without enough coins, then with', STARTER + [
+        guild(MAID), talk_guild, say(), say(3), say(), say(), say(),
+        {'op': 'give', 'id': COINS, 'amount': 1000},
+        talk_guild, say(), say(3), say(), say(), say(),
+    ], master(25, [(COINS, 999)], male=False)))
+    out.append(scase('an ultimate ironman', STARTER + [guild(RICK), talk_guild, say()], master(40, [(COINS, 1000)], ironman='ULTIMATE')))
+    out.append(scase('a hardcore ironman hires', STARTER + [guild(RICK), talk_guild, say(), say(3), say(), say()],
+                     master(40, [(COINS, 1000)], ironman='HARDCORE')))
+    guest = {'name': 'guest', 'location': RIMMINGTON_EXIT, 'level': 50}
+    out.append(scase('a guest without a house', STARTER + [
+        {'op': 'construct'}, {'op': 'enter', 'build': False, 'player': 'guest'}, {'op': 'arrive', 'player': 'guest'},
+        guild(BUTLER), {'op': 'talk', 'npc': 'guild', 'player': 'guest'}, {'op': 'dialogue', 'button': 1, 'player': 'guest'},
+    ], None, players=[master(50), guest]))
+    # The servant spawned at postEnter, greeting or not; talking at home; misc tasks.
+    out.append(scase('a demon butler at home', STARTER + [
+        {'op': 'servant', 'type': DEMON, 'greet': True},
+    ] + home + [
+        {'op': 'talk'}, say(), say(2), say(1), say(), say(), say(2), say(2), say(1), say(),
+        {'op': 'talk'}, say(), say(3), say(),
+        {'op': 'talk'}, say(), say(2), say(2), say(2),
+        {'op': 'leave'}, {'op': 'arrive'}, {'op': 'zoneLeave', 'logout': False}, {'op': 'tick', 'count': 2},
+        {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'tick', 'count': 1},
+        {'op': 'talk'}, say(), say(4), say(), say(),
+        {'op': 'talk'}, {'op': 'tick', 'count': 1}, {'op': 'leave'}, {'op': 'arrive'}, {'op': 'enter', 'build': False}, {'op': 'tick', 'count': 1},
+    ], master(50, [(COINS, 100)])))
+    out.append(scase('a butler cooks', STARTER + [
+        {'op': 'servant', 'type': BUTLER, 'uses': 6},
+    ] + home + [
+        {'op': 'talk'}, say(), say(2), say(2), say(1), say(),
+        say(2), say(2), say(2), say(),
+        say(2), say(2), say(3), say(),
+        {'op': 'talk'}, say(), say(2), say(2), say(1),
+    ], master(50, [(COINS + 1 + i, 1) for i in range(27)])))
+    out.append(scase('a cook with a full inventory, a maid, rick', STARTER + [
+        {'op': 'servant', 'type': COOK},
+    ] + home + [
+        {'op': 'talk'}, say(), say(2), say(2), say(1),
+        {'op': 'servant', 'type': RICK}, {'op': 'talk'}, say(), say(2), say(2),
+        {'op': 'servant', 'type': MAID}, {'op': 'talk'}, say(), say(2), say(2), say(1), say(), say(),
+    ], master(50, [(COINS + 1 + i, 1) for i in range(28)])))
+    # Fetching from the bank: nothing banked, planks fetched, the remainder kept, repeated, paid for.
+    out.append(scase('planks fetched from the bank', STARTER + [
+        {'op': 'servant', 'type': BUTLER},
+    ] + home + [
+        {'op': 'talk'}, say(), say(1), say(1), say(), say(1), say(2), say(2),
+        {'op': 'talk'}, say(), say(1), say(2), say(1), {'op': 'tick', 'count': 19}, {'op': 'tick', 'count': 1},
+        say(), {'op': 'talk'}, say(),
+        {'op': 'talk'}, say(), say(1), say(1),
+        {'op': 'give', 'id': COINS, 'amount': 5000},
+        {'op': 'talk'}, say(), say(1), say(4),
+        {'op': 'talk'}, say(), say(1), say(4), say(),
+        {'op': 'talk'}, say(), say(1), say(4), say(),
+        {'op': 'talk'}, say(), say(1), say(1), {'op': 'tick', 'count': 20},
+        say(),
+    ], master(50, [(OAK_PLANK + 10 + i, 1) for i in range(20)], bank={str(PLANK): 30, str(OAK_PLANK): 5})))
+    out.append(scase('every bank fetch', STARTER + [
+        {'op': 'servant', 'type': DEMON},
+    ] + home + sum([[{'op': 'talk'}, say(), say(1), say(2)] + path + [{'op': 'tick', 'count': 11}] for path in [
+        [say(3)], [say(4)], [say(5), say(1)], [say(5), say(2)], [say(5), say(3)], [say(5), say(4)],
+        [say(5), say(5), say(1)], [say(5), say(5), say(2)], [say(5), say(5), say(3)],
+    ]], []) + [{'op': 'talk'}, say()], master(60, [], bank={str(i): 1 for i in [8780, 8782, 1761, 3420, 2353, 8790, 4692, 8786, 8788]})))
+    out.append(scase('a fetch returning to an empty house, unpaid servants leave', STARTER + [
+        {'op': 'servant', 'type': DEMON, 'uses': 7},
+    ] + home + [
+        {'op': 'talk'}, say(), say(1), say(2), say(1),
+        {'op': 'leave'}, {'op': 'arrive'}, {'op': 'tick', 'count': 12},
+        {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'tick', 'count': 1},
+        {'op': 'talk'}, say(), say(1), say(2), say(1),
+        {'op': 'talk'}, say(), say(1), say(2), say(1),
+    ], master(60, [], bank={str(PLANK): 50})))
+    out.append(scase('a servant still holding items', STARTER + [
+        {'op': 'servant', 'type': DEMON, 'item': [PLANK, 3]},
+    ] + home + [
+        {'op': 'talk'}, {'op': 'servant', 'type': DEMON, 'item': [PLANK, 3]}, {'op': 'tick', 'count': 1},
+        {'op': 'leave'}, {'op': 'arrive'}, {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'tick', 'count': 1},
+        {'op': 'talk'}, say(),
+    ], master(60, [(COINS + 1 + i, 1) for i in range(28)])))
+    # The sawmill: logs used on the servant, taken to the mill, the planks brought back; refusals.
+    out.append(scase('logs taken to the sawmill', STARTER + [
+        {'op': 'servant', 'type': COOK},
+    ] + home + [
+        {'op': 'useWith', 'item': LOGS}, say(), {'op': 'tick', 'count': 28}, say(),
+        {'op': 'talk'}, say(), say(1), say(1), {'op': 'tick', 'count': 28}, say(),
+        {'op': 'talk'}, say(), say(1), say(3), say(),
+        {'op': 'useWith', 'item': OAK_LOGS}, say(),
+        {'op': 'useWith', 'item': TEAK_LOGS}, say(),
+        {'op': 'useWith'},
+    ], master(50, [(COINS, 2600), (LOGS, 30), (TEAK_LOGS, 1)])))
+    out.append(scase('rick and the maid at the sawmill', STARTER + [
+        {'op': 'servant', 'type': RICK},
+    ] + home + [
+        {'op': 'useWith', 'item': LOGS}, say(),
+        {'op': 'talk'}, say(), say(1), say(3), say(),
+        {'op': 'servant', 'type': MAID}, {'op': 'useWith', 'item': LOGS}, say(),
+    ], master(50, [(COINS, 2600), (LOGS, 30)])))
+    out.append(scase('the servant used from outside the house', STARTER + [
+        {'op': 'servant', 'type': COOK}, {'op': 'npc', 'label': 'guild', 'id': GUILD[COOK]},
+        {'op': 'useWith', 'item': LOGS, 'npc': 'guild'}, say(),
+    ], master(50, [(COINS, 2600), (LOGS, 30)])))
     return out
 
 

@@ -269,6 +269,8 @@ public class Inventory{
  public boolean containsItem(Item i){return contains(i.getId(),i.getAmount());}
  public boolean containsItems(Item... items){for(Item i:items)if(!containsItem(i))return false;return true;}
  public int getAmount(Item i){int c=0;for(Item s:slots)if(s!=null&&s.getId()==i.getId())c+=s.getAmount();return c;}
+ public int getAmount(int id){return getAmount(new Item(id));}
+ public int freeSlots(){int c=0;for(Item s:slots)if(s==null)c++;return c;}
  public boolean remove(Item i){
   Support.emit("remove",owner.getName(),i.getId(),i.getAmount());
   if(!contains(i.getId(),i.getAmount()))return false;
@@ -381,6 +383,136 @@ public class ContainerPacket implements core.net.packet.OutgoingPacket<Container
  }
 }''',
 })
+
+# ------------------------------------------------------------------ servants
+# The unchanged Servant, HouseServantDialogue and HouseServantPlugin over these: the servant is an NPC of the
+# NPC adapter (`new NPC(id)`, recorded "npcNew"), whose init() records "npcInit" without RegionManager.move (its
+# chunk membership is not modelled); its pulse manager records what is run on it and answers isMovingPulse from
+# the last MovementPulse run and not cleared; the bank is oracle.Bank; the inventory gains freeSlots and
+# getAmount(id); Item's amount is mutable (Servant.getItem().setAmount); the appearance's gender and the ironman
+# mode come from the case's player ("male", "ironman").
+OWN.pop('content/global/skill/construction/Servant.java')
+OWN['core/game/node/entity/player/Player.java'] = OWN['core/game/node/entity/player/Player.java'].replace(
+    ' public Holder getBank(){throw new UnsupportedOperationException();}\n',
+    ''' public final oracle.Bank bankModel=new oracle.Bank(this);
+ public oracle.Bank getBank(){return bankModel;}
+ public boolean maleFlag=true;public String ironmanMode="NONE";
+ public Appearance getAppearance(){return new Appearance(this);}
+ public static class Appearance{private final Player owner;Appearance(Player p){owner=p;}public boolean isMale(){return owner.maleFlag;}}
+ public core.game.node.entity.player.link.IronmanManager getIronmanManager(){return new core.game.node.entity.player.link.IronmanManager(this,core.game.node.entity.player.link.IronmanMode.valueOf(ironmanMode));}
+''').replace(
+    ''' public static class Interpreter extends core.game.dialogue.DialogueInterpreter{
+  private final Player owner;Interpreter(Player p){super(p);owner=p;}''',
+    ''' public static class Interpreter extends core.game.dialogue.DialogueInterpreter{
+  private final Player owner;Interpreter(Player p){super(p);owner=p;}
+  public core.game.component.Component sendDialogues(int npc,FacialExpression e,boolean hide,String... lines){throw new UnsupportedOperationException();}''')
+OWN['core/game/node/entity/Entity.java'] = OWN['core/game/node/entity/Entity.java'].replace(
+    ' public <T> T getAttribute(String key){',
+    ' public Map<String,Object> getAttributes(){return attributeMap;}\n public <T> T getAttribute(String key){').replace(
+    ''' public static class Locks{
+  private final Entity owner;Locks(Entity e){owner=e;}
+ }''', ''' public static class Locks{
+  private final Entity owner;Locks(Entity e){owner=e;}
+  public void lockMovement(int ticks){oracle.Support.emit("lockMovement",owner.getName(),ticks);}
+  public void unlockMovement(){oracle.Support.emit("unlockMovement",owner.getName());}
+ }''').replace(
+    ''' public static class PulseManager{
+  private final Entity owner;PulseManager(Entity e){owner=e;}
+  public void clear(){oracle.Support.emit("pulsesClear",owner.getName());}''',
+    ''' public static class PulseManager{
+  private final Entity owner;PulseManager(Entity e){owner=e;}
+  private boolean moving;
+  public void clear(){oracle.Support.emit("pulsesClear",owner.getName());moving=false;}
+  public void clear(core.game.node.entity.impl.PulseType t){oracle.Support.emit("pulsesClear",owner.getName(),t.name());moving=false;}
+  public boolean isMovingPulse(){return moving;}
+  /** A pulse run on an NPC (the servant's MovementPulse): recorded, not ticked (movement is not modelled). */
+  public void run(Pulse p,core.game.node.entity.impl.PulseType t){oracle.Support.emit("runPulse",owner.getName(),p.getClass().getName(),t.name());moving=p instanceof core.game.interaction.MovementPulse;}''')
+OWN['core/game/node/entity/npc/NPC.java'] = '''package core.game.node.entity.npc;
+import core.game.node.entity.Entity;import core.game.world.map.*;
+public class NPC extends Entity{
+ private final int npcId;private boolean aggressiveFlag,respawnFlag,walksFlag;
+ public NPC(String name,int id,Location l,Direction d){super(name,l);npcId=id;direction=d;}
+ public NPC(int id){super(oracle.Support.npcName(),null);npcId=id;oracle.Support.emit("npcNew",name,id);}
+ public static NPC create(int id,Location l,Direction d){NPC n=new NPC(oracle.Support.copyName(),id,l,d);oracle.Support.emit("npcCreate",n.getName(),id,oracle.Support.coords(l),d==null?null:d.name());return n;}
+ public int getId(){return npcId;}
+ public boolean isAggressive(){return aggressiveFlag;}
+ public boolean isRespawn(){return respawnFlag;}
+ public boolean isWalks(){return walksFlag;}
+ public void setAggressive(boolean v){oracle.Support.emit("npcAggressive",name,v);aggressiveFlag=v;}
+ public void setRespawn(boolean v){oracle.Support.emit("npcRespawn",name,v);respawnFlag=v;}
+ public void setWalks(boolean v){oracle.Support.emit("npcWalks",name,v);walksFlag=v;}
+ public void setWalkRadius(int r){oracle.Support.emit("npcWalkRadius",name,r);}
+ public void init(){oracle.Support.emit("npcInit",name);}
+ public void clear(){oracle.Support.emit("npcClear",name);}
+ public boolean invisibleFlag;
+ public void setInvisible(boolean v){oracle.Support.emit("setInvisible",name,v);invisibleFlag=v;}
+ public void onRegionInactivity(){oracle.Support.emit("regionInactivity",name);}
+ public void setDialoguePlayer(core.game.node.entity.player.Player p){}
+ public NPC asNpc(){return this;}
+}'''
+OWN['core/game/node/item/Item.java'] = OWN['core/game/node/item/Item.java'].replace(
+    'public final int itemId;private final int itemAmount;', 'public final int itemId;private int itemAmount;').replace(
+    'public int getAmount(){return itemAmount;}', 'public int getAmount(){return itemAmount;}public void setAmount(int a){itemAmount=a;}')
+OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/DialogueInterpreter.java'].replace(
+    ' public core.game.component.Component sendOptions(',
+    ''' /** open(dialogueKey, args): the NPC argument's setDialoguePlayer, walking queue reset and pulse clear, then the plugin. */
+ public boolean open(int key,Object... args){
+  if(args.length>0&&args[0] instanceof core.game.node.entity.npc.NPC){core.game.node.entity.npc.NPC n=(core.game.node.entity.npc.NPC)args[0];n.setDialoguePlayer(owner);n.getWalkingQueue().reset();n.getPulseManager().clear();}
+  return oracle.Support.openDialogueId(owner,key,args);
+ }
+ public core.game.component.Component sendDialogues(core.game.node.entity.Entity e,FacialExpression x,String... lines){oracle.Support.emit("dialogues",owner.getName(),e.getName(),e instanceof core.game.node.entity.npc.NPC?((core.game.node.entity.npc.NPC)e).getId():-1,x==null?null:x.name(),java.util.Arrays.asList(lines));return null;}
+ public core.game.component.Component sendDialogue(String... lines){oracle.Support.emit("dialogue",owner.getName(),java.util.Arrays.asList(lines));return null;}
+ public core.game.component.Component sendOptions(''')
+OWN['core/game/dialogue/DialoguePlugin.java'] = OWN['core/game/dialogue/DialoguePlugin.java'].replace(
+    ' protected Player player;protected DialogueInterpreter interpreter;protected int stage;',
+    ' protected Player player;protected DialogueInterpreter interpreter;protected int stage;protected core.game.node.entity.npc.NPC npc;').replace(
+    ' // DialogueInterpreter.close()',
+    ''' public core.game.component.Component player(final String... messages){return interpreter.sendDialogues(player,null,messages);}
+ // DialogueInterpreter.close()''')
+OWN.update({
+    'oracle/Bank.java': '''package oracle;
+import core.game.node.item.Item;
+/** The bank: ids to amounts (every item stacks), from the case's player "bank". */
+public class Bank{
+ private final core.game.node.entity.player.Player owner;public final java.util.TreeMap<Integer,Integer> items=new java.util.TreeMap<>();
+ public Bank(core.game.node.entity.player.Player p){owner=p;}
+ public boolean containsItem(Item i){return items.getOrDefault(i.getId(),0)>=i.getAmount();}
+ public int getAmount(int id){return items.getOrDefault(id,0);}
+ public int getAmount(Item i){return getAmount(i.getId());}
+ public boolean remove(Item i){Support.emit("bankRemove",owner.getName(),i.getId(),i.getAmount());if(!containsItem(i))return false;int left=items.get(i.getId())-i.getAmount();if(left==0)items.remove(i.getId());else items.put(i.getId(),left);return true;}
+}''',
+    'core/game/node/entity/player/link/IronmanManager.java': '''package core.game.node.entity.player.link;
+import core.game.node.entity.player.Player;
+public class IronmanManager{
+ private final Player player;private IronmanMode mode;
+ public IronmanManager(Player p,IronmanMode m){player=p;mode=m;}
+ /* ORIGINAL_CHECK_RESTRICTION */
+ /* ORIGINAL_IS_IRONMAN */
+}''',
+    'core/game/interaction/NodeUsageEvent.java': '''package core.game.interaction;
+import core.game.node.Node;import core.game.node.item.Item;import core.game.node.entity.player.Player;
+public final class NodeUsageEvent{
+ private final Player player;private final Item used;private final Node with;
+ public NodeUsageEvent(Player p,int iface,Item used,Node with){player=p;this.used=used;this.with=with;}
+ public Player getPlayer(){return player;}public Item getUsedItem(){return used;}public Node getUsedWith(){return with;}
+}''',
+    'core/game/interaction/UseWithHandler.java': '''package core.game.interaction;
+public abstract class UseWithHandler implements core.plugin.Plugin<Object>{
+ public static final int NPC_TYPE=1;
+ private final int[] allowed;
+ public UseWithHandler(int... allowed){this.allowed=allowed;}
+ public static void addHandler(int id,int type,UseWithHandler handler){oracle.Support.emit("addHandler",id,type);oracle.Support.useHandler=handler;}
+ public abstract boolean handle(NodeUsageEvent event);
+}''',
+    'content/global/handlers/iface/SawmillPlankInterface.java': '''package content.global.handlers.iface;
+import core.game.node.item.Item;
+public final class SawmillPlankInterface{
+ /* ORIGINAL_PLANK */
+}''',
+})
+OWN['core/game/node/Node.java'] = BASE['core/game/node/Node.java'].replace(
+    ' public boolean isRenderable(){return renderable;}',
+    ' public boolean isRenderable(){return renderable;}\n public core.game.node.entity.npc.NPC asNpc(){return null;}')
 
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

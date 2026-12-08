@@ -119,10 +119,10 @@ impl PluginBody<Live> for RemoveDialogue {
 }
 
 impl Visitor<'_> {
-    fn item_node(&self, p: &P) -> ItemNode {
+    pub(super) fn item_node(&self, p: &P) -> ItemNode {
         ItemNode::Player(p.0.clone())
     }
-    fn native(&self, id: i32, amount: i32) -> crate::inventory::item::Handle {
+    pub(super) fn native(&self, id: i32, amount: i32) -> crate::inventory::item::Handle {
         Shared::new(Item::new(id, amount, 1000, &self.live.inner.items))
     }
     fn target(&mut self, p: &P) -> &mut (Option<Spot>, Option<Scenery>) {

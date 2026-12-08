@@ -7,7 +7,9 @@ covers what is ported of it so far: the data (`world::construction`), the saved 
 (`world/live/construction.rs`), the estate agent (docs/estate-agent-dialogue.md, a content-kit port) and the house
 itself: the house region built from the saved rooms, HouseZone, entering and leaving through the town portals and
 building mode (`world/construction/build.rs`, `visit.rs`, `world/regionspec.rs`, `world/live/house.rs`), and
-building and removing furniture (`world/construction/furnish.rs`, `world/live/furnish.rs`). The sawmill
+building and removing furniture (`world/construction/furnish.rs`, `world/live/furnish.rs`), adding and removing rooms
+(`world/construction/rooms.rs`, `world/live/rooms.rs`) and the house servants (`world/construction/servant.rs`,
+`world/live/servants.rs`). The sawmill
 was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 
 ## What is ported
@@ -87,6 +89,27 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 - Live (`world/live/rooms.rs`): ConstructionInterface's on(402) is an interface listener, BuildRoomDialogue and
   RemovalDialogue are dialogue plugins (`RoomDialogue`, `RemovalBody`) holding the library's `RoomBuild` and
   `Removal` between screens; the door hotspot's "Build" opens 402 or RemovalDialogue.
+- `world/construction/servant.rs`: the house servants. HouseServantDialogue (`Talk`: hiring at the guild with
+  the level, fee and ultimate-ironman checks and the "already working for you" refusal; the servant at home:
+  "Yes, sir/ma'am?" with the uses left, the bank/sawmill menu with the repeat of the last fetch, the bank
+  fetches of every item on the three menus, the sawmill's "hand me the logs", wages, greeting guests, cooking
+  by `ServantType` food, "Stop following me.", dismissal; `prereqs`, `sawmillRun`, `bankFetch` and their return
+  pulses (`returned`: `(int) (timer / 0.6)` ticks; the bank's return gives up outside the house region or with
+  none left in the bank, takes at most the capacity and counts a use; the sawmill's converts logs at
+  SawmillPlankInterface.Plank prices up front), handing over held items up to the free slots, the
+  lack-of-payment dismissal at eight uses), HouseServantPlugin (`use_with`: logs used on a servant open the
+  dialogue with the sawmill flag) and HouseManager's `checkForAndSpawnServant` (`spawn`: the servant at the
+  enter location with a walk radius of twice the room amount, "Welcome." when greeting, the demon butler
+  happy). The `Servants` trait is the host (the dialogue screens, the servant NPC's movement, visibility and
+  locks).
+- Live (`world/live/servants.rs`): `Visitor` is also the `Servants` host. HouseServantPlugin is installed when
+  the class scan names it: its UseWithHandler (handler 29, no destination override) on the five servant ids
+  and HouseServantDialogue as their dialogue plugin (`ServantDialogue`). The servant is a runtime NPC
+  (`Live::npc_new`, `npc_init`) per house (`Visits::servants`, with its "con:lastfetch" attributes); its
+  MovementPulse following the player is a follow motion whose arrival does nothing (as a familiar's); its
+  return pulses and HouseManager$2 are visit pulses (`Pending::Spawn`, `Pending::Return`). The manager's saved
+  fields are written back after every step. Unloading the house's regions clears the servant with the other
+  NPCs of the instance (`DynamicRegion.flagInactive`'s `npc.clear()`, world/live/regions.rs).
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -119,7 +142,13 @@ of the garden after turning it both ways and removed again, the refusals by leve
 range, cancelling (the ghost removed), a missing door attribute, coins gone at the purchase, a kitchen beyond a
 parlour with its roof, the house too large for the level, the supporting room and the garden with the only
 portal kept, a room removed from the garden, upstairs without a room below, a garden upstairs, a dungeon room
-on the ground, a parlour upstairs with its roof). After each action the snapshot holds the houses, every dynamic region with hashes
+on the ground, a parlour upstairs with its roof; with Servant, HouseServantDialogue, HouseServantPlugin, PulseType
+and IronmanMode compiled unchanged too, sixteen servant cases: a butler hired, the refusals at the guild by
+level, fee and another servant, a maid hired by a lady, an ultimate ironman, a hardcore ironman hiring, a
+guest without a house, the demon butler at home, cooking with a full inventory and by the maid and Rick,
+planks fetched from the bank, every bank fetch on the three menus, a fetch returning to an empty house and
+unpaid servants leaving, a servant still holding items, logs taken to the sawmill, Rick and the maid at the
+sawmill, a servant used from outside the house). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -135,7 +164,15 @@ through "Really remove it?" (the space back), opens the room list (402) from the
 (15313), buys a parlour (1000 coins) through BuildRoomDialogue's "Build" (its ghost room drawn east of the
 garden; the house rebuilt with a copy of the parlour chunk 232, 639 there), removes it through "Remove the
 parlour?", leaves, casts Teleport to House (magic tab 192, button 23: the garden again, varp 261 = 0, the
-runes taken, Magic experience) and leaves through Leave House to the portal's exit (2953, 3224).
+runes taken, Magic experience) and leaves through Leave House to the portal's exit (2953, 3224). Then a second
+character with the same house and Construction 20 hires Rick (4235) at the Ardougne guild for 500 coins
+("The servant heads to your house.", the save's servant type 1, RICK after NONE); given a demon butler and 30 planks in the
+bank, it enters the house (the butler 4243 spawned), sends the butler to the bank for planks ("Go to the
+bank/sawmill...", "Go to the bank", "Planks"), receives 26 when the butler returns 11 ticks later ("I have
+returned with what you asked me to"), leaves (the butler gone with the house) and the save holds one use and 4
+planks left in the bank. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+"Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
+cases.
 
 ## Rules for changes
 
@@ -147,7 +184,7 @@ runes taken, Magic experience) and leaves through Leave House to the portal's ex
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 36 cases and 886 actions.
+  scenario. Preserve the 52 cases and 1241 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -161,6 +198,14 @@ runes taken, Magic experience) and leaves through Leave House to the portal's ex
   coins are taken at "Build", not at `open`; a roof is put over a chamber only below plane 2; RemovalDialogue
   checks the supporting room before the portal and leaves the dialogue open after a refusal (the next answer
   ends it). getStaticLevel is answered by the case (`answers.staticLevel`).
+- The servant corpus pins (cases flagged `servants`): `handle` reads `ServantType.forId(npc.getId())` for the
+  hire and the food menus but the servant's own type in stage 51, `bankFetch` and `sawmillRun`; the fetch menu
+  shows "Repeat last fetch task" only when there is a last fetch (the original's inverted test, kept); the
+  bank fetch's prereqs need a free slot, the sawmill's do not; the eighth use dismisses the servant at the next
+  task (message, servant cleared, the manager's servant null); the bank's return pulse gives up silently
+  outside the house region or with nothing left in the bank, and counts the use and the last fetch only after a
+  successful bank removal opened the dialogue... and the last fetch even when the removal failed; the sawmill
+  takes the logs and coins when it leaves. `Servant.getItem()` is set to `new Item(0, 0)` by `open`.
 - The house corpus pins: `construct` reserves a fresh area each time (the old regions are torn down by the zone's
   pulse, not by `construct`); the dungeon is built only with a room on z 3 and linked to the house; doors are
   placed and bare hotspots removed only outside building mode; `toggleBuildingMode` expels guests before turning
@@ -190,11 +235,17 @@ Everything of the skill outside the data, the estate agent, the house region, th
 BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 WorkbenchListeners'
-flatpack mode (refused by name at the build button), servants (spawning, tasks; a saved servant
-is refused by name at `postEnter`), StaySeated (a seated player's move is refused by name), a friend's house (the
+flatpack mode (refused by name at the build button), StaySeated (a seated player's move is refused by name), a friend's house (the
 portal dialogue's third option, refused by name: the name input prompt), the house teleport tablet
 (HouseTeleTabOptionListener is ported in `world/global_items`, whose library `--world` does not install:
 docs/global-items.md), the room content (altars, portals, the costume room, the games room,
-the dungeon's content) and the other construction NPCs. HouseZone.leave's removal from a beast of burden is
+the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
+original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
+about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known
+differences of the live servant: a return pulse for a player who has left the world ends without opening
+the dialogue (the original would open it on the gone player); a second spawn of a servant already in the world
+clears the old NPC before the new one is put at the enter location (the original's `init()` of the same object
+again). HouseZone.leave's removal from a beast of burden is
 refused by name when the player has a familiar (with none it removes nothing, as in the original). Unloading an
-instance that still holds an NPC, a familiar or a ground item is refused by name (docs/dynamic-regions.md).
+instance that still holds a familiar or a ground item is refused by name (docs/dynamic-regions.md); its other
+NPCs (a house's servant) are cleared.
