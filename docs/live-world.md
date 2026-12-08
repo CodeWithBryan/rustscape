@@ -1841,8 +1841,8 @@ reach with `dev = false`.
   as a content NPC handler, its equipment plugin, FalconryCatchPulse as a
   content pulse, the return pulse after the catch pulses and
   PiscFalconryListener's map area; ActivityManager holds only falconry,
-  another name is refused by name; Matthias's dialogue 5093 is not ported
-  and is refused by name). The impling spawner
+  another name is refused by name; Matthias's dialogue 5093 is the
+  MathiasFlaconryDialogue port, docs/mathias-flaconry-dialogue.md). The impling spawner
   (ImplingController) is not ported; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the

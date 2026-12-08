@@ -10631,6 +10631,117 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     pitfall_part(address, &players).await;
     tracking_part(address, &players).await;
     falconry_part(address, &players).await;
+    matthias_part(address, saves).await;
+}
+
+/// MathiasFlaconryDialogue (docs/mathias-flaconry-dialogue.md): Matthias
+/// (5093) hires out a falcon at Hunter 43 for 500 coins. `matthiasman`
+/// (Hunter 60, 500 coins) talks to him through the greeting, "Could I have a
+/// go with your bird?", the price and "Ok, that seems reasonable.": the
+/// glove line, the coins gone and the falcon (10024) worn. Then
+/// quick-falconry (his third option, FalconryPlugin's open(5093, null,
+/// true)) finds the falcon worn ("Hello again.") and "I think I'll leave it
+/// for now." hands it back.
+async fn matthias_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let name = "matthiasman";
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        name,
+        [2375, 3605, 0],
+        &[(0, 995, 500)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("60".into());
+            save["skills"][21]["dynamic"] = Value::String("60".into());
+        },
+        5093,
+    )
+    .await;
+    let steps: [(Press, &str, i32); 12] = [
+        (Press::Talk, "Hello there.", 64),
+        (Press::Next, "Greetings. Can I help you at all?", 241),
+        (Press::Next, "Could I have a go with your bird?", 230),
+        (
+            Press::Pick("Could I have a go with your bird?"),
+            "Could I have a go with your bird?",
+            64,
+        ),
+        (Press::Next, "Training falcons is a lot of work", 243),
+        (Press::Next, "I have some tamer birds", 244),
+        (Press::Next, "500 gold pieces sound?", 242),
+        (Press::Next, "Ok, that seems reasonable.", 228),
+        (
+            Press::Pick("Ok, that seems reasonable."),
+            "Ok, that seems reasonable.",
+            64,
+        ),
+        (
+            Press::Next,
+            "The falconer gives you a large leather glove",
+            211,
+        ),
+        (Press::Next, "Don't worry; I'll keep an eye on you", 242),
+        (Press::Next, "", 0),
+    ];
+    for (press, expect, chatbox) in steps {
+        if expect.is_empty() {
+            // The last Continue: stage 99 ends the dialogue.
+            let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+            one.send(continue_option(last >> 16, 5)).await;
+            one.pump(Duration::from_secs(1)).await;
+            continue;
+        }
+        converse(&mut one, npc, press, expect, chatbox).await;
+    }
+    let worn = |c: &Client| {
+        c.containers
+            .get(&94)
+            .and_then(|slots| slots.get(&3))
+            .map(|(id, _)| *id)
+    };
+    one.until_pinging(Duration::from_secs(10), "the falcon worn", |c| {
+        worn(c) == Some(10024) && hunter_amount(c, 995) == 0
+    })
+    .await;
+    eprintln!("{name} hired a falcon from Matthias for 500 coins");
+    // Quick-falconry: the falcon worn, "Hello again.".
+    let from = one.texts.len();
+    one.send(npc_option(3, npc)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "quick-falconry's Hello again.",
+        |c| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("Hello again."))
+        },
+    )
+    .await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "Ah, you're back.", 242),
+        (Press::Next, "It's certainly harder than it looks.", 64),
+        (Press::Next, "Sorry, but I was talking to the falcon", 242),
+        (Press::Next, "I think I'll leave it for now.", 228),
+        (
+            Press::Pick("I think I'll leave it for now."),
+            "I think I'll leave it for now.",
+            64,
+        ),
+        (
+            Press::Next,
+            "You give the falcon and glove back to Matthias.",
+            210,
+        ),
+    ] {
+        converse(&mut one, npc, press, expect, chatbox).await;
+    }
+    one.until_pinging(Duration::from_secs(10), "the falcon handed back", |c| {
+        worn(c) != Some(10024)
+    })
+    .await;
+    eprintln!("{name} handed the falcon back through quick-falconry");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// Falconry at Piscatoris (FalconryActivityPlugin, FalconryCatchPulse,

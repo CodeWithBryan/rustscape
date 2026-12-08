@@ -17,8 +17,9 @@ PolarKebbitHunting, TrailDefinition, in `world::hunter::tracking`); and
 falconry (`world::hunter::falconry`: FalconryActivityPlugin with its
 FalconryPlugin option handler and equipment plugin, FalconCatch,
 FalconryCatchPulse with its return pulse, and PiscFalconryListener).
-Matthias's dialogue (`MathiasFlaconryDialogue`, the falcon hire) and the impling
-spawner are not ported (see "Not ported").
+Matthias's dialogue (`MathiasFlaconryDialogue`: the falcon hire,
+quick-falconry's dialogue) is a content-kit port, docs/mathias-flaconry-dialogue.md.
+The impling spawner is not ported (see "Not ported").
 
 ## Rules for changes
 
@@ -248,7 +249,9 @@ what must be preserved.
   "retrieve"s the Gyr Falcon (5094) for spotted kebbit fur (10125), bones,
   Hunter experience and the falcon worn again. No live check climbs the
   Falconry stile (19222; its tile is not asserted), leaves the field,
-  asserts a miss, the falcon's return pulse or "quick-falconry". No live check asserts an impling
+  asserts a miss or the falcon's return pulse. Its `matthiasman` part
+  hires the falcon from Matthias and hands it back through
+  "quick-falconry" (docs/mathias-flaconry-dialogue.md). No live check asserts an impling
   catch (no implings are spawned outside Puro Puro, where the zone is
   refused), a missed catch, a chinchompa release or a clue roll.
 
@@ -348,8 +351,8 @@ Deviations, by name:
   runs with the catch pulses, and one whose player logged out still runs
   its body (the projectile and the falcon's clear). Positioned sounds are
   plain synth sounds; `Math.random()` draws the unseeded generators.
-  "quick-falconry" opens dialogue 5093, refused by name (MathiasFlaconryDialogue
-  is not ported).
+  "quick-falconry" opens dialogue 5093 (MathiasFlaconryDialogue,
+  docs/mathias-flaconry-dialogue.md).
 
 Pitfalls (`items/pitfall.rs`): PitfallListeners' `on` handlers and its
 `setDest` are in the InteractionListeners registry; the beasts get
@@ -362,8 +365,7 @@ their scenery handlers ("inspect", and "search"/"attack" on the burrows
 
 ## Not ported
 
-`MathiasFlaconryDialogue` (content/region/kandarin/pisc: Matthias's
-talk-to, quick-falconry and the falcon hire for 500 coins), `CommonKebbitWest` (an empty class in the original),
+`CommonKebbitWest` (an empty class in the original),
 `ImpBoxListener` (the imp-in-a-box's banking), the impling spawner and
 behaviour (`implings`: ImplingController, ImplingBehavior,
 ImplingSpawnerBehavior), so no impling walks outside Puro Puro's NPC
