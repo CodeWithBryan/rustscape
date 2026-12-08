@@ -72,6 +72,7 @@ fn style(s: Style) -> CombatStyle {
     match s {
         Style::Melee => CombatStyle::Melee,
         Style::Magic => CombatStyle::Magic,
+        Style::Range => CombatStyle::Range,
     }
 }
 
@@ -238,6 +239,20 @@ impl sp::Host for SpecialHost<'_> {
         let factor = match p.kind {
             ProjectileKind::Magic => 10.0,
             ProjectileKind::Ranged => 5.0,
+            ProjectileKind::Create => {
+                // Projectile.create(..., startDelay, speed): angle 5.
+                let projectile = self.live.projectile_create(
+                    source,
+                    Some(Self::target(target)?),
+                    p.id,
+                    p.start_height,
+                    p.end_height,
+                    p.delay,
+                    p.speed.unwrap_or(0),
+                    p.angle,
+                );
+                return self.live.projectile_send(projectile).map_err(bind);
+            }
         };
         let mut projectile = self
             .live
@@ -493,6 +508,95 @@ impl sp::Host for SpecialHost<'_> {
             .can_combat_special(self.live, Self::target(target)?, false)
             .map_err(framework)
     }
+    fn send_chat(&mut self, entity: &P, text: &str) -> Result<()> {
+        fm::Host::send_chat(self.live, entity, text).map_err(framework)
+    }
+    fn execute_special_move(&mut self, node: Option<&P>) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar
+            .execute_special_move(self.live, &fm::FamiliarSpecial::new(node.cloned()))
+            .map_err(framework)
+    }
+    fn dismiss(&mut self) -> Result<()> {
+        let familiar = self.familiar()?;
+        familiar.dismiss(self.live).map_err(framework)
+    }
+    fn set_charged(&mut self, charged: bool) -> Result<()> {
+        self.familiar()?.set_charged(charged);
+        Ok(())
+    }
+    fn lock_indefinitely(&mut self, entity: &P) -> Result<()> {
+        // Entity.lock(): locks.lock() (Integer.MAX_VALUE - ticks).
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&entity.0).map_err(bind)?;
+        locks
+            .lock_forever(state, &mut crate::world::action_locks::Clock)
+            .map_err(bind)
+    }
+    fn unlock(&mut self, entity: &P) -> Result<()> {
+        let state = &mut self.live.inner.state;
+        state.locks(&entity.0).map_err(bind)?.unlock();
+        Ok(())
+    }
+    fn set_teleport_location(&mut self, entity: &P, location: Loc) -> Result<()> {
+        fm::Host::set_teleport_location(self.live, entity, location).map_err(framework)
+    }
+    fn ticks(&mut self) -> Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn field(&mut self, name: &'static str) -> Result<i32> {
+        Ok(self.familiar()?.class_field(name))
+    }
+    fn set_field(&mut self, name: &'static str, value: i32) -> Result<()> {
+        self.familiar()?.set_class_field(name, value);
+        Ok(())
+    }
+    fn inventory(&mut self, player: &P) -> Result<Vec<Option<Item>>> {
+        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+        fm::Host::to_array(self.live, &store).map_err(framework)
+    }
+    fn inventory_remove(&mut self, player: &P, item: Item) -> Result<bool> {
+        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+        fm::Host::remove(self.live, &store, &item, None).map_err(framework)
+    }
+    fn inventory_add(&mut self, player: &P, item: Item) -> Result<bool> {
+        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+        fm::Host::add(self.live, &store, &item, None).map_err(framework)
+    }
+    fn free_slots(&mut self, player: &P) -> Result<i32> {
+        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+        fm::Host::free_slots(self.live, &store).map_err(framework)
+    }
+    fn equipment(&mut self, player: &P, slot: i32) -> Result<Option<Item>> {
+        if !self.live.inner.is_player_node(player.node()) {
+            return Err(Error::Cast);
+        }
+        let c = self.live.inner.canonical(player).player.equipment();
+        Ok(c.get(slot).map(|h| {
+            let h = h.read();
+            Item::new(h.id(), h.amount())
+        }))
+    }
+    fn equipment_remove(&mut self, player: &P, item: Item) -> Result<bool> {
+        // Container.remove(item): the slot is getSlot(item).
+        let handle = crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
+            item.id,
+            item.amount,
+            1000,
+            &self.live.inner.items,
+        ));
+        self.live
+            .on_equipment(player, |c, defs, ctx| {
+                c.remove(Some(&handle), None, true, defs, ctx)
+            })
+            .map_err(framework)
+    }
+    fn consumable(&mut self, id: i32) -> Result<bool> {
+        Ok(self.live.round.eat.table.lookup(id).is_some())
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        fm::Host::item_definition_name(self.live, id).map_err(framework)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
             SpecialPulse::Howl { wolf, npc } => vec![Some(wolf.node()), Some(npc.node())],
@@ -512,6 +616,12 @@ impl sp::Host for SpecialHost<'_> {
                 Some(familiar.node()),
                 target.as_ref().map(|t| t.node()),
             ],
+            // Pulse(3, owner, this).
+            SpecialPulse::Chinchompa { familiar, .. } => {
+                vec![Some(sp::Host::owner(self)?.node()), Some(familiar.node())]
+            }
+            // Pulse(1, owner).
+            SpecialPulse::CallToArms { owner, .. } => vec![Some(owner.node())],
         };
         self.live
             .submit_combat(
@@ -531,7 +641,9 @@ pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, 
             // A pulse that calls the familiar's own members (the gaze's
             // sendFamiliarHit) runs on its familiar object.
             let familiar = match pulse {
-                SpecialPulse::Gaze { familiar, .. } => live.familiar_of_npc(familiar.node()),
+                SpecialPulse::Gaze { familiar, .. } | SpecialPulse::Chinchompa { familiar, .. } => {
+                    live.familiar_of_npc(familiar.node())
+                }
                 _ => None,
             };
             let mut host = SpecialHost { live, familiar };

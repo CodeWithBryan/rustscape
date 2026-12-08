@@ -17,8 +17,10 @@
 //! (oracle/familiar-specials), replayed by `tests/familiar_specials.rs`.
 //! See docs/summoning.md.
 
+pub mod combat;
 pub mod other;
 pub mod support;
+pub use combat::{Battle, Counter, Void};
 pub use other::{allowed, gaze_skill, is_charged, owner_special_graphics, text};
 
 /// A tile.
@@ -88,6 +90,9 @@ impl Gfx {
 pub enum ProjectileKind {
     Magic,
     Ranged,
+    /// `Projectile.create(source, victim, id, start, end, delay, speed)`
+    /// (angle 5).
+    Create,
 }
 
 /// One `Projectile.X(source, victim, id, start, end, delay, angle)` sent,
@@ -108,6 +113,8 @@ pub struct Projectile {
 pub enum Style {
     Melee,
     Magic,
+    /// Only read off a battle state (`adjustPlayerBattle`).
+    Range,
 }
 
 /// The pulses the special moves submit to `GameWorld.getPulser()`.
@@ -130,6 +137,11 @@ pub enum SpecialPulse<N> {
         target: Option<N>,
         skill: i32,
     },
+    /// `GiantChinchompaNPC`'s `Pulse(3, owner, this)`: a hit of up to 13
+    /// on each entity of the list, then the familiar is dismissed.
+    Chinchompa { familiar: N, entities: Vec<N> },
+    /// `VoidFamiliarNPC.callToArms`'s `Pulse(1, owner)` and its counter.
+    CallToArms { owner: N, counter: Counter },
 }
 
 /// The pinned `Skills` ids the classes use.
@@ -239,6 +251,12 @@ pub enum Class {
     UnicornStallion,
     SpiritTzKih,
     SmokeDevil,
+    // ---- the classes of `combat` (see there)
+    RavenousLocust,
+    SpiritScorpion,
+    GiantChinchompa,
+    ForgeRegent,
+    Void(Void),
 }
 
 /// The three `ElementalTitanNPC` classes.
@@ -302,7 +320,7 @@ impl Class {
     /// Every class, in the class scan's order of the pinned build
     /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
     /// their `newInstance` order).
-    pub const ALL: [Class; 54] = [
+    pub const ALL: [Class; 62] = [
         Class::AbyssalLurker,
         Class::AbyssalParasite,
         Class::AlbinoRat,
@@ -320,7 +338,9 @@ impl Class {
         Class::DesertWyrm,
         Class::EvilTurnip,
         Class::ElementalTitan(Element::Fire),
+        Class::ForgeRegent,
         Class::GeyserTitan,
+        Class::GiantChinchompa,
         Class::GiantEnt,
         Class::GraniteCrab,
         Class::GraniteLobster,
@@ -339,6 +359,7 @@ impl Class {
         Class::ElementalTitan(Element::Moss),
         Class::ObsidianGolem,
         Class::PrayingMantis,
+        Class::RavenousLocust,
         Class::SmokeDevil,
         Class::SpiritDagannoth,
         Class::SpiritJelly,
@@ -346,6 +367,7 @@ impl Class {
         Class::SpiritKyatt,
         Class::SpiritLarupia,
         Class::SpiritMosquito,
+        Class::SpiritScorpion,
         Class::SpiritTerrorbird,
         Class::SpiritTzKih,
         Class::SpiritWolf,
@@ -355,6 +377,10 @@ impl Class {
         Class::ThornySnail,
         Class::UnicornStallion,
         Class::VampireBat,
+        Class::Void(Void::Ravager),
+        Class::Void(Void::Shifter),
+        Class::Void(Void::Spinner),
+        Class::Void(Void::Torcher),
         Class::WarTortoise,
         Class::Wolpertinger,
     ];
@@ -370,6 +396,7 @@ impl Class {
             Class::Cockatrice(_) => {
                 Some("content.global.skill.summoning.familiar.CockatriceFamiliarNPC")
             }
+            Class::Void(_) => Some("content.global.skill.summoning.familiar.VoidFamiliarNPC"),
             _ => None,
         }
     }
@@ -428,6 +455,11 @@ impl Class {
             Class::UnicornStallion => "content.global.skill.summoning.familiar.UnicornStallionNPC",
             Class::SpiritTzKih => "content.global.skill.summoning.familiar.SpiritTzKihNPC",
             Class::SmokeDevil => "content.global.skill.summoning.familiar.SmokeDevilNPC",
+            Class::RavenousLocust
+            | Class::SpiritScorpion
+            | Class::GiantChinchompa
+            | Class::ForgeRegent
+            | Class::Void(_) => combat::name(self),
             Class::Cockatrice(gaze) => match gaze {
                 Gaze::Cockatrice => {
                     "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
@@ -592,6 +624,11 @@ impl Class {
             | Class::UnicornStallion
             | Class::SpiritTzKih
             | Class::SmokeDevil => support::construction(self),
+            Class::RavenousLocust
+            | Class::SpiritScorpion
+            | Class::GiantChinchompa
+            | Class::ForgeRegent
+            | Class::Void(_) => combat::construction(self),
             other => other::construction(other),
         }
     }
@@ -766,6 +803,44 @@ pub trait Host {
     /// `Familiar.canCombatSpecial(target, false)` (world::familiars): no
     /// message.
     fn can_combat_special_quiet(&mut self, target: Option<&Self::Node>) -> Result<bool>;
+
+    // ---- the classes of `combat`
+    /// `entity.sendChat(text)`.
+    fn send_chat(&mut self, entity: &Self::Node, text: &str) -> Result<()>;
+    /// `this.executeSpecialMove(new FamiliarSpecial(node))` (world::familiars).
+    fn execute_special_move(&mut self, node: Option<&Self::Node>) -> Result<bool>;
+    /// `this.dismiss()` (world::familiars).
+    fn dismiss(&mut self) -> Result<()>;
+    /// `Familiar.setCharged(charged)`.
+    fn set_charged(&mut self, charged: bool) -> Result<()>;
+    /// `entity.lock()`.
+    fn lock_indefinitely(&mut self, entity: &Self::Node) -> Result<()>;
+    /// `entity.unlock()`.
+    fn unlock(&mut self, entity: &Self::Node) -> Result<()>;
+    /// `getProperties().setTeleportLocation(location)`.
+    fn set_teleport_location(&mut self, entity: &Self::Node, location: Loc) -> Result<()>;
+    /// `GameWorld.getTicks()`.
+    fn ticks(&mut self) -> Result<i32>;
+    /// An int field of the familiar's class (unrecorded): its value, the
+    /// constructor's initial value until set.
+    fn field(&mut self, name: &'static str) -> Result<i32>;
+    fn set_field(&mut self, name: &'static str, value: i32) -> Result<()>;
+    /// `player.getInventory().toArray()`.
+    fn inventory(&mut self, player: &Self::Node) -> Result<Vec<Option<Item>>>;
+    /// `player.getInventory().remove(item)`.
+    fn inventory_remove(&mut self, player: &Self::Node, item: Item) -> Result<bool>;
+    /// `player.getInventory().add(item)`.
+    fn inventory_add(&mut self, player: &Self::Node, item: Item) -> Result<bool>;
+    /// `player.getInventory().freeSlots()`.
+    fn free_slots(&mut self, player: &Self::Node) -> Result<i32>;
+    /// `player.getEquipment().get(slot)`.
+    fn equipment(&mut self, player: &Self::Node, slot: i32) -> Result<Option<Item>>;
+    /// `player.getEquipment().remove(item)`.
+    fn equipment_remove(&mut self, player: &Self::Node, item: Item) -> Result<bool>;
+    /// `Consumables.getConsumableById(id) != null`.
+    fn consumable(&mut self, id: i32) -> Result<bool>;
+    /// `new Item(id).getName()`.
+    fn item_name(&mut self, id: i32) -> Result<String>;
 
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
@@ -958,6 +1033,11 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
         Class::BloatedLeech | Class::UnicornStallion | Class::SpiritTzKih | Class::SmokeDevil => {
             support::special_move(h, class, node)
         }
+        Class::RavenousLocust
+        | Class::SpiritScorpion
+        | Class::GiantChinchompa
+        | Class::ForgeRegent
+        | Class::Void(_) => combat::special_move(h, class, node),
         other => other::special_move(h, other, node),
     }
 }
@@ -1135,6 +1215,12 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
             target,
             skill,
         } => other::gaze_pulse(h, familiar, target.as_ref(), *skill),
+        SpecialPulse::Chinchompa { familiar, entities } => {
+            combat::chinchompa_pulse(h, familiar, entities)
+        }
+        SpecialPulse::CallToArms { owner, counter } => {
+            combat::call_to_arms_pulse(h, owner, counter)
+        }
     }
 }
 
@@ -1237,4 +1323,23 @@ pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
             None => Ok(false),
         },
     }
+}
+
+/// The class's `handleFamiliarTick()` body (`Familiar`'s is empty).
+pub fn familiar_tick<H: Host>(h: &mut H, class: Class) -> Result<()> {
+    combat::familiar_tick(h, class)
+}
+
+/// The class's `adjustPlayerBattle(state)` (`Familiar`'s is empty).
+pub fn adjust_player_battle<H: Host>(
+    h: &mut H,
+    class: Class,
+    battle: &Battle<H::Node>,
+) -> Result<()> {
+    combat::adjust_player_battle(h, class, battle)
+}
+
+/// The class's `onAttack(entity)` override, after `Entity`'s empty body.
+pub fn on_attack<H: Host>(h: &mut H, class: Class) -> Result<()> {
+    combat::on_attack(h, class)
 }

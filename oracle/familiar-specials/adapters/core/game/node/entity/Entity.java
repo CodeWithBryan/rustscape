@@ -19,5 +19,13 @@ public abstract class Entity extends Node {
     public core.game.node.entity.combat.Properties getProperties() { return new core.game.node.entity.combat.Properties(this); }
     public void faceLocation(core.game.world.map.Location l) { W.emit("face_location", key, l.getX(), l.getY(), l.getZ()); }
     public boolean isPoisonImmune() { return false; }
+    public void lock() { W.emit("lock_indefinitely", key); }
+    public void unlock() { W.emit("unlock", key); }
+    public boolean sendChat(String text) { W.emit("send_chat", key, text); return true; }
+    public void onAttack(Entity target) { }
+    public core.game.node.entity.player.Player asPlayer() { return (core.game.node.entity.player.Player) this; }
+    public void moveStep() { throw new UnsupportedOperationException(); }
+    public ZoneMonitor getZoneMonitor() { throw new UnsupportedOperationException(); }
+    public static final class ZoneMonitor { public boolean isInZone(String name) { throw new UnsupportedOperationException(); } }
     public void lock(int ticks) { W.emit("lock", key, ticks); }
 }

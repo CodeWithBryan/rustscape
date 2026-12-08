@@ -573,7 +573,18 @@ impl Live {
             Submitted::FaceTo(p, reset) => cp::Host::face(self, &p, reset.as_ref())
                 .map(|_| true)
                 .map_err(|e| format!("{e:?}")),
-            Submitted::Familiar(pulse) => super::familiars::specials::run(self, &pulse),
+            Submitted::Familiar(pulse) => {
+                // A pulse that answers false runs again (Call to Arms's
+                // counter).
+                let done = super::familiars::specials::run(self, &pulse);
+                if matches!(done, Ok(false)) {
+                    self.inner
+                        .combat
+                        .submitted
+                        .push((handle, Submitted::Familiar(pulse)));
+                }
+                done
+            }
             Submitted::Death(task) => {
                 let result = death::death_pulse(self, &task);
                 if matches!(result, Ok(false)) {

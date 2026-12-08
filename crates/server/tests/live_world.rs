@@ -1978,6 +1978,7 @@ async fn drive(
                 "familiarclasses" => familiar_classes_scenario(address, saves).await,
                 "familiarboosts" => familiar_boosts_scenario(address, saves).await,
                 "familiarsupport" => familiar_support_scenario(address, saves).await,
+                "familiarvoid" => familiar_void_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
@@ -2101,6 +2102,7 @@ async fn drive(
     familiar_classes_scenario(address, saves).await;
     familiar_boosts_scenario(address, saves).await;
     familiar_support_scenario(address, saves).await;
+    familiar_void_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
@@ -17528,6 +17530,124 @@ async fn familiar_support_scenario(address: std::net::SocketAddr, saves: &std::p
         &one.messages[from..]
     );
     dismiss(&mut one, 7361, "the spirit tz-kih dismissed").await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The combat classes of `specials/combat.rs` (docs/summoning.md): the
+/// spirit scorpion's Venom Shot charges it and answers false (the scroll is
+/// kept), a second cast says it is already charging; the giant chinchompa's
+/// Explode refuses outside combat; the void spinner's Call to Arms locks the
+/// owner and teleports them to the Void Knights' Outpost (2659, 2658) on
+/// the pulse's third run, using the scroll.
+async fn familiar_void_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famvoid",
+        [3088, 3228, 0],
+        &[
+            (0, 12055, 1),
+            (1, 12432, 5),
+            (2, 12800, 1),
+            (3, 12834, 5),
+            (4, 12780, 1),
+            (5, 12443, 5),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "famvoid").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // Spirit scorpion: Venom Shot charges it and answers false.
+    summon(&mut one, 12055, 6837, "the spirit scorpion summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        held(&one, 12432),
+        5,
+        "Venom Shot answers false: the scroll is kept ({:?})",
+        &one.messages[from..]
+    );
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "already charging", |c| {
+        said(c, from, "Your familiar is already charging its attack!")
+    })
+    .await;
+    eprintln!("famvoid: Venom Shot charged the scorpion");
+    dismiss(&mut one, 6837, "the spirit scorpion dismissed").await;
+
+    // Giant chinchompa: Explode outside combat.
+    summon(&mut one, 12800, 7353, "the giant chinchompa summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Explode refused", |c| {
+        said(
+            c,
+            from,
+            "Your familiar cannot fight whilst you are not in combat.",
+        )
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(held(&one, 12834), 5, "the explode scroll is kept");
+    eprintln!("famvoid: Explode refused out of combat");
+    dismiss(&mut one, 7353, "the giant chinchompa dismissed").await;
+
+    // Void spinner: Call to Arms.
+    summon(&mut one, 12780, 7333, "the void spinner summoned").await;
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the call to arms scroll used",
+        |c| held(c, 12443) == 4,
+    )
+    .await;
+    one.until_pinging(Duration::from_secs(15), "Call to Arms", |c| {
+        c.position() == [2659, 2658, 0]
+    })
+    .await;
+    assert_eq!(held(&one, 12443), 4, "the call to arms scroll is used");
+    eprintln!("famvoid: Call to Arms teleported to {:?}", one.position());
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

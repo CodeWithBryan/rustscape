@@ -73,6 +73,11 @@ UNMODIFIED = [
     FAMILIAR + "UnicornStallionNPC.java",
     FAMILIAR + "SpiritTzKihNPC.java",
     FAMILIAR + "SmokeDevilNPC.java",
+    FAMILIAR + "RavenousLocustNPC.java",
+    FAMILIAR + "SpiritScorpionNPC.java",
+    FAMILIAR + "GiantChinchompaNPC.java",
+    FAMILIAR + "ForgeRegentNPC.java",
+    FAMILIAR + "VoidFamiliarNPC.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
     "core/game/system/task/Pulse.java",
@@ -97,6 +102,9 @@ OBSERVED = [
     "core/game/world/map/Location.kt",
     "core/game/world/update/flag/context/Animation.java",
     "core/game/world/update/flag/context/Graphics.java",
+    "core/game/container/impl/EquipmentContainer.java",
+    "core/game/container/Container.java",
+    "content/data/consumables/Consumables.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -127,7 +135,13 @@ SCOPE = (
     "ContentAPI's curePoison and removeTimer, Skills.getLevel (per slot when the case declares dynamicLevels), "
     "RegionManager.getLocalEntities (the case's declared entity keys, a new mutable list) and Familiar.canCombatSpecial with "
     "and without its message flag (the case's combatable keys when declared) are recording adapters too; the classes' "
-    "configureFamiliar plugins are not called."
+    "configureFamiliar plugins are not called. RavenousLocustNPC, SpiritScorpionNPC (with adjustPlayerBattle), "
+    "GiantChinchompaNPC (with onAttack), ForgeRegentNPC and the four classes of VoidFamiliarNPC (callToArms, the shifter's "
+    "adjustPlayerBattle, the spinner's handleFamiliarTick) are driven the same way, with EquipmentContainer's slot constants "
+    "spliced verbatim; a player's inventory and equipment (toArray, get, freeSlots, remove, add), Item.getName, "
+    "Consumables.getConsumableById, GameWorld.getTicks, Projectile.create, Entity's lock(), unlock, sendChat, "
+    "Familiar.executeSpecialMove and dismiss, and the declared BattleState of adjustPlayerBattle are recording adapters too; "
+    "a pulse the driver runs again is the same object (its counter kept)."
 )
 
 
@@ -159,6 +173,7 @@ def splices():
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* SKILL_NAME */": re.search(r"public static final String\[\] SKILL_NAME = \{[^}]*\};", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* STYLES */": "\n    ".join(styles),
+        "/* EQUIPMENT_SLOTS */": re.search(r"public static final int SLOT_HAT = 0,[^;]*;", read(SERVER / "core/game/container/impl/EquipmentContainer.java")).group(),
         "/* LOGICAL_DIRECTION */": c.method(direction, "public static Direction getLogicalDirection(Location location, Location l)"),
         "/* FISH */": fish_constants(),
         "/* GEMS */": gem_constants(),
