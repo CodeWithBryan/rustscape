@@ -18,7 +18,7 @@ use crate::{
     player::attributes::AttributeValue,
     world::{
         animation::{Animation, Graphics, Priority as AnimPriority},
-        content::{self, Actor, Anim, Attr, Container, Gfx, everyday::Priority},
+        content::{Actor, Anim, Attr, Container, Gfx, everyday::Priority},
         content_api::{self as api, Value},
         dialogue::{self as d, NodeHandle},
         interfaces,
@@ -167,9 +167,14 @@ impl Live {
     ) -> d::Result<bool> {
         match self.content_actor(entity)? {
             Who::Npc(npc) => self.npc_chat(npc.node(), text.to_owned()).map_err(bind),
-            Who::Player(_) => Err(content::refused(
-                "Player.sendChat (the prepared player masks carry no ForceChat text)",
-            )),
+            // `entity.sendChat(text)`: the player's ForceChat mask.
+            Who::Player(p) => self
+                .inner
+                .canonical(&p)
+                .player
+                .masks()
+                .force_chat(text)
+                .map_err(bind),
         }
     }
 

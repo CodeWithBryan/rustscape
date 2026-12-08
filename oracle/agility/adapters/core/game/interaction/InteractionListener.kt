@@ -7,6 +7,9 @@ import core.game.world.map.Location
 
 /** Adapter: each registration the agility listeners make is recorded, its handler kept for the driver. */
 interface InteractionListener {
+    val NPC get() = IntType.NPC
+    val SCENERY get() = IntType.SCENERY
+    fun defineDestinationOverrides() {}
     fun on(id: Int, type: IntType, vararg option: String, handler: (player: Player, node: Node) -> Boolean) {
         oracle.W.listen("on", this, type.name, intArrayOf(id), option, handler)
     }

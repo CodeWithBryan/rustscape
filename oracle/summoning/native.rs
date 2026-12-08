@@ -9,7 +9,7 @@ use rs09_server::world::summoning::{
         self as creation, Arg, Base, CreatePulse, Error, Host, Input, Object, Prompt, Registration,
         Result,
     },
-    data, pets, training_room,
+    data, incubator, pets, training_room,
 };
 use serde_json::{Map, Value, json};
 
@@ -27,6 +27,8 @@ pub struct World {
     trace: Vec<Value>,
     input: Option<Pending>,
     pulse: Option<CreatePulse>,
+    /// The player's IncubatorTimer, when one runs.
+    incubator: Option<incubator::Incubator>,
 }
 /// The last amount prompt's handler: SummoningCreator's or BurdenInterfacePlugin's.
 enum Pending {
@@ -586,11 +588,21 @@ pub fn replay(case: &Value) -> Value {
         trace: Vec::new(),
         input: None,
         pulse: None,
+        incubator: None,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {
         world.trace.clear();
         let mut result = Map::new();
+        if op["op"].as_str().unwrap().starts_with("inc") {
+            match inc_step(&mut world, op) {
+                Ok(value) => result.insert("result".into(), value),
+                Err(e) => result.insert("throws".into(), json!(inc_throws(e))),
+            };
+            result.insert("trace".into(), Value::Array(world.trace.clone()));
+            results.push(Value::Object(result));
+            continue;
+        }
         match step(&mut world, op) {
             Ok(value) => result.insert("result".into(), value),
             Err(Error::Null) => result.insert("throws".into(), json!("Null")),
@@ -601,4 +613,175 @@ pub fn replay(case: &Value) -> Value {
         results.push(Value::Object(result));
     }
     Value::Array(results)
+}
+
+fn inc_throws(e: incubator::Error) -> &'static str {
+    match e {
+        incubator::Error::Null => "Null",
+        incubator::Error::Cast => "Cast",
+        incubator::Error::Number => "java.lang.NumberFormatException",
+        incubator::Error::ArrayIndex => "java.lang.ArrayIndexOutOfBoundsException",
+        incubator::Error::ListIndex => "java.lang.IndexOutOfBoundsException",
+        incubator::Error::StringIndex => "java.lang.StringIndexOutOfBoundsException",
+        incubator::Error::Binding(s) => panic!("binding failure: {s}"),
+    }
+}
+
+impl incubator::Host for World {
+    fn now(&mut self) -> incubator::Result<i64> {
+        self.emit(json!(["now"]));
+        Ok(self.state["now"].as_i64().unwrap())
+    }
+    fn send_message(&mut self, text: &str) -> incubator::Result<()> {
+        self.emit(json!(["message", text]));
+        Ok(())
+    }
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> incubator::Result<()> {
+        self.emit(json!(["setVarbit", id, value, save]));
+        Ok(())
+    }
+    fn item_name(&mut self, id: i32) -> incubator::Result<Option<String>> {
+        Ok(self.state["names"][id.to_string()]
+            .as_str()
+            .map(str::to_owned))
+    }
+}
+
+impl incubator::Listener for World {
+    fn region(&mut self) -> incubator::Result<i32> {
+        let l = self.state["loc"].as_array().unwrap();
+        let (x, y) = (l[0].as_i64().unwrap() as i32, l[1].as_i64().unwrap() as i32);
+        Ok(((x >> 6) << 8) | (y >> 6))
+    }
+    fn free_slots(&mut self) -> incubator::Result<i32> {
+        self.emit(json!(["freeSlots"]));
+        Ok(self.number("free"))
+    }
+    fn remove_item(&mut self, id: i32, amount: i32) -> incubator::Result<bool> {
+        Host::remove_all(self, &[(id, amount)])
+            .map_err(|e| incubator::Error::Binding(format!("{e:?}")))
+    }
+    fn add_item(&mut self, id: i32) -> incubator::Result<bool> {
+        let added = self.state.get("adds") != Some(&json!(false));
+        self.emit(json!(["addItem", id, 1, added]));
+        if added {
+            let held = self.held(id);
+            self.set_held(id, held + 1);
+        }
+        Ok(added)
+    }
+    fn register_timer(&mut self, timer: &incubator::Incubator) -> incubator::Result<()> {
+        self.emit(json!([
+            "registerTimer",
+            incubator::IDENTIFIER,
+            incubator::INTERVAL,
+            incubator::INITIAL_DELAY
+        ]));
+        timer.on_register(self, true)
+    }
+}
+
+fn to_value(json: &rs09_server::definitions::item_config::json::Json) -> Value {
+    serde_json::from_str(&json.text()).unwrap()
+}
+
+fn inc_step(w: &mut World, op: &Value) -> incubator::Result<Value> {
+    use incubator::Egg;
+    let npc = op["npc"].as_bool() == Some(true);
+    let mut slot = w.incubator.take();
+    let result = match op["op"].as_str().unwrap() {
+        "incRegister" => {
+            let ids = &incubator::INCUBATORS[..];
+            w.emit(json!(["on", "SCENERY", ids, ["inspect"]]));
+            w.emit(json!(["on", "SCENERY", ids, ["take-egg"]]));
+            w.emit(json!(["onUseWith", "SCENERY", Egg::ids(), ids]));
+            Ok(Value::Null)
+        }
+        "incTables" => {
+            let eggs: Vec<Value> = Egg::ALL
+                .iter()
+                .map(|e| {
+                    json!([
+                        e.name(),
+                        e.ordinal(),
+                        e.egg(),
+                        1,
+                        e.level(),
+                        e.incubation_time(),
+                        e.product(),
+                        1
+                    ])
+                })
+                .collect();
+            let lookups: Vec<Value> = op["ids"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|id| {
+                    json!([
+                        id,
+                        Egg::for_item(id.as_i64().unwrap() as i32).map(Egg::name)
+                    ])
+                })
+                .collect();
+            Ok(json!([
+                eggs,
+                lookups,
+                Egg::ids(),
+                incubator::INCUBATORS,
+                incubator::IDENTIFIER,
+                incubator::INTERVAL,
+                incubator::INITIAL_DELAY,
+                false,
+                false,
+                0
+            ]))
+        }
+        "incUse" => incubator::egg_on_incubator(w, &mut slot, int(op, "egg"), int(op, "amount"))
+            .map(Value::Bool),
+        "incOption" => match op["option"].as_str().unwrap() {
+            "inspect" => incubator::inspect(w, &slot).map(Value::Bool),
+            _ => incubator::take_egg(w, &mut slot).map(Value::Bool),
+        },
+        "incParse" => {
+            let root = rs09_game_core::java_json::parse(&op["root"].to_string()).unwrap();
+            slot.insert(incubator::Incubator::default())
+                .parse(&root)
+                .map(|()| Value::Null)
+        }
+        "incSave" => match &slot {
+            None => Ok(json!("no timer")),
+            Some(t) => {
+                let mut root = rs09_server::definitions::item_config::json::Json::object();
+                t.save(&mut root).map(|()| to_value(&root))
+            }
+        },
+        "incOnRegister" => match &slot {
+            None => Ok(json!("no timer")),
+            Some(t) => t.on_register(w, !npc).map(|()| Value::Null),
+        },
+        "incRun" => match &mut slot {
+            None => Ok(json!("no timer")),
+            Some(t) => t.run(w, !npc).map(Value::Bool),
+        },
+        "incClear" => {
+            slot = None;
+            Ok(Value::Null)
+        }
+        "incEgg" => Ok(match incubator::egg_for(&slot, int(op, "region")) {
+            None => Value::Null,
+            Some(e) => json!([e.region, e.egg.name(), e.end_time, e.finished]),
+        }),
+        "incRegisterEgg" => {
+            let egg = Egg::ALL[op["egg"].as_u64().unwrap() as usize];
+            incubator::register_egg(w, &mut slot, int(op, "region"), egg).map(|()| Value::Null)
+        }
+        "incRemoveEgg" => {
+            incubator::remove_egg(w, &mut slot, int(op, "region")).map(|e| json!(e.map(Egg::name)))
+        }
+        "incVarbit" => Ok(json!(incubator::varbit_for_region(int(op, "region")))),
+        other => panic!("unknown op {other}"),
+    };
+    w.incubator = slot;
+    result
 }

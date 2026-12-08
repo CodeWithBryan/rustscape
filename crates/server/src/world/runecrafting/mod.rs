@@ -16,7 +16,9 @@
 //!   `CombinationRunePlugin`;
 //! - [`ruins`]: the `MysteriousRuinListener` port;
 //! - [`enchant`]: the `TalismanEnchantingListener` port;
-//! - [`pouch`]: `RunePouchPlugin` and `PouchManager`.
+//! - [`pouch`]: `RunePouchPlugin` and `PouchManager`;
+//! - [`abyss`]: `AbyssPlugin`, `AbyssLoc` and `AbyssalNPC`'s pouch drop.
+pub mod abyss;
 pub mod craft;
 pub mod data;
 pub mod enchant;
@@ -255,6 +257,41 @@ pub trait Host {
     fn replace_all_items(&mut self, id: i32, replace: i32) -> Result<()>;
     /// `player.dialogueInterpreter.open(key, Item(item))`.
     fn open_dialogue(&mut self, key: i32, item: i32) -> Result<()>;
+    // ---- AbyssPlugin, AbyssLoc and AbyssalNPC.
+    /// Kotlin's `Random.nextDouble()` (`Random.Default`).
+    fn kotlin_random_double(&mut self) -> Result<f64>;
+    /// `RegionManager.isTeleportPermitted(location)`.
+    fn teleport_permitted(&mut self, at: Loc) -> Result<bool>;
+    /// `RegionManager.getObject(location) != null`.
+    fn object_at(&mut self, at: Loc) -> Result<bool>;
+    /// `npc.visualize(Animation(anim), Graphics(gfx))`.
+    fn npc_visualize(&mut self, npc: &Self::Npc, anim: i32, gfx: i32) -> Result<()>;
+    /// `npc.updateMasks.reset()`.
+    fn npc_reset_masks(&mut self, npc: &Self::Npc) -> Result<()>;
+    /// `player.skills.decrementPrayerPoints(amount)`.
+    fn decrement_prayer_points(&mut self, amount: f64) -> Result<()>;
+    /// `removeTimer<class>(player)`.
+    fn remove_timer(&mut self, class: &str) -> Result<()>;
+    /// `registerTimer(player, spawnTimer<Skulled>(interval))`.
+    fn register_skulled(&mut self, interval: i32) -> Result<()>;
+    /// `player.dialogueInterpreter.open(npc.id, npc, true)`.
+    fn open_npc_dialogue(&mut self, npc: &Self::Npc) -> Result<()>;
+    /// `getTool(player, pickaxe)?.animation`: its id and priority.
+    fn tool_animation(&mut self, pickaxe: bool) -> Result<Option<(i32, &'static str)>>;
+    /// `node.getName()` (a scenery's definition name).
+    fn node_name(&mut self, node: &Node) -> Result<Option<String>>;
+    /// `log(origin, type, message)`.
+    fn log(&mut self, origin: &str, level: &str, message: &str) -> Result<()>;
+    /// `getStatLevel(player, skill)`: the static level.
+    fn stat_level(&mut self, skill: i32) -> Result<i32>;
+    /// `player.hasItem(Item(id))`: inventory, bank or equipment.
+    fn has_item(&mut self, id: i32) -> Result<bool>;
+    /// `getAttribute(player, key, default)` of a Boolean.
+    fn attribute_bool(&mut self, key: &str, default: bool) -> Result<bool>;
+    /// `setAttribute(player, key, value)`.
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()>;
+    /// The NPC's `getDefinition().getDropTables().createDrop(Item(id), player, npc, npc.location)`.
+    fn create_drop(&mut self, id: i32) -> Result<()>;
 }
 
 /// A pulse the ported classes submit to the world's pulser.
@@ -266,6 +303,8 @@ pub enum WorldPulse<N> {
     Home { to: Loc, counter: i32 },
     /// RunecraftingPlugin's squeeze-through `Pulse(4, player)`.
     Squeeze { to: Loc },
+    /// AbyssPlugin's teleport `Pulse(2, player)`.
+    Abyss { npc: N, to: abyss::AbyssLoc },
 }
 impl<N: Clone> WorldPulse<N> {
     /// The pulse's delay.
@@ -273,11 +312,12 @@ impl<N: Clone> WorldPulse<N> {
         match self {
             Self::Teleport { .. } | Self::Home { .. } => 1,
             Self::Squeeze { .. } => 4,
+            Self::Abyss { .. } => 2,
         }
     }
     /// Whether the pulse names the player as a node it checks.
     pub fn checks_player(&self) -> bool {
-        matches!(self, Self::Squeeze { .. })
+        matches!(self, Self::Squeeze { .. } | Self::Abyss { .. })
     }
     /// The anonymous class's name.
     pub fn class(&self) -> &'static str {
@@ -285,6 +325,7 @@ impl<N: Clone> WorldPulse<N> {
             Self::Teleport { .. } => "content.global.travel.EssenceTeleport$teleport$1",
             Self::Home { .. } => "content.global.travel.EssenceTeleport$home$1",
             Self::Squeeze { .. } => "content.global.skill.runecrafting.RunecraftingPlugin$1",
+            Self::Abyss { .. } => abyss::PULSE_CLASS,
         }
     }
     /// `pulse()`: whether the pulse is done.
@@ -301,6 +342,7 @@ impl<N: Clone> WorldPulse<N> {
                 essence::home_step(h, *to, at)
             }
             Self::Squeeze { to } => plugin::squeeze_step(h, *to),
+            Self::Abyss { npc, to } => abyss::teleport_step(h, npc, *to),
         }
     }
 }

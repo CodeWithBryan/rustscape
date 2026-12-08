@@ -533,6 +533,16 @@ pub trait Host: Sized {
     /// The class's `visualizeSpecialMove()` override: true when the class
     /// has one and it ran in place of `Familiar`'s body.
     fn visualize_override(&mut self, familiar: &Familiar<Self>) -> Result<bool>;
+    /// The class's `isAllowed(owner, item)` override before it calls
+    /// `BurdenBeast`'s (false refuses). No class of this corpus has one.
+    fn allowed_override(
+        &mut self,
+        _familiar: &Familiar<Self>,
+        _owner: &Self::Node,
+        _item: &Item,
+    ) -> Result<bool> {
+        Ok(true)
+    }
     /// `ContentAPI.log(origin.getClass(), level, message)`.
     fn log(&mut self, origin: Origin<'_, Self>, level: LogLevel, message: &str) -> Result<()>;
 }

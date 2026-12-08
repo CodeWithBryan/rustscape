@@ -42,6 +42,37 @@ UNMODIFIED = [
     FAMILIAR + "MagpieNPC.java",
     FAMILIAR + "EvilTurnipNPC.java",
     FAMILIAR + "SpiritKyattNPC.java",
+    FAMILIAR + "AbyssalLurkerNPC.java",
+    FAMILIAR + "AbyssalParasiteNPC.java",
+    FAMILIAR + "BarkerToadNPC.java",
+    FAMILIAR + "BullAntNPC.java",
+    FAMILIAR + "SpiritTerrorbirdNPC.java",
+    FAMILIAR + "WarTortoiseNPC.java",
+    FAMILIAR + "SpiritKalphiteNPC.java",
+    FAMILIAR + "KaramthulhuOverlordNPC.java",
+    FAMILIAR + "LavaTitanNPC.java",
+    FAMILIAR + "PrayingMantisNPC.java",
+    FAMILIAR + "SpiritDagannothNPC.java",
+    FAMILIAR + "SwampTitanNPC.java",
+    FAMILIAR + "TalonBeastNPC.java",
+    FAMILIAR + "GiantEntNPC.java",
+    FAMILIAR + "ObsidianGolemNPC.java",
+    FAMILIAR + "WolpertingerNPC.java",
+    FAMILIAR + "ElementalTitanNPC.java",
+    FAMILIAR + "FireTitanNPC.java",
+    FAMILIAR + "IceTitanNPC.java",
+    FAMILIAR + "MossTitanNPC.java",
+    FAMILIAR + "GeyserTitanNPC.java",
+    FAMILIAR + "HoneyBadgerNPC.java",
+    FAMILIAR + "VampireBatNPC.java",
+    FAMILIAR + "SpiritMosquitoNPC.java",
+    FAMILIAR + "DesertWyrmNPC.java",
+    FAMILIAR + "StrangerPlantNPC.java",
+    FAMILIAR + "CockatriceFamiliarNPC.java",
+    FAMILIAR + "BloatedLeechNPC.java",
+    FAMILIAR + "UnicornStallionNPC.java",
+    FAMILIAR + "SpiritTzKihNPC.java",
+    FAMILIAR + "SmokeDevilNPC.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
     "core/game/system/task/Pulse.java",
@@ -90,7 +121,13 @@ SCOPE = (
     "scan does, then construct(owner, id) (reporting getIds, getText, isPoisonImmune, getCombatStyle and the boosts), calls "
     "specialMove with a FamiliarSpecial of the case's target (an NPC, a player, a plain node or null) and runs the submitted "
     "pulses' pulse() in order; for a forager it also calls handlePassiveAction, produceItem() and getRandom, and "
-    "visualizeSpecialMove for every class. Nothing here establishes the live combat, projectiles, walking or stun behaviour."
+    "visualizeSpecialMove for every class. Nothing here establishes the live combat, projectiles, walking or stun behaviour. "
+    "The unchanged classes listed in the sources besides these (the 32 of specials/other.rs and BloatedLeechNPC, "
+    "UnicornStallionNPC, SpiritTzKihNPC and SmokeDevilNPC, with Skills.SKILL_NAME spliced verbatim) are driven the same way; "
+    "ContentAPI's curePoison and removeTimer, Skills.getLevel (per slot when the case declares dynamicLevels), "
+    "RegionManager.getLocalEntities (the case's declared entity keys, a new mutable list) and Familiar.canCombatSpecial with "
+    "and without its message flag (the case's combatable keys when declared) are recording adapters too; the classes' "
+    "configureFamiliar plugins are not called."
 )
 
 
@@ -120,6 +157,7 @@ def splices():
     styles = re.findall(r"public static final int STYLE_[A-Z_]+ = \d+;", weapon)
     return {
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
+        "/* SKILL_NAME */": re.search(r"public static final String\[\] SKILL_NAME = \{[^}]*\};", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* STYLES */": "\n    ".join(styles),
         "/* LOGICAL_DIRECTION */": c.method(direction, "public static Direction getLogicalDirection(Location location, Location l)"),
         "/* FISH */": fish_constants(),

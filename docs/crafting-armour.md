@@ -1,4 +1,4 @@
-# Crafting: studded and snakeskin armour (`world::crafting_armour`)
+# Crafting: studded, snakeskin and yak-hide armour, and tanning (`world::crafting_armour`, `world::crafting_tanning`)
 
 Scope: the pinned `content/global/skill/crafting/StuddedArmourPlugin.java`
 (with `StuddedArmour` and `StudArmourPulse`), `SnakeSkinPlugin.java`,
@@ -6,8 +6,15 @@ Scope: the pinned `content/global/skill/crafting/StuddedArmourPlugin.java`
 `StitchCraftPlugin.java` and `LeatherCrafting.decayThread`, with
 `SkillPulse`'s `start`, `pulse` and `stop`. Leather with a needle is
 docs/crafting-leather.md; light sources and snelms are
-docs/crafting-lights.md. Tanning, yak armour and the rest of the crafting
-package are not ported.
+docs/crafting-lights.md. Also here: `content/region/fremennik/neitiznot/
+handlers/YakArmourPlugin.java` (with its `YakArmourPulse`; NeitiznotZone
+defines it), `crafting/TanningProduct.java` and
+`content/global/handlers/iface/TanningInterface.kt`. Not ported: the
+tanners' dialogues (EllisDialogue, SbottDialogue, TannerDialogue: their
+Talk-to keeps the not-ported answer) and CraftingGuildListeners (its guild
+door with TheDoorDialogues; its tanner "trade" lambda is
+`TanningProduct.open`, which the Shops "trade" listener already answers
+for the tanner, Ellis and Sbott), and the rest of the crafting package.
 
 | original | here |
 |---|---|
@@ -20,15 +27,20 @@ package are not ported.
 | its SkillDialogueHandler's `create`, `getAll` and `getName` | `skin_create`, `skin_get_all`, `skin_label` |
 | `StitchCraftPlugin.handle` | `stitch_handle` |
 | `LeatherCrafting.decayThread` | `decay_thread` |
-| `StudArmourPulse` and `SnakeSkinPulse` over `SkillPulse` | `ArmourPulse` with `Kind` (`start`, `pulse`, `stop`) |
+| `YakArmourPlugin.newInstance`, `handle`, its SkillDialogueHandler's `create` and `getAll` | `YAK_CLASS`, `CURED_YAK_HIDE`, `yak_handle`, `yak_create`, `yak_get_all` |
+| `TanningProduct` (8 rows), `forId`, `forItemId`, `open`, `tan` | `crafting_tanning::{PRODUCTS, for_id, for_item_id, open, tan}` |
+| `TanningInterface.defineInterfaceListeners` (`on(324)`) and its input handler | `crafting_tanning::{interface, input}` |
+| `StudArmourPulse`, `SnakeSkinPulse` and `YakArmourPulse` over `SkillPulse` | `ArmourPulse` with `Kind` (`start`, `pulse`, `stop`) |
 
 The bodies are functions over `crafting_armour::Host`; every call the
 original makes outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/crafting-armour/oracle.jsonl` (422 cases, about 4,300
-  operations) is recorded from the unmodified sources above with the
+- `fixtures/crafting-armour/oracle.jsonl` (923 cases: the first 422 are
+  studded, snakeskin and stitch crafting, unchanged; the last 501 yak
+  armour and tanning, with `TanningProduct`, `TanningInterface` and
+  `YakArmourPlugin` compiled unmodified) is recorded from the unmodified sources above with the
   unmodified `LeatherCrafting`, `core.api.Container`, `Pulse`,
   `SkillPulse`, `NodeUsageEvent`, `Plugin` and `Initializable`, with
   ContentAPI's `getAttribute` and `setAttribute`, SkillDialogue's
@@ -93,11 +105,56 @@ original makes outside these classes is a required method with no default.
   used item's id under "leatherId" and opens interface 154; a null used
   item throws.
 
+- The yak and tanning cases' adapters: `Player.sendMessage` (recorded as
+  `playerMessage`), the diary manager's `finishTask` (recorded; DiaryType
+  is a one-constant shell), ContentAPI `amountInInventory` and
+  `sendInputDialogue` (its handler kept and called by the driver with a
+  number as an Int, a string or null as given), and an InterfaceListener
+  whose `on(324)` lambda the driver calls with an opcode and a button. The
+  adapter inventory is a map of amounts, so negative amounts (an input of
+  -2) "succeed" there; the live inventory's `contains`, `remove` and
+  `add` decide them for real. Container.getAmount(null) is 0, as in the
+  original.
+
+## Kept behaviour: yak armour and tanning
+
+- YakArmourPlugin is registered under the cured yak-hide (10820), allows
+  the needle, and is defined twice by NeitiznotZone (two handlers, the
+  first answers). Its dialogue is TWO_OPTION of the legs then the body;
+  index 1 is the body (two hides, Crafting 46), anything else the legs
+  (one hide, Crafting 43); "all" is the event's used item held (0 for a
+  null used item). The pulse's refusals are dialogues ("You need a
+  Crafting level of at least *n* in order to do this.", "You need some
+  thread to make anything out of leather.", "You don't have the required
+  amount of yak-hide in order to do this."; the needle silently), and
+  every fifth run it removes the hides, adds the piece, 32 experience,
+  decays the thread and says "You make *name in lower case*." through
+  `Player.sendMessage`.
+- `TanningProduct.tan` clamps the amount to the hides held (reading the
+  amount twice when it clamps), returns at 0, says "You don't have any
+  *hide* to tan." when the hides are short (only reachable for amounts the
+  clamp lets through, such as negative ones), closes the interface, checks
+  and takes the coins (1, 3, 15 for snake hide 6287, 20 for everything
+  else) and then the hides, adds the product, says "The tanner tans your
+  *hide*." or "The tanner tans *n* *hide*s for you.", and finishes
+  Lumbridge diary task (1, 2) for soft leather. A button without a
+  product (0, 9) throws on 155/196/124/234; 199 opens the prompt anyway
+  and its answer then throws.
+
 ## Live world
 
 `world/live/items/crafting_armour.rs` runs the three `newInstance` when
 the class scan names each plugin: each is in `UseWithHandler.HANDLERS`
-under its keys (handlers 14, 15 and 16). The binding has no JVM corpus.
+under its keys (handlers 14, 15 and 16), and YakArmourPlugin's twice
+under the cured yak-hide (handler 30) when the scan names NeitiznotZone
+(the zone itself is not ported). Tanning is
+`world/live/items/crafting_tanning.rs`: TanningInterface's `on(324)` in
+the InterfaceListeners registry (dispatched from `buttons.rs`), its
+"Enter the amount:" prompt a numeric `talk::Script::Tan` (a text answer
+is the `value as Int` cast failure), `finishTask` the live diaries'
+(`Live::diary_finish_task`), and `TanningProduct.open` the Shops
+listener's `tanning` service (`shopping.rs`). The bindings have no JVM
+corpus.
 
 - The packet handler makes the item with the higher id the used one
   (`flipped` in `PacketProcessor`), and `UseWithHandler.run` looks the
@@ -127,3 +184,7 @@ one-option chatbox (40), and makes a snakeskin bandana from the
 five-option chatbox opened by the needle on a snakeskin (45). No live check covers
 "Make X", "all", the level's or the thread's refusals, the thread running
 out, the other snakeskin pieces or a pulse another action interrupts.
+live_world `tanning` trades with Ellis, tans one cowhide (155 on button
+1) and two green dragonhides through the amount prompt (199 on button 5,
+then 2); `yakarmour` makes a yak-hide body from the TWO_OPTION chatbox
+(303, button 10).

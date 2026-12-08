@@ -64,7 +64,12 @@ public final class Player extends Entity {
     public void lock() { throw new UnsupportedOperationException("not modelled"); }
     public void unlock() { throw new UnsupportedOperationException("not modelled"); }
     public void removeAttribute(String key) { throw new UnsupportedOperationException("not modelled"); }
-    public core.game.world.map.Location getLocation() { throw new UnsupportedOperationException("not modelled"); }
+    /** The case's "loc" ([x, y, z]); compile-only (it throws) for a case without one. */
+    public core.game.world.map.Location getLocation() {
+        org.json.simple.JSONArray l = (org.json.simple.JSONArray) W.state.get("loc");
+        if (l == null) throw new UnsupportedOperationException("not modelled");
+        return new core.game.world.map.Location(((Number) l.get(0)).intValue(), ((Number) l.get(1)).intValue(), ((Number) l.get(2)).intValue());
+    }
     public Locks getLocks() { throw new UnsupportedOperationException("not modelled"); }
     public static final class Locks { public void lockMovement(int ticks) { throw new UnsupportedOperationException("not modelled"); } }
     /** Adapter: the declared inventory, a map of amounts ("held"); as a Container, the declared slots ("inventory"). */

@@ -71,6 +71,8 @@ use crate::{
 };
 use std::collections::{BTreeMap, HashMap};
 
+pub mod werewolf;
+
 /// The anonymous classes' names (`getClass().getName()`), for the pulse
 /// runner's metrics.
 const HANDLER: &str = "content.global.skill.agility.AgilityHandler";
@@ -1804,7 +1806,29 @@ impl gr::Host for Agile<'_> {
         let p = self.p()?;
         let direction = match dir {
             Some(d) => d,
-            None => unbound("forceMove without a direction")?,
+            // `Location.getDelta(start, dest)`, then
+            // `Direction.getDirection` of its larger axis (y on a tie).
+            None => {
+                let (dx, dy) = (
+                    dest[0].wrapping_sub(start[0]),
+                    dest[1].wrapping_sub(start[1]),
+                );
+                let (x, y) = if dx.wrapping_abs() > dy.wrapping_abs() {
+                    (dx, 0)
+                } else {
+                    (0, dy)
+                };
+                match (x.signum(), y.signum()) {
+                    (-1, -1) => fm::Direction::SouthWest,
+                    (-1, 1) => fm::Direction::NorthWest,
+                    (-1, _) => fm::Direction::West,
+                    (1, -1) => fm::Direction::SouthEast,
+                    (1, 1) => fm::Direction::NorthEast,
+                    (1, _) => fm::Direction::East,
+                    (_, -1) => fm::Direction::South,
+                    _ => fm::Direction::North,
+                }
+            }
         };
         let ticks = self.live.inner.ticks;
         let cycles = crate::world::content_api::world::cycles_to_ticks;
@@ -2077,6 +2101,13 @@ impl Live {
     /// in `scan.contentInterfaces` order (the abstract classes skipped).
     pub fn install_agility_listeners(&mut self) -> std::result::Result<(), String> {
         for name in crate::startup::scan::section("scan.contentInterfaces") {
+            if name == crate::world::agility_werewolf::COURSE_CLASS {
+                if let Err(e) = self.install_werewolf_course() {
+                    self.inner
+                        .log_line(format!("Error loading content {name}: {e:?}"));
+                }
+                continue;
+            }
             if name == BRIM_LISTENERS {
                 if let Err(e) = self.install_brimhaven_listeners() {
                     self.inner

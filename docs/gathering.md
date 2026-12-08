@@ -96,7 +96,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   world/live/items/herblore_tools.rs through UseWithHandler's
   item-on-item pulse; replayed against the JVM corpus
   fixtures/herblore-tools from oracle/herblore-tools, the live binding is
-  not; swamp toads are not ported; docs/herblore-tools.md), crafting's
+  not; swamp toads' "remove-legs" too; docs/herblore-tools.md), crafting's
   gem cutting, limestone bricks, amulet stringing and silver stringing
   (world/crafting_tools.rs, run live by
   world/live/items/crafting_tools.rs; replayed against the JVM corpus
@@ -127,15 +127,18 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   (world/crafting_weaving.rs, run live by
   world/live/items/crafting_weaving.rs; replayed against the JVM corpus
   fixtures/crafting-weaving from oracle/crafting-weaving, the live binding
-  is not; docs/crafting-weaving.md), crafting's studded and snakeskin
-  armour (world/crafting_armour.rs, run live by
-  world/live/items/crafting_armour.rs; replayed against the JVM corpus
+  is not; docs/crafting-weaving.md), crafting's studded, snakeskin and
+  yak-hide armour and tanning (world/crafting_armour.rs and
+  world/crafting_tanning.rs, run live by world/live/items/crafting_armour.rs
+  and world/live/items/crafting_tanning.rs; live_world `tanning` and
+  `yakarmour`; replayed against the JVM corpus
   fixtures/crafting-armour from oracle/crafting-armour, the live binding
   is not; docs/crafting-armour.md), crafting's light sources and snelms
   (world/crafting_lights.rs, run live by
   world/live/items/crafting_lights.rs; replayed against the JVM corpus
   fixtures/crafting-lights from oracle/crafting-lights, the live binding
-  is not; tanning and the rest of the crafting package are not ported;
+  is not; tanning (TanningProduct, TanningInterface) and yak armour are
+  docs/crafting-armour.md, the tanners' dialogues are not ported;
   docs/crafting-lights.md), agility's Gnome Stronghold, Barbarian
   Outpost and Wilderness courses (world/agility.rs over world/force_movement.rs, run live by
   world/live/items/agility.rs with the players' ForceMove mask; replayed

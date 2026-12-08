@@ -7,8 +7,9 @@ Scope: the pinned `content/global/handlers/iface/LeatherCraftPlugin.java`,
 `armour/SoftCraftPulse.java`, `armour/HardCraftPulse.java` and
 `armour/DragonCraftPulse.java`, with `SkillPulse`'s `start`, `pulse` and
 `stop`. Spiky vambraces are docs/crafting-wares.md. Tanning
-(`TanningProduct`, `TanningInterface` and the tanners' dialogues), yak
-armour and the rest of the crafting package (light sources, snelms) are
+(`TanningProduct`, `TanningInterface`) and yak armour are
+docs/crafting-armour.md (the tanners' dialogues are not ported); light
+sources and snelms are docs/crafting-lights.md; the rest is
 not ported; pottery is docs/crafting-pottery.md, weaving
 docs/crafting-weaving.md, and studded armour, snakeskin and
 `StitchCraftPlugin` docs/crafting-armour.md, and light sources and snelms

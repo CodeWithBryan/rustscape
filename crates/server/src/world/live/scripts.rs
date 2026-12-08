@@ -99,6 +99,8 @@ pub enum Queued {
     SteppingStones([i32; 3], (i32, i32)),
     /// StileShortcut's and the grapples' scripts.
     AgilityListener(crate::world::agility_grapples::Script),
+    /// The Werewolf agility course's scripts (super::items::agility::werewolf).
+    Werewolf(crate::world::agility_werewolf::Script),
     /// ContentAPI forceMove's script (StileShortcut's).
     ForceMove(crate::definitions::item::Shared<super::items::agility::ForceMove>),
     /// A queued lambda of the standard book's listeners
@@ -463,6 +465,7 @@ impl Live {
                 Some(Queued::AgilityListener(script)) => {
                     self.agility_listener_queued(&p, *script, stage)
                 }
+                Some(Queued::Werewolf(script)) => self.werewolf_queued(&p, script, stage),
                 Some(Queued::ForceMove(m)) => {
                     let mut body = m.read().clone();
                     let result = self.agility_force_move_queued(&p, &mut body);

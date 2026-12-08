@@ -118,6 +118,10 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.glass_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // TanningInterface's on(324) (super::items::crafting_tanning).
+        if let Some(result) = self.live.tanning_button(&callback, player, button) {
+            return result.map_err(ui);
+        }
         // SilverCraftingListener's on(438) (super::items::crafting_stations).
         if let Some(result) = self.live.silver_button(&callback, player, button) {
             return result.map_err(ui);

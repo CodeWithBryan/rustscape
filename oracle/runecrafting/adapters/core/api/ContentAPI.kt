@@ -223,3 +223,31 @@ fun replaceAllItems(player: Player, itemId: Int, replaceId: Int) {
         if ((s[0] as Number).toInt() == itemId) s[0] = replaceId
     }
 }
+
+fun getTool(player: Player, pickaxe: Boolean): content.data.skill.SkillingTool? {
+    W.emit("getTool", pickaxe)
+    val v = W.state["tool"] ?: return null
+    return content.data.skill.SkillingTool((v as Number).toInt())
+}
+
+fun getStatLevel(player: Player, skill: Int): Int {
+    W.emit("statLevel", skill)
+    return W.number("level")
+}
+
+fun log(origin: Class<*>, type: core.tools.Log, message: String) { W.emit("log", origin.name, type.name, message) }
+
+fun setAttribute(entity: Entity, attribute: String, value: Any) { W.emit("setAttribute", attribute, value) }
+
+inline fun <reified T : core.game.system.timer.RSTimer> removeTimer(entity: Entity) { W.emit("removeTimer", T::class.java.simpleName) }
+
+inline fun <reified T : core.game.system.timer.RSTimer> spawnTimer(vararg args: Any): T {
+    val row = arrayOf<Any>(T::class.java.simpleName, *args)
+    W.emit("spawnTimer", *row)
+    return T::class.java.getConstructor(List::class.java).newInstance(args.toList())
+}
+
+fun registerTimer(entity: Entity, timer: core.game.system.timer.RSTimer?) {
+    if (timer == null) return
+    W.emit("registerTimer", timer.javaClass.simpleName)
+}

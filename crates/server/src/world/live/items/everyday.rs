@@ -1102,6 +1102,7 @@ impl super::super::host::Live {
         let mut cooking = false;
         let mut woodcutting = false;
         let (mut mining, mut prospect, mut fishing) = (false, false, false);
+        let mut incubator = false;
         let (mut barbarian_listeners, mut barbarian_knife, mut barbarian_manager) =
             (false, false, false);
         let mut otto = false;
@@ -1112,6 +1113,7 @@ impl super::super::host::Live {
         let mut burner = false;
         let mut altar = false;
         let mut ruins = false;
+        let mut abyss = false;
         let mut enchanting = false;
         let mut herb_clean = false;
         let mut potion_mixing = false;
@@ -1213,6 +1215,9 @@ impl super::super::host::Live {
             if name == crate::world::runecrafting::ruins::LISTENER_CLASS {
                 ruins = true;
             }
+            if name == crate::world::runecrafting::abyss::PLUGIN_CLASS {
+                abyss = true;
+            }
             if name == crate::world::bone_burying::LISTENER_CLASS {
                 bones = true;
             }
@@ -1233,6 +1238,9 @@ impl super::super::host::Live {
             }
             if name == barbarian::KNIFE_CLASS {
                 barbarian_knife = true;
+            }
+            if name == crate::world::summoning::incubator::HANDLER_CLASS {
+                incubator = true;
             }
             if name == barbarian::MANAGER_CLASS {
                 barbarian_manager = true;
@@ -1384,6 +1392,10 @@ impl super::super::host::Live {
         if barbarian_knife {
             self.define_knife_with_fish()?;
         }
+        // IncubatorHandler (super::incubator): its own keys too.
+        if incubator {
+            self.define_incubator_listeners()?;
+        }
         if barbarian_manager {
             // SpotManager.startup().
             self.barbarian_startup()?;
@@ -1471,6 +1483,10 @@ impl super::super::host::Live {
         if ruins {
             // MysteriousRuinListener.defineListeners (super::runecrafting).
             self.define_ruin_listener()?;
+        }
+        if abyss {
+            // AbyssPlugin.defineListeners (super::runecrafting).
+            self.define_abyss_listener()?;
         }
         if enchanting {
             // TalismanEnchantingListener.defineListeners (super::runecrafting).
@@ -1654,6 +1670,9 @@ impl super::super::host::Live {
         }
         if f.value::<super::firemaking::BowOnLogs>().is_some() {
             return Some(self.firemaking_use(player, Some(used), with).map_err(bind));
+        }
+        if f.value::<super::incubator::EggOnIncubator>().is_some() {
+            return Some(self.incubator_use(player, used).map_err(bind));
         }
         if f.value::<super::barbarian::KnifeWithFish>().is_some() {
             // KnifeWithFish: `fish.id` of the node the knife was used with.

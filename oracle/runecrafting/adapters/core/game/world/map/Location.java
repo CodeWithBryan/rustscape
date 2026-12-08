@@ -15,5 +15,7 @@ public final class Location {
         return l.x == x && l.y == y && l.z == z;
     }
     @Override public int hashCode() { return z << 30 | x << 15 | y; }
+    public static Location getDelta(Location location, Location other) { return create(other.x - location.x, other.y - location.y, other.z - location.z); }
+    public Location transform(int dx, int dy, int dz) { return new Location(x + dx, y + dy, z + dz); }
     public JSONArray json() { return oracle.W.loc(x, y, z); }
 }

@@ -1,0 +1,11 @@
+package core.game.interaction;
+import core.game.node.Node;
+import core.game.node.entity.player.Player;
+import core.game.node.item.Item;
+public final class NodeUsageEvent {
+    private final Player player; private final Item used; private final Node with;
+    public NodeUsageEvent(Player player, Item used, Node with) { this.player = player; this.used = used; this.with = with; }
+    public Player getPlayer() { return player; }
+    public Item getUsedItem() { return used; }
+    public Node getUsedWith() { return with; }
+}

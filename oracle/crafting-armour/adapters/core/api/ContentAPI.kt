@@ -20,6 +20,12 @@ fun <T> removeItem(player: Player, item: T, container: Container = Container.INV
     return removed
 }
 fun sendMessage(player: Player, message: String) { W.emit("sendMessage", message) }
+fun amountInInventory(player: Player, id: Int): Int { W.emit("amountInInventory", id); return W.amount(id) }
+/** Recorded; the handler is kept for the driver's "input" operation. */
+fun sendInputDialogue(player: Player, numeric: Boolean, prompt: String, handler: (value: Any) -> Unit) {
+    W.emit("inputDialogue", numeric, prompt)
+    W.input = handler
+}
 
 /* GET_ATTRIBUTE */
 

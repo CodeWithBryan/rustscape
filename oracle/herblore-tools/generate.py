@@ -31,6 +31,7 @@ UNMODIFIED = [
     HERBLORE + "GrindingItem.java",
     HERBLORE + "HerbTarPlugin.java",
     HERBLORE + "HerbTarPulse.java",
+    HERBLORE + "SwampToadPlugin.java",
     HERBLORE + "Tars.java",
     HERBLORE + "Herbs.java",
     HERBLORE + "BarbarianMixListener.kt",
@@ -61,10 +62,12 @@ OBSERVED = [
     "core/game/container/Container.java",
     "core/net/packet/PacketRepository.java",
     "core/net/packet/out/RepositionChild.java",
+    "core/game/interaction/OptionHandler.java",
+    "core/cache/def/impl/ItemDefinition.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
-    "Complete unchanged GrindItemPlugin, GrindingItem, HerbTarPlugin, HerbTarPulse, Tars, Herbs, BarbarianMixListener, "
+    "Complete unchanged GrindItemPlugin, GrindingItem, HerbTarPlugin, HerbTarPulse, SwampToadPlugin, Tars, Herbs, BarbarianMixListener, "
     "BarbarianPotion, BarbarianTraining, SkillPulse, Pulse, NodeUsageEvent, IntType, Context, ChildPositionContext, Plugin, "
     "Initializable and Quests, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. Player, Item "
     "(with declared names), the inventory (a map of amounts: containsItem compares the amount held, a removal succeeds when "
@@ -82,7 +85,9 @@ SCOPE = (
     "names, a use-with lambda through a declared lookup (the pair as used, then flipped) or BarbarianMixListener.handle "
     "itself, not InteractionListeners or UseWithHandler.run, and SkillPulse.pulse() and stop() of the pulse the last run "
     "kept, not Pulse.update(): nothing here establishes on which ticks a pulse runs, only the delay it leaves. No live "
-    "world, original Container/Skills arithmetic, option dispatch, dialogue interpreter or item definition behaviour is "
+    "world, original Container/Skills arithmetic, option dispatch (SwampToadPlugin's handle is called through the "
+    "adapter ItemDefinition's static option map, with an item of a declared slot; Container.replace answers the slot's "
+    "declared item, OptionHandler is an adapter with the original's abstract handle and its isWalk/isDelayed defaults), dialogue interpreter or item definition behaviour is "
     "established by this corpus."
 )
 
