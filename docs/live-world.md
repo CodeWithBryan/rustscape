@@ -107,7 +107,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   walk: keep `player_walk::Services::movement_update` answering only an
   approach whose option is in `walk.spell_motions`, the range before the
   line of sight, and the step (`Deferred::SpellMotion`) run with the whole
-  world. Content, NPC spells, the house teleport, TeleotherSpells, the Mage
+  world. Content, NPC spells, TeleotherSpells, the Mage
   Training Arena (MTAListeners and the plugins' MTA parts), Bounty Hunter,
   the lunar book, ForceMovement,
   quick chat, the Grand Exchange and region unloading remain open; commands
@@ -343,7 +343,7 @@ modes of `rs09-server` are unchanged.
 | player options | `Option._P_ATTACK`/`_P_FOLLOW.setHandler`, `AttackOptionPlugin`, `FollowOptionPlugin` | `follow.rs`: the handlers bound into the option constants (ids of a player handler arena the legacy runtime resolves for a player target); the legacy walk and arrival, the handler run with the whole world right after; FollowOptionPlugin's `MovementPulse(player, target, FOLLOW_ENTITY)` is a movement of the canonical state whose body (`follow_pulse`: face the target, never finish) runs right after the walking call that reached it |
 | spells | `SpellBook.register` of the combat spells, `MagicSpell.castSpell`, `CombatSpell.cast`/`visualize`/`visualizeImpact`/`getMaximumImpact`/`getTargets`/`addExperience`, `meetsRequirements`, `SpellUtils.hasRunes`, `processComponentUseWith`, the magic swing's spell services | `magic.rs`, `items/component_use.rs`: the 53 combat spells of `world::spells::table` in a registry the world owns (`MagicWorld`); `SpellHost` is `world::spells::Host` over the canonical player (skills, inventory, equipment, attributes, the spell book, the persisted autocast spell), the NPC rows, the animators, the live projectiles (`Projectile.transform(...).send()`) and the combat pulse; the combat hosts' spell services answer through `spells::combat`; the spell-on-NPC/player/item/ground item packet (239 and the others of `ComponentUseWith`) runs `world::packet_handlers::component` with the item handlers' context; `WeaponInterface.selectAutoSpell`/`updateInterface` and the weapon tab's `SpellBook.getSpell` lookup answer from the same table. Every one of the 53 is cast, the binds, curses, god spells, Teleblock and the ancient spells through `spells::effects` (ported without a JVM corpus, see below); no player reaches the ancient book yet, so its spells are exercised in process only |
 | teleports | `TeleportManager`, `TeleportPulse` (`pulse`, `stop`), `Entity.isTeleporting` | `magic.rs`: one `teleport::Manager` per entity; its pulses submitted to `GameWorld.Pulser` and dispatched by identity, their `stop()` override run through the driver's `pulse_stop` hook (`TeleportPulse.stop`: unlock, the `tele-pulse` attribute, the end animation); the destination written to the walking queue's teleport location; the zone monitor's teleport check and `isTeleBlocked` |
-| spell listeners | `SpellListeners.run`, `SpellListener` (`requires`, `removeRunes`, `addXP`, `setDelay`), `ModernListeners` (teleports, alchemy, superheat, bones to bananas/peaches, charge orbs), `HomeTeleportHelper` | `modern_spells.rs`: `ModernHost` is `world::spells::modern::Host` (verified by modern-spells-oracle) over the canonical player (attributes, skills, inventory and equipment with their listeners, the walking queue, the pulse manager, timers, locks, the zone monitor, the saved bones-to-peaches unlock), the teleporters above, the quest framework's `hasRequirement`, the diaries (`finishTask`, the completed level), the script processor (the home teleport's and the orb charge's lambdas as `Queued::ModernSpell`; `removeWeakScripts`; `setCurrentScriptState`), the smelting pulse (superheat), the update masks (`sendGraphic`, `sendAnimation`), `visualize`, the synth and area sounds and `ItemAlchemizationEvent`/`SpellCastEvent`/`TeleportEvent`/`ResourceProducedEvent`. The magic tab (192) reaches `run` through the global handlers' `tabs::magic` with no node; `processComponentUseWith` passes the slot's item or the node. The movement pulse of a listener with a scenery node (the charge orbs) is an option approach on the live walk (`walk.spell_motions`; `player_walk::Services::movement_update` stops it in range and sight, `Deferred::SpellMotion` runs `movement_arrive`/`movement_pulse`); `sendSkillDialogue` is a `dialogue_dsl::skill` handler (`OrbHandler`); `object_at` answers the scenery at the tile. Refused by name: the house teleport (`HouseManager`), a movement pulse to a node other than scenery, MTAListeners' playground alchemy and every LunarListeners key (looked up first, as their id-specific keys are). Checked live by `chargeorb` |
+| spell listeners | `SpellListeners.run`, `SpellListener` (`requires`, `removeRunes`, `addXP`, `setDelay`), `ModernListeners` (teleports, alchemy, superheat, bones to bananas/peaches, charge orbs), `HomeTeleportHelper` | `modern_spells.rs`: `ModernHost` is `world::spells::modern::Host` (verified by modern-spells-oracle) over the canonical player (attributes, skills, inventory and equipment with their listeners, the walking queue, the pulse manager, timers, locks, the zone monitor, the saved bones-to-peaches unlock), the teleporters above, the quest framework's `hasRequirement`, the diaries (`finishTask`, the completed level), the script processor (the home teleport's and the orb charge's lambdas as `Queued::ModernSpell`; `removeWeakScripts`; `setCurrentScriptState`), the smelting pulse (superheat), the update masks (`sendGraphic`, `sendAnimation`), `visualize`, the synth and area sounds and `ItemAlchemizationEvent`/`SpellCastEvent`/`TeleportEvent`/`ResourceProducedEvent`. The magic tab (192) reaches `run` through the global handlers' `tabs::magic` with no node; `processComponentUseWith` passes the slot's item or the node. The movement pulse of a listener with a scenery node (the charge orbs) is an option approach on the live walk (`walk.spell_motions`; `player_walk::Services::movement_update` stops it in range and sight, `Deferred::SpellMotion` runs `movement_arrive`/`movement_pulse`); `sendSkillDialogue` is a `dialogue_dsl::skill` handler (`OrbHandler`); `object_at` answers the scenery at the tile. The house teleport's `HouseManager` calls (`location.exitLocation`, `preEnter`, `getEnterLocation`, `postEnter`) are `world::construction::visit` through super::house's `Visitor`, the save view written back after `postEnter`. Refused by name: a movement pulse to a node other than scenery, MTAListeners' playground alchemy and every LunarListeners key (looked up first, as their id-specific keys are). Checked live by `chargeorb` |
 | non-combat spells | `MagicSpell.castSpell` (non-combat), `EnchantSpell`, `EnchantCrossbowSpell` with `BoltEnchantingInterface`, `ChargeSpell` with `SpellCharge`, `TelekineticGrabSpell`, `BountyLocateSpell` | `magic_plugins.rs`: `ModernHost` is also `world::spells::plugins::Host` (verified by modern-spells-oracle); `magic::cast_spell` routes `plugins::registered` spells to `Live::cast_plugin` with a `PluginTarget`; component 432's plugin is `BoltPlugin`; the bolt pulse (player's pulse manager) and grab pulse (world pulser) are tracked in `MagicWorld.plugin_pulses` and dispatched by identity; `SpellCharge` is a content timer (`timers::register_all`, saved as `magic:spellcharge`); the grab's landing graphic is `updates::positioned_graphic`. Answered from the world: `SpellBlocks` (BallInteraction's item 2407), Ahab's beer, the Bounty Hunter extension (none). Refused by name: `PlayerMonitor.log`, the Mage Training Arena's shapes, points and statue, Ahab's dialogue, the bounty services after the extension. Checked live by `enchant`, `bolts`, `charge`, `telegrab`, `bountylocate` |
 | eating, drinking | `ConsumableListener`, `Consumable.consume` of every class, the effects, the potion's dose script | `eating.rs`: `world::consumables` with `Eating` as its `Host` for one player (native Skills taken out of the profile for the call, Settings, the player's clocks, the canonical inventory, the animator, `consumables::join` over the engine timers, the combat pulse's `delayNextAttack`, `manualHit`); the dose message is a SOFT script kept by the world and run at the player's tick once due |
 | lobby | `LoginConfiguration.sendLobbyScreen`, `LastLoginInfo`, `LoginInterface` (378), `configureGameWorld` | a returning character with `tutorial:complete`: the login library's lobby with `LastLoginInfo` (164: the IPv4 address, written at once); the welcome screen's play button (140) through the global handlers (`player.locks.lock("login", 2)`, `closeInterface`, `runTask(1, 0)`) and `configure_game_world` over the live world; `LoginInterface`'s `onClose(378)` (`locks.isLocked("login")`) answers the interface context's `runClose`, so the Close packet the visual client sends before the button leaves the screen open |
@@ -931,7 +931,7 @@ are dropped without being offered),
 the equip listeners' `removeWeakScripts` with no content listener (also on
 EquipmentContainer's own equip listener path, `inner.rs`), `FriendsListInterface.open`,
 `GameWorld.loginListeners`, `GameWorld.logoutListeners`, `GameWorld.tickListeners` other
-than GraveController and Shops,
+than GraveController, Shops, SpotManager and ImplingController,
 `PlayerMonitor` drop-trade
 log and DUPE_ALERT (logged only),
 LoginConfiguration's per-item equipment hooks, `Managers.tick`, NPC attributes (return-to-spawn,
@@ -950,7 +950,11 @@ parsed manager is the player's after the load, and `leave` at logout leaves
 the house the player is in (HouseZone's logout listener). The scene
 rebuild is `dynamic_scene::update_scene_graph` (BuildDynamicScene inside a
 house's DynamicRegion, the normal rebuild elsewhere) and region activation
-goes through `dynamic_region::*` (docs/dynamic-regions.md).
+goes through `dynamic_region::*` (docs/dynamic-regions.md). Furniture
+(world/live/furnish.rs): BuildingUtils' build pulse is a content pulse of
+the player's pulse manager; a stopped one is dropped (Pulse.stop).
+Rooms (world/live/rooms.rs): the room list 402, BuildRoomDialogue and
+RemovalDialogue are installed when the class scan names them.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),
@@ -1154,7 +1158,8 @@ MovementPulse with a `getDestination` override (no such handler class is install
 the dialogue plugin CowMilkingPlugin opens for "steal-cowbell" (70099; its 3807 without a bucket or a pail is the ported GillieGroatsDialogue),
 the dialogue plugins SmithingPlugin opens (82127843 for the dragon square and dragonfire shields, 62362 for the godsword),
 every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, chinchompas, salamanders, the hasta listener),
-the slot switch's bank calls; content NPC clipping suppliers;
+the slot switch's bank calls; content NPC clipping suppliers other than
+ImplingClipper;
 special attack handlers (`instant_spec`), `DialogueInterpreter.sendDialogue`
 from the tab libraries and prayer (a locked emote), the SALUTE, GOBLIN_BOW and GIVE_THANKS emotes,
 `AchievementDiary.updateTask`, tutorial content, `sendLastLoginInfo` of a host name, ContentAPI `runTask` with more than one repetition, a
@@ -1225,7 +1230,7 @@ not ported), AncientTeleportPlugin, and the lunar MagicImbue, Vengeance,
 StatBoost, StatRestore and Heal spells; in `magic_plugins.rs`,
 `PlayerMonitor.log`, the Mage Training Arena's parts of the plugins,
 Ahab's dialogue and the bounty services after the extension; in
-`modern_spells.rs`, the house teleport (`HouseManager`), a listener's
+`modern_spells.rs`, a listener's
 movement pulse to a node other than scenery, MTAListeners' playground
 alchemy and the whole lunar book (LunarListeners); a combat spell cast on
 an item, a ground item or scenery; familiar specials; the autocast selection tab
@@ -1844,8 +1849,18 @@ reach with `dev = false`.
   PolarKebbitHunting (`items/tracking.rs` over `world/hunter/tracking.rs`:
   `SceneryPlugin::Tracking`, the reward pulses after the catch pulses, the
   trails in the tracking state, Kotlin's `random()` on the shared
-  generator). FalconryActivityPlugin and the impling spawner
-  (ImplingController) are not ported; an NPC's `faceLocation`
+  generator), and so is falconry (`items/falconry.rs` over
+  `world/hunter/falconry.rs`: FalconryActivityPlugin registered through
+  ActivityManager with a new instance zone at every start, FalconryPlugin
+  as a content NPC handler, its equipment plugin, FalconryCatchPulse as a
+  content pulse, the return pulse after the catch pulses and
+  PiscFalconryListener's map area; ActivityManager holds only falconry,
+  another name is refused by name; Matthias's dialogue 5093 is the
+  MathiasFlaconryDialogue port, docs/mathias-flaconry-dialogue.md). The impling
+  classes (`items/implings.rs`: ImplingController as a tick listener, the
+  spawner and impling behaviours' hooks dispatched on the NPC's id,
+  ImplingClipper as `dispatch::IMPLING_CLIPPER`; docs/hunter.md) are live;
+  Puro Puro's minigame classes are not; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
   whole world); the magic box's positioned graphic is
@@ -1981,8 +1996,8 @@ reach with `dev = false`.
   other shortcut classes, StileShortcut and the grapples
   (InteractionListeners in the world's registry, with flagInstant and
   the stile's destination override; ContentAPI forceMove's queued script;
-  ActivityManager's falconry, reached by the Falconry stile 19222, is
-  refused by name). The Agility Pyramid and the Brimhaven arena (its
+  the Falconry stile 19222 starts or leaves the falconry activity,
+  docs/hunter.md). The Agility Pyramid and the Brimhaven arena (its
   course, zone, traps, ticket exchange and BrimhavenListeners) are
   installed too (docs/agility.md); the Werewolf course is not ported.
   Barbarian fishing is installed (`items/barbarian.rs`, no

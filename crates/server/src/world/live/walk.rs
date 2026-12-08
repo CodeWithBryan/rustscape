@@ -249,6 +249,8 @@ pub enum Deferred {
     /// `Entity.fullRestore()`'s `timers.removeTimer("poison")` and
     /// `("poison:immunity")` of an NPC.
     NpcRestoreTimers(Node),
+    /// ImplingBehavior's or ImplingSpawnerBehavior's onRespawn.
+    ImplingRespawn(Node),
     /// The `stop()` override of a content pulse a pulse manager stopped
     /// (super::items::milking).
     ContentStop(crate::pulses::Handle),
@@ -816,8 +818,19 @@ impl player_walk::Services for WalkHost<'_> {
         _: &mut State,
         node: Node,
     ) -> player_walk::Result<Option<crate::world::pathfinding::dispatch::Supplier>> {
-        // behavior.getClippingSupplier(npc), through npc_behaviour.
+        // behavior.getClippingSupplier(npc), through npc_behaviour; the
+        // impling classes' ImplingClipper (super::items::implings).
         use crate::world::npc_behaviour::{self as nb, ClipSupplier};
+        if self
+            .npcs
+            .rows
+            .get(&node)
+            .is_some_and(|row| super::items::implings::owns(row.id))
+        {
+            return Ok(Some(crate::world::pathfinding::dispatch::Supplier::Custom(
+                crate::world::pathfinding::dispatch::IMPLING_CLIPPER,
+            )));
+        }
         let behaviour = nb::behaviour(&mut *self.npcs, &node).map_err(binding_debug)?;
         let supplier = behaviour
             .clipping_supplier(&mut *self.npcs, &node)
@@ -1132,6 +1145,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::HousePortal => return Ok(None),
                 // HunterTracking has no getDestination override.
                 super::scenery::SceneryPlugin::Tracking(_) => return Ok(None),
+                // BuildOptionPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::HouseBuild => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",

@@ -1,0 +1,34 @@
+# Matthias, the falconer at Piscatoris (docs/mathias-flaconry-dialogue.md):
+# the greeting and its menus, the falcon hire for 500 coins at Hunter 43,
+# quick-falconry, and the falcon handed back.
+[[target]]
+npc = 5093
+reach = ["Try coming back when you're more experienced"]
+
+[[target]]
+npc = 5093
+label = "hunter 43, 500 coins"
+skills = [[21, 43]]
+inventory = [[0, 995, 500]]
+gains = [[995, -500]]
+
+[[target]]
+npc = 5093
+label = "hunter 43, no coins"
+skills = [[21, 43]]
+reach = ["500 gold pieces sound?"]
+
+# Quick-falconry (the third NPC option): straight to the price.
+[[target]]
+npc = 5093
+label = "quick-falconry"
+option = 2
+inventory = [[0, 995, 500]]
+gains = [[995, -500]]
+
+# The falcon carried: "Hello again.", and handing it back.
+[[target]]
+npc = 5093
+label = "falcon carried"
+inventory = [[0, 10024, 1]]
+gains = [[10024, -1]]

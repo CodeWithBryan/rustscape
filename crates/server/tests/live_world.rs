@@ -10709,6 +10709,348 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     magic_box_part(address, &players).await;
     pitfall_part(address, &players).await;
     tracking_part(address, &players).await;
+    falconry_part(address, &players).await;
+    matthias_part(address, saves).await;
+    impling_spawn_part(address, &players).await;
+}
+
+/// ImplingController (docs/hunter.md): its first tick made one low-tier
+/// spawner (1024, invisible) at each LowTierOnlySpawns site; this part logs
+/// in at the Isafdar site (2277,3186), where no other part goes, so the
+/// spawner has not ticked (its region was inactive) and its transform time
+/// (180 seconds after the boot) has passed: on its first tick
+/// ImplingSpawnerBehavior turns it into a low-tier impling with the 1119
+/// graphic. `implingman` (Hunter 99, a butterfly net worn, an impling jar)
+/// catches it ("Catch", BNetPulse), gets the impling's jar and sees the
+/// impling gone (ImplingBehavior.onDeathFinished: deregistered and cleared).
+async fn impling_spawn_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let name = "implingman";
+    const LOW_TIER: [i32; 6] = [1028, 1029, 1030, 1031, 1032, 1033];
+    write_save_with(
+        players,
+        "traceone",
+        name,
+        [2277, 3188, 0],
+        &[(0, 11260, 1)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("99".into());
+            save["skills"][21]["dynamic"] = Value::String("99".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "10010", "amount": "1", "charge": "1000"}
+            ]);
+        },
+    );
+    let (code, hunter) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut hunter = hunter.unwrap();
+    hunter
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(240), "a spawned impling", |c| {
+            !nearest_npcs(c, &LOW_TIER).is_empty()
+        })
+        .await;
+    let (_, at) = nearest_npcs(&hunter, &LOW_TIER)[0];
+    eprintln!("{name} sees a low-tier impling at {at:?} (its spawner transformed)");
+    let caught = "You manage to catch the impling and squeeze it into a jar.";
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut from = hunter.messages.len();
+    let mut tries = 0;
+    while !hunter_said(&hunter, from, caught) {
+        assert!(
+            Instant::now() < deadline,
+            "{name} caught no impling in two minutes"
+        );
+        if let Some((index, _)) = nearest_npcs(&hunter, &LOW_TIER).first() {
+            tries += 1;
+            from = hunter.messages.len();
+            hunter.send(npc_option1(*index as i32)).await;
+        }
+        let mut ping = Instant::now();
+        let until = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < until && !hunter_said(&hunter, from, caught) {
+            assert!(!hunter.closed, "{name} was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+    }
+    let jars = [11238, 11240, 11242, 11244, 11246, 11248];
+    hunter
+        .until_pinging(Duration::from_secs(5), "the impling's jar", |c| {
+            hunter_amount(c, 11260) == 0 && jars.iter().any(|j| hunter_amount(c, *j) == 1)
+        })
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the impling cleared", |c| {
+            nearest_npcs(c, &LOW_TIER).is_empty()
+        })
+        .await;
+    eprintln!("{name} caught the spawned impling ({tries} swing(s)) and it was cleared");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MathiasFlaconryDialogue (docs/mathias-flaconry-dialogue.md): Matthias
+/// (5093) hires out a falcon at Hunter 43 for 500 coins. `matthiasman`
+/// (Hunter 60, 500 coins) talks to him through the greeting, "Could I have a
+/// go with your bird?", the price and "Ok, that seems reasonable.": the
+/// glove line, the coins gone and the falcon (10024) worn. Then
+/// quick-falconry (his third option, FalconryPlugin's open(5093, null,
+/// true)) finds the falcon worn ("Hello again.") and "I think I'll leave it
+/// for now." hands it back.
+async fn matthias_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let name = "matthiasman";
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        name,
+        [2375, 3605, 0],
+        &[(0, 995, 500)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("60".into());
+            save["skills"][21]["dynamic"] = Value::String("60".into());
+        },
+        5093,
+    )
+    .await;
+    let steps: [(Press, &str, i32); 12] = [
+        (Press::Talk, "Hello there.", 64),
+        (Press::Next, "Greetings. Can I help you at all?", 241),
+        (Press::Next, "Could I have a go with your bird?", 230),
+        (
+            Press::Pick("Could I have a go with your bird?"),
+            "Could I have a go with your bird?",
+            64,
+        ),
+        (Press::Next, "Training falcons is a lot of work", 243),
+        (Press::Next, "I have some tamer birds", 244),
+        (Press::Next, "500 gold pieces sound?", 242),
+        (Press::Next, "Ok, that seems reasonable.", 228),
+        (
+            Press::Pick("Ok, that seems reasonable."),
+            "Ok, that seems reasonable.",
+            64,
+        ),
+        (
+            Press::Next,
+            "The falconer gives you a large leather glove",
+            211,
+        ),
+        (Press::Next, "Don't worry; I'll keep an eye on you", 242),
+        (Press::Next, "", 0),
+    ];
+    for (press, expect, chatbox) in steps {
+        if expect.is_empty() {
+            // The last Continue: stage 99 ends the dialogue.
+            let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+            one.send(continue_option(last >> 16, 5)).await;
+            one.pump(Duration::from_secs(1)).await;
+            continue;
+        }
+        converse(&mut one, npc, press, expect, chatbox).await;
+    }
+    let worn = |c: &Client| {
+        c.containers
+            .get(&94)
+            .and_then(|slots| slots.get(&3))
+            .map(|(id, _)| *id)
+    };
+    one.until_pinging(Duration::from_secs(10), "the falcon worn", |c| {
+        worn(c) == Some(10024) && hunter_amount(c, 995) == 0
+    })
+    .await;
+    eprintln!("{name} hired a falcon from Matthias for 500 coins");
+    // Quick-falconry: the falcon worn, "Hello again.".
+    let from = one.texts.len();
+    one.send(npc_option(3, npc)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "quick-falconry's Hello again.",
+        |c| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("Hello again."))
+        },
+    )
+    .await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "Ah, you're back.", 242),
+        (Press::Next, "It's certainly harder than it looks.", 64),
+        (Press::Next, "Sorry, but I was talking to the falcon", 242),
+        (Press::Next, "I think I'll leave it for now.", 228),
+        (
+            Press::Pick("I think I'll leave it for now."),
+            "I think I'll leave it for now.",
+            64,
+        ),
+        (
+            Press::Next,
+            "You give the falcon and glove back to Matthias.",
+            210,
+        ),
+    ] {
+        converse(&mut one, npc, press, expect, chatbox).await;
+    }
+    one.until_pinging(Duration::from_secs(10), "the falcon handed back", |c| {
+        worn(c) != Some(10024)
+    })
+    .await;
+    eprintln!("{name} handed the falcon back through quick-falconry");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Falconry at Piscatoris (FalconryActivityPlugin, FalconryCatchPulse,
+/// PiscFalconryListener): a player saved inside the falconry field with the
+/// "falconry" attribute and the falcon (10024) worn re-enters the activity
+/// at login (LoginValidationPlugin). Removing the falcon is refused inside
+/// the zone ("Leave the area in order to remove your falcon."). "Catch" on
+/// a spotted kebbit (5098) sends the falcon; a miss is tried again until
+/// "The falcon successfully swoops down and captures the kebbit." (the
+/// falconer's glove, 10023, is worn in its place), then
+/// "Retrieve" on the Gyr Falcon (5094) gives spotted kebbit fur (10125),
+/// bones and Hunter experience, and the falcon is worn again. Last,
+/// wielding a dagger over the falcon (EquipmentContainer's swap) is refused
+/// the same way and the dagger stays in the inventory.
+async fn falconry_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let name = "falconman";
+    write_save_with(
+        players,
+        "traceone",
+        name,
+        [2375, 3590, 0],
+        &[(0, 1205, 1)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("60".into());
+            save["skills"][21]["dynamic"] = Value::String("60".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "10024", "amount": "1", "charge": "1000"}
+            ]);
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"key": "falconry", "type": "bool", "value": true}));
+        },
+    );
+    let (code, hunter) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s login");
+    let mut hunter = hunter.unwrap();
+    hunter
+        .until(Duration::from_secs(10), "the rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    hunter.pump(Duration::from_secs(2)).await;
+    let texts_since = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    // Remove (IF_ACTION 81) on the worn falcon, slot 3: refused in the zone.
+    let from = hunter.texts.len();
+    hunter
+        .send(frame(81, &[&sa16(3), &be16(10024), &be16(28), &be16(387)]))
+        .await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the removal refused", |c| {
+            texts_since(c, from, "Leave the area in order to remove your falcon.")
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    let worn = |c: &Client| {
+        c.containers
+            .get(&94)
+            .and_then(|slots| slots.get(&3))
+            .map(|(id, _)| *id)
+    };
+    assert_eq!(worn(&hunter), Some(10024), "{name}'s falcon kept");
+    let before = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    let caught = "The falcon successfully swoops down and captures the kebbit.";
+    let deadline = Instant::now() + Duration::from_secs(240);
+    let mut tries = 0;
+    let mut from = hunter.messages.len();
+    while !hunter_said(&hunter, from, caught) {
+        assert!(
+            Instant::now() < deadline,
+            "no spotted kebbit was caught in four minutes"
+        );
+        let kebbits = nearest_npcs(&hunter, &[5098]);
+        if let (Some(10024), Some((index, _))) = (worn(&hunter), kebbits.first()) {
+            tries += 1;
+            from = hunter.messages.len();
+            hunter.send(npc_option1(*index as i32)).await;
+        }
+        let mut ping = Instant::now();
+        let until = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < until && !hunter_said(&hunter, from, caught) {
+            assert!(!hunter.closed, "{name} was disconnected");
+            hunter
+                .pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+    }
+    assert_eq!(
+        worn(&hunter),
+        Some(10023),
+        "{name}'s falcon flew off the glove"
+    );
+    eprintln!("{name}'s falcon caught a spotted kebbit ({tries} throw(s))");
+    hunter.pump(Duration::from_secs(2)).await;
+    let falcons = nearest_npcs(&hunter, &[5094]);
+    let (index, _) = *falcons.first().expect("the gyr falcon on the kebbit");
+    let from = hunter.messages.len();
+    hunter.send(npc_option1(index as i32)).await;
+    hunter
+        .until_pinging(Duration::from_secs(20), "the falcon retrieved", |c| {
+            hunter_said(
+                c,
+                from,
+                "You retrieve the falcon as well as the fur of the dead kebbit.",
+            )
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        hunter_amount(&hunter, 10125),
+        1,
+        "{name}'s spotted kebbit fur"
+    );
+    assert_eq!(hunter_amount(&hunter, 526), 1, "{name}'s bones");
+    assert_eq!(worn(&hunter), Some(10024), "{name}'s falcon back");
+    let after = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    assert!(
+        after > before,
+        "{name}'s hunter experience ({before} -> {after})"
+    );
+    eprintln!("{name} retrieved the falcon with the fur and bones ({before} -> {after} xp)");
+    // Wield a bronze dagger (1205) over the falcon: EquipmentContainer's
+    // replacement path fires the equipment plugin's "unequip", refused in
+    // the zone. The dagger goes back to the inventory; the original's
+    // rollback (`if (!containsItem(item)) add(item)`) puts the falcon back
+    // into the equipment's first free slot, not necessarily the weapon's.
+    let from = hunter.texts.len();
+    hunter.send(item_option2(1205, 0)).await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the swap refused", |c| {
+            texts_since(c, from, "Leave the area in order to remove your falcon.")
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    assert!(!hunter.closed, "{name} was disconnected by the swap");
+    assert_eq!(hunter_amount(&hunter, 1205), 1, "{name}'s dagger kept");
+    let falcon_worn = hunter
+        .containers
+        .get(&94)
+        .is_some_and(|slots| slots.values().any(|(id, _)| *id == 10024));
+    assert!(falcon_worn, "{name}'s falcon still in the equipment");
+    eprintln!("{name}: wielding a dagger over the falcon refused in the zone");
+    hunter.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// CommonKebbitEast (HunterTracking) at the Piscatoris kebbit burrows:
@@ -21797,7 +22139,9 @@ async fn slayer_save_part(address: std::net::SocketAddr, saves: &std::path::Path
 /// style's garden chunk (232, 633), behind the load interface (399), with
 /// varps 261 (building mode) and 262 (rooms). The settings tab's House
 /// button (261:8) opens the house options (398), whose building mode
-/// button (14) rebuilds the house with varp 261 = 1, and Leave House (13)
+/// button (14) rebuilds the house with varp 261 = 1. In building mode a
+/// garden plant is built through the build interface (396) and removed
+/// through RemoveDialogue (docs/construction.md), and Leave House (13)
 /// returns to the portal's exit (2953, 3224).
 async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
@@ -21847,13 +22191,44 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     let mut one = enter(address, name).await;
     let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
-    logout_save(&players, name, before, "the house kept", None, |s| {
+    let kept = logout_save(&players, name, before, "the house kept", None, |s| {
         s["houseData"]["location"] == "1"
     })
     .await;
+    let decorations = |s: &Value| {
+        s["houseData"]["rooms"].as_array().map_or(0, |rooms| {
+            rooms
+                .iter()
+                .map(|r| r["hotspots"].as_array().map_or(0, |h| h.len()))
+                .sum::<usize>()
+        })
+    };
+    let kept_decorations = decorations(&kept);
     // The same save, moved beside the Rimmington portal.
     let exit = [2953, 3224, 0];
-    write_save_with(&players, name, name, exit, &[], |_| {});
+    // A hammer, a saw, a watering can (8), a bagged plant, 1000 coins and
+    // the house teleport's runes; Construction at level 6, Magic at 40. The save has not finished the tutorial, so
+    // Skills.addExperience clamps every skill but Hitpoints at 175
+    // experience: Construction and Farming start at none.
+    let tools = [
+        (0, 2347, 1),
+        (1, 8794, 1),
+        (2, 5340, 1),
+        (3, 8431, 1),
+        (4, 995, 1000),
+        (5, 563, 1),
+        (6, 556, 1),
+        (7, 557, 1),
+    ];
+    write_save_with(&players, name, name, exit, &tools, |save| {
+        save["skills"][22]["static"] = Value::String("6".into());
+        save["skills"][22]["dynamic"] = Value::String("6".into());
+        save["skills"][22]["experience"] = Value::String("0.0".into());
+        save["skills"][19]["experience"] = Value::String("0.0".into());
+        save["skills"][6]["static"] = Value::String("40".into());
+        save["skills"][6]["dynamic"] = Value::String("40".into());
+        save["skills"][6]["experience"] = Value::String("0.0".into());
+    });
     let mut one = enter(address, name).await;
     let from = one.texts.len();
     one.send(scenery_option(1, 15478, 2951, 3222)).await;
@@ -21930,23 +22305,282 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         "{name}: still in the garden"
     );
 
+    // Furniture (BuildOptionPlugin, ConstructionInterface's on(396),
+    // BuildingUtils): "Build" on the garden's small plant space 2 (15367 at
+    // the chunk's 4, 5) opens the build interface with the three plants;
+    // the first is built after three ticks: the watering can loses a
+    // charge (5339), an administrator keeps the bagged plant, 31 Construction and 31
+    // Farming experience, and the plant (13434) replaces the space.
+    // "Remove" asks "Really remove it?" and Yes puts the space back.
+    let base = one.position();
+    let leaf = [(base[0] & !7) + 4, (base[1] & !7) + 5];
+    let (frames, locs) = (one.frames.len(), one.locs.len());
+    let xp: HashMap<i32, i32> = [22, 19]
+        .into_iter()
+        .map(|skill| (skill, one.skills.get(&skill).map(|s| s.1).unwrap_or(0)))
+        .collect();
+    one.send(scenery_option(5, 15367, leaf[0], leaf[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the build interface (396)", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 396)
+    })
+    .await;
+    let mut build = button(396, 132);
+    build.payload.truncate(4);
+    build.payload.extend(0i16.to_be_bytes());
+    one.send(build).await;
+    one.until_pinging(Duration::from_secs(10), "the plant", |c| {
+        c.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == leaf && *id == 13434)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(
+        inventory.get(&2),
+        Some(&(5339, 1)),
+        "{name}: the can's charge"
+    );
+    // The character is an administrator (the development configuration):
+    // BuildingUtils' `player.isAdmin()` keeps the materials.
+    assert_eq!(
+        inventory.get(&3),
+        Some(&(8431, 1)),
+        "{name}: an administrator's plant"
+    );
+    // The decoration's 31 experience in both skills (at the world's rate).
+    let gained =
+        |c: &Client, skill: i32| c.skills.get(&skill).map(|s| s.1).unwrap_or(0) - xp[&skill];
+    assert!(gained(&one, 22) > 0, "{name}: Construction experience");
+    assert_eq!(
+        gained(&one, 22),
+        gained(&one, 19),
+        "{name}: as much Farming"
+    );
+    eprintln!(
+        "{name}: built, {} experience in each skill",
+        gained(&one, 22)
+    );
+    let (texts, locs) = (one.texts.len(), one.locs.len());
+    one.send(scenery_option(5, 13434, leaf[0], leaf[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the removal question", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t == "Really remove it?")
+    })
+    .await;
+    let yes = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t == "Yes")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(yes >> 16, yes & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(10), "the space again", |c| {
+        c.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == leaf && *id == 15367)
+    })
+    .await;
+
+    // Rooms (BuildOptionPlugin's door hotspots, ConstructionInterface's
+    // on(402), BuildRoomDialogue, BuildingUtils.buildRoom, RemovalDialogue):
+    // "Build" on the garden's east door space (15313 at the chunk's 7, 3)
+    // opens the room list; the parlour (button 160) asks how to turn it,
+    // draws its ghost and "Build" buys it for 1000 coins (an administrator
+    // pays too): the house is rebuilt with a copy of the parlour chunk
+    // (232, 639) east of the garden. The same door space then asks "Remove
+    // the parlour?" and Yes rebuilds the house without it.
+    let base = one.position();
+    let door = [(base[0] & !7) + 7, (base[1] & !7) + 3];
+    let east = [(base[0] >> 3) + 1, base[1] >> 3, base[2]];
+    // The chunk east of the player's in the last scene (a rebuild is a new
+    // instance region).
+    let east_chunk = |c: &Client| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[(at[0] >> 3) + 1, at[1] >> 3, at[2]]).copied())
+            .map(|c| [c[0], c[1], c[2]])
+    };
+    let frames = one.frames.len();
+    one.send(scenery_option(5, 15313, door[0], door[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the room list (402)", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 402)
+    })
+    .await;
+    let (texts, locs) = (one.texts.len(), one.locs.len());
+    one.send(button(402, 160)).await;
+    one.until_pinging(Duration::from_secs(10), "the rotation options", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t == "Rotate clockwise")
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    assert!(
+        one.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, _)| *added && at[0] >> 3 == east[0] && at[1] >> 3 == east[1]),
+        "{name}: the ghost room east of the garden"
+    );
+    let build = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t == "Build")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    let (messages, scenes) = (one.messages.len(), one.scenes.len());
+    one.send(continue_option(build >> 16, build & 0xffff)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the house rebuilt with the parlour",
+        |c| {
+            c.messages[messages..]
+                .iter()
+                .any(|(_, m)| m == "Building room PARLOUR.")
+                && c.scenes.len() > scenes
+        },
+    )
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_eq!(
+        east_chunk(&one),
+        Some([232, 639, 0]),
+        "{name}: a copy of the parlour chunk east of the garden"
+    );
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(inventory.get(&4), None, "{name}: the 1000 coins paid");
+    let texts = one.texts.len();
+    let door = {
+        let at = one.position();
+        [(at[0] & !7) + 7, (at[1] & !7) + 3]
+    };
+    one.send(scenery_option(5, 15313, door[0], door[1])).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the room's removal question",
+        |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t == "Remove the parlour?")
+        },
+    )
+    .await;
+    let yes = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t == "Yes")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    let scenes = one.scenes.len();
+    one.send(continue_option(yes >> 16, yes & 0xffff)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the house rebuilt without it",
+        |c| c.scenes.len() > scenes,
+    )
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_ne!(
+        east_chunk(&one),
+        Some([232, 639, 0]),
+        "{name}: the parlour removed"
+    );
+    eprintln!("{name}: a parlour added and removed");
+
     // Leave House: back to the portal's exit.
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options again", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
     one.send(button(398, 13)).await;
     one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
         c.position() == exit
     })
     .await;
+
+    // Teleport to House (ModernListeners.attemptHouseTeleport, button 23):
+    // preEnter, the teleport to the entry tile, postEnter; the runes taken
+    // and 30 experience. Then Leave House again.
+    one.pump(Duration::from_secs(2)).await;
+    let (frames, scenes) = (one.frames.len(), one.scenes.len());
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 23)).await;
+    one.until_pinging(Duration::from_secs(20), "the house teleport", |c| {
+        c.scenes.len() > scenes && garden(c).map(|g| [g[0], g[1], g[2]]) == Some([232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_eq!(
+        set(&one, frames, 261),
+        Some(0),
+        "{name}: not in building mode"
+    );
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    for slot in [5, 6, 7] {
+        assert_eq!(inventory.get(&slot), None, "{name}: the runes taken");
+    }
+    assert!(
+        one.skills.get(&6).map(|s| s.1).unwrap_or(0) > magic,
+        "{name}: the teleport's experience"
+    );
+    eprintln!("{name}: teleported to the house");
+    // Building mode on again, the plant built once more, then a logout
+    // straight from the house: the save holds the new decoration (each
+    // furnishing change writes the save view, not only the house options).
+    let (frames, messages) = (one.frames.len(), one.messages.len());
+    one.send(button(261, 8)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the house options once more",
+        |c| c.opened.iter().any(|(n, id)| *n >= frames && *id == 398),
+    )
+    .await;
+    let scenes = one.scenes.len();
+    one.send(button(398, 14)).await;
+    one.until_pinging(Duration::from_secs(20), "building mode again", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m == "Building mode is now on.")
+            && c.scenes.len() > scenes
+    })
+    .await;
+    let base = one.position();
+    let leaf = [(base[0] & !7) + 4, (base[1] & !7) + 5];
+    let (frames, locs) = (one.frames.len(), one.locs.len());
+    one.send(scenery_option(5, 15367, leaf[0], leaf[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the build interface again", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 396)
+    })
+    .await;
+    let mut build = button(396, 132);
+    build.payload.truncate(4);
+    build.payload.extend(0i16.to_be_bytes());
+    one.send(build).await;
+    one.until_pinging(Duration::from_secs(10), "the plant again", |c| {
+        c.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == leaf && *id == 13434)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
     let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
-    logout_save(
+    let saved = logout_save(
         &players,
         name,
         before,
-        "the exit after leaving",
+        "the plant built before the logout",
         None,
-        |s| s["core_data"]["location"] == "2953,3224,0" && s["houseData"]["location"] == "1",
+        |s| s["houseData"]["location"] == "1",
     )
     .await;
+    assert_eq!(
+        decorations(&saved),
+        kept_decorations + 1,
+        "{name}: the plant saved: {}",
+        saved["houseData"]
+    );
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

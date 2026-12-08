@@ -13,9 +13,16 @@ HunterPlugin's `HunterNetPlugin` ("catch") and `HunterItemPlugin`
 (`content/global/handlers/item`); and pitfalls (`HunterPitfall.kt`:
 PitfallListeners and PitfallNPC, in `world::hunter::pitfall`); and kebbit
 tracking (`tracking`: HunterTracking with CommonKebbitEast and
-PolarKebbitHunting, TrailDefinition, in `world::hunter::tracking`).
-Falconry (`FalconryActivityPlugin`) and the impling spawner are not
-ported (see "Not ported").
+PolarKebbitHunting, TrailDefinition, in `world::hunter::tracking`); and
+falconry (`world::hunter::falconry`: FalconryActivityPlugin with its
+FalconryPlugin option handler and equipment plugin, FalconCatch,
+FalconryCatchPulse with its return pulse, and PiscFalconryListener).
+Matthias's dialogue (`MathiasFlaconryDialogue`: the falcon hire,
+quick-falconry's dialogue) is a content-kit port, docs/mathias-flaconry-dialogue.md.
+The impling classes (`world::hunter::implings`: ImplingController,
+ImplingSpawnerBehavior, ImplingBehavior and ImplingData with
+ImplingClipper, with `WeightedTable.roll`) are ported and live; Puro Puro
+itself (`content/minigame/puropuro`) is not (see "Not ported").
 
 ## Rules for changes
 
@@ -25,7 +32,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 348 cases of fixtures/hunter; add cases at the end of
+  Preserve the 491 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. The pitfall cases' `System.currentTimeMillis()`
   is the oracle JVM's wall clock (the replay's is the state's `now`):
   only stamps far from both (long past, or the year 2100) are compared.
@@ -33,7 +40,16 @@ what must be preserved.
   `Random.Default`) is answered in the oracle by a same-package adapter
   (`adapters/content/global/skill/hunter/tracking/KotlinRandom.kt`, the
   case's `kdraws`) and in the library by `tracking::Host::kotlin_random`:
-  keep it apart from `RandomFunction.RANDOM` (`next_int`).
+  keep it apart from `RandomFunction.RANDOM` (`next_int`). Falconry's
+  `RandomFunction.getRandom` is `Math.random()` (unseeded): the oracle
+  answers it from the case's `mdraws`, the library through
+  `falconry::Host::math_random`. The generator runs the JVM with
+  `-XX:hashCode=2` (identity hashes pinned). The implings' (group 9)
+  `WeightedTable.roll` shuffles with Kotlin's `shuffled()` (an unseeded
+  `Collections.shuffle`): the oracle's WeightedTable is the pinned text
+  with that one call answered from the case's `sdraws`, the library's
+  `implings::Draws::shuffle_draw`; keep it apart from `random_double`
+  (`RandomFunction.random(a, b)`, the case's `doubles`).
   Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -68,9 +84,19 @@ what must be preserved.
   and for pitfalls items/pitfall.rs with its hooks in live/items.rs
   `invoke_on`, live/talk.rs `listener_movement` (the `setDest`),
   live/combat/behaviour.rs (PitfallNPC's class) and items/agility.rs
-  `force_movement_run`, and for tracking items/tracking.rs with its
+  `force_movement_run`, for tracking items/tracking.rs with its
   `SceneryPlugin::Tracking` in live/scenery.rs, live/global.rs and
-  live/walk.rs)
+  live/walk.rs, and for falconry items/falconry.rs with its hooks in
+  items/hunter.rs, live/host.rs, items/milking.rs, ported/npc_options.rs,
+  ground_items.rs (`handler_walk`, `handler_walk_for`), live/items.rs and
+  combat/player_death.rs (the equipment plugin), items/agility.rs (the
+  Falconry stile) and live/global.rs (the login plugin's
+  `ActivityManager.start`), and for implings items/implings.rs with its
+  hooks in live/content.rs (the tick listener), live/npcs.rs (the
+  behaviours' tick, the respawn event), live/walk.rs (`npc_supplier`,
+  `Deferred::ImplingRespawn`), live/host.rs, live/combat/behaviour.rs
+  (`LiveImpling`), pathfinding/dispatch.rs and player_walk.rs
+  (`IMPLING_CLIPPER`))
   run `RS09_LIVE_SCENARIOS=hunter cargo test --release -p rs09-server
   --test live_world -- --nocapture` (under `flock /tmp/live_world.lock`
   on a shared machine). The binding has no JVM corpus; keep the
@@ -79,7 +105,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (348 cases, 4,394 operations, 25,643
+- `fixtures/hunter/oracle.jsonl` (491 cases, 5,582 operations, 32,895
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -155,7 +181,34 @@ what must be preserved.
   object inspected in rounds (tracks, nothing of interest, the end),
   "attack" with the noose wand worn, held or missing, and the reward
   pulse (fur, bones, meat, experience, the cleared trail; a full
-  inventory's rewards dropped). Not covered: `generateTrail` running out
+  inventory's rewards dropped); falconry (group 8,
+  FalconryActivityPlugin.java, FalconCatch.java, FalconryCatchPulse.java,
+  FalconryZone.kt and PiscFalconryListener.kt compiled unchanged): the
+  catch table, ActivityManager.register (the plugin's handlers and the
+  equipment plugin), start (a new instance and zone each time, the saved
+  attribute), enter, leave and logout with the glove and falcon in the
+  inventory, worn or both (removeItems), teleport, interact, the isWalk
+  answers, "quick-falconry" (dialogue 5093), the equipment plugin's
+  "unequip" in and out of the zone, "catch" (the distance, the level,
+  hands or shield worn, no falcon, a catch at several distances with
+  each `Math.random()` draw for each kebbit, a kebbit that moved, a miss
+  and a stop), the 100-tick return pulse (with and without Matthias in
+  the repository), "retrieve" (success, a full inventory, the falcon
+  after leave, the glove in the inventory, no falcon, another owner) and
+  PiscFalconryListener's borders and areaLeave; implings (group 9,
+  ImplingController.kt, ImplingBehavior.kt, ImplingSpawnerBehavior.kt and
+  ImplingData.kt compiled unchanged): the tables, the registration and
+  `defineCommands`, the controller's first tick (every site, three draw
+  patterns), its countdown, the clearing by five and the next generation,
+  generateSpawnersAt for each spawn type and at the weights' boundaries,
+  deregister (graceful or not), an empty clear, the spawners' onCreation,
+  tick before, at and after the transform time and the transform for
+  each tier (overworld and Puro Puro), a spawner without a table (-1),
+  onRespawn, the clipper, a controller-made spawner caught
+  (onDeathFinished's deregister), the implings' onCreation, tick chat
+  roll, onRespawn (with a null teleport location), drops, canBeAttackedBy
+  (styles, books, spells, a null spell, an NPC attacker) and a transformed
+  Puro spawner's death (reTransform). Not covered: `generateTrail` running out
   of tries (no draw sequence of these trails reaches it). ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
@@ -213,9 +266,27 @@ what must be preserved.
   imp's 450 by the tutorial's cap), then waits (at most six minutes from
   login) for an imp teleport's graphic (1119) in a chunk update (230)
   from one of the imps in view (HunterNPC.tick's one in 1000). No live
-  check asserts the teleport of `checkImpact` (a hit on an imp). No live check asserts an impling
-  catch (no implings are spawned outside Puro Puro, where the zone is
-  refused), a missed catch, a chinchompa release or a clue roll.
+  check asserts the teleport of `checkImpact` (a hit on an imp). Its
+  `falconman` part logs in inside the Piscatoris falconry field (Hunter
+  60, the falcon 10024 worn, the saved "falconry" attribute: the login
+  plugin starts the activity), sees the falcon's "Remove" refused ("Leave
+  the area in order to remove your falcon."), "catch"es spotted kebbits
+  (5098) until one is caught (the glove 10023 worn meanwhile) and
+  "retrieve"s the Gyr Falcon (5094) for spotted kebbit fur (10125), bones,
+  Hunter experience and the falcon worn again. No live check climbs the
+  Falconry stile (19222; its tile is not asserted), leaves the field,
+  asserts a miss or the falcon's return pulse. Its `matthiasman` part
+  hires the falcon from Matthias and hands it back through
+  "quick-falconry" (docs/mathias-flaconry-dialogue.md). Its
+  `implingman` part logs in at the Isafdar LowTierOnly site (2277,3186),
+  whose spawner (made by ImplingController's first tick, invisible, its
+  region inactive until then) turns into a low-tier impling on its first
+  tick, "Catch"es it with a butterfly net (Hunter 99) for the impling's
+  jar and sees it cleared (onDeathFinished's deregister). No live check
+  asserts the controller's 30-minute clearing (poofClear), the 1119
+  graphic of the transform, an impling's "Tee-hee!", walking over water
+  (ImplingClipper), a Puro Puro spawner or respawn, canBeAttackedBy, a
+  missed catch, a chinchompa release or a clue roll.
 
 ## Live world
 
@@ -300,6 +371,31 @@ Deviations, by name:
   whose player left stops without its body. Kotlin's `Collection.random()`
   in the trackers draws the shared generator (the original's is the
   unseeded `Random.Default`).
+- Falconry (`items/falconry.rs`): ActivityManager holds only the falconry
+  activity (a stile or login start of another name is refused by name);
+  ActivityPlugin's own enter and leave set the safe zone, safe respawn and
+  (on leave) the spawn location but keep no "activity" attribute (its
+  object has no live reader); every `ActivityManager.start` registers a
+  new instance zone as the original does. The catch pulse compares the
+  kebbit's location by value (the original's `!=` is a reference
+  comparison, true for a moved kebbit). The falcons' "falcon:owner" and
+  "falcon:catch" attributes are kept in the falconry state and dropped
+  at the hunter tick once the falcon has left the world; the return pulse
+  runs with the catch pulses, and one whose player logged out still runs
+  its body (the projectile and the falcon's clear). Positioned sounds are
+  plain synth sounds; `Math.random()` draws the world's persistent
+  Math.random stream (`WorldGenerators::math_random`, scaled by `max + 1`),
+  not a generator rebuilt per draw (consecutive seeds give correlated first
+  draws). FalconryPlugin's equipment plugin answers `fireEvent("unequip")`
+  also on EquipmentContainer's replacement path (`player.equipment.add`
+  swapping out the glove or falcon): the equipment context carries whether
+  the player is in the falconry zone, and the refusal's dialogue is sent
+  once the container operation returns (the original sends it inside
+  `fireEvent`, before the operation's rollback). As in the original, the
+  refused swap's rollback still moves the falcon through the inventory and
+  re-adds it to the equipment's first free slot (live_world `falconman`).
+  "quick-falconry" opens dialogue 5093 (MathiasFlaconryDialogue,
+  docs/mathias-flaconry-dialogue.md).
 
 Pitfalls (`items/pitfall.rs`): PitfallListeners' `on` handlers and its
 `setDest` are in the InteractionListeners registry; the beasts get
@@ -310,14 +406,39 @@ their scenery handlers ("inspect", and "search"/"attack" on the burrows
 19428 and 19435) as `SceneryPlugin::Tracking` (OptionHandler's walk:
 `isWalk()` true, no destination override, delayed).
 
+Implings (`items/implings.rs`): ImplingController's `tick` runs as a
+tick listener (`Live::content_tick_listeners`, after SpotManager as in the
+scan order), after the `poofClear` world pulses it submitted (their third
+run hides the NPC with graphic 86 when its region is active, the fourth
+clears it). The NPC's behaviour is `NPCBehavior.forId` of its current id
+(the classes keep it so), so the hooks dispatch on the id:
+ImplingSpawnerBehavior's and ImplingBehavior's `tick` run before the NPC
+kernel in `Live::npc_tick_of` (RockSlug's place; both answer true),
+`onCreation` after `NPC.init` of the spawners the controller makes and,
+once at the first tick listener call, over the Puro Puro NPCs the spawn
+file made (the start-up's `NPC.init` ran the default behaviour),
+`onRespawn` after the kernel's respawn event (`Deferred::ImplingRespawn`;
+the teleport location is the NPC's spawn), `onDeathFinished`,
+`onDropTableRolled` and `canBeAttackedBy` through the live NPC behaviour
+(`LiveImpling`), and ImplingClipper is the walk's custom clipping supplier
+(`dispatch::IMPLING_CLIPPER`). "transformTime" is the live NPC attribute
+map's, `setRespawnTicks` writes the definition's `respawn_delay`,
+`isRespawn` the `npc:no-respawn` attribute; `WeightedTable`'s shuffle
+draws the startup generators' unseeded constructions. Deviations: the
+behaviour hooks run at those points rather than inside `NPC.tick` (the
+tick before the kernel, onRespawn right after the walking call), and the
+`implings` admin command (`defineCommands`) is not registered.
+
 ## Not ported
 
-FalconryActivityPlugin (with FalconryCatchPulse, FalconCatch and
-PiscFalconryListener), `CommonKebbitWest` (an empty class in the original),
-`ImpBoxListener` (the imp-in-a-box's banking), the impling spawner and
-behaviour (`implings`: ImplingController, ImplingBehavior,
-ImplingSpawnerBehavior), so no impling walks outside Puro Puro's NPC
-spawns. Rabbit snares catch nothing in the original
+`CommonKebbitWest` (an empty class in the original),
+`ImpBoxListener` (the imp-in-a-box's banking), and Puro Puro
+(`content/minigame/puropuro`: PuroPuroPlugin's zone, the wheat walls and
+the impling's teleport in and out, CropCircleController, ImpDefenderBehavior,
+ElnockInquisitorDialogue's exchange, FairyAerykaDialogue and
+WanderingImplingDialogue), so the "puro puro" zone is still refused by
+name where an impling catch asks it; Puro Puro's spawned implings and
+spawners do run the impling behaviours live. Rabbit snares catch nothing in the original
 (`Traps.RABBIT_SNARE` lists no NPC node). A successful bait or smoke (`TrapWrapper.bait`,
 `smoke`) is not reachable through HuntingItemUseWithHandler in the
 original (the owner is refused, anyone else fails), so only the corpus

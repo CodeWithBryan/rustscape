@@ -330,6 +330,10 @@ impl Live {
                         .and_then(|_| self.remove_npc_timer(&npc, "poison:immunity"))
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}")))
                 }),
+                Deferred::ImplingRespawn(node) => Some(
+                    self.implings_respawn(node)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::NpcTimers(node) => {
                     self.npc_timers_due.push(node);
                     None
@@ -1370,6 +1374,8 @@ impl login::Host<P> for Live {
             inner: &mut self.inner,
             p: p.clone(),
             listeners: Some(self.item_actions.listeners.clone()),
+            in_falconry: None,
+            falconry_refused: false,
         };
         equipment::Listener::new(Some(owner))
             .refresh(&mut ctx, &mut container, &items)
@@ -1829,8 +1835,16 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.hunter_net_body(pulse) {
                 return result.map_err(fail);
             }
+            // FalconryCatchPulse (super::items::falconry).
+            if let Some(result) = self.falconry_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // HouseManager's and HouseZone's pulses (super::house).
             if let Some(result) = self.house_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BuildingUtils' build pulses (super::furnish).
+            if let Some(result) = self.house_build_body(pulse) {
                 return result.map_err(fail);
             }
             // EssenceTeleport's and RunecraftingPlugin's pulses
