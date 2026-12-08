@@ -580,11 +580,17 @@ impl Live {
 
     /// An NPC cleared with its house: no servant record keeps it.
     pub fn servant_cleared(&mut self, node: Node) {
+        let mut cleared = false;
         for s in &mut self.inner.houses.visits.servants {
             if s.npc.as_ref().is_some_and(|n| n.node == node) {
                 s.npc = None;
                 s.moving = false;
+                cleared = true;
             }
+        }
+        if cleared {
+            // A retired owner's house waiting on its servant can go now.
+            self.house_reclaim();
         }
         self.walk.familiar_follows.retain(|(_, n)| *n != node);
     }
