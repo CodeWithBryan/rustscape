@@ -21010,8 +21010,8 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     .await;
     // The same save, moved beside the Rimmington portal.
     let exit = [2953, 3224, 0];
-    // A hammer, a saw, a watering can (8), a bagged plant and 1000 coins;
-    // Construction at level 6. The save has not finished the tutorial, so
+    // A hammer, a saw, a watering can (8), a bagged plant, 1000 coins and
+    // the house teleport's runes; Construction at level 6, Magic at 40. The save has not finished the tutorial, so
     // Skills.addExperience clamps every skill but Hitpoints at 175
     // experience: Construction and Farming start at none.
     let tools = [
@@ -21020,12 +21020,18 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         (2, 5340, 1),
         (3, 8431, 1),
         (4, 995, 1000),
+        (5, 563, 1),
+        (6, 556, 1),
+        (7, 557, 1),
     ];
     write_save_with(&players, name, name, exit, &tools, |save| {
         save["skills"][22]["static"] = Value::String("6".into());
         save["skills"][22]["dynamic"] = Value::String("6".into());
         save["skills"][22]["experience"] = Value::String("0.0".into());
         save["skills"][19]["experience"] = Value::String("0.0".into());
+        save["skills"][6]["static"] = Value::String("40".into());
+        save["skills"][6]["dynamic"] = Value::String("40".into());
+        save["skills"][6]["experience"] = Value::String("0.0".into());
     });
     let mut one = enter(address, name).await;
     let from = one.texts.len();
@@ -21293,6 +21299,46 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     .await;
     one.send(button(398, 13)).await;
     one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+
+    // Teleport to House (ModernListeners.attemptHouseTeleport, button 23):
+    // preEnter, the teleport to the entry tile, postEnter; the runes taken
+    // and 30 experience. Then Leave House again.
+    one.pump(Duration::from_secs(2)).await;
+    let (frames, scenes) = (one.frames.len(), one.scenes.len());
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 23)).await;
+    one.until_pinging(Duration::from_secs(20), "the house teleport", |c| {
+        c.scenes.len() > scenes && garden(c).map(|g| [g[0], g[1], g[2]]) == Some([232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_eq!(
+        set(&one, frames, 261),
+        Some(0),
+        "{name}: not in building mode"
+    );
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    for slot in [5, 6, 7] {
+        assert_eq!(inventory.get(&slot), None, "{name}: the runes taken");
+    }
+    assert!(
+        one.skills.get(&6).map(|s| s.1).unwrap_or(0) > magic,
+        "{name}: the teleport's experience"
+    );
+    eprintln!("{name}: teleported to the house");
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the house options once more",
+        |c| c.opened.iter().any(|(n, id)| *n >= frames && *id == 398),
+    )
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit again", |c| {
         c.position() == exit
     })
     .await;

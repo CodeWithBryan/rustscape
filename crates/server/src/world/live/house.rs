@@ -778,7 +778,7 @@ impl Live {
     }
 
     /// The manager written back to the save view.
-    fn house_saved(&mut self, p: &P) -> Result<()> {
+    pub(super) fn house_saved(&mut self, p: &P) -> Result<()> {
         let saved = self.house_of(p).manager.read().saved();
         self.inner
             .with_profile(p, |profile| profile.persisted.house = saved)

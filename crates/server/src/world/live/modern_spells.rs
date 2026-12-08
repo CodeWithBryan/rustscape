@@ -18,12 +18,14 @@
 //! and `pulse()` run here with the whole world. The charge-orb skill
 //! dialogue is a `dialogue_dsl::skill` handler ([`OrbHandler`]).
 //!
-//! Refused by name: the player-owned house (`HouseManager`) and a listener
-//! movement pulse to a node other than scenery (only the lunar book, not
-//! ported, registers one).
+//! The house teleport enters the player's own house through
+//! `world::construction::visit` (super::house's `Visitor`), as the portal
+//! does. Refused by name: a listener movement pulse to a node other than
+//! scenery (only the lunar book, not ported, registers one).
 use super::{
     P,
     host::Live,
+    house::Visitor,
     items::{Ctx, Node},
     scripts::{Queued, ScriptCall},
 };
@@ -35,7 +37,9 @@ use crate::{
     world::{
         action_locks,
         animation::{Animation as NativeAnimation, Graphics as NativeGraphics, Priority},
-        combat_pulse as cp, combat_swing as cs, dialogue,
+        combat_pulse as cp, combat_swing as cs,
+        construction::visit,
+        dialogue,
         dialogue_dsl::skill::{Handler, HandlerBody, SkillDialogue as SkillKind},
         doors::Location,
         interaction::{Approach, ApproachKind, OptionData, OptionHandle},
@@ -60,6 +64,16 @@ pub const CHARGE_ORB_LAMBDA: &str =
 
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
+}
+/// A construction failure as the spell's (the original's exceptions).
+fn house_error(e: crate::world::construction::Error) -> Error {
+    use crate::world::construction::Error as C;
+    match e {
+        C::Null => Error::Null,
+        C::Index => Error::Index,
+        C::Cast => Error::Cast,
+        other => bind(other),
+    }
 }
 fn refuse<T>(what: &str) -> Result<T> {
     Err(Error::Binding(format!(
@@ -348,16 +362,27 @@ impl m::Host for ModernHost<'_> {
         .map_err(bind)
     }
     fn house_exit(&mut self) -> Result<Option<[i32; 3]>> {
-        refuse("the player-owned house (HouseManager) of the house teleport")
+        // `houseManager.location.exitLocation`.
+        let location = self.live.house_of(&self.p).manager.read().location;
+        Ok(visit::exit_location(location).map(|l| l.coordinates()))
     }
-    fn house_pre_enter(&mut self, _: bool) -> Result<()> {
-        refuse("HouseManager.preEnter")
+    fn house_pre_enter(&mut self, building: bool) -> Result<()> {
+        let (house, p) = (self.live.house_of(&self.p), self.p.clone());
+        let entered = visit::pre_enter(&mut Visitor { live: self.live }, &house, &p, building);
+        self.live.inner.drain(&p);
+        entered.map_err(house_error)
     }
     fn house_enter_location(&mut self) -> Result<Option<[i32; 3]>> {
-        refuse("HouseManager.getEnterLocation")
+        let house = self.live.house_of(&self.p);
+        let at = visit::enter_location(&mut Visitor { live: self.live }, &house);
+        Ok(at.map_err(house_error)?.map(|l| l.coordinates()))
     }
-    fn house_post_enter(&mut self, _: bool) -> Result<()> {
-        refuse("HouseManager.postEnter")
+    fn house_post_enter(&mut self, building: bool) -> Result<()> {
+        let (house, p) = (self.live.house_of(&self.p), self.p.clone());
+        let entered = visit::post_enter(&mut Visitor { live: self.live }, &house, &p, building);
+        self.live.inner.drain(&p);
+        entered.map_err(house_error)?;
+        self.live.house_saved(&p).map_err(house_error)
     }
     fn home_location(&mut self) -> Result<Option<[i32; 3]>> {
         Ok(self

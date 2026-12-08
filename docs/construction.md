@@ -87,6 +87,10 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 - Live (`world/live/rooms.rs`): ConstructionInterface's on(402) is an interface listener, BuildRoomDialogue and
   RemovalDialogue are dialogue plugins (`RoomDialogue`, `RemovalBody`) holding the library's `RoomBuild` and
   `Removal` between screens; the door hotspot's "Build" opens 402 or RemovalDialogue.
+- The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
+  modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
+  `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
+  written back after `postEnter`.
 
 ## The corpus
 
@@ -130,7 +134,8 @@ ticks, the watering can at 5339, the bagged plant kept by the administrator the 
 through "Really remove it?" (the space back), opens the room list (402) from the garden's east door space
 (15313), buys a parlour (1000 coins) through BuildRoomDialogue's "Build" (its ghost room drawn east of the
 garden; the house rebuilt with a copy of the parlour chunk 232, 639 there), removes it through "Remove the
-parlour?" and leaves through Leave House to the portal's exit (2953, 3224).
+parlour?", leaves, casts Teleport to House (magic tab 192, button 23: the garden again, varp 261 = 0, the
+runes taken, Magic experience) and leaves through Leave House to the portal's exit (2953, 3224).
 
 ## Rules for changes
 
@@ -187,8 +192,9 @@ branches and building in the dungeon are ported but not in the corpus (no case e
 WorkbenchListeners'
 flatpack mode (refused by name at the build button), servants (spawning, tasks; a saved servant
 is refused by name at `postEnter`), StaySeated (a seated player's move is refused by name), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the house teleport and tablets (refused
-by name in `world/live/modern_spells.rs`), the room content (altars, portals, the costume room, the games room,
+portal dialogue's third option, refused by name: the name input prompt), the house teleport tablet
+(HouseTeleTabOptionListener is ported in `world/global_items`, whose library `--world` does not install:
+docs/global-items.md), the room content (altars, portals, the costume room, the games room,
 the dungeon's content) and the other construction NPCs. HouseZone.leave's removal from a beast of burden is
 refused by name when the player has a familiar (with none it removes nothing, as in the original). Unloading an
 instance that still holds an NPC, a familiar or a ground item is refused by name (docs/dynamic-regions.md).
