@@ -314,9 +314,15 @@ impl Model {
         if v.is_null() {
             return Ok(None);
         }
-        if v[0] == "BASE" {
+        if v[0] == "BASE" || v[0] == "DBASE" {
             // Support.location: a house never built is a NullPointerException.
-            let house = self.houses["owner"].regions().house.ok_or(Error::Null)?;
+            let regions = self.houses["owner"].regions();
+            let house = if v[0] == "BASE" {
+                regions.house
+            } else {
+                regions.dungeon
+            }
+            .ok_or(Error::Null)?;
             let [x, y, z] = dynamic::base_location(&house).coordinates();
             let dz = v.get(3).map_or(0, num);
             return Ok(Some(Location::new(x + num(&v[1]), y + num(&v[2]), z + dz)));
@@ -703,6 +709,28 @@ impl Model {
                 let id = object.read().id;
                 if chapel::BURNERS.contains(&id) && a["option"] == "light" {
                     json!(chapel::light(self, &p, &object)?)
+                } else {
+                    Value::Null
+                }
+            }
+            "door" => {
+                // The option handler on the scenery's definition:
+                // ConstructionDoorPlugin's options on its ids, else none.
+                let object = self.object_arg(a)?.ok_or(Error::Null)?;
+                let id = object.read().id;
+                let option = a["option"].as_str().unwrap();
+                let registered = construction::door::registrations()
+                    .into_iter()
+                    .any(|(door, options)| door == id && options.contains(&option));
+                if registered {
+                    let node = self.players[&p].node.node;
+                    json!(
+                        construction::door::handle(&mut DoorHost(self), node, &object, option)
+                            .map_err(|e| match e {
+                                doors::Error::Null => Error::Null,
+                                other => Error::Service(format!("{other:?}")),
+                            })?
+                    )
                 } else {
                     Value::Null
                 }
@@ -2121,6 +2149,87 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         steps.push(Value::Object(s));
     }
     Value::Array(steps)
+}
+
+/// `DoorActionHandler.open` and `getSecondDoor` over the house scene:
+/// SceneryBuilder's temporary replace with its restore pulse on the
+/// fixed-order pulser.
+struct DoorHost<'a>(&'a mut Model);
+macro_rules! no_door {
+    ($($name:ident($($arg:ident: $ty:ty),*) -> $ret:ty;)*) => {
+        $(fn $name(&mut self, $($arg: $ty),*) -> doors::Result<$ret> {
+            Err(doors::Error::Binding(concat!("ConstructionDoorPlugin does not reach ", stringify!($name)).into()))
+        })*
+    };
+}
+impl doors::Context for DoorHost<'_> {
+    fn object(&mut self, l: Location, shape: i32) -> doors::Result<Option<doors::Handle>> {
+        doors::Context::object(&mut world!(self.0), l, shape)
+    }
+    fn construct(
+        &mut self,
+        id: i32,
+        l: Location,
+        shape: i32,
+        rotation: i32,
+    ) -> doors::Result<doors::Handle> {
+        doors::Context::construct(&mut world!(self.0), id, l, shape, rotation)
+    }
+    fn replace(
+        &mut self,
+        remove: &doors::Handle,
+        construct: doors::Handle,
+        ticks: Option<i32>,
+        clip: bool,
+    ) -> doors::Result<bool> {
+        use rs09_server::world::scenery::{self, ReplaceMode};
+        let fail = |e: rs09_server::world::scenery::Error| doors::Error::Binding(format!("{e:?}"));
+        let ticks = ticks.ok_or(doors::Error::Null)?;
+        let (location, id, shape) = {
+            let c = construct.read();
+            (c.location.clone(), c.id, c.shape)
+        };
+        let mut world = world!(self.0);
+        let done = scenery::replace(
+            &mut world,
+            Some(remove),
+            Some(&construct),
+            ReplaceMode::Temporary { clip, ticks: -1 },
+        )
+        .map_err(fail)?;
+        if !done || ticks < 0 {
+            return Ok(done);
+        }
+        let constructed = world
+            .object(location, id, shape)
+            .map_err(|e| doors::Error::Binding(e.0))?
+            .ok_or(doors::Error::Null)?;
+        self.0.emit(
+            "submit",
+            vec![
+                json!("core.game.node.scenery.SceneryBuilder$2"),
+                json!(ticks),
+            ],
+        );
+        self.0.queue.push(Pending::Restore(constructed, 0, ticks));
+        Ok(true)
+    }
+    fn is_player(&mut self, _: doors::Entity) -> bool {
+        true
+    }
+    no_door! {
+        config(_id: i32) -> Option<doors::Door>;
+        entity_location(_e: doors::Entity) -> Location;
+        lock(_e: doors::Entity, _ticks: i32) -> ();
+        audio(_e: doors::Entity, _id: i32, _delay: Option<i32>) -> ();
+        message(_e: doors::Entity, _text: &str) -> ();
+        logout_listener(_e: doors::Entity, _l: Option<Location>) -> ();
+        reset_path(_e: doors::Entity) -> ();
+        add_path(_e: doors::Entity, _x: i32, _y: i32) -> ();
+        path_move_near(_e: doors::Entity, _l: Location) -> bool;
+        diary(_e: doors::Entity, _d: doors::Diary, _level: i32, _task: i32) -> ();
+        submit(_p: doors::DoorPulse) -> ();
+    }
 }
 
 impl Chapel for Model {

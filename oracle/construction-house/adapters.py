@@ -565,5 +565,25 @@ interface InteractionListener {
     fun defineListeners()
 }'''
 
+# ------------------------------------------------------------------ the doors
+# The unchanged ConstructionDoorPlugin over DoorActionHandler's original open, openFence, getRotationPoint,
+# getAdjacentDoor and getSecondDoor (inserted at generation time); RegionManager, Scenery, SceneryBuilder and the
+# restore pulse are the dynamic-regions set's.
+OWN['core/game/global/action/DoorActionHandler.java'] = '''package core.game.global.action;
+import core.game.node.entity.Entity;
+import core.game.node.scenery.Scenery;
+import core.game.node.scenery.SceneryBuilder;
+import core.game.world.map.Direction;
+import core.game.world.map.Location;
+import core.game.world.map.RegionManager;
+import java.awt.Point;
+public final class DoorActionHandler{
+ /* ORIGINAL_DOOR_OPEN */
+ /* ORIGINAL_DOOR_OPEN_FENCE */
+ /* ORIGINAL_DOOR_ROTATION_POINT */
+ /* ORIGINAL_DOOR_ADJACENT */
+ /* ORIGINAL_DOOR_SECOND */
+}'''
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

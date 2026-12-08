@@ -22444,6 +22444,100 @@ async fn house_chapel_part(
         |s| s["skills"][5]["experience"] == "27.0",
     )
     .await;
+    house_door_part(address, saves, name, exit).await;
+}
+
+/// ConstructionDoorPlugin: with a parlour east of the garden, the character
+/// enters the house outside building mode, so the parlour's west door space
+/// is the basic wood style's pair of doors (13101 and 13100). "Open" on the
+/// first swings both open (13103 and 13102, `DoorActionHandler.open` with
+/// the plugin's replacement ids) and the character walks from the garden
+/// into the parlour through the doorway.
+async fn house_door_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    write_save_with(&players, name, name, exit, &[], |save| {
+        let parlour = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "0",
+            "rotation": "0", "hotspots": []});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(parlour);
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house")
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The garden is the region's chunk (4, 3); the parlour is (5, 3).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let from = one.loc_changes.len();
+    one.send(scenery_option(1, 13101, bx + 40, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the parlour's doors open", |c| {
+        let seen = |id: i32| c.loc_changes[from..].iter().any(|(_, _, i)| *i == Some(id));
+        seen(13102) && seen(13103)
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    eprintln!(
+        "{name}: the parlour's doors opened: {:?}",
+        &one.loc_changes[from..]
+    );
+    let inside = [bx + 42, by + 27, at[2]];
+    one.send(actions::worldspace_walk(inside[0], inside[1], false))
+        .await;
+    let steps = track_walk(&mut one, Duration::from_secs(15), inside).await;
+    assert_eq!(
+        steps.last(),
+        Some(&inside),
+        "{name}: walks from the garden into the parlour: {steps:?}"
+    );
+    eprintln!("{name}: walked into the parlour: {steps:?}");
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the logout after the doors",
+        None,
+        |_| true,
+    )
+    .await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

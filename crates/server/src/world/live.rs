@@ -60,6 +60,7 @@ pub mod ground;
 pub mod ground_items;
 pub mod host;
 pub mod house;
+pub mod house_doors;
 pub mod house_tablet;
 pub mod inner;
 pub mod interface_container;

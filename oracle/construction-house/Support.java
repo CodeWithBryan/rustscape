@@ -49,6 +49,7 @@ public class Support {
     public static Location location(Object v) {
         if (v == null) return null;
         List l = (List) v;
+        if ("DBASE".equals(l.get(0))) return players.get("owner").getHouseManager().getDungeonRegion().getBaseLocation().transform(n(l.get(1)), n(l.get(2)), l.size() > 3 ? n(l.get(3)) : 0);
         if ("BASE".equals(l.get(0))) return players.get("owner").getHouseManager().getHouseRegion().getBaseLocation().transform(n(l.get(1)), n(l.get(2)), l.size() > 3 ? n(l.get(3)) : 0);
         return new Location(n(l.get(0)), n(l.get(1)), n(l.get(2)));
     }
@@ -416,6 +417,13 @@ public class Support {
                 return f == null ? null : f.invoke(p, o);
             }
             case "face": face(p, n(a.get("direction"))); return null;
+            case "door": {
+                // The option handler on the scenery's definition (ConstructionDoorPlugin's "option:<name>").
+                Scenery o = object(a);
+                String option = (String) a.get("option");
+                Object handler = core.cache.def.impl.SceneryDefinition.forId(o.getId()).getHandlers().get("option:" + option);
+                return handler == null ? null : ((core.game.interaction.OptionHandler) handler).handle(p, o, option);
+            }
             case "bank": p.getBank().items.put(n(a.get("id")), n(a.get("amount"))); return null;
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
@@ -491,6 +499,9 @@ public class Support {
                 new content.global.skill.construction.decoration.chapel.ShieldBlessingPlugin().newInstance(null);
             } catch (Throwable t) { throw new RuntimeException(t); }
             new content.global.skill.construction.decoration.chapel.BurnerListener().defineListeners();
+        }
+        if (b(c, "doors")) {
+            try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
         }
         if (b(c, "servants")) {
             try { new content.global.skill.construction.npc.HouseServantPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

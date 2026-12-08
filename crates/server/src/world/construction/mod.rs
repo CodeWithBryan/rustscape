@@ -8,6 +8,7 @@
 //! Every call outside this library is a required [`Host`] service.
 pub mod build;
 pub mod chapel;
+pub mod door;
 pub mod furnish;
 pub mod house;
 pub mod rooms;

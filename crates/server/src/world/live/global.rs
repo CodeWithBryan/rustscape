@@ -2190,6 +2190,13 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // ConstructionDoorPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::HouseDoor => match call.target.as_ref() {
+                    Some(door) => self
+                        .house_door_handle(&p, door, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // BuildOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::HouseBuild => self
                     .house_build_handle(&p, call.target.as_ref(), &call.option)

@@ -135,6 +135,15 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   BurnerListener's "light" lambda is registered on the twelve burner ids when the scan names the listener. The
   offering pulse is a standard pulse (`offering_body` in host.rs's body chain, `offering_stopped` in the stop
   chain); the burner's restore is SceneryBuilder's temporary replace pulse.
+- The house doors (`world/construction/door.rs`): ConstructionDoorPlugin (`registrations`: "open" on every
+  housing style's two door ids, "open", "pick-lock" and "force" on the dungeon doors, the decorations of
+  DUNGEON_DOOR_LEFT and DUNGEON_DOOR_RIGHT; `handle`: "pick-lock" and "force" answer false, the original's TODO;
+  any other option finds the second door with `DoorActionHandler.getSecondDoor` and opens both with
+  `DoorActionHandler.open` (`world::doors`) to the plugin's REPLACEMENT ids, else the id plus 6, clipped, for 500
+  ticks; a door with no second door beside it throws, `getReplaceId(null)`, before anything changes).
+- Live (`world/live/house_doors.rs`): the plugin is the definition handler of those options when the class scan
+  names it (`SceneryPlugin::HouseDoor`, no destination override); opening runs over the door binding's `Opener`
+  (docs/live-world-doors.md), the restore is SceneryBuilder's temporary replace pulse.
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -179,7 +188,13 @@ the altars and burners, which no template region holds), five chapel cases: thre
 altar every fifth tick, the burners lit (the tinderbox and marrentill dialogue, the burner restored after its
 ticks) and dragon bones offered with one and with two burners lit, a turned chapel with steel torches, an
 ironman guest refused and an ironman owner told so but allowed, and the spirit shield blessed at Prayer 85 (the
-elixir taken even without the shield)). After each action the snapshot holds the houses, every dynamic region with hashes
+elixir taken even without the shield); with ConstructionDoorPlugin compiled unchanged too over DoorActionHandler's
+original `open`, `openFence`, `getRotationPoint`, `getAdjacentDoor` and `getSecondDoor` (cases flagged `doors`; the
+export adds the scenery definitions 13006-13121 and 13344-13355, the doors and their open forms; locations
+`DBASE` are the dungeon region's), eight door cases: the parlour's doors opened on two sides, closed again after
+500 ticks and opened again, "close" and a wall without a handler, every other style's pair (the replacement
+table), the dungeon's oak doors with "pick-lock" and "force" answering false and opened to their +6 ids, and a lone
+marble dungeon door throwing). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -205,7 +220,9 @@ planks left in the bank. Then "Break" on one of two house tablets (8013) beside 
 the garden and leaves one tablet. Last, with a chapel east of the garden (a gilded altar, two marble burners)
 and two bones, a tinderbox and a clean marrentill, the character enters the house, lights the west burner
 ("You burn some marrentill in the incense burner.") and uses a bone on the altar: both bones are offered, each
-with "The gods are pleased with your offering.", and the save holds 27 Prayer experience (4.5 x 3.0 twice). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+with "The gods are pleased with your offering.", and the save holds 27 Prayer experience (4.5 x 3.0 twice). Then,
+with a parlour east of the garden, it enters outside building mode, uses "Open" on the parlour's west door (13101):
+both doors swing open (13103 and 13102 in the chunk updates) and it walks from the garden into the parlour. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -219,7 +236,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 57 cases and 1345 actions.
+  scenario. Preserve the 65 cases and 1535 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -247,6 +264,10 @@ cases.
   it on, re-enters (a new build) and messages only when the mode changed; `reload` keeps the region-local tile;
   HouseZone.leave between the house and its own dungeon is no leave; the teardown pulse waits while a player is
   in either region.
+- The door corpus pins (cases flagged `doors`): ConstructionDoorPlugin's "pick-lock" and "force" answer false
+  before any lookup; "open" reads both replacement ids before opening, so a door with no second door throws with
+  nothing changed; both doors are replaced, each with its own 500-tick restore pulse; a style door's open id comes
+  from REPLACEMENT (whitewashed stone's two doors both open to 13008), a dungeon door's is the id plus 6.
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -271,8 +292,8 @@ BuildRoomDialogue's "You can't build this room inside your dungeon." and "There'
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 WorkbenchListeners'
 flatpack mode (refused by name at the build button), StaySeated (a seated player's move is refused by name), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel (decoration/*: chairs and StaySeated, fireplaces, staircases, the
-doors, the bedroom, the combat room, the kitchen, the costume room, the portal chamber, the quest and skill
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel and the doors (decoration/*: chairs and StaySeated, fireplaces, staircases,
+the bedroom, the combat room, the kitchen, the costume room, the portal chamber, the quest and skill
 halls, the study, the workshop, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known

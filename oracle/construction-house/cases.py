@@ -172,6 +172,7 @@ def cases():
     out += rooms()
     out += servants()
     out += chapel()
+    out += doors()
     return out
 
 
@@ -620,6 +621,45 @@ def chapel():
         {'op': 'level', 'level': 85}, {'op': 'useOn', 'location': altar, 'item': SPIRIT_SHIELD},
         {'op': 'useOn', 'location': altar, 'item': ELIXIR},
     ], master(84, [(ELIXIR, 2), (SPIRIT_SHIELD, 1)])))
+    return out
+
+
+# ------------------------------------------------------------------ the doors (ConstructionDoorPlugin)
+def dcase(name, ops, players=None):
+    return {'name': name, 'players': players or [master()], 'ops': ops, 'doors': True}
+
+
+def doors():
+    out = []
+    home = [{'op': 'enter', 'build': False}, {'op': 'arrive'}]
+    door = lambda location, option='open': {'op': 'door', 'location': location, 'option': option}
+    # The parlour east of the garden: its west doors (13101 at y 27, 13100 at y 28), the east pair the other
+    # way round, the open doors swung onto the tiles beside them; 500 ticks later they are closed again.
+    west = [at(5, 3, x, y) for x in (0, 1) for y in (3, 4)] + [at(4, 3, 7, 3), at(4, 3, 7, 4)]
+    east = [at(5, 3, x, y) for x in (6, 7) for y in (3, 4)] + [at(6, 3, 0, 3), at(6, 3, 0, 4)]
+    look = lambda tiles: [{'op': 'objectAt', 'location': t} for t in tiles]
+    out.append(dcase('the parlour doors opened and closed again', STARTER + [room(0, 5, 3, PARLOUR, 0)] + home + look(west) + [
+        door(at(5, 3, 0, 3)),
+    ] + look(west) + [
+        door(at(5, 3, 0, 4)), door(at(5, 3, 0, 3), 'close'), door(at(5, 3, 1, 3)),
+        door(at(5, 3, 7, 4)),
+    ] + look(east) + [{'op': 'tick', 'count': 499}] + look(west) + [{'op': 'tick', 'count': 1}] + look(west) + look(east) + [
+        door(at(5, 3, 0, 4)), door(at(5, 3, 3, 7)),
+    ] + look([at(5, 3, x, y) for x in (3, 4) for y in (6, 7)])))
+    # Every style's pair: the replacement table (whitewashed stone's two doors both open to 13008).
+    for style in range(1, 6):
+        out.append(dcase(f'style {style} doors opened', STARTER + [room(0, 5, 3, PARLOUR, 1), {'op': 'redecorate', 'style': style}] + home + [
+            door(at(5, 3, 0, 4)),
+        ] + look(west) + [door(at(5, 3, 4, 0))] + look([at(5, 3, x, y) for x in (3, 4) for y in (0, 1)])))
+    # The dungeon corridor's oak doors: pick-lock and force answer false, open swings both (+6), and a door
+    # with no second door beside it throws before anything changes.
+    dungeon = lambda spots: STARTER + [room(0, 5, 3, PARLOUR, 0), room(3, 4, 3, DUNGEON_STAIRS, 0), room(3, 5, 3, CORRIDOR, 1, spots)] + home + [
+        {'op': 'enterDungeon'}, {'op': 'arrive'}]
+    cell = [['DBASE', x, y] for x in (40, 41, 42) for y in (27, 28)]
+    out.append(dcase('the dungeon doors', dungeon([(0, 0), (1, 0)]) + look(cell) + [
+        door(cell[2], 'pick-lock'), door(cell[3], 'force'), door(cell[2]),
+    ] + look(cell) + [{'op': 'tick', 'count': 500}] + look(cell)))
+    out.append(dcase('a dungeon door alone', dungeon([(1, 2)]) + look(cell) + [door(cell[2]), door(cell[2], 'force')] + look(cell)))
     return out
 
 
