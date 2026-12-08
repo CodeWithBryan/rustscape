@@ -1374,6 +1374,8 @@ impl login::Host<P> for Live {
             inner: &mut self.inner,
             p: p.clone(),
             listeners: Some(self.item_actions.listeners.clone()),
+            in_falconry: None,
+            falconry_refused: false,
         };
         equipment::Listener::new(Some(owner))
             .refresh(&mut ctx, &mut container, &items)

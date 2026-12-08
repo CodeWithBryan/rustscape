@@ -72,6 +72,8 @@ impl Live {
             inner: &mut self.inner,
             p,
             listeners: Some(listeners),
+            in_falconry: None,
+            falconry_refused: false,
         };
         f(&mut ctx)
     }

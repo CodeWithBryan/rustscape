@@ -1308,6 +1308,8 @@ impl gh::Host for GHost<'_> {
             inner: &mut self.live.inner,
             p: p.clone(),
             listeners,
+            in_falconry: None,
+            falconry_refused: false,
         };
         let result = crate::inventory::equipment::update(&p.0, &mut ctx);
         self.live.inner.drain(&p);
