@@ -2190,6 +2190,13 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // PortalChamberPlugin.handle.
+                super::scenery::SceneryPlugin::HousePortalChamber => match call.target.as_ref() {
+                    Some(object) => self
+                        .portal_chamber_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // LecternPlugin.handle and TelescopePlugin.handle.
                 super::scenery::SceneryPlugin::HouseLectern
                 | super::scenery::SceneryPlugin::HouseTelescope => match call.target.as_ref() {

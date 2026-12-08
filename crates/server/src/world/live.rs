@@ -72,6 +72,7 @@ pub mod modern_spells;
 pub mod not_ported;
 pub mod npc_life;
 pub mod npcs;
+pub mod portal_chamber;
 pub mod ported;
 pub mod quests;
 pub mod region_zones;

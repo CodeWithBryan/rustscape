@@ -4,7 +4,7 @@ Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, B
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
 BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
-RegionSpecification and the regionspec contracts,
+PortalChamberPlugin, PortalChamberDialogue, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -82,6 +82,8 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/ConstructionDoorPlugin.kt',
     CONSTRUCTION + 'decoration/study/LecternPlugin.kt',
     CONSTRUCTION + 'decoration/study/TelescopePlugin.kt',
+    CONSTRUCTION + 'decoration/portalchamber/PortalChamberPlugin.java',
+    CONSTRUCTION + 'decoration/portalchamber/PortalChamberDialogue.kt',
     'core/game/node/entity/combat/spell/MagicStaff.java',
     'content/global/skill/prayer/Bones.kt',
     'core/game/interaction/IntType.kt',
@@ -102,7 +104,7 @@ SCOPE = (
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
     'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
-    'TelescopePlugin, MagicStaff, RegionSpecification with its contracts and Container on JDK 11 with '
+    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
@@ -114,7 +116,7 @@ SCOPE = (
     'closeInterface/getDynLevel/inInventory/sendDialogueLines/addItemOrDrop (identity hashes in logged text written @hash)/'
     'submitWorldPulse/submitIndividualPulse/log, StaySeated, Graphics, sendPositionedGraphics, InteractionListener, '
     'RandomFunction.random(a, b) (scripted), the spellbook, bones-to-peaches flag, worn items and diary, InterfaceListener.onOpen, '
-    'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
+    'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), Rune (item ids), Quests.DESERT_TREASURE (scripted completion), closeSingleTab, NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
     'WorkbenchListeners (never in flatpack mode), GameWorld (a fixed-order pulser), the session '

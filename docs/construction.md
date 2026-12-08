@@ -157,6 +157,21 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   when the content-interface scan names it; the pulses run on the world pulser and the player's pulse manager. The
   telescope is refused by name (`ShootingStarPlugin.getStar`: the shooting star is not ported) and the Varrock
   diary step is skipped by name (the achievement diaries are not ported).
+- The portal chamber (`world/construction/portal.rs`): PortalChamberPlugin ("direct-portal" on the scrying pool
+  13639 and the teleport foci 13640 and 13641, in building mode only ("You can currently only do this in building
+  mode."), opening DirectPortalDialogue "con:directportal" ("Select a portal": the frame 1-3 kept in "con:dp-id",
+  then PortalChamberDialogue 394857); "enter" on the directed portals 13615-13635, a teleport to the destination
+  whose name the portal's name holds; "scry" on the pool, which does nothing) and `direct` (the single tab closed;
+  the room at the player's tile; the PORTAL<n> hotspot needs a frame ("You must build a portal frame first!"),
+  whose material (teak, mahogany, marble) the directed portal keeps; Ardougne needs the Ardougne teleport, Kharyrll
+  Desert Treasure ("You do not have the requirements to direct the portal there."); the destination's runes
+  ("You do not have the required runes to build this portal.") are taken; the hotspot set to the directed
+  portal and the house reloaded in its mode). PortalChamberDialogue's two pages ("Select one." with "More...",
+  then "Select an Option") end with `direct` and `end()`; an answer outside a page does nothing.
+- Live (`world/live/portal_chamber.rs`): PortalChamberPlugin is the definition handler of those options and
+  DirectPortalDialogue a dialogue plugin when the class scan names the plugin; PortalChamberDialogue is a
+  dialogue plugin when the scan names it. Desert Treasure is the live quest repository's `isComplete`; the
+  reload is the house's own, and the save view is written back after each answer.
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -213,7 +228,14 @@ mahogany eagle lectern making Varrock tablets until the materials run out (with 
 unknown button, more clay given and the player moved away mid-pulse), an oak lectern (a button before studying,
 the level, the wrong lectern, missing materials) and a demon lectern's enchantment with a water staff, the level
 check skipped off the modern spellbook with bones to peaches unlocked, Ardougne unlocked, and the three
-telescopes with the star's remaining ticks and the random offset given). After each action the snapshot holds the houses, every dynamic region with hashes
+telescopes with the star's remaining ticks and the random offset given); with PortalChamberPlugin (and
+DirectPortalDialogue) and PortalChamberDialogue compiled unchanged too (cases flagged `portal`; Rune holds the
+runes' ids, Desert Treasure's completion is the case's "desertTreasure" answer; the export adds 13615-13641),
+eleven portal cases: a teak frame directed to Varrock in building mode (runes paid, house reloaded), Ardougne
+refused without the teleport, an unbuilt frame, missing runes, a mahogany frame directed to Kharyrll after Desert
+Treasure; the greater focus with a marble frame directed to Camelot and Yanille, Ardougne with the runes short, an
+answer outside the page and a closed dialogue answered; and nine directed portals entered outside building mode
+(with "direct-portal" refused and the pool scried). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -244,7 +266,11 @@ with a parlour east of the garden, it enters outside building mode, uses "Open" 
 both doors swing open (13103 and 13102 in the chunk updates) and it walks from the garden into the parlour.
 Then, with a study there instead (a mahogany eagle lectern, 13647), Magic 70 and one Varrock tablet's materials,
 it opens the study's doors, studies the lectern (the tablet interface 400 opens) and presses the Varrock tablet:
-the materials are taken, the tablet (8007) is made and the save holds 35 Magic experience. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+the materials are taken, the tablet (8007) is made and the save holds 35 Magic experience. Last, with a portal
+chamber there (a teleport focus, a teak frame on PORTAL1) and a Varrock portal's runes, it enters in building
+mode, directs the focus ("Portal 1", "Varrock Portal"): the runes are taken and the house reloads with the directed
+portal 13615; "Enter" on it takes the character to Varrock (3213, 3428) and the logout save holds the frame's new
+decoration (index 3). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -258,7 +284,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 72 cases and 1636 actions.
+  scenario. Preserve the 83 cases and 1763 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -295,6 +321,12 @@ cases.
   checks run per cycle, so the pulse stops with "You don't have enough materials." once they run out; the
   animation is reset after every button whether or not a tablet starts; the telescope's minutes are the
   remaining ticks times 600 over 60000, plus a random offset of the telescope's accuracy.
+- The portal corpus pins (cases flagged `portal`): `direct` reads the room at the player's own tile (an NPE with
+  none) and loops over every hotspot; the requirement check runs before the runes, and the runes are checked
+  together but removed one by one; the reload keeps the manager's mode; a reloaded player arrives at the same
+  local tile of the rebuilt region. The portal dialogues are not reachable by the dialogue explorer
+  (it opens dialogues through NPCs only), so there is no `crates/headless/explore` topic for them: the corpus and
+  the live_world part cover them.
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -319,8 +351,8 @@ BuildRoomDialogue's "You can't build this room inside your dungeon." and "There'
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 WorkbenchListeners'
 flatpack mode (refused by name at the build button), StaySeated (a seated player's move is refused by name), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors and the study (decoration/*: chairs and StaySeated, fireplaces, staircases,
-the bedroom, the combat room, the kitchen, the costume room, the portal chamber, the quest and skill
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study and the portal chamber (decoration/*: chairs and StaySeated, fireplaces, staircases,
+the bedroom, the combat room, the kitchen, the costume room, the quest and skill
 halls, the workshop, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known

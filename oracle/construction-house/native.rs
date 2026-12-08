@@ -18,6 +18,7 @@ use rs09_server::{
             build::{Builder, Regions, dynamic_error},
             chapel::{self, Chapel, Offering},
             furnish::{self, BuildPulse, Furnish, Spot},
+            portal::{self, Portals},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
             servant::{self, Expression, Fetch, Return, Servants, Speaker, Talk},
             study::{self, Study, StudyPulse, TabletPulse, TelescopePulse},
@@ -261,7 +262,11 @@ pub struct Model {
     chapel: bool,
     random_between: Option<i32>,
     study: bool,
+    /// PortalChamberPlugin and its dialogues registered.
+    portal: bool,
     star_ticks: i32,
+    /// The "desertTreasure" answer.
+    desert_treasure: bool,
 }
 
 /// The open dialogue plugin.
@@ -271,6 +276,10 @@ enum Dialogue {
     Room(Box<RoomBuild>),
     Removal(Removal),
     Servant(Talk<String>),
+    /// DirectPortalDialogue.
+    Direct,
+    /// PortalChamberDialogue at its stage.
+    Chamber(i32),
 }
 macro_rules! world {
     ($m:expr) => {
@@ -642,6 +651,28 @@ impl Model {
                 // Without the room dialogues the open dialogue is dropped
                 // before `handle`; with them it stays open unless `end()`
                 // closes it (also when `handle` throws).
+                if let Dialogue::Direct | Dialogue::Chamber(_) = dialogue {
+                    // Kept open unless `end()` closes it or another opens.
+                    self.ended = false;
+                    let stage = match dialogue {
+                        Dialogue::Chamber(stage) => Some(stage),
+                        _ => None,
+                    };
+                    let handled = match stage {
+                        Some(stage) => portal::chamber_handle(self, &name, stage, button).map(Some),
+                        None => portal::direct_handle(self, &name, button).map(|()| None),
+                    };
+                    if !self.ended && self.dialogue.is_none() {
+                        let next = match &handled {
+                            Ok(next) => *next,
+                            Err(_) => stage,
+                        };
+                        self.dialogue =
+                            Some((name, next.map_or(Dialogue::Direct, Dialogue::Chamber)));
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
                 if let Dialogue::Servant(talk) = &mut dialogue {
                     self.ended = false;
                     let handled = talk.handle(self, &name, button);
@@ -658,7 +689,9 @@ impl Model {
                     }
                     Dialogue::Room(build) => build.handle(self, &name, button),
                     Dialogue::Removal(removal) => removal.handle(self, &name, button),
-                    Dialogue::Servant(_) => unreachable!(),
+                    Dialogue::Servant(_) | Dialogue::Direct | Dialogue::Chamber(_) => {
+                        unreachable!()
+                    }
                 };
                 let keep = self.rooms && self.dialogue.is_none();
                 match next {
@@ -759,6 +792,13 @@ impl Model {
                 }
                 if self.study && study::TELESCOPES.contains(&id) && option == "observe" {
                     return Ok(json!(study::observe(self, &p, &object)?));
+                }
+                if self.portal {
+                    return Ok(if portal::registered(id, option) {
+                        json!(portal::handle(self, &p, &object, option)?)
+                    } else {
+                        Value::Null
+                    });
                 }
                 let registered = !self.study
                     && construction::door::registrations()
@@ -1029,7 +1069,7 @@ impl Model {
                             .collect::<Vec<_>>()
                     );
                 }
-                if self.furnish || self.servants || self.chapel || self.study {
+                if self.furnish || self.servants || self.chapel || self.study || self.portal {
                     let items: Vec<_> = p
                         .inventory
                         .iter()
@@ -2127,10 +2167,12 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         ended: false,
         chapel: input["chapel"] == json!(true),
         study: input["study"] == json!(true),
+        portal: input["portal"] == json!(true),
         random_between: input["answers"]["randomBetween"].as_i64().map(|v| v as i32),
         star_ticks: input["answers"]["starTicks"]
             .as_i64()
             .map_or(0, |v| v as i32),
+        desert_treasure: input["answers"]["desertTreasure"] == json!(true),
     };
     for p in input["players"].as_array().unwrap() {
         let name = p["name"].as_str().unwrap().to_owned();
@@ -2214,6 +2256,67 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         steps.push(Value::Object(s));
     }
     Value::Array(steps)
+}
+
+/// `String.hashCode()`.
+fn java_hash(text: &str) -> i32 {
+    text.encode_utf16()
+        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)))
+}
+
+impl Portals for Model {
+    fn close_single_tab(&mut self, player: &String) -> Result<()> {
+        self.emit("closeSingleTab", vec![json!(player)]);
+        Ok(())
+    }
+    fn dp_id(&mut self, player: &String) -> Result<i32> {
+        match self.players[player].attributes.get(portal::DP_ID) {
+            None => Ok(1),
+            Some(v) => v.as_i64().map(|v| v as i32).ok_or(Error::Cast),
+        }
+    }
+    fn set_dp_id(&mut self, player: &String, id: i32) -> Result<()> {
+        self.emit(
+            "setAttribute",
+            vec![json!(player), json!(portal::DP_ID), json!(id)],
+        );
+        self.player(player)
+            .attributes
+            .insert(portal::DP_ID.into(), json!(id));
+        Ok(())
+    }
+    fn ardougne_teleport(&mut self, player: &String) -> Result<bool> {
+        Study::ardougne_unlocked(self, player)
+    }
+    fn desert_treasure(&mut self, player: &String) -> Result<bool> {
+        let done = self.desert_treasure;
+        self.emit(
+            "questComplete",
+            vec![json!(player), json!("DESERT_TREASURE"), json!(done)],
+        );
+        Ok(done)
+    }
+    fn end_portal_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit("dialogueEnd", vec![json!(player)]);
+        self.ended = true;
+        self.dialogue = None;
+        Ok(())
+    }
+    fn open_direct_dialogue(&mut self, player: &String) -> Result<()> {
+        let key = (1 << 16) | java_hash(portal::DIRECT_DIALOGUE);
+        self.emit("openDialogueId", vec![json!(player), json!(key), json!([])]);
+        self.dialogue = Some((player.clone(), Dialogue::Direct));
+        portal::direct_open(self, player)
+    }
+    fn open_chamber_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit(
+            "openDialogueId",
+            vec![json!(player), json!(portal::CHAMBER_DIALOGUE), json!([])],
+        );
+        let stage = portal::chamber_open(self, player)?;
+        self.dialogue = Some((player.clone(), Dialogue::Chamber(stage)));
+        Ok(())
+    }
 }
 
 impl Study for Model {

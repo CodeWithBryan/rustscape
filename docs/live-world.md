@@ -973,7 +973,10 @@ handler of "open" on the styles' door ids and of "open", "pick-lock" and
 temporary replace pulse. The study (world/live/study.rs): LecternPlugin and
 TelescopePlugin are the definition handlers of "study" and "observe",
 TeleTabInterface the onOpen and button listener of interface 400; the
-telescope is refused by name (the shooting star is not ported).
+telescope is refused by name (the shooting star is not ported). The portal
+chamber (world/live/portal_chamber.rs): PortalChamberPlugin is the definition
+handler of "direct-portal", "scry" and "enter" on the foci and directed
+portals, DirectPortalDialogue and PortalChamberDialogue dialogue plugins.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

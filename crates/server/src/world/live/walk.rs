@@ -1152,6 +1152,8 @@ impl player_walk::Services for WalkHost<'_> {
                 // LecternPlugin and TelescopePlugin have no getDestination override.
                 super::scenery::SceneryPlugin::HouseLectern
                 | super::scenery::SceneryPlugin::HouseTelescope => return Ok(None),
+                // PortalChamberPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::HousePortalChamber => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",

@@ -646,5 +646,28 @@ class ShootingStarPlugin {
 }
 '''
 
+# ------------------------------------------------------------------ the portal chamber
+# The unchanged PortalChamberPlugin (with DirectPortalDialogue) and PortalChamberDialogue over these: Rune holds only
+# the six runes' item ids; Quests gains DESERT_TREASURE, whose completion the case answers ("desertTreasure",
+# recorded "questComplete"); InterfaceManager.closeSingleTab records "closeSingleTab"; Entity.teleport(location) is
+# the original's setTeleportLocation; Node.getId() throws (Scenery overrides it).
+OWN['content/global/skill/runecrafting/Rune.java'] = """package content.global.skill.runecrafting;
+public enum Rune{FIRE(554),AIR(556),LAW(563),EARTH(557),WATER(555),BLOOD(565);
+ private final int runeId;Rune(int id){runeId=id;}
+ public core.game.node.item.Item getRune(){return new core.game.node.item.Item(runeId);}}"""
+OWN['content/data/Quests.java'] = 'package content.data;public enum Quests{SHIELD_OF_ARRAV,THE_LOST_TRIBE,DRAGON_SLAYER,LOST_CITY,DESERT_TREASURE}'
+OWN['core/api/ContentAPI.kt'] = OWN['core/api/ContentAPI.kt'].replace(
+    'fun isQuestComplete(player: Player, quest: Quests): Boolean = throw UnsupportedOperationException()',
+    'fun isQuestComplete(player: Player, quest: Quests): Boolean { val done = oracle.Support.answer("desertTreasure", false); oracle.Support.emit("questComplete", player.name, quest.name, done); return done }')
+OWN['core/game/node/entity/player/Player.java'] = OWN['core/game/node/entity/player/Player.java'].replace(
+    '  public boolean close(){oracle.Support.emit("closeInterface",owner.getName());return true;}',
+    '  public boolean close(){oracle.Support.emit("closeInterface",owner.getName());return true;}\n  public void closeSingleTab(){oracle.Support.emit("closeSingleTab",owner.getName());}')
+
+OWN['core/game/node/Node.java'] = OWN['core/game/node/Node.java'].replace(
+    ' public String getName(){return name;}',
+    ' public String getName(){return name;}\n public int getId(){throw new UnsupportedOperationException();}')
+OWN['core/game/node/entity/Entity.java'] = OWN['core/game/node/entity/Entity.java'].replace(
+    ' public void lock(){', ' public void teleport(Location l){propertiesObject.setTeleportLocation(l);}\n public void lock(){')
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

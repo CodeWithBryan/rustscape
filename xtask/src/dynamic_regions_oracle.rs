@@ -195,6 +195,8 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
             objects.extend(13344..=13355);
             // The study's lecterns and telescopes (LecternPlugin, TelescopePlugin).
             objects.extend(13642..=13658);
+            // The portal chamber's directed portals and frames (PortalChamberPlugin).
+            objects.extend(13615..=13641);
         }
         let mut exported = BTreeMap::new();
         for id in regions {

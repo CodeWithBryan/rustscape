@@ -151,7 +151,7 @@ public class Support {
     }
     /** DialogueInterpreter.close(): true when `d` was the open dialogue (then closed). */
     public static boolean closeDialogue(core.game.dialogue.DialoguePlugin d) {
-        if (!b(input, "rooms") && !b(input, "servants")) return false;
+        if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal")) return false;
         if (dialogue != d) return false;
         dialogue = null;
         return true;
@@ -292,7 +292,7 @@ public class Support {
             for (Map.Entry<String, Object> a : p.attributeMap.entrySet()) attributes.put(a.getKey(), value(a.getValue()));
             Map<String, Object> person = map("name", e.getKey(), "location", coords(p.getLocation()), "teleport", coords(p.getProperties().teleportTarget), "attributes", attributes,
                 "logout", new ArrayList<>(new TreeSet<>(p.listenerMap.keySet())), "lastScene", coords(p.lastScene));
-            if (b(input, "furnish") || b(input, "servants") || b(input, "chapel") || b(input, "study")) person.put("inventory", inventoryValue(p));
+            if (b(input, "furnish") || b(input, "servants") || b(input, "chapel") || b(input, "study") || b(input, "portal")) person.put("inventory", inventoryValue(p));
             if (b(input, "servants")) person.put("bank", new ArrayList<>(p.getBank().items.entrySet().stream().map(x -> Arrays.asList(x.getKey(), x.getValue())).collect(java.util.stream.Collectors.toList())));
             people.add(person);
         }
@@ -435,7 +435,7 @@ public class Support {
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
                 if (d == null) return null;
-                if (!b(input, "rooms") && !b(input, "servants")) dialogue = null;
+                if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal")) dialogue = null;
                 return d.handle(0, n(a.get("button")));
             }
             case "take": p.getInventory().remove(new core.game.node.item.Item(n(a.get("id")), n(a.getOrDefault("amount", 1L)))); return null;
@@ -520,6 +520,10 @@ public class Support {
                 new content.global.skill.construction.decoration.study.TelescopePlugin().newInstance(null);
             } catch (Throwable t) { throw new RuntimeException(t); }
             new content.global.skill.construction.decoration.study.LecternPlugin.TeleTabInterface().defineInterfaceListeners();
+        }
+        if (b(c, "portal")) {
+            try { new content.global.skill.construction.decoration.portalchamber.PortalChamberPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
+            definePlugin(new content.global.skill.construction.decoration.portalchamber.PortalChamberDialogue(null));
         }
         if (b(c, "doors")) {
             try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

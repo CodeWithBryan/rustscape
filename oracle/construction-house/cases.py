@@ -21,7 +21,9 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The chapel.
                  'positionedGraphics', 'randomBetween', 'dialogue',
                  # The study.
-                 'onOpen', 'diary']
+                 'onOpen', 'diary',
+                 # The portal chamber.
+                 'closeSingleTab', 'questComplete', 'options', 'openDialogueId', 'dialogueEnd', 'remove']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -176,6 +178,7 @@ def cases():
     out += chapel()
     out += doors()
     out += study()
+    out += portal()
     return out
 
 
@@ -710,6 +713,57 @@ def study():
             {'op': 'door', 'location': at(5, 3, 5, 7), 'id': oid, 'option': 'observe'},
             {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1},
         ], master(50), answers={'starTicks': 1000 * (index + 1), 'randomBetween': index - 2}))
+    return out
+
+
+# ------------------------------------------------------------------ the portal chamber (PortalChamberPlugin, PortalChamberDialogue)
+def pcase(name, ops, player, answers=None):
+    c = {'name': name, 'players': [player], 'ops': ops, 'portal': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def portal():
+    out = []
+    FIRE, WATER, AIR, EARTH, LAW, BLOOD = 554, 555, 556, 557, 563, 565
+    FOCUS, PORTAL1, PORTAL2, PORTAL3 = 0, 1, 2, 3
+    focus = lambda oid, option='direct-portal': {'op': 'door', 'location': at(5, 3, 3, 3), 'id': oid, 'option': option}
+    say = lambda b: {'op': 'dialogue', 'button': b}
+    inside = [{'op': 'place', 'location': at(5, 3, 2, 2)}]
+    # Building mode: a teak frame directed to Varrock (the runes paid, the house reloaded), Ardougne refused without
+    # the teleport, an unbuilt frame, missing runes, a mahogany frame directed to Kharyrll after Desert Treasure,
+    # then the directed portals entered.
+    out.append(pcase('portals directed in building mode', STARTER + [
+        room(0, 5, 3, PORTAL_CHAMBER, 0, [(FOCUS, 0), (PORTAL1, 0), (PORTAL2, 1)]),
+        {'op': 'enter', 'build': True}, {'op': 'arrive'}] + inside + [
+        focus(13640), say(1), say(1), {'op': 'arrive'},
+        focus(13640), say(1), say(4), say(2),
+        focus(13640), say(3), say(2),
+        focus(13640), say(2), say(1),
+        focus(13640), say(2), say(4), say(4), {'op': 'arrive'},
+        focus(13640), say(1), say(4), say(2), {'op': 'tick', 'count': 1},
+    ], master(80, [(FIRE, 100), (AIR, 300), (LAW, 300), (BLOOD, 100), (WATER, 150)]),
+        answers={'desertTreasure': True}))
+    # The greater focus and a marble frame: Camelot and Yanille directed, Ardougne (unlocked) with the water runes
+    # short, an answer outside the menu, Lumbridge with the air runes spent, then a closed dialogue answered.
+    out.append(pcase('a marble frame redirected', STARTER + [
+        room(0, 5, 3, PORTAL_CHAMBER, 0, [(FOCUS, 1), (PORTAL3, 2)]),
+        {'op': 'enter', 'build': True}, {'op': 'arrive'}] + inside + [
+        focus(13641), say(3), say(4), say(1), {'op': 'arrive'},
+        focus(13641), say(3), say(4), say(3), {'op': 'arrive'},
+        focus(13641), say(3), say(4), say(2),
+        focus(13641), say(3), say(5), say(2), say(3),
+    ], master(80, [(AIR, 500), (LAW, 500), (EARTH, 250), (WATER, 99)], attributes={'/save:Ardougne:teleport': True})))
+    # Outside building mode: directing refused, the pool scried, every directed portal entered.
+    for index, (frame, oid) in enumerate([(3, 13615), (4, 13622), (5, 13629), (9, 13617), (12, 13618), (15, 13619),
+                                           (18, 13620), (23, 13635), (6, 13616)]):
+        out.append(pcase(f'directed portal {oid} entered', STARTER + [
+            room(0, 5, 3, PORTAL_CHAMBER, 0, [(FOCUS, 2), (PORTAL1, frame)]),
+            {'op': 'enter', 'build': False}, {'op': 'arrive'}] + inside + [
+            {'op': 'objectAt', 'location': at(5, 3, 0, 3), 'id': oid},
+            {'op': 'door', 'location': at(5, 3, 0, 3), 'id': oid, 'option': 'enter'}, {'op': 'arrive'},
+        ] + ([focus(13639), focus(13639, 'scry')] if index == 0 else []), master(50)))
     return out
 
 

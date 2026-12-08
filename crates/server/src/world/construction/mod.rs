@@ -11,6 +11,7 @@ pub mod chapel;
 pub mod door;
 pub mod furnish;
 pub mod house;
+pub mod portal;
 pub mod rooms;
 pub mod servant;
 pub mod study;

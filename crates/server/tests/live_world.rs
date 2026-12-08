@@ -23345,6 +23345,108 @@ async fn house_study_part(
         |s| s["skills"][6]["experience"] == "35.0",
     )
     .await;
+    house_portal_chamber_part(address, saves, name, exit).await;
+}
+
+/// PortalChamberPlugin, DirectPortalDialogue and PortalChamberDialogue:
+/// with a portal chamber east of the garden (a teleport focus, a teak frame
+/// on PORTAL1) and the runes of a Varrock portal, the character enters in
+/// building mode, directs the focus ("Portal 1", "Varrock Portal"): the
+/// runes are taken and the house reloads with the directed portal (13615).
+/// Entering it takes the character to Varrock, and the logout save holds the
+/// frame's new decoration (index 3, TEAK_VARROCK_PORTAL).
+async fn house_portal_chamber_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let items = [(0, 554, 100), (1, 556, 300), (2, 563, 100)];
+    write_save_with(&players, name, name, exit, &items, |save| {
+        let spot = |index: &str, decoration: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": decoration});
+        let chamber = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "13",
+            "rotation": "0", "hotspots": [spot("0", "0"), spot("1", "0")]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(chamber);
+    });
+    let mut one = enter(address, name).await;
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        pick(c, from, "Go to your house (building mode)").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Go to your house (building mode)").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The garden is the region's chunk (4, 3); the chamber is (5, 3), its
+    // focus at (3, 3) and PORTAL1 at (0, 3).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let from = one.texts.len();
+    one.send(scenery_option(1, 13640, bx + 43, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal choice", |c| {
+        pick(c, from, "Portal 1").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Portal 1").unwrap();
+    let from = one.texts.len();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the destinations", |c| {
+        pick(c, from, "Varrock Portal").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Varrock Portal").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the runes paid", |c| {
+        let inventory = c.containers.get(&93).cloned().unwrap_or_default();
+        !inventory
+            .values()
+            .any(|(id, _)| [554, 556, 563].contains(id))
+    })
+    .await;
+    one.pump(Duration::from_millis(2500)).await;
+    eprintln!("{name}: directed the portal to Varrock");
+    // The reload kept the local tile: the character stands in the chamber.
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 40, (at[1] & !7) - 24);
+    one.send(scenery_option(1, 13615, bx + 40, by + 27)).await;
+    one.until_pinging(Duration::from_secs(30), "Varrock", |c| {
+        c.position() == [3213, 3428, 0]
+    })
+    .await;
+    eprintln!("{name}: entered the Varrock portal");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the directed portal", None, |s| {
+        s["houseData"]["rooms"].as_array().is_some_and(|rooms| {
+            rooms.iter().any(|r| {
+                r["properties"] == "13"
+                    && r["hotspots"].as_array().is_some_and(|h| {
+                        h.iter()
+                            .any(|h| h["hotspotIndex"] == "1" && h["decorationIndex"] == "3")
+                    })
+            })
+        })
+    })
+    .await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`
