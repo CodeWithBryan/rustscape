@@ -112,7 +112,7 @@ pub(super) fn chunk_of(
 }
 
 /// A room's template chunk (`room.getChunk()`), its region loaded.
-fn template_chunk<A: Assets, S: Services<A>>(
+pub(super) fn template_chunk<A: Assets, S: Services<A>>(
     world: &mut World<'_, A, S>,
     room: &Room,
 ) -> Result<HandleChunk> {

@@ -4,10 +4,10 @@
 //! ConstructionInterface's on(396) build button and BuildingUtils' 3-tick
 //! build pulse.
 //!
-//! [`super::house::Visitor`] is the library's `Furnish` host. Refused by
-//! name (docs/construction.md): RemovalDialogue ("con:remove", a room's
-//! removal) and the room interface's (402) buttons, WorkbenchListeners'
-//! flatpack mode.
+//! [`super::house::Visitor`] is the library's `Furnish` host. A door
+//! hotspot opens the room interface (402) or RemovalDialogue
+//! (super::rooms). Refused by name (docs/construction.md):
+//! WorkbenchListeners' flatpack mode.
 use super::{
     P,
     host::Live,
@@ -334,11 +334,8 @@ impl Furnish for Visitor<'_> {
         self.live.inner.drain(player);
         opened.map(|_| ()).map_err(fail)
     }
-    fn open_remove_room(&mut self, _: &P, _: [i32; 2]) -> Result<()> {
-        Err(Error::Service(
-            "not ported in the live world: RemovalDialogue (\"con:remove\", a room's removal)"
-                .into(),
-        ))
+    fn open_remove_room(&mut self, player: &P, pos: [i32; 2]) -> Result<()> {
+        super::rooms::open_removal(self, player, pos)
     }
 }
 

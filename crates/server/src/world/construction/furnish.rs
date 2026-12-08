@@ -161,18 +161,18 @@ pub fn scenery_text(object: Option<&Scenery>) -> String {
     }
 }
 
-fn object_parts(object: &Scenery) -> (i32, Location) {
+pub(super) fn object_parts(object: &Scenery) -> (i32, Location) {
     let o = object.read();
     (o.id, o.location.clone())
 }
 
-fn chunk_coords(l: &Location) -> (i32, i32, i32, i32, i32) {
+pub(super) fn chunk_coords(l: &Location) -> (i32, i32, i32, i32, i32) {
     let [x, y, z] = l.coordinates();
     let (lx, ly) = (x - ((x >> 6) << 6), y - ((y >> 6) << 6));
     (lx >> 3, ly >> 3, lx & 7, ly & 7, z)
 }
 
-fn idx(v: i32) -> Result<usize> {
+pub(super) fn idx(v: i32) -> Result<usize> {
     usize::try_from(v).map_err(|_| Error::Index)
 }
 
@@ -185,7 +185,7 @@ pub fn is_in_dungeon<V: Visit>(host: &mut V, house: &House, player: &V::P) -> Re
 }
 
 /// `rooms[z][x][y]` (ArrayIndexOutOfBounds past the edges).
-fn room_slot(m: &Manager, z: i32, x: i32, y: i32) -> Result<&Option<Room>> {
+pub(super) fn room_slot(m: &Manager, z: i32, x: i32, y: i32) -> Result<&Option<Room>> {
     m.rooms
         .get(idx(z)?)
         .and_then(|p| p.get(usize::try_from(x).ok()?))
@@ -332,7 +332,7 @@ impl Room {
     }
 }
 
-fn room_named(name: &str) -> usize {
+pub(super) fn room_named(name: &str) -> usize {
     tables::ROOMS
         .iter()
         .position(|r| r.name == name)
@@ -468,7 +468,7 @@ pub fn handle_option<F: Furnish>(
 }
 
 /// A level as the data's `Host` (getMaximumRooms reads the static level).
-struct Level(i32);
+pub(super) struct Level(pub(super) i32);
 impl super::Host for Level {
     fn region_load(&mut self, _: i32) -> Result<()> {
         Err(Error::Service("no region is loaded for a level".into()))

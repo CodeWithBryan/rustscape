@@ -1,7 +1,8 @@
 """Run the unchanged HouseManager, Room and HouseZone over the region specification DSL and DynamicRegion on JDK 11.
 
 Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration,
-HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, RegionSpecification and the regionspec contracts,
+HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
+BuildRoomDialogue, RemovalDialogue, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -66,6 +67,8 @@ ORIGINAL = [
     CONSTRUCTION + 'BuildOptionPlugin.java',
     CONSTRUCTION + 'NailType.java',
     CONSTRUCTION + 'ConstructionInterface.kt',
+    CONSTRUCTION + 'BuildRoomDialogue.java',
+    CONSTRUCTION + 'RemovalDialogue.java',
     'core/api/regionspec/RegionSpecification.kt',
     'core/api/regionspec/contracts/ChunkSpecContract.kt',
     'core/api/regionspec/contracts/CloneRegionContract.kt',
@@ -79,7 +82,7 @@ ORIGINAL = [
 SCOPE = (
     'Unchanged HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration, HousingStyle, '
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
-    'ConstructionInterface, RegionSpecification with its contracts and Container on JDK 11 with '
+    'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '

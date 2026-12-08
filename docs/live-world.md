@@ -953,6 +953,8 @@ house's DynamicRegion, the normal rebuild elsewhere) and region activation
 goes through `dynamic_region::*` (docs/dynamic-regions.md). Furniture
 (world/live/furnish.rs): BuildingUtils' build pulse is a content pulse of
 the player's pulse manager; a stopped one is dropped (Pulse.stop).
+Rooms (world/live/rooms.rs): the room list 402, BuildRoomDialogue and
+RemovalDialogue are installed when the class scan names them.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

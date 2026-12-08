@@ -17,6 +17,7 @@ use rs09_server::{
             self, Error, Manager, Result,
             build::{Builder, Regions, dynamic_error},
             furnish::{self, BuildPulse, Furnish, Spot},
+            rooms::{self, Next, Removal, RoomBuild, Rooms},
             visit::{self, House, Visit},
         },
         doors::{self, Location},
@@ -200,8 +201,20 @@ pub struct Model {
     furnish: bool,
     random: Vec<i32>,
     randoms: usize,
-    /// The open RemoveDialogue's object.
-    dialogue: Option<(String, doors::Handle)>,
+    /// The open dialogue.
+    dialogue: Option<(String, Dialogue)>,
+    /// BuildRoomDialogue and RemovalDialogue are registered.
+    rooms: bool,
+    /// The getStaticLevel answer.
+    static_level: i32,
+}
+
+/// The open dialogue plugin.
+enum Dialogue {
+    /// RemoveDialogue's object.
+    Decoration(doors::Handle),
+    Room(Box<RoomBuild>),
+    Removal(Removal),
 }
 macro_rules! world {
     ($m:expr) => {
@@ -429,6 +442,9 @@ impl Model {
                     v = json!({ "object": format!("house:{}", h.as_str().unwrap()) });
                 }
                 if v.is_null() {
+                    if key == furnish::ATTRIBUTE_HOTSPOT_OBJ {
+                        self.player(&p).hotspot_object = None;
+                    }
                     self.player(&p).attributes.remove(&key);
                 } else {
                     self.player(&p).attributes.insert(key, v);
@@ -476,7 +492,13 @@ impl Model {
             }
             "button" => {
                 let interface = a.get("interface").map_or(396, num);
-                assert_eq!(interface, 396, "only the build interface is replayed");
+                if interface == 402 {
+                    return Ok(json!(rooms::room_button(self, &p, num(&a["button"]))?));
+                }
+                assert_eq!(
+                    interface, 396,
+                    "only the build and room interfaces are replayed"
+                );
                 json!(furnish::build_button(
                     self,
                     &p,
@@ -484,14 +506,51 @@ impl Model {
                     a.get("slot").map_or(0, num)
                 )?)
             }
-            "dialogue" => match self.dialogue.take() {
-                None => Value::Null,
-                Some((name, object)) => {
-                    furnish::remove_answer(self, &name, &object, num(&a["button"]))?;
-                    self.emit("dialogueEnd", vec![json!(name)]);
-                    json!(true)
+            "dialogue" => {
+                let button = num(&a["button"]);
+                let Some((name, mut dialogue)) = self.dialogue.take() else {
+                    return Ok(Value::Null);
+                };
+                // Without the room dialogues the open dialogue is dropped
+                // before `handle`; with them it stays open unless `end()`
+                // closes it (also when `handle` throws).
+                let next = match &mut dialogue {
+                    Dialogue::Decoration(object) => {
+                        let object = object.clone();
+                        furnish::remove_answer(self, &name, &object, button).map(|_| Next::End)
+                    }
+                    Dialogue::Room(build) => build.handle(self, &name, button),
+                    Dialogue::Removal(removal) => removal.handle(self, &name, button),
+                };
+                let keep = self.rooms && self.dialogue.is_none();
+                match next {
+                    Err(e) => {
+                        if keep {
+                            self.dialogue = Some((name, dialogue));
+                        }
+                        return Err(e);
+                    }
+                    Ok(Next::End) => {
+                        self.emit("dialogueEnd", vec![json!(name)]);
+                        if let (true, Dialogue::Room(build)) = (self.rooms, &mut dialogue) {
+                            build.close(self)?;
+                        }
+                        json!(true)
+                    }
+                    Ok(next) => {
+                        if keep {
+                            self.dialogue = Some((name, dialogue));
+                        }
+                        json!(next == Next::Open)
+                    }
                 }
-            },
+            }
+            "take" => {
+                let (id, amount) = (num(&a["id"]), a.get("amount").map_or(1, num));
+                self.emit("remove", vec![json!(p), json!(id), json!(amount)]);
+                self.player(&p).take(id, amount);
+                Value::Null
+            }
             "give" => {
                 self.player(&p)
                     .add(num(&a["id"]), a.get("amount").map_or(1, num));
@@ -1227,9 +1286,9 @@ impl Furnish for Model {
         Ok(self.players[player].level)
     }
     fn player_static_level(&mut self, _: &String, skill: i32) -> Result<i32> {
-        // The Skills adapter: recorded, answered 1.
+        // The Skills adapter: recorded, answered as the case says (1).
         self.emit("staticLevel", vec![json!(skill)]);
-        Ok(1)
+        Ok(self.static_level)
     }
     fn contains(&mut self, player: &String, id: i32, amount: i32) -> Result<bool> {
         Ok(self.players[player].contains(id, amount))
@@ -1368,11 +1427,10 @@ impl Furnish for Model {
                 json!(["Yes", "No"]),
             ],
         );
-        self.dialogue = Some((player.clone(), object.clone()));
+        self.dialogue = Some((player.clone(), Dialogue::Decoration(object.clone())));
         Ok(())
     }
     fn open_remove_room(&mut self, player: &String, pos: [i32; 2]) -> Result<()> {
-        // RemovalDialogue is not registered in this corpus.
         self.emit(
             "openDialogue",
             vec![
@@ -1381,7 +1439,44 @@ impl Furnish for Model {
                 json!(["room", { "ints": pos }]),
             ],
         );
-        self.emit("unknownDialogue", vec![json!("con:remove")]);
+        if !self.rooms {
+            // RemovalDialogue is not registered in this case.
+            self.emit("unknownDialogue", vec![json!("con:remove")]);
+            return Ok(());
+        }
+        self.dialogue = None;
+        if let Some(removal) = Removal::open(self, player, pos, None)? {
+            self.dialogue = Some((player.clone(), Dialogue::Removal(removal)));
+        }
+        Ok(())
+    }
+}
+
+impl Rooms for Model {
+    fn plain_message(&mut self, player: &String, text: &str) -> Result<()> {
+        self.emit(
+            "plainMessage",
+            vec![json!(player), json!(false), json!([text])],
+        );
+        Ok(())
+    }
+    fn send_options(&mut self, player: &String, title: &str, options: &[&str]) -> Result<()> {
+        self.emit("options", vec![json!(player), json!(title), json!(options)]);
+        Ok(())
+    }
+    fn open_room_dialogue(&mut self, player: &String, properties: usize) -> Result<()> {
+        let name = construction::tables::ROOMS[properties].name;
+        self.emit(
+            "openDialogue",
+            vec![json!(player), json!("con:room"), json!([{ "room": name }])],
+        );
+        // `dialogue = newInstance(p)`, then `open(args)` (always true).
+        self.dialogue = Some((
+            player.clone(),
+            Dialogue::Room(Box::new(RoomBuild::stopped(0))),
+        ));
+        let build = RoomBuild::open(self, player, properties)?;
+        self.dialogue = Some((player.clone(), Dialogue::Room(Box::new(build))));
         Ok(())
     }
 }
@@ -1431,6 +1526,10 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
             .map_or(vec![], |r| r.iter().map(num).collect()),
         randoms: 0,
         dialogue: None,
+        rooms: input["rooms"] == json!(true),
+        static_level: input["answers"]["staticLevel"]
+            .as_i64()
+            .map_or(1, |v| v as i32),
     };
     for p in input["players"].as_array().unwrap() {
         let name = p["name"].as_str().unwrap().to_owned();

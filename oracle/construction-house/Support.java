@@ -106,6 +106,13 @@ public class Support {
         }
         emit("unknownDialogue", key);
     }
+    /** DialogueInterpreter.close(): true when `d` was the open dialogue (then closed). */
+    public static boolean closeDialogue(core.game.dialogue.DialoguePlugin d) {
+        if (!b(input, "rooms")) return false;
+        if (dialogue != d) return false;
+        dialogue = null;
+        return true;
+    }
     static Object hotspotLabel(Hotspot h) {
         for (Player p : players.values()) {
             Room[][][] all = p.getHouseManager().getRooms();
@@ -133,6 +140,7 @@ public class Support {
         if (v == null || v instanceof String || v instanceof Boolean || v instanceof Integer) return v;
         if (v instanceof Location) return map("location", coords((Location) v));
         if (v instanceof Scenery) { Scenery o = (Scenery) v; return map("scenery", Arrays.asList(o.getId(), o.getLocation().getX(), o.getLocation().getY(), o.getLocation().getZ())); }
+        if (v instanceof RoomProperties) return map("room", ((RoomProperties) v).name());
         if (v instanceof Hotspot) return map("hotspot", hotspotLabel((Hotspot) v));
         if (v instanceof int[]) { List<Object> l = new ArrayList<>(); for (int i : (int[]) v) l.add(i); return map("ints", l); }
         if (labels.containsKey(v)) return map("object", labels.get(v));
@@ -331,10 +339,11 @@ public class Support {
             }
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
-                dialogue = null;
                 if (d == null) return null;
+                if (!b(input, "rooms")) dialogue = null;
                 return d.handle(0, n(a.get("button")));
             }
+            case "take": p.getInventory().remove(new core.game.node.item.Item(n(a.get("id")), n(a.getOrDefault("amount", 1L)))); return null;
             case "give": p.getInventory().add(new core.game.node.item.Item(n(a.get("id")), n(a.getOrDefault("amount", 1L)))); return null;
             case "level": p.getSkills().level = n(a.get("level")); return null;
             case "objectAt": { Scenery o = object(a); return o == null ? null : value(o); }
@@ -386,6 +395,7 @@ public class Support {
         if (b(c, "furnish")) {
             try { buildOption = (BuildOptionPlugin) new BuildOptionPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
             new ConstructionInterface().defineInterfaceListeners();
+            if (b(c, "rooms")) { plugins.add(new BuildRoomDialogue()); plugins.add(new RemovalDialogue()); }
         }
     }
 

@@ -164,6 +164,7 @@ def cases():
         {'op': 'expel'}, {'op': 'construct'}, {'op': 'enterDungeon'},
     ]))
     out += furnishing()
+    out += rooms()
     return out
 
 
@@ -312,6 +313,98 @@ def furnishing():
         build(at(4, 3, 3, 3), 13405), remove(at(5, 3, 3, 3), 15434), button(0), {'op': 'dialogue', 'button': 1},
         {'op': 'toggle', 'enable': False}, {'op': 'arrive'}, build(at(5, 3, 4, 7), 15434), remove(at(5, 3, 4, 7), 13800),
     ], furnisher(70, tools + [(OAK_PLANK, 20), (8780, 4)])))
+    return out
+
+
+# ------------------------------------------------------------------ rooms (ConstructionInterface on(402), BuildRoomDialogue, RemovalDialogue)
+COINS = 995
+
+
+def rbutton(button):
+    return {'op': 'button', 'interface': 402, 'button': button}
+
+
+def answer(b):
+    return {'op': 'dialogue', 'button': b}
+
+
+def rcase(name, ops, player, players=None):
+    c = fcase(name, ops, player, players=players)
+    c['rooms'] = True
+    # getStaticLevel answers the player's level (the room checks read it).
+    c['answers'] = {'staticLevel': player['level']}
+    return c
+
+
+def rooms():
+    out = []
+    enter = [{'op': 'enter', 'build': True}, {'op': 'arrive'}]
+    rich = lambda level, coins=200000, **extra: furnisher(level, [(COINS, coins)], **extra)
+    garden_east, garden_south = at(4, 3, 7, 3), at(4, 3, 3, 0)
+    # A parlour east of the garden: turned both ways, built, then removed again.
+    out.append(rcase('a parlour added and removed', STARTER + enter + [
+        build(garden_east, 15313), rbutton(160 + PARLOUR),
+        {'op': 'objectAt', 'location': at(5, 3, 0, 3)}, {'op': 'objectAt', 'location': at(5, 3, 3, 7)},
+        answer(1), {'op': 'objectAt', 'location': at(5, 3, 0, 3)},
+        answer(1), answer(2), answer(2),
+        answer(3), {'op': 'arrive'},
+        {'op': 'roomAt', 'location': at(5, 3, 3, 3)}, {'op': 'objectAt', 'location': at(5, 3, 0, 3)},
+        build(garden_east, 15313), answer(2),
+        build(garden_east, 15313), answer(1), {'op': 'arrive'},
+        {'op': 'roomAt', 'location': at(5, 3, 3, 3)},
+    ], rich(10)))
+    # Refusals: level, coins, the dungeon, cancelling, the room list's range.
+    out.append(rcase('rooms refused', STARTER + enter + [
+        build(garden_east, 15313), rbutton(160 + KITCHEN), answer(1),
+        rbutton(160 + OUBLIETTE), answer(1),
+        rbutton(160 + DINING), answer(1),
+        rbutton(159), rbutton(160 + 27),
+        rbutton(160 + GARDEN), answer(4),
+        {'op': 'objectAt', 'location': at(5, 3, 0, 3)},
+        rbutton(160 + PARLOUR), {'op': 'attr', 'key': 'con:hsobject', 'value': None}, answer(3),
+    ], furnisher(5, [(COINS, 4000)])))
+    out.append(rcase('no door, no coins at the purchase', STARTER + enter + [
+        rbutton(160 + PARLOUR),
+        build(garden_south, 15313), rbutton(160 + PARLOUR), {'op': 'take', 'id': COINS, 'amount': 1},
+        answer(3), {'op': 'roomAt', 'location': at(4, 2, 3, 3)}, answer(1),
+    ], furnisher(1, [(COINS, 1000)])))
+    # A kitchen beyond the parlour; the house no wider than the level allows;
+    # the garden with the only portal stays; a supporting room stays.
+    house = STARTER + [room(0, 5, 3, PARLOUR, 0), room(0, 3, 3, PARLOUR, 0), room(1, 5, 3, PARLOUR, 0)] + enter
+    out.append(rcase('a kitchen beyond the parlour', house + [
+        {'op': 'place', 'location': at(5, 3, 3, 3)},
+        build(at(5, 3, 7, 3), 15313), rbutton(160 + KITCHEN), answer(1), answer(2), answer(3), {'op': 'arrive'},
+        {'op': 'roomAt', 'location': at(6, 3, 3, 3)}, {'op': 'roomAt', 'location': at(6, 3, 3, 3, 1)},
+        {'op': 'roomAt', 'location': at(6, 3, 3, 3, 2)},
+    ], rich(30)))
+    out.append(rcase('the house too large, rooms kept', house + [
+        {'op': 'place', 'location': at(5, 3, 3, 3)},
+        build(at(5, 3, 7, 3), 15313), rbutton(160 + PARLOUR), answer(1),
+        {'op': 'place', 'location': at(4, 3, 3, 3)},
+        build(garden_east, 15313), answer(1), answer(1),
+        {'op': 'place', 'location': at(3, 3, 3, 3)},
+        build(at(3, 3, 7, 3), 15313), answer(1), answer(1),
+        {'op': 'place', 'location': at(4, 3, 3, 3)},
+        build(at(4, 3, 0, 3), 15314), answer(1), {'op': 'arrive'},
+        {'op': 'roomAt', 'location': at(3, 3, 3, 3)},
+    ], rich(10)))
+    out.append(rcase('upstairs and the dungeon', house + [
+        {'op': 'place', 'location': at(5, 3, 3, 3, 1)},
+        build(at(5, 3, 7, 3, 1), 15313), rbutton(160 + PARLOUR), answer(1),
+        build(at(5, 3, 0, 3, 1), 15314), rbutton(160 + PARLOUR), answer(1),
+        {'op': 'place', 'location': at(5, 3, 3, 3)},
+        build(at(5, 3, 7, 3), 15313), rbutton(160 + CORRIDOR), answer(1),
+        rbutton(160 + PARLOUR), answer(3), {'op': 'arrive'},
+        {'op': 'place', 'location': at(5, 3, 3, 3, 1)},
+        build(at(5, 3, 7, 3, 1), 15313), rbutton(160 + GARDEN), answer(1),
+        rbutton(160 + PARLOUR), answer(1), answer(3), {'op': 'arrive'},
+        {'op': 'roomAt', 'location': at(6, 3, 3, 3, 1)}, {'op': 'roomAt', 'location': at(6, 3, 3, 3, 2)},
+        {'op': 'place', 'location': at(5, 3, 3, 3)},
+        build(at(5, 3, 7, 3), 15313), answer(1), answer(1),
+        {'op': 'place', 'location': at(5, 3, 3, 3, 1)},
+        build(at(5, 3, 7, 3, 1), 15313), answer(1), {'op': 'arrive'},
+        {'op': 'roomAt', 'location': at(6, 3, 3, 3, 1)}, {'op': 'roomAt', 'location': at(6, 3, 3, 3, 2)},
+    ], rich(80)))
     return out
 
 

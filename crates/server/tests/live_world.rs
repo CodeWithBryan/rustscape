@@ -21010,11 +21010,17 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     .await;
     // The same save, moved beside the Rimmington portal.
     let exit = [2953, 3224, 0];
-    // A hammer, a saw, a watering can (8) and a bagged plant; Construction
-    // at level 6. The save has not finished the tutorial, so
+    // A hammer, a saw, a watering can (8), a bagged plant and 1000 coins;
+    // Construction at level 6. The save has not finished the tutorial, so
     // Skills.addExperience clamps every skill but Hitpoints at 175
     // experience: Construction and Farming start at none.
-    let tools = [(0, 2347, 1), (1, 8794, 1), (2, 5340, 1), (3, 8431, 1)];
+    let tools = [
+        (0, 2347, 1),
+        (1, 8794, 1),
+        (2, 5340, 1),
+        (3, 8431, 1),
+        (4, 995, 1000),
+    ];
     write_save_with(&players, name, name, exit, &tools, |save| {
         save["skills"][22]["static"] = Value::String("6".into());
         save["skills"][22]["dynamic"] = Value::String("6".into());
@@ -21173,6 +21179,110 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
             .any(|(_, added, at, _, id)| *added && *at == leaf && *id == 15367)
     })
     .await;
+
+    // Rooms (BuildOptionPlugin's door hotspots, ConstructionInterface's
+    // on(402), BuildRoomDialogue, BuildingUtils.buildRoom, RemovalDialogue):
+    // "Build" on the garden's east door space (15313 at the chunk's 7, 3)
+    // opens the room list; the parlour (button 160) asks how to turn it,
+    // draws its ghost and "Build" buys it for 1000 coins (an administrator
+    // pays too): the house is rebuilt with a copy of the parlour chunk
+    // (232, 639) east of the garden. The same door space then asks "Remove
+    // the parlour?" and Yes rebuilds the house without it.
+    let base = one.position();
+    let door = [(base[0] & !7) + 7, (base[1] & !7) + 3];
+    let east = [(base[0] >> 3) + 1, base[1] >> 3, base[2]];
+    // The chunk east of the player's in the last scene (a rebuild is a new
+    // instance region).
+    let east_chunk = |c: &Client| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[(at[0] >> 3) + 1, at[1] >> 3, at[2]]).copied())
+            .map(|c| [c[0], c[1], c[2]])
+    };
+    let frames = one.frames.len();
+    one.send(scenery_option(5, 15313, door[0], door[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the room list (402)", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 402)
+    })
+    .await;
+    let (texts, locs) = (one.texts.len(), one.locs.len());
+    one.send(button(402, 160)).await;
+    one.until_pinging(Duration::from_secs(10), "the rotation options", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t == "Rotate clockwise")
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    assert!(
+        one.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, _)| *added && at[0] >> 3 == east[0] && at[1] >> 3 == east[1]),
+        "{name}: the ghost room east of the garden"
+    );
+    let build = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t == "Build")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    let (messages, scenes) = (one.messages.len(), one.scenes.len());
+    one.send(continue_option(build >> 16, build & 0xffff)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the house rebuilt with the parlour",
+        |c| {
+            c.messages[messages..]
+                .iter()
+                .any(|(_, m)| m == "Building room PARLOUR.")
+                && c.scenes.len() > scenes
+        },
+    )
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_eq!(
+        east_chunk(&one),
+        Some([232, 639, 0]),
+        "{name}: a copy of the parlour chunk east of the garden"
+    );
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(inventory.get(&4), None, "{name}: the 1000 coins paid");
+    let texts = one.texts.len();
+    let door = {
+        let at = one.position();
+        [(at[0] & !7) + 7, (at[1] & !7) + 3]
+    };
+    one.send(scenery_option(5, 15313, door[0], door[1])).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the room's removal question",
+        |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t == "Remove the parlour?")
+        },
+    )
+    .await;
+    let yes = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t == "Yes")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    let scenes = one.scenes.len();
+    one.send(continue_option(yes >> 16, yes & 0xffff)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the house rebuilt without it",
+        |c| c.scenes.len() > scenes,
+    )
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_ne!(
+        east_chunk(&one),
+        Some([232, 639, 0]),
+        "{name}: the parlour removed"
+    );
+    eprintln!("{name}: a parlour added and removed");
 
     // Leave House: back to the portal's exit.
     let frames = one.frames.len();

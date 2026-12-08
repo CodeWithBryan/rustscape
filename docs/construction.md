@@ -75,6 +75,18 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   interface listener and the build pulse a content pulse of the player's pulse manager (`house_build_body`,
   the object's activity checked every tick and the body every third, as `Pulse(3, player, object)`). The
   "con:hotspot" and "con:hsobject" attributes are kept per player in `Furnishing::targets`.
+- `world/construction/rooms.rs`: adding and removing rooms. ConstructionInterface's on(402) (button - 160 is
+  the RoomProperties ordinal), BuildRoomDialogue ("con:room": the level, coin, house size, plane below, dungeon
+  and garden checks in the original's order and texts, `getAvailableRotations` and `getExitRequirements` over
+  `Room.getExits(NORTH)`, the rotate options, the ghost room drawn from the template chunk's build hotspots and
+  door spaces and removed at `close()`, the purchase), `BuildingUtils.buildRoom` (the room stored, "Building room
+  X.", the dungeon flag, the roof with 2, 3 or 4 exits over a chamber below the top plane, the house reloaded:
+  the doors and walls between rooms are `Room.loadDecorations`' `placeDoors` of the rebuilt house) and
+  RemovalDialogue ("con:remove": no room or a roof, a supporting room, the garden with the only portal; the
+  roofs above removed, the house reloaded). The `Rooms` trait is the host (the dialogue screens).
+- Live (`world/live/rooms.rs`): ConstructionInterface's on(402) is an interface listener, BuildRoomDialogue and
+  RemovalDialogue are dialogue plugins (`RoomDialogue`, `RemovalBody`) holding the library's `RoomBuild` and
+  `Removal` between screens; the door hotspot's "Build" opens 402 or RemovalDialogue.
 
 ## The corpus
 
@@ -90,7 +102,7 @@ provenance hash.
 `cargo xtask construction-house-oracle --check` (JDK 11) exports the map, landscape, scenery definitions and
 XTEA keys of every region the cases reach from the pinned cache, then runs HouseManager, Room, HouseZone, the
 regionspec DSL and the whole dynamic-regions set unchanged over recording adapters
-(`oracle/construction-house`) and reproduces `fixtures/construction-house`: 30 cases, 757 actions (the starter
+(`oracle/construction-house`) and reproduces `fixtures/construction-house`: 36 cases, 886 actions (the starter
 house built, entered, left, toggled into and out of building mode and logged out in it; the garden and parlours
 in every rotation; every room; the combat room crests; every style; the dungeon; guests and expelling them;
 hotspot lookups; refusals; and, with BuildingUtils, BuildOptionPlugin, NailType and ConstructionInterface
@@ -98,7 +110,12 @@ compiled unchanged too, seven furnishing cases: the garden's plants and trees wi
 kept, a parlour in two rotations with chairs, the linked rug, the recursive bookcase and curtains, nails and bent
 nails, an administrator building for free, the skill hall staircase turning the hall, throne crests,
 upgrade-only workbenches, the door hotspots and refusals outside building mode; `RandomFunction` is fed by the
-case). After each action the snapshot holds the houses, every dynamic region with hashes
+case; with BuildRoomDialogue and RemovalDialogue compiled unchanged too, six room cases: a parlour added east
+of the garden after turning it both ways and removed again, the refusals by level and coins, the room list's
+range, cancelling (the ghost removed), a missing door attribute, coins gone at the purchase, a kitchen beyond a
+parlour with its roof, the house too large for the level, the supporting room and the garden with the only
+portal kept, a room removed from the garden, upstairs without a room below, a garden upstairs, a dungeon room
+on the ground, a parlour upstairs with its roof). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -110,7 +127,10 @@ of the basic wood garden chunk 232, 633), the load interface and varps 261 and 2
 the settings tab, turns building mode on (the house rebuilt, varp 261 = 1, "Building mode is now on."), builds a
 plant on the garden's small plant space 2 (15367) through the build interface (the plant 13434 after three
 ticks, the watering can at 5339, the bagged plant kept by the administrator the development configuration makes, 31 Construction and 31 Farming experience), removes it
-through "Really remove it?" (the space back) and leaves through Leave House to the portal's exit (2953, 3224).
+through "Really remove it?" (the space back), opens the room list (402) from the garden's east door space
+(15313), buys a parlour (1000 coins) through BuildRoomDialogue's "Build" (its ghost room drawn east of the
+garden; the house rebuilt with a copy of the parlour chunk 232, 639 there), removes it through "Remove the
+parlour?" and leaves through Leave House to the portal's exit (2953, 3224).
 
 ## Rules for changes
 
@@ -122,13 +142,20 @@ through "Really remove it?" (the space back) and leaves through Leave House to t
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 30 cases and 757 actions.
+  scenario. Preserve the 36 cases and 886 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
   activity ends the pulse; `removeDecoration` keeps the last portal and refunds only a refundable decoration;
   a linked hotspot builds on its group's first; the hall's staircase changes the room's type and reloads the
   house. The adapters' `Item.getName()` is "item <id>"; the live world's is the definition's.
+- The room corpus pins (cases flagged `rooms`, where the oracle registers BuildRoomDialogue and RemovalDialogue
+  and a dialogue stays open until `end()`, which closes it): BuildRoomDialogue's checks run level, coins, the door
+  attribute (a missing one throws), bounds, the plane below, the dungeon, then the garden plane; its options are
+  sent before the ghost room is drawn; the ghost room keeps only build hotspots, walls only when door spaces;
+  coins are taken at "Build", not at `open`; a roof is put over a chamber only below plane 2; RemovalDialogue
+  checks the supporting room before the portal and leaves the dialogue open after a refusal (the next answer
+  ends it). getStaticLevel is answered by the case (`answers.staticLevel`).
 - The house corpus pins: `construct` reserves a fresh area each time (the old regions are torn down by the zone's
   pulse, not by `construct`); the dungeon is built only with a room on z 3 and linked to the house; doors are
   placed and bare hotspots removed only outside building mode; `toggleBuildingMode` expels guests before turning
@@ -155,8 +182,9 @@ through "Really remove it?" (the space back) and leaves through Leave House to t
 ## Not ported
 
 Everything of the skill outside the data, the estate agent, the house region, the visits and furniture:
-RemovalDialogue ("con:remove", a room's removal: refused by name when a door hotspot's room exists), the room
-interface's (402) buttons (it opens, but no room is created), doors and walls being built, WorkbenchListeners'
+BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
+branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
+WorkbenchListeners'
 flatpack mode (refused by name at the build button), servants (spawning, tasks; a saved servant
 is refused by name at `postEnter`), StaySeated (a seated player's move is refused by name), a friend's house (the
 portal dialogue's third option, refused by name: the name input prompt), the house teleport and tablets (refused

@@ -328,7 +328,10 @@ public abstract class DialoguePlugin implements core.plugin.Plugin<Player>{
  public abstract boolean open(Object... args);
  public abstract boolean handle(int interfaceId,int buttonId);
  public abstract int[] getIds();
- public void end(){oracle.Support.emit("dialogueEnd",player.getName());}
+ public core.game.component.Component options(final String... options){return interpreter.sendOptions("Select an Option",options);}
+ // DialogueInterpreter.close() of the open dialogue: the plugin's close().
+ public boolean close(){return true;}
+ public void end(){oracle.Support.emit("dialogueEnd",player.getName());if(oracle.Support.closeDialogue(this))close();}
 }''',
     'core/game/interaction/InterfaceListener.kt': '''package core.game.interaction
 import core.api.ContentInterface
