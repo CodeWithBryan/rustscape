@@ -1,5 +1,9 @@
 package core.game.node.item;
-// FamiliarSpecial's item field; never read by the classes of this corpus.
+// new Item(id[, amount]): the id and amount the classes pass.
 public class Item {
-    public Item(int id) {}
+    private final int id, amount;
+    public Item(int id) { this(id, 1); }
+    public Item(int id, int amount) { this.id = id; this.amount = amount; }
+    public int getId() { return id; }
+    public int getAmount() { return amount; }
 }

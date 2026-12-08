@@ -874,6 +874,9 @@ impl<H: Host> Familiar<H> {
 
     /// `visualizeSpecialMove()`.
     pub fn visualize_special_move(&self, host: &mut H) -> Result<()> {
+        if host.visualize_override(self)? {
+            return Ok(());
+        }
         host.visualize(&self.owner_or_null()?, SPECIAL_ANIMATION, SPECIAL_GRAPHIC)
     }
 

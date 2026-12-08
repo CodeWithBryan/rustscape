@@ -1,8 +1,13 @@
-//! The combat familiar classes: `SpiritWolfNPC`, `ThornySnailNPC`,
-//! `ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC` and the six
-//! classes of `MinotaurFamiliarNPC` with its `bullRush`. Each class's
-//! constructor arguments, `getIds`, `isPoisonImmune` and `getCombatStyle`
-//! overrides, its `specialMove` body and the pulses that body submits.
+//! The familiar classes: the combat ones (`SpiritWolfNPC`,
+//! `ThornySnailNPC`, `ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`
+//! and the six classes of `MinotaurFamiliarNPC` with its `bullRush`) and
+//! the skilling ones (the foragers `AlbinoRatNPC`, `GraniteCrabNPC`,
+//! `GraniteLobsterNPC`, `IbisNPC`, `MagpieNPC`, `EvilTurnipNPC`, and
+//! `SpiritKyattNPC`). Each class's constructor arguments, `getIds`,
+//! `isPoisonImmune` and `getCombatStyle` overrides, its `specialMove` body
+//! and the pulses that body submits; a forager's items, `getRandom`,
+//! `handlePassiveAction` and `produceItem` override; the
+//! `visualizeSpecialMove` overrides.
 //!
 //! The framework the classes extend (`Familiar`: `canCombatSpecial`,
 //! `canAttack`, `sendFamiliarHit`, `visualizeSpecialMove`, `projectile`)
@@ -26,6 +31,8 @@ pub enum Error {
     Binding(String),
 }
 pub type Result<T> = std::result::Result<T, Error>;
+
+pub use crate::world::familiars::Item;
 
 /// What `special.getNode()` is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,11 +114,18 @@ pub enum SpecialPulse<N> {
     Slime { snail: N, target: N, owner: N },
     /// `bullRush`'s `Pulse(ticks)`: `stun(target, 4)`.
     Stun { target: N },
+    /// `IbisNPC`'s `Pulse(3, owner, this)`: two fish dropped around the
+    /// owner.
+    Ibis { owner: N },
 }
 
 /// The pinned `Skills` ids the classes use.
 pub const ATTACK: i32 = 0;
+pub const DEFENCE: i32 = 1;
 pub const STRENGTH: i32 = 2;
+pub const MAGIC: i32 = 6;
+pub const FISHING: i32 = 10;
+pub const THIEVING: i32 = 17;
 pub const HUNTER: i32 = 21;
 
 /// `WeaponInterface` styles.
@@ -119,6 +133,38 @@ pub const STYLE_ACCURATE: i32 = 0;
 pub const STYLE_AGGRESSIVE: i32 = 1;
 pub const STYLE_CONTROLLED: i32 = 2;
 pub const STYLE_DEFENSIVE: i32 = 3;
+pub const STYLE_RANGE_ACCURATE: i32 = 4;
+
+/// `Familiar.visualizeSpecialMove`'s owner animation and graphics, which
+/// the crab and the magpie repeat in their overrides.
+pub const OWNER_SPECIAL_ANIM: Anim = Anim::mid(7660);
+pub const OWNER_SPECIAL_GFX: Gfx = Gfx::of(1296);
+
+/// The `Fish` constants the classes name: (item id, experience), from the
+/// pinned `Fish.kt`.
+pub const RAW_SHRIMPS: (i32, f64) = (317, 10.0);
+pub const RAW_MACKEREL: (i32, f64) = (353, 20.0);
+pub const RAW_COD: (i32, f64) = (341, 45.0);
+pub const RAW_PIKE: (i32, f64) = (349, 60.0);
+pub const RAW_BASS: (i32, f64) = (363, 100.0);
+pub const RAW_SWORDFISH: (i32, f64) = (371, 100.0);
+pub const RAW_SHARK: (i32, f64) = (383, 110.0);
+pub const SEAWEED: (i32, f64) = (401, 1.0);
+pub const OYSTER: (i32, f64) = (407, 10.0);
+
+/// `GraniteCrabNPC.FISH`.
+const CRAB_FISH: [(i32, f64); 4] = [RAW_COD, RAW_PIKE, SEAWEED, OYSTER];
+/// `GraniteLobsterNPC.FISH`.
+const LOBSTER_FISH: [(i32, f64); 2] = [RAW_SHARK, RAW_SWORDFISH];
+/// `IbisNPC.FISH`.
+const IBIS_FISH: [(i32, f64); 4] = [RAW_SHRIMPS, RAW_BASS, RAW_COD, RAW_MACKEREL];
+/// `AlbinoRatNPC.CHEESE`.
+const CHEESE: (i32, i32) = (1985, 4);
+/// `IbisNPC`'s items: `new Item(359)` (raw tuna) and `new Item(371)`.
+pub const RAW_TUNA: (i32, f64) = (359, 80.0);
+/// `MagpieNPC.ITEMS`: the uncut sapphire, emerald, ruby and diamond of the
+/// pinned `Gems`.
+const UNCUT_GEMS: [(i32, i32); 4] = [(1623, 1), (1621, 1), (1619, 1), (1617, 1)];
 
 /// `Sounds.WOLF_HOWL2_4265`.
 pub const WOLF_HOWL: i32 = 4265;
@@ -143,6 +189,13 @@ pub enum Class {
     SpiritJelly,
     SpiritLarupia,
     Minotaur(Metal),
+    AlbinoRat,
+    GraniteCrab,
+    GraniteLobster,
+    Ibis,
+    Magpie,
+    EvilTurnip,
+    SpiritKyatt,
 }
 
 /// What a class's `construct(owner, id)` passes to its super constructor,
@@ -158,17 +211,28 @@ pub struct Construction {
     /// `boosts.add(new SkillBonus(skill, bonus))` in order.
     pub boosts: Vec<(i32, f64)>,
     /// `getIds()`.
-    pub ids: [i32; 2],
+    pub ids: Vec<i32>,
     /// `isPoisonImmune()` (`NPC`'s false unless overridden).
     pub poison_immune: bool,
     /// `getCombatStyle()` (`Familiar`'s MAGIC unless overridden).
     pub style: Style,
+    /// A `Forager`'s items (`(id, amount)`), for a forager (a beast of
+    /// burden of 30).
+    pub forager: Option<Vec<(i32, i32)>>,
+    /// The id the class's no-argument constructor passes.
+    pub prototype: i32,
 }
 
 impl Class {
     /// Every class, in the class scan's order of the pinned build.
-    pub const ALL: [Class; 11] = [
+    pub const ALL: [Class; 18] = [
+        Class::AlbinoRat,
         Class::ArcticBear,
+        Class::EvilTurnip,
+        Class::GraniteCrab,
+        Class::GraniteLobster,
+        Class::Ibis,
+        Class::Magpie,
         Class::Minotaur(Metal::Bronze),
         Class::Minotaur(Metal::Iron),
         Class::Minotaur(Metal::Steel),
@@ -176,6 +240,7 @@ impl Class {
         Class::Minotaur(Metal::Adamant),
         Class::Minotaur(Metal::Rune),
         Class::SpiritJelly,
+        Class::SpiritKyatt,
         Class::SpiritLarupia,
         Class::SpiritWolf,
         Class::ThornySnail,
@@ -189,6 +254,13 @@ impl Class {
             Class::ArcticBear => "content.global.skill.summoning.familiar.ArcticBearNPC",
             Class::SpiritJelly => "content.global.skill.summoning.familiar.SpiritJellyNPC",
             Class::SpiritLarupia => "content.global.skill.summoning.familiar.SpiritLarupiaNPC",
+            Class::AlbinoRat => "content.global.skill.summoning.familiar.AlbinoRatNPC",
+            Class::GraniteCrab => "content.global.skill.summoning.familiar.GraniteCrabNPC",
+            Class::GraniteLobster => "content.global.skill.summoning.familiar.GraniteLobsterNPC",
+            Class::Ibis => "content.global.skill.summoning.familiar.IbisNPC",
+            Class::Magpie => "content.global.skill.summoning.familiar.MagpieNPC",
+            Class::EvilTurnip => "content.global.skill.summoning.familiar.EvilTurnipNPC",
+            Class::SpiritKyatt => "content.global.skill.summoning.familiar.SpiritKyattNPC",
             Class::Minotaur(metal) => match metal {
                 Metal::Bronze => {
                     "content.global.skill.summoning.familiar.MinotaurFamiliarNPC$BronzeMinotaurNPC"
@@ -215,37 +287,60 @@ impl Class {
     /// The id of the class's no-argument constructor (the prototype the
     /// class scan registers).
     pub fn prototype_id(self) -> i32 {
-        self.construction().ids[0]
+        self.construction().prototype
+    }
+
+    /// Whether the class extends `Forager`.
+    pub fn is_forager(self) -> bool {
+        self.construction().forager.is_some()
+    }
+
+    /// A forager's `getRandom()` (`Forager`'s 11 unless overridden).
+    pub fn forager_random(self) -> i32 {
+        match self {
+            Class::Magpie => 14,
+            Class::EvilTurnip => 20,
+            _ => 11,
+        }
     }
 
     /// The constructor's super call, the boosts it adds and the overrides.
     pub fn construction(self) -> Construction {
-        let plain = |ticks, pouch_id, special_cost, attack_style, ids| Construction {
+        let plain = |ticks, pouch_id, special_cost, attack_style, ids: &[i32]| Construction {
             ticks,
             pouch_id,
             special_cost,
             attack_style,
             burden: None,
             boosts: Vec::new(),
-            ids,
+            ids: ids.to_vec(),
             poison_immune: false,
             style: Style::Magic,
+            forager: None,
+            prototype: ids[0],
         };
+        let forager =
+            |ticks, pouch_id, special_cost, attack_style, ids, items: &[(i32, i32)]| Construction {
+                burden: Some(30),
+                forager: Some(items.to_vec()),
+                ..plain(ticks, pouch_id, special_cost, attack_style, ids)
+            };
+        let fish = |f: (i32, f64)| (f.0, 1);
         match self {
-            Class::SpiritWolf => plain(600, 12047, 3, STYLE_ACCURATE, [6829, 6830]),
+            Class::SpiritWolf => plain(600, 12047, 3, STYLE_ACCURATE, &[6829, 6830]),
             Class::ThornySnail => Construction {
                 burden: Some(3),
                 poison_immune: true,
-                ..plain(1600, 12019, 3, STYLE_DEFENSIVE, [6806, 6807])
+                ..plain(1600, 12019, 3, STYLE_DEFENSIVE, &[6806, 6807])
             },
             Class::ArcticBear => Construction {
                 boosts: vec![(HUNTER, 7.0)],
-                ..plain(2800, 12057, 6, STYLE_CONTROLLED, [6839, 6840])
+                ..plain(2800, 12057, 6, STYLE_CONTROLLED, &[6839, 6840])
             },
-            Class::SpiritJelly => plain(4300, 12027, 6, STYLE_AGGRESSIVE, [6992, 6993]),
+            Class::SpiritJelly => plain(4300, 12027, 6, STYLE_AGGRESSIVE, &[6992, 6993]),
             Class::SpiritLarupia => Construction {
                 boosts: vec![(HUNTER, 5.0)],
-                ..plain(4900, 12784, 6, STYLE_CONTROLLED, [7337, 7338])
+                ..plain(4900, 12784, 6, STYLE_CONTROLLED, &[7337, 7338])
             },
             Class::Minotaur(metal) => {
                 let (ticks, pouch, ids) = match metal {
@@ -263,9 +358,46 @@ impl Class {
                     } else {
                         Style::Magic
                     },
-                    ..plain(ticks, pouch, 6, STYLE_DEFENSIVE, ids)
+                    ..plain(ticks, pouch, 6, STYLE_DEFENSIVE, &ids)
                 }
             }
+            Class::AlbinoRat => forager(2200, 12067, 6, STYLE_ACCURATE, &[6847, 6848], &[CHEESE]),
+            Class::GraniteCrab => Construction {
+                boosts: vec![(FISHING, 1.0)],
+                ..forager(1800, 12009, 12, STYLE_DEFENSIVE, &[6796, 6797], &[])
+            },
+            Class::GraniteLobster => Construction {
+                boosts: vec![(FISHING, 4.0)],
+                ..forager(4700, 12069, 6, STYLE_DEFENSIVE, &[6849, 6850], &[])
+            },
+            Class::Ibis => Construction {
+                boosts: vec![(FISHING, 3.0)],
+                ..forager(
+                    3800,
+                    12531,
+                    12,
+                    STYLE_DEFENSIVE,
+                    &[6991],
+                    &[fish(RAW_TUNA), fish(RAW_SWORDFISH)],
+                )
+            },
+            Class::Magpie => Construction {
+                boosts: vec![(THIEVING, 3.0)],
+                ..forager(3400, 12041, 3, STYLE_DEFENSIVE, &[6824], &UNCUT_GEMS)
+            },
+            Class::EvilTurnip => forager(
+                3000,
+                12051,
+                6,
+                STYLE_RANGE_ACCURATE,
+                &[6833, 6834],
+                &[(12136, 1)],
+            ),
+            Class::SpiritKyatt => Construction {
+                boosts: vec![(HUNTER, 5.0)],
+                prototype: 7366,
+                ..plain(4900, 12812, 3, STYLE_ACCURATE, &[7365, 7366])
+            },
         }
     }
 
@@ -367,6 +499,26 @@ pub trait Host {
         style: Style,
         state: &mut Self::State,
     ) -> Result<()>;
+
+    // ---- the skilling familiars
+    /// `Forager.produceItem(item)`: the base body (world::familiars).
+    fn forager_produce(&mut self, item: Item) -> Result<bool>;
+    /// `Familiar.isOwnerAttackable()` (world::familiars).
+    fn is_owner_attackable(&mut self) -> Result<bool>;
+    /// `Familiar.call()` (world::familiars).
+    fn call(&mut self) -> Result<bool>;
+    /// `entity.lock(ticks)`.
+    fn lock(&mut self, entity: &Self::Node, ticks: i32) -> Result<()>;
+    /// `getSkills().updateLevel(skill, amount)`.
+    fn update_level_by(&mut self, entity: &Self::Node, skill: i32, amount: i32) -> Result<()>;
+    /// `getSkills().heal(amount)`.
+    fn heal(&mut self, entity: &Self::Node, amount: i32) -> Result<()>;
+    /// `getSkills().addExperience(skill, experience)`.
+    fn add_experience(&mut self, player: &Self::Node, skill: i32, experience: f64) -> Result<()>;
+    /// `RegionManager.getObject(location) != null`.
+    fn object_at(&mut self, location: Loc) -> Result<bool>;
+    /// `GroundItemManager.create(item, location, player)`.
+    fn ground_item(&mut self, item: Item, location: Loc, player: &Self::Node) -> Result<()>;
 
     // ---- the world
     fn random(&mut self, max: i32) -> Result<i32>;
@@ -473,6 +625,79 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
             h.familiar_projectile(target.as_ref(), 1371)?;
             h.send_familiar_hit(target.as_ref(), 10, None)?;
             h.visualize(&me, Anim::mid(5229), Gfx::of(1370))?;
+            Ok(true)
+        }
+        Class::AlbinoRat => {
+            if produce_item(h, class, Item::new(CHEESE.0, CHEESE.1))? {
+                let owner = h.owner()?;
+                h.lock(&owner, 7)?;
+                let me = h.this()?;
+                h.visualize(&me, Anim::mid(4934), Gfx::of(1384))?;
+                return Ok(true);
+            }
+            Ok(false)
+        }
+        Class::GraniteCrab => {
+            let owner = h.owner()?;
+            h.update_level_by(&owner, DEFENCE, 4)?;
+            let me = h.this()?;
+            h.visualize(&me, Anim::mid(8109), Gfx::of(1326))?;
+            Ok(true)
+        }
+        Class::GraniteLobster => {
+            // special.getTarget(): `(Entity) node`.
+            let target = entity(h, node)?;
+            if !h.can_combat_special(target.as_ref())? {
+                return Ok(false);
+            }
+            let me = h.this()?;
+            h.animate(&me, Anim::mid(8118))?;
+            h.graphics(&me, Gfx::of(1351), 0)?;
+            h.projectile(
+                &me,
+                target.as_ref(),
+                Projectile {
+                    kind: ProjectileKind::Ranged,
+                    ..magic(1352, 60, 40, 1, 45)
+                },
+            )?;
+            h.send_familiar_hit(target.as_ref(), 14, None)?;
+            Ok(true)
+        }
+        Class::Ibis => {
+            let me = h.this()?;
+            h.animate(&me, Anim::mid(8201))?;
+            let owner = h.owner()?;
+            h.submit(3, SpecialPulse::Ibis { owner })?;
+            Ok(true)
+        }
+        Class::Magpie => {
+            let me = h.this()?;
+            h.visualize(&me, Anim::mid(8020), Gfx::of(1336))?;
+            Ok(true)
+        }
+        Class::EvilTurnip => {
+            let target = entity(h, node)?;
+            if !h.can_combat_special(target.as_ref())? {
+                return Ok(false);
+            }
+            let ticks = hit_delay(h, target.as_ref())?;
+            let me = h.this()?;
+            h.heal(&me, 2)?;
+            h.face_temporary(&me, target.as_ref(), None, 2)?;
+            h.send_familiar_hit(target.as_ref(), 10, None)?;
+            h.animate(&me, Anim::mid(8251))?;
+            let t = target.clone().ok_or(Error::Null)?;
+            h.graphics(&t, Gfx::of(1329), ticks)?;
+            h.update_level(&t, MAGIC, -1, 0)?;
+            h.projectile(&me, target.as_ref(), magic(1330, 40, 36, 51, 10))?;
+            Ok(true)
+        }
+        Class::SpiritKyatt => {
+            if !h.is_owner_attackable()? {
+                return Ok(false);
+            }
+            h.call()?;
             Ok(true)
         }
         Class::Minotaur(metal) => {
@@ -642,5 +867,116 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
             h.stun(target, 4)?;
             Ok(true)
         }
+        SpecialPulse::Ibis { owner } => {
+            for _ in 0..2 {
+                let at = h.location(owner)?.ok_or(Error::Null)?;
+                // owner.getLocation().transform(random(2), random(2), 0).
+                let dx = h.random(2)?;
+                let dy = h.random(2)?;
+                let loc = [at[0].wrapping_add(dx), at[1].wrapping_add(dy), at[2] % 4];
+                if h.object_at(loc)? {
+                    continue;
+                }
+                let fish = IBIS_FISH[index(h.random(IBIS_FISH.len() as i32)?, IBIS_FISH.len())?];
+                h.ground_item(Item::one(fish.0), loc, owner)?;
+            }
+            Ok(true)
+        }
+    }
+}
+
+/// An array index drawn by `RandomFunction.random(length)`.
+fn index(drawn: i32, len: usize) -> Result<usize> {
+    usize::try_from(drawn)
+        .ok()
+        .filter(|i| *i < len)
+        .ok_or_else(|| Error::Binding("ArrayIndexOutOfBoundsException".into()))
+}
+
+/// The class's `produceItem(item)`: `Forager`'s body, then `IbisNPC`'s
+/// override (10 Fishing experience for a swordfish it produced).
+pub fn produce_item<H: Host>(h: &mut H, class: Class, item: Item) -> Result<bool> {
+    if !h.forager_produce(item)? {
+        return Ok(false);
+    }
+    produced(h, class, item)?;
+    Ok(true)
+}
+
+/// What a class's `produceItem(item)` override adds after `Forager`'s
+/// body answered true.
+pub fn produced<H: Host>(h: &mut H, class: Class, item: Item) -> Result<()> {
+    if class == Class::Ibis && item.id == RAW_SWORDFISH.0 {
+        let owner = h.owner()?;
+        h.add_experience(&owner, FISHING, 10.0)?;
+    }
+    Ok(())
+}
+
+/// `Forager.produceItem()`: one of the items at random, through the
+/// class's `produceItem(item)`.
+pub fn produce_random<H: Host>(h: &mut H, class: Class) -> Result<bool> {
+    let items = class.construction().forager.unwrap_or_default();
+    if items.is_empty() {
+        return Ok(false);
+    }
+    let (id, amount) = items[index(h.random(items.len() as i32)?, items.len())?];
+    produce_item(h, class, Item::new(id, amount))
+}
+
+/// The class's `handlePassiveAction()` (`Forager`'s is empty; the fishing
+/// listener and pulse call it for a forager).
+pub fn passive_action<H: Host>(h: &mut H, class: Class) -> Result<()> {
+    match class {
+        Class::GraniteCrab => {
+            if h.random(4)? == 1 {
+                let fish = CRAB_FISH[index(h.random(CRAB_FISH.len() as i32)?, CRAB_FISH.len())?];
+                let me = h.this()?;
+                h.animate(&me, Anim::mid(8107))?;
+                if fish.0 == RAW_COD.0 || fish.0 == RAW_PIKE.0 {
+                    let owner = h.owner()?;
+                    h.add_experience(&owner, FISHING, 5.5)?;
+                }
+                produce_item(h, class, Item::one(fish.0))?;
+            }
+        }
+        Class::GraniteLobster => {
+            if h.random(40)? == 1 {
+                let fish =
+                    LOBSTER_FISH[index(h.random(LOBSTER_FISH.len() as i32)?, LOBSTER_FISH.len())?];
+                let me = h.this()?;
+                h.animate(&me, Anim::mid(8107))?;
+                // Fish.forItem(item).getExperience() * 0.10
+                let owner = h.owner()?;
+                h.add_experience(&owner, FISHING, fish.1 * 0.10)?;
+                produce_item(h, class, Item::one(fish.0))?;
+            }
+        }
+        Class::Ibis => {
+            if h.random(15)? < 4 {
+                produce_random(h, class)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// The class's `visualizeSpecialMove()` override, if it has one (true when
+/// it ran in place of `Familiar`'s).
+pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
+    match class {
+        Class::GraniteCrab => {
+            let owner = h.owner()?;
+            h.visualize(&owner, OWNER_SPECIAL_ANIM, OWNER_SPECIAL_GFX)?;
+            Ok(true)
+        }
+        Class::Magpie => {
+            let owner = h.owner()?;
+            h.update_level_by(&owner, THIEVING, 2)?;
+            h.visualize(&owner, OWNER_SPECIAL_ANIM, OWNER_SPECIAL_GFX)?;
+            Ok(true)
+        }
+        _ => Ok(false),
     }
 }

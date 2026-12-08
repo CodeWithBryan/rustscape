@@ -7,9 +7,11 @@
 //!   when first asked for over the profile's persisted `PetStore`, so the
 //!   pet details the manager changes are what the save writes.
 //! - `FamiliarManager.FAMILIARS` is one [`Registry`] for the world. At boot
-//!   the eleven combat familiar classes of `world::summoning::specials`
-//!   are constructed and registered with `Familiar.newInstance` in the
-//!   class scan's order. Their `construct`, `getIds` and `specialMove`
+//!   the eighteen familiar classes of `world::summoning::specials` (eleven
+//!   combat, seven skilling) are constructed and registered with
+//!   `Familiar.newInstance` in the class scan's order. Their `construct`,
+//!   `getIds`, `specialMove`, a forager's `getRandom`, the ibis's
+//!   `produceItem` and the `visualizeSpecialMove` overrides
 //!   ([`specials`]), and the base `getText`, `configureFamiliar`,
 //!   `handleFamiliarTick` and `adjustPlayerBattle` are answered natively
 //!   ([`Class`]). Every other familiar class is refused by name;
@@ -98,17 +100,19 @@ pub const NPC_OPTIONS: [&str; 5] = ["pick-up", "interact-with", "interact", "sto
 /// The content class of a familiar object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {
-    /// A combat familiar class of `world::summoning::specials`
-    /// (`SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`,
-    /// `SpiritJellyNPC`, `SpiritLarupiaNPC`, the six minotaurs).
-    Combat(sp::Class),
+    /// A familiar class of `world::summoning::specials` (the combat ones:
+    /// `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`,
+    /// `SpiritJellyNPC`, `SpiritLarupiaNPC`, the six minotaurs; the skilling
+    /// ones: `AlbinoRatNPC`, `GraniteCrabNPC`, `GraniteLobsterNPC`,
+    /// `IbisNPC`, `MagpieNPC`, `EvilTurnipNPC`, `SpiritKyattNPC`).
+    Content(sp::Class),
     /// `Pet` (no content class).
     Pet,
 }
 impl Class {
     fn name(self) -> &'static str {
         match self {
-            Self::Combat(class) => class.name(),
+            Self::Content(class) => class.name(),
             Self::Pet => "content.global.skill.summoning.pet.Pet",
         }
     }
@@ -429,20 +433,26 @@ fn construct_class(
     owner: Option<P>,
     id: i32,
 ) -> Result<Familiar<Live>> {
-    let Class::Combat(combat) = class else {
+    let Class::Content(content) = class else {
         return Err(Error::Binding("Pet has no construct(owner, id)".into()));
     };
     // SpiritWolfNPC also reads the owner's "in-cutscene" attribute (the
     // Wolf Whistle cutscene, not ported: never set here), so its cutscene
     // branches of init, startFollowing, call and getSpawnLocation never run.
-    let c = combat.construction();
+    let c = content.construction();
     let spec = Spec {
         attack_style: c.attack_style,
         ..Spec::new(id, c.ticks, c.pouch_id, c.special_cost)
     };
-    let shape = match c.burden {
-        Some(container_size) => Shape::Burden { container_size },
-        None => Shape::Plain,
+    let shape = match (&c.forager, c.burden) {
+        (Some(items), _) => Shape::Forager {
+            items: items
+                .iter()
+                .map(|&(id, amount)| Item::new(id, amount))
+                .collect(),
+        },
+        (None, Some(container_size)) => Shape::Burden { container_size },
+        (None, None) => Shape::Plain,
     };
     let familiar = Familiar::new(host, class, owner, spec, shape)?;
     for (skill_id, bonus) in c.boosts {
@@ -590,11 +600,10 @@ impl Live {
     /// The familiar classes, SummonFamiliarPlugin, FamiliarNPCOptionPlugin
     /// and SummoningTabListener, each when the class scan names it.
     pub fn install_familiars(&mut self) -> std::result::Result<(), String> {
-        // In the class scan's order of the pinned build: ArcticBearNPC,
-        // FamiliarNPCOptionPlugin, MinotaurFamiliarNPC (whose newInstance
-        // defines its six classes in order), SpiritJellyNPC,
-        // SpiritLarupiaNPC, SpiritWolfNPC, SummonFamiliarPlugin,
-        // ThornySnailNPC.
+        // In the class scan's order of the pinned build (the section's
+        // order): the familiar classes of `world::summoning::specials`
+        // (MinotaurFamiliarNPC's newInstance defines its six classes in
+        // order), FamiliarNPCOptionPlugin and SummonFamiliarPlugin.
         let installed = |name: &str| -> Option<(Vec<Class>, &'static str)> {
             match name {
                 SUMMON_PLUGIN => Some((Vec::new(), SUMMON_PLUGIN)),
@@ -609,14 +618,14 @@ impl Live {
                         sp::Metal::Rune,
                     ]
                     .into_iter()
-                    .map(|m| Class::Combat(sp::Class::Minotaur(m)))
+                    .map(|m| Class::Content(sp::Class::Minotaur(m)))
                     .collect(),
                     MINOTAURS,
                 )),
                 _ => sp::Class::ALL
                     .into_iter()
                     .find(|c| !matches!(c, sp::Class::Minotaur(_)) && c.name() == name)
-                    .map(|c| (vec![Class::Combat(c)], c.name())),
+                    .map(|c| (vec![Class::Content(c)], c.name())),
             }
         };
         let scanned = crate::startup::scan::section("scan.initializable");
@@ -625,10 +634,10 @@ impl Live {
                 _ if !classes.is_empty() => {
                     for class in classes {
                         // `new XNPC()`, then Familiar.newInstance(null).
-                        let Class::Combat(combat) = class else {
+                        let Class::Content(content) = class else {
                             continue;
                         };
-                        let prototype = construct_class(self, class, None, combat.prototype_id())
+                        let prototype = construct_class(self, class, None, content.prototype_id())
                             .map_err(|e| format!("{name}: {e:?}"))?;
                         let registry = self.inner.familiars.registry.clone();
                         registry
@@ -1897,7 +1906,10 @@ impl fm::Host for Live {
         self.on_store(c, |c| c.free_slots())
     }
     fn has_space_for(&mut self, c: &Store, item: &Item) -> Result<bool> {
-        refuse("Container.hasSpaceFor (a forager's production)")
+        // Container.hasSpaceFor(item): the amount fits its maximumAdd.
+        let handle = self.item_handle(item);
+        self.on_store(c, |c| c.has_space_for(Some(&handle)))?
+            .map_err(bind)
     }
     fn contains(&mut self, c: &Store, id: i32, amount: i32) -> Result<bool> {
         self.on_store(c, |c| c.contains(id, amount))
@@ -2009,7 +2021,7 @@ impl fm::Host for Live {
         familiar: &Familiar<Self>,
         special: &FamiliarSpecial<Self>,
     ) -> Result<bool> {
-        let Class::Combat(class) = familiar.class() else {
+        let Class::Content(class) = familiar.class() else {
             return refuse("Pet.specialMove");
         };
         let mut host = specials::SpecialHost {
@@ -2020,7 +2032,7 @@ impl fm::Host for Live {
     }
     fn ids(&mut self, familiar: &Familiar<Self>) -> Result<Vec<i32>> {
         match familiar.class() {
-            Class::Combat(class) => Ok(class.construction().ids.to_vec()),
+            Class::Content(class) => Ok(class.construction().ids.to_vec()),
             Class::Pet => refuse("Pet.getIds"),
         }
     }
@@ -2046,7 +2058,30 @@ impl fm::Host for Live {
         Ok(())
     }
     fn forager_random(&mut self, familiar: &Familiar<Self>) -> Result<i32> {
-        refuse("Forager.getRandom (no forager class is installed)")
+        match familiar.class() {
+            Class::Content(class) if class.is_forager() => Ok(class.forager_random()),
+            _ => Err(Error::Cast),
+        }
+    }
+    fn produced(&mut self, familiar: &Familiar<Self>, item: &Item) -> Result<()> {
+        let Class::Content(class) = familiar.class() else {
+            return Ok(());
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+        };
+        sp::produced(&mut host, class, *item).map_err(specials::to_framework)
+    }
+    fn visualize_override(&mut self, familiar: &Familiar<Self>) -> Result<bool> {
+        let Class::Content(class) = familiar.class() else {
+            return Ok(false);
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+        };
+        sp::visualize_override(&mut host, class).map_err(specials::to_framework)
     }
     fn log(&mut self, origin: Origin<'_, Self>, level: LogLevel, message: &str) -> Result<()> {
         let class = match origin {

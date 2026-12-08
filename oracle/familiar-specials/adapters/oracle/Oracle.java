@@ -46,6 +46,13 @@ public final class Oracle {
             case "MithrilMinotaurNPC": return minotaurs.new MithrilMinotaurNPC();
             case "AdamantMinotaurNPC": return minotaurs.new AdamantMinotaurNPC();
             case "RuneMinotaurNPC": return minotaurs.new RuneMinotaurNPC();
+            case "AlbinoRatNPC": return new AlbinoRatNPC();
+            case "GraniteCrabNPC": return new GraniteCrabNPC();
+            case "GraniteLobsterNPC": return new GraniteLobsterNPC();
+            case "IbisNPC": return new IbisNPC();
+            case "MagpieNPC": return new MagpieNPC();
+            case "EvilTurnipNPC": return new EvilTurnipNPC();
+            case "SpiritKyattNPC": return new SpiritKyattNPC();
             default: throw new IllegalArgumentException(name);
         }
     }
@@ -108,6 +115,18 @@ public final class Oracle {
                     }
                     case "special":
                         value = familiar.special(new FamiliarSpecial(target));
+                        break;
+                    case "passive":
+                        ((Forager) familiar).handlePassiveAction();
+                        break;
+                    case "produce":
+                        value = ((Forager) familiar).produceItem();
+                        break;
+                    case "random":
+                        value = ((Forager) familiar).getRandom();
+                        break;
+                    case "visualize":
+                        familiar.visualizeSpecialMove();
                         break;
                     case "pulse": {
                         Pulse pulse = W.pulses.remove(0);

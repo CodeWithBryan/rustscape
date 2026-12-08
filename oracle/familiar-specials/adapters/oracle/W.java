@@ -41,6 +41,16 @@ public final class W {
         JSONArray l = (JSONArray) v;
         return new Location(((Number) l.get(0)).intValue(), ((Number) l.get(1)).intValue(), ((Number) l.get(2)).intValue());
     }
+    /** Whether the case declares an object on the tile (state "objects"). */
+    public static boolean objectAt(Location l) {
+        Object v = state.get("objects");
+        if (v == null) return false;
+        for (Object o : (JSONArray) v) {
+            JSONArray t = (JSONArray) o;
+            if (((Number) t.get(0)).intValue() == l.getX() && ((Number) t.get(1)).intValue() == l.getY() && ((Number) t.get(2)).intValue() == l.getZ()) return true;
+        }
+        return false;
+    }
     public static int walkRadius(String key) { return ((Number) state.get("walkRadius")).intValue(); }
     public static int level(String key, int slot) { return ((Number) state.get("level")).intValue(); }
     /** RandomFunction.random(max) and randomize(max): the case's next declared draw (recorded). */

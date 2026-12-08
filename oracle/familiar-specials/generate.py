@@ -35,6 +35,13 @@ UNMODIFIED = [
     FAMILIAR + "SpiritJellyNPC.java",
     FAMILIAR + "SpiritLarupiaNPC.java",
     FAMILIAR + "MinotaurFamiliarNPC.java",
+    FAMILIAR + "AlbinoRatNPC.java",
+    FAMILIAR + "GraniteCrabNPC.java",
+    FAMILIAR + "GraniteLobsterNPC.java",
+    FAMILIAR + "IbisNPC.java",
+    FAMILIAR + "MagpieNPC.java",
+    FAMILIAR + "EvilTurnipNPC.java",
+    FAMILIAR + "SpiritKyattNPC.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
     "core/game/system/task/Pulse.java",
@@ -45,6 +52,11 @@ UNMODIFIED = [
 OBSERVED = [
     FAMILIAR + "Familiar.java",
     FAMILIAR + "BurdenBeast.java",
+    FAMILIAR + "Forager.java",
+    "content/global/skill/fishing/Fish.kt",
+    "content/global/skill/crafting/gem/Gems.java",
+    "core/game/node/item/GroundItemManager.java",
+    "core/game/world/map/RegionManager.kt",
     "core/api/ContentAPI.kt",
     "core/game/node/entity/Entity.java",
     "core/game/node/entity/impl/Projectile.java",
@@ -59,21 +71,46 @@ JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "
              "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged SpiritWolfNPC, ThornySnailNPC, ArcticBearNPC, SpiritJellyNPC, SpiritLarupiaNPC and MinotaurFamiliarNPC "
-    "(its six inner classes and bullRush), FamiliarSpecial, SkillBonus, Pulse, Plugin and Initializable, compiled with JDK 11 "
+    "(its six inner classes and bullRush), the skilling familiars AlbinoRatNPC, GraniteCrabNPC, GraniteLobsterNPC, IbisNPC, "
+    "MagpieNPC, EvilTurnipNPC and SpiritKyattNPC, FamiliarSpecial, SkillBonus, Pulse, Plugin and Initializable, compiled with JDK 11 "
     "against the pinned ConstLib 1.4.28 artifact. The Skills ids, WeaponInterface's style constants and "
-    "Direction.getLogicalDirection are pinned text spliced verbatim. Familiar and BurdenBeast are recording adapters: their "
+    "Direction.getLogicalDirection are pinned text spliced verbatim; the Fish constants' item ids and experience and the "
+    "Gems constants' uncut ids are spliced from the pinned Fish.kt and Gems.java. Familiar, BurdenBeast and Forager are "
+    "recording adapters (Forager keeps the original produceItem(), handlePassiveAction and getRandom bodies; its "
+    "produceItem(item) records one event and answers from the case): their "
     "constructors record the arguments the class passes, and canCombatSpecial, canAttack, visualizeSpecialMove, sendFamiliarHit, "
     "projectile, init, startFollowing, call and getSpawnLocation record one event and answer from the case (world/familiars' own "
     "corpus covers their bodies). Entity's faceTemporary, visualize, animate and graphics, Skills' getStaticLevel and updateLevel, "
-    "ImpactHandler.handleImpact, BattleState, the swing handler's isAccurateImpact, the combat pulse's setNextAttack, "
+    "ImpactHandler.handleImpact, Entity.lock, Skills' updateLevel(skill, amount), heal and addExperience, "
+    "Familiar.isOwnerAttackable, GroundItemManager.create, RegionManager.getObject (the case's declared tiles), BattleState, the swing handler's isAccurateImpact, the combat pulse's setNextAttack, "
     "Projectile.magic/ranged with setSpeed and send, Pathfinder.find with Path.walk, ContentAPI's playAudio and stun, "
     "RandomFunction.random and randomize (the case's declared draws), GameWorld's pulser (which keeps each submitted pulse), "
     "the owner's packet dispatch, the cutscene's stop and the wolf dialogue's handle are recording adapters whose results come "
     "from declared case state; they are service inputs, not ports. The driver constructs the class's prototype as the class "
     "scan does, then construct(owner, id) (reporting getIds, getText, isPoisonImmune, getCombatStyle and the boosts), calls "
     "specialMove with a FamiliarSpecial of the case's target (an NPC, a player, a plain node or null) and runs the submitted "
-    "pulses' pulse() in order. Nothing here establishes the live combat, projectiles, walking or stun behaviour."
+    "pulses' pulse() in order; for a forager it also calls handlePassiveAction, produceItem() and getRandom, and "
+    "visualizeSpecialMove for every class. Nothing here establishes the live combat, projectiles, walking or stun behaviour."
 )
+
+
+def fish_constants():
+    """The Fish constants as `NAME(itemId, experience)`, from the pinned Fish.kt (an item id is its Items constant name's numeric suffix)."""
+    text = read(SERVER / "content/global/skill/fishing/Fish.kt")
+    out = []
+    for name, item, experience in re.findall(r"^\s+([A-Z_]+)\(Items\.([A-Z_0-9]+), \d+, ([0-9.]+),", text, re.M):
+        out.append(f"{name}({int(item.rsplit('_', 1)[1])}, {experience})")
+    if len(out) < 30:
+        raise RuntimeError("Fish.kt constants not found")
+    return ",\n    ".join(out)
+
+
+def gem_constants():
+    text = read(SERVER / "content/global/skill/crafting/gem/Gems.java")
+    out = [f"{name}({uncut})" for name, uncut in re.findall(r"^\s+([A-Z_]+)\(new Item\((\d+)\), new Item\(\d+\)", text, re.M)]
+    if len(out) < 4:
+        raise RuntimeError("Gems constants not found")
+    return ",\n    ".join(out)
 
 
 def splices():
@@ -85,6 +122,8 @@ def splices():
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* STYLES */": "\n    ".join(styles),
         "/* LOGICAL_DIRECTION */": c.method(direction, "public static Direction getLogicalDirection(Location location, Location l)"),
+        "/* FISH */": fish_constants(),
+        "/* GEMS */": gem_constants(),
         "/* GET_DISTANCE */": "/* " + c.method(location, "@JvmStatic fun getDistance(first: Location, second: Location): Double {") + " */",
     }
 

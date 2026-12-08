@@ -2,7 +2,7 @@
 //! state answers every query as the oracle's recording world does, and every
 //! recorded call is logged in the same form.
 use rs09_server::world::summoning::specials::{
-    self, Anim, Class, Error, Gfx, Host, Loc, Metal, NodeKind, Priority, Projectile,
+    self, Anim, Class, Error, Gfx, Host, Item, Loc, Metal, NodeKind, Priority, Projectile,
     ProjectileKind, Result, SpecialPulse, Style,
 };
 use serde_json::{Map, Value, json};
@@ -27,6 +27,13 @@ fn class(name: &str) -> Class {
         "MithrilMinotaurNPC" => Class::Minotaur(Metal::Mithril),
         "AdamantMinotaurNPC" => Class::Minotaur(Metal::Adamant),
         "RuneMinotaurNPC" => Class::Minotaur(Metal::Rune),
+        "AlbinoRatNPC" => Class::AlbinoRat,
+        "GraniteCrabNPC" => Class::GraniteCrab,
+        "GraniteLobsterNPC" => Class::GraniteLobster,
+        "IbisNPC" => Class::Ibis,
+        "MagpieNPC" => Class::Magpie,
+        "EvilTurnipNPC" => Class::EvilTurnip,
+        "SpiritKyattNPC" => Class::SpiritKyatt,
         other => panic!("{other}"),
     }
 }
@@ -257,6 +264,54 @@ impl Host for World {
         self.emit(json!(["handle_impact", target, source, hit, style(s)]));
         Ok(())
     }
+    fn forager_produce(&mut self, item: Item) -> Result<bool> {
+        self.emit(json!(["forager_produce", item.id, item.amount]));
+        Ok(self.flag("produce"))
+    }
+    fn is_owner_attackable(&mut self) -> Result<bool> {
+        self.emit(json!(["is_owner_attackable"]));
+        Ok(self.flag("ownerAttackable"))
+    }
+    fn call(&mut self) -> Result<bool> {
+        self.emit(json!(["familiar_call"]));
+        Ok(true)
+    }
+    fn lock(&mut self, entity: &String, ticks: i32) -> Result<()> {
+        self.emit(json!(["lock", entity, ticks]));
+        Ok(())
+    }
+    fn update_level_by(&mut self, entity: &String, skill: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["update_level_by", entity, skill, amount]));
+        Ok(())
+    }
+    fn heal(&mut self, entity: &String, amount: i32) -> Result<()> {
+        self.emit(json!(["heal", entity, amount]));
+        Ok(())
+    }
+    fn add_experience(&mut self, player: &String, skill: i32, experience: f64) -> Result<()> {
+        self.emit(json!(["add_experience", player, skill, bits(experience)]));
+        Ok(())
+    }
+    fn object_at(&mut self, l: Loc) -> Result<bool> {
+        self.emit(json!(["object_at", l[0], l[1], l[2]]));
+        Ok(self
+            .state
+            .get("objects")
+            .and_then(Value::as_array)
+            .is_some_and(|tiles| tiles.iter().any(|t| *t == json!(l))))
+    }
+    fn ground_item(&mut self, item: Item, l: Loc, player: &String) -> Result<()> {
+        self.emit(json!([
+            "ground_item",
+            item.id,
+            item.amount,
+            l[0],
+            l[1],
+            l[2],
+            player
+        ]));
+        Ok(())
+    }
     fn random(&mut self, max: i32) -> Result<i32> {
         self.draw("random", max)
     }
@@ -305,11 +360,23 @@ pub fn replay(case: &Value) -> Value {
                 if let Some(size) = c.burden {
                     w.emit(json!(["burden", size]));
                 }
+                if let Some(items) = &c.forager {
+                    w.emit(json!(["forager", items]));
+                }
                 let boosts: Vec<Value> =
                     c.boosts.iter().map(|(s, b)| json!([s, bits(*b)])).collect();
                 Ok(json!([c.ids, "", c.poison_immune, style(c.style), boosts]))
             }
             "special" => specials::special_move(&mut w, class, target.as_ref()).map(Value::from),
+            "passive" => specials::passive_action(&mut w, class).map(|()| Value::Null),
+            "produce" => specials::produce_random(&mut w, class).map(Value::from),
+            "random" => Ok(json!(class.forager_random())),
+            "visualize" => specials::visualize_override(&mut w, class).map(|done| {
+                if !done {
+                    w.emit(json!(["visualize_special_move"]));
+                }
+                Value::Null
+            }),
             "pulse" => {
                 if w.pulses.is_empty() {
                     Err(Error::Binding("index".into()))

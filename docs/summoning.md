@@ -65,7 +65,7 @@
   rs09-server --test all suite::familiar_specials::`, `cargo xtask
   familiar-specials-oracle --check` (JDK 11) and the live_world
   `familiarcombat` and `familiar` scenarios, plus the familiars rules of
-  docs/familiars.md. Preserve the 373 cases. Keep each class's super
+  docs/familiars.md. Preserve the 373 combat cases (the first 373 lines). Keep each class's super
   call (ticks, pouch, cost, attack style, a beast's container size), its
   boosts in order, the `isPoisonImmune` (the snail, every minotaur) and
   `getCombatStyle` (MELEE for the steel and adamant minotaurs only)
@@ -78,6 +78,24 @@
   `bullRush` draws `random(maxHit)` for the hit and, except bronze and rune,
   `random(10) < 6` for the stun pulse; the arctic bear's projectile speed
   25; the jelly and larupia drain the target's static level minus 3 / 1.
+- The skilling familiar classes share that module and corpus
+  (`AlbinoRatNPC`, `GraniteCrabNPC`, `GraniteLobsterNPC`, `IbisNPC`,
+  `MagpieNPC`, `EvilTurnipNPC`, `SpiritKyattNPC`); also run the live_world
+  `familiarskill` scenario. The corpus has 665 cases: the 373 combat cases
+  first and unchanged, the 292 skilling cases after them. Keep: a forager's
+  items and `getRandom` (11; the magpie 14, the turnip 20); the kyatt's
+  prototype id 7366 (its `getIds` starts with 7365); each
+  `handlePassiveAction`'s chance draw before the item draw (the crab
+  `random(4) == 1` and 5.5 Fishing experience only for cod and pike, the
+  lobster `random(40) == 1` and a tenth of the fish's experience, the ibis
+  `random(15) < 4` and `Forager.produceItem()`); the ibis's `produceItem`
+  override (10 Fishing experience for a swordfish it produced, also when
+  `Forager`'s tick produced it: `familiars::Host::produced`); the crab's and
+  the magpie's `visualizeSpecialMove` overrides (the magpie raises Thieving
+  by 2 there, not in its special; `familiars::Host::visualize_override`);
+  Fish Rain's pulse drawing `random(2), random(2)` for the tile before
+  `RegionManager.getObject` and the fish draw only for a free tile; the
+  rat's lock and visualize only after a successful production.
 
 ## Overview
 
@@ -240,6 +258,52 @@ six in order) and answers `specialMove` with them. Joined with it:
   (`ContentAPI.stun`), `Pathfinder.find(...).walk`, `RandomFunction.random`,
   `random(a, b)` and `randomize`, and the owner's special visualization.
 
+## Skilling familiars: forager production, passives, boosts
+
+The same module ports seven skilling familiar classes: the foragers
+`AlbinoRatNPC` (Cheese Feast: four cheese into its container, then a lock
+of the owner), `GraniteCrabNPC` (Fishing +1; Stony Shell: Defence +4),
+`GraniteLobsterNPC` (Fishing +4; Crushing Claw, a ranged hit of up to 14),
+`IbisNPC` (Fishing +3; Fish Rain: two fish on free tiles around the owner
+after three ticks), `MagpieNPC` (Thieving +3; Thieving Fingers: Thieving +2
+from its `visualizeSpecialMove`) and `EvilTurnipNPC` (Evil Flames, a magic
+hit of up to 10 that drains a Magic level), and `SpiritKyattNPC` (Hunter +5;
+Ambush: `isOwnerAttackable`, then `call`). A forager's `handlePassiveAction`
+(the crab's, lobster's and ibis's fish) runs from the fishing listener and
+pulse; `Forager.handleFamiliarTick` (world::familiars) produces one of its
+items every 100 to 440 ticks with a chance of 4 in `getRandom`.
+
+The corpus is the familiar-specials one (cases 373 to 664): each class
+constructed with each id; `getRandom`; `visualizeSpecialMove`;
+`Forager.produceItem()` with five draws and both production answers; the
+passive with every chance and item draw (out-of-range items included);
+the special for every production, `isOwnerAttackable` and
+`canCombatSpecial` answer, against a player, a plain node and null and on
+seven tiles; two specials in a row; Fish Rain's pulse with four object
+layouts and four draw sequences, and with too few draws. `Forager` is an
+adapter keeping `produceItem()`, `handlePassiveAction` and `getRandom` as
+the original's text; its `produceItem(item)` records and answers from the
+case (world/familiars' corpus covers its body). The `Fish` and `Gems`
+constants are spliced from the pinned `Fish.kt` and `Gems.java`.
+
+Live (`world/live/familiars.rs`, `familiars/specials.rs`,
+`items/woodcutting.rs`): the seven classes are installed from the class
+scan; a forager is constructed as `Shape::Forager` (a container of 30);
+`Container.hasSpaceFor` and `getRandom` are answered, so the forager tick
+produces; the boosts are on the objects (`FamiliarManager.getBoost`, which
+fishing, woodcutting and mining read). The gathering host answers
+FishingListener's forager services: `player.direction`, `Pathfinder.find`
+and `path.walk` (the forager steps ahead of the player) and
+`forager.handlePassiveAction`. The live_world `familiarskill` scenario
+(Draynor's net fishing spot, Summoning 99, every special from the tab's
+special button): the rat's Cheese Feast and the tab's withdraw-all of the
+four cheese; the crab's Stony Shell (Defence 1 to 5) and net fishing with
+the crab out until shrimps are caught (the crab's passive runs at every
+roll; what it produces is random and only logged); the magpie's Thieving
+Fingers (Thieving 1 to 3); the ibis's Fish Rain (fish on the ground around
+the player). No live check covers the lobster, the turnip or the kyatt,
+the forager tick's production, or a boost changing a skilling roll.
+
 The live_world `familiarcombat` scenario (Lumbridge chicken pen, Summoning
 13, Wolf Whistle done): the wolf's Howl on a chicken uses a howl scroll
 and the chicken runs; Howl from the tab's
@@ -254,9 +318,15 @@ save has not finished the tutorial, so Skills caps it).
 Here: `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the eleven of `specials` (their
+listener, and every familiar class but the eighteen of `specials` (their
 specials, passives and dialogues; summoning one of their pouches answers
-`Invalid familiar`). Of the eleven: the Wolf Whistle cutscene branches
+`Invalid familiar`): among the skilling ones the beaver (its Multichop is a
+special on a tree), the desert wyrm (its "burrow" option of
+`configureFamiliar`), the macaw (its `MacawDialogue` and herb special), the
+fruit bat, compost mound, giant ent, stranger plant, cockatrices, void
+familiars, the spirit graahk, wolpertinger, the titans and every other
+class with a dialogue or option plugin. Of the eighteen, the familiar
+dialogues ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the
 cutscene's `stop` and the "wolf-dial" dialogue are refused by name),

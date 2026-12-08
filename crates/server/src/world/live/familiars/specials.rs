@@ -15,8 +15,8 @@ use crate::world::{
     combat_swing::{self as cs, BattleState, CombatStyle, Graphics, Kind},
     familiars::{self as fm, Familiar},
     summoning::specials::{
-        self as sp, Anim, Error, Gfx, Loc, NodeKind, Priority, Projectile, ProjectileKind, Result,
-        SpecialPulse, Style,
+        self as sp, Anim, Error, Gfx, Item, Loc, NodeKind, Priority, Projectile, ProjectileKind,
+        Result, SpecialPulse, Style,
     },
 };
 
@@ -314,6 +314,63 @@ impl sp::Host for SpecialHost<'_> {
     ) -> Result<()> {
         fm::Host::handle_impact(self.live, target, source, hit, style(s), state).map_err(framework)
     }
+    fn forager_produce(&mut self, item: Item) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar
+            .produce_item_base(self.live, &item)
+            .map_err(framework)
+    }
+    fn is_owner_attackable(&mut self) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar.is_owner_attackable(self.live).map_err(framework)
+    }
+    fn call(&mut self) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar.call(self.live).map_err(framework)
+    }
+    fn lock(&mut self, entity: &P, ticks: i32) -> Result<()> {
+        // Entity.lock(time): locks.lock(time).
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&entity.0).map_err(bind)?;
+        locks
+            .lock(ticks, state, &mut crate::world::action_locks::Clock)
+            .map_err(bind)
+    }
+    fn update_level_by(&mut self, entity: &P, skill: i32, amount: i32) -> Result<()> {
+        // Skills.updateLevel(skill, amount): the maximum is the static
+        // level plus the amount, or minus it for a drain.
+        let level = cs::Host::static_level(self.live, entity, skill).map_err(bind)?;
+        let maximum = if amount >= 0 {
+            level.wrapping_add(amount)
+        } else {
+            level.wrapping_sub(amount)
+        };
+        sp::Host::update_level(self, entity, skill, amount, maximum)
+    }
+    fn heal(&mut self, entity: &P, amount: i32) -> Result<()> {
+        cp::Host::heal(self.live, entity, amount)
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn add_experience(&mut self, player: &P, skill: i32, experience: f64) -> Result<()> {
+        fm::Host::add_experience(self.live, player, skill, experience, None).map_err(framework)
+    }
+    fn object_at(&mut self, location: Loc) -> Result<bool> {
+        let [x, y, z] = location;
+        let live = &mut *self.live;
+        Ok(live
+            .walk
+            .scene
+            .context(&mut live.walk.maps)
+            .object(crate::world::doors::Location::new(x, y, z), -1, -1)
+            .map_err(|e| bind(e.0))?
+            .is_some())
+    }
+    fn ground_item(&mut self, item: Item, location: Loc, player: &P) -> Result<()> {
+        // GroundItemManager.create(item, location, player): new
+        // GroundItem(item, location, 200, player).
+        fm::Host::ground_item(self.live, &item, Some(location), 200, player).map_err(framework)
+    }
     fn random(&mut self, max: i32) -> Result<i32> {
         fm::Host::random(self.live, max).map_err(framework)
     }
@@ -327,6 +384,10 @@ impl sp::Host for SpecialHost<'_> {
                 vec![Some(snail.node()), Some(target.node())]
             }
             SpecialPulse::Stun { .. } => Vec::new(),
+            // Pulse(3, owner, this).
+            SpecialPulse::Ibis { owner } => {
+                vec![Some(owner.node()), Some(self.familiar()?.npc().node())]
+            }
         };
         self.live
             .submit_combat(

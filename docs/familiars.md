@@ -109,7 +109,13 @@ states, the pulser and pulse manager, `RandomFunction`, `GameWorld.getTicks`,
 `SummoningPouch.get`, `SummoningScroll.forPouch`, `SkillcapePerks`, and each
 content class's `construct`, `specialMove`, `getIds`, `configureFamiliar`,
 `getText`, `handleFamiliarTick` (its own body; a forager's inherited body runs
-after it), `adjustPlayerBattle` and a forager's `getRandom`. A pet has no
+after it), `adjustPlayerBattle`, a forager's `getRandom`, what a class's
+`produceItem(item)` override adds after `Forager`'s body answered true
+(`produced`: `produceItem` is virtual, so the tick's and `produceItem()`'s
+productions go through it; `produce_item_base` is `super.produceItem`) and a
+class's `visualizeSpecialMove` override (`visualize_override`, true when it
+ran in place of the base body). This corpus's host answers the last two with
+nothing and false (no class of it overrides them). A pet has no
 content class: the host answers `familiar_tick` and `adjust_player_battle`
 for it with the base's empty bodies. The getters the original reads as fields
 (location, ids, name, visibility, `instanceof`, the inventory, the save
@@ -275,11 +281,14 @@ binding without a corpus of its own; the live_world `familiar` scenario
 summons a spirit wolf from its pouch, follows, logs out and back in to the
 restored familiar, dismisses it with the tab's "Dismiss now", and drops and
 picks up a kitten). It answers the join points above from the player's
-manager and ports, natively, the eleven combat familiar classes of
+manager and ports, natively, the eighteen familiar classes of
 `world::summoning::specials` (`SpiritWolfNPC`, `ThornySnailNPC`,
-`ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`, the six minotaurs:
-their `construct`, `getIds`, overrides and `specialMove`; none overrides the
-base `getText`, `configureFamiliar`, `handleFamiliarTick` or
+`ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`, the six minotaurs,
+and the skilling `AlbinoRatNPC`, `GraniteCrabNPC`, `GraniteLobsterNPC`,
+`IbisNPC`, `MagpieNPC`, `EvilTurnipNPC`, `SpiritKyattNPC`: their
+`construct`, `getIds`, overrides, `specialMove`, a forager's items,
+`getRandom`, `handlePassiveAction` and the ibis's `produceItem`; none
+overrides the base `getText`, `configureFamiliar`, `handleFamiliarTick` or
 `adjustPlayerBattle`; the wolf's Wolf Whistle cutscene branches never run
 because the cutscene is not ported), `SummoningPouch.get` (generated from the pinned enum by
 `tools/port_summoning_pouches.py`, which `--check` compares again),
@@ -287,9 +296,10 @@ because the cutscene is not ported), `SummoningPouch.get` (generated from the pi
 holds, index 146), `FamiliarNPCOptionPlugin`'s "pick-up", the summoning
 tab's call, withdraw-all and "Dismiss now", `RegionManager.getSpawnLocation`,
 the beast of burden interface, and the familiar combat rules with the hit
-pulse (docs/summoning.md, "Combat familiar special moves"). Refused by name
-there: the familiar dialogues, `DismissDialoguePlugin`,
-forager production and every other familiar class. A saved familiar whose
+pulse (docs/summoning.md, "Combat familiar special moves" and "Skilling
+familiars"), and a forager's production (`Container.hasSpaceFor`). Refused
+by name there: the familiar dialogues, `DismissDialoguePlugin` and every
+other familiar class. A saved familiar whose
 class is not installed does not fail the login: it is refused by name, not
 spawned, and written back unchanged by every save until a familiar is
 summoned. See docs/live-world.md.

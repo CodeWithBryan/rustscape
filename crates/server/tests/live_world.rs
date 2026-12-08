@@ -1974,6 +1974,7 @@ async fn drive(
                 "reconnect" => reconnect_scenario(address, saves).await,
                 "familiar" => familiar_scenario(address, saves).await,
                 "familiarcombat" => familiar_combat_scenario(address, saves).await,
+                "familiarskill" => familiar_skill_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
@@ -2092,6 +2093,7 @@ async fn drive(
     reconnect_scenario(address, saves).await;
     familiar_scenario(address, saves).await;
     familiar_combat_scenario(address, saves).await;
+    familiar_skill_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
@@ -16837,6 +16839,185 @@ async fn familiar_combat_scenario(address: std::net::SocketAddr, saves: &std::pa
     eprintln!("famfight: Slime Spray used in combat");
     one.send(if_button(196, 662, 53, -1)).await;
     one.pump(Duration::from_secs(2)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The skilling familiars (world::summoning::specials) at Draynor's net
+/// fishing spot, Summoning 99 and Wolf Whistle done, every special from the
+/// summoning tab's special button (the owner is the special's node):
+/// - Albino rat (12067): Cheese Feast uses a scroll (5 to 4), the rat
+///   produces four cheese ("Your familiar has produced items.") and the
+///   tab's withdraw-all hands them over.
+/// - Granite crab (12009): Stony Shell uses a scroll and raises Defence by
+///   4 (1 to 5); then net fishing with the crab out: it steps ahead of the
+///   player (FishingListener's forager walk) and its passive action runs at
+///   each roll until shrimps are caught.
+/// - Magpie (12041): Thieving Fingers uses a scroll, and its
+///   visualizeSpecialMove override raises Thieving by 2 (1 to 3).
+/// - Ibis (12531): Fish Rain uses a scroll and, three ticks later, raw fish
+///   lie on the ground around the player.
+async fn familiar_skill_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3088, 3228, 0];
+    write_save_with(
+        &players,
+        "traceone",
+        "famskill",
+        at,
+        &[
+            (0, 12067, 1),
+            (1, 12430, 5),
+            (2, 12009, 1),
+            (3, 12533, 5),
+            (4, 12041, 1),
+            (5, 12426, 5),
+            (6, 12531, 1),
+            (7, 12424, 5),
+            (8, 303, 1),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "famskill").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let level = |c: &Client, skill: i32| c.skills.get(&skill).map_or(-1, |s| s.0);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // Albino rat: Cheese Feast, then the tab's withdraw-all.
+    summon(&mut one, 12067, 6847, "the albino rat summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Cheese Feast", |c| {
+        held(c, 12430) == 4 && said(c, from, "Your familiar has produced items.")
+    })
+    .await;
+    one.pump(Duration::from_secs(5)).await;
+    one.send(if_button(155, 662, 67, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the cheese withdrawn", |c| {
+        held(c, 1985) == 4
+    })
+    .await;
+    eprintln!("famskill: the albino rat produced four cheese");
+    dismiss(&mut one, 6847, "the albino rat dismissed").await;
+
+    // Granite crab: Stony Shell, then net fishing with the crab out.
+    summon(&mut one, 12009, 6796, "the granite crab summoned").await;
+    let defence = level(&one, 1);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Stony Shell", |c| {
+        held(c, 12533) == 4 && level(c, 1) == defence + 4
+    })
+    .await;
+    let spot = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 316)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until_pinging(Duration::from_secs(15), "a net fishing spot", |c| {
+        spot(c).is_some()
+    })
+    .await;
+    let index = spot(&one).unwrap();
+    let from = one.messages.len();
+    one.send(npc_option1(index)).await;
+    one.until_pinging(Duration::from_secs(20), "the cast", |c| {
+        said(c, from, "You cast out your net...")
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(300), "shrimps with the crab out", |c| {
+        held(c, 317) >= 2
+    })
+    .await;
+    let produced = one.messages[from..]
+        .iter()
+        .filter(|(_, m)| m == "Your familar has produced an item.")
+        .count();
+    eprintln!(
+        "famskill: Stony Shell raised Defence {defence} -> {}; net fishing with the crab caught shrimps (the crab produced {produced} items)",
+        level(&one, 1)
+    );
+    one.send(frame(93, &[])).await;
+    one.pump(Duration::from_secs(2)).await;
+    dismiss(&mut one, 6796, "the granite crab dismissed").await;
+
+    // Magpie: Thieving Fingers.
+    summon(&mut one, 12041, 6824, "the magpie summoned").await;
+    let thieving = level(&one, 17);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Thieving Fingers", |c| {
+        held(c, 12426) == 4 && level(c, 17) == thieving + 2
+    })
+    .await;
+    eprintln!(
+        "famskill: Thieving Fingers raised Thieving {thieving} -> {}",
+        level(&one, 17)
+    );
+    dismiss(&mut one, 6824, "the magpie dismissed").await;
+
+    // Ibis: Fish Rain.
+    summon(&mut one, 12531, 6991, "the ibis summoned").await;
+    let here = one.position();
+    let fish = |c: &Client| -> Vec<i32> {
+        let mut found = Vec::new();
+        for dx in 0..2 {
+            for dy in 0..2 {
+                found.extend(
+                    c.ground_ids([here[0] + dx, here[1] + dy, here[2]])
+                        .into_iter()
+                        .filter(|id| [317, 363, 341, 353].contains(id)),
+                );
+            }
+        }
+        found
+    };
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Fish Rain", |c| {
+        held(c, 12424) == 4 && !fish(c).is_empty()
+    })
+    .await;
+    eprintln!(
+        "famskill: Fish Rain dropped {:?} around {here:?}",
+        fish(&one)
+    );
+    dismiss(&mut one, 6991, "the ibis dismissed").await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

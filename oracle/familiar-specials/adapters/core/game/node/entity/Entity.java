@@ -18,4 +18,5 @@ public abstract class Entity extends Node {
     public core.game.node.entity.combat.Properties getProperties() { return new core.game.node.entity.combat.Properties(this); }
     public void faceLocation(core.game.world.map.Location l) { W.emit("face_location", key, l.getX(), l.getY(), l.getZ()); }
     public boolean isPoisonImmune() { return false; }
+    public void lock(int ticks) { W.emit("lock", key, ticks); }
 }

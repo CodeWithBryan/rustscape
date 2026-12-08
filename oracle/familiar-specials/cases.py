@@ -62,6 +62,60 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
+    return out + skilling_requests()
+
+
+SKILLING = [
+    ("AlbinoRatNPC", [6847, 6848]), ("GraniteCrabNPC", [6796, 6797]), ("GraniteLobsterNPC", [6849, 6850]),
+    ("IbisNPC", [6991]), ("MagpieNPC", [6824]), ("EvilTurnipNPC", [6833, 6834]), ("SpiritKyattNPC", [7365, 7366]),
+]
+FORAGERS = {"AlbinoRatNPC", "GraniteCrabNPC", "GraniteLobsterNPC", "IbisNPC", "MagpieNPC", "EvilTurnipNPC"}
+# Passive draws per class: the chance draw, then the item index (out-of-range indices included).
+PASSIVE = {
+    "GraniteCrabNPC": [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [1, -1], [0], [2], [3], [4]],
+    "GraniteLobsterNPC": [[1, 0], [1, 1], [1, 2], [0], [2], [39]],
+    "IbisNPC": [[3, 0], [3, 1], [0, 1], [3, 2], [4], [14]],
+}
+# Objects around the owner (3201, 3200) for the ibis's drop tiles.
+OBJECTS = [[], [[3201, 3200, 0]], [[3202, 3201, 0]], [[3201, 3200, 0], [3202, 3200, 0], [3201, 3201, 0], [3202, 3201, 0]]]
+
+
+def skilling(name, ident, state, ops):
+    return {"class": name, "id": ident, "state": state, "ops": [dict(op="construct")] + [dict(op=o) for o in ops]}
+
+
+def skilling_requests():
+    out = []
+    for name, ids in SKILLING:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(), []))
+        out.append(skilling(name, ident, base(), ["visualize"]))
+        out.append(skilling(name, ident, base(target=None), ["visualize"]))
+        if name in FORAGERS:
+            out.append(skilling(name, ident, base(), ["random"]))
+            for produce in [True, False]:
+                for draws in [[0], [1], [3], [5], [-1]]:
+                    out.append(skilling(name, ident, base(produce=produce, draws=draws + [0, 0]), ["produce"]))
+            out.append(skilling(name, ident, base(draws=[0]), ["passive"]))
+        for draws in PASSIVE.get(name, []):
+            for produce in [True, False]:
+                out.append(skilling(name, ident, base(produce=produce, draws=draws + [0, 0, 0]), ["passive"]))
+        for produce in [True, False]:
+            for attackable in [True, False]:
+                for combat in [True, False]:
+                    out.append(skilling(name, ident, base(produce=produce, ownerAttackable=attackable, canCombatSpecial=combat),
+                                        ["special"]))
+        for kind in ["player", "other", None]:
+            out.append(skilling(name, ident, base(target=kind, produce=True, ownerAttackable=True), ["special"]))
+        for tile in TILES:
+            out.append(skilling(name, ident, at(tile, produce=True, ownerAttackable=True), ["special"]))
+        out.append(skilling(name, ident, base(produce=True, ownerAttackable=True), ["special", "special", "visualize"]))
+        if name == "IbisNPC":
+            for objects in OBJECTS:
+                for draws in [[0, 0, 0, 1, 1, 2], [1, 1, 3, 0, 1, 0], [1, 0, 2, 0, 0, 3], [0, 0, 4, 1, 1, 0]]:
+                    out.append(skilling(name, ident, base(objects=objects, draws=draws), ["special", "pulse"]))
+            out.append(skilling(name, ident, base(draws=[0, 0]), ["special", "pulse"]))
     return out
 
 

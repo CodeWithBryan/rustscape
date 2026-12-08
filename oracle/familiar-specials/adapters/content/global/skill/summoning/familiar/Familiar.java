@@ -35,6 +35,7 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     public void init() { W.emit("familiar_init"); }
     public void startFollowing() { W.emit("start_following"); }
     public boolean call() { W.emit("familiar_call"); return true; }
+    public boolean isOwnerAttackable() { W.emit("is_owner_attackable"); return W.flag("ownerAttackable"); }
     public Location getSpawnLocation() { W.emit("familiar_spawn_location"); return null; }
     public void visualizeSpecialMove() { W.emit("visualize_special_move"); }
     public boolean canCombatSpecial(Entity target) { W.emit("can_combat_special", W.key(target)); return W.flag("canCombatSpecial"); }

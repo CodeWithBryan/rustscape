@@ -1679,6 +1679,14 @@ impl fm::Host for World {
         self.rec("forager_random", vec![json!(k)])?;
         Ok(self.integer("forager_random", Some(&k), 11))
     }
+    fn produced(&mut self, _familiar: &Familiar, _item: &fm::Item) -> fm::Result<()> {
+        // No class of this corpus overrides produceItem.
+        Ok(())
+    }
+    fn visualize_override(&mut self, _familiar: &Familiar) -> fm::Result<bool> {
+        // No class of this corpus overrides visualizeSpecialMove.
+        Ok(false)
+    }
     fn log(&mut self, origin: Origin<'_, World>, level: LogLevel, message: &str) -> fm::Result<()> {
         let class = match origin {
             Origin::Pets => "content.global.skill.summoning.pet.Pets",
