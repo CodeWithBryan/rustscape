@@ -15,6 +15,12 @@ public class Player extends Entity {
         public void finishTask(Player player, core.game.node.entity.player.link.diary.DiaryType type, int level, int task) { throw new UnsupportedOperationException(); }
     }
     public void sendMessage(String text) { W.emit("message", key, text); }
+    public DialogueInterpreter getDialogueInterpreter() { return new DialogueInterpreter(this); }
+    public static final class DialogueInterpreter {
+        private final Player p;
+        DialogueInterpreter(Player p) { this.p = p; }
+        public boolean close() { W.emit("close_dialogue", p.key); return true; }
+    }
     public Settings getSettings() { return new Settings(this); }
     public static final class Settings {
         private final Player p;

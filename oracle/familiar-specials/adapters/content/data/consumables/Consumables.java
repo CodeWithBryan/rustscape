@@ -7,5 +7,5 @@ public final class Consumables {
         Object v = W.state.get("consumables");
         return v != null && ((org.json.simple.JSONArray) v).contains((long) id) ? new Consumables() : null;
     }
-    public core.game.consumable.Consumable getConsumable() { return new core.game.consumable.Consumable(); }
+    public core.game.consumable.Consumable getConsumable() { return W.flag("nullConsumable") ? null : new core.game.consumable.Consumable(); }
 }

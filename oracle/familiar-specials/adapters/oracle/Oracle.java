@@ -91,6 +91,10 @@ public final class Oracle {
             case "SpiritSpiderNPC": return new SpiritSpiderNPC();
             case "MacawNPC": return new MacawNPC();
             case "FruitBatNPC": return new FruitBatNPC();
+            case "SpiritCobraNPC": return new SpiritCobraNPC();
+            case "PackYakNPC": return new PackYakNPC();
+            case "BunyipNPC": return new BunyipNPC();
+            case "PyreLordNPC": return new PyreLordNPC();
             case "VoidRavagerNPC": return voids.new VoidRavagerNPC();
             case "VoidShifterNPC": return voids.new VoidShifterNPC();
             case "VoidSpinnerNPC": return voids.new VoidSpinnerNPC();
@@ -178,6 +182,21 @@ public final class Oracle {
                     }
                     case "special":
                         value = familiar.special(new FamiliarSpecial(target));
+                        break;
+                    case "itemspecial": {
+                        // The 662 packet on an inventory item: the item is the node and the item.
+                        JSONArray a = (JSONArray) op.get("item");
+                        core.game.node.item.Item item = new core.game.node.item.Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+                        item.setSlot(((Number) a.get(2)).intValue());
+                        item.key = "i";
+                        value = familiar.special(new FamiliarSpecial(item, 662, 0, item));
+                        break;
+                    }
+                    case "ticks":
+                        W.state.put("ticks", op.get("ticks"));
+                        break;
+                    case "npctick":
+                        familiar.tick();
                         break;
                     case "passive":
                         ((Forager) familiar).handlePassiveAction();

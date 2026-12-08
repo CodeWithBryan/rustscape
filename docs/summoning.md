@@ -187,6 +187,30 @@
   own shuffle and a tile only for a fruit that is not the empty entry (a
   ninth tile throws IndexOutOfBoundsException). The live world draws the
   shuffles from the world's random.
+  Then the 132 cases of `specials/items.rs` (2,349 in all; live_world
+  `familiaritems`): the four item classes take the 662 packet's
+  inventory item as the special's node and item (`items::Node::Item`,
+  `specials::special_move_on_item`; live, the framework's special carries
+  it as its item with no entity node). Keep the cobra's and pyre lord's
+  `(Item) special.getNode()` (an entity throws ClassCastException, null
+  NullPointerException at the first read) and the yak's and bunyip's
+  `special.getItem()` (null for an entity node: NullPointerException);
+  `Container.replace(product, slot)` in the egg's own slot; the yak's
+  winter storage scroll answering false without a message, the BANKABLE
+  refusal, a noted item removing one of the noted id and banking one of
+  `getNoteChange()`, `addItem(BANK)` before `removeItem(INVENTORY)`, the
+  bank removal and `PlayerMonitor.log` when the inventory removal fails,
+  and every banked or failed attempt answering true; the bunyip's
+  `Consumables.getConsumableById(id + 2)` (raw shrimps 317 give 319,
+  anchovies: the original's arithmetic, not the cooked fish), a missing
+  entry throwing before the Cooking check, `CookableItems.forId` read
+  again for the message, `getHealthEffectValue` read twice when positive
+  and a manual hit of the value otherwise, its `lastHeal` set in the
+  constructor (the prototype's too) and its `tick()` heal of 2 with
+  graphics 1507 (delay 1) after `super.tick()` when `lastHeal` is below
+  the ticks (live: after the familiar's NPC tick, whichever way it
+  returned); the pyre lord's `lock(1)`, its animation 8081, the owner's
+  1463 and `JewelleryCrafting.open`.
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -643,6 +667,35 @@ second cast within the minute is refused with the original's message and
 keeps the scroll; Fruitfall uses a scroll and a second cast within five
 ticks keeps it; Egg Spawn uses a scroll.
 
+## Four item classes
+
+`world/summoning/specials/items.rs` ports `SpiritCobraNPC` (Ophidian
+Incubation: the seven cockatrice-family eggs become their familiar eggs
+in place), `PackYakNPC` (a beast of burden of 30, "Baroo!"; Winter
+Storage: one of the item to the bank), `BunyipNPC` (poison immune;
+Swallow Whole: a raw fish eaten as the consumable of its id + 2; its
+`tick()` heals the owner by 2 every 25 ticks) and `PyreLordNPC`
+(Firemaking +3; Immense Heat: a gold bar opens the jewellery interface).
+The pack yak and the bunyip have the owner-only `visualizeSpecialMove`
+(7660 with 1316). The special move packet (662 on an inventory item,
+`live/items/component_use.rs`) now passes the item; the new
+`specials::Host` services are `inventory_replace`, `bankable`,
+`unnoted`, `note_change`, `bank_add` and `container_remove` (the live
+ContentAPI's `addItem`/`removeItem`), `dupe_alert` (the server log),
+`close_dialogue`, `cooked_consumable` and `health_effect` (the live
+`Consumables` table, `Live::consumable_health_value`), `cook_level`
+(`world::cooking`) and `open_jewellery` (`Live::jewellery_open`);
+`specials::ticked` is joined after the familiar's NPC tick
+(`familiar_npc_tick`). The bunyip's and pyre lord's `configureFamiliar`
+plugins are named as not ported at boot.
+
+The live_world `familiaritems` scenario (Summoning 99, lifepoints 5):
+the cobra refuses a log and turns the penguin egg into the pengatrice egg
+in its slot; the pack yak banks a log; the bunyip refuses a log, swallows
+raw shrimps (a scroll used, lifepoints up) and then heals 2 from its
+tick; the pyre lord refuses a log and opens the jewellery interface
+(446) for a gold bar. Each special uses its scroll.
+
 ## Not ported
 
 Here: the pets'
@@ -650,25 +703,28 @@ dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the sixty-five of `specials` (summoning
+listener, and every familiar class but the sixty-nine of `specials` (summoning
 one of their pouches answers `Invalid familiar`): `AbyssalTitanNPC` and
-`SpiritGraahkNPC` (Kotlin), `BeaverNPC`, `BunyipNPC`,
+`SpiritGraahkNPC` (Kotlin), `BeaverNPC`,
 `CompostMoundNPC`, `DreadfowlNPC`, `HydraNPC`,
-`IronTitanNPC`, `PackYakNPC`, `PyreLordNPC`,
-`SpiritCobraNPC` and `SteelTitanNPC`; the
+`IronTitanNPC` and `SteelTitanNPC`; the
 `configureFamiliar` bodies of
 `DesertWyrmNPC` ("burrow"), `GiantEntNPC` (pure essence),
 `UnicornStallionNPC` (the "cure" option), `SmokeDevilNPC` (the
 "flames" option, whose handler does nothing), `ForgeRegentNPC` (logs on
 the familiar) and `VoidTorcherNPC` (the "strike" option, whose handler does
-nothing), and
-`GiantEntNPC.modifyFarmingReward`. Of the sixty-five, the familiar dialogues
+nothing), `BunyipNPC` (raw fish on the bunyip for water runes) and
+`PyreLordNPC` (`PyreLordFiremake`, logs on the pyre lord), and
+`GiantEntNPC.modifyFarmingReward`. Of the sixty-nine, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the
 cutscene's `stop` and the "wolf-dial" dialogue are refused by name),
-`MinotaurFamiliarNPC.fireEvent`, and a special on an item, ground item or
-scenery (refused by name; no combat class takes one). The minotaurs'
+`MinotaurFamiliarNPC.fireEvent`, a special on a ground item or scenery
+(refused by name; no ported class takes one), and a special on an
+inventory item for a class other than the four item classes (refused by
+name: the original runs those classes' bodies with an item node, most
+failing their entity cast). The minotaurs'
 `isPoisonImmune` is answered through the familiar's
 `poison_immune_override`, which the live poison reads. A Java exception inside
 `CreatePulse.pulse` stops the pulse as `Pulse.update` does; the exception the

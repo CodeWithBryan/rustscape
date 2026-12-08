@@ -651,6 +651,88 @@ impl sp::Host for SpecialHost<'_> {
         // Collections.shuffle's own java.util.Random: the world's draws.
         fm::Host::random(self.live, bound).map_err(framework)
     }
+    fn inventory_replace(&mut self, player: &P, item: Item, slot: i32) -> Result<()> {
+        // Container.replace(item, slot) of the player's inventory.
+        let handle = crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
+            item.id,
+            item.amount,
+            1000,
+            &self.live.inner.items,
+        ));
+        self.live
+            .on_inventory(player, |c, defs, ctx| {
+                c.replace(Some(&handle), slot, true, defs, ctx).map(|_| ())
+            })
+            .map_err(framework)
+    }
+    fn bankable(&mut self, id: i32) -> Result<bool> {
+        fm::Host::item_bankable(self.live, id).map_err(framework)
+    }
+    fn unnoted(&mut self, id: i32) -> Result<bool> {
+        Ok(self.live.inner.items.for_id(id).read().unnoted)
+    }
+    fn note_change(&mut self, id: i32) -> Result<i32> {
+        let note = self.live.inner.items.for_id(id).read().note_id;
+        Ok(if note > -1 { note } else { id })
+    }
+    fn bank_add(&mut self, player: &P, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI.addItem(player, id, amount, Container.BANK).
+        use crate::world::content_api as api;
+        let node = self.live.content_api_player(&player.0).map_err(bind)?;
+        self.live
+            .with_content_api(|h| api::items::add_item(h, &node, id, amount, api::Container::Bank))
+            .map_err(bind)
+    }
+    fn container_remove(&mut self, player: &P, holder: sp::Holder, item: Item) -> Result<bool> {
+        // ContentAPI.removeItem(player, item, container): one of the id
+        // (every item this batch removes has amount 1).
+        use crate::world::content_api as api;
+        if item.amount != 1 {
+            return Err(Error::Binding("removeItem of more than one".into()));
+        }
+        let container = match holder {
+            sp::Holder::Inventory => api::Container::Inventory,
+            sp::Holder::Bank => api::Container::Bank,
+        };
+        let node = self.live.content_api_player(&player.0).map_err(bind)?;
+        self.live
+            .with_content_api(|h| {
+                api::items::remove_item(h, &node, &api::Value::Int(item.id), container)
+            })
+            .map_err(bind)
+    }
+    fn dupe_alert(&mut self, _player: &P, text: &str) -> Result<()> {
+        // PlayerMonitor.log(player, DUPE_ALERT, text): the server log.
+        eprintln!("[DUPE_ALERT] {text}");
+        Ok(())
+    }
+    fn close_dialogue(&mut self, player: &P) -> Result<()> {
+        self.live
+            .close_dialogue_of(player)
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn cooked_consumable(&mut self, id: i32) -> Result<bool> {
+        // Every Consumables entry carries its consumable.
+        match self.live.round.eat.table.lookup(id) {
+            Some(_) => Ok(true),
+            None => Err(Error::Null),
+        }
+    }
+    fn cook_level(&mut self, id: i32) -> Result<i32> {
+        crate::world::cooking::for_id(id)
+            .map(|c| c.level)
+            .ok_or(Error::Null)
+    }
+    fn health_effect(&mut self, player: &P, id: i32) -> Result<i32> {
+        self.live
+            .consumable_health_value(player, id)
+            .map_err(bind)?
+            .ok_or(Error::Null)
+    }
+    fn open_jewellery(&mut self, player: &P) -> Result<()> {
+        self.live.jewellery_open(player).map_err(bind)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
             SpecialPulse::Howl { wolf, npc } => vec![Some(wolf.node()), Some(npc.node())],

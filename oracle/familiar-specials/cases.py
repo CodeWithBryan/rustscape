@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests()
+    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests()
 
 
 SKILLING = [
@@ -338,6 +338,58 @@ def drop_requests():
                         if attribute is not None:
                             state["fruitBat"] = attribute
                         out.append(skilling(name, ident, state, ["special", "pulse", "special"]))
+    return out
+
+
+ITEM_CLASSES = [("SpiritCobraNPC", [6802, 6803]), ("PackYakNPC", [6873, 6874]), ("BunyipNPC", [6813, 6814]),
+                ("PyreLordNPC", [7377, 7378])]
+COBRA_EGGS = [1944, 5077, 5076, 5078, 11964, 12483, 11965]
+
+
+def item_special(item, amount=1, slot=0):
+    return dict(op="itemspecial", item=[item, amount, slot])
+
+
+def item_requests():
+    out = []
+    for name, ids in ITEM_CLASSES:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(ticks=9), []))
+        out.append(skilling(name, ident, base(), ["text", "visualize"]))
+        # The tab's special button (the owner as the node), an NPC node and null.
+        for target in ["player", "npc", None]:
+            out.append(skilling(name, ident, base(target=target), ["special"]))
+        if name == "SpiritCobraNPC":
+            for egg in COBRA_EGGS + [1945, 12109, -1]:
+                for slot in [0, 13, 27]:
+                    out.append(skilling(name, ident, base(), [item_special(egg, 1, slot), item_special(egg, 3, slot)]))
+        if name == "PackYakNPC":
+            for item in [1511, 12435, 995, 1512]:
+                for state in [{}, dict(unbankable=[item]), dict(noted={"1512": 1511}), dict(bankAddFails=True),
+                              dict(apiRemoveFails=["INVENTORY"]), dict(apiRemoveFails=["INVENTORY", "BANK"]),
+                              dict(noted={"1512": 1511}, apiRemoveFails=["INVENTORY"])]:
+                    out.append(skilling(name, ident, base(**state), [item_special(item, 5, 4)]))
+        if name == "BunyipNPC":
+            for item in [317, 335, 383, 1511, 2132]:
+                for state in [dict(consumables=[item + 2], cookLevels={str(item): 15}, level=40, health=3),
+                              dict(consumables=[item + 2], cookLevels={str(item): 15}, level=14, health=3),
+                              dict(consumables=[item + 2], cookLevels={str(item): 15}, level=15, health=0),
+                              dict(consumables=[item + 2], cookLevels={str(item): 15}, level=99, health=-2),
+                              dict(consumables=[item + 2], cookLevels={str(item): 15}, level=99, health=5, removeFails=True),
+                              dict(consumables=[item + 2], nullConsumable=True, cookLevels={str(item): 15}),
+                              dict(consumables=[], cookLevels={str(item): 15}),
+                              dict(consumables=[item + 2], cookLevels={}, level=40)]:
+                    out.append(skilling(name, ident, base(**state), [item_special(item, 1, 2)]))
+            for start in [0, 100]:
+                ops = []
+                for at in [start, start + 24, start + 25, start + 26, start + 26, start + 50, start + 52]:
+                    ops += [dict(op="ticks", ticks=at), "npctick"]
+                out.append(skilling(name, ident, base(ticks=start), ops))
+        if name == "PyreLordNPC":
+            for item in [2357, 2358, 2359, 1511]:
+                for slot in [0, 27]:
+                    out.append(skilling(name, ident, base(), [item_special(item, 1, slot)]))
     return out
 
 

@@ -90,6 +90,10 @@ fn class(name: &str) -> Class {
         "SpiritSpiderNPC" => Class::SpiritSpider,
         "MacawNPC" => Class::Macaw,
         "FruitBatNPC" => Class::FruitBat,
+        "SpiritCobraNPC" => Class::SpiritCobra,
+        "PackYakNPC" => Class::PackYak,
+        "BunyipNPC" => Class::Bunyip,
+        "PyreLordNPC" => Class::PyreLord,
         other => panic!("{other}"),
     }
 }
@@ -630,6 +634,96 @@ impl Host for World {
     fn shuffle_draw(&mut self, bound: i32) -> Result<i32> {
         self.shuffle.next_bound(bound).ok_or(Error::Index)
     }
+    fn inventory_replace(&mut self, player: &String, item: Item, slot: i32) -> Result<()> {
+        self.emit(json!([
+            "inventory_replace",
+            player,
+            item.id,
+            item.amount,
+            slot
+        ]));
+        Ok(())
+    }
+    fn bankable(&mut self, id: i32) -> Result<bool> {
+        Ok(!self
+            .state
+            .get("unbankable")
+            .and_then(Value::as_array)
+            .is_some_and(|ids| ids.contains(&json!(id))))
+    }
+    fn unnoted(&mut self, id: i32) -> Result<bool> {
+        Ok(!self
+            .state
+            .get("noted")
+            .and_then(Value::as_object)
+            .is_some_and(|m| m.contains_key(&id.to_string())))
+    }
+    fn note_change(&mut self, id: i32) -> Result<i32> {
+        Ok(self
+            .state
+            .get("noted")
+            .and_then(|m| m.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map_or(id, |v| v as i32))
+    }
+    fn bank_add(&mut self, player: &String, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["bank_add", player, id, amount]));
+        Ok(!self.flag("bankAddFails"))
+    }
+    fn container_remove(
+        &mut self,
+        player: &String,
+        holder: specials::Holder,
+        item: Item,
+    ) -> Result<bool> {
+        let name = match holder {
+            specials::Holder::Inventory => "INVENTORY",
+            specials::Holder::Bank => "BANK",
+        };
+        self.emit(json!([
+            "container_remove",
+            player,
+            name,
+            item.id,
+            item.amount
+        ]));
+        Ok(!self
+            .state
+            .get("apiRemoveFails")
+            .and_then(Value::as_array)
+            .is_some_and(|names| names.contains(&json!(name))))
+    }
+    fn dupe_alert(&mut self, player: &String, text: &str) -> Result<()> {
+        self.emit(json!(["dupe_alert", player, text]));
+        Ok(())
+    }
+    fn close_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit(json!(["close_dialogue", player]));
+        Ok(())
+    }
+    fn cooked_consumable(&mut self, id: i32) -> Result<bool> {
+        if !self.consumable(id)? {
+            return Err(Error::Null);
+        }
+        Ok(!self.flag("nullConsumable"))
+    }
+    fn cook_level(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["cook_level", id]));
+        self.state
+            .get("cookLevels")
+            .and_then(|m| m.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map(|v| v as i32)
+            .ok_or(Error::Null)
+    }
+    fn health_effect(&mut self, player: &String, _id: i32) -> Result<i32> {
+        self.emit(json!(["health_effect", player]));
+        Ok(self.number("health", 0))
+    }
+    fn open_jewellery(&mut self, player: &String) -> Result<()> {
+        self.emit(json!(["open_jewellery", player]));
+        Ok(())
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
@@ -733,6 +827,25 @@ pub fn replay(case: &Value) -> Value {
                 ]))
             }
             "special" => specials::special_move(&mut w, class, target.as_ref()).map(Value::from),
+            "itemspecial" => {
+                let a = op["item"].as_array().unwrap();
+                let item = specials::items::ItemNode {
+                    id: a[0].as_i64().unwrap() as i32,
+                    amount: a[1].as_i64().unwrap() as i32,
+                    slot: a[2].as_i64().unwrap() as i32,
+                };
+                specials::special_move_on_item(&mut w, class, item)
+                    .expect("an item class")
+                    .map(Value::from)
+            }
+            "ticks" => {
+                w.state.insert("ticks".into(), op["ticks"].clone());
+                Ok(Value::Null)
+            }
+            "npctick" => {
+                w.emit(json!(["npc_tick"]));
+                specials::ticked(&mut w, class).map(|()| Value::Null)
+            }
             "passive" => specials::passive_action(&mut w, class).map(|()| Value::Null),
             "produce" => specials::produce_random(&mut w, class).map(Value::from),
             // ((Forager) familiar).getRandom(): a cast for any other class.

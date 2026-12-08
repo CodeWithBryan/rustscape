@@ -81,6 +81,10 @@ UNMODIFIED = [
     FAMILIAR + "SpiritSpiderNPC.java",
     FAMILIAR + "MacawNPC.java",
     FAMILIAR + "FruitBatNPC.java",
+    FAMILIAR + "SpiritCobraNPC.java",
+    FAMILIAR + "PackYakNPC.java",
+    FAMILIAR + "BunyipNPC.java",
+    FAMILIAR + "PyreLordNPC.java",
     "core/game/node/item/WeightedChanceItem.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
@@ -111,6 +115,15 @@ OBSERVED = [
     "content/data/consumables/Consumables.java",
     "core/tools/RandomFunction.java",
     "core/game/node/entity/player/link/PacketDispatch.java",
+    "content/global/skill/summoning/SummoningScroll.java",
+    "content/global/skill/cooking/CookableItems.java",
+    "content/global/skill/crafting/jewellery/JewelleryCrafting.java",
+    "core/api/Container.kt",
+    "core/cache/def/impl/ItemDefinition.java",
+    "core/game/node/item/Item.java",
+    "core/game/consumable/Consumable.java",
+    "core/game/node/entity/player/info/PlayerMonitor.kt",
+    "core/game/dialogue/DialogueInterpreter.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "--add-opens", "java.base/java.util=ALL-UNNAMED", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -152,7 +165,8 @@ SCOPE = (
     "spliced verbatim) are driven the same way; RegionManager.isTeleportPermitted (false on the case's blocked tiles), "
     "the packet dispatch's sendPositionedGraphic, the owner's setAttribute, Entity.animate(animation, delay) and "
     "Location.equals are recording adapters, and java.util.Collections' shuffle source is replaced per case by "
-    "new Random(the case's shuffleSeed) through reflection (--add-opens java.base/java.util)."
+    "new Random(the case's shuffleSeed) through reflection (--add-opens java.base/java.util). "
+    "SpiritCobraNPC, PackYakNPC, BunyipNPC and PyreLordNPC are driven with an inventory item as the special's node and item (the item adapter is a node with the case's slot; its definition's BANKABLE, isUnnoted and getNoteChange answer from the case), a player node and null; Container.replace, ContentAPI addItem and removeItem, PlayerMonitor.log, the dialogue interpreter's close, CookableItems.forId, Consumable.getHealthEffectValue, JewelleryCrafting.open and the familiar's NPC tick (before the bunyip's own tick body) are recording adapters; SummoningScroll's winter storage item id is spliced."
 )
 
 
@@ -190,6 +204,7 @@ def splices():
         "/* LOGICAL_DIRECTION */": c.method(direction, "public static Direction getLogicalDirection(Location location, Location l)"),
         "/* FISH */": fish_constants(),
         "/* GEMS */": gem_constants(),
+        "/* WINTER_STORAGE_ITEM */": re.search(r"WINTER_STORAGE_SCROLL\(\d+, (\d+),", read(SERVER / "content/global/skill/summoning/SummoningScroll.java")).group(1),
         "/* GET_DISTANCE */": "/* " + c.method(location, "@JvmStatic fun getDistance(first: Location, second: Location): Double {") + " */",
     }
 

@@ -27,6 +27,7 @@ public class Container {
         JSONObject slots = all == null ? null : (JSONObject) all.get(owner);
         return slots == null ? null : item(slots.get(String.valueOf(slot)));
     }
+    public Item replace(Item item, int slot) { W.emit(kind + "_replace", owner, item.getId(), item.getAmount(), slot); return null; }
     public int freeSlots() { W.emit("free_slots", owner); return W.number("freeSlots", 28); }
     public boolean remove(Item item) { W.emit(kind + "_remove", owner, item.getId(), item.getAmount()); return !W.flag("removeFails"); }
     public boolean add(Item... items) {

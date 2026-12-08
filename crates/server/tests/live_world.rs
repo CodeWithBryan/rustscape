@@ -1986,6 +1986,7 @@ async fn drive(
                 "familiarsupport" => familiar_support_scenario(address, saves).await,
                 "familiarvoid" => familiar_void_scenario(address, saves).await,
                 "familiardrops" => familiar_drops_scenario(address, saves).await,
+                "familiaritems" => familiar_items_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
@@ -2111,6 +2112,7 @@ async fn drive(
     familiar_support_scenario(address, saves).await;
     familiar_void_scenario(address, saves).await;
     familiar_drops_scenario(address, saves).await;
+    familiar_items_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
@@ -17881,6 +17883,179 @@ async fn familiar_drops_scenario(address: std::net::SocketAddr, saves: &std::pat
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// The item familiars (docs/summoning.md, "Four item classes"), each
+/// special a scroll used on an inventory item (the 662 packet on an item):
+/// - Spirit cobra (12015): a log is refused ("You can't use the special move
+///   on this item."), the penguin egg (12483) becomes the pengatrice egg
+///   (12117) in its slot and a scroll is used.
+/// - Pack yak (12093): a log goes to the bank ("The pack yak has sent an
+///   item to your bank.") and a scroll is used.
+/// - Bunyip (12029): a log is refused; raw shrimps (317) are swallowed and
+///   a scroll is used, healing the consumable of id + 2 (319, anchovies: 1
+///   lifepoint, the original's arithmetic); the bunyip's own tick heals 2
+///   more within 25 ticks.
+/// - Pyre lord (12816): a log is refused ("You can only use this special on
+///   gold bars."); a gold bar opens the jewellery interface (446).
+async fn familiar_items_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famitems",
+        [3088, 3228, 0],
+        &[
+            (0, 12015, 1),
+            (1, 12436, 5),
+            (2, 12093, 1),
+            (3, 12435, 5),
+            (4, 12029, 1),
+            (5, 12438, 5),
+            (6, 12816, 1),
+            (7, 12829, 5),
+            (8, 12483, 1),
+            (9, 1511, 1),
+            (10, 1511, 1),
+            (11, 317, 1),
+            (12, 2357, 1),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+            save["skills"][3]["lifepoints"] = Value::String("5".into());
+        },
+    );
+    let mut one = enter(address, "famitems").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let hp = |c: &Client| c.skills.get(&3).map(|s| s.0).unwrap_or(-1);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+    async fn on_item(one: &mut Client, item: i32) {
+        let slot = one.slot_of(93, item).expect("the item");
+        one.send(spell_on_item(662, 65, slot, item)).await;
+    }
+
+    // Spirit cobra: Ophidian Incubation.
+    summon(&mut one, 12015, 6802, "the spirit cobra summoned").await;
+    let from = one.messages.len();
+    on_item(&mut one, 1511).await;
+    one.until_pinging(Duration::from_secs(10), "a log refused by the cobra", |c| {
+        said(c, from, "You can't use the special move on this item.")
+    })
+    .await;
+    assert_eq!(held(&one, 12436), 5, "the refused special keeps its scroll");
+    let egg_slot = one.slot_of(93, 12483).expect("the penguin egg");
+    on_item(&mut one, 12483).await;
+    one.until_pinging(Duration::from_secs(10), "the egg incubated", |c| {
+        c.slot_of(93, 12117) == Some(egg_slot) && held(c, 12436) == 4
+    })
+    .await;
+    eprintln!("famitems: Ophidian Incubation made the pengatrice egg");
+    dismiss(&mut one, 6802, "the spirit cobra dismissed").await;
+
+    // Pack yak: Winter Storage.
+    summon(&mut one, 12093, 6873, "the pack yak summoned").await;
+    let from = one.messages.len();
+    on_item(&mut one, 1511).await;
+    one.until_pinging(Duration::from_secs(10), "the log banked", |c| {
+        said(c, from, "The pack yak has sent an item to your bank.")
+            && held(c, 1511) == 1
+            && held(c, 12435) == 4
+    })
+    .await;
+    eprintln!("famitems: Winter Storage banked a log");
+    dismiss(&mut one, 6873, "the pack yak dismissed").await;
+
+    // Bunyip: Swallow Whole and its heal.
+    summon(&mut one, 12029, 6813, "the bunyip summoned").await;
+    let from = one.messages.len();
+    on_item(&mut one, 1511).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "a log refused by the bunyip",
+        |c| {
+            said(
+                c,
+                from,
+                "You can't use this special on an object like that.",
+            )
+        },
+    )
+    .await;
+    let before = hp(&one);
+    on_item(&mut one, 317).await;
+    one.until_pinging(Duration::from_secs(10), "the shrimps swallowed", |c| {
+        held(c, 317) == 0 && held(c, 12438) == 4
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    let eaten = hp(&one);
+    assert!(
+        eaten > before,
+        "Swallow Whole heals the consumable of id + 2 ({before} -> {eaten})"
+    );
+    one.until_pinging(Duration::from_secs(20), "the bunyip's heal", |c| {
+        hp(c) >= eaten + 2
+    })
+    .await;
+    eprintln!(
+        "famitems: Swallow Whole and the bunyip's heal: {before} -> {eaten} -> {}",
+        hp(&one)
+    );
+    dismiss(&mut one, 6813, "the bunyip dismissed").await;
+
+    // Pyre lord: Immense Heat.
+    summon(&mut one, 12816, 7377, "the pyre lord summoned").await;
+    let from = one.messages.len();
+    on_item(&mut one, 1511).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "a log refused by the pyre lord",
+        |c| said(c, from, "You can only use this special on gold bars."),
+    )
+    .await;
+    let opened = one.opened.len();
+    on_item(&mut one, 2357).await;
+    one.until_pinging(Duration::from_secs(10), "the jewellery interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 446) && held(c, 12829) == 4
+    })
+    .await;
+    eprintln!("famitems: Immense Heat opened the jewellery interface");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// The incubator (docs/summoning.md, "The incubator"): Yanille's incubator
 /// (28352 at 2581, 3079, the one the cache's map places; varbit 4221 shows
 /// the "Take-egg"/"Inspect" incubator 28359 when it is 1).
@@ -18360,7 +18535,7 @@ async fn familiar_classes_scenario(address: std::net::SocketAddr, saves: &std::p
 ///   "Nothing interesting happens.", raw shrimps are eaten ("Your pet
 ///   happily eats the Raw shrimps."), and "Pick-up" (NPC option 1) puts it
 ///   back.
-/// - A save naming a familiar whose class is not installed (6873): the
+/// - A save naming a familiar whose class is not installed (6825, a dreadfowl): the
 ///   login succeeds, nothing is spawned, and the save writes it back.
 async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
@@ -18726,18 +18901,18 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.writer.close(1000, "logout").await.unwrap();
     two.writer.close(1000, "logout").await.unwrap();
 
-    // A save naming a familiar whose class is not installed (6873, a pack
-    // yak): the login succeeds, the familiar is not spawned, and the next
+    // A save naming a familiar whose class is not installed (6825, a
+    // dreadfowl): the login succeeds, the familiar is not spawned, and the next
     // save writes it back unchanged.
-    let held = serde_json::json!({"originalId": "6873", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
+    let held = serde_json::json!({"originalId": "6825", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
     write_save_with(&players, "traceone", "famthree", start, &[], |save| {
         save["familiarManager"] = serde_json::json!({"petDetails": {}, "familiar": held.clone()});
     });
     let mut three = enter(address, "famthree").await;
     three.pump(Duration::from_secs(3)).await;
     assert!(
-        nearest_npcs(&three, &[6873, 6874]).is_empty(),
-        "no pack yak is spawned"
+        nearest_npcs(&three, &[6825, 6826]).is_empty(),
+        "no dreadfowl is spawned"
     );
     let earlier = save_stamp(&players, "famthree");
     three.writer.close(1000, "logout").await.unwrap();

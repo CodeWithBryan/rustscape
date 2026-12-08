@@ -31,6 +31,7 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     public abstract int[] getIds();
     public boolean special(FamiliarSpecial special) { return specialMove(special); }
     protected void handleFamiliarTick() { }
+    public void tick() { W.emit("npc_tick"); }
     public void familiarTick() { handleFamiliarTick(); }
     public void adjustPlayerBattle(final core.game.node.entity.combat.BattleState state) { }
     public boolean executeSpecialMove(FamiliarSpecial special) { W.emit("execute_special_move", W.key(special.getNode())); return W.flag("execute"); }

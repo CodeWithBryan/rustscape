@@ -942,6 +942,29 @@ impl Live {
     /// familiar.
     pub fn familiar_npc_tick(&mut self, npc: &P) -> Option<crate::world::npc::Result<()>> {
         let familiar = self.familiar_of_npc(npc.node())?;
+        let result = self.familiar_npc_super_tick(npc, &familiar);
+        // The class's tick() override after super.tick() (the bunyip's
+        // heal), whichever way the base returned.
+        if let (Ok(()), Class::Content(class)) = (&result, familiar.class()) {
+            let mut host = specials::SpecialHost {
+                live: self,
+                familiar: Some(familiar.clone()),
+            };
+            let ticked = sp::ticked(&mut host, class);
+            self.drain_all();
+            if let Err(e) = ticked {
+                return Some(Err(crate::world::npc::Error::Binding(format!("{e:?}"))));
+            }
+        }
+        Some(result)
+    }
+
+    /// `Familiar`'s `NPC.tick()` (`super.tick()` of a class overriding it).
+    fn familiar_npc_super_tick(
+        &mut self,
+        npc: &P,
+        familiar: &Familiar<Live>,
+    ) -> crate::world::npc::Result<()> {
         let fail = |e: Error| crate::world::npc::Error::Binding(format!("{e:?}"));
         // NPC.tick: an inactive region calls onRegionInactivity (the
         // familiar's call()) and nothing else.
@@ -953,12 +976,12 @@ impl Live {
         if !active {
             let result = familiar.on_region_inactivity(self).map_err(fail);
             self.drain_all();
-            return Some(result);
+            return result;
         }
         let result = familiar.handle_tick_actions(self);
         self.drain_all();
         if let Err(e) = result {
-            return Some(Err(fail(e)));
+            return Err(fail(e));
         }
         // A dismissed familiar's NPC was cleared: no Entity.tick.
         let still = self
@@ -968,13 +991,13 @@ impl Live {
             .get(&npc.node())
             .is_some_and(|row| row.active);
         if !still {
-            return Some(Ok(()));
+            return Ok(());
         }
         // Entity.tick (walking, timers, masks): the NPC kernel with the
         // familiar's NPC fields made inert (no random walk, no return to its
         // spawn, no aggression, no forced chat), so its handleTickActions,
         // which the familiar's replaced, changes nothing.
-        Some(self.npc_tick_of(npc))
+        self.npc_tick_of(npc)
     }
 
     /// `FamiliarManager.parse(familiarData)` of the save file just loaded.
@@ -2109,6 +2132,21 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
         };
+        // An inventory item as the node (the 662 packet on an item) comes
+        // with no entity node and the item (with its slot).
+        if let (None, Some(item)) = (special.node.as_ref(), special.item) {
+            let node = sp::items::ItemNode {
+                id: item.id,
+                amount: item.amount,
+                slot: item.slot,
+            };
+            return match sp::special_move_on_item(&mut host, class, node) {
+                Some(result) => result.map_err(specials::to_framework),
+                None => refuse(
+                    "Familiar.executeSpecialMove with an item for a class whose special takes none",
+                ),
+            };
+        }
         sp::special_move(&mut host, class, special.node.as_ref()).map_err(specials::to_framework)
     }
     fn ids(&mut self, familiar: &Familiar<Self>) -> Result<Vec<i32>> {
@@ -2139,6 +2177,12 @@ impl fm::Host for Live {
             }
             Class::Content(sp::Class::Void(sp::Void::Torcher)) => {
                 "VoidTorcherNPC.configureFamiliar (the \"strike\" option handler)"
+            }
+            Class::Content(sp::Class::Bunyip) => {
+                "BunyipNPC.configureFamiliar (raw fish on the bunyip for water runes)"
+            }
+            Class::Content(sp::Class::PyreLord) => {
+                "PyreLordNPC.configureFamiliar (PyreLordFiremake: logs on the pyre lord)"
             }
             _ => return Ok(()),
         };

@@ -19,6 +19,7 @@
 
 pub mod combat;
 pub mod drops;
+pub mod items;
 pub mod other;
 pub mod support;
 pub use combat::{Battle, Counter, Void};
@@ -107,6 +108,13 @@ pub struct Projectile {
     pub delay: i32,
     pub angle: i32,
     pub speed: Option<i32>,
+}
+
+/// The `core.api.Container` a `removeItem` names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holder {
+    Inventory,
+    Bank,
 }
 
 /// `CombatStyle` as the classes name it.
@@ -271,6 +279,11 @@ pub enum Class {
     SpiritSpider,
     Macaw,
     FruitBat,
+    // ---- the classes of `items` (see there)
+    SpiritCobra,
+    PackYak,
+    Bunyip,
+    PyreLord,
 }
 
 /// The three `ElementalTitanNPC` classes.
@@ -334,7 +347,7 @@ impl Class {
     /// Every class, in the class scan's order of the pinned build
     /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
     /// their `newInstance` order).
-    pub const ALL: [Class; 65] = [
+    pub const ALL: [Class; 69] = [
         Class::AbyssalLurker,
         Class::AbyssalParasite,
         Class::AlbinoRat,
@@ -342,6 +355,7 @@ impl Class {
         Class::BarkerToad,
         Class::BloatedLeech,
         Class::BullAnt,
+        Class::Bunyip,
         Class::Cockatrice(Gaze::Cockatrice),
         Class::Cockatrice(Gaze::Guthatrice),
         Class::Cockatrice(Gaze::Zamatrice),
@@ -374,9 +388,12 @@ impl Class {
         Class::Minotaur(Metal::Rune),
         Class::ElementalTitan(Element::Moss),
         Class::ObsidianGolem,
+        Class::PackYak,
         Class::PrayingMantis,
+        Class::PyreLord,
         Class::RavenousLocust,
         Class::SmokeDevil,
+        Class::SpiritCobra,
         Class::SpiritDagannoth,
         Class::SpiritJelly,
         Class::SpiritKalphite,
@@ -478,6 +495,9 @@ impl Class {
             | Class::ForgeRegent
             | Class::Void(_) => combat::name(self),
             Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::name(self),
+            Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
+                items::name(self)
+            }
             Class::Cockatrice(gaze) => match gaze {
                 Gaze::Cockatrice => {
                     "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
@@ -649,6 +669,9 @@ impl Class {
             | Class::ForgeRegent
             | Class::Void(_) => combat::construction(self),
             Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::construction(self),
+            Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
+                items::construction(self)
+            }
             other => other::construction(other),
         }
     }
@@ -884,6 +907,33 @@ pub trait Host {
     /// One `nextInt(bound)` of `Collections.shuffle`'s random (unrecorded).
     fn shuffle_draw(&mut self, bound: i32) -> Result<i32>;
 
+    /// `Container.replace(item, slot)` of the player's inventory.
+    fn inventory_replace(&mut self, player: &Self::Node, item: Item, slot: i32) -> Result<()>;
+    /// `item.getDefinition().getConfiguration(BANKABLE, true)` (unrecorded).
+    fn bankable(&mut self, id: i32) -> Result<bool>;
+    /// `item.getDefinition().isUnnoted()` (unrecorded).
+    fn unnoted(&mut self, id: i32) -> Result<bool>;
+    /// `item.getNoteChange()` (unrecorded).
+    fn note_change(&mut self, id: i32) -> Result<i32>;
+    /// `ContentAPI.addItem(player, id, amount, Container.BANK)`.
+    fn bank_add(&mut self, player: &Self::Node, id: i32, amount: i32) -> Result<bool>;
+    /// `ContentAPI.removeItem(player, item, container)`.
+    fn container_remove(&mut self, player: &Self::Node, holder: Holder, item: Item)
+    -> Result<bool>;
+    /// `PlayerMonitor.log(player, LogType.DUPE_ALERT, text)`.
+    fn dupe_alert(&mut self, player: &Self::Node, text: &str) -> Result<()>;
+    /// `player.getDialogueInterpreter().close()`.
+    fn close_dialogue(&mut self, player: &Self::Node) -> Result<()>;
+    /// `Consumables.getConsumableById(id).getConsumable() != null`; a
+    /// missing entry is `Error::Null`.
+    fn cooked_consumable(&mut self, id: i32) -> Result<bool>;
+    /// `CookableItems.forId(id).level`; a missing row is `Error::Null`.
+    fn cook_level(&mut self, id: i32) -> Result<i32>;
+    /// `getConsumableById(id).getConsumable().getHealthEffectValue(player)`.
+    fn health_effect(&mut self, player: &Self::Node, id: i32) -> Result<i32>;
+    /// `JewelleryCrafting.open(player)`.
+    fn open_jewellery(&mut self, player: &Self::Node) -> Result<()>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
@@ -1081,6 +1131,9 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
         | Class::ForgeRegent
         | Class::Void(_) => combat::special_move(h, class, node),
         Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::special_move(h, class),
+        Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
+            items::special_move(h, class, items::Node::Entity(node))
+        }
         other => other::special_move(h, other, node),
     }
 }
@@ -1356,6 +1409,9 @@ pub fn passive_action<H: Host>(h: &mut H, class: Class) -> Result<()> {
 /// The class's `visualizeSpecialMove()` override, if it has one (true when
 /// it ran in place of `Familiar`'s).
 pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
+    if items::visualize_override(h, class)? {
+        return Ok(true);
+    }
     match class {
         Class::GraniteCrab => {
             let owner = h.owner()?;
@@ -1388,7 +1444,25 @@ pub fn familiar_tick<H: Host>(h: &mut H, class: Class) -> Result<()> {
 /// The field initializers the class's constructor runs (a prototype's and
 /// each `construct`ed instance's).
 pub fn constructed<H: Host>(h: &mut H, class: Class) -> Result<()> {
-    drops::constructed(h, class)
+    drops::constructed(h, class)?;
+    items::constructed(h, class)
+}
+
+/// The class's `specialMove(special)` for a special whose node is an
+/// inventory item (the 662 packet on an item): the item classes take it;
+/// `None` for every other class (not ported: the live world refuses it by
+/// name).
+pub fn special_move_on_item<H: Host>(
+    h: &mut H,
+    class: Class,
+    item: items::ItemNode,
+) -> Option<Result<bool>> {
+    items::is_item_class(class).then(|| items::special_move(h, class, items::Node::Item(item)))
+}
+
+/// What the class's `tick()` override does after `super.tick()`.
+pub fn ticked<H: Host>(h: &mut H, class: Class) -> Result<()> {
+    items::ticked(h, class)
 }
 
 /// The class's `adjustPlayerBattle(state)` (`Familiar`'s is empty).
