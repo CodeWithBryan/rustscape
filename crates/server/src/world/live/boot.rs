@@ -618,9 +618,17 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_farming()?;
+    live.install_patch_options()?;
+    live.install_dig_up_dialogue()?;
+    live.install_sacks()?;
     live.install_hunter()?;
     // ImplingJarListener (an InteractionListener of the contentInterfaces scan).
     live.install_impling_jars()?;
+    // PitfallListeners (an InteractionListener of the contentInterfaces scan).
+    live.install_pitfalls()?;
+    // CommonKebbitEast and PolarKebbitHunting (HunterTracking plugins).
+    live.install_tracking()?;
     live.install_runecrafting()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]

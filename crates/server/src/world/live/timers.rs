@@ -69,6 +69,9 @@ pub struct TimerWorld {
     /// NPCs whose `SkillRestore` was registered on joining the live timers
     /// (the start-up has no port of its hooks: [`Live::with_npc_timers`]).
     pub npc_restore: std::collections::HashSet<Node>,
+    /// FarmingPatch's definitions and the farming varbits' layouts
+    /// (super::farming), once installed.
+    pub farming: Option<std::sync::Arc<super::farming::FarmingDefs>>,
 }
 
 /// A call of a timer registered while a save file was parsed, made right
@@ -81,6 +84,8 @@ pub enum TimerCall {
     SkullIcon(P, i32),
     Skulled(P, bool),
     ResetSkull(P),
+    /// A varp a parsed CropGrowth set (super::farming): its frame.
+    Varp(P, i32, i32),
 }
 
 fn refused<T>(what: &str) -> Result<T> {
@@ -943,6 +948,8 @@ pub struct Saving<'a> {
     pub book: i32,
     pub rest: super::inner::Rest,
     pub failures: Vec<String>,
+    /// The file's player for a CropGrowth's save or parse (super::farming).
+    pub farming: super::farming::SavingFarming,
 }
 
 impl content::Host for Saving<'_> {
@@ -1293,7 +1300,10 @@ impl Live {
 
     /// `timers.processTimers()`.
     pub fn process_timers_of(&mut self, p: &P) -> Result<()> {
-        self.with_timers(p, |natives, manager| manager.process(&mut (), natives))
+        // CropGrowth runs beside the engine timers (super::farming).
+        self.with_timers(p, |natives, manager| {
+            manager.process(&mut (), &mut super::farming::Farmed { inner: natives })
+        })
     }
 
     /// `hasTimerActive(entity, identifier)` for a live player.
@@ -1354,6 +1364,12 @@ impl Live {
                     skull::answers::set_skulled(self, &p.0, value).map_err(|e| format!("{e:?}"))
                 }
                 TimerCall::ResetSkull(p) => skull::reset(self, &p.0).map_err(|e| format!("{e:?}")),
+                TimerCall::Varp(p, id, value) => {
+                    if self.inner.players.contains_key(&p.node()) {
+                        self.inner.queue_native(&p, updates::varp(id, value));
+                    }
+                    Ok(())
+                }
             };
             if let Err(e) = result {
                 self.inner

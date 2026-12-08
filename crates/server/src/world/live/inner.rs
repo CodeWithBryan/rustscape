@@ -352,7 +352,7 @@ impl Inner {
     pub fn environment_run<T>(
         &mut self,
         p: &P,
-        f: impl FnOnce(&Player, &State, &mut Environment<'_, LiveTimers<'_, '_>, Rest>) -> T,
+        f: impl FnOnce(&Player, &State, &mut Environment<'_, LiveTimers<'_, '_, '_>, Rest>) -> T,
     ) -> T {
         let player = self.canonical(p).player.clone();
         // The timers of the file: content::Natives over the save host
@@ -369,6 +369,7 @@ impl Inner {
         let registry = self.timers.registry.clone();
         let first = !self.timers.registered;
         self.timers.registered = true;
+        let farming = self.saving_farming(p);
         let mut saving = super::timers::Saving {
             ticks: self.ticks,
             players,
@@ -388,14 +389,19 @@ impl Inner {
                 slayer: None,
             },
             failures: Vec::new(),
+            farming,
         };
-        let mut timers = timers::content::Natives {
+        let mut natives = timers::content::Natives {
             host: &mut saving,
             entity: p.clone(),
             registry,
         };
-        if first && let Err(e) = super::timers::register_all(&mut timers) {
+        let mut timers = super::farming::Farmed {
+            inner: &mut natives,
+        };
+        if first && let Err(e) = super::timers::register_all(timers.inner) {
             timers
+                .inner
                 .host
                 .lines
                 .push(format!("ClassScanner.loadTimers: {e:?}"));
@@ -542,6 +548,19 @@ impl interfaces::Context for Inner {
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result.map(|_| ());
             }
+            // ToolLeprechaunInterface's onOpen(125)
+            // (super::items::leprechaun): `openSingleTab(player, 126)`.
+            if callback
+                .value::<super::items::leprechaun::StoreListener>()
+                .is_some_and(|l| *l == super::items::leprechaun::StoreListener::Open)
+            {
+                let p = self.current()?;
+                let manager = self.canonical(&p).player.manager();
+                let side = self
+                    .registry
+                    .component(crate::world::farming::leprechaun::TOOLS_SIDE);
+                return interfaces::open_single_tab(self, &manager, &side).map(|_| ());
+            }
             // SilverCraftingListener's onOpen(438)
             // (super::items::crafting_stations).
             if let Some(result) = self.silver_open_listener(&callback) {
@@ -594,6 +613,17 @@ impl interfaces::Context for Inner {
             if welcome {
                 let p = self.current()?;
                 return social::Host::is_locked(self, &p, "login").map_err(ui_error_debug);
+            }
+            // ToolLeprechaunInterface's onClose(125)
+            // (super::items::leprechaun): `closeTabInterface(player)`, true.
+            if callback
+                .value::<super::items::leprechaun::StoreListener>()
+                .is_some_and(|l| *l == super::items::leprechaun::StoreListener::Close)
+            {
+                let p = self.current()?;
+                let manager = self.canonical(&p).player.manager();
+                interfaces::close_single_tab(self, &manager)?;
+                return Ok(true);
             }
             return Err(refused_listener(id, "onClose"));
         }
@@ -2216,4 +2246,5 @@ impl settings::Context for Rest {
 
 /// The timers of a save file: the engine timers (`timers::content`) over
 /// the save host ([`super::timers::Saving`]).
-pub type LiveTimers<'n, 's> = timers::content::Natives<'n, super::timers::Saving<'s>>;
+pub type LiveTimers<'w, 'n, 's> =
+    super::farming::Farmed<'w, timers::content::Natives<'n, super::timers::Saving<'s>>>;

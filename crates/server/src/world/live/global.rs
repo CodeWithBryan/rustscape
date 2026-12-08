@@ -2135,10 +2135,24 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // CropHarvester.handle and InspectionHandler.handle.
+                super::scenery::SceneryPlugin::Patch(plugin) => match call.target.as_ref() {
+                    Some(patch) => self
+                        .patch_option(&p, plugin, patch, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // HunterPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Hunter => match call.target.as_ref() {
                     Some(object) => self
                         .hunter_scenery_option(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // HunterTracking.handle(player, node, option).
+                super::scenery::SceneryPlugin::Tracking(kind) => match call.target.as_ref() {
+                    Some(object) => self
+                        .tracking_handle(&p, kind, object, &call.option)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },

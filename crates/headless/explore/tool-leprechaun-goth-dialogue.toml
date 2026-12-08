@@ -1,0 +1,7 @@
+# The Goth leprechaun (ToolLeprechaunGothDialogue, docs/farming.md): the tool
+# leprechaun's lines with other expressions. The trip to Winkin's Farm is
+# refused by name (the Vinesweeper minigame is not ported).
+[[target]]
+npc = 8000
+label = "Goth leprechaun"
+reach = ["What can you store?", "Ye must be dafter than ye look"]

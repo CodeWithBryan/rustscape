@@ -120,6 +120,8 @@ pub enum SceneryPlugin {
     Churn,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
     Loom,
+    /// CropHarvester and InspectionHandler (super::items::farming).
+    Patch(super::items::farming::PatchPlugin),
     /// GnomeStrongholdCourse and BarbarianOutpostCourse (super::items::agility).
     Agility(super::items::agility::CoursePlugin),
     /// HunterPlugin (super::items::hunter).
@@ -130,6 +132,8 @@ pub enum SceneryPlugin {
     Obelisk,
     /// SummoningTrainingRoom (super::items::summoning).
     TrainingRoom,
+    /// HunterTracking's subclasses (super::items::tracking).
+    Tracking(crate::world::hunter::tracking::Kind),
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -146,11 +150,13 @@ impl SceneryPlugin {
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
+            Self::Patch(plugin) => plugin.class(),
             Self::Agility(course) => course.class(),
             Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
             Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
+            Self::Tracking(kind) => crate::world::hunter::tracking::class_of(kind),
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -170,7 +176,9 @@ impl SceneryPlugin {
             | Self::Loom
             | Self::Obelisk
             | Self::TrainingRoom
-            | Self::Agility(_) => true,
+            | Self::Patch(_)
+            | Self::Agility(_)
+            | Self::Tracking(_) => true,
             // HunterPlugin.isWalk(): false.
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
@@ -194,7 +202,9 @@ impl SceneryPlugin {
             | Self::Loom
             | Self::Obelisk
             | Self::TrainingRoom
-            | Self::Agility(_) => false,
+            | Self::Patch(_)
+            | Self::Agility(_)
+            | Self::Tracking(_) => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
@@ -216,10 +226,12 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
+            | Self::Patch(_)
             | Self::Agility(_)
             | Self::Hunter
             | Self::Obelisk
-            | Self::TrainingRoom => true,
+            | Self::TrainingRoom
+            | Self::Tracking(_) => true,
             Self::Runecrafting => true,
         }
     }
@@ -254,6 +266,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Anvil);
+        }
+        if let Some(plugin) = handler.value::<super::items::farming::PatchPlugin>() {
+            return Ok(SceneryPlugin::Patch(*plugin));
         }
         if handler
             .value::<super::items::stalls::StallPlugin>()
@@ -308,6 +323,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Hunter);
+        }
+        if let Some(plugin) = handler.value::<super::items::tracking::TrackingPlugin>() {
+            return Ok(SceneryPlugin::Tracking(plugin.0));
         }
         if let Some(course) = handler.value::<super::items::agility::CoursePlugin>() {
             return Ok(SceneryPlugin::Agility(*course));

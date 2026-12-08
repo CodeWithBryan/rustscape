@@ -1181,20 +1181,37 @@ impl sets::Host for CommandHost<'_> {
     fn get_varbit(&mut self, _: &P, _: i32) -> Result<i32> {
         refuse("core.api.getVarbit from a command set")
     }
-    fn start_timer(&mut self, _: &P, _: Timer) -> Result<()> {
-        refuse("getOrStartTimer (farming and brewing timers) from a command set")
+    fn start_timer(&mut self, p: &P, timer: Timer) -> Result<()> {
+        match timer {
+            // getOrStartTimer<CropGrowth> (super::farming).
+            Timer::CropGrowth => self.live.with_crops(p, |_, _| Ok(())).map_err(bind),
+            _ => refuse("getOrStartTimer (compost and brewing timers) from a command set"),
+        }
     }
-    fn patches(&mut self, _: &P) -> Result<i32> {
-        refuse("farming patches from a command set")
+    fn patches(&mut self, p: &P) -> Result<i32> {
+        self.live
+            .with_crops(p, |c, _| Ok(c.patches.len() as i32))
+            .map_err(bind)
     }
-    fn set_next_growth(&mut self, _: &P, _: i32, _: i64) -> Result<()> {
-        refuse("farming patches from a command set")
+    fn set_next_growth(&mut self, p: &P, patch: i32, value: i64) -> Result<()> {
+        self.live
+            .with_crops(p, |c, _| {
+                c.patches[patch as usize].1.next_growth = value;
+                Ok(())
+            })
+            .map_err(bind)
     }
-    fn set_disease_mod(&mut self, _: &P, _: i32, _: i32) -> Result<()> {
-        refuse("farming patches from a command set")
+    fn set_disease_mod(&mut self, p: &P, patch: i32, value: i32) -> Result<()> {
+        self.live
+            .with_crops(p, |c, _| {
+                c.patches[patch as usize].1.disease_mod = value;
+                Ok(())
+            })
+            .map_err(bind)
     }
-    fn crop_run(&mut self, _: &P) -> Result<bool> {
-        refuse("farming patches from a command set")
+    fn crop_run(&mut self, p: &P) -> Result<bool> {
+        // `state.run(player)` called directly, outside the timer manager.
+        self.live.with_crops(p, |c, h| c.run(h)).map_err(bind)
     }
     fn bins(&mut self, _: &P) -> Result<i32> {
         refuse("compost bins from a command set")

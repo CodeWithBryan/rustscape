@@ -1516,6 +1516,40 @@ impl Live {
         Some(result.map_err(bind))
     }
 
+    /// `ForceMovement.run(player, start, destination, WALK_ANIMATION,
+    /// animation, direction, pathSpeed)` for other content (the pitfall's
+    /// jump): the movement is a world pulse kept and run as a shortcut's
+    /// plain ForceMovement is.
+    pub fn force_movement_run(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        destination: fm::Location,
+        animation: i32,
+        direction: fm::Direction,
+        speed: i32,
+    ) -> Bound<()> {
+        let statics = self.round.agility.statics.clone().unwrap_or_default();
+        let walk = statics.walk_animation.clone();
+        let mut host = Agile::new(self, Some(p.clone()));
+        let form = fm::RunForm::PathSpeed(
+            Some(walk),
+            Some(fm::create_animation(animation)),
+            Some(direction),
+            speed,
+        );
+        let ran = fm::run_static(
+            &mut host,
+            &statics,
+            Some(p.node()),
+            Some(start),
+            Some(destination),
+            form,
+        );
+        self.inner.drain(p);
+        ran.map(|_| ()).map_err(bind)
+    }
+
     /// SteppingStoneShortcut's queued script.
     pub fn agility_stepping_queued(
         &mut self,
@@ -1688,7 +1722,7 @@ impl Live {
 
 /// Whether a foreign chunk flag key is a scenery animation's.
 pub fn owns_flag(key: usize) -> bool {
-    key >= ANIMATION_BASE
+    key >= ANIMATION_BASE && !super::super::graphics::owns_flag(key)
 }
 
 /// A StileShortcut or grapple handler in the InteractionListeners registry.

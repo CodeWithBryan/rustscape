@@ -94,6 +94,14 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.silver_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // ToolLeprechaunInterface's on(125) and on(126)
+        // (super::items::leprechaun).
+        if let Some(result) = self
+            .live
+            .leprechaun_listener(&callback, player, Some(button))
+        {
+            return result.map_err(ui);
+        }
         let Some(listener) = callback.value::<registry::Listener>().map(|l| *l) else {
             return Err(interfaces::Error::Binding(
                 "a button listener this world did not register".into(),
