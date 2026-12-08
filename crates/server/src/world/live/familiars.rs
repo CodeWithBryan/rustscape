@@ -2076,6 +2076,12 @@ impl fm::Host for Live {
             Class::Content(sp::Class::GiantEnt) => {
                 "GiantEntNPC.configureFamiliar (pure essence on the giant ent)"
             }
+            Class::Content(sp::Class::UnicornStallion) => {
+                "UnicornStallionNPC.configureFamiliar (the \"cure\" option handler)"
+            }
+            Class::Content(sp::Class::SmokeDevil) => {
+                "SmokeDevilNPC.configureFamiliar (the \"flames\" option handler)"
+            }
             _ => return Ok(()),
         };
         self.inner.not_ported.default_answer(what);

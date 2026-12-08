@@ -181,6 +181,7 @@ pub fn owner_special_graphics(class: Class) -> Option<i32> {
         Class::WarTortoise => Some(1310),
         Class::Wolpertinger | Class::ElementalTitan(Element::Ice) => Some(1306),
         Class::HoneyBadger => Some(1399),
+        Class::UnicornStallion => Some(1298),
         _ => None,
     }
 }

@@ -79,6 +79,10 @@ public final class Oracle {
             case "SpiritMosquitoNPC": return new SpiritMosquitoNPC();
             case "DesertWyrmNPC": return new DesertWyrmNPC();
             case "StrangerPlantNPC": return new StrangerPlantNPC();
+            case "BloatedLeechNPC": return new BloatedLeechNPC();
+            case "UnicornStallionNPC": return new UnicornStallionNPC();
+            case "SpiritTzKihNPC": return new SpiritTzKihNPC();
+            case "SmokeDevilNPC": return new SmokeDevilNPC();
             case "SpiritCockatrice": return cockatrices.new SpiritCockatrice();
             case "SpiritGuthatrice": return cockatrices.new SpiritGuthatrice();
             case "SpiritZamatrice": return cockatrices.new SpiritZamatrice();
@@ -118,10 +122,17 @@ public final class Oracle {
     private static JSONArray run(JSONObject c) throws Exception {
         W.state = (JSONObject) new JSONParser().parse(((JSONObject) c.get("state")).toJSONString());
         W.pulses.clear();
+        W.nodes.clear();
         W.trace = new JSONArray();
         Player owner = new Player();
         owner.key = "p";
         setLocation(owner, W.location("p"));
+        W.nodes.put("p", owner);
+        for (String extra : new String[] {"a", "b"}) {
+            NPC npc = new NPC(1, W.location("f"));
+            npc.key = extra;
+            W.nodes.put(extra, npc);
+        }
         if (W.flag("cutscene")) owner.attributes.put("in-cutscene", new CutscenePlugin());
         if (W.flag("wolfDial")) owner.attributes.put("wolf-dial", new DialoguePlugin());
         Familiar familiar = null;
@@ -144,6 +155,8 @@ public final class Oracle {
                         for (int id : familiar.getIds()) ids.add(id);
                         value = W.list(ids, familiar.text(), familiar.isPoisonImmune(), familiar.getCombatStyle().name(), boosts);
                         target = target(W.state);
+                        W.nodes.put("f", familiar);
+                        if (target != null) W.nodes.put("t", target);
                         break;
                     }
                     case "special":

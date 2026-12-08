@@ -46,7 +46,8 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     public boolean isOwnerAttackable() { W.emit("is_owner_attackable"); return W.flag("ownerAttackable"); }
     public Location getSpawnLocation() { W.emit("familiar_spawn_location"); return null; }
     public void visualizeSpecialMove() { W.emit("visualize_special_move"); }
-    public boolean canCombatSpecial(Entity target) { W.emit("can_combat_special", W.key(target)); return W.flag("canCombatSpecial"); }
+    public boolean canCombatSpecial(Entity target) { W.emit("can_combat_special", W.key(target)); return W.combatable(target); }
+    public boolean canCombatSpecial(Entity target, boolean message) { W.emit("can_combat_special", W.key(target), message); return W.combatable(target); }
     public boolean canAttack(Entity target) { W.emit("can_attack", W.key(target)); return W.flag("canAttack"); }
     public void sendFamiliarHit(Entity target, int maxHit, core.game.world.update.flag.context.Graphics graphics) {
         W.emit("send_familiar_hit", W.key(target), maxHit, graphics == null ? null : W.gfx(graphics));

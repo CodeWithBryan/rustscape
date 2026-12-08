@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests()
+    return out + skilling_requests() + other_requests() + support_requests()
 
 
 SKILLING = [
@@ -182,6 +182,44 @@ def other_requests():
             for level in [0, 1, 99, 2147483647]:
                 out.append(skilling(name, ident, base(level=level), ["special"]))
         out.append(skilling(name, ident, base(attackAnim=7260), ["special", "special", "pulse", "pulse", "visualize"]))
+    return out
+
+
+SUPPORT = [("BloatedLeechNPC", [6843, 6844]), ("UnicornStallionNPC", [6822, 6823]), ("SpiritTzKihNPC", [7361, 7362]),
+           ("SmokeDevilNPC", [6865, 6866])]
+LEECH_LEVELS = [(40, None), (40, [i * 2 for i in range(24)]), (1, [0] * 24), (99, [99] * 24), (7, [7, 6, 8, 0, -1, 7] * 4),
+                (5, [4] * 24), (2147483647, [0] * 24)]
+LOCALS = [[], ["t"], ["t", "a"], ["a", "t", "b"], ["p", "f"], ["f", "a"], ["p"], ["a", "b"], ["p", "t", "a"], ["f", "p", "t", "a"],
+          ["p", "p", "a"], ["f", "f"], ["a", "a", "b"]]
+COMBATABLE = [None, ["a"], ["t"], ["t", "a", "b"], []]
+
+
+def support_requests():
+    out = []
+    for name, ids in SUPPORT:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(), []))
+        out.append(skilling(name, ident, base(), ["text", "visualize"]))
+        for kind in ["npc", "player", "other", None]:
+            out.append(skilling(name, ident, base(target=kind, ownerAttackable=True), ["special", "special"]))
+        if name == "BloatedLeechNPC":
+            for level, dynamic in LEECH_LEVELS:
+                for draws in [[1], [5], [3, 2]]:
+                    out.append(skilling(name, ident, base(level=level, dynamicLevels=dynamic, draws=draws), ["special"]))
+            out.append(skilling(name, ident, base(dynamicLevels=[0] * 24, draws=[]), ["special"]))
+        if name == "UnicornStallionNPC":
+            for hp in [10, 99, 7, 6, 0, -5, 2147483647]:
+                out.append(skilling(name, ident, base(target="player", maxHp=hp), ["special"]))
+        if name in ("SpiritTzKihNPC", "SmokeDevilNPC"):
+            for local in LOCALS:
+                for combatable in COMBATABLE:
+                    for attackable in ([True, False] if name == "SmokeDevilNPC" else [True]):
+                        state = base(local=local, ownerAttackable=attackable, draws=[1, 5, 0, 6, 2, 3])
+                        if combatable is not None:
+                            state["combatable"] = combatable
+                        out.append(skilling(name, ident, state, ["special"]))
+            out.append(skilling(name, ident, base(local=["a", "b"], canCombatSpecial=False, ownerAttackable=True), ["special"]))
     return out
 
 

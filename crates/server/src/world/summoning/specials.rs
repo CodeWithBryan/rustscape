@@ -18,6 +18,7 @@
 //! See docs/summoning.md.
 
 pub mod other;
+pub mod support;
 pub use other::{allowed, gaze_skill, is_charged, owner_special_graphics, text};
 
 /// A tile.
@@ -30,6 +31,8 @@ pub enum Error {
     Null,
     /// `ClassCastException` (`(Entity) special.getNode()` of a plain node).
     Cast,
+    /// `IndexOutOfBoundsException` (`SpiritTzKihNPC`'s list read).
+    Index,
     /// A service of the binding failed.
     Binding(String),
 }
@@ -231,6 +234,11 @@ pub enum Class {
     DesertWyrm,
     StrangerPlant,
     Cockatrice(Gaze),
+    // ---- the classes of `support` (see there)
+    BloatedLeech,
+    UnicornStallion,
+    SpiritTzKih,
+    SmokeDevil,
 }
 
 /// The three `ElementalTitanNPC` classes.
@@ -294,12 +302,13 @@ impl Class {
     /// Every class, in the class scan's order of the pinned build
     /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
     /// their `newInstance` order).
-    pub const ALL: [Class; 50] = [
+    pub const ALL: [Class; 54] = [
         Class::AbyssalLurker,
         Class::AbyssalParasite,
         Class::AlbinoRat,
         Class::ArcticBear,
         Class::BarkerToad,
+        Class::BloatedLeech,
         Class::BullAnt,
         Class::Cockatrice(Gaze::Cockatrice),
         Class::Cockatrice(Gaze::Guthatrice),
@@ -330,6 +339,7 @@ impl Class {
         Class::ElementalTitan(Element::Moss),
         Class::ObsidianGolem,
         Class::PrayingMantis,
+        Class::SmokeDevil,
         Class::SpiritDagannoth,
         Class::SpiritJelly,
         Class::SpiritKalphite,
@@ -337,11 +347,13 @@ impl Class {
         Class::SpiritLarupia,
         Class::SpiritMosquito,
         Class::SpiritTerrorbird,
+        Class::SpiritTzKih,
         Class::SpiritWolf,
         Class::StrangerPlant,
         Class::SwampTitan,
         Class::TalonBeast,
         Class::ThornySnail,
+        Class::UnicornStallion,
         Class::VampireBat,
         Class::WarTortoise,
         Class::Wolpertinger,
@@ -412,6 +424,10 @@ impl Class {
             Class::SpiritMosquito => "content.global.skill.summoning.familiar.SpiritMosquitoNPC",
             Class::DesertWyrm => "content.global.skill.summoning.familiar.DesertWyrmNPC",
             Class::StrangerPlant => "content.global.skill.summoning.familiar.StrangerPlantNPC",
+            Class::BloatedLeech => "content.global.skill.summoning.familiar.BloatedLeechNPC",
+            Class::UnicornStallion => "content.global.skill.summoning.familiar.UnicornStallionNPC",
+            Class::SpiritTzKih => "content.global.skill.summoning.familiar.SpiritTzKihNPC",
+            Class::SmokeDevil => "content.global.skill.summoning.familiar.SmokeDevilNPC",
             Class::Cockatrice(gaze) => match gaze {
                 Gaze::Cockatrice => {
                     "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
@@ -572,6 +588,10 @@ impl Class {
                 prototype: 7366,
                 ..plain(4900, 12812, 3, STYLE_ACCURATE, &[7365, 7366])
             },
+            Class::BloatedLeech
+            | Class::UnicornStallion
+            | Class::SpiritTzKih
+            | Class::SmokeDevil => support::construction(self),
             other => other::construction(other),
         }
     }
@@ -736,6 +756,16 @@ pub trait Host {
     fn charge(&mut self) -> Result<()>;
     /// `Familiar.isCharged()` (world::familiars).
     fn is_charged(&mut self) -> Result<bool>;
+
+    /// ContentAPI `curePoison(entity)`.
+    fn cure_poison(&mut self, entity: &Self::Node) -> Result<()>;
+    /// ContentAPI `removeTimer(entity, identifier)`.
+    fn remove_timer(&mut self, entity: &Self::Node, identifier: &str) -> Result<()>;
+    /// `RegionManager.getLocalEntities(location, distance)`.
+    fn local_entities(&mut self, at: Loc, distance: i32) -> Result<Vec<Self::Node>>;
+    /// `Familiar.canCombatSpecial(target, false)` (world::familiars): no
+    /// message.
+    fn can_combat_special_quiet(&mut self, target: Option<&Self::Node>) -> Result<bool>;
 
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
@@ -924,6 +954,9 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
                 Metal::Rune => 20,
             };
             bull_rush(h, metal, node, max_hit)
+        }
+        Class::BloatedLeech | Class::UnicornStallion | Class::SpiritTzKih | Class::SmokeDevil => {
+            support::special_move(h, class, node)
         }
         other => other::special_move(h, other, node),
     }

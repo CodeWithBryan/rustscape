@@ -137,8 +137,18 @@
   `RegionManager.getObject` and the fish draw only for a free tile; the
   rat's lock and visualize only after a successful production.
 - The other familiar classes (`world/summoning/specials/other.rs`, the
-  same corpus; live_world `familiarclasses`): the corpus has 1,384 cases,
-  the first 665 unchanged and the 719 cases of these classes after them.
+  same corpus; live_world `familiarclasses`): the corpus has 1,638 cases,
+  the first 665 unchanged and the 719 cases of these classes after them,
+  then the 254 cases of `specials/support.rs` (live_world
+  `familiarsupport`; keep the leech's 24-skill loop reading the static
+  level again for the amount and the maximum, `random(1, 5)` before its
+  self-hit; the unicorn's `(Player)` cast of the node (an NPC or plain node
+  throws ClassCastException, none NullPointerException) and its 7660/1298
+  owner visualize; the Tz-Kih's loop reading index `i` while the list
+  holds at least `i` entities, so a list of exactly one throws
+  IndexOutOfBoundsException after its first target; the smoke devil
+  removing only the first occurrence of itself and of its owner and
+  calling `canCombatSpecial(e, false)`).
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -521,6 +531,28 @@ west of the incubator (2580, 3079, where the egg's use walks the first):
 an option clicked from 2581, 3081 stops the walk at 2578, 3081 without
 arriving, which is not investigated here (the walk, not the incubator).
 
+## Four support classes
+
+`world/summoning/specials/support.rs` ports `BloatedLeechNPC` (Blood
+Drain: `curePoison`, `removeTimer(owner, "disease")`, every drained skill
+raised by a fifth of its static level up to it, then a manual hit of
+`random(1, 5)` on the owner), `UnicornStallionNPC` (Healing Aura on the
+player node: a heal of 15% of the maximum lifepoints; owner visualize
+7660/1298), `SpiritTzKihNPC` (Fireball Assault: up to two hits of 7 on
+the local entities within 8 of the owner) and `SmokeDevilNPC` (Dust
+Cloud: a manual hit of `random(6)` on every entity within 1 of it that
+`canCombatSpecial(e, false)` allows). The new `specials::Host` services
+are `cure_poison` and `remove_timer` (the live timer manager),
+`local_entities` (the special attacks' `RegionManager.getLocalEntities`)
+and `can_combat_special_quiet` (`world::familiars`). The unicorn's "cure"
+and the smoke devil's "flames" `configureFamiliar` plugins are named as
+not ported at boot. The live_world `familiarsupport` scenario (tutorial
+complete, since `handleImpact` misses every hit on a player who has not
+finished it): Blood Drain raises Attack 2 to 4 and hits the owner, Healing
+Aura heals 3 of 20, Dust Cloud out of combat is refused with the
+owner-attackable message, and Fireball Assault with only the owner and
+the familiar around keeps its scroll.
+
 ## Not ported
 
 Here: the pets'
@@ -528,17 +560,19 @@ dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the fifty of `specials` (summoning
+listener, and every familiar class but the fifty-four of `specials` (summoning
 one of their pouches answers `Invalid familiar`): `AbyssalTitanNPC` and
-`SpiritGraahkNPC` (Kotlin), `BeaverNPC`, `BloatedLeechNPC`, `BunyipNPC`,
+`SpiritGraahkNPC` (Kotlin), `BeaverNPC`, `BunyipNPC`,
 `CompostMoundNPC`, `DreadfowlNPC`, `ForgeRegentNPC`, `FruitBatNPC`,
 `GiantChinchompaNPC`, `HydraNPC`, `IronTitanNPC`, `MacawNPC`,
-`PackYakNPC`, `PyreLordNPC`, `RavenousLocustNPC`, `SmokeDevilNPC`,
+`PackYakNPC`, `PyreLordNPC`, `RavenousLocustNPC`,
 `SpiritCobraNPC`, `SpiritScorpionNPC`, `SpiritSpiderNPC`,
-`SpiritTzKihNPC`, `SteelTitanNPC`, `UnicornStallionNPC` and the four
+`SteelTitanNPC` and the four
 classes of `VoidFamiliarNPC`; the `configureFamiliar` bodies of
-`DesertWyrmNPC` ("burrow") and `GiantEntNPC` (pure essence), and
-`GiantEntNPC.modifyFarmingReward`. Of the fifty, the familiar dialogues
+`DesertWyrmNPC` ("burrow"), `GiantEntNPC` (pure essence),
+`UnicornStallionNPC` (the "cure" option) and `SmokeDevilNPC` (the
+"flames" option, whose handler does nothing), and
+`GiantEntNPC.modifyFarmingReward`. Of the fifty-four, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the

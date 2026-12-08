@@ -67,6 +67,10 @@ fn class(name: &str) -> Class {
         "SpiritCoraxatrice" => Class::Cockatrice(Gaze::Coraxatrice),
         "SpiritVulatrice" => Class::Cockatrice(Gaze::Vulatrice),
         "SpiritSaratrice" => Class::Cockatrice(Gaze::Saratrice),
+        "BloatedLeechNPC" => Class::BloatedLeech,
+        "UnicornStallionNPC" => Class::UnicornStallion,
+        "SpiritTzKihNPC" => Class::SpiritTzKih,
+        "SmokeDevilNPC" => Class::SmokeDevil,
         other => panic!("{other}"),
     }
 }
@@ -170,6 +174,9 @@ impl Host for World {
     }
     fn can_combat_special(&mut self, target: Option<&String>) -> Result<bool> {
         self.emit(json!(["can_combat_special", target]));
+        if let Some(keys) = self.state.get("combatable").and_then(Value::as_array) {
+            return Ok(target.is_some_and(|t| keys.contains(&json!(t))));
+        }
         Ok(self.flag("canCombatSpecial"))
     }
     fn visualize_special_move(&mut self) -> Result<()> {
@@ -363,7 +370,13 @@ impl Host for World {
     fn level(&mut self, entity: &String, skill: i32) -> Result<i32> {
         self.emit(json!(["level", entity, skill]));
         let level = World::level(self);
-        Ok(self.number("dynamic", level as i64))
+        let fallback = self.number("dynamic", level as i64);
+        Ok(
+            match self.state.get("dynamicLevels").and_then(Value::as_array) {
+                Some(levels) => levels[skill as usize].as_i64().unwrap() as i32,
+                None => fallback,
+            },
+        )
     }
     fn lifepoints(&mut self, entity: &String) -> Result<i32> {
         self.emit(json!(["lifepoints", entity]));
@@ -434,6 +447,32 @@ impl Host for World {
     fn is_charged(&mut self) -> Result<bool> {
         self.emit(json!(["is_charged"]));
         Ok(self.charged)
+    }
+    fn cure_poison(&mut self, entity: &String) -> Result<()> {
+        self.emit(json!(["cure_poison", entity]));
+        Ok(())
+    }
+    fn remove_timer(&mut self, entity: &String, identifier: &str) -> Result<()> {
+        self.emit(json!(["remove_timer", entity, identifier]));
+        Ok(())
+    }
+    fn local_entities(&mut self, l: Loc, distance: i32) -> Result<Vec<String>> {
+        self.emit(json!(["local_entities", l[0], l[1], l[2], distance]));
+        Ok(self
+            .state
+            .get("local")
+            .and_then(Value::as_array)
+            .ok_or(Error::Null)?
+            .iter()
+            .map(|k| k.as_str().unwrap().to_owned())
+            .collect())
+    }
+    fn can_combat_special_quiet(&mut self, target: Option<&String>) -> Result<bool> {
+        self.emit(json!(["can_combat_special", target, false]));
+        if let Some(keys) = self.state.get("combatable").and_then(Value::as_array) {
+            return Ok(target.is_some_and(|t| keys.contains(&json!(t))));
+        }
+        Ok(self.flag("canCombatSpecial"))
     }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
@@ -529,7 +568,7 @@ pub fn replay(case: &Value) -> Value {
             Ok(v) => (v, Value::Null),
             Err(Error::Null) => (Value::Null, json!("Null")),
             Err(Error::Cast) => (Value::Null, json!("Cast")),
-            Err(Error::Binding(_)) => (Value::Null, json!("Index")),
+            Err(Error::Binding(_)) | Err(Error::Index) => (Value::Null, json!("Index")),
         };
         out.push(json!({"error": error, "trace": w.trace.clone(), "value": value}));
     }

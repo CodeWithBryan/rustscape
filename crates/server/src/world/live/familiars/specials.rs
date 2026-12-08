@@ -29,6 +29,7 @@ fn framework(e: fm::Error) -> Error {
     match e {
         fm::Error::Null => Error::Null,
         fm::Error::Cast => Error::Cast,
+        fm::Error::Index => Error::Index,
         other => Error::Binding(format!("{other:?}")),
     }
 }
@@ -39,6 +40,7 @@ pub fn to_framework(e: Error) -> fm::Error {
     match e {
         Error::Null => fm::Error::Null,
         Error::Cast => fm::Error::Cast,
+        Error::Index => fm::Error::Index,
         Error::Binding(s) => fm::Error::Binding(s),
     }
 }
@@ -471,6 +473,25 @@ impl sp::Host for SpecialHost<'_> {
     fn is_charged(&mut self) -> Result<bool> {
         let familiar = self.familiar()?;
         familiar.is_charged(self.live).map_err(framework)
+    }
+    fn cure_poison(&mut self, entity: &P) -> Result<()> {
+        self.live
+            .with_timers(entity, |natives, manager| {
+                crate::timers::content::cure_poison(natives, manager)
+            })
+            .map_err(bind)
+    }
+    fn remove_timer(&mut self, entity: &P, identifier: &str) -> Result<()> {
+        super::super::timers::remove_timer(self.live, &entity.0, identifier).map_err(bind)
+    }
+    fn local_entities(&mut self, at: Loc, distance: i32) -> Result<Vec<P>> {
+        crate::world::special_attacks::Host::local_entities(self.live, at, distance).map_err(bind)
+    }
+    fn can_combat_special_quiet(&mut self, target: Option<&P>) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar
+            .can_combat_special(self.live, Self::target(target)?, false)
+            .map_err(framework)
     }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {

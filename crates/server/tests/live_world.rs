@@ -1977,6 +1977,7 @@ async fn drive(
                 "familiarskill" => familiar_skill_scenario(address, saves).await,
                 "familiarclasses" => familiar_classes_scenario(address, saves).await,
                 "familiarboosts" => familiar_boosts_scenario(address, saves).await,
+                "familiarsupport" => familiar_support_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
@@ -2099,6 +2100,7 @@ async fn drive(
     familiar_skill_scenario(address, saves).await;
     familiar_classes_scenario(address, saves).await;
     familiar_boosts_scenario(address, saves).await;
+    familiar_support_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
@@ -17366,6 +17368,166 @@ async fn familiar_skill_scenario(address: std::net::SocketAddr, saves: &std::pat
         fish(&one)
     );
     dismiss(&mut one, 6991, "the ibis dismissed").await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Four more familiar classes (docs/summoning.md, "Other familiar classes"),
+/// each special from the tab's button (the owner is the special's node):
+/// - the bloated leech's Blood Drain raises the drained Attack (2 -> 2 +
+///   ceil(10 * 0.2)) and hits the owner for 1 to 5 (`random(1, 5)`);
+/// - the unicorn stallion's Healing Aura heals 15% of 20 lifepoints;
+/// - out of combat the smoke devil's Dust Cloud is refused with the
+///   owner-attackable message and the spirit Tz-Kih's Fireball Assault finds
+///   only the owner and itself: both keep their scrolls.
+async fn familiar_support_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famsupport",
+        [3088, 3228, 0],
+        &[
+            (0, 12061, 1),
+            (1, 12444, 5),
+            (2, 12039, 1),
+            (3, 12434, 5),
+            (4, 12085, 1),
+            (5, 12468, 5),
+            (6, 12808, 1),
+            (7, 12839, 5),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            for (skill, stat, dynamic) in [(23, "99", "99"), (0, "10", "2"), (3, "20", "20")] {
+                save["skills"][skill]["static"] = Value::String(stat.into());
+                save["skills"][skill]["dynamic"] = Value::String(dynamic.into());
+            }
+            save["skills"][3]["lifepoints"] = Value::String("20".into());
+            // ImpactHandler.handleImpact misses every hit on a player who
+            // has not finished the tutorial.
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(
+                    serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}),
+                );
+        },
+    );
+    // The tutorial is complete: the welcome screen first.
+    let mut one = enter_welcomed(address, "famsupport", 8).await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let level = |c: &Client, skill: i32| c.skills.get(&skill).map_or(-1, |s| s.0);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // Bloated leech: Blood Drain.
+    summon(&mut one, 12061, 6843, "the bloated leech summoned").await;
+    assert_eq!(level(&one, 0), 2, "the drained Attack");
+    let before = level(&one, 3);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Blood Drain", |c| {
+        held(c, 12444) == 4 && level(c, 0) >= 4 && level(c, 3) < before
+    })
+    .await;
+    let hitpoints = level(&one, 3);
+    assert!(
+        (before - 5..before).contains(&hitpoints),
+        "a hit of 1 to 5: {before} -> {hitpoints}"
+    );
+    eprintln!(
+        "famsupport: Blood Drain raised Attack 2 -> {}, lifepoints {before} -> {hitpoints}",
+        level(&one, 0)
+    );
+    dismiss(&mut one, 6843, "the bloated leech dismissed").await;
+
+    // Unicorn stallion: Healing Aura.
+    summon(&mut one, 12039, 6822, "the unicorn stallion summoned").await;
+    let hitpoints = level(&one, 3);
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Healing Aura", |c| {
+        held(c, 12434) == 4 && level(c, 3) > hitpoints
+    })
+    .await;
+    // (int) (getMaximumLifepoints() * 0.15): 3 of 20.
+    assert_eq!(
+        level(&one, 3),
+        (hitpoints + 3).min(20),
+        "Healing Aura from {hitpoints}"
+    );
+    eprintln!(
+        "famsupport: Healing Aura healed {hitpoints} -> {}",
+        level(&one, 3)
+    );
+    dismiss(&mut one, 6822, "the unicorn stallion dismissed").await;
+
+    // Smoke devil: Dust Cloud out of combat.
+    summon(&mut one, 12085, 6865, "the smoke devil summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Dust Cloud refused", |c| {
+        said(
+            c,
+            from,
+            "Your familiar cannot fight whilst you are not in combat.",
+        )
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(held(&one, 12468), 5, "the dust cloud scroll is kept");
+    eprintln!("famsupport: Dust Cloud refused out of combat");
+    dismiss(&mut one, 6865, "the smoke devil dismissed").await;
+
+    // Spirit Tz-Kih: Fireball Assault with no target.
+    summon(&mut one, 12808, 7361, "the spirit tz-kih summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        held(&one, 12839),
+        5,
+        "the fireball assault scroll is kept: {:?}",
+        &one.messages[from..]
+    );
+    eprintln!(
+        "famsupport: Fireball Assault kept its scroll ({:?})",
+        &one.messages[from..]
+    );
+    dismiss(&mut one, 7361, "the spirit tz-kih dismissed").await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
