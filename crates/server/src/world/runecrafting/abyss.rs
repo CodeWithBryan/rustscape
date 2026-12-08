@@ -538,7 +538,9 @@ pub fn abyssal_pouch<H: Host + ?Sized>(h: &mut H) -> Result<Option<i32>> {
 
 /// `Math.atan2`, which is `StrictMath.atan2`: fdlibm's `e_atan2.c` and
 /// `s_atan.c` (the platform's correctly rounded atan2 differs in the last
-/// place for some inputs).
+/// place for some inputs). The constants are fdlibm's literals, kept as
+/// written.
+#[allow(clippy::excessive_precision, clippy::approx_constant)]
 pub mod fdlibm {
     const ATANHI: [f64; 4] = [
         4.636_476_090_008_060_935_15e-01,
