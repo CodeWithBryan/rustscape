@@ -50,6 +50,12 @@ pub fn to_framework(e: Error) -> fm::Error {
 pub enum FamiliarPulse {
     Special(SpecialPulse<P>),
     Hit(fm::familiar::HitPulse<Live>),
+    /// `Entity.animate(animation, delay)`'s `Pulse(delay, this)`: the
+    /// animation once the delay has passed.
+    Animate {
+        entity: P,
+        animation: Animation,
+    },
 }
 
 /// The live world running one familiar's special move.
@@ -57,6 +63,11 @@ pub struct SpecialHost<'a> {
     pub live: &'a mut Live,
     /// The familiar object (`this`); none while a submitted pulse runs.
     pub familiar: Option<Familiar<Live>>,
+    /// The charge of the equipment item `equipment_remove` took off: the
+    /// original moves that same Item object into the inventory (the forge
+    /// regent's `getInventory().add(remove)`), so `inventory_add` of it
+    /// keeps its charge. (id, amount, charge).
+    pub removed: Option<(i32, i32, i32)>,
 }
 
 impl SpecialHost<'_> {
@@ -570,8 +581,26 @@ impl sp::Host for SpecialHost<'_> {
         fm::Host::remove(self.live, &store, &item, None).map_err(framework)
     }
     fn inventory_add(&mut self, player: &P, item: Item) -> Result<bool> {
-        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
-        fm::Host::add(self.live, &store, &item, None).map_err(framework)
+        // The equipment item the special just took off goes in as that same
+        // object, its charge kept (a dragonfire shield's).
+        let charge = match self.removed.take() {
+            Some((id, amount, charge)) if id == item.id && amount == item.amount => charge,
+            _ => {
+                let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+                return fm::Host::add(self.live, &store, &item, None).map_err(framework);
+            }
+        };
+        let handle = crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
+            item.id,
+            item.amount,
+            charge,
+            &self.live.inner.items,
+        ));
+        self.live
+            .on_inventory(player, |c, defs, ctx| {
+                c.add_two(Some(&handle), true, defs, ctx)
+            })
+            .map_err(framework)
     }
     fn free_slots(&mut self, player: &P) -> Result<i32> {
         let store = fm::Host::inventory(self.live, player).map_err(framework)?;
@@ -588,18 +617,36 @@ impl sp::Host for SpecialHost<'_> {
         }))
     }
     fn equipment_remove(&mut self, player: &P, item: Item) -> Result<bool> {
-        // Container.remove(item): the slot is getSlot(item).
+        // Container.remove(item): the slot is getSlot(item). The item is the
+        // equipped object itself (`getEquipment().get(slot)`), so its charge
+        // is the equipped one's.
+        let charge = if self.live.inner.is_player_node(player.node()) {
+            let c = self.live.inner.canonical(player).player.equipment();
+            (0..c.capacity())
+                .filter_map(|slot| c.get(slot))
+                .map(|h| {
+                    let h = h.read();
+                    (h.id(), h.charge())
+                })
+                .find(|(id, _)| *id == item.id)
+                .map_or(1000, |(_, charge)| charge)
+        } else {
+            1000
+        };
         let handle = crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
             item.id,
             item.amount,
-            1000,
+            charge,
             &self.live.inner.items,
         ));
-        self.live
+        let removed = self
+            .live
             .on_equipment(player, |c, defs, ctx| {
                 c.remove(Some(&handle), None, true, defs, ctx)
             })
-            .map_err(framework)
+            .map_err(framework)?;
+        self.removed = removed.then_some((item.id, item.amount, charge));
+        Ok(removed)
     }
     fn consumable(&mut self, id: i32) -> Result<bool> {
         Ok(self.live.round.eat.table.lookup(id).is_some())
@@ -638,8 +685,20 @@ impl sp::Host for SpecialHost<'_> {
             Priority::Mid => AnimPriority::Mid,
             Priority::High => AnimPriority::High,
         };
-        let animation = Animation::with(anim.id, delay, Some(priority));
-        cp::Host::animate(self.live, entity, Some(&animation)).map_err(bind)
+        // Entity.animate(animation, delay): a world pulse of that delay on
+        // the entity animates it, the animation's own delay stays 0.
+        let animation = Animation::with(anim.id, 0, Some(priority));
+        self.live
+            .submit_combat(
+                delay,
+                vec![Some(entity.node())],
+                "core.game.node.entity.Entity$animate",
+                Submitted::Familiar(FamiliarPulse::Animate {
+                    entity: entity.clone(),
+                    animation,
+                }),
+            )
+            .map_err(bind)
     }
     fn attribute_int(&mut self, player: &P, key: &str, default: i32) -> Result<i32> {
         fm::Host::attribute_int(self.live, player, key, default).map_err(framework)
@@ -704,9 +763,18 @@ pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, 
                 }
                 _ => None,
             };
-            let mut host = SpecialHost { live, familiar };
+            let mut host = SpecialHost {
+                live,
+                familiar,
+                removed: None,
+            };
             sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"))
         }
         FamiliarPulse::Hit(hit) => hit.pulse(live).map_err(|e| format!("{e:?}")),
+        FamiliarPulse::Animate { entity, animation } => {
+            cp::Host::animate(live, entity, Some(animation))
+                .map(|_| true)
+                .map_err(|e| format!("{e:?}"))
+        }
     }
 }

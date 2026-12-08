@@ -17850,6 +17850,7 @@ async fn familiar_drops_scenario(address: std::net::SocketAddr, saves: &std::pat
 
     // Fruit bat: Fruitfall, and a second cast before the attribute passes.
     summon(&mut one, 12033, 6817, "the fruit bat summoned").await;
+    let masks = one.npc_masks.len();
     one.send(if_button(155, 662, 65, -1)).await;
     one.until_pinging(Duration::from_secs(10), "Fruitfall", |c| {
         held(c, 12423) == 4
@@ -17861,6 +17862,18 @@ async fn familiar_drops_scenario(address: std::net::SocketAddr, saves: &std::pat
         held(&one, 12423),
         4,
         "Fruitfall within five ticks answers false and keeps its scroll"
+    );
+    // animate(8320), then animate(8321, 3): a world pulse three ticks
+    // later, so both animations reach the client, each with delay 0.
+    let anims: Vec<[i32; 2]> = one.npc_masks[masks..]
+        .iter()
+        .filter_map(|(_, m)| m.animation)
+        .filter(|[a, _]| *a == 8320 || *a == 8321)
+        .collect();
+    assert_eq!(
+        anims,
+        vec![[8320, 0], [8321, 0]],
+        "Fruitfall's animation, then the delayed splatter"
     );
     eprintln!(
         "famdrops: Fruitfall dropped {:?}",
