@@ -75,7 +75,10 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   world/live/items/pickpocket.rs; replayed against the JVM corpus
   fixtures/thieving from oracle/thieving, the live binding is not; the
   treasure trail manager and SkillcapePerks are not ported;
-  docs/thieving-pickpocket.md), market stalls (world/thieving_stall.rs,
+  docs/thieving-pickpocket.md), the Dig Site workmen's "steal-from"
+  (world/thieving_digsite.rs, run live by
+  world/live/items/digsite_pickpocket.rs, same corpus; the rest of
+  TheDigSiteListeners is not ported; live_world `digsite`), market stalls (world/thieving_stall.rs,
   run live by world/live/items/stalls.rs; replayed against the JVM
   corpus fixtures/thieving-stalls from oracle/thieving-stalls, the live
   binding is not; the Rellekka fur and fish stalls always refuse because

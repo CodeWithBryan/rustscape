@@ -1107,6 +1107,7 @@ impl super::super::host::Live {
             (false, false, false);
         let mut otto = false;
         let mut pickpocket = false;
+        let mut digsite_steal = false;
         let mut firemaking = false;
         let mut bones = false;
         let mut house_tablet = false;
@@ -1236,6 +1237,9 @@ impl super::super::host::Live {
             }
             if name == crate::world::thieving_pickpocket::CLASS {
                 pickpocket = true;
+            }
+            if name == crate::world::thieving_digsite::CLASS {
+                digsite_steal = true;
             }
             if name == barbarian::LISTENERS_CLASS {
                 barbarian_listeners = true;
@@ -1516,6 +1520,11 @@ impl super::super::host::Live {
         if pickpocket {
             // ThievingListeners.defineListeners (super::pickpocket).
             self.define_pickpocket_listener()?;
+        }
+        if digsite_steal {
+            // TheDigSiteListeners.defineListeners' "steal-from" only
+            // (super::digsite_pickpocket).
+            self.define_digsite_steal_listener()?;
         }
         if otto {
             // OttoGodblessedDialogue.defineListeners (super::otto).

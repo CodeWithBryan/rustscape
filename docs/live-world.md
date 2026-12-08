@@ -1837,7 +1837,11 @@ reach with `dev = false`.
   live binding is not): ThievingListeners' "pickpocket" option rolls the
   18 Pickpockets tables, made on first use; the treasure trail manager
   and SkillcapePerks are not ported, so `hasClue` is answered from the
-  containers and the smooth hands perk is never set. Market stalls are
+  containers and the smooth hands perk is never set. TheDigSiteListeners'
+  "steal-from" on the Dig Site workmen is installed alone
+  (`items/digsite_pickpocket.rs` over `world/thieving_digsite.rs`, same
+  doc and corpus; live_world `digsite`): the class's other listeners (the
+  quest) are not. Market stalls are
   installed (`items/stalls.rs` over `world/thieving_stall.rs`,
   docs/thieving-stalls.md; the library is replayed against the JVM
   corpus `fixtures/thieving-stalls`, the live binding is not):

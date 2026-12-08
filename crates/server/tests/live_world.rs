@@ -1961,6 +1961,7 @@ async fn drive(
                 "cookrecipes" => cook_recipes_scenario(address, saves).await,
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
+                "digsite" => digsite_scenario(address, saves).await,
                 "agilitymore" => agility_more_parts(address, &saves.join("players")).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
@@ -2088,6 +2089,7 @@ async fn drive(
     use_with_scenario(address, saves).await;
     cook_recipes_scenario(address, saves).await;
     gather_scenario(address, saves).await;
+    digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
@@ -20958,6 +20960,103 @@ async fn patch_zone_scenario(address: std::net::SocketAddr, saves: &std::path::P
     .await;
     eprintln!("githanlow: Githan's first line after {waited:?}, then the poof");
     one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// TheDigSiteListeners' "steal-from" on the Dig Site workmen: at Thieving
+/// 1 the level check refuses; at 99 (outside the quest's stage 3, so the
+/// post-quest table) a success queues the script, which gives one of the
+/// rolled item ("You steal something."); a failure stuns. Attempts repeat
+/// until one succeeds.
+async fn digsite_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let start = [3356, 3387, 0];
+    let workman = |c: &Client| {
+        nearest_npcs(c, &[613, 4564, 4565])
+            .first()
+            .map(|(i, _)| *i as i32)
+    };
+    write_save(&players, "traceone", "digsitelow", start, &[]);
+    let mut low = enter(address, "digsitelow").await;
+    low.until_pinging(Duration::from_secs(15), "a workman in view", |c| {
+        workman(c).is_some()
+    })
+    .await;
+    let from = low.messages.len();
+    npc_action_until(&mut low, "the level refusal", workman, npc_option3, |c| {
+        said(c, from, "You need a Thieving level of 25 to do that.")
+    })
+    .await;
+    eprintln!("digsitelow: refused at Thieving 1");
+    low.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save_with(&players, "traceone", "digsitethief", start, &[], |save| {
+        save["skills"][17]["static"] = Value::String("99".into());
+        save["skills"][17]["dynamic"] = Value::String("99".into());
+    });
+    let mut thief = enter(address, "digsitethief").await;
+    thief
+        .until_pinging(Duration::from_secs(15), "a workman in view", |c| {
+            workman(c).is_some()
+        })
+        .await;
+    let loot = [670, 995, 954, 1925, 1059, 952];
+    let held = |c: &Client| {
+        c.containers.get(&93).map_or(0, |slots| {
+            slots
+                .values()
+                .filter(|(id, _)| loot.contains(id))
+                .map(|(_, n)| *n)
+                .sum::<i32>()
+        })
+    };
+    let (mut successes, mut failures, mut unanswered) = (0, 0, 0);
+    for _ in 0..16 {
+        let from = thief.messages.len();
+        let before = held(&thief);
+        let index = workman(&thief).expect("a workman is still in view");
+        thief.send(npc_option3(index)).await;
+        let mut stunned = false;
+        for _ in 0..12 {
+            thief.pump(Duration::from_secs(1)).await;
+            stunned = said(&thief, from, "You have been stunned.");
+            if stunned || held(&thief) > before {
+                break;
+            }
+        }
+        if held(&thief) > before {
+            successes += 1;
+            assert!(
+                said(&thief, from, "You attempt to pick the workman's pocket..."),
+                "the attempt's message"
+            );
+            thief
+                .until_pinging(Duration::from_secs(5), "the script's message", |c| {
+                    said(c, from, "You steal something.")
+                })
+                .await;
+            assert_eq!(held(&thief), before + 1, "one of the first rolled item");
+            break;
+        }
+        if stunned {
+            failures += 1;
+            assert!(said(&thief, from, "You fail to pick the workman's pocket."));
+            thief.pump(Duration::from_secs(4)).await;
+        } else {
+            unanswered += 1;
+        }
+    }
+    assert_eq!(
+        successes, 1,
+        "digsitethief never succeeded in sixteen clicks"
+    );
+    eprintln!(
+        "digsitethief stole from a workman after {failures} failed attempts and {unanswered} unanswered clicks"
+    );
+    thief.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

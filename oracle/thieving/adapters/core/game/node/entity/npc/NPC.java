@@ -6,6 +6,8 @@ import oracle.W;
 public final class NPC extends Entity {
     private final int id;
     private final Properties properties = new Properties();
+    private final core.game.node.entity.impl.Animator animator = new core.game.node.entity.impl.Animator();
+    public core.game.node.entity.impl.Animator getAnimator() { return animator; }
     public NPC(int id) { this.id = id; }
     @Override public int getId() { return id; }
     public boolean face(Entity entity) { W.emit("face", entity == null ? null : (entity instanceof NPC ? "npc" : "player")); return true; }

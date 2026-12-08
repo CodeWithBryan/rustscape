@@ -52,6 +52,9 @@ pub struct PickpocketWorld {
     tables: Option<Vec<WeightBasedTable>>,
     /// The table the running lambda's `excluding` made.
     excluded: Option<WeightBasedTable>,
+    /// TheDigSiteListeners' two workman tables (super::digsite_pickpocket),
+    /// made at the first "steal-from".
+    digsite: Option<Vec<WeightBasedTable>>,
 }
 
 /// `Skills.THIEVING`.
@@ -111,19 +114,38 @@ fn fail(e: impl std::fmt::Debug) -> Error {
 
 /// `thieving_pickpocket::Host` over the live world, for a player and the
 /// NPC whose option was clicked.
-struct Thief<'a> {
-    live: &'a mut Live,
-    p: P,
-    npc: P,
+pub(super) struct Thief<'a> {
+    pub(super) live: &'a mut Live,
+    pub(super) p: P,
+    pub(super) npc: P,
 }
 impl Thief<'_> {
-    fn node(&self) -> Node {
+    pub(super) fn node(&self) -> Node {
         Node::Player(self.p.0.clone())
     }
     /// The enum's class initialiser: every constant's
     /// `WeightBasedTable.create(...)` (and `insertEasyClue`) in declaration
     /// order, each weighted entry drawing its place.
     fn table(&mut self, n: usize) -> Result<WeightBasedTable> {
+        if crate::world::thieving_digsite::table(n).is_some() {
+            if self.live.round.pickpocket.digsite.is_none() {
+                let generators = &mut self.live.inner.generators;
+                let made = [
+                    crate::world::thieving_digsite::WORKMAN_TABLE.as_slice(),
+                    crate::world::thieving_digsite::POST_QUEST_TABLE.as_slice(),
+                ]
+                .iter()
+                .map(|table| WeightBasedTable::create(generators, table.to_vec()))
+                .collect();
+                self.live.round.pickpocket.digsite = Some(made);
+            }
+            let made = self.live.round.pickpocket.digsite.as_ref();
+            let at = n - crate::world::thieving_digsite::WORKMAN;
+            return made
+                .and_then(|all| all.get(at))
+                .cloned()
+                .ok_or(Error::Index);
+        }
         if self.live.round.pickpocket.tables.is_none() {
             let generators = &mut self.live.inner.generators;
             let made = PICKPOCKETS

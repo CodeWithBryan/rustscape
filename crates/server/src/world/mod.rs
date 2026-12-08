@@ -157,6 +157,7 @@ pub mod summoning;
 pub mod system_manager;
 pub mod teleport;
 pub mod thieving_chest;
+pub mod thieving_digsite;
 pub mod thieving_door;
 pub mod thieving_pickpocket;
 pub mod thieving_stall;

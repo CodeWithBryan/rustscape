@@ -60,6 +60,7 @@ pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
 pub mod dig;
+pub mod digsite_pickpocket;
 pub mod doors;
 pub mod everyday;
 pub mod falconry;
@@ -1909,6 +1910,10 @@ impl listeners::Context for Ctx<'_> {
         // OttoGodblessedDialogue's "talk-to" (super::otto).
         if f.value::<otto::OttoTalk>().is_some() {
             return self.0.otto_talk(p, n).map_err(lerr);
+        }
+        // TheDigSiteListeners' "steal-from" (super::digsite_pickpocket).
+        if f.value::<digsite_pickpocket::StealFrom>().is_some() {
+            return self.0.digsite_steal_option(p, n).map_err(lerr);
         }
         // ThievingListeners' "pickpocket" (super::pickpocket).
         if f.value::<pickpocket::Pickpocket>().is_some() {
