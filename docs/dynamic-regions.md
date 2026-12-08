@@ -177,11 +177,12 @@ marks a projectile ChunkFlags landscape, so the copied marks are always false.
   (the house `Visitor`); its update_scene_graph calls
   `dynamic_scene::update_scene_graph`; region activation and check_inactive
   (entity regions, the viewport traversal) go through `dynamic_region::*`.
-  Still not joined: the live NPC host answers `region_dynamic` false (no
-  NPC is put on an instance), the region activity pulse unloads nothing,
-  and unloading an instance that holds a familiar, an NPC or a ground item
-  is refused by name (`recall_familiar`, `clear_npc`,
-  `destroy_ground_item`; `is_familiar` answers false).
+  Still not joined: the live NPC host answers `region_dynamic` false (a
+  house's servant is the only NPC put on an instance), the region activity pulse unloads nothing,
+  and unloading an instance that holds a familiar or a ground item
+  is refused by name (`recall_familiar`, `destroy_ground_item`);
+  `is_familiar` answers whether the NPC is a familiar and `clear_npc` is
+  `Live::npc_clear` (a house's servant, docs/construction.md).
 - The region specification DSL (`core.api.regionspec`) is
   `world/regionspec.rs` and HouseManager's house is ported
   (docs/construction.md); the other content that builds instances is not. The activity and

@@ -955,6 +955,19 @@ goes through `dynamic_region::*` (docs/dynamic-regions.md). Furniture
 the player's pulse manager; a stopped one is dropped (Pulse.stop).
 Rooms (world/live/rooms.rs): the room list 402, BuildRoomDialogue and
 RemovalDialogue are installed when the class scan names them.
+Servants (world/live/servants.rs): HouseServantPlugin's UseWithHandler
+(handler 33) and HouseServantDialogue are installed when the class scan
+names the plugin; the servant is a runtime NPC of the house, its
+MovementPulse a follow motion and its return pulses visit pulses. Unloading
+a house's regions clears its NPCs (`npc.clear()`). The house tablet 8013
+(world/live/house_tablet.rs): HouseTeleTabOptionListener's "break" over
+`global_items::tablets`, the one global-items listener installed. The
+chapel (world/live/chapel.rs): BoneOfferPlugin and ShieldBlessingPlugin are
+UseWithHandlers 31 and 32 on the altars, BoneOfferPlugin's offering a
+standard pulse on the player's pulse manager, and BurnerListener's "light"
+an item-actions scenery listener. The house's other doors are the style's
+door objects, whose "open" (ConstructionDoorPlugin) is not ported: the
+rooms past the garden are reached in building mode.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

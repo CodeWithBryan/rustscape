@@ -1,0 +1,38 @@
+# The servants of the Ardougne guild (HouseServantDialogue,
+# docs/construction.md "Servants"). The explorer's saves hold no house and no
+# servant, so each target reaches the hiring conversation: hired with the
+# fee, the fee missing and the Construction level missing (an ultimate
+# ironman gets a message, no conversation). The servant at home (fetching, cooking, the sawmill,
+# wages, dismissal) needs a save with a house and a servant, which a target
+# file cannot name: the corpus and the live_world house scenario check it.
+# "What can you do?" and "Tell me about your previous jobs." end as hangs with
+# the chatbox open: both are empty TODO cases in the original's handle (the
+# dialogue stays on the hiring menu), kept as they are.
+[[target]]
+npc = 4235
+label = "Rick hired"
+inventory = [[0, 995, 500]]
+skills = [[22, 20]]
+reach = ["Alright, sir. I can start work immediately.", "The servant heads to your house."]
+gains = [[995, -500]]
+
+[[target]]
+npc = 4235
+label = "Rick, no fee"
+inventory = [[0, 995, 1]]
+skills = [[22, 20]]
+reach = ["You don't have enough money to pay the servant's"]
+
+[[target]]
+npc = 4241
+label = "butler, Construction 1"
+reach = ["You need a Construction level of 40 and you must not"]
+
+[[target]]
+npc = 4243
+label = "demon butler hired"
+inventory = [[0, 995, 10000]]
+skills = [[22, 50]]
+reach = ["The servant heads to your house."]
+gains = [[995, -10000]]
+

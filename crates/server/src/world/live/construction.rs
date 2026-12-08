@@ -37,6 +37,12 @@ pub struct HouseWorld {
     pub retired: std::collections::BTreeSet<Node>,
     /// Building and removing furniture (super::furnish).
     pub furnishing: super::furnish::Furnishing,
+    /// BoneOfferPlugin's running pulses (super::chapel).
+    pub offerings: Vec<(
+        crate::pulses::Handle,
+        super::P,
+        crate::world::construction::chapel::Offering,
+    )>,
 }
 
 /// The parse's host inside a load: the regions are kept for the world.
@@ -144,19 +150,38 @@ impl Live {
         self.house_reclaim();
     }
 
-    /// Drops the manager and zone of every player who left whose house has
-    /// no teardown pulse pending.
+    /// Drops the manager, zone and servant record of every player who left
+    /// whose house has no teardown or servant pulse pending and no servant
+    /// NPC left in the world.
     pub fn house_reclaim(&mut self) {
         let houses = &mut self.inner.houses;
         let retired: Vec<Node> = houses.retired.iter().copied().collect();
         for node in retired {
+            // Busy while a teardown or servant pulse of the house is pending
+            // or its servant NPC is still in the world.
             let busy = houses.managers.get(&node).is_some_and(|house| {
-                houses.visits.pulses.iter().any(|(_, pending)| {
-                    matches!(pending, super::house::Pending::Teardown(h, ..) if h.same(house))
-                })
+                houses
+                    .visits
+                    .pulses
+                    .iter()
+                    .any(|(_, pending)| match pending {
+                        super::house::Pending::Teardown(h, ..)
+                        | super::house::Pending::Spawn(_, h)
+                        | super::house::Pending::Return(_, h, ..) => h.same(house),
+                        super::house::Pending::Close(_) => false,
+                    })
+                    || houses
+                        .visits
+                        .servants
+                        .iter()
+                        .any(|s| s.house.same(house) && s.npc.is_some())
             });
             if busy {
                 continue;
+            }
+            if let Some(house) = houses.managers.get(&node) {
+                // Its servant record (the NPC is gone, nothing pending).
+                houses.visits.servants.retain(|s| !s.house.same(house));
             }
             houses.managers.remove(&node);
             houses.visits.zones.remove(&node);

@@ -22825,6 +22825,329 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         "{name}: the plant saved: {}",
         saved["houseData"]
     );
+    house_servant_part(address, saves, name, exit).await;
+}
+
+/// House servants (HouseServantDialogue, HouseManager's
+/// checkForAndSpawnServant, the bank fetch's return pulse): the house's
+/// owner, at Construction 20 with 500 coins, hires Rick (4235) at the
+/// Ardougne guild. The save is then given a demon butler (the quickest
+/// fetch, 11 ticks) and 30 planks in the bank: entering the house spawns
+/// the butler (4243), which is sent to the bank for planks and comes back
+/// with 26 (its capacity); the save holds one use and 4 planks left in the
+/// bank. Leaving the house clears the butler with the house's regions.
+async fn house_servant_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let house = {
+        let text = std::fs::read_to_string(players.join(format!("{name}.json"))).unwrap();
+        let save: Value = serde_json::from_str(&text).unwrap();
+        save["houseData"].clone()
+    };
+    let hirer = "househirer";
+    let (mut one, rick) = near_npc(
+        address,
+        saves,
+        hirer,
+        [2669, 3331, 0],
+        &[(0, 995, 500)],
+        |save| {
+            save["houseData"] = house.clone();
+            save["skills"][22]["static"] = Value::String("20".into());
+            save["skills"][22]["dynamic"] = Value::String("20".into());
+        },
+        4235,
+    )
+    .await;
+    converse(
+        &mut one,
+        rick,
+        Press::Talk,
+        "You're not aristocracy, but I suppose you'd do. Do you",
+        242,
+    )
+    .await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "You're hired!", 230),
+        (Press::Pick("You're hired!"), "You're hired!", 64),
+        (
+            Press::Next,
+            "Alright, sir. I can start work immediately.",
+            241,
+        ),
+        (Press::Next, "The servant heads to your house.", 210),
+    ] {
+        converse(&mut one, rick, press, expect, chatbox).await;
+    }
+    one.pump(Duration::from_millis(600)).await;
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(inventory.get(&0), None, "{hirer}: Rick's 500 coins paid");
+    let before = save_stamp(&players, hirer);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, hirer, before, "Rick hired", None, |s| {
+        s["houseData"]["servant"]["type"] == "1" && s["houseData"]["servant"]["uses"] == "0"
+    })
+    .await;
+    eprintln!("{hirer}: Rick hired");
+
+    // A demon butler and 30 planks in the bank, beside the house portal.
+    write_save_with(&players, hirer, hirer, exit, &[], |save| {
+        save["houseData"]["servant"] =
+            serde_json::json!({"type": "5", "uses": "0", "greet": false});
+        save["core_data"]["bank"] = serde_json::json!([
+            {"slot": "0", "id": "960", "amount": "30", "charge": "1000"}]);
+    });
+    let mut one = enter(address, hirer).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house")
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the butler in the house", |c| {
+        c.npcs.actors.iter().any(|(_, n)| n.type_id == 4243)
+    })
+    .await;
+    eprintln!("{hirer}: the demon butler spawned at {:?}", one.position());
+    let butler = one
+        .npcs
+        .actors
+        .iter()
+        .find(|(_, n)| n.type_id == 4243)
+        .map(|(i, _)| *i as i32)
+        .unwrap();
+    converse(&mut one, butler, Press::Talk, "Yes, sir?", 242).await;
+    for (press, expect, chatbox) in [
+        (Press::Next, "Go to the bank/sawmill...", 232),
+        (
+            Press::Pick("Go to the bank/sawmill..."),
+            "Go to the bank",
+            232,
+        ),
+        (Press::Pick("Go to the bank"), "Mahogany planks", 234),
+        (
+            Press::Pick("Planks"),
+            "I have returned with what you asked me to",
+            242,
+        ),
+    ] {
+        converse(&mut one, butler, press, expect, chatbox).await;
+    }
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the planks handed over", |c| {
+        c.containers
+            .get(&93)
+            .is_some_and(|i| i.values().filter(|(id, _)| *id == 960).count() == 26)
+    })
+    .await;
+    eprintln!("{hirer}: 26 planks fetched from the bank");
+
+    // Leave House: the butler is cleared with the house.
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert!(
+        !one.npcs.actors.iter().any(|(_, n)| n.type_id == 4243),
+        "{hirer}: the butler left with the house"
+    );
+    let before = save_stamp(&players, hirer);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, hirer, before, "the fetch's use", None, |s| {
+        s["houseData"]["servant"]["uses"] == "1"
+            && s["core_data"]["bank"]
+                .as_array()
+                .is_some_and(|b| b.iter().any(|i| i["id"] == "960" && i["amount"] == "4"))
+    })
+    .await;
+
+    house_tablet_part(address, saves, hirer, exit).await;
+}
+
+/// The house teleport tablet (HouseTeleTabOptionListener over
+/// `global_items::tablets::house_tablet`): "Break" on one of two tablets
+/// (8013) beside the Rimmington portal teleports into the house's garden
+/// and takes one tablet; then Leave House.
+async fn house_tablet_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    write_save_with(&players, name, name, exit, &[(0, 8013, 2)], |_| {});
+    let mut one = enter(address, name).await;
+    one.pump(Duration::from_secs(2)).await;
+    let scenes = one.scenes.len();
+    one.send(item_option1(8013, 0)).await;
+    one.until_pinging(Duration::from_secs(20), "the tablet's teleport", |c| {
+        let at = c.position();
+        c.scenes.len() > scenes
+            && c.scenes
+                .last()
+                .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+                .map(|g| [g[0], g[1], g[2]])
+                == Some([232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(
+        inventory.get(&0),
+        Some(&(8013, 1)),
+        "{name}: one tablet broken"
+    );
+    eprintln!("{name}: the house tablet teleported into the garden");
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the tablet part's logout",
+        None,
+        |_| true,
+    )
+    .await;
+
+    house_chapel_part(address, saves, name, exit).await;
+}
+
+/// The chapel (world::construction::chapel): a chapel east of the garden
+/// with a gilded altar and two marble burners, entered in building mode. "Light" on the west burner
+/// (BurnerListener) burns the marrentill and lights it; two bones used on
+/// the altar (BoneOfferPlugin) are offered one every fifth tick with "The
+/// gods are pleased with your offering." (one burner lit: 4.5 x 3.0 each);
+/// the saved Prayer experience is 27. Then Leave House.
+async fn house_chapel_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let items = [(0, 526, 1), (1, 526, 1), (2, 590, 1), (3, 251, 1)];
+    write_save_with(&players, name, name, exit, &items, |save| {
+        let spot = |index: &str, decoration: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": decoration});
+        let chapel = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "12",
+            "rotation": "0", "hotspots": [spot("0", "6"), spot("5", "6"), spot("6", "6")]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(chapel);
+        save["skills"][5]["experience"] = Value::String("0.0".into());
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house (building mode)")
+    })
+    .await;
+    // Building mode: the garden's door space to the chapel is open (in
+    // non-building mode it is the style's door, ConstructionDoorPlugin's,
+    // which is not ported).
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house (building mode)")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The garden is the region's chunk (4, 3); the chapel is (5, 3).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let from = one.messages.len();
+    one.send(scenery_option(1, 13212, bx + 41, by + 29)).await;
+    one.until_pinging(Duration::from_secs(20), "the burner lit", |c| {
+        said(c, from, "You burn some marrentill in the incense burner.")
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    eprintln!("{name}: the west burner lit");
+    let from = one.messages.len();
+    one.send(use_with_scenery(526, 0, 13197, bx + 43, by + 29))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "both bones offered", |c| {
+        c.messages[from..]
+            .iter()
+            .filter(|(_, m)| m == "The gods are pleased with your offering.")
+            .count()
+            == 2
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert!(
+        !inventory.values().any(|(id, _)| *id == 526 || *id == 251),
+        "{name}: the bones and the marrentill are gone: {inventory:?}"
+    );
+    eprintln!("{name}: two bones offered on the gilded altar");
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the offerings' experience",
+        None,
+        |s| s["skills"][5]["experience"] == "27.0",
+    )
+    .await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`

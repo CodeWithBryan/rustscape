@@ -89,6 +89,41 @@ public class Support {
         return v;
     }
     public static void definePlugin(core.plugin.Plugin<?> p) { plugins.add(p); }
+    // ------------------------------------------------------------------ servants
+    public static core.game.interaction.UseWithHandler useHandler;
+    /** The OBJECT_TYPE UseWithHandlers in registration order, and the InteractionListener handlers. */
+    public static List<core.game.interaction.UseWithHandler> objectHandlers;
+    public static Map<String, Object> listeners;
+    static Map<String, core.game.node.entity.npc.NPC> npcs;
+    /** DialogueInterpreter.open(dialogueKey, args): the plugin registered under the key (getIds), else false. */
+    public static boolean openDialogueId(Player p, int key, Object[] args) {
+        List<Object> values = new ArrayList<>();
+        for (Object a : args) values.add(value(a));
+        emit("openDialogueId", p.getName(), key, values);
+        for (core.plugin.Plugin<?> plugin : plugins) {
+            if (!(plugin instanceof core.game.dialogue.DialoguePlugin)) continue;
+            core.game.dialogue.DialoguePlugin d = (core.game.dialogue.DialoguePlugin) plugin;
+            for (int id : d.getIds()) if (id == key) {
+                dialogue = d.newInstance(p);
+                if (!dialogue.open(args)) { dialogue = null; return false; }
+                return true;
+            }
+        }
+        return false;
+    }
+    /** The NPC an op names: "servant" (the house's servant) or a guild NPC the case made ("npc" op). */
+    static core.game.node.entity.npc.NPC npcArg(Map a, HouseManager h) {
+        Object t = a.getOrDefault("npc", "servant");
+        if ("servant".equals(t)) return h.getServant();
+        return npcs.get(t);
+    }
+    static Object servantValue(Servant s) {
+        if (s == null) return null;
+        core.game.node.item.Item i = s.getItem();
+        return map("type", s.getType().name(), "uses", s.getUses(), "item", i == null ? null : Arrays.asList(i.getId(), i.getAmount()), "greet", s.isGreet(),
+            "npc", s.getName(), "location", coords(s.getLocation()), "invisible", s.invisibleFlag,
+            "lastFetch", value(s.getAttributes().get("con:lastfetch")), "lastFetchType", value(s.getAttributes().get("con:lastfetchtype")));
+    }
     public static void onInterface(int id, Object handler) { interfaces.put(id, handler); }
     public static void openDialogue(Player p, String key, Object[] args) {
         List<Object> values = new ArrayList<>();
@@ -108,7 +143,7 @@ public class Support {
     }
     /** DialogueInterpreter.close(): true when `d` was the open dialogue (then closed). */
     public static boolean closeDialogue(core.game.dialogue.DialoguePlugin d) {
-        if (!b(input, "rooms")) return false;
+        if (!b(input, "rooms") && !b(input, "servants")) return false;
         if (dialogue != d) return false;
         dialogue = null;
         return true;
@@ -142,6 +177,8 @@ public class Support {
         if (v instanceof Scenery) { Scenery o = (Scenery) v; return map("scenery", Arrays.asList(o.getId(), o.getLocation().getX(), o.getLocation().getY(), o.getLocation().getZ())); }
         if (v instanceof RoomProperties) return map("room", ((RoomProperties) v).name());
         if (v instanceof Hotspot) return map("hotspot", hotspotLabel((Hotspot) v));
+        if (v instanceof core.game.node.item.Item) { core.game.node.item.Item i = (core.game.node.item.Item) v; return map("item", Arrays.asList(i.getId(), i.getAmount())); }
+        if (v instanceof core.game.node.entity.npc.NPC) return map("npc", ((core.game.node.entity.npc.NPC) v).getName());
         if (v instanceof int[]) { List<Object> l = new ArrayList<>(); for (int i : (int[]) v) l.add(i); return map("ints", l); }
         if (labels.containsKey(v)) return map("object", labels.get(v));
         return map("class", v.getClass().getName());
@@ -198,6 +235,11 @@ public class Support {
     static int step;
 
     static Object houseValue(String owner, HouseManager h) {
+        Map<String, Object> v = houseFields(owner, h);
+        if (b(input, "servants")) v.put("servant", servantValue(h.getServant()));
+        return v;
+    }
+    static Map<String, Object> houseFields(String owner, HouseManager h) {
         List<Object> rooms = new ArrayList<>();
         Room[][][] all = h.getRooms();
         for (int z = 0; z < 4; z++) for (int x = 0; x < 8; x++) for (int y = 0; y < 8; y++) {
@@ -242,7 +284,8 @@ public class Support {
             for (Map.Entry<String, Object> a : p.attributeMap.entrySet()) attributes.put(a.getKey(), value(a.getValue()));
             Map<String, Object> person = map("name", e.getKey(), "location", coords(p.getLocation()), "teleport", coords(p.getProperties().teleportTarget), "attributes", attributes,
                 "logout", new ArrayList<>(new TreeSet<>(p.listenerMap.keySet())), "lastScene", coords(p.lastScene));
-            if (b(input, "furnish")) person.put("inventory", inventoryValue(p));
+            if (b(input, "furnish") || b(input, "servants") || b(input, "chapel")) person.put("inventory", inventoryValue(p));
+            if (b(input, "servants")) person.put("bank", new ArrayList<>(p.getBank().items.entrySet().stream().map(x -> Arrays.asList(x.getKey(), x.getValue())).collect(java.util.stream.Collectors.toList())));
             people.add(person);
         }
         return map("houses", houses, "regions", regions, "reserved", reserved, "queue", queue.size(), "players", people,
@@ -255,6 +298,12 @@ public class Support {
             Pulse p = queue.remove(0);
             if (!p.update() && p.isRunning()) queue.add(p);
         }
+    }
+
+    static void face(Player p, int direction) throws Exception {
+        Field f = Node.class.getDeclaredField("direction");
+        f.setAccessible(true);
+        f.set(p, Direction.get(direction));
     }
 
     static Player player(Map a) { return players.get(a.getOrDefault("player", "owner")); }
@@ -337,10 +386,41 @@ public class Support {
                 kotlin.jvm.functions.Function6 f = (kotlin.jvm.functions.Function6) interfaces.get(n(a.getOrDefault("interface", 396L)));
                 return f.invoke(p, new core.game.component.Component(n(a.getOrDefault("interface", 396L))), 0, n(a.get("button")), n(a.getOrDefault("slot", 0L)), -1);
             }
+            case "servant": {
+                if (a.get("type") == null) { h.setServant(null); return null; }
+                Servant s = new Servant(ServantType.values()[n(a.get("type"))]);
+                if (a.containsKey("uses")) s.setUses(n(a.get("uses")));
+                if (a.containsKey("item")) { List l = (List) a.get("item"); s.setItem(new core.game.node.item.Item(n(l.get(0)), n(l.get(1)))); }
+                if (a.containsKey("greet")) s.setGreet(b(a, "greet"));
+                h.setServant(s);
+                return null;
+            }
+            case "npc": { core.game.node.entity.npc.NPC npc = new core.game.node.entity.npc.NPC(n(a.get("id"))); npcs.put((String) a.get("label"), npc); return npc.getName(); }
+            case "talk": { core.game.node.entity.npc.NPC npc = npcArg(a, h); return p.getDialogueInterpreter().open(npc.getId(), npc); }
+            case "useWith": {
+                core.game.node.Node with = npcArg(a, h);
+                return useHandler.handle(new core.game.interaction.NodeUsageEvent(p, 0, a.containsKey("item") ? new core.game.node.item.Item(n(a.get("item"))) : null, with));
+            }
+            case "useOn": {
+                // UseWithHandler.run: the object's handlers, the first whose items allow the used one.
+                Scenery o = object(a);
+                int item = n(a.get("item"));
+                for (core.game.interaction.UseWithHandler u : objectHandlers) {
+                    for (int allowed : u.getAllowed()) if (allowed == item) return u.handle(new core.game.interaction.NodeUsageEvent(p, 0, new core.game.node.item.Item(item), o));
+                }
+                return null;
+            }
+            case "interact": {
+                Scenery o = object(a);
+                kotlin.jvm.functions.Function2 f = (kotlin.jvm.functions.Function2) listeners.get("SCENERY|" + o.getId() + "|" + a.get("option"));
+                return f == null ? null : f.invoke(p, o);
+            }
+            case "face": face(p, n(a.get("direction"))); return null;
+            case "bank": p.getBank().items.put(n(a.get("id")), n(a.get("amount"))); return null;
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
                 if (d == null) return null;
-                if (!b(input, "rooms")) dialogue = null;
+                if (!b(input, "rooms") && !b(input, "servants")) dialogue = null;
                 return d.handle(0, n(a.get("button")));
             }
             case "take": p.getInventory().remove(new core.game.node.item.Item(n(a.get("id")), n(a.getOrDefault("amount", 1L)))); return null;
@@ -366,6 +446,7 @@ public class Support {
     static void setup(Map c) throws Exception {
         events = new ArrayList<>(); frames = new ArrayList<>(); queue = new ArrayList<>(); players = new TreeMap<>();
         plugins = new ArrayList<>(); interfaces = new HashMap<>(); dialogue = null; randoms = 0; buildOption = null;
+        useHandler = null; npcs = new TreeMap<>(); objectHandlers = new ArrayList<>(); listeners = new TreeMap<>();
         labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0;
         Map defs = (Map) cache.get("definitions");
         for (Object id : new TreeSet<Object>(defs.keySet())) {
@@ -387,6 +468,13 @@ public class Support {
             place(p, location(m.get("location")));
             if (m.containsKey("level")) p.getSkills().level = n(m.get("level"));
             p.adminFlag = b(m, "admin"); p.staffFlag = b(m, "staff");
+            if (m.containsKey("male")) p.maleFlag = b(m, "male");
+            if (m.containsKey("ironman")) p.ironmanMode = (String) m.get("ironman");
+            if (m.containsKey("direction")) face(p, n(m.get("direction")));
+            for (Object e : ((Map) m.getOrDefault("bank", Collections.emptyMap())).entrySet()) {
+                Map.Entry en = (Map.Entry) e;
+                p.getBank().items.put(Integer.parseInt((String) en.getKey()), n(en.getValue()));
+            }
             for (Object item : (List) m.getOrDefault("inventory", Collections.emptyList())) {
                 List l = (List) item;
                 p.getInventory().add(new core.game.node.item.Item(n(l.get(0)), n(l.get(1))));
@@ -396,6 +484,16 @@ public class Support {
             try { buildOption = (BuildOptionPlugin) new BuildOptionPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
             new ConstructionInterface().defineInterfaceListeners();
             if (b(c, "rooms")) { plugins.add(new BuildRoomDialogue()); plugins.add(new RemovalDialogue()); }
+        }
+        if (b(c, "chapel")) {
+            try {
+                new content.global.skill.construction.decoration.chapel.BoneOfferPlugin().newInstance(null);
+                new content.global.skill.construction.decoration.chapel.ShieldBlessingPlugin().newInstance(null);
+            } catch (Throwable t) { throw new RuntimeException(t); }
+            new content.global.skill.construction.decoration.chapel.BurnerListener().defineListeners();
+        }
+        if (b(c, "servants")) {
+            try { new content.global.skill.construction.npc.HouseServantPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
         }
     }
 
