@@ -30,7 +30,10 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   manager (a failure is the load's failure, as in the original); once the load ends the template regions it
   loaded are loaded and the manager is the player's. Every change goes through `Live::house_run`, which writes
   the manager back to `profile.persisted.house`, so the next save holds it. `house_install` also seeds the save
-  view from the parsed manager, so a save with no change in between writes the loaded house back. When a player
+  view from the parsed manager, so a save with no change in between writes the loaded house back. The furnishing
+  and room handlers (`furnish.rs`, `rooms.rs`: the build option, the 396 and 402 buttons, each build pulse,
+  RemoveDialogue, BuildRoomDialogue, RemovalDialogue) write it back too, through `Live::house_changed` (live_world
+  `house` logs out right after building a plant and checks the save). When a player
   leaves the world (`round_logout`), its manager and HouseZone are dropped (`Live::house_logout` /
   `house_reclaim`) once no teardown pulse of its house is pending (the teardown still finds the zone through the
   owner's manager).

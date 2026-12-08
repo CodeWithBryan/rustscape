@@ -777,6 +777,20 @@ impl Live {
         Ok(handled)
     }
 
+    /// After a furnishing or room change (building mode, the player's own
+    /// house): the manager written back to the save view, so a logout
+    /// right after it saves the change. Nothing when the player left (the
+    /// manager went with the logout) or has no house manager.
+    pub(super) fn house_changed(&mut self, p: &P) -> Result<()> {
+        let node = p.node();
+        if !self.inner.players.contains_key(&node)
+            || !self.inner.houses.managers.contains_key(&node)
+        {
+            return Ok(());
+        }
+        self.house_saved(p)
+    }
+
     /// The manager written back to the save view.
     pub(super) fn house_saved(&mut self, p: &P) -> Result<()> {
         let saved = self.house_of(p).manager.read().saved();

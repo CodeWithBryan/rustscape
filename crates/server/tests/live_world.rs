@@ -21731,10 +21731,19 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     let mut one = enter(address, name).await;
     let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
-    logout_save(&players, name, before, "the house kept", None, |s| {
+    let kept = logout_save(&players, name, before, "the house kept", None, |s| {
         s["houseData"]["location"] == "1"
     })
     .await;
+    let decorations = |s: &Value| {
+        s["houseData"]["rooms"].as_array().map_or(0, |rooms| {
+            rooms
+                .iter()
+                .map(|r| r["hotspots"].as_array().map_or(0, |h| h.len()))
+                .sum::<usize>()
+        })
+    };
+    let kept_decorations = decorations(&kept);
     // The same save, moved beside the Rimmington portal.
     let exit = [2953, 3224, 0];
     // A hammer, a saw, a watering can (8), a bagged plant, 1000 coins and
@@ -22056,7 +22065,10 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         "{name}: the teleport's experience"
     );
     eprintln!("{name}: teleported to the house");
-    let frames = one.frames.len();
+    // Building mode on again, the plant built once more, then a logout
+    // straight from the house: the save holds the new decoration (each
+    // furnishing change writes the save view, not only the house options).
+    let (frames, messages) = (one.frames.len(), one.messages.len());
     one.send(button(261, 8)).await;
     one.until_pinging(
         Duration::from_secs(10),
@@ -22064,22 +22076,51 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         |c| c.opened.iter().any(|(n, id)| *n >= frames && *id == 398),
     )
     .await;
-    one.send(button(398, 13)).await;
-    one.until_pinging(Duration::from_secs(20), "the portal's exit again", |c| {
-        c.position() == exit
+    let scenes = one.scenes.len();
+    one.send(button(398, 14)).await;
+    one.until_pinging(Duration::from_secs(20), "building mode again", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m == "Building mode is now on.")
+            && c.scenes.len() > scenes
     })
     .await;
+    let base = one.position();
+    let leaf = [(base[0] & !7) + 4, (base[1] & !7) + 5];
+    let (frames, locs) = (one.frames.len(), one.locs.len());
+    one.send(scenery_option(5, 15367, leaf[0], leaf[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the build interface again", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 396)
+    })
+    .await;
+    let mut build = button(396, 132);
+    build.payload.truncate(4);
+    build.payload.extend(0i16.to_be_bytes());
+    one.send(build).await;
+    one.until_pinging(Duration::from_secs(10), "the plant again", |c| {
+        c.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == leaf && *id == 13434)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
     let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
-    logout_save(
+    let saved = logout_save(
         &players,
         name,
         before,
-        "the exit after leaving",
+        "the plant built before the logout",
         None,
-        |s| s["core_data"]["location"] == "2953,3224,0" && s["houseData"]["location"] == "1",
+        |s| s["houseData"]["location"] == "1",
     )
     .await;
+    assert_eq!(
+        decorations(&saved),
+        kept_decorations + 1,
+        "{name}: the plant saved: {}",
+        saved["houseData"]
+    );
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the
