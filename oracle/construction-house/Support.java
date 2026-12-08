@@ -38,7 +38,7 @@ public class Support {
     static List<String> frames;
     static Map<String, Integer> answerCalls;
     static Map cache;
-    static List<Pulse> queue;
+    public static List<Pulse> queue;
     static Map<String, Player> players;
     static IdentityHashMap<Object, String> labels;
     public static core.net.IoSession session;
@@ -49,7 +49,7 @@ public class Support {
     public static Location location(Object v) {
         if (v == null) return null;
         List l = (List) v;
-        if ("BASE".equals(l.get(0))) return players.get("owner").getHouseManager().getHouseRegion().getBaseLocation().transform(n(l.get(1)), n(l.get(2)), 0);
+        if ("BASE".equals(l.get(0))) return players.get("owner").getHouseManager().getHouseRegion().getBaseLocation().transform(n(l.get(1)), n(l.get(2)), l.size() > 3 ? n(l.get(3)) : 0);
         return new Location(n(l.get(0)), n(l.get(1)), n(l.get(2)));
     }
     public static Object coords(Location l) { return l == null ? null : Arrays.asList(l.getX(), l.getY(), l.getZ()); }
@@ -75,10 +75,74 @@ public class Support {
         if (v instanceof Long) v = ((Long) v).intValue();
         return (T) v;
     }
+    // ------------------------------------------------------------------ furnishing
+    static List<core.plugin.Plugin<?>> plugins;
+    static Map<Integer, Object> interfaces;
+    static core.game.dialogue.DialoguePlugin dialogue;
+    static int randoms;
+    static BuildOptionPlugin buildOption;
+    public static int random(int max) {
+        List r = (List) input.get("random");
+        int v = r == null || randoms >= r.size() ? 1 : n(r.get(randoms));
+        randoms++;
+        emit("random", max, v);
+        return v;
+    }
+    public static void definePlugin(core.plugin.Plugin<?> p) { plugins.add(p); }
+    public static void onInterface(int id, Object handler) { interfaces.put(id, handler); }
+    public static void openDialogue(Player p, String key, Object[] args) {
+        List<Object> values = new ArrayList<>();
+        for (Object a : args) values.add(value(a));
+        emit("openDialogue", p.getName(), key, values);
+        int k = core.game.dialogue.DialogueInterpreter.getDialogueKey(key);
+        for (core.plugin.Plugin<?> plugin : plugins) {
+            if (!(plugin instanceof core.game.dialogue.DialoguePlugin)) continue;
+            core.game.dialogue.DialoguePlugin d = (core.game.dialogue.DialoguePlugin) plugin;
+            for (int id : d.getIds()) if (id == k) {
+                dialogue = d.newInstance(p);
+                if (!dialogue.open(args)) dialogue = null;
+                return;
+            }
+        }
+        emit("unknownDialogue", key);
+    }
+    /** DialogueInterpreter.close(): true when `d` was the open dialogue (then closed). */
+    public static boolean closeDialogue(core.game.dialogue.DialoguePlugin d) {
+        if (!b(input, "rooms")) return false;
+        if (dialogue != d) return false;
+        dialogue = null;
+        return true;
+    }
+    static Object hotspotLabel(Hotspot h) {
+        for (Player p : players.values()) {
+            Room[][][] all = p.getHouseManager().getRooms();
+            for (int z = 0; z < 4; z++) for (int x = 0; x < 8; x++) for (int y = 0; y < 8; y++) {
+                Room r = all[z][x][y];
+                if (r == null) continue;
+                for (int i = 0; i < r.getHotspots().length; i++) if (r.getHotspots()[i] == h) return Arrays.asList(p.getName(), z, x, y, i);
+            }
+        }
+        return null;
+    }
+    static Object inventoryValue(Player p) {
+        List<Object> out = new ArrayList<>();
+        core.game.node.item.Item[] slots = p.getInventory().slots;
+        for (int i = 0; i < slots.length; i++) if (slots[i] != null) out.add(Arrays.asList(i, slots[i].getId(), slots[i].getAmount()));
+        return out;
+    }
+    static Scenery object(Map a) {
+        Location l = location(a.get("location"));
+        return RegionManager.getObject(l.getX(), l.getY(), l.getZ(), a.containsKey("id") ? n(a.get("id")) : -1, -1);
+    }
+
     public static Object key(Object node) { return node instanceof Node ? ((Node) node).getName() : null; }
     public static Object value(Object v) {
         if (v == null || v instanceof String || v instanceof Boolean || v instanceof Integer) return v;
         if (v instanceof Location) return map("location", coords((Location) v));
+        if (v instanceof Scenery) { Scenery o = (Scenery) v; return map("scenery", Arrays.asList(o.getId(), o.getLocation().getX(), o.getLocation().getY(), o.getLocation().getZ())); }
+        if (v instanceof RoomProperties) return map("room", ((RoomProperties) v).name());
+        if (v instanceof Hotspot) return map("hotspot", hotspotLabel((Hotspot) v));
+        if (v instanceof int[]) { List<Object> l = new ArrayList<>(); for (int i : (int[]) v) l.add(i); return map("ints", l); }
         if (labels.containsKey(v)) return map("object", labels.get(v));
         return map("class", v.getClass().getName());
     }
@@ -176,8 +240,10 @@ public class Support {
             Player p = e.getValue();
             Map<String, Object> attributes = new TreeMap<>();
             for (Map.Entry<String, Object> a : p.attributeMap.entrySet()) attributes.put(a.getKey(), value(a.getValue()));
-            people.add(map("name", e.getKey(), "location", coords(p.getLocation()), "teleport", coords(p.getProperties().teleportTarget), "attributes", attributes,
-                "logout", new ArrayList<>(new TreeSet<>(p.listenerMap.keySet())), "lastScene", coords(p.lastScene)));
+            Map<String, Object> person = map("name", e.getKey(), "location", coords(p.getLocation()), "teleport", coords(p.getProperties().teleportTarget), "attributes", attributes,
+                "logout", new ArrayList<>(new TreeSet<>(p.listenerMap.keySet())), "lastScene", coords(p.lastScene));
+            if (b(input, "furnish")) person.put("inventory", inventoryValue(p));
+            people.add(person);
         }
         return map("houses", houses, "regions", regions, "reserved", reserved, "queue", queue.size(), "players", people,
             "events", new ArrayList<>(events), "frames", new ArrayList<>(frames));
@@ -266,6 +332,22 @@ public class Support {
                 if (v == null) p.attributeMap.remove(a.get("key")); else p.attributeMap.put((String) a.get("key"), v);
                 return null;
             }
+            case "option": return buildOption.handle(p, object(a), (String) a.get("option"));
+            case "button": {
+                kotlin.jvm.functions.Function6 f = (kotlin.jvm.functions.Function6) interfaces.get(n(a.getOrDefault("interface", 396L)));
+                return f.invoke(p, new core.game.component.Component(n(a.getOrDefault("interface", 396L))), 0, n(a.get("button")), n(a.getOrDefault("slot", 0L)), -1);
+            }
+            case "dialogue": {
+                core.game.dialogue.DialoguePlugin d = dialogue;
+                if (d == null) return null;
+                if (!b(input, "rooms")) dialogue = null;
+                return d.handle(0, n(a.get("button")));
+            }
+            case "take": p.getInventory().remove(new core.game.node.item.Item(n(a.get("id")), n(a.getOrDefault("amount", 1L)))); return null;
+            case "give": p.getInventory().add(new core.game.node.item.Item(n(a.get("id")), n(a.getOrDefault("amount", 1L)))); return null;
+            case "level": p.getSkills().level = n(a.get("level")); return null;
+            case "objectAt": { Scenery o = object(a); return o == null ? null : value(o); }
+            case "decorationOf": { Decoration d = Decoration.getDecoration(p, object(a)); return d == null ? null : d.name(); }
             case "tick": for (int i = 0; i < n(a.get("count")); i++) tick(); return queue.size();
             default: throw new AssertionError(a);
         }
@@ -283,6 +365,7 @@ public class Support {
 
     static void setup(Map c) throws Exception {
         events = new ArrayList<>(); frames = new ArrayList<>(); queue = new ArrayList<>(); players = new TreeMap<>();
+        plugins = new ArrayList<>(); interfaces = new HashMap<>(); dialogue = null; randoms = 0; buildOption = null;
         labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0;
         Map defs = (Map) cache.get("definitions");
         for (Object id : new TreeSet<Object>(defs.keySet())) {
@@ -302,6 +385,17 @@ public class Support {
             labels.put(p.house.getZone(), "zone:" + m.get("name"));
             players.put(p.getName(), p);
             place(p, location(m.get("location")));
+            if (m.containsKey("level")) p.getSkills().level = n(m.get("level"));
+            p.adminFlag = b(m, "admin"); p.staffFlag = b(m, "staff");
+            for (Object item : (List) m.getOrDefault("inventory", Collections.emptyList())) {
+                List l = (List) item;
+                p.getInventory().add(new core.game.node.item.Item(n(l.get(0)), n(l.get(1))));
+            }
+        }
+        if (b(c, "furnish")) {
+            try { buildOption = (BuildOptionPlugin) new BuildOptionPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
+            new ConstructionInterface().defineInterfaceListeners();
+            if (b(c, "rooms")) { plugins.add(new BuildRoomDialogue()); plugins.add(new RemovalDialogue()); }
         }
     }
 

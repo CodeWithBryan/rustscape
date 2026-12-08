@@ -220,6 +220,10 @@ impl Live {
     pub fn content_pulse_stopped(&mut self, pulse: &pulses::Handle) -> Result<()> {
         let pulses = &mut self.round.milking.pulses;
         let Some(at) = pulses.iter().position(|(h, _)| h.same(pulse)) else {
+            // BuildingUtils' build pulse: Pulse.stop().
+            if self.house_build_stopped(pulse) {
+                return Ok(());
+            }
             // SmeltingPulse: SkillPulse.stop().
             if let Some(result) = self.smelting_pulse_stopped(pulse) {
                 return result.map_err(bind);

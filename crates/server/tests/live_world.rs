@@ -21679,7 +21679,9 @@ async fn slayer_save_part(address: std::net::SocketAddr, saves: &std::path::Path
 /// style's garden chunk (232, 633), behind the load interface (399), with
 /// varps 261 (building mode) and 262 (rooms). The settings tab's House
 /// button (261:8) opens the house options (398), whose building mode
-/// button (14) rebuilds the house with varp 261 = 1, and Leave House (13)
+/// button (14) rebuilds the house with varp 261 = 1. In building mode a
+/// garden plant is built through the build interface (396) and removed
+/// through RemoveDialogue (docs/construction.md), and Leave House (13)
 /// returns to the portal's exit (2953, 3224).
 async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
@@ -21729,13 +21731,44 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     let mut one = enter(address, name).await;
     let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
-    logout_save(&players, name, before, "the house kept", None, |s| {
+    let kept = logout_save(&players, name, before, "the house kept", None, |s| {
         s["houseData"]["location"] == "1"
     })
     .await;
+    let decorations = |s: &Value| {
+        s["houseData"]["rooms"].as_array().map_or(0, |rooms| {
+            rooms
+                .iter()
+                .map(|r| r["hotspots"].as_array().map_or(0, |h| h.len()))
+                .sum::<usize>()
+        })
+    };
+    let kept_decorations = decorations(&kept);
     // The same save, moved beside the Rimmington portal.
     let exit = [2953, 3224, 0];
-    write_save_with(&players, name, name, exit, &[], |_| {});
+    // A hammer, a saw, a watering can (8), a bagged plant, 1000 coins and
+    // the house teleport's runes; Construction at level 6, Magic at 40. The save has not finished the tutorial, so
+    // Skills.addExperience clamps every skill but Hitpoints at 175
+    // experience: Construction and Farming start at none.
+    let tools = [
+        (0, 2347, 1),
+        (1, 8794, 1),
+        (2, 5340, 1),
+        (3, 8431, 1),
+        (4, 995, 1000),
+        (5, 563, 1),
+        (6, 556, 1),
+        (7, 557, 1),
+    ];
+    write_save_with(&players, name, name, exit, &tools, |save| {
+        save["skills"][22]["static"] = Value::String("6".into());
+        save["skills"][22]["dynamic"] = Value::String("6".into());
+        save["skills"][22]["experience"] = Value::String("0.0".into());
+        save["skills"][19]["experience"] = Value::String("0.0".into());
+        save["skills"][6]["static"] = Value::String("40".into());
+        save["skills"][6]["dynamic"] = Value::String("40".into());
+        save["skills"][6]["experience"] = Value::String("0.0".into());
+    });
     let mut one = enter(address, name).await;
     let from = one.texts.len();
     one.send(scenery_option(1, 15478, 2951, 3222)).await;
@@ -21812,23 +21845,282 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         "{name}: still in the garden"
     );
 
+    // Furniture (BuildOptionPlugin, ConstructionInterface's on(396),
+    // BuildingUtils): "Build" on the garden's small plant space 2 (15367 at
+    // the chunk's 4, 5) opens the build interface with the three plants;
+    // the first is built after three ticks: the watering can loses a
+    // charge (5339), an administrator keeps the bagged plant, 31 Construction and 31
+    // Farming experience, and the plant (13434) replaces the space.
+    // "Remove" asks "Really remove it?" and Yes puts the space back.
+    let base = one.position();
+    let leaf = [(base[0] & !7) + 4, (base[1] & !7) + 5];
+    let (frames, locs) = (one.frames.len(), one.locs.len());
+    let xp: HashMap<i32, i32> = [22, 19]
+        .into_iter()
+        .map(|skill| (skill, one.skills.get(&skill).map(|s| s.1).unwrap_or(0)))
+        .collect();
+    one.send(scenery_option(5, 15367, leaf[0], leaf[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the build interface (396)", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 396)
+    })
+    .await;
+    let mut build = button(396, 132);
+    build.payload.truncate(4);
+    build.payload.extend(0i16.to_be_bytes());
+    one.send(build).await;
+    one.until_pinging(Duration::from_secs(10), "the plant", |c| {
+        c.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == leaf && *id == 13434)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(
+        inventory.get(&2),
+        Some(&(5339, 1)),
+        "{name}: the can's charge"
+    );
+    // The character is an administrator (the development configuration):
+    // BuildingUtils' `player.isAdmin()` keeps the materials.
+    assert_eq!(
+        inventory.get(&3),
+        Some(&(8431, 1)),
+        "{name}: an administrator's plant"
+    );
+    // The decoration's 31 experience in both skills (at the world's rate).
+    let gained =
+        |c: &Client, skill: i32| c.skills.get(&skill).map(|s| s.1).unwrap_or(0) - xp[&skill];
+    assert!(gained(&one, 22) > 0, "{name}: Construction experience");
+    assert_eq!(
+        gained(&one, 22),
+        gained(&one, 19),
+        "{name}: as much Farming"
+    );
+    eprintln!(
+        "{name}: built, {} experience in each skill",
+        gained(&one, 22)
+    );
+    let (texts, locs) = (one.texts.len(), one.locs.len());
+    one.send(scenery_option(5, 13434, leaf[0], leaf[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the removal question", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t == "Really remove it?")
+    })
+    .await;
+    let yes = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t == "Yes")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(yes >> 16, yes & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(10), "the space again", |c| {
+        c.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == leaf && *id == 15367)
+    })
+    .await;
+
+    // Rooms (BuildOptionPlugin's door hotspots, ConstructionInterface's
+    // on(402), BuildRoomDialogue, BuildingUtils.buildRoom, RemovalDialogue):
+    // "Build" on the garden's east door space (15313 at the chunk's 7, 3)
+    // opens the room list; the parlour (button 160) asks how to turn it,
+    // draws its ghost and "Build" buys it for 1000 coins (an administrator
+    // pays too): the house is rebuilt with a copy of the parlour chunk
+    // (232, 639) east of the garden. The same door space then asks "Remove
+    // the parlour?" and Yes rebuilds the house without it.
+    let base = one.position();
+    let door = [(base[0] & !7) + 7, (base[1] & !7) + 3];
+    let east = [(base[0] >> 3) + 1, base[1] >> 3, base[2]];
+    // The chunk east of the player's in the last scene (a rebuild is a new
+    // instance region).
+    let east_chunk = |c: &Client| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[(at[0] >> 3) + 1, at[1] >> 3, at[2]]).copied())
+            .map(|c| [c[0], c[1], c[2]])
+    };
+    let frames = one.frames.len();
+    one.send(scenery_option(5, 15313, door[0], door[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the room list (402)", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 402)
+    })
+    .await;
+    let (texts, locs) = (one.texts.len(), one.locs.len());
+    one.send(button(402, 160)).await;
+    one.until_pinging(Duration::from_secs(10), "the rotation options", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t == "Rotate clockwise")
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    assert!(
+        one.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, _)| *added && at[0] >> 3 == east[0] && at[1] >> 3 == east[1]),
+        "{name}: the ghost room east of the garden"
+    );
+    let build = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t == "Build")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    let (messages, scenes) = (one.messages.len(), one.scenes.len());
+    one.send(continue_option(build >> 16, build & 0xffff)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the house rebuilt with the parlour",
+        |c| {
+            c.messages[messages..]
+                .iter()
+                .any(|(_, m)| m == "Building room PARLOUR.")
+                && c.scenes.len() > scenes
+        },
+    )
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_eq!(
+        east_chunk(&one),
+        Some([232, 639, 0]),
+        "{name}: a copy of the parlour chunk east of the garden"
+    );
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert_eq!(inventory.get(&4), None, "{name}: the 1000 coins paid");
+    let texts = one.texts.len();
+    let door = {
+        let at = one.position();
+        [(at[0] & !7) + 7, (at[1] & !7) + 3]
+    };
+    one.send(scenery_option(5, 15313, door[0], door[1])).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the room's removal question",
+        |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t == "Remove the parlour?")
+        },
+    )
+    .await;
+    let yes = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t == "Yes")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    let scenes = one.scenes.len();
+    one.send(continue_option(yes >> 16, yes & 0xffff)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the house rebuilt without it",
+        |c| c.scenes.len() > scenes,
+    )
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_ne!(
+        east_chunk(&one),
+        Some([232, 639, 0]),
+        "{name}: the parlour removed"
+    );
+    eprintln!("{name}: a parlour added and removed");
+
     // Leave House: back to the portal's exit.
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options again", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
     one.send(button(398, 13)).await;
     one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
         c.position() == exit
     })
     .await;
+
+    // Teleport to House (ModernListeners.attemptHouseTeleport, button 23):
+    // preEnter, the teleport to the entry tile, postEnter; the runes taken
+    // and 30 experience. Then Leave House again.
+    one.pump(Duration::from_secs(2)).await;
+    let (frames, scenes) = (one.frames.len(), one.scenes.len());
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(192, 23)).await;
+    one.until_pinging(Duration::from_secs(20), "the house teleport", |c| {
+        c.scenes.len() > scenes && garden(c).map(|g| [g[0], g[1], g[2]]) == Some([232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    assert_eq!(
+        set(&one, frames, 261),
+        Some(0),
+        "{name}: not in building mode"
+    );
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    for slot in [5, 6, 7] {
+        assert_eq!(inventory.get(&slot), None, "{name}: the runes taken");
+    }
+    assert!(
+        one.skills.get(&6).map(|s| s.1).unwrap_or(0) > magic,
+        "{name}: the teleport's experience"
+    );
+    eprintln!("{name}: teleported to the house");
+    // Building mode on again, the plant built once more, then a logout
+    // straight from the house: the save holds the new decoration (each
+    // furnishing change writes the save view, not only the house options).
+    let (frames, messages) = (one.frames.len(), one.messages.len());
+    one.send(button(261, 8)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the house options once more",
+        |c| c.opened.iter().any(|(n, id)| *n >= frames && *id == 398),
+    )
+    .await;
+    let scenes = one.scenes.len();
+    one.send(button(398, 14)).await;
+    one.until_pinging(Duration::from_secs(20), "building mode again", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m == "Building mode is now on.")
+            && c.scenes.len() > scenes
+    })
+    .await;
+    let base = one.position();
+    let leaf = [(base[0] & !7) + 4, (base[1] & !7) + 5];
+    let (frames, locs) = (one.frames.len(), one.locs.len());
+    one.send(scenery_option(5, 15367, leaf[0], leaf[1])).await;
+    one.until_pinging(Duration::from_secs(10), "the build interface again", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 396)
+    })
+    .await;
+    let mut build = button(396, 132);
+    build.payload.truncate(4);
+    build.payload.extend(0i16.to_be_bytes());
+    one.send(build).await;
+    one.until_pinging(Duration::from_secs(10), "the plant again", |c| {
+        c.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == leaf && *id == 13434)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
     let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
-    logout_save(
+    let saved = logout_save(
         &players,
         name,
         before,
-        "the exit after leaving",
+        "the plant built before the logout",
         None,
-        |s| s["core_data"]["location"] == "2953,3224,0" && s["houseData"]["location"] == "1",
+        |s| s["houseData"]["location"] == "1",
     )
     .await;
+    assert_eq!(
+        decorations(&saved),
+        kept_decorations + 1,
+        "{name}: the plant saved: {}",
+        saved["houseData"]
+    );
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

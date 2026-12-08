@@ -2190,6 +2190,10 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // BuildOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::HouseBuild => self
+                    .house_build_handle(&p, call.target.as_ref(), &call.option)
+                    .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                 // ThievingOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Stall => match call.target.as_ref() {
                     Some(stall) => self
