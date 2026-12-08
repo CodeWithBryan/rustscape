@@ -912,17 +912,29 @@ impl Base for Ctx<'_> {
         })?;
         Ok(found.map(|p| Node::Player(p.0)))
     }
-    fn shown_npc(&mut self, npc: &Node, _: &Node) -> Result<Node> {
-        // NPC.getShownNPC: the NPC itself unless its definition has child
-        // ids (a varbit/varp morph), which are not resolved here.
-        let Node::Npc(h) = npc else {
+    fn shown_npc(&mut self, npc: &Node, player: &Node) -> Result<Node> {
+        // NPC.getShownNPC: the child a morphing NPC shows the player
+        // (super::runtime_npcs).
+        let (Node::Npc(h), Node::Player(p)) = (npc, player) else {
             return Err(Error::Cast);
         };
-        let row = self.0.inner.npcs.rows.get(&h.node).ok_or(Error::Null)?;
-        if row.definition.read().child_npc_ids.is_some() {
-            return refused("NPC.getShownNPC for a morphing NPC (child ids)");
+        if !self.0.inner.npcs.rows.contains_key(&h.node) {
+            return Err(Error::Null);
         }
-        Ok(npc.clone())
+        let shown = self
+            .0
+            .shown_npc_node(h.node, &P(p.clone()))
+            .map_err(|e| Error::Binding(Some(e)))?;
+        if shown == h.node {
+            return Ok(npc.clone());
+        }
+        let handle = self
+            .0
+            .inner
+            .state
+            .retain_node(shown)
+            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))?;
+        Ok(Node::Npc(handle))
     }
     fn ground(&mut self, id: i32, location: [i32; 3], player: &Node) -> Result<Option<Node>> {
         let p = self.player_of(player)?;
@@ -1778,6 +1790,10 @@ impl listeners::Context for Ctx<'_> {
         // lambdas (super::runecrafting).
         if f.value::<runecrafting::RuinEnter>().is_some() {
             return self.0.ruin_enter(p, n).map_err(lerr);
+        }
+        // AbyssPlugin's `on` lambdas (super::runecrafting).
+        if let Some(listener) = f.value::<runecrafting::AbyssOn>() {
+            return self.0.abyss_on(listener.0, p, n).map_err(lerr);
         }
         if f.value::<runecrafting::RuinEquip>().is_some() {
             return self.0.ruin_equip(p).map_err(lerr);

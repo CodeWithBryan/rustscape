@@ -1926,6 +1926,7 @@ async fn drive(
                 }
                 "combat" => combat_scenario(address, saves).await,
                 "runecrafting" => runecrafting_scenario(address, saves, accounts).await,
+                "abyss" => abyss_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -2111,6 +2112,7 @@ async fn drive(
     }
     quests_scenario(address, saves).await;
     runecrafting_scenario(address, saves, accounts).await;
+    abyss_scenario(address, saves).await;
     house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
@@ -21102,6 +21104,107 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         |s| s["core_data"]["location"] == "2953,3224,0" && s["houseData"]["location"] == "1",
     )
     .await;
+}
+
+/// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`
+/// has Rune Mysteries complete and Enter the Abyss done (varp 492 = 4, from
+/// the save), so the Edgeville Mage of Zamorak (2257) shows as the
+/// teleporting mage (2259) and its Teleport option takes him to the abyss's
+/// outer ring. Placed by the gap north-east of the centre (the obstacle
+/// 7149, a gap at varbit 625 = 0) with Agility 99, he squeezes through to
+/// the inner ring, then exits through the air rift (7139) to the air altar.
+async fn abyss_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said = |c: &Client, from: usize, line: &str| {
+        c.messages[from..].iter().any(|(_, m)| m.contains(line))
+    };
+    let in_abyss = |c: &Client| {
+        let [x, y, z] = c.position();
+        z == 0 && (3000..3080).contains(&x) && (4800..4870).contains(&y)
+    };
+    let radius = |at: [i32; 3]| {
+        let (dx, dy) = (f64::from(at[0] - 3039), f64::from(at[1] - 4832));
+        (dx * dx + dy * dy).sqrt()
+    };
+    let edgeville = [3105, 3552, 0];
+    write_save_with(&players, "traceone", "abyssman", edgeville, &[], |save| {
+        save["skills"][16]["static"] = Value::String("99".into());
+        save["skills"][16]["dynamic"] = Value::String("99".into());
+        save["quests"]["questStages"] = serde_json::json!([{"questId": "27", "questStage": "100"}]);
+        save["varps"] = serde_json::json!([
+            {"index": "492", "bitArray": [{"offset": "0", "value": "4"}]}
+        ]);
+    });
+    let mut man = enter(address, "abyssman").await;
+    let mage = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 2257)
+            .map(|(i, _)| *i as i32)
+    };
+    man.until(
+        Duration::from_secs(15),
+        "the Mage of Zamorak in view",
+        |c| mage(c).is_some(),
+    )
+    .await;
+    // Teleport is the cache's fourth option of 2259 (2257 shows none).
+    npc_action_until(
+        &mut man,
+        "the mage's teleport",
+        mage,
+        |index| npc_option(4, index),
+        in_abyss,
+    )
+    .await;
+    eprintln!("abyssman: the mage's Teleport to {:?}", man.position());
+    let mut ping = Instant::now();
+    let ring = radius(man.position());
+    assert!(
+        (22.0..27.0).contains(&ring),
+        "the outer ring: radius {ring}"
+    );
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let saved = players.join("abyssman.json");
+    let mut save: Value = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+    save["core_data"]["location"] = Value::String("3052,4854,0".into());
+    std::fs::write(&saved, serde_json::to_string(&save).unwrap()).unwrap();
+    let mut man = enter(address, "abyssman").await;
+    for _ in 0..10 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = man.messages.len();
+    man.send(scenery_option(1, 7149, 3049, 4849)).await;
+    man.until_pinging(Duration::from_secs(40), "the inner ring", |c| {
+        radius(c.position()) < 17.0
+    })
+    .await;
+    assert!(
+        said(
+            &man,
+            from,
+            "You attempt to squeeze through the narrow gap..."
+        ) && said(&man, from, "...and you manage to crawl through."),
+        "the gap's messages: {:?}",
+        &man.messages[from..]
+    );
+    eprintln!("abyssman: through the gap to {:?}", man.position());
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 7139, 3047, 4825)).await;
+    man.until_pinging(Duration::from_secs(40), "the air altar", |c| {
+        c.position() == [2841, 4829, 0]
+    })
+    .await;
+    eprintln!("abyssman: the air rift to the air altar");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

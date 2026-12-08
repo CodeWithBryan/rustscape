@@ -14,6 +14,7 @@ use crate::world::{
 use content_api::Node as ApiNode;
 
 pub mod content_api;
+mod dark_mage_dialogue;
 mod estate_agent_dialogue;
 mod everyday;
 mod harlan_dialogue;
@@ -27,6 +28,7 @@ mod rune_mysteries;
 mod slayer_master_dialogue;
 mod tool_leprechaun_dialogue;
 mod tutors;
+mod zamorak_mage_dialogue;
 
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))

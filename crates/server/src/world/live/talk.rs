@@ -424,18 +424,34 @@ impl d::Host for Live {
     fn npc_id(&mut self, npc: &P) -> d::Result<i32> {
         Ok(self.talk_npc(npc)?.id)
     }
-    fn shown_npc(&mut self, npc: &P, _: Option<&NodeHandle>) -> d::Result<P> {
-        // NPC.getShownNPC: the NPC itself unless its definition morphs.
+    fn shown_npc(&mut self, npc: &P, player: Option<&NodeHandle>) -> d::Result<P> {
+        // NPC.getShownNPC: the NPC itself unless its definition morphs; a
+        // morph shows the child the player's variables name
+        // (super::runtime_npcs).
         if self
             .talk_npc(npc)?
             .definition
             .read()
             .child_npc_ids
-            .is_some()
+            .is_none()
         {
-            return refuse("NPC.getShownNPC for a morphing NPC (child ids)");
+            return Ok(npc.clone());
         }
-        Ok(npc.clone())
+        let Some(player) = player else {
+            return refuse("NPC.getShownNPC(null) for a morphing NPC (child ids)");
+        };
+        let shown = self
+            .shown_npc_node(npc.node(), &P(player.clone()))
+            .map_err(d::Error::Binding)?;
+        if shown == npc.node() {
+            return Ok(npc.clone());
+        }
+        let handle = self
+            .inner
+            .state
+            .retain_node(shown)
+            .map_err(|e| d::Error::Binding(format!("{e:?}")))?;
+        Ok(P(handle))
     }
     fn set_dialogue_player(&mut self, npc: &P, player: Option<&NodeHandle>) -> d::Result<()> {
         // NPC.setDialoguePlayer: the NPC tick kernel's field (the NPC

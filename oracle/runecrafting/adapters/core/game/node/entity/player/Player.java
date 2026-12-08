@@ -22,6 +22,8 @@ public final class Player extends Entity {
         return new Location(((Number) at.get(0)).intValue(), ((Number) at.get(1)).intValue(), ((Number) at.get(2)).intValue());
     }
     public void sendMessage(String message) { W.emit("message", message); }
+    /** The inventory, bank or equipment holds the item: the case's "has" ids. */
+    public boolean hasItem(Item item) { W.emit("hasItem", item.getId()); return W.list("has").contains((long) item.getId()); }
     public QuestRepository getQuestRepository() { return new QuestRepository(); }
     public Details getDetails() { return new Details(); }
     public PacketDispatch getPacketDispatch() { return new PacketDispatch(); }
@@ -84,7 +86,11 @@ public final class Player extends Entity {
         }
     }
     public static final class DialogueInterpreter {
-        public boolean open(int id, Object... args) { W.emit("openDialogue", id, ((Item) args[0]).getId()); return true; }
+        public boolean open(int id, Object... args) {
+            if (args[0] instanceof Item) W.emit("openDialogue", id, ((Item) args[0]).getId());
+            else W.emit("openDialogue", id, "npc", args.length);
+            return true;
+        }
     }
     public static final class QuestRepository {
         public boolean isComplete(Quests quest) { W.emit("repositoryComplete", quest.getQuestName()); return W.flag("questComplete"); }

@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original ZamorakMageDialogue content (zamorak-mage-dialogue)"
+xtask = ["zamorak-mage-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

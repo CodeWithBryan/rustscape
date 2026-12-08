@@ -116,6 +116,14 @@ pub fn npc_finalize_death(
     npc: &crate::world::player_walk::NodeHandle,
     killer: &crate::world::player_walk::NodeHandle,
 ) -> npc_death::Result<()> {
+    // AbyssalNPC.finalizeDeath (super::items::runecrafting).
+    let (n, k) = (P(npc.clone()), P(killer.clone()));
+    if live
+        .abyssal_finalize_death(&n, &k)
+        .map_err(|e| npc_death::Error::Binding(format!("{e:?}")))?
+    {
+        return Ok(());
+    }
     if npc_class(live, npc.node).is_none() {
         return npc_death::npc_finalize_death(live, npc, killer);
     }

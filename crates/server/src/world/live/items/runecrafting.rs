@@ -51,6 +51,10 @@ pub struct RunecraftingWorld {
     /// `ServerConstants.RUNECRAFTING_FORMULA_REVISION`
     /// (`world.runecrafting_formula_revision`).
     pub formula_revision: i32,
+    /// The AbyssalNPC whose `finalizeDeath` runs (its `createDrop`'s NPC).
+    pub abyssal: Option<P>,
+    /// Whether AbyssPlugin's listeners are installed.
+    pub abyss: bool,
 }
 
 /// MysteriousRuinListener's use-with lambda (a talisman on the ruins).
@@ -59,6 +63,9 @@ pub struct RuinUse;
 pub struct EnchantUse(pub &'static rc::Altar);
 impl crate::world::component_objects::NativeObject for EnchantUse {}
 impl crate::world::component_objects::NativeObject for RuinUse {}
+/// One of AbyssPlugin's `on` lambdas.
+pub struct AbyssOn(pub rc::abyss::Listener);
+impl crate::world::component_objects::NativeObject for AbyssOn {}
 /// MysteriousRuinListener's "enter" lambda.
 pub struct RuinEnter;
 impl crate::world::component_objects::NativeObject for RuinEnter {}
@@ -627,6 +634,7 @@ impl rc::Host for Crafter<'_> {
             ruins::Script::Teleport(_) => SCRIPT_TELEPORT,
             ruins::Script::UpdateVarbits => SCRIPT_VARBITS,
             ruins::Script::Enchant { .. } => SCRIPT_ENCHANT,
+            ruins::Script::Obstacle(_) => SCRIPT_OBSTACLE,
         };
         let function = Function::new(
             FunctionKind::Void,
@@ -721,6 +729,154 @@ impl rc::Host for Crafter<'_> {
         }
         Ok(())
     }
+    fn kotlin_random_double(&mut self) -> Result<f64> {
+        // Kotlin's Random.Default: the world's shared generator answers it.
+        Ok(self.live.inner.generators.shared_next_double())
+    }
+    fn teleport_permitted(&mut self, [x, y, z]: Loc) -> Result<bool> {
+        let live = &mut *self.live;
+        live.walk
+            .scene
+            .context(&mut live.walk.maps)
+            .teleport_permitted(Some(&Location::new(x, y, z)))
+            .map_err(|e| fail(e.0))
+    }
+    fn object_at(&mut self, [x, y, z]: Loc) -> Result<bool> {
+        let live = &mut *self.live;
+        let object = live
+            .walk
+            .scene
+            .context(&mut live.walk.maps)
+            .object(Location::new(x, y, z), -1, -1)
+            .map_err(|e| fail(e.0))?;
+        Ok(object.is_some())
+    }
+    fn npc_visualize(&mut self, npc: &P, anim: i32, gfx: i32) -> Result<()> {
+        self.live
+            .entity_visualize(
+                npc,
+                Some(Animation::new(anim)),
+                Some(Graphics::new(gfx, 0, 0)),
+            )
+            .map_err(fail)
+    }
+    fn npc_reset_masks(&mut self, _: &P) -> Result<()> {
+        // As NPC behaviour's: the NPC masks are not joined here.
+        self.live
+            .inner
+            .not_ported
+            .skip("NPC update masks reset (NPC masks not joined)");
+        Ok(())
+    }
+    fn decrement_prayer_points(&mut self, amount: f64) -> Result<()> {
+        let p = self.p.clone();
+        crate::world::combat_pulse::Host::decrement_prayer_points(self.live, &p, amount)
+            .map_err(fail)
+    }
+    fn remove_timer(&mut self, class: &str) -> Result<()> {
+        // removeTimer<Skulled>: the class's timers are its identifier's.
+        if class != "Skulled" {
+            return refuse(&format!("removeTimer<{class}>"));
+        }
+        super::super::timers::remove_timer(self.live, &self.p.0, "skulled").map_err(fail)
+    }
+    fn register_skulled(&mut self, interval: i32) -> Result<()> {
+        super::super::timers::register_spawned(self.live, &self.p.0, "skulled", interval)
+            .map_err(fail)
+    }
+    fn open_npc_dialogue(&mut self, npc: &P) -> Result<()> {
+        // player.dialogueInterpreter.open(node.id, node, true).
+        let id = rc::Host::npc_id(self, npc)?;
+        let interpreter = self.live.interpreter_of(&self.p);
+        let opened = interpreter.open(
+            self.live,
+            id,
+            &[
+                crate::world::dialogue::Arg::Npc(npc.clone()),
+                crate::world::dialogue::Arg::Bool(true),
+            ],
+        );
+        self.live.drain_all();
+        opened.map(|_| ()).map_err(fail)
+    }
+    fn tool_animation(&mut self, pickaxe: bool) -> Result<Option<(i32, &'static str)>> {
+        use crate::world::live::items::woodcutting::{PLAYER, Target};
+        let p = self.p.clone();
+        let tool = self
+            .live
+            .gather_at(&p, Target::None, "abyss", |g| {
+                if pickaxe {
+                    crate::world::gathering::tools::get_pickaxe(g, PLAYER)
+                } else {
+                    crate::world::gathering::tools::get_hatchet(g, PLAYER)
+                }
+            })
+            .map_err(fail)?;
+        // SkillingTool's `Animation(id)`: MID priority.
+        Ok(tool.map(|t| (t.animation, "MID")))
+    }
+    fn node_name(&mut self, node: &rc::Node) -> Result<Option<String>> {
+        let live = &mut *self.live;
+        let definition = live.walk.scene.definitions.for_id(node.id);
+        let name = definition.read().name.clone();
+        Ok(name)
+    }
+    fn log(&mut self, origin: &str, level: &str, message: &str) -> Result<()> {
+        // SystemLogger: FINE lines are below the world's log level.
+        if level != "FINE" {
+            self.live.inner.log_line(format!("{origin}: {message}"));
+        }
+        Ok(())
+    }
+    fn stat_level(&mut self, skill: i32) -> Result<i32> {
+        let levels = self
+            .live
+            .inner
+            .with_profile(&self.p, |profile| profile.skills.static_levels)
+            .map_err(fail)?;
+        levels.get(skill as usize).copied().ok_or(Error::Index)
+    }
+    fn has_item(&mut self, id: i32) -> Result<bool> {
+        // Player.hasItem: the inventory, the bank, then the equipment.
+        let node = self.player();
+        for held in [Held::Inventory, Held::Bank, Held::Equipment] {
+            let container = Ctx(self.live).container(&node, held).map_err(fail)?;
+            let items = self.live.inner.items.clone();
+            if container.amount_id(id, &items) >= 1 {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+    fn attribute_bool(&mut self, key: &str, default: bool) -> Result<bool> {
+        let attributes = self.live.inner.canonical(&self.p).player.attributes();
+        let read = key.strip_prefix("/save:").unwrap_or(key);
+        attributes.boolean(read, default).map_err(|_| Error::Cast)
+    }
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()> {
+        let attributes = self.live.inner.canonical(&self.p).player.attributes();
+        attributes.set_value(
+            key,
+            Some(crate::player::attributes::AttributeValue::Bool(value)),
+        );
+        Ok(())
+    }
+    fn create_drop(&mut self, id: i32) -> Result<()> {
+        use crate::world::drop_tables::drop::{self, Host as _};
+        let npc = self
+            .live
+            .round
+            .runecrafting
+            .abyssal
+            .clone()
+            .ok_or(Error::Null)?;
+        let at = self.live.npc_location(&npc.0).map_err(fail)?;
+        // `new Item(id)`.
+        let items = self.live.inner.items.clone();
+        let item = Shared::new(crate::inventory::item::Item::new(id, 1, 1000, &items));
+        let player = self.p.0.clone();
+        drop::create_drop(self.live, Some(item), Some(&player), &npc.0, at).map_err(fail)
+    }
     fn open_dialogue(&mut self, key: i32, _item: i32) -> Result<()> {
         // player.dialogueInterpreter.open(key, Item(item)): no dialogue has
         // RunePouchPlugin's key, so the interpreter only records it.
@@ -813,6 +969,8 @@ impl crate::world::dialogue::DialogueAction<Live> for EnchantAction {
 }
 
 /// The queued lambdas' classes.
+const SCRIPT_OBSTACLE: &str =
+    "content.global.skill.runecrafting.abyss.AbyssPlugin$Companion$handleObstacle$1";
 const SCRIPT_ENCHANT: &str =
     "content.global.skill.runecrafting.TalismanEnchantingListener$enchantTalisman$1";
 const SCRIPT_TELEPORT: &str =
@@ -930,8 +1088,25 @@ impl Live {
     }
 
     /// `RunePouchPlugin.handle(player, item, option)` over the player's
-    /// persisted pouches (taken out of the profile for the call).
+    /// persisted pouches.
     pub fn rune_pouch_handle(&mut self, player: &P, id: i32, option: &str) -> Result<bool> {
+        self.with_pouches(player, |host, pouches| {
+            pouch::handle(host, pouches, id, option)
+        })
+    }
+
+    /// `player.pouchManager.repair()` (DarkMageDialogue): every pouch.
+    pub fn pouch_repair_all(&mut self, player: &P) -> Result<bool> {
+        self.with_pouches(player, |host, pouches| pouch::repair(host, pouches, None))
+    }
+
+    /// Runs `f` over the player's persisted pouches (taken out of the
+    /// profile for the call and put back after it).
+    fn with_pouches<T>(
+        &mut self,
+        player: &P,
+        f: impl FnOnce(&mut Crafter<'_>, &mut pouch::Pouches<'_>) -> Result<T>,
+    ) -> Result<T> {
         let empty = crate::player::persisted::pouches::Manager {
             pouches: Vec::new(),
         };
@@ -954,12 +1129,12 @@ impl Live {
             factory: &factory,
             items: &items,
         };
-        let handled = pouch::handle(&mut host, &mut pouches, id, option);
+        let answer = f(&mut host, &mut pouches);
         self.inner
             .with_profile(player, |profile| profile.persisted.pouches = manager)
             .map_err(fail)?;
         self.inner.drain(player);
-        handled
+        answer
     }
 
     /// RunecraftingPlugin's handler object.
@@ -1042,6 +1217,110 @@ impl Live {
         Ok(())
     }
 
+    /// `AbyssPlugin.defineListeners`: its `on` lambdas (the three classes
+    /// it defines are installed by their own ports: the dialogues through
+    /// the content kit, AbyssalNPC's death in `abyssal_finalize_death`).
+    pub fn define_abyss_listener(&mut self) -> std::result::Result<(), String> {
+        use rc::abyss::{self, Registration};
+        let casing = super::super::global::RootCasing;
+        let class = |e: &dyn std::fmt::Debug| format!("{}: {e:?}", abyss::PLUGIN_CLASS);
+        let registry = self.item_actions.listeners.clone();
+        for registration in abyss::registrations() {
+            let Registration::On {
+                id,
+                kind,
+                option,
+                listener,
+            } = registration
+            else {
+                continue;
+            };
+            let kind = match kind {
+                rc::Kind::Npc => listeners::Kind::Npc,
+                _ => listeners::Kind::Scenery,
+            }
+            .ordinal();
+            let f = Function::new(FunctionKind::On, listener.class(), AbyssOn(listener));
+            let option: Vec<u16> = option.encode_utf16().collect();
+            match id {
+                Some(id) => registry.add_ids(&casing, &[id], kind, &[option], f),
+                None => registry.add_generic(&casing, &option, kind, f),
+            }
+            .map_err(|e| class(&e))?;
+        }
+        self.round.runecrafting.abyss = true;
+        Ok(())
+    }
+
+    /// One of AbyssPlugin's `on` lambdas.
+    pub fn abyss_on(
+        &mut self,
+        listener: rc::abyss::Listener,
+        player: &Node,
+        node: &Node,
+    ) -> Result<bool> {
+        let Node::Player(player) = player else {
+            return Err(Error::Cast);
+        };
+        let p = P(player.clone());
+        let (target, npc) = match node {
+            Node::Scenery(s) => {
+                let s = s.read();
+                (
+                    rc::Node {
+                        kind: rc::Kind::Scenery,
+                        id: s.id,
+                        location: Some(s.location.coordinates()),
+                    },
+                    None,
+                )
+            }
+            Node::Npc(n) => {
+                let npc = P(n.clone());
+                let id = self.inner.npcs.rows.get(&npc.node()).map_or(-1, |r| r.id);
+                (
+                    rc::Node {
+                        kind: rc::Kind::Npc,
+                        id,
+                        location: None,
+                    },
+                    Some(npc),
+                )
+            }
+            _ => return Err(Error::Cast),
+        };
+        let mut host = Crafter {
+            live: self,
+            p: p.clone(),
+        };
+        let result = rc::abyss::handle(&mut host, listener, &target, npc.as_ref());
+        self.inner.drain(&p);
+        result
+    }
+
+    /// `AbyssalNPC.finalizeDeath(killer)`: the base death, then the pouch
+    /// roll of a player killer (when AbyssPlugin defined the class).
+    pub fn abyssal_finalize_death(&mut self, npc: &P, killer: &P) -> Result<bool> {
+        if !self.round.runecrafting.abyss {
+            return Ok(false);
+        }
+        let id = self.inner.npcs.rows.get(&npc.node()).map_or(-1, |r| r.id);
+        if !rc::abyss::ABYSSAL_IDS.contains(&id) {
+            return Ok(false);
+        }
+        crate::world::npc_death::npc_finalize_death(self, &npc.0, &killer.0).map_err(fail)?;
+        let is_player = self.inner.is_player_node(killer.node());
+        self.round.runecrafting.abyssal = Some(npc.clone());
+        let mut host = Crafter {
+            live: self,
+            p: killer.clone(),
+        };
+        let result = rc::abyss::abyssal_finalize_death(&mut host, is_player);
+        self.round.runecrafting.abyssal = None;
+        self.inner.drain(killer);
+        result.map(|_| true)
+    }
+
     /// The talisman used on the ruins.
     pub fn ruin_use(&mut self, player: &Node, used: &Node, with: &Node) -> Result<bool> {
         let (Node::Player(player), Node::Item(item), Node::Scenery(scenery)) = (player, used, with)
@@ -1099,6 +1378,7 @@ impl Live {
     ) -> crate::scripts::Result<bool> {
         let class = match script {
             ruins::Script::Enchant { .. } => enchant::LISTENER_CLASS,
+            ruins::Script::Obstacle(_) => rc::abyss::PLUGIN_CLASS,
             _ => ruins::LISTENER_CLASS,
         };
         let mut host = Crafter {

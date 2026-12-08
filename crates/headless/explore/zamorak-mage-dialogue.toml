@@ -1,0 +1,11 @@
+# The Mages of Zamorak (ZamorakMageDialogue, docs/zamorak-mage-dialogue.md).
+# Enter the Abyss is varp 492, which a target cannot set, so only stage 0
+# is explored: the Edgeville mage (2257, shown as 2258 at stage 0) with
+# Rune Mysteries (quest index 27) complete. The Varrock mage (2260) is
+# hidden at stage 0 (its child there is -1), and before Rune Mysteries the
+# talk ends at once with a game message (no dialogue to explore).
+[[target]]
+npc = 2257
+label = "edgeville, rune mysteries complete"
+quests = [[27, 100]]
+reach = ["Meet me in Varrock's Chaos Temple."]
