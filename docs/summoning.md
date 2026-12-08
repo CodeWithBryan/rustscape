@@ -279,6 +279,10 @@ six in order) and answers `specialMove` with them. Joined with it:
   `setNextAttack`, the combat pulse's style, `SkullManager.isWilderness`,
   `NPC.isAttackable` and `NPC.getSwingHandler` are answered, so a combat
   familiar assists its owner in a multicombat zone (`Familiar.handleTickActions`).
+  A familiar killed in combat finishes its death with `Familiar.finalizeDeath`
+  (`dismiss()`: the owner's manager, the summoning tab and varps, a beast of
+  burden's drop; no drop table and no respawn), dispatched in
+  `subclasses::npc_finalize_death` before the NPC classes.
 - the special move packet: a scroll used on an NPC or player from 662
   (`executeSpecialMove(new FamiliarSpecial(target, iface, child, item))`);
   the tab's special button passes the owner.
