@@ -1907,6 +1907,7 @@ async fn drive(
                 "appearance" => appearance_scenario(address, saves).await,
                 "reconnect" => reconnect_scenario(address, saves).await,
                 "familiar" => familiar_scenario(address, saves).await,
+                "familiarcombat" => familiar_combat_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
@@ -2023,6 +2024,7 @@ async fn drive(
     appearance_scenario(address, saves).await;
     reconnect_scenario(address, saves).await;
     familiar_scenario(address, saves).await;
+    familiar_combat_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
@@ -16096,6 +16098,181 @@ async fn summoning_creation_part(address: std::net::SocketAddr, saves: &std::pat
     })
     .await;
     eprintln!("summoner infused two spirit wolf pouches and transformed one into ten howl scrolls");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Combat familiars' special moves (world::summoning::specials, the familiar
+/// combat rules joined): a saved character in the Lumbridge chicken pen with
+/// Wolf Whistle complete, Summoning 13, a spirit wolf pouch with five howl
+/// scrolls and a thorny snail pouch with five slime spray scrolls.
+/// - The wolf's Howl (a howl scroll used on a chicken, packet 239 from 662):
+///   the scroll goes (5 to 4) and the chicken runs off (it moves away from
+///   where it stood). (The scroll's experience is not checked: the base
+///   save has not finished the tutorial, so Skills caps it.)
+/// - Howl from the tab's special button (the owner is the special's node)
+///   is refused ("You can only target monsters with this special move.").
+/// - The snail's Slime Spray on a chicken out of combat: "Your familiar
+///   cannot fight whilst you are not in combat." and no scroll is used.
+/// - The player attacks a chicken, then Slime Spray on it: the scroll goes
+///   (5 to 4) and the snail's hit pulse runs on the world pulser.
+async fn familiar_combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3232, 3294, 0];
+    write_save_with(
+        &players,
+        "traceone",
+        "famfight",
+        at,
+        &[(0, 12047, 1), (1, 12425, 5), (2, 12019, 1), (3, 12459, 5)],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("13".into());
+            save["skills"][23]["dynamic"] = Value::String("13".into());
+            save["skills"][23]["experience"] = Value::String("2107.0".into());
+        },
+    );
+    let mut one = enter(address, "famfight").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let chickens = |c: &Client| -> Vec<(usize, [i32; 3])> {
+        let base = c.base.unwrap();
+        let here = c.position();
+        let mut found: Vec<(usize, [i32; 3])> = c
+            .npcs
+            .actors
+            .iter()
+            .filter(|(_, n)| n.type_id == 41 || n.type_id == 1017)
+            .map(|(i, n)| (*i, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]))
+            .collect();
+        found.sort_by_key(|(_, t)| (t[0] - here[0]).abs() + (t[1] - here[1]).abs());
+        found
+    };
+
+    // Summon the spirit wolf.
+    let slot = one.slot_of(93, 12047).expect("the wolf pouch");
+    one.send(item_option4(12047, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the spirit wolf summoned", |c| {
+        c.slot_of(93, 12047).is_none() && !nearest_npcs(c, &[6829]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+
+    // Howl on a chicken: the scroll is used and the chicken runs.
+    let mut howled = None;
+    for (index, tile) in chickens(&one).into_iter().take(4) {
+        one.send(spell_on_npc(662, 65, index)).await;
+        let end = Instant::now() + Duration::from_secs(6);
+        let mut ping = Instant::now();
+        while Instant::now() < end && held(&one, 12425) == 5 {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if held(&one, 12425) == 4 {
+            howled = Some((index, tile));
+            break;
+        }
+    }
+    let (index, tile) = howled.expect("Howl used a howl scroll on a chicken (5 to 4)");
+    one.until_pinging(Duration::from_secs(10), "the howled chicken runs", |c| {
+        let base = c.base.unwrap();
+        c.npcs
+            .actors
+            .get(&index)
+            .is_some_and(|n| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]] != tile)
+    })
+    .await;
+    eprintln!("famfight: Howl on chicken {index} at {tile:?}: scroll used, the chicken ran");
+
+    // Howl on a player (the owner): refused by the class.
+    let from = one.messages.len();
+    one.pump(Duration::from_secs(4)).await;
+    // The tab's special button: the special's node is the owner.
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Howl on a player refused", |c| {
+        said(
+            c,
+            from,
+            "You can only target monsters with this special move.",
+        )
+    })
+    .await;
+    assert_eq!(held(&one, 12425), 4, "no howl scroll used on a player");
+
+    // Dismiss the wolf; summon the thorny snail.
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the spirit wolf dismissed", |c| {
+        nearest_npcs(c, &[6829]).is_empty()
+    })
+    .await;
+    let slot = one.slot_of(93, 12019).expect("the snail pouch");
+    one.send(item_option4(12019, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the thorny snail summoned", |c| {
+        c.slot_of(93, 12019).is_none() && !nearest_npcs(c, &[6806]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+
+    // Slime Spray out of combat: refused, no scroll used.
+    let (index, _) = chickens(&one)[0];
+    let from = one.messages.len();
+    one.send(spell_on_npc(662, 65, index)).await;
+    one.until_pinging(Duration::from_secs(10), "Slime Spray out of combat", |c| {
+        said(
+            c,
+            from,
+            "Your familiar cannot fight whilst you are not in combat.",
+        )
+    })
+    .await;
+    assert_eq!(
+        held(&one, 12459),
+        5,
+        "no slime spray scroll used out of combat"
+    );
+
+    // Attack a chicken, then Slime Spray on it.
+    let mut sprayed = false;
+    for (index, tile) in chickens(&one).into_iter().take(4) {
+        eprintln!("famfight attacks chicken {index} at {tile:?}");
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        one.pump(Duration::from_millis(1800)).await;
+        one.send(spell_on_npc(662, 65, index)).await;
+        let end = Instant::now() + Duration::from_secs(6);
+        let mut ping = Instant::now();
+        while Instant::now() < end && held(&one, 12459) == 5 {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if held(&one, 12459) == 4 {
+            sprayed = true;
+            break;
+        }
+        one.send(frame(93, &[])).await;
+    }
+    assert!(
+        sprayed,
+        "Slime Spray used a scroll on a chicken in combat (5 to 4)"
+    );
+    one.pump(Duration::from_secs(3)).await;
+    eprintln!("famfight: Slime Spray used in combat");
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.pump(Duration::from_secs(2)).await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

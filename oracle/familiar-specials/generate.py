@@ -1,0 +1,166 @@
+"""Unmodified combat familiar classes (their constructors, getIds and special moves with the pulses they submit) over a recording world.
+
+Java is the test oracle only. --check never rewrites the fixture.
+"""
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+HERE = pathlib.Path(__file__).resolve().parent
+RUN = ROOT / "runs/familiar-specials-oracle"
+SERVER = ROOT / "reference/server/Server/src/main"
+spec = importlib.util.spec_from_file_location("compiler", ROOT / "oracle/login/generate.py")
+c = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(c)
+read, run = c.read, c.run
+spec = importlib.util.spec_from_file_location("summoning_generate", ROOT / "oracle/summoning/generate.py")
+summoning = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(summoning)
+spec = importlib.util.spec_from_file_location("cases", HERE / "cases.py")
+corpus = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(corpus)
+
+FAMILIAR = "content/global/skill/summoning/familiar/"
+UNMODIFIED = [
+    FAMILIAR + "SpiritWolfNPC.java",
+    FAMILIAR + "ThornySnailNPC.java",
+    FAMILIAR + "ArcticBearNPC.java",
+    FAMILIAR + "SpiritJellyNPC.java",
+    FAMILIAR + "SpiritLarupiaNPC.java",
+    FAMILIAR + "MinotaurFamiliarNPC.java",
+    FAMILIAR + "FamiliarSpecial.java",
+    "core/game/node/entity/skill/SkillBonus.java",
+    "core/game/system/task/Pulse.java",
+    "core/plugin/Plugin.java",
+    "core/plugin/Initializable.java",
+]
+# Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
+OBSERVED = [
+    FAMILIAR + "Familiar.java",
+    FAMILIAR + "BurdenBeast.java",
+    "core/api/ContentAPI.kt",
+    "core/game/node/entity/Entity.java",
+    "core/game/node/entity/impl/Projectile.java",
+    "core/game/node/entity/combat/equipment/WeaponInterface.java",
+    "core/game/node/entity/skill/Skills.java",
+    "core/game/world/map/Direction.java",
+    "core/game/world/map/Location.kt",
+    "core/game/world/update/flag/context/Animation.java",
+    "core/game/world/update/flag/context/Graphics.java",
+]
+JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
+             "-Duser.country=US", "-Duser.variant="]
+SCOPE = (
+    "Complete unchanged SpiritWolfNPC, ThornySnailNPC, ArcticBearNPC, SpiritJellyNPC, SpiritLarupiaNPC and MinotaurFamiliarNPC "
+    "(its six inner classes and bullRush), FamiliarSpecial, SkillBonus, Pulse, Plugin and Initializable, compiled with JDK 11 "
+    "against the pinned ConstLib 1.4.28 artifact. The Skills ids, WeaponInterface's style constants and "
+    "Direction.getLogicalDirection are pinned text spliced verbatim. Familiar and BurdenBeast are recording adapters: their "
+    "constructors record the arguments the class passes, and canCombatSpecial, canAttack, visualizeSpecialMove, sendFamiliarHit, "
+    "projectile, init, startFollowing, call and getSpawnLocation record one event and answer from the case (world/familiars' own "
+    "corpus covers their bodies). Entity's faceTemporary, visualize, animate and graphics, Skills' getStaticLevel and updateLevel, "
+    "ImpactHandler.handleImpact, BattleState, the swing handler's isAccurateImpact, the combat pulse's setNextAttack, "
+    "Projectile.magic/ranged with setSpeed and send, Pathfinder.find with Path.walk, ContentAPI's playAudio and stun, "
+    "RandomFunction.random and randomize (the case's declared draws), GameWorld's pulser (which keeps each submitted pulse), "
+    "the owner's packet dispatch, the cutscene's stop and the wolf dialogue's handle are recording adapters whose results come "
+    "from declared case state; they are service inputs, not ports. The driver constructs the class's prototype as the class "
+    "scan does, then construct(owner, id) (reporting getIds, getText, isPoisonImmune, getCombatStyle and the boosts), calls "
+    "specialMove with a FamiliarSpecial of the case's target (an NPC, a player, a plain node or null) and runs the submitted "
+    "pulses' pulse() in order. Nothing here establishes the live combat, projectiles, walking or stun behaviour."
+)
+
+
+def splices():
+    direction = read(SERVER / "core/game/world/map/Direction.java")
+    weapon = read(SERVER / "core/game/node/entity/combat/equipment/WeaponInterface.java")
+    location = read(SERVER / "core/game/world/map/Location.kt")
+    styles = re.findall(r"public static final int STYLE_[A-Z_]+ = \d+;", weapon)
+    return {
+        "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
+        "/* STYLES */": "\n    ".join(styles),
+        "/* LOGICAL_DIRECTION */": c.method(direction, "public static Direction getLogicalDirection(Location location, Location l)"),
+        "/* GET_DISTANCE */": "/* " + c.method(location, "@JvmStatic fun getDistance(first: Location, second: Location): Double {") + " */",
+    }
+
+
+def generate(check):
+    lock = json.loads(read(ROOT / "upstream.lock.json"))
+    path = ROOT / "reference" / "server"
+    if run(["git", "-C", path, "rev-parse", "HEAD"]).stdout.decode().strip() != lock["server"]["commit"]:
+        raise RuntimeError("Reference pin differs")
+    run(["git", "-C", path, "diff", "--quiet", "HEAD", "--"])
+    RUN.mkdir(parents=True, exist_ok=True)
+    classes = RUN / "classes"
+    if classes.exists():
+        shutil.rmtree(classes)
+    classes.mkdir()
+    summoning.RUN = RUN
+    simple = summoning.artifact(json.loads(read(ROOT / "oracle/auth/json.lock.json")), "json-simple-1.1.1.jar",
+                                sorted((ROOT / "runs").glob("*-oracle/json-simple-1.1.1.jar")))
+    constants = json.loads(read(ROOT / "oracle/bank/constants.lock.json"))
+    consts = summoning.artifact(constants, "ConstLib-1.4.28.jar", sorted((ROOT / "runs").glob("*-oracle/ConstLib-1.4.28.jar")))
+    java = []
+    for name in UNMODIFIED:
+        read(SERVER / name)
+        java.append(SERVER / name)
+    for name in OBSERVED:
+        read(SERVER / name)
+    spliced = splices()
+    staged = RUN / "adapters"
+    if staged.exists():
+        shutil.rmtree(staged)
+    for source in sorted((HERE / "adapters").rglob("*.java")):
+        text = read(source)
+        for token, value in spliced.items():
+            text = text.replace(token, value)
+        if re.search(r"/\* [A-Z_]+ \*/", text):
+            raise RuntimeError(f"Unfilled marker in {source}")
+        target = staged / source.relative_to(HERE / "adapters")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="\n")
+        java.append(target)
+    cp = os.pathsep.join(map(str, [classes, simple, consts]))
+    run(["javac", "--release", "11", "-nowarn", "-encoding", "UTF-8", "-cp", cp, "-d", classes, *java])
+    cases = corpus.requests()
+    source = RUN / "input.jsonl"
+    source.write_text("".join(json.dumps(x) + "\n" for x in cases), encoding="utf-8", newline="\n")
+    exe = c.JAVA_HOME / "bin" / ("java.exe" if os.name == "nt" else "java") if c.JAVA_HOME else "java"
+    with source.open("rb") as stdin:
+        p = subprocess.run(list(map(str, [exe, *JVM_FLAGS, "-cp", cp, "oracle.Oracle"])), cwd=ROOT, stdin=stdin, capture_output=True, timeout=600)
+    if p.returncode:
+        raise RuntimeError(p.stderr.decode(errors="replace"))
+    out = [json.loads(line) for line in p.stdout.splitlines() if line]
+    assert len(out) == len(cases)
+    data = "".join(json.dumps(x, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n" for x in out).encode()
+    for module in sorted(HERE.glob("*.py")):
+        read(module)
+    read(ROOT / "oracle/login/generate.py")
+    read(ROOT / "oracle/summoning/generate.py")
+    provenance = dict(format=1, upstream=dict(server=lock["server"]), sources=dict(sorted(c.SOURCES.items())), caseCount=len(cases),
+                      fixtureSha256=hashlib.sha256(data).hexdigest(), sourceHashAlgorithm="sha256, CR removed", jvmFlags=JVM_FLAGS,
+                      constants=dict(version=constants["version"], sha256=constants["sha256"]), kinds=corpus.census(out), scope=SCOPE)
+    folder = ROOT / "fixtures/familiar-specials"
+    if check:
+        if (folder / "oracle.jsonl").read_bytes() != data or json.loads((folder / "provenance.json").read_text(encoding="utf-8")) != provenance:
+            raise RuntimeError("familiar-specials fixtures/provenance differ; inspect before regeneration")
+        print(f"{len(out)} original familiar special cases reproduced.")
+    else:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "oracle.jsonl").write_bytes(data)
+        (folder / "provenance.json").write_text(json.dumps(provenance, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
+        print(f"Generated {len(out)} original familiar special cases.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--java-home", type=pathlib.Path)
+    args = parser.parse_args()
+    c.JAVA_HOME = args.java_home or (pathlib.Path(os.environ["RS09_ORACLE_JAVA_HOME"]) if "RS09_ORACLE_JAVA_HOME" in os.environ else None)
+    generate(args.check)

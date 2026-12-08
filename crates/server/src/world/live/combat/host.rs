@@ -58,7 +58,12 @@ impl Live {
     }
     pub(crate) fn ckind(&self, p: &P) -> Kind {
         if self.inner.is_npc_node(p.node()) {
-            Kind::Npc
+            // A familiar is an NPC of the class Familiar (super::super::familiars).
+            if self.familiar_of_npc(p.node()).is_some() {
+                Kind::Familiar
+            } else {
+                Kind::Npc
+            }
         } else if self.inner.is_player_node(p.node()) {
             Kind::Player
         } else {
@@ -774,6 +779,12 @@ impl cp::Host for Live {
         Ok(best.map(|(tile, _)| tile))
     }
     fn swing_handler(&mut self, entity: &P, swing: bool) -> Result<usize> {
+        if let Some(familiar) = self.familiar_of_npc(entity.node()) {
+            // Familiar.getSwingHandler: its own handler, else the NPC's.
+            return familiar
+                .swing_handler(self, swing)
+                .map_err(|e| Error::Binding(format!("{e:?}")));
+        }
         if self.inner.is_npc_node(entity.node()) {
             return super::behaviour::npc_swing_handler(self, entity);
         }
@@ -799,14 +810,13 @@ impl cp::Host for Live {
         style: Option<CombatStyle>,
         message: bool,
     ) -> Result<bool> {
-        // Familiar.isAttackable and a familiar attacking: the familiar
-        // combat rules are not joined (super::super::familiars).
-        if self.familiar_of_npc(victim.node()).is_some()
-            || self.familiar_of_npc(attacker.node()).is_some()
-        {
-            return refuse(
-                "Familiar.isAttackable / a familiar in combat (familiar combat rules are not joined)",
-            );
+        // Familiar.isAttackable (super::super::familiars); a familiar
+        // attacking reaches its continueAttack through the zones.
+        if let Some(familiar) = self.familiar_of_npc(victim.node()) {
+            let style = style.ok_or(Error::Null)?;
+            return familiar
+                .is_attackable(self, attacker, style, message)
+                .map_err(|e| Error::Binding(format!("{e:?}")));
         }
         npc_behaviour::combat::is_attackable(self, victim, attacker, style, message)
     }

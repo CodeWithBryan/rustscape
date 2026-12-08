@@ -764,8 +764,12 @@ impl<'a> content::Host for Host<'a> {
             None => refused("the slayer task of a node that is not an NPC"),
         }
     }
-    fn familiar_owner(&mut self, _: &P) -> Result<Option<P>> {
-        refused("familiars")
+    fn familiar_owner(&mut self, entity: &P) -> Result<Option<P>> {
+        // ((Familiar) entity).getOwner() (super::familiars).
+        match self.ctx.live.familiar_of_npc(entity.node()) {
+            Some(familiar) => Ok(familiar.owner()),
+            None => refused("Familiar.getOwner of a node that is not a familiar"),
+        }
     }
     fn poison_immune(&mut self, entity: &P) -> Result<bool> {
         self.ctx

@@ -118,15 +118,38 @@ impl component::Context for Ctx<'_> {
     }
     fn familiar_special(
         &mut self,
-        _: &Node,
-        _: &Node,
-        _: i32,
-        _: i32,
-        _: Option<&Node>,
+        player: &Node,
+        target: &Node,
+        iface: i32,
+        child: i32,
+        item: Option<&Node>,
     ) -> Result<()> {
-        refused(
-            "Familiar.executeSpecialMove from a scroll on an entity (familiar specials and scrolls are not ported)",
-        )
+        // getFamiliarManager().getFamiliar().executeSpecialMove(new
+        // FamiliarSpecial(target, iface, child, item)) (super::super::familiars).
+        let p = self.player_of(player)?;
+        let Some(entity) = Self::entity(target) else {
+            return refused(
+                "Familiar.executeSpecialMove on an item, a ground item or scenery (the non-combat familiars' specials are not ported)",
+            );
+        };
+        if item.is_some() {
+            return refused("Familiar.executeSpecialMove with an item");
+        }
+        let binding = |e: crate::world::familiars::Error| {
+            crate::world::packet_handlers::Error::Binding(Some(format!("{e:?}")))
+        };
+        let familiar = self
+            .0
+            .familiar_of_player(p.node())
+            .ok_or(crate::world::packet_handlers::Error::Null)?;
+        let special =
+            crate::world::familiars::FamiliarSpecial::with(Some(entity), iface, child, None);
+        familiar
+            .execute_special_move(self.0, &special)
+            .map(|_| ())
+            .map_err(binding)?;
+        self.0.drain_all();
+        Ok(())
     }
 }
 

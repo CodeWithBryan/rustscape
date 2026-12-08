@@ -58,6 +58,26 @@
   decodes `CS2Mapping.forId(1186)` from the cache's archive 17 at boot.
   `SummoningPointsRechargeEvent` is dispatched; no hook of this world listens
   for it (the Fremennik diary's is not ported).
+- For the combat familiar classes (`world/summoning/specials.rs`:
+  `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`, `SpiritJellyNPC`,
+  `SpiritLarupiaNPC` and the six minotaurs of `MinotaurFamiliarNPC`; the
+  live binding `world/live/familiars/specials.rs`), run `cargo test -p
+  rs09-server --test all suite::familiar_specials::`, `cargo xtask
+  familiar-specials-oracle --check` (JDK 11) and the live_world
+  `familiarcombat` and `familiar` scenarios, plus the familiars rules of
+  docs/familiars.md. Preserve the 373 cases. Keep each class's super
+  call (ticks, pouch, cost, attack style, a beast's container size), its
+  boosts in order, the `isPoisonImmune` (the snail, every minotaur) and
+  `getCombatStyle` (MELEE for the steel and adamant minotaurs only)
+  overrides; the order of every call in each `specialMove`; Howl's
+  instanceof NPC test before the walk radius (> 20 refuses) and the
+  cutscene branch before `canAttack`; `(Entity) special.getNode()` of a
+  plain node is a cast failure; Slime Spray's pulse delay `2 +
+  floor(distance * 0.5)` read after the projectile, `setNextAttack(4)` and
+  its own hit pulse (randomize(8) only when accurate, MAGIC, graphic 1387);
+  `bullRush` draws `random(maxHit)` for the hit and, except bronze and rune,
+  `random(10) < 6` for the stun pulse; the arctic bear's projectile speed
+  25; the jelly and larupia drain the target's static level minus 3 / 1.
 
 ## Overview
 
@@ -71,6 +91,7 @@
 | `familiar/BurdenInterfacePlugin` (665 and 671) | `burden::handle`, `burden::input` |
 | `CS2Mapping.load` | `live::items::summoning::decode_cs2` (no corpus) |
 | `SummoningTrainingRoom` (`newInstance`'s seven handler keys, `handle`) | `training_room::OPTIONS`, `training_room::handle` (`FluffyCutscene` not ported) |
+| `SpiritWolfNPC`, `ThornySnailNPC`, `ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`, `MinotaurFamiliarNPC` (constructors, `getIds`, overrides, `specialMove`, the pulses they submit) | `specials::Class` (`construction`, `special_move`, `pulse`) |
 
 Every outside call is a `creation::Host` method: interfaces, run scripts,
 access masks, messages, the Summoning levels, the inventory, experience,
@@ -164,14 +185,85 @@ and 40 coins (Store-1, Store-X) in a thorny snail, withdraws them (Withdraw-1,
 Withdraw-all), is refused the tab's special move without a scroll and
 dismisses the snail with the interface open.
 
+## Combat familiar special moves
+
+`world/summoning/specials.rs` ports eleven combat familiar classes: their
+constructor arguments and boosts, `getIds`, the `isPoisonImmune` and
+`getCombatStyle` overrides, the `specialMove` bodies (Howl, Slime Spray,
+the arctic bear's Arctic Blast, the jelly's Dissolve, the larupia's Rending
+and the minotaurs' Bull Rush) and the pulses they submit (the howled NPC
+running three tiles away along `Direction.getLogicalDirection`, the
+snail's magic hit, the minotaurs' stun). The framework members the bodies
+call (`canCombatSpecial`, `canAttack`, `sendFamiliarHit`,
+`visualizeSpecialMove`, `projectile`) are `world::familiars`' and reached
+through `specials::Host`.
+
+Oracle: `cargo xtask familiar-specials-oracle --check`
+(oracle/familiar-specials, JDK 11, `-XX:hashCode=2`) compiles the six
+class files, `FamiliarSpecial`, `SkillBonus`, `Pulse`, `Plugin` and
+`Initializable` unchanged over recording adapters (the Skills ids,
+WeaponInterface's styles and `getLogicalDirection` spliced verbatim;
+`Familiar` and `BurdenBeast` are adapters recording the super call and the
+framework members). 373 cases: each class constructed with both ids; the
+special refused, against a player, a plain node and null; against an NPC on
+seven tiles around the familiar with accurate and inaccurate impacts; five
+draw sequences (the minotaurs' hit and stun draws); two specials in a row;
+four target levels; and for the wolf the walk radius 0/20/21/100, the
+cutscene with NPC 6990 or another, with and without the wolf dialogue and
+`canAttack`, and `canAttack` false on every tile. After each special the
+submitted pulses run in order (a pulse with none submitted is the driver's
+index failure). `tests/familiar_specials.rs` replays every operation's
+value, failure class and recorded calls.
+
+The live world (`world/live/familiars/specials.rs`) installs the eleven
+classes from the class scan (`MinotaurFamiliarNPC.newInstance` defines its
+six in order) and answers `specialMove` with them. Joined with it:
+
+- the familiar combat rules: the live combat sees a familiar's NPC as
+  `Kind::Familiar` (the zones as `EntityKind::Familiar`); a familiar
+  victim answers `Familiar.isAttackable` (the owner's "betray" message, the
+  Wilderness and multicombat checks for a player attacker, then
+  `NPC.isAttackable`); a familiar attacker's `continueAttack` is
+  `Familiar.continueAttack` (through the zones' `continueAttack`); its swing
+  handler is `Familiar.getSwingHandler`. The framework's `combat_attack`,
+  `setNextAttack`, the combat pulse's style, `SkullManager.isWilderness`,
+  `NPC.isAttackable` and `NPC.getSwingHandler` are answered, so a combat
+  familiar assists its owner in a multicombat zone (`Familiar.handleTickActions`).
+- the special move packet: a scroll used on an NPC or player from 662
+  (`executeSpecialMove(new FamiliarSpecial(target, iface, child, item))`);
+  the tab's special button passes the owner.
+- `sendFamiliarHit`'s pulse and the classes' pulses run on the world pulser
+  (`Submitted::Familiar`); `Entity.faceTemporary(entity, reset, ticks)`
+  faces `reset` afterwards (`Submitted::FaceTo`); BattleState,
+  `isAccurateImpact` of the style's swing handler, `handleImpact`,
+  `Projectile.magic`/`ranged` (speed by distance, or `setSpeed`), the stun
+  (`ContentAPI.stun`), `Pathfinder.find(...).walk`, `RandomFunction.random`,
+  `random(a, b)` and `randomize`, and the owner's special visualization.
+
+The live_world `familiarcombat` scenario (Lumbridge chicken pen, Summoning
+13, Wolf Whistle done): the wolf's Howl on a chicken uses a howl scroll
+and the chicken runs; Howl from the tab's
+special button (the owner as the node) is refused; the snail's Slime Spray
+out of combat is refused ("Your familiar cannot fight whilst you are not in
+combat.") without using a scroll; after the player attacks a chicken, Slime
+Spray uses a scroll. The scrolls' experience is not checked there (the base
+save has not finished the tutorial, so Skills caps it).
+
 ## Not ported
 
 Here: `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, familiar combat and the familiar classes' special move bodies (`SpiritWolfNPC` and `ThornySnailNPC`
-are the only classes installed; docs/familiars.md lists what of the
-familiars runs). A Java exception inside
+listener, and every familiar class but the eleven of `specials` (their
+specials, passives and dialogues; summoning one of their pouches answers
+`Invalid familiar`). Of the eleven: the Wolf Whistle cutscene branches
+(`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
+Howl's cutscene branch; "in-cutscene" is never set in this world: the
+cutscene's `stop` and the "wolf-dial" dialogue are refused by name),
+`MinotaurFamiliarNPC.fireEvent`, and a special on an item, ground item or
+scenery (refused by name; no combat class takes one). The minotaurs'
+`isPoisonImmune` is answered through the familiar's
+`poison_immune_override`, which the live poison reads. A Java exception inside
 `CreatePulse.pulse` stops the pulse as `Pulse.update` does; the exception the
 original's `stop()` would then throw escapes as a binding error (it cannot
 happen in this world: the object at 2209, 5344 is in the cache).

@@ -93,6 +93,11 @@ pub struct State<H: Host> {
     pub frac_drain: f64,
     pub first_call: bool,
     pub kind: Kind<H>,
+    /// A content class's `getCombatStyle()` override (MAGIC, the base's,
+    /// when none).
+    pub combat_style: CombatStyle,
+    /// A content class's `isPoisonImmune()` override returning true.
+    pub poison_immune: bool,
 }
 
 /// One familiar object.
@@ -327,6 +332,8 @@ impl<H: Host> Familiar<H> {
             frac_drain: 0.0,
             first_call: true,
             kind,
+            combat_style: CombatStyle::Magic,
+            poison_immune: false,
         })))
     }
 
@@ -434,7 +441,15 @@ impl<H: Host> Familiar<H> {
     }
     /// `isPoisonImmune()` where the class overrides it (a beast of burden).
     pub fn poison_immune_override(&self) -> Option<bool> {
-        self.is_burden_beast().then_some(true)
+        (self.is_burden_beast() || self.lock().poison_immune).then_some(true)
+    }
+    /// A content class that overrides `isPoisonImmune()` with true.
+    pub fn set_poison_immune(&self) {
+        self.lock().poison_immune = true;
+    }
+    /// A content class that overrides `getCombatStyle()`.
+    pub fn set_combat_style(&self, style: CombatStyle) {
+        self.lock().combat_style = style;
     }
     /// The beast of burden's container (`getContainer()`), or a cast failure.
     pub fn container(&self) -> Result<H::Container> {
@@ -981,9 +996,10 @@ impl<H: Host> Familiar<H> {
         Ok(true)
     }
 
-    /// `getCombatStyle()` (MAGIC; no content class of the corpus overrides it).
+    /// `getCombatStyle()`: MAGIC unless the content class overrides it
+    /// (`set_combat_style`; no content class of the corpus does).
     pub fn combat_style(&self) -> CombatStyle {
-        CombatStyle::Magic
+        self.lock().combat_style
     }
 
     /// `startFollowing()`: the movement pulse, then `face(owner)`.

@@ -10,4 +10,5 @@
 pub mod burden;
 pub mod creation;
 pub mod data;
+pub mod specials;
 pub mod training_room;

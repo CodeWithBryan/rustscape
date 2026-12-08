@@ -187,6 +187,9 @@ pub mod equipment;
 #[path = "../equipment_registers.rs"]
 pub mod equipment_registers;
 
+#[path = "../familiar_specials.rs"]
+pub mod familiar_specials;
+
 #[path = "../familiars.rs"]
 pub mod familiars;
 
