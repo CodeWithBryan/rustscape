@@ -499,6 +499,9 @@ pub mod spells;
 #[path = "../startup.rs"]
 pub mod startup;
 
+#[path = "../summoning.rs"]
+pub mod summoning;
+
 #[path = "../teleport.rs"]
 pub mod teleport;
 

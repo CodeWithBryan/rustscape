@@ -912,16 +912,9 @@ impl Host for Agile<'_> {
                 rotation: o.rotation,
             }
         };
-        let world = &mut self.live.round.agility;
-        let key = ANIMATION_BASE + world.next_animated;
-        world.next_animated += 1;
-        world.animated.insert(key, (animated, id));
-        let chunk = gm::Context::chunk(self.live, loc(object.location)).map_err(fail)?;
-        let live = &mut *self.live;
-        chunk_sync::flag_with(&chunk, Some(Shared::new(Flag::Foreign(key))), &mut |c| {
-            gm::Context::flagged(live, c).map_err(|e| chunk_sync::Error::Binding(format!("{e:?}")))
-        })
-        .map_err(fail)
+        self.live
+            .flag_scenery_animation(animated, id)
+            .map_err(Error::Binding)
     }
     fn barcrawl_finished(&mut self) -> Result<bool> {
         unbound("BarcrawlManager.isFinished (quest content)")
@@ -1677,6 +1670,26 @@ impl Live {
             ag::logout(&mut host, action).map_err(|e| format!("{e:?}"))?;
         }
         Ok(())
+    }
+
+    /// `sendSceneryAnimation(object, animation)` with the global flag: an
+    /// AnimateObjectUpdateFlag on the object's chunk (also summoning's
+    /// CreatePulse, super::summoning).
+    pub fn flag_scenery_animation(
+        &mut self,
+        animated: crate::world::command_packets::AnimatedObject,
+        id: i32,
+    ) -> std::result::Result<(), String> {
+        let location = loc(animated.location);
+        let world = &mut self.round.agility;
+        let key = ANIMATION_BASE + world.next_animated;
+        world.next_animated += 1;
+        world.animated.insert(key, (animated, id));
+        let chunk = gm::Context::chunk(self, location).map_err(|e| format!("{e:?}"))?;
+        chunk_sync::flag_with(&chunk, Some(Shared::new(Flag::Foreign(key))), &mut |c| {
+            gm::Context::flagged(self, c).map_err(|e| chunk_sync::Error::Binding(format!("{e:?}")))
+        })
+        .map_err(|e| format!("{e:?}"))
     }
 
     /// `AnimateObjectUpdateFlag.write(buffer)` for the flag `key`:

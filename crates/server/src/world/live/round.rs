@@ -88,6 +88,8 @@ pub struct Round {
     /// The battlestaff task and the two glass pulses
     /// (super::items::crafting_wares).
     pub crafting_wares: super::items::crafting_wares::CraftingWaresWorld,
+    /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
+    pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
     pub crafting_jewellery: super::items::crafting_jewellery::CraftingJewelleryWorld,
     /// The three leather pulses (super::items::crafting_leather).

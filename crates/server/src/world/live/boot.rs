@@ -597,6 +597,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_wares()?;
     live.install_crafting_stations()?;
     live.install_crafting_jewellery()?;
+    // SummoningCreationPlugin, ObeliskOptionPlugin and CS2Mapping 1186
+    // from the enum archive (super::items::summoning).
+    let enums = Archive::open(store.clone(), 17, None, Limits::default()).ok();
+    live.install_summoning(enums.as_ref())?;
+    live.install_training_room()?;
     live.install_crafting_leather()?;
     live.install_crafting_pottery()?;
     live.install_cooking_recipes()?;

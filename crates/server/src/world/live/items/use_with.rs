@@ -184,6 +184,9 @@ impl use_with::Context for Ctx<'_> {
                 // CombinationRunePlugin has none; it is the only handler of
                 // the altars.
                 super::runecrafting::COMBINATION_HANDLER,
+                // ObeliskHandler has none; it is the only handler of the
+                // obelisks.
+                super::summoning::OBELISK_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

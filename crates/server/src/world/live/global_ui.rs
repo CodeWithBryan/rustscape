@@ -199,7 +199,45 @@ pub fn generate_items(
     y: i32,
     key: i32,
 ) -> gh::Result<i32> {
-    use rs09_protocol::game::updates::{self, ScriptArg, WireItem};
+    use rs09_protocol::game::updates::WireItem;
+    generate_wire_items(
+        live,
+        p,
+        items.len(),
+        || {
+            let mut wire = Vec::with_capacity(items.len());
+            for item in items {
+                wire.push(match item {
+                    None => None,
+                    Some(GNode::Item(i)) => {
+                        let i = i.read();
+                        Some(WireItem {
+                            id: i.id(),
+                            amount: i.amount(),
+                        })
+                    }
+                    Some(_) => return Err(gh::Error::Cast),
+                });
+            }
+            Ok(wire)
+        },
+        options,
+        [iface, child, x, y, key],
+    )
+}
+
+/// The body of the keyed `generateItems` over items already read: `wire`
+/// answers them when the container packet is written (after the script
+/// and the settings, where the original reads each item).
+pub fn generate_wire_items(
+    live: &mut Live,
+    p: &P,
+    length: usize,
+    wire: impl FnOnce() -> gh::Result<Vec<Option<rs09_protocol::game::updates::WireItem>>>,
+    options: &[&str],
+    [iface, child, x, y, key]: [i32; 5],
+) -> gh::Result<i32> {
+    use rs09_protocol::game::updates::{self, ScriptArg};
     fn bind(e: impl std::fmt::Debug) -> gh::Error {
         gh::Error::Binding(Some(format!("{e:?}")))
     }
@@ -230,27 +268,14 @@ pub fn generate_items(
         updates::interface_events(
             iface.wrapping_shl(16) | child,
             0,
-            items.len() as i32,
+            length as i32,
             gh::ALL_OPTIONS,
             counter,
         ),
     );
     // ContainerPacket(ContainerContext(player, -1, -2, key, items,
     // items.length, false)).
-    let mut wire = Vec::with_capacity(items.len());
-    for item in items {
-        wire.push(match item {
-            None => None,
-            Some(GNode::Item(i)) => {
-                let i = i.read();
-                Some(WireItem {
-                    id: i.id(),
-                    amount: i.amount(),
-                })
-            }
-            Some(_) => return Err(gh::Error::Cast),
-        });
-    }
+    let wire = wire()?;
     let pointer = (-1i32).wrapping_shl(16) | (-2i32 & 0xFFFF);
     let frame = updates::inventory_full(pointer, key & 0xFFFF, &wire).map_err(bind)?;
     live.inner.queue_native(p, frame);

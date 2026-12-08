@@ -668,6 +668,13 @@ impl interfaces::Context for Inner {
         if let Some(result) = self.deposit_box_close_event(&event) {
             return result;
         }
+        // BurdenBeast.openInterface's close event (super::familiars).
+        if event.value::<super::familiars::BurdenClose>().is_some() {
+            let p = self.current()?;
+            let manager = self.canonical(&p).player.manager();
+            interfaces::close_single_tab(self, &manager)?;
+            return Ok(true);
+        }
         // Quest.finish's reward component (super::quests).
         if let Some(result) = self.quest_reward_close_event(&event, c) {
             return result;
@@ -840,6 +847,15 @@ impl interfaces::Context for Inner {
             .attributes()
             .get("runscript")
             .is_some())
+    }
+    fn remove_runscript(&mut self) -> interfaces::Result<()> {
+        // `player.removeAttribute("runscript")`: InterfaceManager.close()
+        // inside an amount prompt's handler (the packet's `finally` removes
+        // it again); a DSL callback the attribute marks stays with the
+        // talk state, which the response has already taken.
+        let p = self.current()?;
+        self.canonical(&p).player.attributes().remove("runscript");
+        Ok(())
     }
 }
 

@@ -1,6 +1,8 @@
 // The quest kit's Container: the content kit's (oracle/content-kit/stand-ins, unchanged below) plus two members the
 // quest content compiles against, not modelled (each fails if a case reaches it): containItems(ids...) and
-// remove(items...). The content kit's text follows.
+// remove(items...); and two it models: add(item, player) (the recorded add, then, when it fails,
+// GroundItemManager.create(item, player), recorded "groundCreatePlayer") and add(items...) (the recorded add of
+// each non-null item in turn, stopping at the first that fails). The content kit's text follows.
 // Replaces the dialogue-dsl Container stand-in for content ports: the members content reaches on a player's
 // inventory, banks and equipment, each recorded with the container's kind and answered from that container's own
 // items (getAmount(Item) keeps the old "invAmount" record, with the player's oid and the item's ref). Each container
@@ -52,6 +54,8 @@ public class Container {
  public boolean containsItem(Item item){Rec.emit("containsItem",kind,item.getId(),item.getAmount());return held(item.getId())>=item.getAmount();}
  public boolean contains(int id,int amount){Rec.emit("contains",kind,id,amount);return held(id)>=amount;}
  public boolean add(Item item){Rec.emit("add",kind,item.getId(),item.getAmount());return store(item.getId(),item.getAmount());}
+ public boolean add(Item item,core.game.node.entity.player.Player player){if(!add(item)){core.game.node.item.GroundItemManager.create(item,player);return false;}return true;}
+ public boolean add(Item... items){boolean all=true;for(Item item:items){if(item==null)continue;if(!add(item)){all=false;break;}}return all;}
  public boolean remove(Item item){Rec.emit("remove",kind,item.getId(),item.getAmount());return take(item.getId(),item.getAmount());}
  public int freeSlots(){Rec.emit("freeSlots",kind);return free();}
  public boolean hasSpaceFor(Item item){Rec.emit("hasSpaceFor",kind,item.getId(),item.getAmount());return need(item.getId(),item.getAmount())<=free();}

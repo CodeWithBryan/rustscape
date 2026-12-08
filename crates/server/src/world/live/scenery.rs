@@ -128,6 +128,10 @@ pub enum SceneryPlugin {
     Hunter,
     /// RunecraftingPlugin (super::items::runecrafting).
     Runecrafting,
+    /// ObeliskOptionPlugin (super::items::summoning).
+    Obelisk,
+    /// SummoningTrainingRoom (super::items::summoning).
+    TrainingRoom,
     /// HunterTracking's subclasses (super::items::tracking).
     Tracking(crate::world::hunter::tracking::Kind),
 }
@@ -150,6 +154,8 @@ impl SceneryPlugin {
             Self::Agility(course) => course.class(),
             Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
+            Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
+            Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
             Self::Tracking(kind) => crate::world::hunter::tracking::class_of(kind),
         }
     }
@@ -168,6 +174,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
+            | Self::Obelisk
+            | Self::TrainingRoom
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_) => true,
@@ -192,6 +200,8 @@ impl SceneryPlugin {
             | Self::Oven
             | Self::Churn
             | Self::Loom
+            | Self::Obelisk
+            | Self::TrainingRoom
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_) => false,
@@ -219,6 +229,8 @@ impl SceneryPlugin {
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Hunter
+            | Self::Obelisk
+            | Self::TrainingRoom
             | Self::Tracking(_) => true,
             Self::Runecrafting => true,
         }
@@ -323,6 +335,18 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Runecrafting);
+        }
+        if handler
+            .value::<super::items::summoning::ObeliskPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Obelisk);
+        }
+        if handler
+            .value::<super::items::summoning::RoomPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::TrainingRoom);
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

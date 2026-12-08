@@ -147,6 +147,7 @@ pub mod smithing;
 pub mod social;
 pub mod special_attacks;
 pub mod spells;
+pub mod summoning;
 pub mod system_manager;
 pub mod teleport;
 pub mod thieving_chest;
