@@ -598,9 +598,12 @@ impl Live {
                 }
             }
             Pending::Teardown(house, region, dungeon) => {
-                visit::teardown(&mut Visitor { live: self }, &house, region, dungeon)
+                let out = visit::teardown(&mut Visitor { live: self }, &house, region, dungeon)
                     .map(|_| true)
-                    .map_err(|e| format!("HouseZone teardown: {e:?}"))
+                    .map_err(|e| format!("HouseZone teardown: {e:?}"));
+                // An owner who left the world: its manager and zone can go now.
+                self.house_reclaim();
+                out
             }
         })
     }

@@ -32,6 +32,9 @@ pub struct HouseWorld {
     pub pending: BTreeMap<Node, (Manager, Vec<i32>)>,
     /// The houses' zones, logout listeners and pulses (super::house).
     pub visits: super::house::Visits,
+    /// Players who left the world whose manager and zone are dropped once
+    /// no teardown pulse of their house is pending ([`Live::house_reclaim`]).
+    pub retired: std::collections::BTreeSet<Node>,
 }
 
 /// The parse's host inside a load: the regions are kept for the world.
@@ -112,10 +115,50 @@ impl Live {
             for region in regions {
                 self.region(region);
             }
+            // The save view starts as the parsed manager, so a save before
+            // any change writes the loaded house back, not a fresh one.
+            let saved = manager.saved();
+            if let Err(e) = self
+                .inner
+                .with_profile(p, |profile| profile.persisted.house = saved)
+            {
+                self.inner
+                    .log_line(format!("HouseManager save view after the load: {e:?}"));
+            }
             self.inner
                 .houses
                 .managers
                 .insert(p.node(), House::new(manager));
+        }
+    }
+
+    /// A player left the world: its HouseManager and HouseZone go once its
+    /// house's teardown pulse (HouseZone.leave at logout) has run, which
+    /// still finds the zone through the owner's manager.
+    pub fn house_logout(&mut self, node: Node) {
+        self.inner.houses.pending.remove(&node);
+        self.inner.houses.visits.logout.remove(&node);
+        self.inner.houses.retired.insert(node);
+        self.house_reclaim();
+    }
+
+    /// Drops the manager and zone of every player who left whose house has
+    /// no teardown pulse pending.
+    pub fn house_reclaim(&mut self) {
+        let houses = &mut self.inner.houses;
+        let retired: Vec<Node> = houses.retired.iter().copied().collect();
+        for node in retired {
+            let busy = houses.managers.get(&node).is_some_and(|house| {
+                houses.visits.pulses.iter().any(|(_, pending)| {
+                    matches!(pending, super::house::Pending::Teardown(h, ..) if h.same(house))
+                })
+            });
+            if busy {
+                continue;
+            }
+            houses.managers.remove(&node);
+            houses.visits.zones.remove(&node);
+            houses.retired.remove(&node);
         }
     }
 

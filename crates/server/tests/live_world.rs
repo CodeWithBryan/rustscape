@@ -20997,6 +20997,15 @@ async fn house_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         s["houseData"]["location"] == "1"
     })
     .await;
+    // A login and logout that never touch the house keep it: the save view
+    // starts as the loaded manager.
+    let mut one = enter(address, name).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the house kept", None, |s| {
+        s["houseData"]["location"] == "1"
+    })
+    .await;
     // The same save, moved beside the Rimmington portal.
     let exit = [2953, 3224, 0];
     write_save_with(&players, name, name, exit, &[], |_| {});
