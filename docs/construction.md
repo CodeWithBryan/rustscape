@@ -116,6 +116,22 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   calls (the house's exit location, `preEnter`, the enter location and `postEnter` through `visit`, the TELETABS
   teleport, the lock, the inventory) and refuses every other Host call by name. The rest of the global-items
   library is still not installed (docs/global-items.md).
+- The chapel (`world/construction/chapel.rs`): BoneOfferPlugin (`offer`: bones on the cloth to gilded altars
+  13185-13197, the burners found at +3 and -2 tiles along the altar's rotation and kept as found, lit when the
+  object is not the empty space 15271, has options and no "Light" action; the altar's base 125-250 plus 50 per
+  lit burner; the ironman refusal outside the own house; the 1-tick individual pulse that offers one bone on its
+  first tick and every fifth, with the animation 896, sound 958, graphics 624 on the tile the player faces, the
+  message by the burners and Prayer experience with playerMod false, done once the player moves or has none
+  left), BurnerListener (`light`: `checkRestriction()`'s message for an ironman and the refusal outside the own
+  house, the tinderbox and clean marrentill dialogue, the marrentill taken, lock 1, animation 3687 and the burner
+  replaced by its lit id, type 10 and rotation 0, for `random(100, 175)` ticks) and ShieldBlessingPlugin
+  (`bless`: Prayer 85, the elixir and then the spirit shield removed, the blessed shield given only when both
+  were). The `Chapel` trait is the host.
+- Live (`world/live/chapel.rs`): `Visitor` is also the `Chapel` host. BoneOfferPlugin and ShieldBlessingPlugin
+  are UseWithHandlers 31 and 32 on the five altars (no destination override) when the class scan names them;
+  BurnerListener's "light" lambda is registered on the twelve burner ids when the scan names the listener. The
+  offering pulse is a standard pulse (`offering_body` in host.rs's body chain, `offering_stopped` in the stop
+  chain); the burner's restore is SceneryBuilder's temporary replace pulse.
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -154,7 +170,13 @@ level, fee and another servant, a maid hired by a lady, an ultimate ironman, a h
 guest without a house, the demon butler at home, cooking with a full inventory and by the maid and Rick,
 planks fetched from the bank, every bank fetch on the three menus, a fetch returning to an empty house and
 unpaid servants leaving, a servant still holding items, logs taken to the sawmill, Rick and the maid at the
-sawmill, a servant used from outside the house). After each action the snapshot holds the houses, every dynamic region with hashes
+sawmill, a servant used from outside the house; with BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones
+and IntType compiled unchanged too (cases flagged `chapel`; the export adds the scenery definitions 13179-13213,
+the altars and burners, which no template region holds), five chapel cases: three bones offered on a gilded
+altar every fifth tick, the burners lit (the tinderbox and marrentill dialogue, the burner restored after its
+ticks) and dragon bones offered with one and with two burners lit, a turned chapel with steel torches, an
+ironman guest refused and an ironman owner told so but allowed, and the spirit shield blessed at Prayer 85 (the
+elixir taken even without the shield)). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -176,8 +198,11 @@ character with the same house and Construction 20 hires Rick (4235) at the Ardou
 bank, it enters the house (the butler 4243 spawned), sends the butler to the bank for planks ("Go to the
 bank/sawmill...", "Go to the bank", "Planks"), receives 26 when the butler returns 11 ticks later ("I have
 returned with what you asked me to"), leaves (the butler gone with the house) and the save holds one use and 4
-planks left in the bank. Last, "Break" on one of two house tablets (8013) beside the portal teleports it into
-the garden and leaves one tablet. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+planks left in the bank. Then "Break" on one of two house tablets (8013) beside the portal teleports it into
+the garden and leaves one tablet. Last, with a chapel east of the garden (a gilded altar, two marble burners)
+and two bones, a tinderbox and a clean marrentill, the character enters the house, lights the west burner
+("You burn some marrentill in the incense burner.") and uses a bone on the altar: both bones are offered, each
+with "The gods are pleased with your offering.", and the save holds 27 Prayer experience (4.5 x 3.0 twice). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -191,7 +216,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 52 cases and 1241 actions.
+  scenario. Preserve the 57 cases and 1345 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -243,8 +268,9 @@ BuildRoomDialogue's "You can't build this room inside your dungeon." and "There'
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 WorkbenchListeners'
 flatpack mode (refused by name at the build button), StaySeated (a seated player's move is refused by name), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content (altars, portals, the costume room, the games room,
-the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel (decoration/*: chairs and StaySeated, fireplaces, staircases, the
+doors, the bedroom, the combat room, the kitchen, the costume room, the portal chamber, the quest and skill
+halls, the study, the workshop, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known
 differences of the live servant: a return pulse for a player who has left the world ends without opening

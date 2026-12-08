@@ -17,7 +17,9 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  'animate', 'logoutListener', 'removeLogoutListener', 'removeAll', 'log', 'lock', 'debug', 'closeInterface',
                  # The servants.
                  'npcInit', 'npcWalkRadius', 'npcClear', 'bankRemove', 'dialogues', 'openDialogueId', 'setInvisible',
-                 'lockMovement', 'unlockMovement', 'runPulse']
+                 'lockMovement', 'unlockMovement', 'runPulse',
+                 # The chapel.
+                 'positionedGraphics', 'randomBetween', 'dialogue']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -169,6 +171,7 @@ def cases():
     out += furnishing()
     out += rooms()
     out += servants()
+    out += chapel()
     return out
 
 
@@ -548,6 +551,75 @@ def servants():
         {'op': 'servant', 'type': COOK}, {'op': 'npc', 'label': 'guild', 'id': GUILD[COOK]},
         {'op': 'useWith', 'item': LOGS, 'npc': 'guild'}, say(),
     ], master(50, [(COINS, 2600), (LOGS, 30)])))
+    return out
+
+
+# ------------------------------------------------------------------ the chapel (BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin)
+BIG_BONES, DRAGON_BONES, BONES, TINDERBOX, MARRENTILL, ELIXIR, SPIRIT_SHIELD = 532, 536, 526, 590, 251, 13754, 13734
+# The chapel's hotspot indexes: the altar and the two burners.
+ALTAR_SPOT, LEFT_BURNER_SPOT, RIGHT_BURNER_SPOT = 0, 5, 6
+CLOTH_ALTAR, MAHOGANY_ALTAR, GILDED_ALTAR = 2, 3, 6
+STEEL_TORCHES, MARBLE_BURNERS = 0, 6
+
+
+def ccase(name, ops, player, players=None, answers=None):
+    c = {'name': name, 'players': players or [player], 'ops': ops, 'chapel': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def chapel_room(rotation=0, altar=GILDED_ALTAR, burners=None):
+    spots = [(ALTAR_SPOT, altar)] if altar is not None else []
+    if burners is not None:
+        spots += [(LEFT_BURNER_SPOT, burners), (RIGHT_BURNER_SPOT, burners)]
+    return room(0, 5, 3, CHAPEL, rotation, spots)
+
+
+def chapel():
+    out = []
+    home = [{'op': 'enter', 'build': False}, {'op': 'arrive'}]
+    look = [{'op': 'objectAt', 'location': at(5, 3, x, y)} for x, y in [(3, 5), (4, 5), (1, 5), (6, 5), (5, 3), (3, 2), (5, 6), (5, 1)]]
+    stand = {'op': 'place', 'location': at(5, 3, 3, 3)}
+    altar = at(5, 3, 3, 5)
+    offer = lambda item=BIG_BONES, where=altar: {'op': 'useOn', 'location': where, 'item': item}
+    # Bones on a gilded altar, no burners: every fifth tick one, until none are left.
+    out.append(ccase('bones offered on a gilded altar', STARTER + [chapel_room()] + home + look + [stand, offer()] + ticks(12) + [
+        offer(BONES),
+    ], master(40, [(BIG_BONES, 3)], direction=1)))
+    out.append(ccase('burners lit, then bones on a cloth altar', STARTER + [chapel_room(altar=CLOTH_ALTAR, burners=MARBLE_BURNERS)] + home + look + [
+        stand, {'op': 'interact', 'location': at(5, 3, 1, 5), 'option': 'light'},
+        {'op': 'give', 'id': TINDERBOX}, {'op': 'interact', 'location': at(5, 3, 1, 5), 'option': 'light'},
+        {'op': 'give', 'id': MARRENTILL, 'amount': 2},
+        {'op': 'interact', 'location': at(5, 3, 1, 5), 'option': 'light'},
+        {'op': 'objectAt', 'location': at(5, 3, 1, 5)},
+        offer(DRAGON_BONES),
+    ] + ticks(5) + [
+        {'op': 'interact', 'location': at(5, 3, 6, 5), 'option': 'light'},
+        offer(DRAGON_BONES), {'op': 'tick', 'count': 1}, {'op': 'place', 'location': at(5, 3, 3, 2)}, {'op': 'tick', 'count': 1},
+    ] + ticks(4) + [{'op': 'objectAt', 'location': at(5, 3, 1, 5)}], master(40, [(DRAGON_BONES, 4)], direction=2),
+        answers={'randomBetween': 100}))
+    out.append(ccase('steel torches and a turned chapel', STARTER + [chapel_room(1, MAHOGANY_ALTAR, STEEL_TORCHES)] + home + look + [
+        {'op': 'give', 'id': TINDERBOX}, {'op': 'give', 'id': MARRENTILL},
+    ] + [{'op': 'interact', 'location': at(5, 3, x, y), 'option': 'light'} for x, y in [(5, 6), (5, 1)]] + [
+        offer(BONES, at(5, 3, 5, 3)),
+    ] + ticks(2), master(40, [(BONES, 2)], direction=0), answers={'randomBetween': 2}))
+    out.append(ccase('an ironman guest at the altar', STARTER + [chapel_room(altar=CLOTH_ALTAR, burners=MARBLE_BURNERS)] + home + [
+        {'op': 'createAt', 'house': 'guest', 'player': 'guest', 'location': 2},
+        {'op': 'enter', 'player': 'guest', 'build': False}, {'op': 'arrive', 'player': 'guest'},
+        {'op': 'place', 'player': 'guest', 'location': at(5, 3, 3, 3)},
+        {'op': 'useOn', 'player': 'guest', 'location': altar, 'item': BONES},
+        {'op': 'interact', 'player': 'guest', 'location': at(5, 3, 1, 5), 'option': 'light'},
+        {'op': 'useOn', 'player': 'guest', 'location': altar, 'item': ELIXIR},
+        stand, {'op': 'interact', 'location': at(5, 3, 1, 5), 'option': 'light'}, offer(BONES),
+    ], None,
+        players=[master(40, [(BONES, 1)], ironman='STANDARD', direction=3),
+                 {'name': 'guest', 'location': RIMMINGTON_EXIT, 'level': 90, 'inventory': [[BONES, 1], [TINDERBOX, 1], [MARRENTILL, 1], [ELIXIR, 1]], 'ironman': 'HARDCORE', 'direction': 1}]))
+    out.append(ccase('the spirit shield blessed', STARTER + [chapel_room(altar=CLOTH_ALTAR)] + home + [
+        stand, {'op': 'useOn', 'location': altar, 'item': SPIRIT_SHIELD},
+        {'op': 'level', 'level': 85}, {'op': 'useOn', 'location': altar, 'item': SPIRIT_SHIELD},
+        {'op': 'useOn', 'location': altar, 'item': ELIXIR},
+    ], master(84, [(ELIXIR, 2), (SPIRIT_SHIELD, 1)])))
     return out
 
 

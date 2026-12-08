@@ -22285,7 +22285,124 @@ async fn house_tablet_part(
         c.position() == exit
     })
     .await;
+    let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the tablet part's logout",
+        None,
+        |_| true,
+    )
+    .await;
+
+    house_chapel_part(address, saves, name, exit).await;
+}
+
+/// The chapel (world::construction::chapel): a chapel east of the garden
+/// with a gilded altar and two marble burners, entered in building mode. "Light" on the west burner
+/// (BurnerListener) burns the marrentill and lights it; two bones used on
+/// the altar (BoneOfferPlugin) are offered one every fifth tick with "The
+/// gods are pleased with your offering." (one burner lit: 4.5 x 3.0 each);
+/// the saved Prayer experience is 27. Then Leave House.
+async fn house_chapel_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let items = [(0, 526, 1), (1, 526, 1), (2, 590, 1), (3, 251, 1)];
+    write_save_with(&players, name, name, exit, &items, |save| {
+        let spot = |index: &str, decoration: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": decoration});
+        let chapel = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "12",
+            "rotation": "0", "hotspots": [spot("0", "6"), spot("5", "6"), spot("6", "6")]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(chapel);
+        save["skills"][5]["experience"] = Value::String("0.0".into());
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house (building mode)")
+    })
+    .await;
+    // Building mode: the garden's door space to the chapel is open (in
+    // non-building mode it is the style's door, ConstructionDoorPlugin's,
+    // which is not ported).
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house (building mode)")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The garden is the region's chunk (4, 3); the chapel is (5, 3).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let from = one.messages.len();
+    one.send(scenery_option(1, 13212, bx + 41, by + 29)).await;
+    one.until_pinging(Duration::from_secs(20), "the burner lit", |c| {
+        said(c, from, "You burn some marrentill in the incense burner.")
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    eprintln!("{name}: the west burner lit");
+    let from = one.messages.len();
+    one.send(use_with_scenery(526, 0, 13197, bx + 43, by + 29))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "both bones offered", |c| {
+        c.messages[from..]
+            .iter()
+            .filter(|(_, m)| m == "The gods are pleased with your offering.")
+            .count()
+            == 2
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    let inventory = one.containers.get(&93).cloned().unwrap_or_default();
+    assert!(
+        !inventory.values().any(|(id, _)| *id == 526 || *id == 251),
+        "{name}: the bones and the marrentill are gone: {inventory:?}"
+    );
+    eprintln!("{name}: two bones offered on the gilded altar");
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the offerings' experience",
+        None,
+        |s| s["skills"][5]["experience"] == "27.0",
+    )
+    .await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

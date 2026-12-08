@@ -35,6 +35,7 @@ pub mod bank;
 pub mod banks;
 pub mod boot;
 pub mod buttons;
+pub mod chapel;
 pub mod combat;
 pub mod commands;
 pub mod construction;

@@ -91,6 +91,9 @@ public class Support {
     public static void definePlugin(core.plugin.Plugin<?> p) { plugins.add(p); }
     // ------------------------------------------------------------------ servants
     public static core.game.interaction.UseWithHandler useHandler;
+    /** The OBJECT_TYPE UseWithHandlers in registration order, and the InteractionListener handlers. */
+    public static List<core.game.interaction.UseWithHandler> objectHandlers;
+    public static Map<String, Object> listeners;
     static Map<String, core.game.node.entity.npc.NPC> npcs;
     /** DialogueInterpreter.open(dialogueKey, args): the plugin registered under the key (getIds), else false. */
     public static boolean openDialogueId(Player p, int key, Object[] args) {
@@ -281,7 +284,7 @@ public class Support {
             for (Map.Entry<String, Object> a : p.attributeMap.entrySet()) attributes.put(a.getKey(), value(a.getValue()));
             Map<String, Object> person = map("name", e.getKey(), "location", coords(p.getLocation()), "teleport", coords(p.getProperties().teleportTarget), "attributes", attributes,
                 "logout", new ArrayList<>(new TreeSet<>(p.listenerMap.keySet())), "lastScene", coords(p.lastScene));
-            if (b(input, "furnish") || b(input, "servants")) person.put("inventory", inventoryValue(p));
+            if (b(input, "furnish") || b(input, "servants") || b(input, "chapel")) person.put("inventory", inventoryValue(p));
             if (b(input, "servants")) person.put("bank", new ArrayList<>(p.getBank().items.entrySet().stream().map(x -> Arrays.asList(x.getKey(), x.getValue())).collect(java.util.stream.Collectors.toList())));
             people.add(person);
         }
@@ -295,6 +298,12 @@ public class Support {
             Pulse p = queue.remove(0);
             if (!p.update() && p.isRunning()) queue.add(p);
         }
+    }
+
+    static void face(Player p, int direction) throws Exception {
+        Field f = Node.class.getDeclaredField("direction");
+        f.setAccessible(true);
+        f.set(p, Direction.get(direction));
     }
 
     static Player player(Map a) { return players.get(a.getOrDefault("player", "owner")); }
@@ -392,6 +401,21 @@ public class Support {
                 core.game.node.Node with = npcArg(a, h);
                 return useHandler.handle(new core.game.interaction.NodeUsageEvent(p, 0, a.containsKey("item") ? new core.game.node.item.Item(n(a.get("item"))) : null, with));
             }
+            case "useOn": {
+                // UseWithHandler.run: the object's handlers, the first whose items allow the used one.
+                Scenery o = object(a);
+                int item = n(a.get("item"));
+                for (core.game.interaction.UseWithHandler u : objectHandlers) {
+                    for (int allowed : u.getAllowed()) if (allowed == item) return u.handle(new core.game.interaction.NodeUsageEvent(p, 0, new core.game.node.item.Item(item), o));
+                }
+                return null;
+            }
+            case "interact": {
+                Scenery o = object(a);
+                kotlin.jvm.functions.Function2 f = (kotlin.jvm.functions.Function2) listeners.get("SCENERY|" + o.getId() + "|" + a.get("option"));
+                return f == null ? null : f.invoke(p, o);
+            }
+            case "face": face(p, n(a.get("direction"))); return null;
             case "bank": p.getBank().items.put(n(a.get("id")), n(a.get("amount"))); return null;
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
@@ -422,7 +446,7 @@ public class Support {
     static void setup(Map c) throws Exception {
         events = new ArrayList<>(); frames = new ArrayList<>(); queue = new ArrayList<>(); players = new TreeMap<>();
         plugins = new ArrayList<>(); interfaces = new HashMap<>(); dialogue = null; randoms = 0; buildOption = null;
-        useHandler = null; npcs = new TreeMap<>();
+        useHandler = null; npcs = new TreeMap<>(); objectHandlers = new ArrayList<>(); listeners = new TreeMap<>();
         labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0;
         Map defs = (Map) cache.get("definitions");
         for (Object id : new TreeSet<Object>(defs.keySet())) {
@@ -446,6 +470,7 @@ public class Support {
             p.adminFlag = b(m, "admin"); p.staffFlag = b(m, "staff");
             if (m.containsKey("male")) p.maleFlag = b(m, "male");
             if (m.containsKey("ironman")) p.ironmanMode = (String) m.get("ironman");
+            if (m.containsKey("direction")) face(p, n(m.get("direction")));
             for (Object e : ((Map) m.getOrDefault("bank", Collections.emptyMap())).entrySet()) {
                 Map.Entry en = (Map.Entry) e;
                 p.getBank().items.put(Integer.parseInt((String) en.getKey()), n(en.getValue()));
@@ -459,6 +484,13 @@ public class Support {
             try { buildOption = (BuildOptionPlugin) new BuildOptionPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
             new ConstructionInterface().defineInterfaceListeners();
             if (b(c, "rooms")) { plugins.add(new BuildRoomDialogue()); plugins.add(new RemovalDialogue()); }
+        }
+        if (b(c, "chapel")) {
+            try {
+                new content.global.skill.construction.decoration.chapel.BoneOfferPlugin().newInstance(null);
+                new content.global.skill.construction.decoration.chapel.ShieldBlessingPlugin().newInstance(null);
+            } catch (Throwable t) { throw new RuntimeException(t); }
+            new content.global.skill.construction.decoration.chapel.BurnerListener().defineListeners();
         }
         if (b(c, "servants")) {
             try { new content.global.skill.construction.npc.HouseServantPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

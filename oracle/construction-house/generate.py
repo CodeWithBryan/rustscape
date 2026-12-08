@@ -3,7 +3,7 @@
 Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration,
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
-RegionSpecification and the regionspec contracts,
+BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -74,6 +74,11 @@ ORIGINAL = [
     CONSTRUCTION + 'Servant.java',
     CONSTRUCTION + 'npc/HouseServantDialogue.java',
     CONSTRUCTION + 'npc/HouseServantPlugin.java',
+    CONSTRUCTION + 'decoration/chapel/BoneOfferPlugin.java',
+    CONSTRUCTION + 'decoration/chapel/BurnerListener.kt',
+    CONSTRUCTION + 'decoration/chapel/ShieldBlessingPlugin.kt',
+    'content/global/skill/prayer/Bones.kt',
+    'core/game/interaction/IntType.kt',
     'core/game/node/entity/impl/PulseType.java',
     'core/game/node/entity/player/link/IronmanMode.java',
     'core/api/regionspec/RegionSpecification.kt',
@@ -90,7 +95,7 @@ SCOPE = (
     'Unchanged HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration, HousingStyle, '
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
-    'IronmanMode, RegionSpecification with its contracts and Container on JDK 11 with '
+    'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
@@ -99,7 +104,8 @@ SCOPE = (
     'attributes, properties, locks, animation, walking queue, pulse manager, interface manager, packet dispatch, dialogue '
     'interpreter, music player, skills, logout listeners, a 28-slot inventory model, rights, gender, ironman mode), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
     'closeInterface/getDynLevel/inInventory/sendDialogueLines/addItemOrDrop (identity hashes in logged text written @hash)/'
-    'submitWorldPulse/log, StaySeated, NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
+    'submitWorldPulse/submitIndividualPulse/log, StaySeated, Graphics, sendPositionedGraphics, InteractionListener, '
+    'RandomFunction.random(a, b) (scripted), NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
     'WorkbenchListeners (never in flatpack mode), GameWorld (a fixed-order pulser), the session '
@@ -118,6 +124,7 @@ def markers():
         'ORIGINAL_FORMAT_DISPLAY_NAME': c.method(read('core/tools/StringUtils.java'), 'public static String formatDisplayName(String name) {'),
         'ORIGINAL_IS_DOOR_HOTSPOT': c.method(read(CONSTRUCTION + 'BuildingUtils.java'), 'public static boolean isDoorHotspot(Scenery object) {'),
         'ORIGINAL_CHECK_RESTRICTION': c.method(read('core/game/node/entity/player/link/IronmanManager.java'), 'public boolean checkRestriction(IronmanMode mode) {'),
+        'ORIGINAL_CHECK_RESTRICTION_STANDARD': c.method(read('core/game/node/entity/player/link/IronmanManager.java'), 'public boolean checkRestriction() {'),
         'ORIGINAL_IS_IRONMAN': c.method(read('core/game/node/entity/player/link/IronmanManager.java'), 'public boolean isIronman() {'),
         'ORIGINAL_PLANK': c.method(read('content/global/handlers/iface/SawmillPlankInterface.java'), 'public enum Plank {'),
         'ORIGINAL_ZONE_BUILDER_CONFIGURE': c.method(read('core/game/world/map/zone/ZoneBuilder.java'), 'public static void configure(MapZone zone) {'),

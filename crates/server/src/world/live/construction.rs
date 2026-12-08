@@ -37,6 +37,12 @@ pub struct HouseWorld {
     pub retired: std::collections::BTreeSet<Node>,
     /// Building and removing furniture (super::furnish).
     pub furnishing: super::furnish::Furnishing,
+    /// BoneOfferPlugin's running pulses (super::chapel).
+    pub offerings: Vec<(
+        crate::pulses::Handle,
+        super::P,
+        crate::world::construction::chapel::Offering,
+    )>,
 }
 
 /// The parse's host inside a load: the regions are kept for the world.

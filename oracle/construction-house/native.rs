@@ -16,6 +16,7 @@ use rs09_server::{
         construction::{
             self, Error, Manager, Result,
             build::{Builder, Regions, dynamic_error},
+            chapel::{self, Chapel, Offering},
             furnish::{self, BuildPulse, Furnish, Spot},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
             servant::{self, Expression, Fetch, Return, Servants, Speaker, Talk},
@@ -112,6 +113,8 @@ struct Player {
     male: bool,
     ironman: String,
     bank: BTreeMap<i32, i32>,
+    /// The chapel model: the direction (Direction.get's value).
+    direction: i32,
 }
 impl Player {
     fn contains(&self, id: i32, amount: i32) -> bool {
@@ -169,6 +172,10 @@ enum Pending {
     Spawn(String, House),
     /// HouseServantDialogue$1 or $2 with the ticks left.
     Return(String, House, Return, i32),
+    /// BoneOfferPlugin$1 on the player's pulse manager.
+    Offering(String, Offering),
+    /// SceneryBuilder$2: the constructed object, the ticks passed and the delay.
+    Restore(doors::Handle, i32, i32),
 }
 
 /// A servant NPC (the Servant object of a house's manager).
@@ -238,6 +245,10 @@ pub struct Model {
     servant_npcs: BTreeMap<String, ServantNpc>,
     /// The servant dialogue being handled ended (`end()` closed it).
     ended: bool,
+    /// BoneOfferPlugin, ShieldBlessingPlugin and BurnerListener are
+    /// registered; the "randomBetween" answer.
+    chapel: bool,
+    random_between: Option<i32>,
 }
 
 /// The open dialogue plugin.
@@ -507,6 +518,34 @@ impl Model {
                                     self.rest.events.push(json!(["stackTrace"]));
                                 }
                             }
+                            Pending::Offering(name, mut pulse) => {
+                                // Pulse(1): the body every tick.
+                                let done = match pulse.pulse(self, &name) {
+                                    Ok(done) => done,
+                                    Err(_) => {
+                                        self.rest.events.push(json!(["stackTrace"]));
+                                        true
+                                    }
+                                };
+                                if !done {
+                                    self.queue.push(Pending::Offering(name, pulse));
+                                }
+                            }
+                            Pending::Restore(object, passed, delay) => {
+                                if passed + 1 < delay {
+                                    self.queue.push(Pending::Restore(object, passed + 1, delay));
+                                    continue;
+                                }
+                                // replace(constructed, constructed.getReplaced()).
+                                let previous = object.read().replaced.clone();
+                                rs09_server::world::scenery::replace(
+                                    &mut world!(self),
+                                    Some(&object),
+                                    previous.as_ref(),
+                                    Default::default(),
+                                )
+                                .map_err(dynamic_error)?;
+                            }
                             Pending::Build(name, mut pulse, ticks) => {
                                 // Pulse.update: the hotspot object's check, then
                                 // every third tick the body.
@@ -641,6 +680,36 @@ impl Model {
                             .map(|_| ())
                     }
                 )?)
+            }
+            "useOn" => {
+                // UseWithHandler.run: the first handler whose items allow it.
+                let object = self.object_arg(a)?;
+                let item = num(&a["item"]);
+                if chapel::OFFERED.contains(&item) {
+                    json!(chapel::offer(
+                        self,
+                        &p,
+                        item,
+                        object.as_ref().ok_or(Error::Null)?
+                    )?)
+                } else if [chapel::HOLY_ELIXIR, chapel::SPIRIT_SHIELD].contains(&item) {
+                    json!(chapel::bless(self, &p)?)
+                } else {
+                    Value::Null
+                }
+            }
+            "interact" => {
+                let object = self.object_arg(a)?.ok_or(Error::Null)?;
+                let id = object.read().id;
+                if chapel::BURNERS.contains(&id) && a["option"] == "light" {
+                    json!(chapel::light(self, &p, &object)?)
+                } else {
+                    Value::Null
+                }
+            }
+            "face" => {
+                self.player(&p).direction = num(&a["direction"]);
+                Value::Null
             }
             "bank" => {
                 self.player(&p)
@@ -890,7 +959,7 @@ impl Model {
                             .collect::<Vec<_>>()
                     );
                 }
-                if self.furnish || self.servants {
+                if self.furnish || self.servants || self.chapel {
                     let items: Vec<_> = p
                         .inventory
                         .iter()
@@ -1981,6 +2050,8 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         guild: BTreeMap::new(),
         servant_npcs: BTreeMap::new(),
         ended: false,
+        chapel: input["chapel"] == json!(true),
+        random_between: input["answers"]["randomBetween"].as_i64().map(|v| v as i32),
     };
     for p in input["players"].as_array().unwrap() {
         let name = p["name"].as_str().unwrap().to_owned();
@@ -2009,6 +2080,7 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
                     .flatten()
                     .map(|(k, v)| (k.parse().unwrap(), num(v)))
                     .collect(),
+                direction: p.get("direction").map_or(-1, num),
             },
         );
         for item in p
@@ -2049,4 +2121,118 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         steps.push(Value::Object(s));
     }
     Value::Array(steps)
+}
+
+impl Chapel for Model {
+    fn is_ironman(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].ironman != "NONE")
+    }
+    fn object_id_at(&mut self, at: [i32; 3]) -> Result<Option<i32>> {
+        let [x, y, z] = at;
+        Ok(world!(self)
+            .object(Location::new(x, y, z), -1, -1)
+            .map_err(dynamic_error)?
+            .map(|o| o.read().id))
+    }
+    fn scenery_options(&mut self, id: i32) -> Result<Option<Vec<Option<String>>>> {
+        // SceneryDefinition.forId(id).getOptions().
+        let definition = self.scene.definitions.for_id(id);
+        let options = definition.read().options.clone();
+        Ok(options.map(|o| o.read().clone()))
+    }
+    fn rotation(&mut self, object: &doors::Handle) -> Result<i32> {
+        Ok(object.read().rotation)
+    }
+    fn facing(&mut self, player: &String) -> Result<Location> {
+        // Direction.get(value): 0 north, 1 east, 2 south, 3 west.
+        let p = &self.players[player];
+        let [x, y, z] = p.location.as_ref().ok_or(Error::Null)?.coordinates();
+        let (dx, dy) = match p.direction {
+            0 => (0, 1),
+            1 => (1, 0),
+            2 => (0, -1),
+            3 => (-1, 0),
+            _ => return Err(Error::Null),
+        };
+        Ok(Location::new(x + dx, y + dy, z))
+    }
+    fn play_audio(&mut self, player: &String, id: i32) -> Result<()> {
+        self.emit(
+            "playAudio",
+            vec![json!(player), json!(id), json!(0), json!(1), Value::Null],
+        );
+        Ok(())
+    }
+    fn positioned_graphics(&mut self, player: &String, id: i32, at: &Location) -> Result<()> {
+        let [x, y, z] = at.coordinates();
+        self.emit(
+            "positionedGraphics",
+            vec![json!(player), json!(id), json!([x, y, z])],
+        );
+        Ok(())
+    }
+    fn send_dialogue(&mut self, player: &String, lines: &[&str]) -> Result<()> {
+        self.emit("dialogue", vec![json!(player), json!(lines)]);
+        Ok(())
+    }
+    fn replace_for(&mut self, object: &doors::Handle, id: i32, ticks: i32) -> Result<()> {
+        use rs09_server::world::scenery::{self, ReplaceMode};
+        let location = object.read().location.clone();
+        let mut world = world!(self);
+        let construct = scenery::Context::construct(&mut world, id, location.clone(), 10, 0)
+            .map_err(dynamic_error)?;
+        scenery::replace(
+            &mut world,
+            Some(object),
+            Some(&construct),
+            ReplaceMode::Temporary {
+                clip: true,
+                ticks: -1,
+            },
+        )
+        .map_err(dynamic_error)?;
+        let constructed = world
+            .object(location, id, -1)
+            .map_err(dynamic_error)?
+            .ok_or(Error::Null)?;
+        if ticks >= 0 {
+            self.emit(
+                "submit",
+                vec![
+                    json!("core.game.node.scenery.SceneryBuilder$2"),
+                    json!(ticks),
+                ],
+            );
+            self.queue.push(Pending::Restore(constructed, 0, ticks));
+        }
+        Ok(())
+    }
+    fn random_between(&mut self, min: i32, max: i32) -> Result<i32> {
+        let v = self.random_between.unwrap_or(min);
+        self.emit("randomBetween", vec![json!(min), json!(max), json!(v)]);
+        Ok(v)
+    }
+    fn add_item(&mut self, player: &String, id: i32) -> Result<bool> {
+        Ok(self.player(player).add(id, 1))
+    }
+    fn add_xp(&mut self, _: &String, skill: i32, xp: f64) -> Result<()> {
+        // String.valueOf(double) of a whole or half number.
+        self.emit(
+            "experience",
+            vec![json!(skill), json!(format!("{xp:.1}")), json!(false)],
+        );
+        Ok(())
+    }
+    fn run_offering(&mut self, player: &String, pulse: Offering) -> Result<()> {
+        self.emit(
+            "runPulse",
+            vec![
+                json!(player),
+                json!("content.global.skill.construction.decoration.chapel.BoneOfferPlugin$1"),
+                json!(1),
+            ],
+        );
+        self.queue.push(Pending::Offering(player.clone(), pulse));
+        Ok(())
+    }
 }

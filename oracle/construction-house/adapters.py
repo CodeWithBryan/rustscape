@@ -486,6 +486,7 @@ import core.game.node.entity.player.Player;
 public class IronmanManager{
  private final Player player;private IronmanMode mode;
  public IronmanManager(Player p,IronmanMode m){player=p;mode=m;}
+ /* ORIGINAL_CHECK_RESTRICTION_STANDARD */
  /* ORIGINAL_CHECK_RESTRICTION */
  /* ORIGINAL_IS_IRONMAN */
 }''',
@@ -512,7 +513,57 @@ public final class SawmillPlankInterface{
 })
 OWN['core/game/node/Node.java'] = BASE['core/game/node/Node.java'].replace(
     ' public boolean isRenderable(){return renderable;}',
-    ' public boolean isRenderable(){return renderable;}\n public core.game.node.entity.npc.NPC asNpc(){return null;}')
+    ' public boolean isRenderable(){return renderable;}\n public core.game.node.entity.npc.NPC asNpc(){return null;}\n'
+    ' public core.game.node.scenery.Scenery asScenery(){return(core.game.node.scenery.Scenery)this;}')
+
+# ------------------------------------------------------------------ the chapel
+# The unchanged BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin and Bones over these: submitIndividualPulse
+# runs the pulse manager's run(pulse) (recorded "runPulse", ticked by the fixed-order pulser); Skills'
+# two-argument addExperience is the original's (playerMod false); the animator records "animate" as
+# Entity.animate; sendPositionedGraphics records "positionedGraphics"; RandomFunction.random(a, b) is scripted
+# by the case's answers ("randomBetween", default a); UseWithHandler keeps every OBJECT_TYPE handler with its
+# items (Support "useOn" dispatches to the first that allows the item, as UseWithHandler.run); InteractionListener
+# keeps its handlers by "TYPE|id|option" (Support "interact").
+OWN['core/api/ContentAPI.kt'] += 'fun submitIndividualPulse(entity: Entity, pulse: Pulse) { entity.pulseManager.run(pulse) }\n'
+OWN['core/game/node/entity/skill/Skills.java'] = OWN['core/game/node/entity/skill/Skills.java'].replace(
+    ' public int getStaticLevel(int skill){',
+    ' public double addExperience(int skill,double xp){return addExperience(skill,xp,false);}\n public int getStaticLevel(int skill){')
+OWN['core/game/node/entity/Entity.java'] = OWN['core/game/node/entity/Entity.java'].replace(
+    ' public boolean animate(Animation a){oracle.Support.emit("animate",name,a.getId());return true;}',
+    ''' public boolean animate(Animation a){oracle.Support.emit("animate",name,a.getId());return true;}
+ public Animator getAnimator(){return new Animator(this);}
+ public static class Animator{private final Entity owner;Animator(Entity e){owner=e;}public boolean animate(Animation a){return owner.animate(a);}}''')
+OWN['core/game/node/entity/player/Player.java'] = OWN['core/game/node/entity/player/Player.java'].replace(
+    '  public void sendString(String text,int iface,int child){',
+    '''  public void sendPositionedGraphics(core.game.world.update.flag.context.Graphics g,Location l){oracle.Support.emit("positionedGraphics",owner.getName(),g.getId(),oracle.Support.coords(l));}
+  public void sendString(String text,int iface,int child){''')
+OWN['core/tools/RandomFunction.java'] = OWN['core/tools/RandomFunction.java'].replace(
+    ' public static int random(int a,int b){throw new UnsupportedOperationException("random draws are outside this corpus");}',
+    ' public static int random(int a,int b){int v=oracle.Support.answer("randomBetween",a);oracle.Support.emit("randomBetween",a,b,v);return v;}')
+OWN['core/game/interaction/UseWithHandler.java'] = '''package core.game.interaction;
+public abstract class UseWithHandler implements core.plugin.Plugin<Object>{
+ public static final int NPC_TYPE=1,OBJECT_TYPE=2;
+ private final int[] allowed;
+ public UseWithHandler(int... allowed){this.allowed=allowed;}
+ public int[] getAllowed(){return allowed;}
+ public static void addHandler(int id,int type,UseWithHandler handler){oracle.Support.emit("addHandler",id,type);oracle.Support.useHandler=handler;if(type==OBJECT_TYPE&&!oracle.Support.objectHandlers.contains(handler))oracle.Support.objectHandlers.add(handler);}
+ public abstract boolean handle(NodeUsageEvent event);
+}'''
+OWN['core/game/world/update/flag/context/Graphics.java'] = '''package core.game.world.update.flag.context;
+public class Graphics{private final int graphicsId;public Graphics(int id){graphicsId=id;}public int getId(){return graphicsId;}}'''
+OWN['core/game/interaction/InteractionListener.kt'] = '''package core.game.interaction
+import core.game.node.Node
+import core.game.node.entity.player.Player
+/** Adapter: the handlers by "TYPE|id|option" for Support "interact"; each registration is recorded. */
+interface InteractionListener {
+    fun on(ids: IntArray, type: IntType, vararg option: String, handler: (player: Player, node: Node) -> Boolean) {
+        for (id in ids) for (o in option) {
+            oracle.Support.emit("listener", type.name, id, o)
+            oracle.Support.listeners[type.name + "|" + id + "|" + o] = handler
+        }
+    }
+    fun defineListeners()
+}'''
 
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)
