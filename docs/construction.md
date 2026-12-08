@@ -106,7 +106,7 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   happy). The `Servants` trait is the host (the dialogue screens, the servant NPC's movement, visibility and
   locks).
 - Live (`world/live/servants.rs`): `Visitor` is also the `Servants` host. HouseServantPlugin is installed when
-  the class scan names it: its UseWithHandler (handler 30, no destination override) on the five servant ids
+  the class scan names it: its UseWithHandler (handler 33, no destination override) on the five servant ids
   and HouseServantDialogue as their dialogue plugin (`ServantDialogue`). The servant is a runtime NPC
   (`Live::npc_new`, `npc_init`) per house (`Visits::servants`, with its "con:lastfetch" attributes); its
   MovementPulse following the player is a follow motion whose arrival does nothing (as a familiar's); its

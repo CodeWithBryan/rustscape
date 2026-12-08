@@ -42,7 +42,7 @@ use std::{any::Any, sync::Mutex};
 pub const SERVANT_PLUGIN_CLASS: &str = "content.global.skill.construction.npc.HouseServantPlugin";
 /// HouseServantPlugin among the world's use-with handlers
 /// (super::items::milking's `use_handler_handle`).
-pub const HOUSE_SERVANT_HANDLER: usize = 30;
+pub const HOUSE_SERVANT_HANDLER: usize = 33;
 
 /// A house's Servant object beyond the manager's saved fields: the NPC in
 /// the world (once spawned), its "con:lastfetch" attributes and whether its
