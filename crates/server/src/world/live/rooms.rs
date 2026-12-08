@@ -115,6 +115,7 @@ impl PluginBody<Live> for RoomDialogue {
         };
         let next = build.handle(&mut Visitor { live: host }, &p, button);
         host.inner.drain(&p);
+        let next = next.and_then(|next| host.house_changed(&p).map(|()| next));
         *self.0.lock().map_err(|_| d::Error::Null)? = Some(build);
         match next.map_err(binding)? {
             Next::End => {
@@ -186,6 +187,7 @@ impl PluginBody<Live> for RemovalBody {
         };
         let next = removal.handle(&mut Visitor { live: host }, &p, button);
         host.inner.drain(&p);
+        let next = next.and_then(|next| host.house_changed(&p).map(|()| next));
         *self.0.lock().map_err(|_| d::Error::Null)? = Some(removal);
         if next.map_err(binding)? == Next::End {
             this.end(host)?;
@@ -231,7 +233,9 @@ impl Live {
     pub fn house_room_button(&mut self, p: &P, button: Button) -> Result<bool> {
         let handled = rooms::room_button(&mut Visitor { live: self }, p, button.button);
         self.inner.drain(p);
-        handled
+        let handled = handled?;
+        self.house_changed(p)?;
+        Ok(handled)
     }
 }
 

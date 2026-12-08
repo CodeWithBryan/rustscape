@@ -109,6 +109,7 @@ impl PluginBody<Live> for RemoveDialogue {
             None => Ok(()),
         };
         host.inner.drain(&p);
+        let answered = answered.and_then(|()| host.house_changed(&p));
         answered.map_err(|e| d::Error::Binding(format!("{e:?}")))?;
         this.end(host)?;
         Ok(true)
@@ -383,7 +384,9 @@ impl Live {
     ) -> Result<bool> {
         let handled = furnish::handle_option(&mut Visitor { live: self }, p, object, option);
         self.inner.drain(p);
-        handled
+        let handled = handled?;
+        self.house_changed(p)?;
+        Ok(handled)
     }
 
     /// ConstructionInterface's on(396) buttons.
@@ -391,7 +394,9 @@ impl Live {
         let handled =
             furnish::build_button(&mut Visitor { live: self }, p, button.button, button.slot);
         self.inner.drain(p);
-        handled
+        let handled = handled?;
+        self.house_changed(p)?;
+        Ok(handled)
     }
 
     /// The body of a build pulse, if `pulse` is one: `Pulse.update` (the
@@ -416,6 +421,8 @@ impl Live {
         }
         let result = task.pulse(&mut Visitor { live: self }, &p);
         self.inner.drain(&p);
+        // setDecoration changed the house: the save view follows.
+        let result = result.and_then(|done| self.house_changed(&p).map(|()| done));
         if matches!(result, Ok(false)) {
             self.inner
                 .houses
