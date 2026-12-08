@@ -50,9 +50,11 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   docs/firemaking.md), bone burying (world/bone_burying.rs, run live
   by world/live/items/bones.rs: the "bury" option only, no altar and no
   BoneBuryEvent; docs/bone-burying.md), praying at altars
-  (world/prayer_altar.rs, run live by world/live/items/altar.rs: the
-  tribal statue never recharges because no quest is registered, and the
-  chaos altar 61's "check" is not installed; docs/prayer-altar.md),
+  (world/prayer_altar.rs, run live by world/live/items/altar.rs and
+  replayed against the JVM corpus fixtures/prayer-altar from
+  oracle/prayer-altar, the live binding is not; the chaos altar 61's
+  "check" is installed, and Merlin's Crystal's stage 80 is refused live
+  because that quest is not registered; docs/prayer-altar.md),
   fletching logs with a knife (world/fletching_logs.rs, run live by
   world/live/items/fletching.rs with the make-X skill dialogue;
   docs/fletching-logs.md), stringing bows and assembling arrows

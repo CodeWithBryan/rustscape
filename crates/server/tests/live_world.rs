@@ -7042,6 +7042,24 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     pray.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 
+    // The chaos altar's "check" (61, Varrock's Zamorak temple): a player who
+    // is not at Merlin's Crystal's stage 70 reads what the altar is.
+    write_save(&players, "traceone", "praycheck", [3260, 3383, 0], &[]);
+    let mut check = enter(address, "praycheck").await;
+    let from = check.messages.len();
+    check.send(scenery_option2(61, 3259, 3381)).await;
+    check
+        .until_pinging(Duration::from_secs(30), "the altar's check", |c| {
+            said(c, from, "An altar of the evil god Zamorak.")
+        })
+        .await;
+    assert!(
+        !said(&check, from, "prayer points"),
+        "the check is not the altar's prayer"
+    );
+    eprintln!("praycheck: the chaos altar 61's check names the altar");
+    check.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 
     // LogCraftableListeners: a knife on logs opens the four-option make-X
     // dialogue (305). A shortbow needs level 5 and is refused with a

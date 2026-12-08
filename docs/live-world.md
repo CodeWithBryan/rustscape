@@ -1784,13 +1784,16 @@ reach with `dev = false`.
   the prayer experience; `BoneBuryEvent` is dispatched but reaches no
   hook (the jobs, which count it, are not ported), nothing here grants the pyre ship bonus the script
   reads, and the Ectofuntus is not ported. Praying at altars is installed
-  (`items/altar.rs` over `world/prayer_altar.rs`, no JVM corpus,
+  (`items/altar.rs` over `world/prayer_altar.rs`, replayed against the
+  JVM corpus `fixtures/prayer-altar`, the live binding is not;
   docs/prayer-altar.md): "pray" and "pray-at" of PrayerAltarListener's 87
   altars recharge the prayer points, the two boosted altars give two
   more, Elidinis' statuette also raises hitpoints and the chaos altar 412
   queues its trap teleport; `hasRequirement` answers false, so the tribal
-  statue never recharges and the
-  chaos altar 61's "check" (Merlin's Crystal) is not installed. Fletching
+  statue never recharges. The chaos altar 61's "check" is installed
+  (live_world `gather`, `praycheck`): it reads Merlin's Crystal's stage,
+  and at stage 70 sends the inscription and has its `setQuestStage`
+  refused by name because that quest is not registered. Fletching
   logs with a knife is installed (`items/fletching.rs` over
   `world/fletching_logs.rs`, docs/fletching-logs.md; the library is
   replayed against the JVM corpus `fixtures/fletching`, the live binding

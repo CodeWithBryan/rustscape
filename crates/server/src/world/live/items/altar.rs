@@ -1,15 +1,16 @@
-//! Praying at altars in the live world (`world::prayer_altar`, ported
-//! without a JVM corpus): PrayerAltarListener's "pray" and "pray-at"
-//! options of its 87 altars, and the chaos altar 412's queued trap.
+//! Praying at altars in the live world (`world::prayer_altar`, replayed
+//! against the JVM corpus fixtures/prayer-altar; this binding is not):
+//! PrayerAltarListener's "pray" and "pray-at" options of its 87 altars, the
+//! chaos altar 412's queued trap and the chaos altar 61's "check".
 //!
 //! Joined: the static levels, the prayer points, `Skills.setLevel`, `lock`,
 //! the animation, sound and messages, `queueScript`, the INSTANT teleport
 //! (`properties.teleportLocation`) and `stopExecuting`. `hasRequirement`
-//! answers false by name (no quest is registered in this world), so the
-//! tribal statue 3863 never recharges. `PrayerPointsRechargeEvent` is
-//! dispatched (super::super::events). The listener's
-//! second registration, the chaos altar 61's "check" (Merlin's Crystal's
-//! stage), is not installed and is named at boot.
+//! goes through the quest framework over the save's stages.
+//! `PrayerPointsRechargeEvent` is dispatched (super::super::events). The
+//! "check" reads Merlin's Crystal's stage through the live quest framework;
+//! at stage 70 its `setQuestStage` is refused by name while Merlin's Crystal
+//! is not a registered quest.
 use super::{
     super::{
         host::Live,
@@ -34,6 +35,10 @@ use rs09_protocol::game::updates;
 /// The `on(altars, IntType.SCENERY, "pray", "pray-at")` lambda.
 pub struct Pray;
 impl crate::world::component_objects::NativeObject for Pray {}
+
+/// The `on(Scenery.CHAOS_ALTAR_61, IntType.SCENERY, "check")` lambda.
+pub struct Check;
+impl crate::world::component_objects::NativeObject for Check {}
 
 fn fail(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
@@ -124,6 +129,47 @@ impl Host for Praying<'_> {
             .script_call(&self.p, ScriptCall::Stop)
             .map_err(fail)
     }
+    fn quest_stage(&mut self, quest: &str) -> Result<i32> {
+        // ContentAPI getQuestStage (world::quests::api over the live
+        // repository: the saved stage, registered or not).
+        let ordinal = super::super::quests::ordinal(quest).map_err(fail)?;
+        self.live
+            .inner
+            .quest_call(&self.p, |h, me| {
+                crate::world::quests::api::get_quest_stage(h, me, ordinal)
+            })
+            .map_err(fail)
+    }
+    fn set_quest_stage(&mut self, quest: &str, stage: i32) -> Result<()> {
+        // ContentAPI setQuestStage: `QuestRepository.getQuests()[quest]!!`,
+        // so a quest the live repository does not register (Merlin's
+        // Crystal is not ported) is refused by name, not faked.
+        let ordinal = super::super::quests::ordinal(quest).map_err(fail)?;
+        let registered = self
+            .live
+            .inner
+            .quest_call(&self.p, |h, _| {
+                Ok(crate::world::quests::repository::get_quest(h, ordinal).is_some())
+            })
+            .map_err(fail)?;
+        if !registered {
+            return Err(Error::Binding(format!(
+                "not ported in the live world: setQuestStage({quest}, {stage}) (the quest is not registered)"
+            )));
+        }
+        self.live
+            .inner
+            .quest_call(&self.p, |h, me| {
+                crate::world::quests::api::set_quest_stage(h, me, ordinal, stage)
+            })
+            .map_err(fail)
+    }
+    fn send_dialogue(&mut self, message: &str) -> Result<()> {
+        // ContentAPI sendDialogue (super::super::talk).
+        self.live
+            .content_send_dialogue(&self.p, message)
+            .map_err(fail)
+    }
 }
 
 impl Live {
@@ -145,10 +191,35 @@ impl Live {
                 Function::new(FunctionKind::On, altar::LAMBDA, Pray),
             )
             .map_err(|e| format!("{}: {e:?}", altar::LISTENER_CLASS))?;
-        self.inner.not_ported.skip(
-            "PrayerAltarListener's \"check\" of the chaos altar 61 (quest stages are content)",
-        );
+        // The second registration: `on(Scenery.CHAOS_ALTAR_61, SCENERY, "check")`.
+        let check: Vec<Vec<u16>> = vec![altar::CHECK_OPTION.encode_utf16().collect()];
+        self.item_actions
+            .listeners
+            .clone()
+            .add(
+                &casing,
+                altar::CHAOS_ALTAR_CHECK,
+                listeners::Kind::Scenery.ordinal(),
+                &check,
+                Function::new(FunctionKind::On, altar::CHECK_LAMBDA, Check),
+            )
+            .map_err(|e| format!("{}: {e:?}", altar::LISTENER_CLASS))?;
         Ok(())
+    }
+
+    /// The "check" lambda of the chaos altar 61.
+    pub fn altar_check(&mut self, player: &Node, node: &Node) -> Bound<bool> {
+        let (Node::Player(player), Node::Scenery(_)) = (player, node) else {
+            return Err(bind("the check option of a node that is not scenery"));
+        };
+        let p = P(player.clone());
+        let mut host = Praying {
+            live: self,
+            p: p.clone(),
+        };
+        let result = altar::check(&mut host);
+        self.inner.drain(&p);
+        result.map_err(bind)
     }
 
     /// The "pray" lambda.

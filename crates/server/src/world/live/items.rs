@@ -1869,6 +1869,9 @@ impl listeners::Context for Ctx<'_> {
             return self.0.ruin_equip(p).map_err(lerr);
         }
         // PrayerAltarListener's "pray" and "pray-at" (super::altar).
+        if f.value::<altar::Check>().is_some() {
+            return self.0.altar_check(p, n).map_err(lerr);
+        }
         if f.value::<altar::Pray>().is_some() {
             return self.0.altar_pray(p, n).map_err(lerr);
         }
