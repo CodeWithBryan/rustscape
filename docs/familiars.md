@@ -282,15 +282,18 @@ binding without a corpus of its own; the live_world `familiar` scenario
 summons a spirit wolf from its pouch, follows, logs out and back in to the
 restored familiar, dismisses it with the tab's "Dismiss now", and drops and
 picks up a kitten). It answers the join points above from the player's
-manager and ports, natively, the eighteen familiar classes of
+manager and ports, natively, the fifty familiar classes of
 `world::summoning::specials` (`SpiritWolfNPC`, `ThornySnailNPC`,
 `ArcticBearNPC`, `SpiritJellyNPC`, `SpiritLarupiaNPC`, the six minotaurs,
-and the skilling `AlbinoRatNPC`, `GraniteCrabNPC`, `GraniteLobsterNPC`,
-`IbisNPC`, `MagpieNPC`, `EvilTurnipNPC`, `SpiritKyattNPC`: their
-`construct`, `getIds`, overrides, `specialMove`, a forager's items,
-`getRandom`, `handlePassiveAction` and the ibis's `produceItem`; none
-overrides the base `getText`, `configureFamiliar`, `handleFamiliarTick` or
-`adjustPlayerBattle`; the wolf's Wolf Whistle cutscene branches never run
+the skilling `AlbinoRatNPC`, `GraniteCrabNPC`, `GraniteLobsterNPC`,
+`IbisNPC`, `MagpieNPC`, `EvilTurnipNPC`, `SpiritKyattNPC`, and the 32 of
+docs/summoning.md "Other familiar classes": their `construct`, `getIds`,
+overrides (`getText`, `isAllowed` through `Host::allowed_override`, a
+default-true trait method this corpus never overrides), `specialMove`, a
+forager's items, `getRandom`, `handlePassiveAction` and the ibis's
+`produceItem`; none overrides the base `handleFamiliarTick` or
+`adjustPlayerBattle`, and the desert wyrm's and giant ent's
+`configureFamiliar` are named as not ported; the wolf's Wolf Whistle cutscene branches never run
 because the cutscene is not ported), `SummoningPouch.get` (generated from the pinned enum by
 `tools/port_summoning_pouches.py`, which `--check` compares again),
 `SummonFamiliarPlugin` (Wolf Whistle read from the quest stage the save

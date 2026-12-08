@@ -13,7 +13,8 @@ public abstract class Entity extends Node {
     public boolean animate(Animation animation) { W.emit("animate", key, W.anim(animation)); return true; }
     public boolean graphics(Graphics graphics) { W.emit("graphics", key, W.gfx(graphics), 0); return true; }
     public boolean graphics(Graphics graphics, int delay) { W.emit("graphics", key, W.gfx(graphics), delay); return true; }
-    public Skills getSkills() { return new Skills(this); }
+    public final Skills skills = new Skills(this);
+    public Skills getSkills() { return skills; }
     public ImpactHandler getImpactHandler() { return new ImpactHandler(this); }
     public core.game.node.entity.combat.Properties getProperties() { return new core.game.node.entity.combat.Properties(this); }
     public void faceLocation(core.game.world.map.Location l) { W.emit("face_location", key, l.getX(), l.getY(), l.getZ()); }

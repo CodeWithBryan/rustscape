@@ -75,6 +75,7 @@ pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
 pub mod implings;
+pub mod incubator;
 pub mod leprechaun;
 pub mod milking;
 pub mod mining;
@@ -1856,6 +1857,13 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // IncubatorHandler's "inspect" and "take-egg" (super::incubator).
+        if f.value::<incubator::Inspect>().is_some() {
+            return self.0.incubator_option(false, p).map_err(lerr);
+        }
+        if f.value::<incubator::TakeEgg>().is_some() {
+            return self.0.incubator_option(true, p).map_err(lerr);
+        }
         // BarbFishInteractionListeners (super::barbarian).
         if f.value::<barbarian::SearchBed>().is_some() {
             return self.0.barbarian_search_bed(p, n).map_err(lerr);
@@ -1885,6 +1893,14 @@ impl listeners::Context for Ctx<'_> {
         // BoneBuryListener's "bury" (super::bones).
         if f.value::<bones::Bury>().is_some() {
             return self.0.bone_bury(p, n).map_err(lerr);
+        }
+        // BurnerListener's "light" (super::chapel).
+        if f.value::<super::chapel::Light>().is_some() {
+            return self.0.burner_light(p, n).map_err(lerr);
+        }
+        // HouseTeleTabOptionListener's "break" (super::house_tablet).
+        if f.value::<super::house_tablet::Break>().is_some() {
+            return self.0.house_tablet_break(p, n).map_err(lerr);
         }
         // HerbCleanListener's "clean" (super::herblore).
         if f.value::<herblore::Clean>().is_some() {

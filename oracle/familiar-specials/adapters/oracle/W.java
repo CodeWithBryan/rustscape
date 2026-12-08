@@ -34,6 +34,19 @@ public final class W {
     public static String key(Node node) { return node == null ? null : node.key; }
     public static JSONArray anim(Animation a) { return list(a.id, a.priority.name()); }
     public static JSONArray gfx(Graphics g) { return list(g.id, g.height); }
+    /** The case's nodes by key (the owner, the familiar, the target and the declared extra NPCs). */
+    public static final java.util.Map<String, Node> nodes = new java.util.HashMap<>();
+    /** canCombatSpecial's answer: membership in the case's "combatable" keys when declared, else the flag. */
+    public static boolean combatable(Node target) {
+        Object v = state.get("combatable");
+        if (v == null) return flag("canCombatSpecial");
+        return target != null && ((JSONArray) v).contains(target.key);
+    }
+    /** Skills.getLevel(slot): the case's per-slot "dynamicLevels" when declared. */
+    public static int dynamic(int slot, int fallback) {
+        Object v = state.get("dynamicLevels");
+        return v == null ? fallback : ((Number) ((JSONArray) v).get(slot)).intValue();
+    }
     public static boolean flag(String name) { Object v = state.get(name); return v != null && (Boolean) v; }
     public static Location location(String key) {
         Object v = ((JSONObject) state.get("locations")).get(key);
@@ -51,6 +64,7 @@ public final class W {
         }
         return false;
     }
+    public static int number(String name, int fallback) { Object v = state.get(name); return v == null ? fallback : ((Number) v).intValue(); }
     public static int walkRadius(String key) { return ((Number) state.get("walkRadius")).intValue(); }
     public static int level(String key, int slot) { return ((Number) state.get("level")).intValue(); }
     /** RandomFunction.random(max) and randomize(max): the case's next declared draw (recorded). */

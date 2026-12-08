@@ -339,15 +339,17 @@ impl dynamic_region::Host for Live {
         self.walk.active.remove(&id);
         Ok(self.walk.scene.regions.remove(&id))
     }
-    fn is_familiar(&mut self, _: &NodeHandle) -> zones::Result<bool> {
-        // An NPC on an instance being unloaded is refused below either way.
-        Ok(false)
+    fn is_familiar(&mut self, npc: &NodeHandle) -> zones::Result<bool> {
+        Ok(self.familiar_of_npc(npc.node).is_some())
     }
     fn recall_familiar(&mut self, _: &NodeHandle) -> zones::Result<()> {
         refused("a familiar recalled from an unloaded instance (DynamicRegion.flagInactive)")
     }
-    fn clear_npc(&mut self, _: &NodeHandle) -> zones::Result<()> {
-        refused("an NPC cleared from an unloaded instance (DynamicRegion.flagInactive)")
+    fn clear_npc(&mut self, npc: &NodeHandle) -> zones::Result<()> {
+        // `npc.clear()`: a house's servant among them (super::servants).
+        self.servant_cleared(npc.node);
+        self.npc_clear(npc)
+            .map_err(|e| zones::Error::Binding(format!("NPC.clear: {e:?}")))
     }
     fn destroy_ground_item(&mut self, _: Option<&ground_item::Handle>) -> zones::Result<()> {
         refused("a ground item destroyed with an unloaded instance (DynamicRegion.flagInactive)")

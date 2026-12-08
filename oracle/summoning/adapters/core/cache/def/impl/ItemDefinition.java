@@ -19,6 +19,11 @@ public final class ItemDefinition {
             }
         };
     }
+    /** The case's declared "names" entry of the id, or null. */
+    public String getName() {
+        JSONObject names = (JSONObject) oracle.W.state.get("names");
+        return names == null ? null : (String) names.get(Integer.toString(id));
+    }
     public String getExamine() {
         oracle.W.emit("examine", id);
         JSONObject examine = (JSONObject) oracle.W.state.get("examine");

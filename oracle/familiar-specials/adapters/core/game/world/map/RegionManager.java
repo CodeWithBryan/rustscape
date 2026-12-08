@@ -1,9 +1,17 @@
 package core.game.world.map;
 import oracle.W;
 // RegionManager.getObject(location): recorded; an object stands on the case's declared tiles.
+// getLocalEntities: the case's declared entities.
 public final class RegionManager {
-    public static Object getObject(Location l) {
+    public static core.game.node.scenery.Scenery getObject(Location l) {
         W.emit("object_at", l.getX(), l.getY(), l.getZ());
-        return W.objectAt(l) ? new Object() : null;
+        return W.objectAt(l) ? new core.game.node.scenery.Scenery(0, "", l) : null;
+    }
+    // getLocalEntities(location, distance): recorded; the case's "local" keys, as a new mutable list.
+    public static java.util.List<core.game.node.entity.Entity> getLocalEntities(Location l, int distance) {
+        W.emit("local_entities", l.getX(), l.getY(), l.getZ(), distance);
+        java.util.List<core.game.node.entity.Entity> out = new java.util.ArrayList<>();
+        for (Object k : (org.json.simple.JSONArray) W.state.get("local")) out.add((core.game.node.entity.Entity) W.nodes.get((String) k));
+        return out;
     }
 }

@@ -15,6 +15,7 @@ import oracle.W;
 public abstract class Familiar extends NPC implements Plugin<Object> {
     protected final Player owner;
     protected final List<SkillBonus> boosts = new ArrayList<>(20);
+    protected boolean charged = W.flag("charged");
     public Familiar(Player owner, int id, int ticks, int pouchId, int specialCost) {
         this(owner, id, ticks, pouchId, specialCost, WeaponInterface.STYLE_DEFENSIVE);
     }
@@ -30,7 +31,14 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     public abstract int[] getIds();
     public boolean special(FamiliarSpecial special) { return specialMove(special); }
     public List<SkillBonus> getBoosts() { return boosts; }
-    public String getText() { return ""; }
+    protected void configureFamiliar() { }
+    public void modifyFarmingReward(content.global.skill.farming.FarmingPatch patch, core.game.node.item.Item reward) { }
+    protected String getText() { return ""; }
+    public String text() { return getText(); }
+    public Player getOwner() { return owner; }
+    public boolean isCharged() { W.emit("is_charged"); return charged; }
+    public void charge() { W.emit("charge"); charged = true; }
+    public void setCharged(boolean charged) { W.emit("set_charged", charged); this.charged = charged; }
     public CombatStyle getCombatStyle() { return CombatStyle.MAGIC; }
     public void init() { W.emit("familiar_init"); }
     public void startFollowing() { W.emit("start_following"); }
@@ -38,7 +46,8 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     public boolean isOwnerAttackable() { W.emit("is_owner_attackable"); return W.flag("ownerAttackable"); }
     public Location getSpawnLocation() { W.emit("familiar_spawn_location"); return null; }
     public void visualizeSpecialMove() { W.emit("visualize_special_move"); }
-    public boolean canCombatSpecial(Entity target) { W.emit("can_combat_special", W.key(target)); return W.flag("canCombatSpecial"); }
+    public boolean canCombatSpecial(Entity target) { W.emit("can_combat_special", W.key(target)); return W.combatable(target); }
+    public boolean canCombatSpecial(Entity target, boolean message) { W.emit("can_combat_special", W.key(target), message); return W.combatable(target); }
     public boolean canAttack(Entity target) { W.emit("can_attack", W.key(target)); return W.flag("canAttack"); }
     public void sendFamiliarHit(Entity target, int maxHit, core.game.world.update.flag.context.Graphics graphics) {
         W.emit("send_familiar_hit", W.key(target), maxHit, graphics == null ? null : W.gfx(graphics));

@@ -121,6 +121,8 @@ impl Class {
 
 /// `MinotaurFamiliarNPC`, whose `newInstance` defines its six classes.
 pub const MINOTAURS: &str = "content.global.skill.summoning.familiar.MinotaurFamiliarNPC";
+/// `CockatriceFamiliarNPC`, whose `newInstance` defines its seven classes.
+pub const COCKATRICES: &str = "content.global.skill.summoning.familiar.CockatriceFamiliarNPC";
 
 /// A container the framework names: the player's inventory, or a beast of
 /// burden's own `new Container(size)`.
@@ -609,23 +611,24 @@ impl Live {
             match name {
                 SUMMON_PLUGIN => Some((Vec::new(), SUMMON_PLUGIN)),
                 NPC_PLUGIN => Some((Vec::new(), NPC_PLUGIN)),
-                MINOTAURS => Some((
-                    [
-                        sp::Metal::Bronze,
-                        sp::Metal::Iron,
-                        sp::Metal::Steel,
-                        sp::Metal::Mithril,
-                        sp::Metal::Adamant,
-                        sp::Metal::Rune,
-                    ]
-                    .into_iter()
-                    .map(|m| Class::Content(sp::Class::Minotaur(m)))
-                    .collect(),
-                    MINOTAURS,
-                )),
+                MINOTAURS | COCKATRICES => {
+                    // newInstance defines its classes in order (ALL keeps
+                    // them in that order).
+                    let defined: Vec<Class> = sp::Class::ALL
+                        .into_iter()
+                        .filter(|c| c.definer() == Some(name))
+                        .map(Class::Content)
+                        .collect();
+                    let name = if name == MINOTAURS {
+                        MINOTAURS
+                    } else {
+                        COCKATRICES
+                    };
+                    Some((defined, name))
+                }
                 _ => sp::Class::ALL
                     .into_iter()
-                    .find(|c| !matches!(c, sp::Class::Minotaur(_)) && c.name() == name)
+                    .find(|c| c.definer().is_none() && c.name() == name)
                     .map(|c| (vec![Class::Content(c)], c.name())),
             }
         };
@@ -2063,13 +2066,33 @@ impl fm::Host for Live {
         }
     }
     fn configure(&mut self, familiar: &Familiar<Self>) -> Result<()> {
-        // Familiar.configureFamiliar(): the base's empty body (neither class
-        // overrides it).
+        // Familiar.configureFamiliar(): the base's empty body, but for the
+        // classes whose plugins are not ported (their option or use-with
+        // handler is then not installed; named once at boot).
+        let what = match familiar.class() {
+            Class::Content(sp::Class::DesertWyrm) => {
+                "DesertWyrmNPC.configureFamiliar (the \"burrow\" option handler)"
+            }
+            Class::Content(sp::Class::GiantEnt) => {
+                "GiantEntNPC.configureFamiliar (pure essence on the giant ent)"
+            }
+            Class::Content(sp::Class::UnicornStallion) => {
+                "UnicornStallionNPC.configureFamiliar (the \"cure\" option handler)"
+            }
+            Class::Content(sp::Class::SmokeDevil) => {
+                "SmokeDevilNPC.configureFamiliar (the \"flames\" option handler)"
+            }
+            _ => return Ok(()),
+        };
+        self.inner.not_ported.default_answer(what);
         Ok(())
     }
     fn text(&mut self, familiar: &Familiar<Self>) -> Result<String> {
-        // Familiar.getText(): the base's "" (neither class overrides it).
-        Ok(String::new())
+        // Familiar.getText(): the class's override, or the base's "".
+        Ok(match familiar.class() {
+            Class::Content(class) => sp::text(class).to_owned(),
+            Class::Pet => String::new(),
+        })
     }
     fn familiar_tick(&mut self, familiar: &Familiar<Self>) -> Result<()> {
         // handleFamiliarTick(): the base's empty body (a pet has no class).
@@ -2098,6 +2121,21 @@ impl fm::Host for Live {
             familiar: Some(familiar.clone()),
         };
         sp::produced(&mut host, class, *item).map_err(specials::to_framework)
+    }
+    fn allowed_override(
+        &mut self,
+        familiar: &Familiar<Self>,
+        _owner: &P,
+        item: &Item,
+    ) -> Result<bool> {
+        let Class::Content(class) = familiar.class() else {
+            return Ok(true);
+        };
+        let mut host = specials::SpecialHost {
+            live: self,
+            familiar: Some(familiar.clone()),
+        };
+        sp::allowed(&mut host, class, *item).map_err(specials::to_framework)
     }
     fn visualize_override(&mut self, familiar: &Familiar<Self>) -> Result<bool> {
         let Class::Content(class) = familiar.class() else {

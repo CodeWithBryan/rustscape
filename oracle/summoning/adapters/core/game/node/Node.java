@@ -5,4 +5,5 @@ public abstract class Node {
     public String getName() { return null; }
     public boolean isActive() { return true; }
     public core.game.node.item.Item asItem() { return (core.game.node.item.Item) this; }
+    public core.game.node.entity.player.Player asPlayer() { return (core.game.node.entity.player.Player) this; }
 }

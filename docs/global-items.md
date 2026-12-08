@@ -27,7 +27,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   slayer, construction, runecrafting, alchemy and quest tables are named
   content services. The everyday item options and item-on-object basics of
   the slice are world/global_items2 (docs/global-items2.md); nothing installs the
-  library in `--world` (the binding is described in docs/global-items.md).
+  library in `--world` but the house tablet (world/live/house_tablet.rs; the
+  binding is described in docs/global-items.md).
 
 ## Overview
 
@@ -229,4 +230,8 @@ so no case can hold a time equal to it; the port keeps `>`.
 - The content services named above (slayer, construction, runecrafting,
   magic alchemy, quest requirement tables).
 - Nothing installs the library in `rs09-server --world` yet (see above for
-  how).
+  how), except HouseTeleTabOptionListener: world/live/house_tablet.rs
+  registers its "break" lambda and runs `tablets::house_tablet` over a Host
+  that answers the calls the tablet makes (the house through
+  `construction::visit`, the TELETABS teleport, the inventory) and refuses
+  every other Host call by name (docs/construction.md).
