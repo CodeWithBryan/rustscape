@@ -1928,6 +1928,8 @@ async fn drive(
                 "runecrafting" => runecrafting_scenario(address, saves, accounts).await,
                 "abyss" => abyss_scenario(address, saves).await,
                 "werewolf" => werewolf_scenario(address, saves).await,
+                "swamptoad" => swamp_toad_scenario(address, saves).await,
+                "slayerhelm" => slayer_helm_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -2115,6 +2117,8 @@ async fn drive(
     runecrafting_scenario(address, saves, accounts).await;
     abyss_scenario(address, saves).await;
     werewolf_scenario(address, saves).await;
+    swamp_toad_scenario(address, saves).await;
+    slayer_helm_scenario(address, saves).await;
     house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
@@ -21205,6 +21209,107 @@ async fn abyss_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     })
     .await;
     eprintln!("abyssman: the air rift to the air altar");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// SwampToadPlugin's "remove-legs" (an item definition option handler):
+/// `toadman` holds swamp toads (2150) in slots 0 and 3 and removes the legs
+/// of the one in slot 3, which becomes toad's legs (2152) with the
+/// plugin's message; slot 0 keeps its toad.
+async fn swamp_toad_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let slot = |c: &Client, slot: i32| {
+        c.containers
+            .get(&93)
+            .and_then(|s| s.get(&slot))
+            .map(|i| i.0)
+    };
+    write_save(
+        &players,
+        "traceone",
+        "toadman",
+        [3222, 3218, 0],
+        &[(0, 2150, 1), (3, 2150, 1)],
+    );
+    let mut man = enter(address, "toadman").await;
+    man.until_pinging(Duration::from_secs(10), "the toads", |c| {
+        slot(c, 3) == Some(2150)
+    })
+    .await;
+    let from = man.messages.len();
+    man.send(item_option1(2150, 3)).await;
+    man.until_pinging(Duration::from_secs(10), "the toad's legs", |c| {
+        slot(c, 3) == Some(2152)
+    })
+    .await;
+    man.until_pinging(Duration::from_secs(5), "the plugin's message", |c| {
+        c.messages[from..].iter().any(|(_, m)| {
+            m == "You pull the legs off the toad. Poor toad. At least they'll grow back."
+        })
+    })
+    .await;
+    assert_eq!(slot(&man, 0), Some(2150), "slot 0 keeps its toad");
+    eprintln!("toadman: removed the legs of the toad in slot 3");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// SlayerHelmCraftPlugin's anonymous "disassemble" (an item definition
+/// option handler, the helm's fourth option): `helmfull` (the helm and 25
+/// bronze daggers, two slots free) is told there is no space and keeps the
+/// helm; `helmman` (the helm alone, in slot 2) gets the nose peg, earmuffs,
+/// face mask, black mask and spiny helmet in its place.
+async fn slayer_helm_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let held = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .is_some_and(|s| s.values().any(|i| i.0 == id))
+    };
+    let mut full = vec![(0, 13263, 1)];
+    for slot in 1..26 {
+        full.push((slot, 1205, 1));
+    }
+    write_save(&players, "traceone", "helmfull", [3222, 3218, 0], &full);
+    let mut one = enter(address, "helmfull").await;
+    one.until_pinging(Duration::from_secs(10), "the helm", |c| held(c, 13263))
+        .await;
+    let from = one.messages.len();
+    one.send(item_option4(13263, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "no space", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You don't have enough inventory space.")
+    })
+    .await;
+    assert!(held(&one, 13263), "helmfull keeps the helm");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save(
+        &players,
+        "traceone",
+        "helmman",
+        [3222, 3218, 0],
+        &[(2, 13263, 1)],
+    );
+    let mut man = enter(address, "helmman").await;
+    man.until_pinging(Duration::from_secs(10), "the helm", |c| held(c, 13263))
+        .await;
+    let from = man.messages.len();
+    man.send(item_option4(13263, 2)).await;
+    man.until_pinging(Duration::from_secs(10), "the parts", |c| {
+        !held(c, 13263) && [4168, 4166, 4164, 8921, 4551].iter().all(|&id| held(c, id))
+    })
+    .await;
+    man.until_pinging(Duration::from_secs(5), "the message", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You dissasemble your Slayer helm.")
+    })
+    .await;
+    eprintln!("helmman: disassembled the Slayer helm");
     man.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

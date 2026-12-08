@@ -616,6 +616,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     {
         live.install_slayer_rewards();
     }
+    live.install_activate_enchanted_gem()?;
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;

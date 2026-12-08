@@ -98,7 +98,28 @@ pub(super) fn content_split_lines(message: &str) -> d::Result<Lines> {
     Ok(Lines::new(lines.into_iter().map(Some).collect()))
 }
 
+/// ActivateEnchantedGem's class (the class scan's name).
+pub const ENCHANTED_GEM_CLASS: &str = "core.game.dialogue.ActivateEnchantedGem";
+/// ActivateEnchantedGem's handler object.
+pub struct ActivateEnchantedGem;
+impl crate::definitions::option_handler::NativeOptionHandler for ActivateEnchantedGem {}
+
 impl Live {
+    /// `ActivateEnchantedGem.newInstance(null)` if the class scan names it.
+    pub fn install_activate_enchanted_gem(&mut self) -> std::result::Result<(), String> {
+        if crate::startup::scan::section("scan.initializable").contains(&ENCHANTED_GEM_CLASS) {
+            dsl::gem::new_instance(self).map_err(|e| format!("ActivateEnchantedGem: {e:?}"))?;
+        }
+        Ok(())
+    }
+    /// ActivateEnchantedGem's handler object.
+    pub fn is_activate_enchanted_gem(handle: &crate::definitions::option_handler::Handle) -> bool {
+        handle.read().value::<ActivateEnchantedGem>().is_some()
+    }
+    /// `ActivateEnchantedGem.handle(player, node, option)`.
+    pub fn activate_enchanted_gem(&mut self, p: &P) -> d::Result<bool> {
+        dsl::gem::handle(self, &p.0)
+    }
     fn talk_player(&self, player: &NodeHandle) -> d::Result<P> {
         if self.inner.players.contains_key(&player.node) {
             Ok(P(player.clone()))
@@ -694,11 +715,20 @@ impl dsl::Host for Live {
         let p = self.talk_player(player)?;
         Ok(self.slayer_manager(&p).unwrap_or_default().has_started())
     }
-    fn register_item_option(&mut self, _: i32, _: &str) -> d::Result<()> {
-        // The live world has no item definition option handlers yet; the
-        // gem's "activate" is EnchantedGemListener's (everyday), which the
-        // original also runs first, so this handler is never reached there.
-        refuse("ActivateEnchantedGem's item option registration (item definition option handlers)")
+    fn register_item_option(&mut self, item: i32, key: &str) -> d::Result<()> {
+        // ItemDefinition.forId(item).getHandlers().put(key, ActivateEnchantedGem),
+        // dispatched by super::items' `handler_handle`. The gem's
+        // "activate" is EnchantedGemListener's (everyday), which runs first
+        // here as in the original, so this handler is not reached there.
+        let plugin = crate::definitions::option_handler::Handler::new(
+            ENCHANTED_GEM_CLASS,
+            ActivateEnchantedGem,
+        );
+        self.inner.items.for_id(item).write().handlers.insert(
+            key.to_owned(),
+            crate::definitions::property::Property::OptionHandler(plugin),
+        );
+        Ok(())
     }
 }
 

@@ -1127,6 +1127,39 @@ impl item_option::Context for Ctx<'_> {
                 .runecrafting_handle(&p, &node, None, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_swamp_toad_plugin(&h) {
+            // SwampToadPlugin's "remove-legs" (super::herblore_tools):
+            // `((Item) node).getSlot()`.
+            let p = self.player_of(player)?;
+            let slot = match node {
+                Node::Item(item) => Some(item.read().index),
+                Node::Ground(g) => Some(g.read().item.read().index),
+                _ => None,
+            };
+            return self
+                .0
+                .swamp_toad_handle(&p, slot)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_activate_enchanted_gem(&h) {
+            // ActivateEnchantedGem (super::talk; EnchantedGemListener's
+            // "activate" answers first).
+            let p = self.player_of(player)?;
+            return self
+                .0
+                .activate_enchanted_gem(&p)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_slayer_helm_disassemble(&h) {
+            // SlayerHelmCraftPlugin's anonymous "disassemble" (super::slayer):
+            // `node.asItem()`.
+            let p = self.player_of(player)?;
+            let item = Self::item(node)?;
+            return self
+                .0
+                .slayer_helm_disassemble(&p, item)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_rune_pouch_plugin(&h) {
             // RunePouchPlugin's "fill", "empty", "check" and "drop".
             let p = self.player_of(player)?;

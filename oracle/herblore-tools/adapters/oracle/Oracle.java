@@ -5,6 +5,8 @@ import content.global.skill.herblore.BarbarianPotion;
 import content.global.skill.herblore.GrindItemPlugin;
 import content.global.skill.herblore.GrindingItem;
 import content.global.skill.herblore.HerbTarPlugin;
+import content.global.skill.herblore.SwampToadPlugin;
+import core.game.interaction.OptionHandler;
 import content.global.skill.herblore.Tars;
 import core.game.interaction.NodeUsageEvent;
 import core.game.interaction.UseWithHandler;
@@ -25,6 +27,7 @@ import org.json.simple.parser.JSONParser;
 public final class Oracle {
     private static final Player PLAYER = new Player();
     private static UseWithHandler grind, tar;
+    private static OptionHandler toad;
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -49,10 +52,11 @@ public final class Oracle {
     }
 
     @SuppressWarnings("unchecked")
-    private static JSONArray run(JSONObject c) throws Exception {
+    private static JSONArray run(JSONObject c) throws Throwable {
         W.state = (JSONObject) new JSONParser().parse(((JSONObject) c.get("state")).toJSONString());
         W.handler = null;
         W.pulse = null;
+        W.optionHandlers.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -97,7 +101,7 @@ public final class Oracle {
     }
 
     @SuppressWarnings("unchecked")
-    private static Object step(JSONObject op) throws Exception {
+    private static Object step(JSONObject op) throws Throwable {
         String kind = (String) op.get("op");
         switch (kind) {
             case "registrations": {
@@ -147,6 +151,25 @@ public final class Oracle {
                 if (W.handler == null) return "no handler";
                 W.handler.create(number(op, "amount"), number(op, "index"));
                 return null;
+            case "toad_new": {
+                // SwampToadPlugin's newInstance: its registration, and whether it answers itself.
+                Object made = new SwampToadPlugin().newInstance(null);
+                toad = (OptionHandler) made;
+                return list(made == toad, toad.isWalk(), toad.isWalk(PLAYER, null), toad.isDelayed(PLAYER));
+            }
+            case "toad": {
+                // The handler the option map holds for the option, with an item of the declared slot (or the player).
+                OptionHandler h = W.optionHandlers.get((String) op.get("option"));
+                if (h == null) return "no handler";
+                core.game.node.Node node;
+                if (op.get("slot") == null) node = PLAYER;
+                else {
+                    Item item = new Item(number(op, "id"));
+                    item.setSlot(number(op, "slot"));
+                    node = item;
+                }
+                return h.handle(PLAYER, node, (String) op.get("option"));
+            }
             case "getAll":
                 if (W.handler == null) return "no handler";
                 return W.handler.getAll(number(op, "index"));

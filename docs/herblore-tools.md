@@ -1,8 +1,9 @@
-# Herblore: grinding, herb tar and barbarian mixes (`world::herblore_tools`)
+# Herblore: grinding, herb tar, barbarian mixes and swamp toads (`world::herblore_tools`)
 
 Scope: the pinned `content/global/skill/herblore/GrindItemPlugin.kt`,
 `GrindingItem.java`, `HerbTarPlugin.java`, `HerbTarPulse.java`,
-`Tars.java`, `BarbarianMixListener.kt` and `BarbarianPotion.kt`, with
+`Tars.java`, `BarbarianMixListener.kt`, `BarbarianPotion.kt` and
+`SwampToadPlugin.java`, with
 `SkillPulse`'s `start`, `pulse` and `stop`. Cleaning herbs and mixing
 potions are docs/herblore.md.
 
@@ -18,18 +19,21 @@ potions are docs/herblore.md.
 | `HerbTarPulse` (`checkRequirements`, `reward`) | `TarPulse` |
 | `SkillPulse.start`, `pulse`, `stop` for both | `Pulse` |
 | `BarbarianMixListener.defineListeners`, `handle` | `mix_registrations`, `mix` |
+| `SwampToadPlugin.newInstance` (`setOptionHandler("remove-legs")`), `handle`, `isWalk` | `SWAMP_TOAD_CLASS`, `REMOVE_LEGS`, `toad_handle` over `ToadHost`, `TOAD_WALKS` |
 
 The bodies are functions over `herblore_tools::Host`; every call the
 original makes outside these classes is a required method with no default.
 
-Not ported: `SwampToadPlugin` ("remove-legs"), the last class of
-`content.global.skill.herblore`. It is an `ItemDefinition.setOptionHandler`
-plugin, and inventory item option handlers are refused by name in the live
-world.
+`SwampToadPlugin` is an `ItemDefinition.setOptionHandler` plugin: live it
+is the "remove-legs" entry of the item option defaults
+(`install_herblore_tools`), dispatched by `items.rs`' `handler_handle`
+with the clicked item's slot. Kept: it replaces the slot with the legs
+whatever item the slot holds, and says its message only when the slot held
+an item (Container.replace answered the old one).
 
 ## Evidence, and what it does not show
 
-- `fixtures/herblore-tools/oracle.jsonl` (1,016 cases, about 4,500
+- `fixtures/herblore-tools/oracle.jsonl` (1,032 cases, about 4,550
   operations) is recorded from the unmodified sources above with the
   unmodified `Herbs`, `BarbarianTraining`, `SkillPulse`, `Pulse`,
   `NodeUsageEvent`, `ChildPositionContext`, `Plugin`, `Quests` and

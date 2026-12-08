@@ -852,6 +852,12 @@ pub const REWARDS_MASTER_CLASS: &str =
     "content.global.skill.slayer.SlayerRewardPlugin$SlayerMasterPlugin";
 /// The use-with handler slot of SlayerHelmCraftPlugin (milking.rs dispatch).
 pub const HELM_CRAFT_HANDLER: usize = 25;
+/// The helm's anonymous disassemble OptionHandler (its class name).
+pub const DISASSEMBLE_CLASS: &str =
+    "content.global.skill.slayer.SlayerRewardPlugin$SlayerHelmCraftPlugin$1";
+/// The helm's disassemble handler object.
+pub struct HelmDisassemble;
+impl crate::definitions::option_handler::NativeOptionHandler for HelmDisassemble {}
 
 /// SlayerRewardPlugin, the component plugin of 161, 163 and 164.
 pub struct SlayerRewards;
@@ -861,6 +867,8 @@ impl crate::world::component_objects::NativeObject for SlayerRewards {}
 struct LiveRewards<'a> {
     live: &'a mut Live,
     p: P,
+    /// The disassemble handler's `node` (the clicked helm).
+    item: Option<crate::inventory::item::Handle>,
 }
 
 impl LiveRewards<'_> {
@@ -965,7 +973,17 @@ impl rewards::Host for LiveRewards<'_> {
         })
     }
     fn remove_node(&mut self) -> Result<bool> {
-        refused("the Slayer helm's \"disassemble\" (item definition option handlers)")
+        // player.getInventory().remove(node.asItem()): the first slot
+        // holding the item's id, with its amount.
+        let item = self.item.clone().ok_or(Error::Null)?;
+        let node = super::items::Node::Player(self.p.0.clone());
+        super::items::Ctx(self.live)
+            .with_container(
+                &node,
+                crate::world::packet_handlers::Container::Inventory,
+                |c, defs, ctx| c.remove(Some(&item), None, true, defs, ctx),
+            )
+            .map_err(host)
     }
     fn contains_items(&mut self, ids: &[i32]) -> Result<bool> {
         // Container.containItems(ids...): each id once.
@@ -996,6 +1014,16 @@ impl Live {
         p: &P,
         f: impl FnOnce(&mut Manager, &mut LiveRewards<'_>) -> Result<T>,
     ) -> Result<T> {
+        self.with_rewards_on(p, None, f)
+    }
+
+    /// [`Self::with_rewards`] with the option handler's `node`.
+    fn with_rewards_on<T>(
+        &mut self,
+        p: &P,
+        item: Option<crate::inventory::item::Handle>,
+        f: impl FnOnce(&mut Manager, &mut LiveRewards<'_>) -> Result<T>,
+    ) -> Result<T> {
         let node = p.node();
         let stored = self.inner.slayer.managers.remove(&node);
         let had = stored.is_some();
@@ -1005,6 +1033,7 @@ impl Live {
             &mut LiveRewards {
                 live: self,
                 p: p.clone(),
+                item,
             },
         );
         if had {
@@ -1016,9 +1045,10 @@ impl Live {
 
     /// `SlayerRewardPlugin.newInstance`: the plugin on 161, 163 and 164,
     /// SlayerMasterPlugin's "option:rewards" on every master and
-    /// SlayerHelmCraftPlugin's use-with handler on the spiny helmet. The
-    /// helm's "disassemble" (an item definition option handler) has no
-    /// live registry: not installed.
+    /// SlayerHelmCraftPlugin's use-with handler on the spiny helmet, and
+    /// the helm's "disassemble" (the anonymous OptionHandler, under
+    /// "option:disassemble" in the helm's item definition handlers,
+    /// dispatched by super::items' `handler_handle`).
     pub fn install_slayer_rewards(&mut self) {
         use crate::world::component_objects::Plugin as ComponentPlugin;
         for id in [rewards::ASSIGNMENT, rewards::LEARN, rewards::BUY] {
@@ -1041,9 +1071,30 @@ impl Live {
             crate::world::packet_handlers::use_with::ITEM_TYPE,
             &handler,
         );
+        // ItemDefinition.forId(SLAYER_HELM).getHandlers().put("option:disassemble", this).
+        let disassemble =
+            crate::definitions::option_handler::Handler::new(DISASSEMBLE_CLASS, HelmDisassemble);
         self.inner
-            .not_ported
-            .skip("the Slayer helm's \"disassemble\" (item definition option handlers)");
+            .items
+            .for_id(rewards::SLAYER_HELM)
+            .write()
+            .handlers
+            .insert(
+                "option:disassemble".into(),
+                crate::definitions::property::Property::OptionHandler(disassemble),
+            );
+    }
+    /// The helm's anonymous disassemble handler.
+    pub fn is_slayer_helm_disassemble(handle: &crate::definitions::option_handler::Handle) -> bool {
+        handle.read().value::<HelmDisassemble>().is_some()
+    }
+    /// The helm's "disassemble": `handle(player, node, option)`.
+    pub fn slayer_helm_disassemble(
+        &mut self,
+        p: &P,
+        item: crate::inventory::item::Handle,
+    ) -> Result<bool> {
+        self.with_rewards_on(p, Some(item), |_, h| rewards::disassemble(h))
     }
     /// A button of the reward interfaces: `handle(player, component, ...)`.
     pub fn slayer_reward_button(&mut self, p: &P, component: i32, button: i32) -> Result<bool> {

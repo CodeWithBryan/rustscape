@@ -96,7 +96,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   world/live/items/herblore_tools.rs through UseWithHandler's
   item-on-item pulse; replayed against the JVM corpus
   fixtures/herblore-tools from oracle/herblore-tools, the live binding is
-  not; swamp toads are not ported; docs/herblore-tools.md), crafting's
+  not; swamp toads' "remove-legs" too; docs/herblore-tools.md), crafting's
   gem cutting, limestone bricks, amulet stringing and silver stringing
   (world/crafting_tools.rs, run live by
   world/live/items/crafting_tools.rs; replayed against the JVM corpus
