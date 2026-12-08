@@ -37,6 +37,10 @@ viewer. Actor construction registers appearance; inventory familiar changes
 register it through this same core. Controlled animation/spot probes explicitly
 register appearance on their scheduled events to preserve their prior previews.
 Gameplay animation registration itself adds only the animation flag.
+`PreparedMasks::force_chat` registers PlayerFlags530.ForceChat (0x20,
+ordinal 6) with its text, encoded as `putString` (the bytes and a 0); the
+live world's `entity.sendChat` of a player (ContentAPI `sendChat`, the
+content kit's `send_chat`, the Werewolf course's death slide) uses it.
 
 FaceLocation retains the shared Location and uses original transformed shorts.
 Clearing it unregisters only its persistent slot. FaceEntity retains the actual

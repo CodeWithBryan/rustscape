@@ -89,6 +89,37 @@ impl ThreadLocalRandom {
     }
 }
 
+impl ThreadLocalRandom {
+    /// `nextInt(origin, bound)` (`internalNextInt`); `None` when the bound is
+    /// not above the origin (Java throws).
+    pub fn next_int_range(&mut self, origin: i32, bound: i32) -> Option<i32> {
+        if origin >= bound {
+            return None;
+        }
+        let mut r = self.next_mix32();
+        let n = bound.wrapping_sub(origin);
+        let m = n.wrapping_sub(1);
+        if n & m == 0 {
+            r = (r & m).wrapping_add(origin);
+        } else if n > 0 {
+            let mut u = ((r as u32) >> 1) as i32;
+            loop {
+                r = u % n;
+                if u.wrapping_add(m).wrapping_sub(r) >= 0 {
+                    break;
+                }
+                u = ((self.next_mix32() as u32) >> 1) as i32;
+            }
+            r = r.wrapping_add(origin);
+        } else {
+            while r < origin || r >= bound {
+                r = self.next_mix32();
+            }
+        }
+        Some(r)
+    }
+}
+
 /// The draws the drop path makes, by generator.
 pub trait Source {
     /// `RandomFunction.RANDOM.nextInt(bound)`. Callers pass a positive bound.

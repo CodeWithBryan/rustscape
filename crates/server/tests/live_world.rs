@@ -1927,6 +1927,7 @@ async fn drive(
                 "combat" => combat_scenario(address, saves).await,
                 "runecrafting" => runecrafting_scenario(address, saves, accounts).await,
                 "abyss" => abyss_scenario(address, saves).await,
+                "werewolf" => werewolf_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -2113,6 +2114,7 @@ async fn drive(
     quests_scenario(address, saves).await;
     runecrafting_scenario(address, saves, accounts).await;
     abyss_scenario(address, saves).await;
+    werewolf_scenario(address, saves).await;
     house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
@@ -21203,6 +21205,154 @@ async fn abyss_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     })
     .await;
     eprintln!("abyssman: the air rift to the air altar");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Werewolf agility course (AgilityCourse). `wolfguest` (no ring of
+/// charos) opens the Canifis trapdoor and is turned away by the werewolf
+/// guard's NPC dialogue; `wolfman` (ring of charos worn, Agility and
+/// Strength 99) climbs down to the course, jumps the first stepping stone
+/// (the destination override walks him to the stone before it), jumps a
+/// hurdle (20 experience) and rides the death slide (never failing at these
+/// levels and weight: 200 experience, landing at its end).
+async fn werewolf_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said = |c: &Client, from: usize, line: &str| {
+        c.messages[from..].iter().any(|(_, m)| m.contains(line))
+    };
+    let xp = |c: &Client| c.skills.get(&16).map_or(0, |(_, e)| *e);
+    let trapdoor = [3543, 3463, 0];
+    write_save(&players, "traceone", "wolfguest", trapdoor, &[]);
+    let mut guest = enter(address, "wolfguest").await;
+    let mut ping = Instant::now();
+    for _ in 0..5 {
+        guest
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    guest.send(scenery_option(1, 5131, 3543, 3462)).await;
+    for _ in 0..10 {
+        guest
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let texts = guest.texts.len();
+    guest.send(scenery_option(1, 5132, 3543, 3462)).await;
+    guest
+        .until_pinging(Duration::from_secs(15), "the guard's refusal", |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t.contains("You can't go down there, human."))
+        })
+        .await;
+    assert_eq!(guest.position(), trapdoor, "wolfguest stays above");
+    eprintln!("wolfguest: turned away by the werewolf guard");
+    guest.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let wolfman = |at: [i32; 3]| {
+        write_save_with(&players, "traceone", "wolfman", at, &[], |save| {
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "12", "id": "4202", "amount": "1", "charge": "1000"}
+            ]);
+            for skill in [2, 16] {
+                save["skills"][skill]["static"] = Value::String("99".into());
+                save["skills"][skill]["dynamic"] = Value::String("99".into());
+            }
+            // tutorial:complete: Skills.addExperience caps the experience
+            // of an unfinished tutorial at 175.
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(
+                    serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}),
+                );
+        });
+    };
+    wolfman(trapdoor);
+    let mut man = enter_welcomed(address, "wolfman", 0).await;
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 5131, 3543, 3462)).await;
+    for _ in 0..10 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 5132, 3543, 3462)).await;
+    man.until_pinging(Duration::from_secs(15), "the course below", |c| {
+        c.position() == [3549, 9865, 0]
+    })
+    .await;
+    eprintln!("wolfman: down the trapdoor to {:?}", man.position());
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The first stepping stone (index 1): the override's destination is
+    // the stone before it.
+    wolfman([3538, 9871, 0]);
+    let mut man = enter_welcomed(address, "wolfman", 0).await;
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    man.send(scenery_option(1, 35996, 3538, 9875)).await;
+    man.until_pinging(Duration::from_secs(20), "the stepping stone", |c| {
+        c.position() == [3538, 9875, 0]
+    })
+    .await;
+    eprintln!("wolfman: over the first stepping stone");
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A hurdle from its south side.
+    wolfman([3539, 9890, 0]);
+    let mut man = enter_welcomed(address, "wolfman", 0).await;
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let before = xp(&man);
+    man.send(scenery_option(1, 5133, 3539, 9893)).await;
+    man.until_pinging(Duration::from_secs(20), "over the hurdle", |c| {
+        c.position()[1] > 9893 && xp(c) > before
+    })
+    .await;
+    assert_eq!(xp(&man) - before, 20, "the hurdle's experience");
+    eprintln!("wolfman: over the hurdle to {:?}", man.position());
+    man.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The death slide.
+    wolfman([3528, 9908, 0]);
+    let mut man = enter_welcomed(address, "wolfman", 0).await;
+    for _ in 0..5 {
+        man.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let before = xp(&man);
+    let from = man.messages.len();
+    man.send(scenery_option(1, 5139, 3528, 9911)).await;
+    man.until_pinging(Duration::from_secs(40), "the end of the death slide", |c| {
+        c.position() == [3528, 9873, 0] && xp(c) > before
+    })
+    .await;
+    assert_eq!(xp(&man) - before, 200, "the death slide's experience");
+    assert!(
+        said(
+            &man,
+            from,
+            "You bravely cling on to the death slide by your teeth ..."
+        ) && said(&man, from, ".. and land safely on your feet."),
+        "the death slide's messages: {:?}",
+        &man.messages[from..]
+    );
+    eprintln!("wolfman: down the death slide");
     man.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

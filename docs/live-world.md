@@ -1039,9 +1039,7 @@ docs/rune-mysteries.md; content's
 `AchievementDiary.updateTask` (`content::Services::diary_update_task`,
 `ported/mod.rs`: only ManDialoguePlugin's cider branch calls it, which no
 caller of the pinned source reaches; `diary_is_complete` is answered from the
-save's diaries for the estate agent) and a `DiaryType` name without a row; a player's `sendChat` from content (`content::Services::send_chat`,
-`ported/everyday.rs`: the prepared player masks carry no ForceChat text; an
-NPC's is answered); in the live ContentAPI binding (`ported/content_api.rs`,
+save's diaries for the estate agent) and a `DiaryType` name without a row; in the live ContentAPI binding (`ported/content_api.rs`,
 docs/content-api.md), every ContentAPI member it does not bind ("ContentAPI
 member <name> (not bound live)"), the POH costume room container
 (construction is not ported), `Animation.setObject` (animating a scenery
@@ -1983,7 +1981,17 @@ reach with `dev = false`.
   ActivityManager's falconry, reached by the Falconry stile 19222, is
   refused by name). The Agility Pyramid and the Brimhaven arena (its
   course, zone, traps, ticket exchange and BrimhavenListeners) are
-  installed too (docs/agility.md); the Werewolf course is not ported.
+  installed too (docs/agility.md), and the Werewolf course
+  (AgilityCourse: the Canifis trapdoor's ring of charos gate through
+  anyInEquipment and the guard's sendNPCDialogue, the stepping stones and
+  their destination override, hurdles, pipes, skull slope and the death
+  slide's queued scripts, its MapArea's logout leave; live_world
+  `werewolf`). Not ported, refused by name: the skullball course
+  (SkullballCourse, SkullballBehavior: its ball comes only from
+  SkullballBossDialogue) and the course's dialogues (AgilityBossDialogue,
+  SkullballBossDialogue, SkullballTrainerDialogue, WerewolfGuardDialogue,
+  AgilityTrainerDialogue's "give-stick"), whose NPCs keep the
+  not-ported Talk-to answer.
   Barbarian fishing is installed (`items/barbarian.rs`, no
   JVM corpus): SpotManager's five spots are made at boot and tick with
   the whole world right before their NPC kernel, the manager is a

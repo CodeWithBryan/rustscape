@@ -1751,6 +1751,14 @@ impl listeners::Context for Ctx<'_> {
                 .agility_listener_on(&listener, &player, object)
                 .map_err(lerr);
         }
+        // The Werewolf agility course's handlers (super::agility::werewolf).
+        if let Some(listener) = f.value::<agility::werewolf::WerewolfFn>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(object) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self.0.werewolf_on(&listener, &player, object).map_err(lerr);
+        }
         // BrimhavenListeners' handlers (super::agility).
         if let Some(listener) = f.value::<agility::BrimListener>() {
             let player = self.player_of(p).map_err(lerr)?;

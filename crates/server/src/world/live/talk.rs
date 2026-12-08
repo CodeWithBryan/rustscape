@@ -1626,6 +1626,18 @@ impl Live {
                                 .map_err(lerr)?;
                             Some(Location::new(x, y, z))
                         }
+                        None if function
+                            .value::<super::items::agility::werewolf::WerewolfFn>()
+                            .is_some() =>
+                        {
+                            // The stepping stones' override
+                            // (super::items::agility::werewolf).
+                            let INode::Scenery(object) = &target else {
+                                return Err(listeners::Error::Type);
+                            };
+                            let [x, y, z] = self.werewolf_dest(object).map_err(lerr)?;
+                            Some(Location::new(x, y, z))
+                        }
                         None => self.listener_destination(&function, &target)?,
                     },
                 };

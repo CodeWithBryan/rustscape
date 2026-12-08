@@ -170,6 +170,11 @@ impl WorldGenerators {
     pub fn thread_local_next_int(&mut self, bound: i32) -> Option<i32> {
         self.thread_local.next_int(bound)
     }
+    /// `ThreadLocalRandom.current().nextInt(origin, bound)` on the world
+    /// thread; `None` where Java throws.
+    pub fn thread_local_next_int_range(&mut self, origin: i32, bound: i32) -> Option<i32> {
+        self.thread_local.next_int_range(origin, bound)
+    }
 }
 
 /// The drop-table, clue-reward and shared-table loaders and rolls draw
