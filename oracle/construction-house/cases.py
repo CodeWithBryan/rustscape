@@ -19,7 +19,9 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  'npcInit', 'npcWalkRadius', 'npcClear', 'bankRemove', 'dialogues', 'openDialogueId', 'setInvisible',
                  'lockMovement', 'unlockMovement', 'runPulse',
                  # The chapel.
-                 'positionedGraphics', 'randomBetween', 'dialogue']
+                 'positionedGraphics', 'randomBetween', 'dialogue',
+                 # The study.
+                 'onOpen', 'diary']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -173,6 +175,7 @@ def cases():
     out += servants()
     out += chapel()
     out += doors()
+    out += study()
     return out
 
 
@@ -660,6 +663,53 @@ def doors():
         door(cell[2], 'pick-lock'), door(cell[3], 'force'), door(cell[2]),
     ] + look(cell) + [{'op': 'tick', 'count': 500}] + look(cell)))
     out.append(dcase('a dungeon door alone', dungeon([(1, 2)]) + look(cell) + [door(cell[2]), door(cell[2], 'force')] + look(cell)))
+    return out
+
+
+# ------------------------------------------------------------------ the study (LecternPlugin, TelescopePlugin)
+def stcase(name, ops, player, answers=None):
+    c = {'name': name, 'players': [player], 'ops': ops, 'study': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def study():
+    out = []
+    home = [{'op': 'enter', 'build': False}, {'op': 'arrive'}]
+    LECTERN_SPOT, TELESCOPE_SPOT = 1, 9
+    CLAY, LAW, FIRE, AIR, EARTH, WATER, COSMIC, NATURE = 1761, 563, 554, 556, 557, 555, 564, 561
+    room_with = lambda lectern, telescope=0: room(0, 5, 3, STUDY, 0, [(LECTERN_SPOT, lectern), (TELESCOPE_SPOT, telescope)])
+    lectern = lambda oid: {'op': 'door', 'location': at(5, 3, 2, 2), 'id': oid, 'option': 'study'}
+    tab = lambda b: {'op': 'button', 'interface': 400, 'button': b}
+    # A mahogany eagle lectern: studied (the animation and lock, then 400 with its varps), Varrock tablets made
+    # with a fire staff worn (two, then the clay runs out), the diary task, refusals by quest, MTA and button.
+    out.append(stcase('tablets made on a mahogany eagle lectern', STARTER + [room_with(5)] + home + [
+        lectern(13647), {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1},
+        tab(15),
+    ] + ticks(14) + [
+        tab(2), tab(4), tab(99), {'op': 'give', 'id': CLAY}, tab(14),
+    ] + ticks(3) + [{'op': 'place', 'location': at(5, 3, 3, 3)}] + ticks(4),
+        master(70, [(CLAY, 2), (LAW, 3), (AIR, 7), (EARTH, 1)], equipment=[1387])))
+    # An oak lectern: a button before studying, the level on the modern spellbook only, the wrong lectern,
+    # missing materials, a demon lectern's enchantment with a water staff.
+    out.append(stcase('an oak lectern and a demon lectern', STARTER + [room_with(0)] + home + [
+        tab(11), lectern(13642), {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1},
+        tab(15), {'op': 'level', 'level': 30}, tab(15), tab(12), tab(11),
+        {'op': 'give', 'id': CLAY}, {'op': 'give', 'id': COSMIC}, tab(11),
+    ] + ticks(4), master(20, [(LAW, 1)], equipment=[1383])))
+    out.append(stcase('a lectern off the modern spellbook', STARTER + [room_with(6)] + home + [
+        lectern(13648), {'op': 'tick', 'count': 2}, tab(9), tab(4), tab(7),
+    ] + ticks(4), master(10, [(CLAY, 1), (COSMIC, 1), (EARTH, 15), (WATER, 15)], spellbook=193, peaches=True)))
+    out.append(stcase('an Ardougne tablet unlocked', STARTER + [room_with(3)] + home + [
+        lectern(13645), {'op': 'tick', 'count': 2}, tab(2),
+    ] + ticks(4), master(60, [(CLAY, 1), (LAW, 2), (WATER, 2)], attributes={'/save:Ardougne:teleport': True})))
+    # The telescopes: the star's time left, give or take each telescope's window.
+    for index, oid in enumerate([13656, 13657, 13658]):
+        out.append(stcase(f'telescope {oid} observed', STARTER + [room_with(0, index)] + home + [
+            {'op': 'door', 'location': at(5, 3, 5, 7), 'id': oid, 'option': 'observe'},
+            {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1},
+        ], master(50), answers={'starTicks': 1000 * (index + 1), 'randomBetween': index - 2}))
     return out
 
 

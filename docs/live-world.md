@@ -970,7 +970,10 @@ an item-actions scenery listener. The house doors
 handler of "open" on the styles' door ids and of "open", "pick-lock" and
 "force" on the dungeon doors when the class scan names it; opening is
 `doors::open` over the door binding's `Opener`, the restore SceneryBuilder's
-temporary replace pulse.
+temporary replace pulse. The study (world/live/study.rs): LecternPlugin and
+TelescopePlugin are the definition handlers of "study" and "observe",
+TeleTabInterface the onOpen and button listener of interface 400; the
+telescope is refused by name (the shooting star is not ported).
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

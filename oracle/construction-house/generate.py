@@ -3,8 +3,8 @@
 Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration,
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
-BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, RegionSpecification and the
-regionspec contracts,
+BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
+RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -80,6 +80,9 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/chapel/BurnerListener.kt',
     CONSTRUCTION + 'decoration/chapel/ShieldBlessingPlugin.kt',
     CONSTRUCTION + 'decoration/ConstructionDoorPlugin.kt',
+    CONSTRUCTION + 'decoration/study/LecternPlugin.kt',
+    CONSTRUCTION + 'decoration/study/TelescopePlugin.kt',
+    'core/game/node/entity/combat/spell/MagicStaff.java',
     'content/global/skill/prayer/Bones.kt',
     'core/game/interaction/IntType.kt',
     'core/game/node/entity/impl/PulseType.java',
@@ -98,7 +101,8 @@ SCOPE = (
     'Unchanged HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration, HousingStyle, '
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
-    'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, RegionSpecification with its contracts and Container on JDK 11 with '
+    'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
+    'TelescopePlugin, MagicStaff, RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
@@ -109,7 +113,8 @@ SCOPE = (
     'interpreter, music player, skills, logout listeners, a 28-slot inventory model, rights, gender, ironman mode), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
     'closeInterface/getDynLevel/inInventory/sendDialogueLines/addItemOrDrop (identity hashes in logged text written @hash)/'
     'submitWorldPulse/submitIndividualPulse/log, StaySeated, Graphics, sendPositionedGraphics, InteractionListener, '
-    'RandomFunction.random(a, b) (scripted), NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
+    'RandomFunction.random(a, b) (scripted), the spellbook, bones-to-peaches flag, worn items and diary, InterfaceListener.onOpen, '
+    'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
     'WorkbenchListeners (never in flatpack mode), GameWorld (a fixed-order pulser), the session '

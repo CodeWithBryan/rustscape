@@ -1847,6 +1847,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.house_build_body(pulse) {
                 return result.map_err(fail);
             }
+            // The study's pulses (super::study).
+            if let Some(result) = self.study_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // BoneOfferPlugin's offering pulses (super::chapel).
             if let Some(result) = self.offering_body(pulse) {
                 return result.map_err(fail);

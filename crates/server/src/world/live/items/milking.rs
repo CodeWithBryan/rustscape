@@ -234,6 +234,10 @@ impl Live {
             if self.house_build_stopped(pulse) {
                 return Ok(());
             }
+            // TeleTabInterface's making pulse: Pulse.stop().
+            if self.study_stopped(pulse) {
+                return Ok(());
+            }
             // BoneOfferPlugin's offering pulse: Pulse.stop().
             if self.offering_stopped(pulse) {
                 return Ok(());

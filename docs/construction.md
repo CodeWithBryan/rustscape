@@ -144,6 +144,19 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 - Live (`world/live/house_doors.rs`): the plugin is the definition handler of those options when the class scan
   names it (`SceneryPlugin::HouseDoor`, no destination override); opening runs over the door binding's `Opener`
   (docs/live-world-doors.md), the restore is SceneryBuilder's temporary replace pulse.
+- The study (`world/construction/study.rs`): LecternPlugin ("study" on the lecterns 13642-13648: the lectern id
+  kept in "ttb:objectid", a pulse locking the player, animating 3649 and opening the tablet interface 400 the next
+  tick), TeleTabInterface (onOpen sets varps 261 and 262 from the lectern; each button's tablet checks the Magic
+  level (on the modern spellbook only), bones to peaches unlocked, Ardougne unlocked, the lectern's own tablets,
+  the materials with a staff's runes skipped, then a 6-tick pulse making one tablet per cycle while the
+  materials last, the Varrock diary step on the mahogany lecterns) and TelescopePlugin ("observe" on 13656-13658:
+  the shooting star's remaining time, rounded by the telescope's accuracy, in a dialogue after the telescope
+  interface 782).
+- Live (`world/live/study.rs`): LecternPlugin and TelescopePlugin are the definition handlers of "study" and
+  "observe" when the class scan names them, TeleTabInterface's onOpen and button listeners those of interface 400
+  when the content-interface scan names it; the pulses run on the world pulser and the player's pulse manager. The
+  telescope is refused by name (`ShootingStarPlugin.getStar`: the shooting star is not ported) and the Varrock
+  diary step is skipped by name (the achievement diaries are not ported).
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -194,7 +207,13 @@ export adds the scenery definitions 13006-13121 and 13344-13355, the doors and t
 `DBASE` are the dungeon region's), eight door cases: the parlour's doors opened on two sides, closed again after
 500 ticks and opened again, "close" and a wall without a handler, every other style's pair (the replacement
 table), the dungeon's oak doors with "pick-lock" and "force" answering false and opened to their +6 ids, and a lone
-marble dungeon door throwing). After each action the snapshot holds the houses, every dynamic region with hashes
+marble dungeon door throwing); with LecternPlugin, its TeleTabInterface and TelescopePlugin compiled unchanged
+too (cases flagged `study`; MagicStaff's original runes; the export adds 13642-13658), seven study cases: a
+mahogany eagle lectern making Varrock tablets until the materials run out (with a staff's runes skipped, an
+unknown button, more clay given and the player moved away mid-pulse), an oak lectern (a button before studying,
+the level, the wrong lectern, missing materials) and a demon lectern's enchantment with a water staff, the level
+check skipped off the modern spellbook with bones to peaches unlocked, Ardougne unlocked, and the three
+telescopes with the star's remaining ticks and the random offset given). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -222,7 +241,10 @@ and two bones, a tinderbox and a clean marrentill, the character enters the hous
 ("You burn some marrentill in the incense burner.") and uses a bone on the altar: both bones are offered, each
 with "The gods are pleased with your offering.", and the save holds 27 Prayer experience (4.5 x 3.0 twice). Then,
 with a parlour east of the garden, it enters outside building mode, uses "Open" on the parlour's west door (13101):
-both doors swing open (13103 and 13102 in the chunk updates) and it walks from the garden into the parlour. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+both doors swing open (13103 and 13102 in the chunk updates) and it walks from the garden into the parlour.
+Then, with a study there instead (a mahogany eagle lectern, 13647), Magic 70 and one Varrock tablet's materials,
+it opens the study's doors, studies the lectern (the tablet interface 400 opens) and presses the Varrock tablet:
+the materials are taken, the tablet (8007) is made and the save holds 35 Magic experience. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -236,7 +258,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 65 cases and 1535 actions.
+  scenario. Preserve the 72 cases and 1636 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -268,6 +290,11 @@ cases.
   before any lookup; "open" reads both replacement ids before opening, so a door with no second door throws with
   nothing changed; both doors are replaced, each with its own 500-tick restore pulse; a style door's open id comes
   from REPLACEMENT (whitewashed stone's two doors both open to 13008), a dungeon door's is the id plus 6.
+- The study corpus pins (cases flagged `study`): a lectern with no "ttb:objectid" refuses every tablet ("You're
+  unable to make this tab on this specific lectern."); the level is checked only on the modern spellbook; the
+  checks run per cycle, so the pulse stops with "You don't have enough materials." once they run out; the
+  animation is reset after every button whether or not a tablet starts; the telescope's minutes are the
+  remaining ticks times 600 over 60000, plus a random offset of the telescope's accuracy.
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -292,9 +319,9 @@ BuildRoomDialogue's "You can't build this room inside your dungeon." and "There'
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 WorkbenchListeners'
 flatpack mode (refused by name at the build button), StaySeated (a seated player's move is refused by name), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel and the doors (decoration/*: chairs and StaySeated, fireplaces, staircases,
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors and the study (decoration/*: chairs and StaySeated, fireplaces, staircases,
 the bedroom, the combat room, the kitchen, the costume room, the portal chamber, the quest and skill
-halls, the study, the workshop, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
+halls, the workshop, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known
 differences of the live servant: a return pulse for a player who has left the world ends without opening

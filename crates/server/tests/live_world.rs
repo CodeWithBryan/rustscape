@@ -22538,6 +22538,109 @@ async fn house_door_part(
         |_| true,
     )
     .await;
+    house_study_part(address, saves, name, exit).await;
+}
+
+/// LecternPlugin and TeleTabInterface: with a study east of the garden (a
+/// mahogany eagle lectern), Magic 70 and the materials of one Varrock
+/// tablet, the character opens the study's doors, studies the lectern (the
+/// tablet interface 400 opens two ticks later) and presses the Varrock tablet (button 15): the
+/// soft clay and runes are taken, the tablet (8007) made and the save holds
+/// 35 Magic experience.
+async fn house_study_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let items = [(0, 1761, 1), (1, 563, 1), (2, 554, 1), (3, 556, 3)];
+    write_save_with(&players, name, name, exit, &items, |save| {
+        let study = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "10",
+            "rotation": "0", "hotspots": [{"hotspotIndex": "1", "decorationIndex": "5"}]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(study);
+        save["skills"][6]["static"] = Value::String("70".into());
+        save["skills"][6]["dynamic"] = Value::String("70".into());
+        save["skills"][6]["experience"] = Value::String("0.0".into());
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house")
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The study is the region's chunk (5, 3); its lectern hotspot is (2, 2),
+    // behind the study's closed west doors.
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let from = one.loc_changes.len();
+    one.send(scenery_option(1, 13101, bx + 40, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the study's doors open", |c| {
+        c.loc_changes[from..]
+            .iter()
+            .any(|(_, _, i)| *i == Some(13103))
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    let frames = one.frames.len();
+    one.send(scenery_option(1, 13647, bx + 42, by + 26)).await;
+    one.until_pinging(Duration::from_secs(20), "the tablet interface", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 400)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    eprintln!("{name}: studied the mahogany eagle lectern");
+    one.send(button(400, 15)).await;
+    one.until_pinging(Duration::from_secs(20), "the Varrock tablet", |c| {
+        let inventory = c.containers.get(&93).cloned().unwrap_or_default();
+        inventory.values().any(|(id, _)| *id == 8007)
+            && !inventory.values().any(|(id, _)| *id == 1761)
+    })
+    .await;
+    eprintln!("{name}: made a Varrock tablet");
+    one.pump(Duration::from_millis(1200)).await;
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the tablet's experience",
+        None,
+        |s| s["skills"][6]["experience"] == "35.0",
+    )
+    .await;
 }
 
 /// Runecrafting's essence mine (RunecraftingPlugin, EssenceTeleport, the

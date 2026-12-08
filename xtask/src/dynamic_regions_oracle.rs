@@ -193,6 +193,8 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
             // to (the styles' 13006-13121, the dungeon's 13344-13355).
             objects.extend(13006..=13121);
             objects.extend(13344..=13355);
+            // The study's lecterns and telescopes (LecternPlugin, TelescopePlugin).
+            objects.extend(13642..=13658);
         }
         let mut exported = BTreeMap::new();
         for id in regions {
