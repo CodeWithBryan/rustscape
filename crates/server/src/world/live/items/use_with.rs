@@ -187,6 +187,8 @@ impl use_with::Context for Ctx<'_> {
                 // ObeliskHandler has none; it is the only handler of the
                 // obelisks.
                 super::summoning::OBELISK_HANDLER,
+                // FamiliarFeedPlugin has none either.
+                super::super::familiars::pets::FEED_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

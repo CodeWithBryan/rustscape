@@ -399,8 +399,10 @@ option handler of its ids.
   `replaceScenery` replaces the object `getScenery` answered; the fade's
   overlay, tabs and MinimapState frame are the interface manager's and the
   packet's; `openTab` of a kept single tab is refused by name (the fade
-  never finds one open in this world's flows), and so is the falconry
-  activity (ActivityManager is not ported) reached by the Falconry stile.
+  never finds one open in this world's flows). The Falconry stile's
+  `ActivityManager.start`/`getActivity("falconry").leave` run the falconry
+  activity (docs/hunter.md, `items/falconry.rs`); another activity name is
+  refused by name.
   `listeners_part` (`RS09_LIVE_SCENARIOS=agilitymore`) grapples Catherby's
   rocks 17042 from (2866, 3429) to (2869, 3430) with a rune crossbow and
   the mithril grapple at Agility 32, Ranged 35 and Strength 35, is refused

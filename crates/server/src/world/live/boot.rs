@@ -633,6 +633,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_tracking()?;
     live.install_runecrafting()?;
     live.install_houses()?;
+    live.install_furnishing()?;
+    live.install_rooms()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
             .as_i64()
@@ -640,6 +642,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_chests()?;
     live.install_pick_doors()?;
     live.install_familiars()?;
+    live.install_pet_plugins()?;
     // Ported content (world/content, the live content::PORTS). The class scan
     // puts DonieDialogue between LeatherCraftDialogue and SkillDialoguePlugin,
     // but the order is not observable: every dialogue plugin registers a key

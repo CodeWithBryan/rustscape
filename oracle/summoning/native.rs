@@ -9,7 +9,7 @@ use rs09_server::world::summoning::{
         self as creation, Arg, Base, CreatePulse, Error, Host, Input, Object, Prompt, Registration,
         Result,
     },
-    data, training_room,
+    data, pets, training_room,
 };
 use serde_json::{Map, Value, json};
 
@@ -357,6 +357,65 @@ impl training_room::Host for World {
     }
 }
 
+impl pets::Host for World {
+    fn eat(&mut self, food: i32) -> pets::Result<()> {
+        self.emit(json!(["eat", food]));
+        Ok(())
+    }
+    fn summon(&mut self, item: pets::Item, pet: bool) -> pets::Result<()> {
+        self.emit(json!(["summon", item.id, item.amount, pet]));
+        Ok(())
+    }
+    fn inventory_remove(&mut self, item: pets::Item) -> pets::Result<bool> {
+        Host::remove_all(self, &[(item.id, item.amount)])
+            .map_err(|e| pets::Error::Binding(format!("{e:?}")))
+    }
+    fn send_dialogues(&mut self, lines: &[&str]) -> pets::Result<()> {
+        self.emit(json!(["sendDialogues", 0, null, lines]));
+        Ok(())
+    }
+    fn definition_exists(&mut self, id: i32) -> pets::Result<bool> {
+        Ok(!self
+            .state
+            .get("missingDefs")
+            .and_then(Value::as_array)
+            .is_some_and(|m| m.contains(&json!(id))))
+    }
+    fn put_handler(&mut self, id: i32, key: &str) -> pets::Result<()> {
+        self.emit(json!(["putHandler", id, key, pets::ITEM_OPTION_CLASS]));
+        Ok(())
+    }
+}
+
+fn pet_step(w: &mut World, op: &Value) -> pets::Result<Value> {
+    match op["op"].as_str().unwrap() {
+        "petRegister" => {
+            pets::register_item_options(w)?;
+            let added: Vec<Value> = pets::FEED_NPCS
+                .iter()
+                .map(|id| json!([id, pets::NPC_TYPE, true]))
+                .collect();
+            Ok(json!([&pets::FEED_FOODS[..], added]))
+        }
+        "feed" => {
+            let with = match op["with"].as_str().unwrap() {
+                "pet" => pets::UsedWith::Pet,
+                "familiar" => pets::UsedWith::Familiar,
+                _ => pets::UsedWith::NotFamiliar,
+            };
+            pets::feed(w, with, int(op, "food")).map(Value::Bool)
+        }
+        _ => {
+            let item = pets::Item {
+                id: int(op, "id"),
+                amount: int(op, "amount"),
+                slot: -1,
+            };
+            pets::item_option(w, item, op["option"].as_str().unwrap()).map(Value::Bool)
+        }
+    }
+}
+
 fn registrations() -> Value {
     let mut defined = Vec::new();
     let mut handlers = Vec::new();
@@ -439,6 +498,11 @@ fn int(op: &Value, key: &str) -> i32 {
 
 fn step(w: &mut World, op: &Value) -> Result<Value> {
     match op["op"].as_str().unwrap() {
+        "petRegister" | "feed" | "petOption" => pet_step(w, op).map_err(|e| match e {
+            pets::Error::Null => Error::Null,
+            pets::Error::Cast => Error::Cast,
+            pets::Error::Binding(s) => panic!("binding failure: {s}"),
+        }),
         "registrations" => Ok(registrations()),
         "tables" => Ok(tables()),
         "set" => {

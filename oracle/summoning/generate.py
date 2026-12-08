@@ -34,6 +34,9 @@ UNMODIFIED = [
     SUMMONING + "SummoningScroll.java",
     SUMMONING + "familiar/BurdenInterfacePlugin.java",
     SUMMONING + "SummoningTrainingRoom.java",
+    SUMMONING + "familiar/FamiliarFeedPlugin.java",
+    SUMMONING + "familiar/FamiliarItemOptionPlugin.java",
+    SUMMONING + "pet/Pets.java",
     "core/api/InputType.kt",
     "core/game/event/Event.kt",
     "core/game/system/task/Pulse.java",
@@ -47,6 +50,8 @@ OBSERVED = [
     SUMMONING + "familiar/BurdenBeast.java",
     SUMMONING + "familiar/Familiar.java",
     SUMMONING + "familiar/FamiliarManager.java",
+    SUMMONING + "pet/Pet.java",
+    "core/tools/SystemLogger.kt",
     "core/api/ContentAPI.kt",
     "core/cache/def/impl/CS2Mapping.java",
     "core/cache/def/impl/ItemDefinition.java",
@@ -71,7 +76,8 @@ OBSERVED = [
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged SummoningCreator (with CreatePulse and SummoningNode), SummoningCreationPlugin (with ObeliskHandler), "
-    "ObeliskOptionPlugin, SummoningPouch, SummoningScroll, BurdenInterfacePlugin, core.api.InputType, Event, Pulse, SkillPulse, NodeUsageEvent, Plugin "
+    "ObeliskOptionPlugin, SummoningPouch, SummoningScroll, BurdenInterfacePlugin, FamiliarFeedPlugin, FamiliarItemOptionPlugin, "
+    "Pets, core.api.InputType, Event, Pulse, SkillPulse, NodeUsageEvent, Plugin "
     "and Initializable, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. ContentAPI's Boolean "
     "sendInputDialogue, Animation's two short constructors and create, Graphics.create and the Skills constants are pinned text "
     "spliced verbatim. Player, Item, Scenery, Location, the inventory (a map of amounts: containsItem is true when at least the "
@@ -82,6 +88,8 @@ SCOPE = (
     "throws, as in the original), playAudio, the InputType sendInputDialogue (which records the type and the prompt and keeps "
     "the handler), Skills.addExperience, RegionManager.getObject (the case's declared object id at the tile, or null), "
     "CS2Mapping.forId (the case's declared map, a null mapping or a null map), ItemDefinition's examine, "
+    "ItemDefinition.forId (null for the case's \"missingDefs\") and a recorded getHandlers().put, FamiliarManager's eat "
+    "and summon(item, pet) (recorded; world/familiars' corpus covers them), a Pet adapter class, the Log constants, "
     "SceneryDefinition.setOptionHandler, ComponentDefinition.put, ClassScanner.definePlugin (records the class and runs its "
     "newInstance) and PulseManager.run (which records the pulse's fields as constructed, calls its start() as the original "
     "manager does and keeps it) are recording adapters whose results come from declared case state; they are service inputs, "

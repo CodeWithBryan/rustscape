@@ -1532,4 +1532,59 @@ impl content::global::dark_mage_dialogue::Host for Model {
 
 impl content::global::zamorak_mage_dialogue::Host for Model {}
 
+/// The port's overlay Container (oracle/mathias-flaconry-dialogue/stand-ins):
+/// EquipmentContainer's add(item, fire, fromInventory) ("equipRefused"
+/// answers false), remove(item, fire) and update().
+impl content::pisc::mathias_flaconry_dialogue::Host for Model {
+    fn equipment_add(
+        &mut self,
+        _: &NodeHandle,
+        item: &usize,
+        fire: bool,
+        from_inventory: bool,
+    ) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        let k = kind(self, Container::Equipment);
+        self.emit(
+            "addEquip",
+            vec![
+                json!(k),
+                json!(id),
+                json!(amount),
+                json!(fire),
+                json!(from_inventory),
+            ],
+        )?;
+        if self.source["equipRefused"] == json!(true) {
+            return Ok(false);
+        }
+        add(self, k, id, amount)
+    }
+    fn container_remove_fire(
+        &mut self,
+        _: &NodeHandle,
+        c: Container,
+        item: &usize,
+        fire: bool,
+    ) -> Result<bool> {
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        let k = kind(self, c);
+        self.emit(
+            "removeFire",
+            vec![json!(k), json!(id), json!(amount), json!(fire)],
+        )?;
+        Ok(take(self, k, id, amount))
+    }
+    fn container_update(&mut self, _: &NodeHandle, c: Container) -> Result<()> {
+        let k = kind(self, c);
+        self.emit("update", vec![json!(k)])
+    }
+}
+
 // content-scaffold: recording hosts

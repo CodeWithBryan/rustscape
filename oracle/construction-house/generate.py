@@ -1,7 +1,8 @@
 """Run the unchanged HouseManager, Room and HouseZone over the region specification DSL and DynamicRegion on JDK 11.
 
 Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration,
-HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, RegionSpecification and the regionspec contracts,
+HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
+BuildRoomDialogue, RemovalDialogue, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -62,6 +63,12 @@ ORIGINAL = [
     CONSTRUCTION + 'CrestType.kt',
     CONSTRUCTION + 'ServantType.java',
     CONSTRUCTION + 'HouseZone.java',
+    CONSTRUCTION + 'BuildingUtils.java',
+    CONSTRUCTION + 'BuildOptionPlugin.java',
+    CONSTRUCTION + 'NailType.java',
+    CONSTRUCTION + 'ConstructionInterface.kt',
+    CONSTRUCTION + 'BuildRoomDialogue.java',
+    CONSTRUCTION + 'RemovalDialogue.java',
     'core/api/regionspec/RegionSpecification.kt',
     'core/api/regionspec/contracts/ChunkSpecContract.kt',
     'core/api/regionspec/contracts/CloneRegionContract.kt',
@@ -74,15 +81,19 @@ ORIGINAL = [
 ] + [name for name in activities.ORIGINAL if name not in ACTIVITY_ONLY]
 SCOPE = (
     'Unchanged HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration, HousingStyle, '
-    'HouseLocation, CrestType, ServantType, HouseZone, RegionSpecification with its contracts and Container on JDK 11 with '
+    'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
+    'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
     'dynamic-regions markers, ContentAPI getAttribute/setAttribute/removeAttribute/registerLogoutListener/'
     'clearLogoutListener and ZoneBuilder.configure. Recording adapters: Player and Entity members (house manager, '
     'attributes, properties, locks, animation, walking queue, pulse manager, interface manager, packet dispatch, dialogue '
-    'interpreter, music player, skills, logout listeners), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
-    'submitWorldPulse/log, StaySeated, Servant (never spawned), Animation, GameWorld (a fixed-order pulser), the session '
+    'interpreter, music player, skills, logout listeners, a 28-slot inventory model, rights), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
+    'closeInterface/getDynLevel/inInventory/sendDialogueLines/addItemOrDrop (identity hashes in logged text written @hash)/'
+    'submitWorldPulse/log, StaySeated, Servant (never spawned), Animation, ItemDefinition names ("item <id>"), '
+    'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
+    'WorkbenchListeners (never in flatpack mode), GameWorld (a fixed-order pulser), the session '
     'and the zone monitor. Players are placed into chunk player lists directly (RegionManager.move is not run).'
 )
 

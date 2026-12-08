@@ -35,6 +35,8 @@ pub struct HouseWorld {
     /// Players who left the world whose manager and zone are dropped once
     /// no teardown pulse of their house is pending ([`Live::house_reclaim`]).
     pub retired: std::collections::BTreeSet<Node>,
+    /// Building and removing furniture (super::furnish).
+    pub furnishing: super::furnish::Furnishing,
 }
 
 /// The parse's host inside a load: the regions are kept for the world.
