@@ -22,4 +22,11 @@ public class Player extends Entity {
     private final oracle.W.Dialogues dialogues = new oracle.W.Dialogues();
     public oracle.W.Interfaces getInterfaceManager() { return interfaces; }
     public oracle.W.Dialogues getDialogueInterpreter() { return dialogues; }
+    /** FarmingPatchZone's players: the case's declared "zone" entry for this player (the case's one PLAYER has none). */
+    public boolean isArtificial() { return oracle.W.zoneFlag(this, "artificial"); }
+    @Override public Location getLocation() {
+        int index = oracle.W.zoneIndex(this);
+        if (index >= 0) oracle.W.emit("location", index);
+        return super.getLocation();
+    }
 }

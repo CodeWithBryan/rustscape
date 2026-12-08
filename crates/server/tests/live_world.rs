@@ -1996,6 +1996,7 @@ async fn drive(
                 "mikasi" => mikasi_scenario(address, saves).await,
                 "everyday" => everyday_scenario(address, saves).await,
                 "farming" => farming_scenario(address, saves).await,
+                "patchzone" => patch_zone_scenario(address, saves).await,
                 "hunter" => hunter_scenario(address, saves).await,
                 "slayer" => slayer_scenario(address, saves).await,
                 "slayercombat" => slayer_combat_scenario(address, saves).await,
@@ -2114,6 +2115,7 @@ async fn drive(
     mikasi_scenario(address, saves).await;
     everyday_scenario(address, saves).await;
     farming_scenario(address, saves).await;
+    patch_zone_scenario(address, saves).await;
     hunter_scenario(address, saves).await;
     slayer_scenario(address, saves).await;
     slayer_combat_scenario(address, saves).await;
@@ -20213,6 +20215,60 @@ fn client_varbit(c: &Client, (varp, start, end): (i32, i32, i32)) -> Option<i32>
 /// `::grow` (MiscCommandSet, the original's way to grow every patch one
 /// stage) moves it to 8, and the logout save holds the patch at stage 2,
 /// state 8.
+/// FarmingPatchZone: a Farming level 1 player standing in the Falador
+/// farming region (12083) is visited by Githan (7122) after 500 ticks in
+/// the zone (about five minutes): the NPC appears, SpiritDialogue's first
+/// line opens, and its continue ends the dialogue and poofs Githan.
+async fn patch_zone_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3052, 3300, 0];
+    write_save_with(&players, "traceone", "githanlow", at, &[], |save| {
+        save["skills"][19]["static"] = Value::String("1".into());
+        save["skills"][19]["dynamic"] = Value::String("1".into());
+    });
+    let mut one = enter(address, "githanlow").await;
+    let started = Instant::now();
+    let texts = one.texts.len();
+    let opened = one.opened.len();
+    let line = "In case you didn't know, you don't have to stand by your Farming patch. \
+                Your crops will grow even if you're not around.";
+    let joined = |c: &Client| {
+        c.texts[texts..]
+            .iter()
+            .filter(|(_, p, _)| (241..=244).contains(&(p >> 16)))
+            .map(|(_, _, t)| t.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    one.until_pinging(Duration::from_secs(420), "Githan's first line", |c| {
+        joined(c).contains(line)
+    })
+    .await;
+    let waited = started.elapsed();
+    assert!(
+        waited >= Duration::from_secs(280),
+        "Githan came after {waited:?}, before 500 ticks"
+    );
+    one.until_pinging(Duration::from_secs(10), "Githan shown", |c| {
+        !nearest_npcs(c, &[7122]).is_empty()
+    })
+    .await;
+    let chat = one.opened[opened..]
+        .iter()
+        .rev()
+        .map(|(_, id)| *id)
+        .find(|id| (241..=244).contains(id))
+        .expect("an NPC chat interface");
+    one.send(continue_option(chat, chat - 236)).await;
+    one.until_pinging(Duration::from_secs(20), "Githan poofed", |c| {
+        nearest_npcs(c, &[7122]).is_empty()
+    })
+    .await;
+    eprintln!("githanlow: Githan's first line after {waited:?}, then the poof");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let allotment = cache_varbit(708);

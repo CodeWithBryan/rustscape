@@ -62,6 +62,7 @@ UNMODIFIED = [
     "content/global/skill/farming/Stump.kt",
     "content/global/skill/farming/timers/SeedlingGrowth.kt",
     "content/global/skill/farming/timers/StumpGrowth.kt",
+    "content/global/skill/farming/FarmingPatchZone.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -92,6 +93,11 @@ OBSERVED = [
     "core/cache/def/impl/ItemDefinition.java",
     "core/game/dialogue/DialogueFile.kt",
     "core/game/dialogue/DialoguePlugin.java",
+    "core/game/world/map/zone/ZoneBorders.java",
+    "core/api/MapArea.kt",
+    "core/api/TickListener.kt",
+    "core/game/node/entity/npc/NPC.java",
+    "core/game/node/entity/Entity.java",
 ]
 # The patch and bin maps' order follows identity hashes, which follow the
 # JVM build and its run (the CDS archive, the GC, the JIT, the processor
@@ -143,7 +149,14 @@ SCOPE = (
     "holding the id, replace records its call; player.bank answers declared amounts and records remove and add. The "
     "driver starts, runs, saves and parses the timers itself (the timer manager's registration, soft-timer handling and "
     "the save file around each timer's JSON are not covered); StumpGrowth's getPatchFor and regrowIfTreeStump are the "
-    "unchanged FarmingPatch and Patch."
+    "unchanged FarmingPatch and Patch. FarmingPatchZone and its SpiritDialogue are unchanged too: MapArea and "
+    "TickListener are adapter interfaces with the members the zone overrides (the MapZone, its registration, "
+    "restrictions and zoneMaps are not covered: the driver calls defineAreaBorders, areaEnter, areaLeave and tick "
+    "itself); ZoneBorders' four-corner constructor and forRegion and ContentAPI getRegionBorders are spliced; "
+    "getStatLevel, Player.isArtificial and Player.location of the case's zone players answer declared entries; the NPC's "
+    "location, init, moveStep and face, openDialogue and poofClear are recorded (spawning, the step's direction, the "
+    "dialogue interface and the poof pulse are not covered). The players map's order under the pinned identity hash is "
+    "read by reflection and recorded."
 )
 
 
@@ -166,6 +179,7 @@ def artifact(lock, name, candidates):
 
 
 def splices():
+    zone = read(SERVER / "core/game/world/map/zone/ZoneBorders.java")
     random = read(SERVER / "core/tools/RandomFunction.java")
     api = read(SERVER / "core/api/ContentAPI.kt")
     return {
@@ -180,6 +194,10 @@ def splices():
         "/* SUBMIT_INDIVIDUAL_PULSE */": c.method(api, "fun submitIndividualPulse(entity: Entity, pulse: Pulse)"),
         "/* RUN_TASK */": c.method(api, "fun runTask(entity: Entity, delay: Int = 0, repeatTimes: Int = 1, task: () -> Unit)"),
         "/* NOTE */": c.method(api, "fun note(item: Item): Item"),
+        "/* GET_REGION_BORDERS */": c.method(api, "fun getRegionBorders(regionId: Int): ZoneBorders").replace(
+            "ZoneBorders", "core.game.world.map.zone.ZoneBorders"),
+        "/* ZONE_BORDERS_CONSTRUCTOR */": c.method(zone, "public ZoneBorders(int x1, int y1, int x2, int y2)"),
+        "/* FOR_REGION */": c.method(zone, "public static ZoneBorders forRegion(int regionId)"),
         "/* CHILD_AT_INDEX */": c.method(read(SERVER / "core/cache/def/impl/SceneryDefinition.java"), "public SceneryDefinition getChildObjectAtIndex (int index)"),
     }
 

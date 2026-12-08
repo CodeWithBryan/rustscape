@@ -18,6 +18,7 @@ pub mod dig;
 pub mod farmers;
 pub mod leprechaun;
 pub mod patch;
+pub mod patch_zone;
 pub mod sacks;
 pub mod seedlings;
 

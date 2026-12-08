@@ -622,6 +622,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_herblore_tools()?;
     live.install_stalls()?;
     live.install_farming()?;
+    // FarmingPatchZone's MapZone (a MapArea of the contentInterfaces scan).
+    live.install_patch_zone()?;
     live.install_patch_options()?;
     live.install_dig_up_dialogue()?;
     live.install_sacks()?;

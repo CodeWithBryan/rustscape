@@ -220,6 +220,8 @@ public final class W {
     public static final Map<String, kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean>> onHandlers = new HashMap<>();
     /** The DialogueFile the last openDialogue opened (or the driver made). */
     public static core.game.dialogue.DialogueFile file;
+    /** The case's FarmingPatchZone, made on first use. */
+    public static content.global.skill.farming.FarmingPatchZone zone;
     /** The DigUpPatchDialogue the driver opened. */
     public static core.game.dialogue.DialoguePlugin plugin;
     public static boolean listed(String key, int id) {
@@ -231,6 +233,22 @@ public final class W {
         Object v = notes == null ? null : ((JSONObject) notes).get(Integer.toString(id));
         return v == null ? -1 : ((Number) v).intValue();
     }
+    /** FarmingPatchZone's players, one per entry of the case's "zone" list (made at the case's start). */
+    public static final java.util.List<core.game.node.entity.player.Player> zonePlayers = new java.util.ArrayList<>();
+    public static int zoneIndex(Object entity) {
+        for (int i = 0; i < zonePlayers.size(); i++) if (zonePlayers.get(i) == entity) return i;
+        return -1;
+    }
+    private static JSONObject zoneEntry(Object entity) {
+        int i = zoneIndex(entity);
+        if (i < 0) throw new IllegalStateException("not a zone player");
+        return (JSONObject) ((JSONArray) state.get("zone")).get(i);
+    }
+    public static boolean zoneFlag(Object entity, String key) {
+        if (zoneIndex(entity) < 0) return false;
+        return Boolean.TRUE.equals(zoneEntry(entity).get(key));
+    }
+    public static int zoneNumber(Object entity, String key) { return ((Number) zoneEntry(entity).get(key)).intValue(); }
     public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
     public static int amount(int id) {
         Object v = ((JSONObject) state.get("held")).get(Integer.toString(id));
