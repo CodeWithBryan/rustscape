@@ -956,7 +956,7 @@ the player's pulse manager; a stopped one is dropped (Pulse.stop).
 Rooms (world/live/rooms.rs): the room list 402, BuildRoomDialogue and
 RemovalDialogue are installed when the class scan names them.
 Servants (world/live/servants.rs): HouseServantPlugin's UseWithHandler
-(handler 30) and HouseServantDialogue are installed when the class scan
+(handler 33) and HouseServantDialogue are installed when the class scan
 names the plugin; the servant is a runtime NPC of the house, its
 MovementPulse a follow motion and its return pulses visit pulses. Unloading
 a house's regions clears its NPCs (`npc.clear()`). The house tablet 8013
