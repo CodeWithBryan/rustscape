@@ -383,7 +383,17 @@ Deviations, by name:
   at the hunter tick once the falcon has left the world; the return pulse
   runs with the catch pulses, and one whose player logged out still runs
   its body (the projectile and the falcon's clear). Positioned sounds are
-  plain synth sounds; `Math.random()` draws the unseeded generators.
+  plain synth sounds; `Math.random()` draws the world's persistent
+  Math.random stream (`WorldGenerators::math_random`, scaled by `max + 1`),
+  not a generator rebuilt per draw (consecutive seeds give correlated first
+  draws). FalconryPlugin's equipment plugin answers `fireEvent("unequip")`
+  also on EquipmentContainer's replacement path (`player.equipment.add`
+  swapping out the glove or falcon): the equipment context carries whether
+  the player is in the falconry zone, and the refusal's dialogue is sent
+  once the container operation returns (the original sends it inside
+  `fireEvent`, before the operation's rollback). As in the original, the
+  refused swap's rollback still moves the falcon through the inventory and
+  re-adds it to the equipment's first free slot (live_world `falconman`).
   "quick-falconry" opens dialogue 5093 (MathiasFlaconryDialogue,
   docs/mathias-flaconry-dialogue.md).
 

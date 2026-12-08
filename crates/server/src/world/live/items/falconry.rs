@@ -528,12 +528,10 @@ impl fal::Host for Falc<'_> {
         self.hunt().random(bound)
     }
     fn math_random(&mut self, max: i32) -> Result<i32> {
-        // (int) (Math.random() * (max + 1)): Math.random()'s generator is
-        // the JVM's own unseeded one (the n-th unseeded construction here).
-        let generators = &mut self.live.inner.generators;
-        let mut random = generators.construct_unseeded(|n| n as i64);
-        let v = random.next_bound(max.wrapping_add(1)).ok_or(Error::Null)?;
-        Ok(v)
+        // (int) (Math.random() * (max + 1)): the world's persistent
+        // Math.random() stream.
+        let drawn = self.live.inner.generators.math_random();
+        Ok((drawn * f64::from(max.wrapping_add(1))) as i32)
     }
 }
 

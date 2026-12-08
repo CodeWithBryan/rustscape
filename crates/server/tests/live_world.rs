@@ -10907,23 +10907,32 @@ async fn matthias_part(address: std::net::SocketAddr, saves: &std::path::Path) {
 /// "The falcon successfully swoops down and captures the kebbit." (the
 /// falconer's glove, 10023, is worn in its place), then
 /// "Retrieve" on the Gyr Falcon (5094) gives spotted kebbit fur (10125),
-/// bones and Hunter experience, and the falcon is worn again.
+/// bones and Hunter experience, and the falcon is worn again. Last,
+/// wielding a dagger over the falcon (EquipmentContainer's swap) is refused
+/// the same way and the dagger stays in the inventory.
 async fn falconry_part(address: std::net::SocketAddr, players: &std::path::Path) {
     let name = "falconman";
-    write_save_with(players, "traceone", name, [2375, 3590, 0], &[], |save| {
-        save["skills"][21]["static"] = Value::String("60".into());
-        save["skills"][21]["dynamic"] = Value::String("60".into());
-        save["core_data"]["equipment"] = serde_json::json!([
-            {"slot": "3", "id": "10024", "amount": "1", "charge": "1000"}
-        ]);
-        save.as_object_mut()
-            .unwrap()
-            .entry("attributes")
-            .or_insert_with(|| Value::Array(vec![]))
-            .as_array_mut()
-            .unwrap()
-            .push(serde_json::json!({"key": "falconry", "type": "bool", "value": true}));
-    });
+    write_save_with(
+        players,
+        "traceone",
+        name,
+        [2375, 3590, 0],
+        &[(0, 1205, 1)],
+        |save| {
+            save["skills"][21]["static"] = Value::String("60".into());
+            save["skills"][21]["dynamic"] = Value::String("60".into());
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "10024", "amount": "1", "charge": "1000"}
+            ]);
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"key": "falconry", "type": "bool", "value": true}));
+        },
+    );
     let (code, hunter) = Client::login(address, name).await;
     assert_eq!(code, 2, "{name}'s login");
     let mut hunter = hunter.unwrap();
@@ -11013,6 +11022,27 @@ async fn falconry_part(address: std::net::SocketAddr, players: &std::path::Path)
         "{name}'s hunter experience ({before} -> {after})"
     );
     eprintln!("{name} retrieved the falcon with the fur and bones ({before} -> {after} xp)");
+    // Wield a bronze dagger (1205) over the falcon: EquipmentContainer's
+    // replacement path fires the equipment plugin's "unequip", refused in
+    // the zone. The dagger goes back to the inventory; the original's
+    // rollback (`if (!containsItem(item)) add(item)`) puts the falcon back
+    // into the equipment's first free slot, not necessarily the weapon's.
+    let from = hunter.texts.len();
+    hunter.send(item_option2(1205, 0)).await;
+    hunter
+        .until_pinging(Duration::from_secs(10), "the swap refused", |c| {
+            texts_since(c, from, "Leave the area in order to remove your falcon.")
+        })
+        .await;
+    hunter.pump(Duration::from_secs(1)).await;
+    assert!(!hunter.closed, "{name} was disconnected by the swap");
+    assert_eq!(hunter_amount(&hunter, 1205), 1, "{name}'s dagger kept");
+    let falcon_worn = hunter
+        .containers
+        .get(&94)
+        .is_some_and(|slots| slots.values().any(|(id, _)| *id == 10024));
+    assert!(falcon_worn, "{name}'s falcon still in the equipment");
+    eprintln!("{name}: wielding a dagger over the falcon refused in the zone");
     hunter.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
