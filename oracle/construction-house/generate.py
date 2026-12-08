@@ -3,13 +3,15 @@
 Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration,
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
-BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, RegionSpecification and the regionspec contracts,
+BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
+RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
 at generation time: the dynamic-regions markers, ContentAPI getAttribute, setAttribute, removeAttribute,
 registerLogoutListener, clearLogoutListener, ZoneBuilder.configure, BuildingUtils.isDoorHotspot and its animations,
-IronmanManager.checkRestriction and isIronman, SawmillPlankInterface.Plank. Everything else is a recording adapter
+IronmanManager.checkRestriction and isIronman, SawmillPlankInterface.Plank, DoorActionHandler's open, openFence,
+getRotationPoint, getAdjacentDoor and getSecondDoor. Everything else is a recording adapter
 (adapters.py).
 
 The cache input (map and landscape bytes, scenery definitions and XTEA keys of every region the corpus reaches:
@@ -77,6 +79,10 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/chapel/BoneOfferPlugin.java',
     CONSTRUCTION + 'decoration/chapel/BurnerListener.kt',
     CONSTRUCTION + 'decoration/chapel/ShieldBlessingPlugin.kt',
+    CONSTRUCTION + 'decoration/ConstructionDoorPlugin.kt',
+    CONSTRUCTION + 'decoration/study/LecternPlugin.kt',
+    CONSTRUCTION + 'decoration/study/TelescopePlugin.kt',
+    'core/game/node/entity/combat/spell/MagicStaff.java',
     'content/global/skill/prayer/Bones.kt',
     'core/game/interaction/IntType.kt',
     'core/game/node/entity/impl/PulseType.java',
@@ -95,17 +101,20 @@ SCOPE = (
     'Unchanged HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, BuildHotspotType, Decoration, HousingStyle, '
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
-    'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, RegionSpecification with its contracts and Container on JDK 11 with '
+    'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
+    'TelescopePlugin, MagicStaff, RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
     'dynamic-regions markers, ContentAPI getAttribute/setAttribute/removeAttribute/registerLogoutListener/'
-    'clearLogoutListener, ZoneBuilder.configure, IronmanManager.checkRestriction/isIronman and SawmillPlankInterface.Plank. Recording adapters: Player and Entity members (house manager, '
+    'clearLogoutListener, ZoneBuilder.configure, IronmanManager.checkRestriction/isIronman, SawmillPlankInterface.Plank and '
+    'DoorActionHandler open/openFence/getRotationPoint/getAdjacentDoor/getSecondDoor. Recording adapters: Player and Entity members (house manager, '
     'attributes, properties, locks, animation, walking queue, pulse manager, interface manager, packet dispatch, dialogue '
     'interpreter, music player, skills, logout listeners, a 28-slot inventory model, rights, gender, ironman mode), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
     'closeInterface/getDynLevel/inInventory/sendDialogueLines/addItemOrDrop (identity hashes in logged text written @hash)/'
     'submitWorldPulse/submitIndividualPulse/log, StaySeated, Graphics, sendPositionedGraphics, InteractionListener, '
-    'RandomFunction.random(a, b) (scripted), NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
+    'RandomFunction.random(a, b) (scripted), the spellbook, bones-to-peaches flag, worn items and diary, InterfaceListener.onOpen, '
+    'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
     'WorkbenchListeners (never in flatpack mode), GameWorld (a fixed-order pulser), the session '
@@ -118,6 +127,7 @@ def markers():
     inserted = activities.markers()
     c.SOURCES.update(activities.c.SOURCES)
     api = read('core/api/ContentAPI.kt')
+    doors = read('core/game/global/action/DoorActionHandler.java')
     inserted.update({
         'ORIGINAL_REGISTER_LOGOUT_LISTENER': c.method(api, 'fun registerLogoutListener(player: Player, key: String, handler: (p: Player) -> Unit) {'),
         'ORIGINAL_CLEAR_LOGOUT_LISTENER': c.method(api, 'fun clearLogoutListener(player: Player, key: String) {'),
@@ -127,6 +137,11 @@ def markers():
         'ORIGINAL_CHECK_RESTRICTION_STANDARD': c.method(read('core/game/node/entity/player/link/IronmanManager.java'), 'public boolean checkRestriction() {'),
         'ORIGINAL_IS_IRONMAN': c.method(read('core/game/node/entity/player/link/IronmanManager.java'), 'public boolean isIronman() {'),
         'ORIGINAL_PLANK': c.method(read('content/global/handlers/iface/SawmillPlankInterface.java'), 'public enum Plank {'),
+        'ORIGINAL_DOOR_OPEN': c.method(doors, 'public static void open(Scenery object, Scenery second, int replaceId, int secondReplaceId, boolean clip, int restoreTicks, boolean fence) {'),
+        'ORIGINAL_DOOR_OPEN_FENCE': c.method(doors, 'private static void openFence(Scenery object, Scenery second, int replaceId, int secondReplaceId, boolean clip, int restoreTicks) {'),
+        'ORIGINAL_DOOR_ROTATION_POINT': c.method(doors, 'public static Point getRotationPoint(int rotation) {'),
+        'ORIGINAL_DOOR_ADJACENT': c.method(doors, 'private static Scenery getAdjacentDoor(Location location, int type) {'),
+        'ORIGINAL_DOOR_SECOND': c.method(doors, 'public static Scenery getSecondDoor(Scenery object, Entity entity) {'),
         'ORIGINAL_ZONE_BUILDER_CONFIGURE': c.method(read('core/game/world/map/zone/ZoneBuilder.java'), 'public static void configure(MapZone zone) {'),
     })
     return inserted

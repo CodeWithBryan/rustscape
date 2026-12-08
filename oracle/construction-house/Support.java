@@ -49,6 +49,7 @@ public class Support {
     public static Location location(Object v) {
         if (v == null) return null;
         List l = (List) v;
+        if ("DBASE".equals(l.get(0))) return players.get("owner").getHouseManager().getDungeonRegion().getBaseLocation().transform(n(l.get(1)), n(l.get(2)), l.size() > 3 ? n(l.get(3)) : 0);
         if ("BASE".equals(l.get(0))) return players.get("owner").getHouseManager().getHouseRegion().getBaseLocation().transform(n(l.get(1)), n(l.get(2)), l.size() > 3 ? n(l.get(3)) : 0);
         return new Location(n(l.get(0)), n(l.get(1)), n(l.get(2)));
     }
@@ -125,6 +126,13 @@ public class Support {
             "lastFetch", value(s.getAttributes().get("con:lastfetch")), "lastFetchType", value(s.getAttributes().get("con:lastfetchtype")));
     }
     public static void onInterface(int id, Object handler) { interfaces.put(id, handler); }
+    static Map<Integer, Object> openListeners;
+    public static void onOpen(int id, Object handler) { openListeners.put(id, handler); }
+    /** InterfaceManager.open: the component's onOpen listener, if one is registered. */
+    public static void opened(Player p, core.game.component.Component c) {
+        kotlin.jvm.functions.Function2 f = (kotlin.jvm.functions.Function2) openListeners.get(c.getId());
+        if (f != null) emit("onOpen", p.getName(), c.getId(), f.invoke(p, c));
+    }
     public static void openDialogue(Player p, String key, Object[] args) {
         List<Object> values = new ArrayList<>();
         for (Object a : args) values.add(value(a));
@@ -284,7 +292,7 @@ public class Support {
             for (Map.Entry<String, Object> a : p.attributeMap.entrySet()) attributes.put(a.getKey(), value(a.getValue()));
             Map<String, Object> person = map("name", e.getKey(), "location", coords(p.getLocation()), "teleport", coords(p.getProperties().teleportTarget), "attributes", attributes,
                 "logout", new ArrayList<>(new TreeSet<>(p.listenerMap.keySet())), "lastScene", coords(p.lastScene));
-            if (b(input, "furnish") || b(input, "servants") || b(input, "chapel")) person.put("inventory", inventoryValue(p));
+            if (b(input, "furnish") || b(input, "servants") || b(input, "chapel") || b(input, "study")) person.put("inventory", inventoryValue(p));
             if (b(input, "servants")) person.put("bank", new ArrayList<>(p.getBank().items.entrySet().stream().map(x -> Arrays.asList(x.getKey(), x.getValue())).collect(java.util.stream.Collectors.toList())));
             people.add(person);
         }
@@ -416,6 +424,13 @@ public class Support {
                 return f == null ? null : f.invoke(p, o);
             }
             case "face": face(p, n(a.get("direction"))); return null;
+            case "door": {
+                // The option handler on the scenery's definition (ConstructionDoorPlugin's "option:<name>").
+                Scenery o = object(a);
+                String option = (String) a.get("option");
+                Object handler = core.cache.def.impl.SceneryDefinition.forId(o.getId()).getHandlers().get("option:" + option);
+                return handler == null ? null : ((core.game.interaction.OptionHandler) handler).handle(p, o, option);
+            }
             case "bank": p.getBank().items.put(n(a.get("id")), n(a.get("amount"))); return null;
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
@@ -446,7 +461,7 @@ public class Support {
     static void setup(Map c) throws Exception {
         events = new ArrayList<>(); frames = new ArrayList<>(); queue = new ArrayList<>(); players = new TreeMap<>();
         plugins = new ArrayList<>(); interfaces = new HashMap<>(); dialogue = null; randoms = 0; buildOption = null;
-        useHandler = null; npcs = new TreeMap<>(); objectHandlers = new ArrayList<>(); listeners = new TreeMap<>();
+        useHandler = null; npcs = new TreeMap<>(); openListeners = new HashMap<>(); objectHandlers = new ArrayList<>(); listeners = new TreeMap<>();
         labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0;
         Map defs = (Map) cache.get("definitions");
         for (Object id : new TreeSet<Object>(defs.keySet())) {
@@ -471,6 +486,13 @@ public class Support {
             if (m.containsKey("male")) p.maleFlag = b(m, "male");
             if (m.containsKey("ironman")) p.ironmanMode = (String) m.get("ironman");
             if (m.containsKey("direction")) face(p, n(m.get("direction")));
+            if (m.containsKey("spellbook")) p.spellBook = n(m.get("spellbook"));
+            p.peaches = b(m, "peaches");
+            for (Object w : (List) m.getOrDefault("equipment", Collections.emptyList())) p.wornObject.ids.add(n(w));
+            for (Object e : ((Map) m.getOrDefault("attributes", Collections.emptyMap())).entrySet()) {
+                Map.Entry en = (Map.Entry) e;
+                p.attributeMap.put((String) en.getKey(), en.getValue());
+            }
             for (Object e : ((Map) m.getOrDefault("bank", Collections.emptyMap())).entrySet()) {
                 Map.Entry en = (Map.Entry) e;
                 p.getBank().items.put(Integer.parseInt((String) en.getKey()), n(en.getValue()));
@@ -491,6 +513,16 @@ public class Support {
                 new content.global.skill.construction.decoration.chapel.ShieldBlessingPlugin().newInstance(null);
             } catch (Throwable t) { throw new RuntimeException(t); }
             new content.global.skill.construction.decoration.chapel.BurnerListener().defineListeners();
+        }
+        if (b(c, "study")) {
+            try {
+                new content.global.skill.construction.decoration.study.LecternPlugin().newInstance(null);
+                new content.global.skill.construction.decoration.study.TelescopePlugin().newInstance(null);
+            } catch (Throwable t) { throw new RuntimeException(t); }
+            new content.global.skill.construction.decoration.study.LecternPlugin.TeleTabInterface().defineInterfaceListeners();
+        }
+        if (b(c, "doors")) {
+            try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
         }
         if (b(c, "servants")) {
             try { new content.global.skill.construction.npc.HouseServantPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

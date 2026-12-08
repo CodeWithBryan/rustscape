@@ -570,6 +570,13 @@ impl interfaces::Context for Inner {
                     .component(crate::world::farming::leprechaun::TOOLS_SIDE);
                 return interfaces::open_single_tab(self, &manager, &side).map(|_| ());
             }
+            // TeleTabInterface's onOpen(400) (super::study).
+            if callback.value::<super::study::TabletOpen>().is_some() {
+                let p = self.current()?;
+                if let Some(result) = self.study_open_listener(&callback, &p) {
+                    return result;
+                }
+            }
             // SilverCraftingListener's onOpen(438)
             // (super::items::crafting_stations).
             if let Some(result) = self.silver_open_listener(&callback) {

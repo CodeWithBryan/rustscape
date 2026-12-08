@@ -565,5 +565,86 @@ interface InteractionListener {
     fun defineListeners()
 }'''
 
+# ------------------------------------------------------------------ the doors
+# The unchanged ConstructionDoorPlugin over DoorActionHandler's original open, openFence, getRotationPoint,
+# getAdjacentDoor and getSecondDoor (inserted at generation time); RegionManager, Scenery, SceneryBuilder and the
+# restore pulse are the dynamic-regions set's.
+OWN['core/game/global/action/DoorActionHandler.java'] = '''package core.game.global.action;
+import core.game.node.entity.Entity;
+import core.game.node.scenery.Scenery;
+import core.game.node.scenery.SceneryBuilder;
+import core.game.world.map.Direction;
+import core.game.world.map.Location;
+import core.game.world.map.RegionManager;
+import java.awt.Point;
+public final class DoorActionHandler{
+ /* ORIGINAL_DOOR_OPEN */
+ /* ORIGINAL_DOOR_OPEN_FENCE */
+ /* ORIGINAL_DOOR_ROTATION_POINT */
+ /* ORIGINAL_DOOR_ADJACENT */
+ /* ORIGINAL_DOOR_SECOND */
+}'''
+
+# ------------------------------------------------------------------ the study
+# The unchanged LecternPlugin (with TeleTabInterface), TelescopePlugin and MagicStaff over these: the player's
+# spellbook ("spellbook", default 192), bones-to-peaches flag ("peaches"), worn items ("equipment") and the diary
+# (recorded "diary"); Entity.lock() records "lock" with no ticks; sendMessages records each message;
+# InterfaceListener.onOpen keeps its handler, which Interfaces.open runs as the InterfaceManager does; Skills.MAGIC;
+# TeleTabsListener.TeleTabs holds only the tablets' item ids, PlagueCityListeners only the attribute name,
+# DiaryType only VARROCK; ShootingStarPlugin.getStar() is a star whose ticks the case answers ("starTicks").
+OWN['core/game/node/entity/Entity.java'] = OWN['core/game/node/entity/Entity.java'].replace(
+    ' public void lock(int ticks){oracle.Support.emit("lock",name,ticks);}',
+    ' public void lock(int ticks){oracle.Support.emit("lock",name,ticks);}\n public void lock(){oracle.Support.emit("lock",name);}')
+OWN['core/game/node/entity/player/Player.java'] = OWN['core/game/node/entity/player/Player.java'].replace(
+    ' public Holder getEquipment(){throw new UnsupportedOperationException();}',
+    ''' public Worn getEquipment(){return wornObject;}
+ public final Worn wornObject=new Worn();
+ public static class Worn extends Holder{public final java.util.Set<Integer> ids=new java.util.TreeSet<>();
+  public boolean containsAtLeastOneItem(int[] items){for(int i:items)if(ids.contains(i))return true;return false;}}
+ public int spellBook=192;public boolean peaches;
+ public Book getSpellBookManager(){return new Book(this);}
+ public static class Book{private final Player owner;Book(Player p){owner=p;}public int getSpellBook(){return owner.spellBook;}}
+ public Saved getSavedData(){return new Saved(this);}
+ public static class Saved{public final Activity activityData;Saved(Player p){activityData=new Activity(p);}}
+ public static class Activity{private final Player owner;Activity(Player p){owner=p;}public boolean isBonesToPeaches(){return owner.peaches;}}
+ public Diaries getAchievementDiaryManager(){return new Diaries();}
+ public static class Diaries{public void finishTask(Player p,core.game.node.entity.player.link.diary.DiaryType t,int level,int task){oracle.Support.emit("diary",p.getName(),t.name(),level,task);}}
+ public void sendMessages(String... messages){for(String m:messages)oracle.Support.emit("message",name,m);}''').replace(
+    '  public core.game.component.Component open(core.game.component.Component c){oracle.Support.emit("openComponent",owner.getName(),c.getId());return c;}',
+    '  public core.game.component.Component open(core.game.component.Component c){oracle.Support.emit("openComponent",owner.getName(),c.getId());oracle.Support.opened(owner,c);return c;}')
+OWN['core/game/node/entity/skill/Skills.java'] = OWN['core/game/node/entity/skill/Skills.java'].replace(
+    ' public static final int PRAYER=5,FARMING=19,CONSTRUCTION=22;', ' public static final int PRAYER=5,MAGIC=6,FARMING=19,CONSTRUCTION=22;')
+OWN['core/game/interaction/InterfaceListener.kt'] = OWN['core/game/interaction/InterfaceListener.kt'].replace(
+    '''        oracle.Support.onInterface(componentID, handler)
+    }''', '''        oracle.Support.onInterface(componentID, handler)
+    }
+    fun onOpen(componentID: Int, handler: (player: Player, component: Component) -> Boolean) {
+        oracle.Support.onOpen(componentID, handler)
+    }''')
+OWN['content/global/handlers/item/TeleTabsListener.kt'] = '''package content.global.handlers.item
+class TeleTabsListener {
+    enum class TeleTabs(val item: Int) {
+        ADDOUGNE_TELEPORT(8011), CAMELOT_TELEPORT(8010), FALADOR_TELEPORT(8009), LUMBRIDGE_TELEPORT(8008),
+        VARROCK_TELEPORT(8007), WATCH_TOWER_TELEPORT(8012)
+    }
+}
+'''
+OWN['content/region/kandarin/ardougne/quest/plaguecity/PlagueCityListeners.kt'] = '''package content.region.kandarin.ardougne.quest.plaguecity
+class PlagueCityListeners {
+    companion object {
+        const val ARDOUGNE_TELE_ATTRIBUTE = "/save:Ardougne:teleport"
+    }
+}
+'''
+OWN['core/game/node/entity/player/link/diary/DiaryType.java'] = 'package core.game.node.entity.player.link.diary;public enum DiaryType{VARROCK}'
+OWN['content/global/activity/shootingstar/ShootingStarPlugin.kt'] = '''package content.global.activity.shootingstar
+class ShootingStar(var ticks: Int)
+class ShootingStarPlugin {
+    companion object {
+        @JvmStatic fun getStar(): ShootingStar = ShootingStar(oracle.Support.answer("starTicks", 0))
+    }
+}
+'''
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

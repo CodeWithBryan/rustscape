@@ -20,6 +20,7 @@ use rs09_server::{
             furnish::{self, BuildPulse, Furnish, Spot},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
             servant::{self, Expression, Fetch, Return, Servants, Speaker, Talk},
+            study::{self, Study, StudyPulse, TabletPulse, TelescopePulse},
             visit::{self, House, Visit},
         },
         doors::{self, Location},
@@ -115,6 +116,10 @@ struct Player {
     bank: BTreeMap<i32, i32>,
     /// The chapel model: the direction (Direction.get's value).
     direction: i32,
+    /// The study model: the spellbook, the bones-to-peaches flag, worn items.
+    spellbook: i32,
+    peaches: bool,
+    equipment: Vec<i32>,
 }
 impl Player {
     fn contains(&self, id: i32, amount: i32) -> bool {
@@ -176,6 +181,12 @@ enum Pending {
     Offering(String, Offering),
     /// SceneryBuilder$2: the constructed object, the ticks passed and the delay.
     Restore(doors::Handle, i32, i32),
+    /// LecternPlugin$handle$1 on the world pulser.
+    Study(String, StudyPulse),
+    /// TeleTabInterface's Pulse(1) on the player's pulse manager.
+    Tablets(String, TabletPulse),
+    /// TelescopePlugin's Pulse(2, player), with the ticks passed.
+    Telescope(String, TelescopePulse, i32),
 }
 
 /// A servant NPC (the Servant object of a house's manager).
@@ -249,6 +260,8 @@ pub struct Model {
     /// registered; the "randomBetween" answer.
     chapel: bool,
     random_between: Option<i32>,
+    study: bool,
+    star_ticks: i32,
 }
 
 /// The open dialogue plugin.
@@ -314,9 +327,15 @@ impl Model {
         if v.is_null() {
             return Ok(None);
         }
-        if v[0] == "BASE" {
+        if v[0] == "BASE" || v[0] == "DBASE" {
             // Support.location: a house never built is a NullPointerException.
-            let house = self.houses["owner"].regions().house.ok_or(Error::Null)?;
+            let regions = self.houses["owner"].regions();
+            let house = if v[0] == "BASE" {
+                regions.house
+            } else {
+                regions.dungeon
+            }
+            .ok_or(Error::Null)?;
             let [x, y, z] = dynamic::base_location(&house).coordinates();
             let dz = v.get(3).map_or(0, num);
             return Ok(Some(Location::new(x + num(&v[1]), y + num(&v[2]), z + dz)));
@@ -518,6 +537,25 @@ impl Model {
                                     self.rest.events.push(json!(["stackTrace"]));
                                 }
                             }
+                            Pending::Study(name, mut pulse) => match pulse.pulse(self, &name) {
+                                Ok(true) => {}
+                                Ok(false) => self.queue.push(Pending::Study(name, pulse)),
+                                Err(_) => self.rest.events.push(json!(["stackTrace"])),
+                            },
+                            Pending::Tablets(name, mut pulse) => match pulse.pulse(self, &name) {
+                                Ok(true) => {}
+                                Ok(false) => self.queue.push(Pending::Tablets(name, pulse)),
+                                Err(_) => self.rest.events.push(json!(["stackTrace"])),
+                            },
+                            Pending::Telescope(name, pulse, passed) => {
+                                if passed + 1 < 2 {
+                                    self.queue.push(Pending::Telescope(name, pulse, passed + 1));
+                                    continue;
+                                }
+                                if pulse.pulse(self, &name).is_err() {
+                                    self.rest.events.push(json!(["stackTrace"]));
+                                }
+                            }
                             Pending::Offering(name, mut pulse) => {
                                 // Pulse(1): the body every tick.
                                 let done = match pulse.pulse(self, &name) {
@@ -581,6 +619,9 @@ impl Model {
                 let interface = a.get("interface").map_or(396, num);
                 if interface == 402 {
                     return Ok(json!(rooms::room_button(self, &p, num(&a["button"]))?));
+                }
+                if interface == study::TABLET_INTERFACE {
+                    return Ok(json!(study::button(self, &p, num(&a["button"]))?));
                 }
                 assert_eq!(
                     interface, 396,
@@ -703,6 +744,35 @@ impl Model {
                 let id = object.read().id;
                 if chapel::BURNERS.contains(&id) && a["option"] == "light" {
                     json!(chapel::light(self, &p, &object)?)
+                } else {
+                    Value::Null
+                }
+            }
+            "door" => {
+                // The option handler on the scenery's definition:
+                // ConstructionDoorPlugin's options on its ids, else none.
+                let object = self.object_arg(a)?.ok_or(Error::Null)?;
+                let id = object.read().id;
+                let option = a["option"].as_str().unwrap();
+                if self.study && study::LECTERNS.contains(&id) && option == "study" {
+                    return Ok(json!(study::study(self, &p, id)?));
+                }
+                if self.study && study::TELESCOPES.contains(&id) && option == "observe" {
+                    return Ok(json!(study::observe(self, &p, &object)?));
+                }
+                let registered = !self.study
+                    && construction::door::registrations()
+                        .into_iter()
+                        .any(|(door, options)| door == id && options.contains(&option));
+                if registered {
+                    let node = self.players[&p].node.node;
+                    json!(
+                        construction::door::handle(&mut DoorHost(self), node, &object, option)
+                            .map_err(|e| match e {
+                                doors::Error::Null => Error::Null,
+                                other => Error::Service(format!("{other:?}")),
+                            })?
+                    )
                 } else {
                     Value::Null
                 }
@@ -959,7 +1029,7 @@ impl Model {
                             .collect::<Vec<_>>()
                     );
                 }
-                if self.furnish || self.servants || self.chapel {
+                if self.furnish || self.servants || self.chapel || self.study {
                     let items: Vec<_> = p
                         .inventory
                         .iter()
@@ -1489,6 +1559,11 @@ impl Furnish for Model {
     }
     fn open_component(&mut self, player: &String, id: i32) -> Result<()> {
         self.emit("openComponent", vec![json!(player), json!(id)]);
+        if self.study && id == study::TABLET_INTERFACE {
+            // InterfaceManager.open: TeleTabInterface's onOpen(400).
+            let opened = study::opened(self, player)?;
+            self.emit("onOpen", vec![json!(player), json!(id), json!(opened)]);
+        }
         Ok(())
     }
     fn close_interface(&mut self, player: &String) -> Result<()> {
@@ -2051,7 +2126,11 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         servant_npcs: BTreeMap::new(),
         ended: false,
         chapel: input["chapel"] == json!(true),
+        study: input["study"] == json!(true),
         random_between: input["answers"]["randomBetween"].as_i64().map(|v| v as i32),
+        star_ticks: input["answers"]["starTicks"]
+            .as_i64()
+            .map_or(0, |v| v as i32),
     };
     for p in input["players"].as_array().unwrap() {
         let name = p["name"].as_str().unwrap().to_owned();
@@ -2081,8 +2160,22 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
                     .map(|(k, v)| (k.parse().unwrap(), num(v)))
                     .collect(),
                 direction: p.get("direction").map_or(-1, num),
+                spellbook: p.get("spellbook").map_or(192, num),
+                peaches: p["peaches"] == json!(true),
+                equipment: p
+                    .get("equipment")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .map(num)
+                    .collect(),
             },
         );
+        if let Some(attributes) = p.get("attributes").and_then(Value::as_object) {
+            for (k, v) in attributes {
+                model.player(&name).attributes.insert(k.clone(), v.clone());
+            }
+        }
         for item in p
             .get("inventory")
             .and_then(Value::as_array)
@@ -2121,6 +2214,177 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         steps.push(Value::Object(s));
     }
     Value::Array(steps)
+}
+
+impl Study for Model {
+    fn set_lectern(&mut self, player: &String, id: i32) -> Result<()> {
+        self.emit(
+            "setAttribute",
+            vec![json!(player), json!(study::LECTERN_ATTRIBUTE), json!(id)],
+        );
+        self.player(player)
+            .attributes
+            .insert(study::LECTERN_ATTRIBUTE.into(), json!(id));
+        Ok(())
+    }
+    fn lectern(&mut self, player: &String) -> Result<Option<i32>> {
+        Ok(self.players[player]
+            .attributes
+            .get(study::LECTERN_ATTRIBUTE)
+            .and_then(Value::as_i64)
+            .map(|v| v as i32))
+    }
+    fn spellbook(&mut self, player: &String) -> Result<i32> {
+        Ok(self.players[player].spellbook)
+    }
+    fn bones_to_peaches(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].peaches)
+    }
+    fn ardougne_unlocked(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player]
+            .attributes
+            .get("/save:Ardougne:teleport")
+            == Some(&json!(true)))
+    }
+    fn equipment_has_any(&mut self, player: &String, ids: &[i32]) -> Result<bool> {
+        Ok(ids
+            .iter()
+            .any(|i| self.players[player].equipment.contains(i)))
+    }
+    fn lock_forever(&mut self, player: &String) -> Result<()> {
+        self.emit("lock", vec![json!(player)]);
+        Ok(())
+    }
+    fn submit_study(&mut self, player: &String, pulse: StudyPulse) -> Result<()> {
+        self.emit(
+            "submit",
+            vec![
+                json!("content.global.skill.construction.decoration.study.LecternPlugin$handle$1"),
+                json!(1),
+            ],
+        );
+        self.queue.push(Pending::Study(player.clone(), pulse));
+        Ok(())
+    }
+    fn run_tablets(&mut self, player: &String, pulse: TabletPulse) -> Result<()> {
+        self.emit("runPulse", vec![json!(player), json!("content.global.skill.construction.decoration.study.LecternPlugin$TeleTabInterface$defineInterfaceListeners$2$1"), json!(1)]);
+        self.queue.push(Pending::Tablets(player.clone(), pulse));
+        Ok(())
+    }
+    fn varrock_diary(&mut self, player: &String) -> Result<()> {
+        self.emit(
+            "diary",
+            vec![json!(player), json!("VARROCK"), json!(2), json!(8)],
+        );
+        Ok(())
+    }
+    fn star_ticks(&mut self) -> Result<i32> {
+        Ok(self.star_ticks)
+    }
+    fn study_random(&mut self, min: i32, max: i32) -> Result<i32> {
+        let v = self.random_between.unwrap_or(min);
+        self.emit("randomBetween", vec![json!(min), json!(max), json!(v)]);
+        Ok(v)
+    }
+    fn submit_telescope(&mut self, player: &String, pulse: TelescopePulse) -> Result<()> {
+        self.emit(
+            "submit",
+            vec![
+                json!(
+                    "content.global.skill.construction.decoration.study.TelescopePlugin$handle$1$1"
+                ),
+                json!(2),
+            ],
+        );
+        self.queue
+            .push(Pending::Telescope(player.clone(), pulse, 0));
+        Ok(())
+    }
+    fn telescope_dialogue(&mut self, player: &String, lines: &[&str]) -> Result<()> {
+        self.emit("dialogue", vec![json!(player), json!(lines)]);
+        Ok(())
+    }
+}
+
+/// `DoorActionHandler.open` and `getSecondDoor` over the house scene:
+/// SceneryBuilder's temporary replace with its restore pulse on the
+/// fixed-order pulser.
+struct DoorHost<'a>(&'a mut Model);
+macro_rules! no_door {
+    ($($name:ident($($arg:ident: $ty:ty),*) -> $ret:ty;)*) => {
+        $(fn $name(&mut self, $($arg: $ty),*) -> doors::Result<$ret> {
+            Err(doors::Error::Binding(concat!("ConstructionDoorPlugin does not reach ", stringify!($name)).into()))
+        })*
+    };
+}
+impl doors::Context for DoorHost<'_> {
+    fn object(&mut self, l: Location, shape: i32) -> doors::Result<Option<doors::Handle>> {
+        doors::Context::object(&mut world!(self.0), l, shape)
+    }
+    fn construct(
+        &mut self,
+        id: i32,
+        l: Location,
+        shape: i32,
+        rotation: i32,
+    ) -> doors::Result<doors::Handle> {
+        doors::Context::construct(&mut world!(self.0), id, l, shape, rotation)
+    }
+    fn replace(
+        &mut self,
+        remove: &doors::Handle,
+        construct: doors::Handle,
+        ticks: Option<i32>,
+        clip: bool,
+    ) -> doors::Result<bool> {
+        use rs09_server::world::scenery::{self, ReplaceMode};
+        let fail = |e: rs09_server::world::scenery::Error| doors::Error::Binding(format!("{e:?}"));
+        let ticks = ticks.ok_or(doors::Error::Null)?;
+        let (location, id, shape) = {
+            let c = construct.read();
+            (c.location.clone(), c.id, c.shape)
+        };
+        let mut world = world!(self.0);
+        let done = scenery::replace(
+            &mut world,
+            Some(remove),
+            Some(&construct),
+            ReplaceMode::Temporary { clip, ticks: -1 },
+        )
+        .map_err(fail)?;
+        if !done || ticks < 0 {
+            return Ok(done);
+        }
+        let constructed = world
+            .object(location, id, shape)
+            .map_err(|e| doors::Error::Binding(e.0))?
+            .ok_or(doors::Error::Null)?;
+        self.0.emit(
+            "submit",
+            vec![
+                json!("core.game.node.scenery.SceneryBuilder$2"),
+                json!(ticks),
+            ],
+        );
+        self.0.queue.push(Pending::Restore(constructed, 0, ticks));
+        Ok(true)
+    }
+    fn is_player(&mut self, _: doors::Entity) -> bool {
+        true
+    }
+    no_door! {
+        config(_id: i32) -> Option<doors::Door>;
+        entity_location(_e: doors::Entity) -> Location;
+        lock(_e: doors::Entity, _ticks: i32) -> ();
+        audio(_e: doors::Entity, _id: i32, _delay: Option<i32>) -> ();
+        message(_e: doors::Entity, _text: &str) -> ();
+        logout_listener(_e: doors::Entity, _l: Option<Location>) -> ();
+        reset_path(_e: doors::Entity) -> ();
+        add_path(_e: doors::Entity, _x: i32, _y: i32) -> ();
+        path_move_near(_e: doors::Entity, _l: Location) -> bool;
+        diary(_e: doors::Entity, _d: doors::Diary, _level: i32, _task: i32) -> ();
+        submit(_p: doors::DoorPulse) -> ();
+    }
 }
 
 impl Chapel for Model {
