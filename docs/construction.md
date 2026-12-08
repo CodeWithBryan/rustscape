@@ -94,7 +94,9 @@ leaves through Leave House to the portal's exit (2953, 3224).
   74 construction cases.
 - For the house region, the visits and the live house also run `cargo test -p rs09-server --test all
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
-  (JDK 11) and the live_world `house` scenario. Preserve the 23 cases and 449 actions.
+  (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
+  `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
+  scenario. Preserve the 23 cases and 449 actions.
 - The house corpus pins: `construct` reserves a fresh area each time (the old regions are torn down by the zone's
   pulse, not by `construct`); the dungeon is built only with a room on z 3 and linked to the house; doors are
   placed and bare hotspots removed only outside building mode; `toggleBuildingMode` expels guests before turning

@@ -1379,17 +1379,3 @@ inputs = [
   "tools/port_construction_tables.py",
   "crates/server/src/world/construction/tables.rs",
 ]
-
-[[check]]
-name = "Reproduce original HouseManager house regions, visits and HouseZone (construction-house)"
-xtask = ["construction-house-oracle", "--check"]
-inputs = [
-  "oracle/construction-house/**",
-  "oracle/activities/generate.py",
-  "oracle/activities/adapters.py",
-  "oracle/dynamic-regions/**",
-  "oracle/global-items2/Boot.java",
-  "oracle/login/generate.py",
-  "oracle/login/kotlin.lock.json",
-  "fixtures/construction-house/**",
-]
