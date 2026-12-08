@@ -1295,6 +1295,17 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original farming (patches, CropGrowth, the patch handlers, compost bins, the tool leprechauns, the farmers)"
+xtask = ["farming-oracle", "--check"]
+inputs = [
+  "oracle/farming/**",
+  "oracle/login/**",
+  "oracle/auth/**",
+  "oracle/bank/**",
+  "fixtures/farming/**",
+]
+
+[[check]]
 name = "Reproduce original Hunter trap framework, netting and impling jars (hunter)"
 xtask = ["hunter-oracle", "--check"]
 always = "compiles the pinned hunter sources under reference/, which the input check cannot track (upstream.lock.json)"
@@ -1328,6 +1339,18 @@ inputs = [
   "oracle/runecrafting/**",
   "oracle/bank/constants.lock.json",
   "fixtures/runecrafting/**",
+]
+
+[[check]]
+name = "Reproduce original Summoning creation: SummoningCreator, SummoningCreationPlugin and ObeliskOptionPlugin (summoning)"
+xtask = ["summoning-oracle", "--check"]
+inputs = [
+  "oracle/summoning/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/summoning/**",
 ]
 
 [[check]]

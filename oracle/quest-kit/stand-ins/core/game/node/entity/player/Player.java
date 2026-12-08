@@ -6,7 +6,7 @@
 // "removeAttribute" (common-verbs' name); getName answers the username unrecorded. The banks, equipment and the
 // recorded Entity calls are the content kit's Player's (getBank the active bank, getBankPrimary, getBankSecondary;
 // sendChat, animate, graphics, visualize, getAnimator). lock(ticks) is recorded as "lock" (Sedridor's teleport
-// of the lost package).
+// of the lost package). getAttribute(key), Entity's one-argument form, records as getAttribute(key, fail) does.
 package core.game.node.entity.player;
 import oracle.Rec;import java.util.*;
 import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
@@ -78,6 +78,8 @@ public class Player extends core.game.node.entity.Entity {
  public boolean graphics(core.game.world.update.flag.context.Graphics g){Rec.emit("graphics",oid,g==null?null:g.rec());return true;}
  public boolean visualize(core.game.world.update.flag.context.Animation a,core.game.world.update.flag.context.Graphics g){Rec.emit("visualize",oid,a==null?null:a.rec(),g==null?null:g.rec());return true;}
  public core.game.node.entity.impl.Animator getAnimator(){return new core.game.node.entity.impl.Animator(oid);}
+ /** Entity.getAttribute(key): recorded as getAttribute(key, fail) is; null when nothing is stored. */
+ @SuppressWarnings("unchecked") public <T> T getAttribute(String key){Rec.emit("getAttribute",oid,key);return (T)attributes.get(key);}
  @SuppressWarnings("unchecked") public <T> T getAttribute(String key,T fail){Rec.emit("getAttribute",oid,key);Object v=attributes.get(key);return v==null?fail:(T)v;}
  @Override public void dispatch(Event e){Rec.emit("event",oid,oracle.Describe.event(e));super.dispatch(e);}
  @Override public void hook(Class<?> event,EventHook hook){Rec.emit("hook",oid,event.getSimpleName());super.hook(event,hook);}

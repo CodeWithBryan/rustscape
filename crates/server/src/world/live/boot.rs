@@ -598,6 +598,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_wares()?;
     live.install_crafting_stations()?;
     live.install_crafting_jewellery()?;
+    // SummoningCreationPlugin, ObeliskOptionPlugin and CS2Mapping 1186
+    // from the enum archive (super::items::summoning).
+    let enums = Archive::open(store.clone(), 17, None, Limits::default()).ok();
+    live.install_summoning(enums.as_ref())?;
+    live.install_training_room()?;
     live.install_crafting_leather()?;
     live.install_crafting_pottery()?;
     live.install_cooking_recipes()?;
@@ -614,9 +619,17 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_lights()?;
     live.install_herblore_tools()?;
     live.install_stalls()?;
+    live.install_farming()?;
+    live.install_patch_options()?;
+    live.install_dig_up_dialogue()?;
+    live.install_sacks()?;
     live.install_hunter()?;
     // ImplingJarListener (an InteractionListener of the contentInterfaces scan).
     live.install_impling_jars()?;
+    // PitfallListeners (an InteractionListener of the contentInterfaces scan).
+    live.install_pitfalls()?;
+    // CommonKebbitEast and PolarKebbitHunting (HunterTracking plugins).
+    live.install_tracking()?;
     live.install_runecrafting()?;
     live.install_houses()?;
     live.round.runecrafting.formula_revision =

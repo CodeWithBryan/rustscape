@@ -360,7 +360,10 @@ impl Live {
             return result.map_err(fail);
         }
         // NPC.tick() with a subclass's override (super::subclasses).
-        self.npc_class_tick(npc).map_err(fail)
+        self.npc_class_tick(npc).map_err(fail)?;
+        // HunterNPC.tick's imp teleport after super.tick() (super::items::hunter).
+        self.hunter_imp_roll(npc.node(), crate::world::hunter::data::IMP_TICK_CHANCE)
+            .map_err(fail)
     }
     /// Records an NPC step's outcome against the NPC and logs a failure
     /// (rate limited, super::faults); the failure is not passed on.
@@ -1780,6 +1783,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.with_object_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // The farming handlers' pulses (super::items::farming).
+            if let Some(result) = self.farming_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // The cooking pulses (super::items::cooking).
             if let Some(result) = self.cooking_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -1866,6 +1873,10 @@ impl driver::Host<P> for Live {
             }
             // JewelleryPulse (super::items::crafting_jewellery).
             if let Some(result) = self.crafting_jewellery_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // CreatePulse (super::items::summoning).
+            if let Some(result) = self.summoning_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // SoftCraftPulse, HardCraftPulse and DragonCraftPulse
@@ -2203,6 +2214,7 @@ impl driver::Host<P> for Live {
         self.walk.scene.clear_updates();
         self.inner.combat.projectiles.clear();
         self.clear_scenery_animation_flags();
+        self.clear_graphic_flags();
         Ok(())
     }
     fn ground_items_pulse(&mut self) -> driver::Result<()> {

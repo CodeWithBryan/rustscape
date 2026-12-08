@@ -4,6 +4,7 @@ import content.data.Quests;
 import content.global.handlers.iface.tabs.QuestTabUtils;
 import content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant;
 import content.region.misthalin.lumbridge.quest.runemysteries.RuneMysteries;
+import content.region.asgarnia.taverley.quest.WolfWhistle;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -71,6 +72,20 @@ public class Support {
         Object v = l == null ? null : l.get(String.valueOf(skill));
         return v == null ? 1 : n(v);
     }
+    public static int dynamic(int skill) {
+        Map l = (Map) acting().get("dynamic");
+        Object v = l == null ? null : l.get(String.valueOf(skill));
+        return v == null ? 1 : n(v);
+    }
+    public static int varp(int id) {
+        Map l = (Map) acting().get("varps");
+        Object v = l == null ? null : l.get(String.valueOf(id));
+        return v == null ? 0 : n(v);
+    }
+    public static boolean room() {
+        Object v = acting().get("room");
+        return v == null || Boolean.TRUE.equals(v);
+    }
     public static Player online(String name) {
         List names = (List) input.get("online");
         return names != null && names.contains(name) ? players.get(name) : null;
@@ -105,6 +120,7 @@ public class Support {
         String kind = (String) q.get("kind");
         if ("cooks".equals(kind)) return new CooksAssistant();
         if ("rune".equals(kind)) return new RuneMysteries();
+        if ("wolf".equals(kind)) return new WolfWhistle();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));

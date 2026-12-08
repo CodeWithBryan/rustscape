@@ -460,29 +460,10 @@ impl p::Host for ModernHost<'_> {
         destroyed.map(|_| ()).map_err(bind)
     }
     fn positioned_graphics(&mut self, graphics: Graphics, at: [i32; 3]) -> Result<()> {
-        // PositionedGraphic: the scene position (26) and the graphic (17),
-        // relative to the player's last scene base.
-        let last = self
-            .live
-            .inner
-            .canonical(&self.p)
-            .render
-            .read()
-            .last_scene
-            .clone()
-            .ok_or(Error::Null)?;
-        let [lx, ly, _] = last.coordinates();
-        let scene_x = at[0] - (((lx >> 3) - 6) << 3);
-        let scene_y = at[1] - (((ly >> 3) - 6) << 3);
-        for frame in rs09_protocol::game::updates::positioned_graphic(
-            scene_x,
-            scene_y,
-            0,
-            graphics.id,
-            graphics.height,
-            graphics.delay,
-        ) {
-            self.live.inner.queue_native(&self.p, frame);
+        // PacketDispatch.sendPositionedGraphics (super::graphics).
+        let shape = [graphics.id, graphics.height, graphics.delay];
+        if !self.live.send_positioned_graphic(&self.p, shape, at) {
+            return Err(Error::Null);
         }
         Ok(())
     }

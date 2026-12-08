@@ -519,4 +519,19 @@ pub trait Host {
     ) -> Result<()>;
     /// `player.getSkills().addExperience(skill, experience)`.
     fn add_experience(&mut self, player: Player, skill: i32, experience: f64) -> Result<()>;
+    /// `inInventory(player, id, amount)` (ContentAPI), whose body is
+    /// `player.inventory.contains(id, amount)`.
+    fn api_in_inventory(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `getVarp(player, id)` (ContentAPI): the player's varp, 0 when unset.
+    fn get_varp(&mut self, player: Player, id: i32) -> Result<i32>;
+    /// `player.getSkills().getLevel(skill)`: the dynamic level.
+    fn skill_level(&mut self, player: Player, skill: i32) -> Result<i32>;
+    /// `player.getSkills().getStaticLevel(skill)`.
+    fn static_level(&mut self, player: Player, skill: i32) -> Result<i32>;
+    /// `player.getInventory().add(new Item(id, amount), player)`: the item
+    /// added, or dropped where the player stands
+    /// (`GroundItemManager.create(item, player)`) and false.
+    fn inventory_add(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `player.getInterfaceManager().openInfoBars()`.
+    fn open_info_bars(&mut self, player: Player) -> Result<()>;
 }

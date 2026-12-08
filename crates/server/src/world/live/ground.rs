@@ -159,9 +159,12 @@ impl chunk_sync::Context for Sync<'_> {
         buffer: &Buffer,
         _: &NodeHandle,
     ) -> chunk_sync::Result<()> {
-        // ProjectileUpdateFlag (combat/projectiles.rs) and
-        // AnimateObjectUpdateFlag (items/agility.rs) are the foreign chunk
-        // flags the live world makes.
+        // ProjectileUpdateFlag (combat/projectiles.rs),
+        // AnimateObjectUpdateFlag (items/agility.rs) and GraphicUpdateFlag
+        // (graphics.rs) are the foreign chunk flags the live world makes.
+        if super::graphics::owns_flag(id) {
+            return self.0.write_graphic_flag(id, buffer);
+        }
         if super::combat::projectiles::Projectiles::owns(id) {
             return self.0.write_projectile_flag(id, buffer);
         }

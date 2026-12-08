@@ -53,6 +53,8 @@ pub struct PendingArrival {
 /// The holder of this install round's state ([`super::host::Live::round`]).
 #[derive(Default)]
 pub struct Round {
+    /// `Graphics.send` at a location (super::graphics).
+    pub graphics: super::graphics::GraphicFlags,
     pub talk: super::talk::TalkWorld,
     pub trade: super::trading::TradeWorld,
     pub follow: super::follow::FollowWorld,
@@ -86,6 +88,8 @@ pub struct Round {
     /// The battlestaff task and the two glass pulses
     /// (super::items::crafting_wares).
     pub crafting_wares: super::items::crafting_wares::CraftingWaresWorld,
+    /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
+    pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
     pub crafting_jewellery: super::items::crafting_jewellery::CraftingJewelleryWorld,
     /// The three leather pulses (super::items::crafting_leather).
@@ -116,6 +120,8 @@ pub struct Round {
     pub pick_doors: Option<crate::definitions::option_handler::Handle>,
     /// ThievingOptionPlugin and StallThiefPulse (super::items::stalls).
     pub stalls: super::items::stalls::StallWorld,
+    /// The farming handlers' pulses (super::items::farming).
+    pub farming: super::items::farming::FarmWorld,
     /// RunecraftingPlugin and EssenceTeleport (super::items::runecrafting).
     pub runecrafting: super::items::runecrafting::RunecraftingWorld,
     /// FurnaceOptionPlugin and SmeltingInterface (super::items::smelting).

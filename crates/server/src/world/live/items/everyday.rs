@@ -1117,6 +1117,7 @@ impl super::super::host::Live {
         let mut barbarian_mix = false;
         let mut silver_stringing = false;
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
+        let mut leprechaun_interface = false;
         let mut silver_crafting = false;
         let mut rockslug = false;
         let mut log_fletching = false;
@@ -1236,6 +1237,104 @@ impl super::super::host::Live {
                 item_on_npc::define(&registry, class).map_err(|e| format!("{name}: {e:?}"))?;
                 npc_registered.push(class);
             }
+            if name == crate::world::farming::actions::USE_CLASS {
+                // UseWithPatchHandler.defineListeners (super::farming).
+                registry
+                    .add_use_arrays(
+                        listeners::Kind::Scenery.ordinal(),
+                        &crate::world::farming::actions::allowed_nodes(),
+                        &crate::world::farming::data::patch_nodes(),
+                        listeners::Function::new(
+                            listeners::FunctionKind::UseWith,
+                            name,
+                            super::farming::PatchUse,
+                        ),
+                    )
+                    .map_err(|e| format!("{name}: {e:?}"))?;
+            }
+            if name == crate::world::farming::compost::USE_CLASS {
+                // UseWithBinHandler.defineListeners (super::farming).
+                registry
+                    .add_use_arrays(
+                        listeners::Kind::Scenery.ordinal(),
+                        &crate::world::farming::compost::allowed_nodes(),
+                        &crate::world::farming::compost::BIN_NODES.collect::<Vec<_>>(),
+                        listeners::Function::new(
+                            listeners::FunctionKind::UseWith,
+                            name,
+                            super::farming::BinUse,
+                        ),
+                    )
+                    .map_err(|e| format!("{name}: {e:?}"))?;
+            }
+            if name == crate::world::farming::seedlings::LISTENER_CLASS {
+                // SeedlingListener.defineListeners (super::seedlings): two
+                // onUseWith(IntType.ITEM, ...).
+                let seeds: Vec<i32> = crate::world::farming::seedlings::TREE_SEEDS
+                    .iter()
+                    .map(|(seed, _)| *seed)
+                    .collect();
+                let uses: [(&[i32], &[i32]); 2] = [
+                    (&seeds, &[crate::world::farming::seedlings::PLANT_POT]),
+                    (
+                        &crate::world::farming::seedlings::TREE_SEEDLINGS,
+                        &crate::world::farming::seedlings::WATERING_CANS,
+                    ),
+                ];
+                for (index, (used, with)) in uses.into_iter().enumerate() {
+                    registry
+                        .add_use_arrays(
+                            listeners::Kind::Item.ordinal(),
+                            used,
+                            with,
+                            listeners::Function::new(
+                                listeners::FunctionKind::UseWith,
+                                name,
+                                super::seedlings::SeedUse(index),
+                            ),
+                        )
+                        .map_err(|e| format!("{name}: {e:?}"))?;
+                }
+            }
+            if name == crate::world::farming::leprechaun::NOTER_CLASS {
+                // LeprechaunNoter.defineListeners (super::leprechaun).
+                registry
+                    .add_any(
+                        listeners::Kind::Npc.ordinal(),
+                        &crate::world::farming::leprechaun::LEPRECHAUNS,
+                        listeners::Function::new(
+                            listeners::FunctionKind::UseWith,
+                            name,
+                            super::leprechaun::NoterUse,
+                        ),
+                    )
+                    .map_err(|e| format!("{name}: {e:?}"))?;
+            }
+            if name == crate::world::farming::farmers::HANDLER_CLASS {
+                // FarmerPayOptionHandler.defineListeners (super::farmers):
+                // on(IntType.NPC, ...) twice.
+                for (options, index) in crate::world::farming::farmers::PAY_OPTIONS {
+                    let options: Vec<Vec<u16>> =
+                        options.iter().map(|o| o.encode_utf16().collect()).collect();
+                    registry
+                        .add_generics(
+                            &casing,
+                            &options,
+                            listeners::Kind::Npc.ordinal(),
+                            listeners::Function::new(
+                                listeners::FunctionKind::On,
+                                name,
+                                super::farmers::FarmerPay(index),
+                            ),
+                        )
+                        .map_err(|e| format!("{name}: {e:?}"))?;
+                }
+            }
+            if name == crate::world::farming::leprechaun::INTERFACE_CLASS {
+                // ToolLeprechaunInterface.defineInterfaceListeners: keyed
+                // by component, so its place is not observable.
+                leprechaun_interface = true;
+            }
             if let Some(class) = item_on_object::Class::named(name) {
                 // super::withobject.
                 item_on_object::define(&registry, &casing, class)
@@ -1313,6 +1412,9 @@ impl super::super::host::Live {
         // SilverStringingListener.
         if battlestaff {
             self.define_battlestaff_listener()?;
+        }
+        if leprechaun_interface {
+            self.define_leprechaun_interface()?;
         }
         if glass {
             self.define_glass_listener()?;
@@ -1456,6 +1558,18 @@ impl super::super::host::Live {
                 used,
                 Some(with),
             ));
+        }
+        if f.value::<super::farming::PatchUse>().is_some() {
+            return Some(self.patch_use(player, used, with).map_err(bind));
+        }
+        if f.value::<super::leprechaun::NoterUse>().is_some() {
+            return Some(self.noter_use(player, used, with).map_err(bind));
+        }
+        if f.value::<super::farming::BinUse>().is_some() {
+            return Some(self.bin_use(player, used, with).map_err(bind));
+        }
+        if let Some(which) = f.value::<super::seedlings::SeedUse>() {
+            return Some(self.seed_use(*which, player, used, with).map_err(bind));
         }
         if f.value::<super::super::slayer::SaltUse>().is_some() {
             // RockSlug.handleSaltUsage (super::super::slayer).

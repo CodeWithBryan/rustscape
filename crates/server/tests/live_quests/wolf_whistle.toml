@@ -1,0 +1,459 @@
+# Wolf Whistle (docs/wolf-whistle.md) in the live world: a fresh character hears Pikkupstix's story
+# in his house in Taverley and starts the quest (stage 10), hears the reminder, then, from stage
+# 30 (`set`), hands over the two wolf bones and gets the supplies and the trapdoor key (40),
+# shows the spirit wolf pouch and howl scroll (50), and, from stage 60 (`set`), hears the rest and
+# finishes with the reward screen and the point. Stages 10 -> 20 and 50 -> 60 are FluffyCutscene's,
+# and the activity framework is not installed in --world (docs/activities.md): climbing the stairs
+# at those stages is refused by name (the `summoning` scenario's training room part), so the
+# scenario sets them. The bones, pouch and scroll come with the character; the pouch and scroll
+# are made at the obelisk in the `summoning` scenario.
+quest = "WOLF_WHISTLE"
+npc = 6971
+at = [2925, 3443, 0]
+character = "wolfquest"
+inventory = [[0, 2859, 1], [1, 2859, 1], [2, 12047, 1], [3, 12425, 1]]
+# WolfWhistle.getConfig: varp 1178 is 5 during the quest (the trapdoor stays shut here: no 4096)
+# and 32989 once done from 5.
+configs = [[0, 1178, 0], [10, 1178, 5], [40, 1178, 5], [50, 1178, 5], [100, 1178, 32989]]
+
+[[step]]
+press = "talk"
+expect = "You there! What are you doing here, as if I didn't"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm just a passing adventurer. Who are you?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Who am I? My dear boy, I just so happen to be one"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Wow, I don't meet that many celebrities."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What do you do here?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, firstly, I-"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "There is a loud crash from upstairs, followed by the"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "Confound you, lapine menace!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What was that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That was the sound of my carefully arranged room"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Wait, I'm good with monsters. Do you want me to go"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, yes, but it's a little more complicated than"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How complicated can it be?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "A resounding crash comes from upstairs."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Complicated enough for me to waste time explaining it"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Tell me, have you ever heard of Summoning?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Not really."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, some of the concepts I am about to discuss might"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "There is a series of loud crunches from upstairs."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Gah! That better not be my wardrobe!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Summoners are able to call upon animal familiars for a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Beneath this house is a monument - an obelisk - that"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "A loud gnawing begins upstairs."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "I chased it upstairs, but I didn't have the necessary"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I sent my assistant, Stikklebrix, out to bring me what"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "If I leave this house, it will come down here,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "The gnawing stops. There is a crash."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "How fast can it multiply?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Like a rabbit, because it is-"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "A rabbit!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well yes, rabbit-like, but-"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh, don't worry, I'll deal with this myself. One"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Very well, young fool. You go see how well you do"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "talk"
+expect = "Have you met the monster upstairs?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "No, not yet."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What are you waiting for? I need to get"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Sorry, I'll go right now."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+set = 30
+
+[[step]]
+press = "talk"
+expect = "I have the wolf bones right here."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Splendid, dear boy."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here are the pouches, spirit shards and charms you"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "What are these things?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, the wolf bones, spirit shards and gold charms"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The wolf bones give a solidity to the spirit, the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "You will first need to make two Summoning pouches:"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "perform a fear-inducing Howl special move."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Okay, I think I understood that. So, how do I get the"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, you stand before the obelisk with the charms,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "the pouch, mixing with the spirits of a familiar to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Creating a scroll is a similar process. By using a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Once you have a spirit wolf pouch and some Howl"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It all sounds simple enough."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+[[step]]
+press = "talk"
+expect = "Here is the pouch and scroll."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Wonderful! Now, all you have to do is go upstairs and"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "That's it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's that simple. The spirit wolf will, when you use"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "often lend you its powers."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What sort of powers?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, for a start, it has the ability to perform a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "scared that it will retreat to its spiritual plane,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Great! So, how will I make it perform that Summoning"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "All you need to do is use the special move button in"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "What a relief!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I think that I have talked enough. Now you have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Wish me luck!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 50
+
+[[step]]
+press = "talk"
+expect = "Hurry up! Go remove the wolpertinger at last!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+set = 60
+
+[[step]]
+press = "talk"
+expect = "Feeling refreshed?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yeah, that does feel a lot better!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Won't my energy renew on its own?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Not really. Your Summoning skill points need to be"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "The special move bar is like your special attack bar,"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "To help you on your way, I can tell you that I know"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "One is guarded by the ogres in Gu'Tanoth, and the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks for the information."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My dear boy, it was nothing."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, from your actions, you have proved yourself"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Speak to me on the subject if you wish to learn more"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Here is a little something to help you start your"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thanks!"
+chatbox = 64
+
+[[step]]
+press = "next"
+reward = ["1 Quest Points", "276 Summoning XP", "Access to the Summoning"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+

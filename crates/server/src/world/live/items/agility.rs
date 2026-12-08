@@ -912,16 +912,9 @@ impl Host for Agile<'_> {
                 rotation: o.rotation,
             }
         };
-        let world = &mut self.live.round.agility;
-        let key = ANIMATION_BASE + world.next_animated;
-        world.next_animated += 1;
-        world.animated.insert(key, (animated, id));
-        let chunk = gm::Context::chunk(self.live, loc(object.location)).map_err(fail)?;
-        let live = &mut *self.live;
-        chunk_sync::flag_with(&chunk, Some(Shared::new(Flag::Foreign(key))), &mut |c| {
-            gm::Context::flagged(live, c).map_err(|e| chunk_sync::Error::Binding(format!("{e:?}")))
-        })
-        .map_err(fail)
+        self.live
+            .flag_scenery_animation(animated, id)
+            .map_err(Error::Binding)
     }
     fn barcrawl_finished(&mut self) -> Result<bool> {
         unbound("BarcrawlManager.isFinished (quest content)")
@@ -1523,6 +1516,40 @@ impl Live {
         Some(result.map_err(bind))
     }
 
+    /// `ForceMovement.run(player, start, destination, WALK_ANIMATION,
+    /// animation, direction, pathSpeed)` for other content (the pitfall's
+    /// jump): the movement is a world pulse kept and run as a shortcut's
+    /// plain ForceMovement is.
+    pub fn force_movement_run(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        destination: fm::Location,
+        animation: i32,
+        direction: fm::Direction,
+        speed: i32,
+    ) -> Bound<()> {
+        let statics = self.round.agility.statics.clone().unwrap_or_default();
+        let walk = statics.walk_animation.clone();
+        let mut host = Agile::new(self, Some(p.clone()));
+        let form = fm::RunForm::PathSpeed(
+            Some(walk),
+            Some(fm::create_animation(animation)),
+            Some(direction),
+            speed,
+        );
+        let ran = fm::run_static(
+            &mut host,
+            &statics,
+            Some(p.node()),
+            Some(start),
+            Some(destination),
+            form,
+        );
+        self.inner.drain(p);
+        ran.map(|_| ()).map_err(bind)
+    }
+
     /// SteppingStoneShortcut's queued script.
     pub fn agility_stepping_queued(
         &mut self,
@@ -1645,6 +1672,26 @@ impl Live {
         Ok(())
     }
 
+    /// `sendSceneryAnimation(object, animation)` with the global flag: an
+    /// AnimateObjectUpdateFlag on the object's chunk (also summoning's
+    /// CreatePulse, super::summoning).
+    pub fn flag_scenery_animation(
+        &mut self,
+        animated: crate::world::command_packets::AnimatedObject,
+        id: i32,
+    ) -> std::result::Result<(), String> {
+        let location = loc(animated.location);
+        let world = &mut self.round.agility;
+        let key = ANIMATION_BASE + world.next_animated;
+        world.next_animated += 1;
+        world.animated.insert(key, (animated, id));
+        let chunk = gm::Context::chunk(self, location).map_err(|e| format!("{e:?}"))?;
+        chunk_sync::flag_with(&chunk, Some(Shared::new(Flag::Foreign(key))), &mut |c| {
+            gm::Context::flagged(self, c).map_err(|e| chunk_sync::Error::Binding(format!("{e:?}")))
+        })
+        .map_err(|e| format!("{e:?}"))
+    }
+
     /// `AnimateObjectUpdateFlag.write(buffer)` for the flag `key`:
     /// `AnimateObjectPacket.write`.
     pub fn write_scenery_animation_flag(
@@ -1675,7 +1722,7 @@ impl Live {
 
 /// Whether a foreign chunk flag key is a scenery animation's.
 pub fn owns_flag(key: usize) -> bool {
-    key >= ANIMATION_BASE
+    key >= ANIMATION_BASE && !super::super::graphics::owns_flag(key)
 }
 
 /// A StileShortcut or grapple handler in the InteractionListeners registry.

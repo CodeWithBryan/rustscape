@@ -80,7 +80,16 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   Scenery, SceneryDefinition, the climb and door handlers, CombatSpell,
   CombatStyle, SpellBookManager, DragonSlayer's `SHIELD`) are in the content
   kit (oracle/content-kit/stand-ins), where a port that does not load them is
-  not affected.
+  not affected;
+- for Wolf Whistle (Pikkupstix): `Container.add(Item, Player)` (recorded
+  `add`, then `groundCreatePlayer` when it fails) and `add(Item...)`,
+  `InterfaceManager.openInfoBars` (recorded `openInfoBars`), the one-argument
+  `Player.getAttribute(key)`, a `ServerConstants.kt` whose `SERVER_NAME` is a
+  `@JvmField`, and ContentAPI's `inInventory` and `getVarp` moved into the
+  overlay's `ContentAPI.kt` (the Java originals reach them through
+  `ContentAPIKt`) with an overlay copy of the kit's `ContentAPIContent.kt`
+  without them, so each still has one definition. These changed the
+  provenance (only) of the four earlier quest corpora.
 
 No new kit op was needed: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module
@@ -120,6 +129,16 @@ class that defines it (`DEFINED_BY`, docs/content-porting.md). The scenario
 `live_quests/rune_mysteries.toml` plays the quest end to end with `goto`
 between the NPCs (docs/rune-mysteries.md).
 
+## 6. Wolf Whistle
+
+`PikkupstixDialogue` (`pikkupstix-dialogue`, 2,058 cases) over the overlay
+with `WolfWhistle` in the quests corpus, and the training room's scenery in
+the summoning corpus (docs/wolf-whistle.md). `live_quests/wolf_whistle.toml`
+plays every stage Pikkupstix drives; the two cutscene stages (10 to 20, 50 to
+60) are `set`, because the activity framework is not installed.
+`live_quests/wolf_whistle_shop.toml` opens his shop after the quest. WolfWhistle
+overrides `getConfig`, so both use the runner's `configs` rows.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -127,10 +146,11 @@ between the NPCs (docs/rune-mysteries.md).
   and replay (`cargo xtask cooks-assistant-oracle --check`,
   `suite::content_dialogues::lumbridge::lumbridge_cook_dialogue`, and Rune
   Mysteries' three: `rune-mysteries`, `sedridor-dialogue`,
-  `aubury-dialogue-plugin`, docs/rune-mysteries.md), the kit
+  `aubury-dialogue-plugin`, docs/rune-mysteries.md; Wolf Whistle's
+  `pikkupstix-dialogue`, docs/wolf-whistle.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,rune_mysteries`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
@@ -144,5 +164,7 @@ between the NPCs (docs/rune-mysteries.md).
 ## Not covered
 
 Listeners that drive a quest (the listener form), quests driven from a
-DialogueFile, varbit tab configs in the scenario runner, and the scaffold
+DialogueFile, varbit tab configs in the scenario runner, scenery steps in the
+scenario runner (the training room is a coded part of the `summoning`
+scenario), and the scaffold
 laying out a quest class's native module.

@@ -106,3 +106,14 @@ impl rm::Host for Live {
         ))
     }
 }
+
+/// Pikkupstix's (`world::content::taverley::pikkupstix_dialogue::Host`):
+/// `GroundItemManager.create(item, player)` at the player's location, the
+/// shared content services' drop. Its quest calls are this file's
+/// `rune_quest` over the world's quest framework, where Wolf Whistle is the
+/// native `WolfWhistle`.
+impl content::taverley::pikkupstix_dialogue::Host for Live {
+    fn ground_create_player(&mut self, player: &NodeHandle, item: &ItemHandle) -> Result<()> {
+        self.content_drop(item, player)
+    }
+}

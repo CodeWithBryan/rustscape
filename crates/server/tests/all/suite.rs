@@ -196,6 +196,9 @@ pub mod equipment_registers;
 #[path = "../familiars.rs"]
 pub mod familiars;
 
+#[path = "../farming.rs"]
+pub mod farming;
+
 #[path = "../fletching.rs"]
 pub mod fletching;
 
@@ -501,6 +504,9 @@ pub mod spells;
 
 #[path = "../startup.rs"]
 pub mod startup;
+
+#[path = "../summoning.rs"]
+pub mod summoning;
 
 #[path = "../teleport.rs"]
 pub mod teleport;

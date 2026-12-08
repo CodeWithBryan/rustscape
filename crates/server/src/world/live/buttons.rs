@@ -101,6 +101,14 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.silver_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // ToolLeprechaunInterface's on(125) and on(126)
+        // (super::items::leprechaun).
+        if let Some(result) = self
+            .live
+            .leprechaun_listener(&callback, player, Some(button))
+        {
+            return result.map_err(ui);
+        }
         let Some(listener) = callback.value::<registry::Listener>().map(|l| *l) else {
             return Err(interfaces::Error::Binding(
                 "a button listener this world did not register".into(),
@@ -226,6 +234,22 @@ impl interface_packets::Context for Buttons<'_> {
             .is_some()
         {
             return self.live.jewellery_button(&Self::p(p), b).map_err(ui);
+        }
+        // SummoningCreationPlugin on 669 and 673 (super::items::summoning).
+        if plugin
+            .value::<super::items::summoning::CreationPlugin>()
+            .is_some()
+        {
+            let id = c.read().id;
+            return self.live.summoning_button(&Self::p(p), id, b).map_err(ui);
+        }
+        // BurdenInterfacePlugin on 665 and 671 (super::familiars).
+        if plugin.value::<super::familiars::BurdenPlugin>().is_some() {
+            let id = c.read().id;
+            return self
+                .live
+                .burden_button(&Self::p(p), id, b.opcode, b.button, b.slot)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
         }
         // LeatherCraftInterface on 154 (super::items::crafting_leather).
         if plugin

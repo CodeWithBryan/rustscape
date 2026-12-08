@@ -22,6 +22,8 @@ public final class GameAttributes {
         W.emit("getAttribute", W.label(owner), key);
         return (T) values.get(key);
     }
+    /** A write without a record (the driver's own). */
+    public void put(String key, Object value) { values.put(key, value); }
     /** The value without a record (the driver's own reads). */
     public Object peek(String key) { return values.get(key); }
     public void removeAttribute(String key) { W.emit("removeAttribute", W.label(owner), key); values.remove(key); }

@@ -2069,6 +2069,22 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // ObeliskOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Obelisk => match call.target.as_ref() {
+                    Some(obelisk) => {
+                        let id = obelisk.read().id;
+                        self.obelisk_option(&p, id, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
+                    None => Err(Error::Null),
+                },
+                // SummoningTrainingRoom.handle(player, node, option).
+                super::scenery::SceneryPlugin::TrainingRoom => match call.target.as_ref() {
+                    Some(object) => self
+                        .training_room_option(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // WeaveOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Loom => self
                     .weave_handle(&p, call.target.as_ref().map(|loom| loom.read().id))
@@ -2119,10 +2135,24 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // CropHarvester.handle and InspectionHandler.handle.
+                super::scenery::SceneryPlugin::Patch(plugin) => match call.target.as_ref() {
+                    Some(patch) => self
+                        .patch_option(&p, plugin, patch, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // HunterPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Hunter => match call.target.as_ref() {
                     Some(object) => self
                         .hunter_scenery_option(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // HunterTracking.handle(player, node, option).
+                super::scenery::SceneryPlugin::Tracking(kind) => match call.target.as_ref() {
+                    Some(object) => self
+                        .tracking_handle(&p, kind, object, &call.option)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
