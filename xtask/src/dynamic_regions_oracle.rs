@@ -185,6 +185,17 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
     }
     let export = |regions: &BTreeSet<i32>| -> Result<Vec<u8>> {
         let mut objects = BTreeSet::new();
+        if name == "construction-house" {
+            // The chapel's altars and burners (BoneOfferPlugin.isLit asks
+            // their definitions): built furniture, in no template region.
+            objects.extend(13179..=13213);
+            // ConstructionDoorPlugin's doors and the open doors they swing
+            // to (the styles' 13006-13121, the dungeon's 13344-13355).
+            objects.extend(13006..=13121);
+            objects.extend(13344..=13355);
+            // The study's lecterns and telescopes (LecternPlugin, TelescopePlugin).
+            objects.extend(13642..=13658);
+        }
         let mut exported = BTreeMap::new();
         for id in regions {
             exported.insert(id.to_string(), export_region(&assets, *id, &mut objects)?);

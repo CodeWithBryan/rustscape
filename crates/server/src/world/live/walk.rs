@@ -1147,6 +1147,11 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Tracking(_) => return Ok(None),
                 // BuildOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::HouseBuild => return Ok(None),
+                // ConstructionDoorPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::HouseDoor => return Ok(None),
+                // LecternPlugin and TelescopePlugin have no getDestination override.
+                super::scenery::SceneryPlugin::HouseLectern
+                | super::scenery::SceneryPlugin::HouseTelescope => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",

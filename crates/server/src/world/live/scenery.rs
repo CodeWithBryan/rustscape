@@ -138,6 +138,12 @@ pub enum SceneryPlugin {
     HousePortal,
     /// BuildOptionPlugin (super::furnish).
     HouseBuild,
+    /// ConstructionDoorPlugin (super::house_doors).
+    HouseDoor,
+    /// LecternPlugin (super::study).
+    HouseLectern,
+    /// TelescopePlugin (super::study).
+    HouseTelescope,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -163,6 +169,9 @@ impl SceneryPlugin {
             Self::Tracking(kind) => crate::world::hunter::tracking::class_of(kind),
             Self::HousePortal => super::house::PORTAL_CLASS,
             Self::HouseBuild => super::furnish::BUILD_CLASS,
+            Self::HouseDoor => crate::world::construction::door::CLASS,
+            Self::HouseLectern => super::study::LECTERN_CLASS,
+            Self::HouseTelescope => super::study::TELESCOPE_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -186,7 +195,10 @@ impl SceneryPlugin {
             | Self::Agility(_)
             | Self::Tracking(_)
             | Self::HousePortal
-            | Self::HouseBuild => true,
+            | Self::HouseBuild
+            | Self::HouseDoor
+            | Self::HouseLectern
+            | Self::HouseTelescope => true,
             // HunterPlugin.isWalk(): false.
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
@@ -214,7 +226,10 @@ impl SceneryPlugin {
             | Self::Agility(_)
             | Self::Tracking(_)
             | Self::HousePortal
-            | Self::HouseBuild => false,
+            | Self::HouseBuild
+            | Self::HouseDoor
+            | Self::HouseLectern
+            | Self::HouseTelescope => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
@@ -243,7 +258,10 @@ impl SceneryPlugin {
             | Self::TrainingRoom
             | Self::Tracking(_)
             | Self::HousePortal
-            | Self::HouseBuild => true,
+            | Self::HouseBuild
+            | Self::HouseDoor
+            | Self::HouseLectern
+            | Self::HouseTelescope => true,
             Self::Runecrafting => true,
         }
     }
@@ -365,6 +383,19 @@ impl WalkHost<'_> {
         }
         if handler.value::<super::furnish::BuildPlugin>().is_some() {
             return Ok(SceneryPlugin::HouseBuild);
+        }
+        if handler
+            .value::<super::house_doors::HouseDoorPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::HouseDoor);
+        }
+        if handler.value::<super::study::StudyPlugin>().is_some() {
+            return Ok(if handler.label() == super::study::TELESCOPE_CLASS {
+                SceneryPlugin::HouseTelescope
+            } else {
+                SceneryPlugin::HouseLectern
+            });
         }
         Err(legacy::Error::Binding(Some(
             "not ported in the live world: a scenery option handler that is not a global handler (other content)".into(),

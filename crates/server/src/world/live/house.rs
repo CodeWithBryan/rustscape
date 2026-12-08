@@ -20,7 +20,7 @@ use crate::{
         construction::{
             self, Error, Result,
             build::{Builder, Regions, dynamic_error},
-            tables,
+            servant, tables,
             visit::{self, House, Visit},
         },
         content_api as api,
@@ -55,6 +55,11 @@ pub enum Pending {
     Close(Node),
     /// HouseZone's 1-tick teardown pulse.
     Teardown(House, i32, i32),
+    /// checkForAndSpawnServant's 1-tick pulse (HouseManager$2).
+    Spawn(Node, House),
+    /// HouseServantDialogue's return pulse (`$1` sawmill, `$2` bank) after
+    /// its delay.
+    Return(Node, House, servant::Return, i32),
 }
 
 /// The live state of the houses beyond the managers
@@ -68,6 +73,8 @@ pub struct Visits {
     pub pulses: Vec<(pulses::Handle, Pending)>,
     /// PortalOptionPlugin's handler object, once installed.
     pub portal: Option<option_handler::Handle>,
+    /// Each house's servant NPC (super::servants).
+    pub servants: Vec<super::servants::ServantNpc>,
 }
 
 pub(super) fn fail(e: impl std::fmt::Debug) -> Error {
@@ -366,8 +373,11 @@ impl Visit for Visitor<'_> {
         self.live
             .house_submit(Some(player.node()), Pending::Close(player.node()))
     }
-    fn spawn_servant(&mut self, _: &P, _: &House) -> Result<()> {
-        refuse("a house servant (checkForAndSpawnServant)")
+    fn spawn_servant(&mut self, player: &P, house: &House) -> Result<()> {
+        self.live.house_submit(
+            Some(player.node()),
+            Pending::Spawn(player.node(), house.clone()),
+        )
     }
     fn set_varp(&mut self, player: &P, varp: i32, value: i32) -> Result<()> {
         self.live
@@ -558,14 +568,25 @@ impl Live {
             .clone()
     }
     /// A 1-tick pulse of a visit (with the player it checks, if any).
-    fn house_submit(&mut self, player: Option<Node>, pending: Pending) -> Result<()> {
+    pub(super) fn house_submit(&mut self, player: Option<Node>, pending: Pending) -> Result<()> {
+        let delay = match &pending {
+            Pending::Return(.., delay) => *delay,
+            _ => 1,
+        };
         let handle = Shared::new(pulses::Pulse::new(
-            1,
+            delay,
             player.map(|n| Shared::new(vec![Some(n)])),
             pulses::Class::Other,
             match pending {
                 Pending::Close(_) => "content.global.skill.construction.HouseManager$1",
                 Pending::Teardown(..) => "content.global.skill.construction.HouseZone$1",
+                Pending::Spawn(..) => "content.global.skill.construction.HouseManager$2",
+                Pending::Return(_, _, servant::Return::Sawmill(_), _) => {
+                    "content.global.skill.construction.npc.HouseServantDialogue$1"
+                }
+                Pending::Return(_, _, servant::Return::Bank(_), _) => {
+                    "content.global.skill.construction.npc.HouseServantDialogue$2"
+                }
             }
             .into(),
         ));
@@ -602,6 +623,21 @@ impl Live {
                     .map(|_| true)
                     .map_err(|e| format!("HouseZone teardown: {e:?}"));
                 // An owner who left the world: its manager and zone can go now.
+                self.house_reclaim();
+                out
+            }
+            Pending::Spawn(node, house) => {
+                let out = self
+                    .servant_pulse(node, &house, None)
+                    .map_err(|e| format!("HouseManager$2: {e:?}"));
+                // A retired house waiting on this pulse can go now.
+                self.house_reclaim();
+                out
+            }
+            Pending::Return(node, house, pulse, _) => {
+                let out = self
+                    .servant_pulse(node, &house, Some(pulse))
+                    .map_err(|e| format!("HouseServantDialogue return: {e:?}"));
                 self.house_reclaim();
                 out
             }
