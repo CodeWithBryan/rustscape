@@ -14,6 +14,9 @@ import content.global.skill.runecrafting.Staff;
 import content.global.skill.runecrafting.Talisman;
 import content.global.skill.runecrafting.Tiara;
 import content.global.travel.EssenceTeleport;
+import content.global.skill.runecrafting.abyss.AbyssLoc;
+import content.global.skill.runecrafting.abyss.AbyssPlugin;
+import content.global.skill.runecrafting.abyss.AbyssalNPC;
 import core.game.node.Node;
 import core.game.node.entity.npc.NPC;
 import core.game.node.entity.player.Player;
@@ -255,12 +258,87 @@ public final class Oracle {
             }
             case "repair":
                 return PLAYER.pouchManager.repair(op.get("target") == null ? null : i(op.get("target")));
+            case "abyssListeners":
+                new AbyssPlugin().defineListeners();
+                return null;
+            case "abyssOn": {
+                String type = (String) op.get("type");
+                int id = i(op.get("id"));
+                String option = (String) op.get("option");
+                Object h = W.handlers.get("on:" + type + ":" + id + ":" + option);
+                if (h == null) h = W.handlers.get("onType:" + type + ":" + option);
+                if (h == null) return "none";
+                Node target = "NPC".equals(type) ? new NPC(id) : new Scenery(id, location(op.get("at")));
+                seed();
+                try {
+                    return ((kotlin.jvm.functions.Function2<Object, Object, Object>) h).invoke(PLAYER, target);
+                } finally {
+                    unseed();
+                }
+            }
+            case "abyssLoc": {
+                AbyssLoc l = new AbyssLoc(((Number) op.get("radius")).doubleValue(), ((Number) op.get("angle")).doubleValue());
+                JSONObject all = new JSONObject();
+                all.put("segment", l.getSegment());
+                all.put("abs", l.toAbs().json());
+                all.put("attract", W.bits(l.attract(1).getRadius()));
+                all.put("valid", l.isValid());
+                return all;
+            }
+            case "abyssFromAbs": {
+                AbyssLoc l = AbyssLoc.Companion.fromAbs(location(op.get("at")));
+                JSONArray a = new JSONArray();
+                a.add(W.bits(l.getRadius()));
+                a.add(W.bits(l.getAngle()));
+                return a;
+            }
+            case "innerRing":
+                return AbyssPlugin.Companion.innerRing(new Scenery(1, location(op.get("at")))).json();
+            case "abyssalDeath": {
+                AbyssalNPC npc = new AbyssalNPC(i(op.get("npc")), new Location(3021, 4812, 0));
+                npc.finalizeDeath("npc".equals(op.get("killer")) ? new NPC(2263) : PLAYER);
+                return null;
+            }
             case "multiplier":
                 return RuneCraftPulse.getMultiplier(i(op.get("level")), Rune.valueOf((String) op.get("rune")), i(op.get("revision")),
                         Boolean.TRUE.equals(op.get("diary")));
             default:
                 throw new IllegalArgumentException(kind);
         }
+    }
+
+    private static Location location(Object o) {
+        JSONArray a = (JSONArray) o;
+        return new Location(i(a.get(0)), i(a.get(1)), i(a.get(2)));
+    }
+
+    /** Thread.threadLocalRandomSeed, which Kotlin's Random.Default draws from (ThreadLocalRandom). */
+    private static final sun.misc.Unsafe U;
+    private static final long SEED;
+    static {
+        try {
+            java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            U = (sun.misc.Unsafe) f.get(null);
+            SEED = U.objectFieldOffset(Thread.class.getDeclaredField("threadLocalRandomSeed"));
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    /** The case's "tlrSeed" becomes the thread's seed before an option runs. */
+    private static void seed() {
+        Object seed = W.state.get("tlrSeed");
+        if (seed == null) return;
+        java.util.concurrent.ThreadLocalRandom.current();
+        U.putLong(Thread.currentThread(), SEED, ((Number) seed).longValue());
+    }
+
+    /** The seed the option left is the case's, for the next option. */
+    @SuppressWarnings("unchecked")
+    private static void unseed() {
+        if (W.state.get("tlrSeed") == null) return;
+        W.state.put("tlrSeed", U.getLong(Thread.currentThread(), SEED));
     }
 
     /** A deep copy through the JSON text, so a case never shares state. */

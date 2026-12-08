@@ -26,6 +26,12 @@ public class Player extends core.game.node.entity.Entity {
     }
     public final class Settings {
         public void setRunEnergy(double energy) { oracle.W.emit("run_energy", oracle.W.bits(energy)); }
+        // The werewolf zipline's weight read: the case's "weight" (else 0).
+        public double getWeight() {
+            oracle.W.emit("weight");
+            Object w = oracle.W.state.get("weight");
+            return w == null ? 0.0 : ((Number) w).doubleValue();
+        }
     }
     // The containers BarbarianGuardDialogue compiles against (never run).
     public final class Items {
@@ -94,6 +100,16 @@ public class Player extends core.game.node.entity.Entity {
     private final core.game.node.entity.player.link.InterfaceManager interfaceManager = new core.game.node.entity.player.link.InterfaceManager();
     public core.game.node.entity.player.link.InterfaceManager getInterfaceManager() { return interfaceManager; }
     public Skills getSkills() { return skills; }
+    // The skullball's reads: the case's "male" (else true) and "username" (else "p").
+    public boolean isMale() {
+        oracle.W.emit("is_male");
+        return !Boolean.FALSE.equals(oracle.W.state.get("male"));
+    }
+    public String getUsername() {
+        oracle.W.emit("username");
+        Object u = oracle.W.state.get("username");
+        return u == null ? "p" : (String) u;
+    }
     // Player.sendMessage is sendMessages(message): the packet dispatch's, recorded.
     public void sendMessage(String message) { dispatch.sendMessage(message); }
     public void debug(String text) { oracle.W.emit("debug", text); }

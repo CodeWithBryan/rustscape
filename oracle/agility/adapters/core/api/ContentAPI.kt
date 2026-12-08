@@ -9,7 +9,8 @@ import core.game.world.update.flag.context.Animation
 // The ContentAPI members the sources call, each recorded.
 fun sendMessage(player: Player, message: String) { oracle.W.emit("api_message", message) }
 fun <T> animate(entity: Entity, anim: T, forced: Boolean = false) {
-    val animation = anim as Animation
+    // ContentAPI's own conversion: an Int is Animation(id).
+    val animation = if (anim is Int) Animation(anim) else anim as Animation
     if (forced) entity.animator.forceAnimation(animation) else entity.animate(animation)
 }
 fun animationDuration(animation: Animation): Int {
@@ -108,3 +109,72 @@ fun getVarp(player: Player, varpIndex: Int): Int {
     oracle.W.emit("audio", oracle.W.label(player), id, delay, loops)
 }
 fun playJingle(player: Player, jingleId: Int) { oracle.W.emit("jingle", jingleId) }
+// The werewolf agility and skullball courses' ContentAPI members, each recorded and answered from the case.
+// getLocalNPCs: the case's "locals" ([id, x, y, z] each), made once per case as NPCs labelled in creation order.
+fun findLocalNPCs(location: Location, distance: Int): List<core.game.node.entity.npc.NPC> {
+    oracle.W.emit("local_npcs", oracle.W.loc(location), distance)
+    return oracle.W.locals()
+}
+fun findLocalNPCs(entity: Entity, ids: IntArray): List<core.game.node.entity.npc.NPC> {
+    oracle.W.emit("local_npcs_ids", oracle.W.label(entity), oracle.W.ints(ids))
+    return oracle.W.locals().filter { it.id in ids }
+}
+fun findLocalNPC(entity: Entity, id: Int): core.game.node.entity.npc.NPC? {
+    oracle.W.emit("local_npc", oracle.W.label(entity), id)
+    return oracle.W.locals().firstOrNull { it.id == id }
+}
+// sendChat(entity, message, delay): with a delay above -1 the original queues a SOFT script on the entity that chats.
+fun sendChat(entity: Entity, message: String, delay: Int = -1) {
+    oracle.W.emit("api_chat", oracle.W.label(entity), message, delay)
+}
+fun sendNPCDialogue(player: Player, npc: Int, msg: String, expr: core.game.dialogue.FacialExpression = core.game.dialogue.FacialExpression.NEUTRAL, hide: Boolean = false) {
+    oracle.W.emit("npc_dialogue", npc, msg, expr.name, hide)
+}
+fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean {
+    oracle.W.emit("in_inventory", id, amount)
+    return oracle.W.held(id) >= amount
+}
+fun <T> removeItem(player: Player, item: T): Boolean {
+    val id = item as Int
+    oracle.W.emit("remove_item", id)
+    return oracle.W.held(id) >= 1
+}
+fun rewardXP(player: Player, skill: Int, amount: Double) { oracle.W.emit("reward_xp", skill, oracle.W.bits(amount)) }
+fun getDynLevel(entity: Entity, skill: Int): Int {
+    oracle.W.emit("dyn_level", skill)
+    return oracle.W.levelOf(skill)
+}
+fun produceGroundItem(owner: Player?, id: Int, amount: Int, location: Location): core.game.node.item.GroundItem {
+    oracle.W.emit("ground_item", oracle.W.label(owner), id, amount, oracle.W.loc(location))
+    return core.game.node.item.GroundItem(core.game.node.item.Item(id), location, owner)
+}
+fun spawnProjectile(source: Location, dest: Location, projectile: Int, startHeight: Int, endHeight: Int, delay: Int, speed: Int, angle: Int) {
+    oracle.W.emit("projectile_at", oracle.W.loc(source), oracle.W.loc(dest), projectile, startHeight, endHeight, delay, speed, angle)
+}
+fun registerHintIcon(player: Player, location: Location, height: Int) {
+    oracle.W.emit("hint_icon_at", oracle.W.loc(location), height)
+}
+fun registerHintIcon(player: Player, node: core.game.node.Node) {
+    oracle.W.emit("hint_icon", oracle.W.node(node))
+}
+fun clearHintIcon(player: Player) { oracle.W.emit("clear_hint_icon") }
+// The attribute store: what setAttribute put this case (the case's "store" for the player first), by entity.
+fun <T> getAttribute(entity: Entity, attribute: String, default: T): T {
+    oracle.W.emit("api_attribute", oracle.W.label(entity), attribute)
+    @Suppress("UNCHECKED_CAST")
+    return (oracle.W.stored(entity, attribute) ?: default) as T
+}
+fun <T> setAttribute(entity: Entity, attribute: String, value: T) {
+    oracle.W.emit("api_set_attribute", oracle.W.label(entity), attribute, oracle.W.value(value))
+    oracle.W.store(entity, attribute, value)
+}
+fun removeAttribute(entity: Entity, attribute: String) {
+    oracle.W.emit("api_remove_attribute", oracle.W.label(entity), attribute)
+    oracle.W.unstore(entity, attribute)
+}
+fun animateScenery(obj: core.game.node.scenery.Scenery, animationId: Int) {
+    oracle.W.emit("animate_scenery", obj.id, oracle.W.loc(obj.location), animationId)
+}
+fun getRegionBorders(regionId: Int): core.game.world.map.zone.ZoneBorders = core.game.world.map.zone.ZoneBorders.forRegion(regionId)
+fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) { oracle.W.emit("interface_text", string, iface, child) }
+fun openInterface(player: Player, id: Int) { oracle.W.emit("open_interface", id) }

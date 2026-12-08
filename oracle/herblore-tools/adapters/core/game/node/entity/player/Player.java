@@ -47,6 +47,13 @@ public final class Player extends Entity {
         }
         public int getAmount(Item item) { W.emit("getAmount", item.getId()); return W.amount(item.getId()); }
         public int getAmount(int id) { W.emit("amount", id); return W.amount(id); }
+        /** Container.replace(item, slot): the declared "slots" answer the item that was there (null for an empty slot). */
+        public Item replace(Item item, int slot) {
+            Item old = W.slot(slot);
+            W.emit("replace", item.getId(), slot, old == null ? null : old.getId());
+            W.setSlot(slot, item.getId());
+            return old;
+        }
     }
     public static final class PacketDispatch {
         public void sendMessage(String message) { W.emit("message", message); }

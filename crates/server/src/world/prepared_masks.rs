@@ -25,6 +25,8 @@ enum Payload {
     Spot(Graphics),
     FaceLocation(Location),
     FaceEntity(FaceTarget),
+    /// `Entity.sendChat(string)`'s text.
+    ForceChat(Arc<str>),
     ForceMove(super::force_movement::ForceMoveCtx),
     /// `HitMark(amount, type, entity)`: the entity, the amount, the hitsplat
     /// ordinal and the health ratio read when the impact was handed over.
@@ -108,6 +110,15 @@ impl PreparedMasks {
                 rights,
                 bytes: bytes.into(),
             }),
+            false,
+            || 0,
+        )
+    }
+    /// `Entity.sendChat(string)`: `register(EntityFlag.ForceChat, string)`.
+    pub fn force_chat(&self, text: &str) -> masks::Result<bool> {
+        self.register(
+            Flag::ForceChat,
+            Some(Payload::ForceChat(text.into())),
             false,
             || 0,
         )
@@ -464,6 +475,11 @@ impl<F: FnMut() -> i64> masks::Writer<Handle, Payload> for Context<'_, '_, F> {
             (Flag::FaceEntity, Some(Payload::FaceEntity(target))) => {
                 let index = target.client_index();
                 buffer.extend([(index >> 8) as u8, (index as u8).wrapping_add(128)]);
+            }
+            // PlayerFlags530.ForceChat: `buffer.putString(context)`.
+            (Flag::ForceChat, Some(Payload::ForceChat(text))) => {
+                buffer.extend_from_slice(text.as_bytes());
+                buffer.push(0);
             }
             // The original AnimationSequence provider itself writes no payload.
             (Flag::AnimSeq, _) => {}

@@ -19,10 +19,12 @@ public abstract class Entity extends Node {
     }
     public void teleport(Location location) { W.emit("teleport", label(), location.json()); }
     public int size() { return 1; }
+    public core.game.node.entity.player.Player asPlayer() { return (core.game.node.entity.player.Player) this; }
     public Properties getProperties() { return new Properties(label()); }
     public static final class Properties {
         private final String label;
         Properties(String label) { this.label = label; }
         public void setTeleportLocation(Location location) { W.emit("teleport", label, location.json()); }
+        public Location getTeleportLocation() { return null; }
     }
 }

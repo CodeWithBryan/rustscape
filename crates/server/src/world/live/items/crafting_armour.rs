@@ -38,6 +38,8 @@ use crate::{
 pub const STUDS_HANDLER: usize = 14;
 pub const SKIN_HANDLER: usize = 15;
 pub const STITCH_HANDLER: usize = 16;
+/// YakArmourPlugin's handler id.
+pub const YAK_HANDLER: usize = 30;
 
 /// The running pulses in this world.
 #[derive(Default)]
@@ -100,6 +102,24 @@ impl Host for Crafter<'_> {
     fn open_skin_dialogue(&mut self, used: Option<i32>) -> Result<()> {
         let products = SKINS.map(|s| s.product);
         self.open(SkillDialogue::FiveOption, &products, Body::Skin(used))
+    }
+    fn open_yak_dialogue(&mut self, used: Option<i32>) -> Result<()> {
+        // `SkillDialogue.TWO_OPTION, LEGS, BODY`.
+        self.open(
+            SkillDialogue::TwoOption,
+            &[armour::YAK_LEGS, armour::YAK_BODY],
+            Body::Yak(used),
+        )
+    }
+    fn amount_of(&mut self, id: Option<i32>) -> Result<i32> {
+        // `Container.getAmount(null)` is 0.
+        match id {
+            Some(id) => self.amount(id),
+            None => Ok(0),
+        }
+    }
+    fn player_message(&mut self, message: &str) -> Result<()> {
+        self.live.inner.message(&self.p, message).map_err(fail)
     }
     fn contains(&mut self, id: i32, amount: i32) -> Result<bool> {
         let player = &self.live.inner.canonical(&self.p).player;
@@ -209,6 +229,7 @@ impl Host for Crafter<'_> {
 enum Body {
     Studs(&'static Studded, i32),
     Skin(Option<i32>),
+    Yak(Option<i32>),
 }
 fn crafter<'a>(live: &'a mut Live, player: &NodeHandle) -> d::Result<Crafter<'a>> {
     if !live.inner.players.contains_key(&player.node) {
@@ -231,6 +252,7 @@ impl HandlerBody<Live> for Body {
         match *self {
             Self::Studs(row, base) => armour::studded_create(&mut host, row, base, amount),
             Self::Skin(used) => armour::skin_create(&mut host, used, amount, index),
+            Self::Yak(_) => armour::yak_create(&mut host, amount, index),
         }
         .map_err(dialogue_error)
     }
@@ -239,6 +261,7 @@ impl HandlerBody<Live> for Body {
         match self {
             Self::Studs(..) => armour::studded_get_all(&mut host),
             Self::Skin(_) => armour::skin_get_all(&mut host),
+            Self::Yak(used) => armour::yak_get_all(&mut host, *used),
         }
         .map_err(dialogue_error)
     }
@@ -249,7 +272,7 @@ impl HandlerBody<Live> for Body {
         item: &<Live as d::Host>::Item,
     ) -> d::Result<d::Text> {
         match self {
-            Self::Studs(..) => handler.base_get_name(host, item),
+            Self::Studs(..) | Self::Yak(_) => handler.base_get_name(host, item),
             Self::Skin(_) => Ok(d::text(armour::skin_label(item.read().id()))),
         }
     }
@@ -309,6 +332,25 @@ impl Live {
                     .add_handler(key, ITEM_TYPE, &handler);
             }
         }
+        // NeitiznotZone.newInstance: `ClassScanner.definePlugins(..., new
+        // YakArmourPlugin(), new YakArmourPlugin())`, two instances, each
+        // `addHandler(10820, ITEM_TYPE, this)` (the zone itself is not
+        // ported).
+        if scanned.contains(&armour::YAK_DEFINED_BY) {
+            for _ in 0..2 {
+                let handler = Shared::new(HandlerData {
+                    name: "YakArmourPlugin".into(),
+                    allowed_nodes: Some(vec![armour::NEEDLE]),
+                    dynamic: false,
+                    handler: YAK_HANDLER,
+                });
+                self.item_actions.use_handlers.add_handler(
+                    armour::CURED_YAK_HIDE,
+                    ITEM_TYPE,
+                    &handler,
+                );
+            }
+        }
         Ok(())
     }
 
@@ -327,6 +369,7 @@ impl Live {
         let result = match handler {
             STUDS_HANDLER => armour::studded_handle(&mut host, base),
             SKIN_HANDLER => armour::skin_handle(&mut host, used),
+            YAK_HANDLER => armour::yak_handle(&mut host, used),
             _ => armour::stitch_handle(&mut host, used),
         };
         self.inner.drain(player);

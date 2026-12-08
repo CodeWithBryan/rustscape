@@ -13,6 +13,12 @@ object RegionManager {
     }
     @JvmStatic fun getObject(x: Int, y: Int, z: Int): core.game.node.scenery.Scenery? = getObject(Location(x, y, z))
     @JvmStatic fun forId(id: Int): Region = Region(id)
+    // isTeleportPermitted: false at the case's "blocked" tiles ("x,y,z"), else true.
+    @JvmStatic fun isTeleportPermitted(l: Location): Boolean {
+        oracle.W.emit("teleport_permitted", oracle.W.loc(l))
+        val blocked = oracle.W.state["blocked"] as org.json.simple.JSONArray? ?: return true
+        return !blocked.contains(l.x.toString() + "," + l.y + "," + l.z)
+    }
     // getLocalPlayers(location, distance): the case's player when its "local" is true.
     @JvmStatic fun getLocalPlayers(l: Location, distance: Int): List<core.game.node.entity.player.Player> {
         oracle.W.emit("local_players", oracle.W.loc(l), distance)

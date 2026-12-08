@@ -19,11 +19,19 @@ use rs09_server::world::agility_pyramid::{
     self as py, BlockHandle, MovingBlock, Object, PyramidHost, PyramidPulse, Trap,
 };
 use rs09_server::world::agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse};
+use rs09_server::world::agility_werewolf::{self as ww, Attr, HintTarget};
+use rs09_server::world::drop_tables::random::ThreadLocalRandom;
 use rs09_server::world::force_movement::{
     self as fm, AnimationHandle, Direction, ForceMoveCtx, Location, Node, Priority, Statics,
 };
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+
+/// `System.currentTimeMillis()` in the replay: one fixed instant (the
+/// corpus's start times are `ago` milliseconds before it, half a second off a
+/// whole second, so the original's few milliseconds of run time never change
+/// a counted second).
+const NOW: i64 = 1_800_000_000_000;
 
 const PLAYER: Node = 0;
 const HANDLER: &str = "content.global.skill.agility.AgilityHandler";
@@ -103,14 +111,29 @@ pub struct World {
     saw: bool,
     /// RandomFunction.randomize's answers given so far.
     randomized: usize,
+    /// The werewolf classes' NPCs (node `NPC_BASE + i`): the case's "locals"
+    /// first, then each `new NPC(id)`, with the id and the location set.
+    ww_npcs: Vec<(i32, Option<Location>)>,
+    /// The werewolf classes' handlers by "TYPE:id:option".
+    ww_listeners: BTreeMap<String, ww::Handler>,
+    /// ContentAPI's attribute store.
+    store: HashMap<(Node, String), Attr>,
+    /// The case's SkullballBehavior.
+    behavior: ww::Behavior,
+    /// Kotlin's Random.Default over the case's "tlrSeed".
+    tlr: ThreadLocalRandom,
+    /// RandomFunction.random(double, double)'s answers given so far.
+    drawn: usize,
 }
 
 /// The nodes of the NPCs a case makes.
 const NPC_BASE: Node = 100;
 
 /// A queued script's lambda.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Script {
+    /// The werewolf courses'.
+    Werewolf(ww::Script),
     /// WildernessCourse's stepping stones: `fail`.
     Wild(bool),
     /// SteppingStoneShortcut's: the destination and the offset.
@@ -790,7 +813,8 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             w.course = Some(Shared::new(AgilityCourse::wilderness()));
             Value::Null
         }
-        "script" => match w.scripts.get(n(op, "k") as usize).copied() {
+        "script" => match w.scripts.get(n(op, "k") as usize).cloned() {
+            Some(Script::Werewolf(s)) => json!(ww::script(w, &s, n(op, "stage"))?),
             None => json!("no script"),
             Some(Script::Wild(fail)) => json!(ag::wild_stones(w, n(op, "stage"), fail)?),
             Some(Script::Stepping(dest, offset)) => json!(sc::stepping_script(w, dest, offset)?),
@@ -801,6 +825,105 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 json!(result?)
             }
         },
+        "listener_define" if op["class"] == ww::COURSE_CLASS => {
+            w.ww_listeners.clear();
+            ww::define_listeners(w, ww::Class::Course)?;
+            Value::Null
+        }
+        "listener_overrides" => {
+            ww::define_destination_overrides(w)?;
+            Value::Null
+        }
+        "listener_on" | "listener_dest" if !w.ww_listeners.is_empty() => {
+            let dest = op["op"] == "listener_dest";
+            let kind = op["type"].as_str().unwrap_or("SCENERY");
+            let key = format!(
+                "{}{kind}:{}:{}",
+                if dest { "dest:" } else { "" },
+                n(op, "id"),
+                text(op, "option").unwrap()
+            );
+            let Some(handler) = w.ww_listeners.get(&key).copied() else {
+                return Ok(json!("none"));
+            };
+            if dest {
+                loc(Some(ww::stone_destination(scenery(op).location)?))
+            } else if kind == "NPC" {
+                let k = n(op, "npc") as usize;
+                let npc = (k < w.ww_npcs.len())
+                    .then_some(NPC_BASE + k)
+                    .ok_or(Error::Null)?;
+                json!(ww::handle(w, handler, None, Some(npc))?)
+            } else {
+                json!(ww::handle(w, handler, Some(scenery(op)), None)?)
+            }
+        }
+        "area_borders" => {
+            let class = text(op, "class").unwrap();
+            json!(match class.as_str() {
+                ww::COURSE_CLASS => ww::course_borders(),
+                ww::SKULLBALL_COURSE_CLASS => ww::skullball_borders(),
+                _ => ww::behavior_borders(),
+            })
+        }
+        "area_leave" => {
+            let entity = w.ww_entity(op).ok_or(Error::Null)?;
+            let logout = op["logout"] == true;
+            match text(op, "class").unwrap().as_str() {
+                ww::COURSE_CLASS => ww::course_area_leave(w, entity, logout)?,
+                ww::SKULLBALL_COURSE_CLASS => ww::skullball_area_leave(w, entity)?,
+                _ => ww::behavior_area_leave(w, entity)?,
+            }
+            Value::Null
+        }
+        "skull_start" => {
+            ww::start_ball(w)?;
+            Value::Null
+        }
+        "skull_clear" => {
+            ww::clear_ball(w)?;
+            Value::Null
+        }
+        "skull_tick" => {
+            let ball = w.ww_entity(op).ok_or(Error::Null)?;
+            let mut b = std::mem::take(&mut w.behavior);
+            let result = ww::tick(w, &mut b, ball);
+            w.behavior = b;
+            json!(result?)
+        }
+        "skull_removal" => {
+            w.ww_entity(op).ok_or(Error::Null)?;
+            ww::on_removal(&mut w.behavior);
+            Value::Null
+        }
+        "skull_show" => {
+            let ball = w.ww_entity(op).ok_or(Error::Null)?;
+            ww::show_goal(w, ball)?;
+            Value::Null
+        }
+        "skull_define" => {
+            ww::define_listeners(w, ww::Class::Skullball)?;
+            Value::Null
+        }
+        "npc_place" => {
+            let k = n(op, "k") as usize;
+            if k >= w.ww_npcs.len() {
+                return Ok(json!("no npc"));
+            }
+            w.ww_npcs[k].1 = place(&op["loc"]);
+            Value::Null
+        }
+        "skull_clear_time" => {
+            w.behavior.clear_time = n(op, "value");
+            Value::Null
+        }
+        "skull_started" => {
+            let ago = op["ago"].as_i64().unwrap();
+            w.store
+                .insert((PLAYER, ww::START_TIME.into()), Attr::Millis(NOW - ago));
+            Value::Null
+        }
+        "calc" => json!([ww::calc_time(w)?, ww::calc_exp(w)?]),
         "listener_define" => {
             let class = Class::by_name(&text(op, "class").unwrap()).unwrap();
             let mut instance = gr::construct(w, class)?;
@@ -1416,7 +1539,33 @@ pub fn replay(case: &Value) -> Value {
         dispensers: [None; 24],
         saw: false,
         randomized: 0,
+        ww_npcs: Vec::new(),
+        ww_listeners: BTreeMap::new(),
+        store: HashMap::new(),
+        behavior: ww::Behavior::default(),
+        tlr: ThreadLocalRandom::new(0),
+        drawn: 0,
     };
+    if let Some(seed) = w.state.get("tlrSeed").and_then(Value::as_i64) {
+        w.tlr = ThreadLocalRandom::new(seed);
+    }
+    for local in w
+        .state
+        .get("locals")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+    {
+        let id = local[0].as_i64().unwrap() as i32;
+        w.ww_npcs
+            .push((id, place(&json!([local[1], local[2], local[3]]))));
+    }
+    if let Some(store) = w.state.get("store").and_then(Value::as_object).cloned() {
+        for (k, v) in store {
+            w.store
+                .insert((PLAYER, k), Attr::Int(v.as_i64().unwrap() as i32));
+        }
+    }
     let mut out = Vec::new();
     for op in case["ops"].as_array().unwrap() {
         w.trace.clear();
@@ -1896,5 +2045,370 @@ impl BrimHost for World {
     fn component_plugin(&mut self, id: i32) -> Result<()> {
         self.emit(json!(["component_plugin", id, br::TICKET_CLASS]));
         Ok(())
+    }
+}
+
+impl World {
+    /// A werewolf op's entity: "p" (or none) the player, else the k-th NPC.
+    fn ww_entity(&self, op: &Value) -> Option<Node> {
+        match &op["entity"] {
+            Value::Null => Some(PLAYER),
+            Value::String(p) if p == "p" => Some(PLAYER),
+            v => {
+                let k = v.as_u64().unwrap() as usize;
+                (k < self.ww_npcs.len()).then_some(NPC_BASE + k)
+            }
+        }
+    }
+    fn levels(&self, skill: i32) -> i32 {
+        self.state
+            .get("levels")
+            .and_then(|l| l.get(skill.to_string()))
+            .and_then(Value::as_i64)
+            .map_or_else(|| self.number("level"), |v| v as i32)
+    }
+    fn held(&self, id: i32) -> i32 {
+        self.int_entry("held", id, 0)
+    }
+    fn npc_index(&self, n: Node) -> Result<usize> {
+        n.checked_sub(NPC_BASE)
+            .filter(|k| *k < self.ww_npcs.len())
+            .ok_or_else(|| Error::Binding(format!("unknown npc {n}")))
+    }
+    fn attr_value(&self, v: &Attr) -> Value {
+        match v {
+            Attr::Node(n) => self.label(*n),
+            Attr::Int(i) => json!(i),
+            Attr::Millis(_) => json!("millis"),
+        }
+    }
+}
+
+impl ww::Host for World {
+    fn ww_listen(
+        &mut self,
+        kind: Listen,
+        class: ww::Class,
+        ids: &[i32],
+        options: &[&str],
+        handler: ww::Handler,
+    ) -> Result<()> {
+        let kind_name = if class == ww::Class::Skullball {
+            "NPC"
+        } else {
+            "SCENERY"
+        };
+        self.emit(json!([
+            "listen",
+            kind.name(),
+            class.name(),
+            kind_name,
+            ids,
+            options,
+            handler.lambda()
+        ]));
+        for id in ids {
+            for o in options {
+                let prefix = if kind == Listen::DestIds { "dest:" } else { "" };
+                self.ww_listeners.insert(
+                    format!("{prefix}{kind_name}:{id}:{}", o.to_lowercase()),
+                    handler,
+                );
+            }
+        }
+        Ok(())
+    }
+    fn npc_dialogue(
+        &mut self,
+        npc: i32,
+        message: &str,
+        expression: &str,
+        hide: bool,
+    ) -> Result<()> {
+        self.emit(json!(["npc_dialogue", npc, message, expression, hide]));
+        Ok(())
+    }
+    fn local_npcs(&mut self, at: Location, distance: i32) -> Result<Vec<Node>> {
+        self.emit(json!(["local_npcs", at, distance]));
+        let count = self
+            .state
+            .get("locals")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+        Ok((0..count).map(|k| NPC_BASE + k).collect())
+    }
+    fn local_npcs_ids(&mut self, entity: Node, ids: &[i32]) -> Result<Vec<Node>> {
+        let row = json!(["local_npcs_ids", self.label(entity), ids]);
+        self.emit(row);
+        let count = self
+            .state
+            .get("locals")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+        Ok((0..count)
+            .filter(|k| ids.contains(&self.ww_npcs[*k].0))
+            .map(|k| NPC_BASE + k)
+            .collect())
+    }
+    fn local_npc(&mut self, entity: Node, id: i32) -> Result<Option<Node>> {
+        let row = json!(["local_npc", self.label(entity), id]);
+        self.emit(row);
+        let count = self
+            .state
+            .get("locals")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+        Ok((0..count)
+            .find(|k| self.ww_npcs[*k].0 == id)
+            .map(|k| NPC_BASE + k))
+    }
+    fn entity_location(&mut self, entity: Node) -> Result<Location> {
+        let row = json!(["location", self.label(entity)]);
+        self.emit(row);
+        if entity == PLAYER {
+            return Ok(self.at());
+        }
+        let k = self.npc_index(entity)?;
+        Ok(self.ww_npcs[k].1.unwrap_or_else(|| self.at()))
+    }
+    fn npc_id(&mut self, npc: Node) -> Result<i32> {
+        let k = self.npc_index(npc)?;
+        Ok(self.ww_npcs[k].0)
+    }
+    fn api_chat(&mut self, entity: Node, message: &str, delay: i32) -> Result<()> {
+        let row = json!(["api_chat", self.label(entity), message, delay]);
+        self.emit(row);
+        Ok(())
+    }
+    fn entity_face(&mut self, entity: Node, at: Location) -> Result<()> {
+        let row = json!(["api_face", self.label(entity), at, -1]);
+        self.emit(row);
+        Ok(())
+    }
+    fn entity_animate(&mut self, entity: Node, id: i32) -> Result<()> {
+        let row = json!(["animate", self.label(entity), [id, "MID"]]);
+        self.emit(row);
+        Ok(())
+    }
+    fn in_inventory(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["in_inventory", id, amount]));
+        Ok(self.held(id) >= amount)
+    }
+    fn remove_item(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["remove_item", id]));
+        Ok(self.held(id) >= 1)
+    }
+    fn reward_xp(&mut self, skill: i32, xp: f64) -> Result<()> {
+        self.emit(json!(["reward_xp", skill, bits(xp)]));
+        Ok(())
+    }
+    fn dyn_level(&mut self, skill: i32) -> Result<i32> {
+        self.emit(json!(["dyn_level", skill]));
+        Ok(self.levels(skill))
+    }
+    fn weight(&mut self) -> Result<f64> {
+        self.emit(json!(["weight"]));
+        Ok(self
+            .state
+            .get("weight")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0))
+    }
+    fn random_double(&mut self, a: f64, b: f64) -> Result<f64> {
+        self.emit(json!(["random_double", bits(a), bits(b)]));
+        let all = self
+            .state
+            .get("rd")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let v = all.get(self.drawn).and_then(Value::as_f64);
+        if v.is_some() {
+            self.drawn += 1;
+        }
+        Ok(v.unwrap_or(a))
+    }
+    fn kotlin_next_int(&mut self, until: i32) -> Result<i32> {
+        self.tlr
+            .next_int(until)
+            .ok_or_else(|| Error::Binding("nextInt bound".into()))
+    }
+    fn kotlin_next_int_range(&mut self, from: i32, until: i32) -> Result<i32> {
+        self.tlr
+            .next_int_range(from, until)
+            .ok_or_else(|| Error::Binding("nextInt range".into()))
+    }
+    fn ground_item(&mut self, id: i32, amount: i32, at: Location) -> Result<()> {
+        self.emit(json!(["ground_item", "p", id, amount, at]));
+        Ok(())
+    }
+    fn projectile_at(
+        &mut self,
+        from: Location,
+        to: Location,
+        id: i32,
+        start_height: i32,
+        end_height: i32,
+        delay: i32,
+        speed: i32,
+        angle: i32,
+    ) -> Result<()> {
+        self.emit(json!([
+            "projectile_at",
+            from,
+            to,
+            id,
+            start_height,
+            end_height,
+            delay,
+            speed,
+            angle
+        ]));
+        Ok(())
+    }
+    fn queue_ww_script(&mut self, delay: i32, script: ww::Script) -> Result<()> {
+        self.scripts.push(Script::Werewolf(script));
+        let s = format!("s{}", self.scripts.len() - 1);
+        self.emit(json!(["queue_script", "p", delay, "SOFT", false, s]));
+        Ok(())
+    }
+    fn npc_new(&mut self, id: i32) -> Result<Node> {
+        self.ww_npcs.push((id, None));
+        let node = NPC_BASE + self.ww_npcs.len() - 1;
+        let row = json!(["npc_new", self.label(node), id]);
+        self.emit(row);
+        Ok(node)
+    }
+    fn npc_respawn(&mut self, npc: Node, respawn: bool) -> Result<()> {
+        let row = json!(["npc_respawn", self.label(npc), respawn]);
+        self.emit(row);
+        Ok(())
+    }
+    fn npc_walks(&mut self, npc: Node, walks: bool) -> Result<()> {
+        let row = json!(["npc_walks", self.label(npc), walks]);
+        self.emit(row);
+        Ok(())
+    }
+    fn npc_set_location(&mut self, npc: Node, at: Location) -> Result<()> {
+        let row = json!(["set_location", self.label(npc), at]);
+        self.emit(row);
+        let k = self.npc_index(npc)?;
+        self.ww_npcs[k].1 = Some(at);
+        Ok(())
+    }
+    fn npc_set_direction(&mut self, npc: Node, direction: Direction) -> Result<()> {
+        let row = json!(["set_direction", self.label(npc), direction.name()]);
+        self.emit(row);
+        Ok(())
+    }
+    fn npc_walk_radius(&mut self, npc: Node, radius: i32) -> Result<()> {
+        let row = json!(["walk_radius", self.label(npc), radius]);
+        self.emit(row);
+        Ok(())
+    }
+    fn npc_init(&mut self, npc: Node) -> Result<()> {
+        let row = json!(["npc_init", self.label(npc)]);
+        self.emit(row);
+        Ok(())
+    }
+    fn npc_lock(&mut self, npc: Node, ticks: i32) -> Result<()> {
+        let row = json!(["lock_for", self.label(npc), ticks]);
+        self.emit(row);
+        Ok(())
+    }
+    fn npc_walk_reset(&mut self, _: Node) -> Result<()> {
+        self.emit(json!(["walk_reset"]));
+        Ok(())
+    }
+    fn npc_add_path(&mut self, _: Node, x: i32, y: i32) -> Result<()> {
+        self.emit(json!(["add_path_own", x, y]));
+        Ok(())
+    }
+    fn npc_clear(&mut self, npc: Node) -> Result<()> {
+        let row = json!(["npc_clear", self.label(npc)]);
+        self.emit(row);
+        Ok(())
+    }
+    fn hint_icon(&mut self, target: HintTarget) -> Result<()> {
+        let v = match target {
+            HintTarget::Entity(n) => self.label(n),
+            HintTarget::Scenery(s) => json!(["scenery", s.id, s.location]),
+        };
+        self.emit(json!(["hint_icon", v]));
+        Ok(())
+    }
+    fn hint_icon_at(&mut self, at: Location, height: i32) -> Result<()> {
+        self.emit(json!(["hint_icon_at", at, height]));
+        Ok(())
+    }
+    fn clear_hint_icon(&mut self) -> Result<()> {
+        self.emit(json!(["clear_hint_icon"]));
+        Ok(())
+    }
+    fn api_attribute(&mut self, entity: Node, key: &str) -> Result<Option<Attr>> {
+        let row = json!(["api_attribute", self.label(entity), key]);
+        self.emit(row);
+        Ok(self.store.get(&(entity, key.to_string())).cloned())
+    }
+    fn api_set_attribute(&mut self, entity: Node, key: &str, value: Attr) -> Result<()> {
+        let row = json!([
+            "api_set_attribute",
+            self.label(entity),
+            key,
+            self.attr_value(&value)
+        ]);
+        self.emit(row);
+        self.store.insert((entity, key.to_string()), value);
+        Ok(())
+    }
+    fn api_remove_attribute(&mut self, entity: Node, key: &str) -> Result<()> {
+        let row = json!(["api_remove_attribute", self.label(entity), key]);
+        self.emit(row);
+        self.store.remove(&(entity, key.to_string()));
+        Ok(())
+    }
+    fn animate_scenery(&mut self, scenery: Scenery, id: i32) -> Result<()> {
+        self.emit(json!(["animate_scenery", scenery.id, scenery.location, id]));
+        Ok(())
+    }
+    fn interface_text(&mut self, text: &str, iface: i32, child: i32) -> Result<()> {
+        self.emit(json!(["interface_text", text, iface, child]));
+        Ok(())
+    }
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["open_interface", id]));
+        Ok(())
+    }
+    fn is_male(&mut self) -> Result<bool> {
+        self.emit(json!(["is_male"]));
+        Ok(self.state.get("male") != Some(&json!(false)))
+    }
+    fn username(&mut self, _: Node) -> Result<String> {
+        self.emit(json!(["username"]));
+        Ok(self
+            .state
+            .get("username")
+            .and_then(Value::as_str)
+            .unwrap_or("p")
+            .to_string())
+    }
+    fn teleport_permitted(&mut self, at: Location) -> Result<bool> {
+        self.emit(json!(["teleport_permitted", at]));
+        let key = format!("{},{},{}", at[0], at[1], at[2]);
+        Ok(!self
+            .state
+            .get("blocked")
+            .and_then(Value::as_array)
+            .is_some_and(|b| b.iter().any(|v| v == &json!(key))))
+    }
+    fn now_millis(&mut self) -> Result<i64> {
+        Ok(NOW)
+    }
+    fn animation_definition_duration(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["animation_definition", id]));
+        Ok(self.state["durations"]
+            .get(id.to_string())
+            .and_then(Value::as_i64)
+            .map_or(1, |v| v as i32))
     }
 }
