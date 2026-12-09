@@ -50,9 +50,11 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   docs/firemaking.md), bone burying (world/bone_burying.rs, run live
   by world/live/items/bones.rs: the "bury" option only, no altar and no
   BoneBuryEvent; docs/bone-burying.md), praying at altars
-  (world/prayer_altar.rs, run live by world/live/items/altar.rs: the
-  tribal statue never recharges because no quest is registered, and the
-  chaos altar 61's "check" is not installed; docs/prayer-altar.md),
+  (world/prayer_altar.rs, run live by world/live/items/altar.rs and
+  replayed against the JVM corpus fixtures/prayer-altar from
+  oracle/prayer-altar, the live binding is not; the chaos altar 61's
+  "check" is installed, and Merlin's Crystal's stage 80 is refused live
+  because that quest is not registered; docs/prayer-altar.md),
   fletching logs with a knife (world/fletching_logs.rs, run live by
   world/live/items/fletching.rs with the make-X skill dialogue;
   docs/fletching-logs.md), stringing bows and assembling arrows
@@ -63,14 +65,20 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   (world/fletching_ammo.rs, run live by
   world/live/items/fletching_ammo.rs; broad bolts are always refused and
   darts need a save that already holds Tourist Trap complete;
-  ZogreFletchingListeners is not ported; docs/fletching-ammo.md; the three
+  docs/fletching-ammo.md), ZogreFletchingListeners (world/fletching_zogre.rs,
+  run live by world/live/items/fletching_zogre.rs: the comp ogre bow's
+  equip gate and brutal arrows, the quest stage read through the quest
+  framework; docs/fletching-ammo.md; the four
   fletching libraries are replayed against the JVM corpus
   fixtures/fletching from oracle/fletching, their live bindings are not),
   pickpocketing (world/thieving_pickpocket.rs, run live by
   world/live/items/pickpocket.rs; replayed against the JVM corpus
   fixtures/thieving from oracle/thieving, the live binding is not; the
   treasure trail manager and SkillcapePerks are not ported;
-  docs/thieving-pickpocket.md), market stalls (world/thieving_stall.rs,
+  docs/thieving-pickpocket.md), the Dig Site workmen's "steal-from"
+  (world/thieving_digsite.rs, run live by
+  world/live/items/digsite_pickpocket.rs, same corpus; the rest of
+  TheDigSiteListeners is not ported; live_world `digsite`), market stalls (world/thieving_stall.rs,
   run live by world/live/items/stalls.rs; replayed against the JVM
   corpus fixtures/thieving-stalls from oracle/thieving-stalls, the live
   binding is not; the Rellekka fur and fish stalls always refuse because

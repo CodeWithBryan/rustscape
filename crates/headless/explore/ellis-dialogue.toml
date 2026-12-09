@@ -1,0 +1,14 @@
+# Ellis, the Al Kharid tanner (EllisDialogue, docs/tanner-dialogues.md): the
+# greeting, then without hides his talk about leather; with a hide, his offer
+# and "Yes please.", which ends the dialogue and opens the tanning interface.
+[[target]]
+npc = 2824
+at = [3273, 3193, 0]
+reach = ["Thanks, I'll bear it in mind.", "one gold coin per hide"]
+
+[[target]]
+npc = 2824
+at = [3273, 3193, 0]
+label = "a cowhide"
+inventory = [[0, 1739, 1]]
+reach = ["I see you have brought me some hides.", "as you wish."]

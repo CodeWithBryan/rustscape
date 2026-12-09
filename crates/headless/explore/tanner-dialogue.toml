@@ -1,0 +1,15 @@
+# The Crafting Guild's tanner (TannerDialogue, docs/tanner-dialogues.md),
+# upstairs in the guild: the greeting, then without hides the talk about
+# leather; with a hide, the offer and "Yes please.", which ends the dialogue
+# and opens the tanning interface.
+[[target]]
+npc = 804
+at = [2933, 3286, 1]
+reach = ["Thanks, I'll bear it in mind.", "one gold coin per hide"]
+
+[[target]]
+npc = 804
+at = [2933, 3286, 1]
+label = "a black dragonhide"
+inventory = [[0, 1747, 1]]
+reach = ["I see you have brought me some hides.", "as you wish."]

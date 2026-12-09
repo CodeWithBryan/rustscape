@@ -10,8 +10,8 @@
 //! Covered: the four tables, each listener up to its handler or script
 //! ([`use_with`]), each handler's `create` and `getAll` ([`create`],
 //! [`get_all`]) and every queued script ([`script`]). The
-//! SkillDialogueHandler itself is `dialogue_dsl::skill`'s. Not covered: the
-//! Zogre Flesh Eaters fletching listeners (`ZogreFletchingListeners`).
+//! SkillDialogueHandler itself is `dialogue_dsl::skill`'s. The Zogre Flesh
+//! Eaters fletching listeners are `world::fletching_zogre`.
 use super::{
     dialogue_dsl::skill::SkillDialogue,
     fletching_assembly::FEATHERS,

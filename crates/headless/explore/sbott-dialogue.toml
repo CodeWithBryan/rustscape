@@ -1,0 +1,15 @@
+# Sbott, the Canifis tanner (SbottDialogue, docs/tanner-dialogues.md): the
+# greeting and his prices, then without hides the player declines; with a
+# hide, his offer and "Yes please.", which ends the dialogue and opens the
+# tanning interface.
+[[target]]
+npc = 1041
+at = [3489, 3500, 0]
+reach = ["No thanks, I haven't any hides."]
+
+[[target]]
+npc = 1041
+at = [3489, 3500, 0]
+label = "a snakeskin"
+inventory = [[0, 6287, 1]]
+reach = ["I see you have brought me some hides.", "as you wish."]

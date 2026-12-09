@@ -42,7 +42,11 @@ struct State<H: Host> {
     npc: Option<H::Npc>,
     interpreter: Option<Interpreter<H>>,
     stage: i32,
-    dialogue_plugin: Option<Plugin<H>>,
+    /// Weak: the plugin holds the file (`file`), and a strong edge back
+    /// would be a cycle Rust never frees (the JVM's collector does), keeping
+    /// the file and what it holds (TheDoorDialogues' own NPC) for ever.
+    /// The plugin lives while the interpreter or a caller holds it.
+    dialogue_plugin: Option<super::plugin::WeakPlugin<H>>,
 }
 struct Object<H: Host> {
     state: RwLock<State<H>>,
@@ -96,13 +100,23 @@ impl<H: Host> File<H> {
     pub fn npc(&self) -> Option<H::Npc> {
         read(&self.0.state).npc.clone()
     }
+    /// `npc = value`: DialogueFile's `npc` property set (a file that builds
+    /// its own NPC, as TheDoorDialogues' `npc = NPC(805)`).
+    pub fn set_npc(&self, npc: Option<H::Npc>) {
+        let old = std::mem::replace(&mut write(&self.0.state).npc, npc);
+        drop(old);
+    }
     pub fn interpreter(&self) -> Option<Interpreter<H>> {
         read(&self.0.state).interpreter.clone()
     }
     pub fn dialogue_plugin(&self) -> Option<Plugin<H>> {
-        read(&self.0.state).dialogue_plugin.clone()
+        read(&self.0.state)
+            .dialogue_plugin
+            .as_ref()
+            .and_then(super::plugin::WeakPlugin::upgrade)
     }
     pub fn set_dialogue_plugin(&self, plugin: Option<Plugin<H>>) {
+        let plugin = plugin.as_ref().map(Plugin::downgrade);
         let old = std::mem::replace(&mut write(&self.0.state).dialogue_plugin, plugin);
         drop(old);
     }

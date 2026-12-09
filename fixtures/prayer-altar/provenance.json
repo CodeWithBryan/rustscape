@@ -1,0 +1,82 @@
+{
+  "caseCount": 52,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "396adc948185b4f99ed9e810a3882fe6f91f88d28633562611a2aa103aee9570",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "animate": 28,
+    "audio": 28,
+    "dialogue": 4,
+    "dispatch": 28,
+    "getQuestStage": 13,
+    "hasRequirement": 3,
+    "listen": 104,
+    "lock": 31,
+    "message": 53,
+    "prayerPoints": 38,
+    "queueScript": 3,
+    "setLevel": 31,
+    "setQuestStage": 4,
+    "staticLevel": 41,
+    "stopExecuting": 3,
+    "teleport": 3
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "The complete unchanged PrayerAltarListener with IntType, Script.kt (QueueStrength) and Quests, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. getStatLevel and setTempLevel are pinned ContentAPI text and the Skills constants pinned text, spliced into adapter shells; the InteractionListener's two on overloads record each registration and keep the handler under (id, type, option). Skills (getStaticLevel, prayerPoints, setLevel), hasRequirement, getQuestStage, setQuestStage, sendMessage, sendDialogue, lock, animate, playAudio, queueScript, teleport, stopExecuting and Entity.dispatch are recording adapters whose results come from declared case state; they are service inputs, not ports. The cases cover both registrations, \"pray\" and \"pray-at\" at plain and boosted altars with points below, at and above the level, the tribal statue with and without the requirement, Elidinis' statuette, the chaos altar 412's trap and its queued script, and the chaos altar 61's \"check\" at Merlin's Crystal stage 70 and at other stages; unregistered options and ids. Not the registry's lookups, locks, the queue's timing, the teleport, the quest framework or a live session.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/prayer-altar/adapters/core/api/ContentAPI.kt": "d9407ee33f07259bfea6208280f5b2cea9373eb15435ffad0db2226d6b17536e",
+    "oracle/prayer-altar/adapters/core/game/event/Events.kt": "7303bd2390a39e31b8233d6a8a3dcbe9c653de96f4c31e893280156a4c46e60d",
+    "oracle/prayer-altar/adapters/core/game/interaction/InteractionListener.kt": "1e1be1e9daeba3bdefa70c78f2cc51080ae4d3b3cb2f0b27b888154780d07cd2",
+    "oracle/prayer-altar/adapters/core/game/node/Node.java": "30ed77eff7f4b381c888079cb0d829327237a7728287c22a60176f999067f7e0",
+    "oracle/prayer-altar/adapters/core/game/node/entity/Entity.java": "fab62af266eec09f1e9bb1da79290ee8ccb489954fca927a9be83fee2c21aa5a",
+    "oracle/prayer-altar/adapters/core/game/node/entity/player/Player.java": "73467cda08686d5649cc352662d22baf642ffb680502d0f28949248f3d725d80",
+    "oracle/prayer-altar/adapters/core/game/node/entity/player/link/TeleportManager.java": "694a1e5a91663ca64333ac5e28b7c6d771b5bfb38fb4586c8213568bd8b08c02",
+    "oracle/prayer-altar/adapters/core/game/node/entity/skill/Skills.java": "7438f070cfe231dd9609ab5b6f1975cf228b2cdc0135617d4498ab95337bc7f1",
+    "oracle/prayer-altar/adapters/core/game/node/scenery/Scenery.java": "ec862a34fa4384818e3693cb5cfea7522a9b67d55887734f1d106f9729aed35d",
+    "oracle/prayer-altar/adapters/core/game/world/map/Location.java": "df6df9eb1e6e6162cfc8ccff1c4c586f3a260e7e9481f53db0d8c912af9641ee",
+    "oracle/prayer-altar/adapters/oracle/Oracle.java": "92fe6dd3154b465a474f7dfa69324f18ee3f31410d2fc5648713095d4e4ddfd2",
+    "oracle/prayer-altar/adapters/oracle/W.java": "d797612c442f2ee7e3d88b02425cf47f758b1005dd46d1546608d96e73f42511",
+    "oracle/prayer-altar/cases.py": "f169c066129827f06057a55144a616cdc12195fd4ded35b8e9bf98b4b189eb0c",
+    "oracle/prayer-altar/generate.py": "38693b173a3fd3d99e0559c1a9c482c566e595d713bf1e4476e35fc5224de8ab",
+    "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
+    "reference/server/Server/src/main/content/global/skill/prayer/PrayerAltarListener.kt": "d650e48560827b699f2638549a2d6494600438022f9abb91361f48cbfb45a547",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/game/event/Events.kt": "3c1910c93db730dfbec2a0206954bbef0d72b09463d27124f8b303a9f00985d3",
+    "reference/server/Server/src/main/core/game/interaction/IntType.kt": "b3f4424d59503eea383dbdaf77b80434eb406bcf9d1c0c4fe99dfc50fe40ff63",
+    "reference/server/Server/src/main/core/game/interaction/InteractionListener.kt": "ff2e1d89b88043e0755c1179ddf39586b1e9cd42812a220ad8c1215c1b16718b",
+    "reference/server/Server/src/main/core/game/interaction/Script.kt": "386492193dc0b711d6bd6dcc3661a8d52376fe48f4e6bef404b95c3f7f5bff65",
+    "reference/server/Server/src/main/core/game/node/entity/player/link/TeleportManager.java": "ec58b0a0b3807355ec77e6c740bad99a157592d0a0fa353f2bc83933c6ab55fb",
+    "reference/server/Server/src/main/core/game/node/entity/skill/Skills.java": "b442b260cc591406dc903d46cd729db27976b9470413bc039d6766bd4fe1f0db",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

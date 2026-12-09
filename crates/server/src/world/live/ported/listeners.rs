@@ -204,6 +204,21 @@ impl ListenerHost for Live {
             "DialogueInterpreter.open({key}) from a ported listener (its dialogue plugin is not ported)"
         )))
     }
+    fn handle_autowalk_door(
+        &mut self,
+        player: &NodeHandle,
+        door: &Self::Scenery,
+    ) -> d::Result<bool> {
+        // ContentAPI handleAutowalkDoor: DoorActionHandler.getEndLocation,
+        // then handleAutowalkDoorWithLocation (as the thieving doors'
+        // binding, super::super::items::pick_doors).
+        let bind =
+            |e: &dyn std::fmt::Debug| d::Error::Binding(format!("handleAutowalkDoor: {e:?}"));
+        let mut opener = super::super::items::doors::Opener { live: self };
+        let end = crate::world::doors::end_location(&mut opener, player.node, door)
+            .map_err(|e| bind(&e))?;
+        crate::world::doors::autowalk(&mut opener, player.node, door, end).map_err(|e| bind(&e))
+    }
     fn open_interface(&mut self, player: &NodeHandle, id: i32) -> d::Result<()> {
         // player.interfaceManager.open(Component(id)), with the world's
         // interface context (its open closes what is open).
@@ -305,5 +320,12 @@ impl Live {
     ) -> listeners::Result<[i32; 3]> {
         let target = self.listener_node(node)?;
         (dest.0.run)(self, player, &target).map_err(listener_error)
+    }
+}
+
+impl content::asgarnia::crafting_guild_listeners::Host for Live {
+    fn location_equals(&mut self, location: &Self::Location, at: [i32; 3]) -> d::Result<bool> {
+        // Location.equals: the same x, y and z.
+        Ok(location.coordinates() == at)
     }
 }

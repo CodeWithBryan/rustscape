@@ -336,6 +336,10 @@ impl Live {
             if let Some(result) = self.crafting_ware_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // ZogreFletchingListeners' runTask: no stop() override.
+            if let Some(result) = self.zogre_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // GrindItemPlugin's pulse and HerbTarPulse: SkillPulse.stop().
             if let Some(result) = self.herblore_tool_pulse_stopped(pulse) {
                 return result.map_err(bind);

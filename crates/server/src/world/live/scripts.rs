@@ -82,6 +82,8 @@ pub enum Queued {
     ),
     /// BoneBuryListener's script: the bones' id and the item.
     BoneBury(i32, crate::inventory::item::Handle),
+    /// TheDigSiteListeners' "steal-from" script: the rolled loot.
+    DigsiteSteal(Vec<(i32, i32)>),
     /// PrayerAltarListener's script: the chaos altar's trap.
     AltarTrap,
     /// CraftItemWithLogScript's script: the craft's index and the amount.
@@ -458,6 +460,7 @@ impl Live {
                 }
                 Some(Queued::BoneBury(id, item)) => self.bone_bury_queued(&p, *id, item),
                 Some(Queued::AltarTrap) => self.altar_trap_queued(&p),
+                Some(Queued::DigsiteSteal(loot)) => self.digsite_steal_queued(&p, loot, stage),
                 Some(Queued::WildStones(fail)) => self.agility_stones_queued(&p, *fail, stage),
                 Some(Queued::SteppingStones(dest, offset)) => {
                     self.agility_stepping_queued(&p, *dest, *offset)

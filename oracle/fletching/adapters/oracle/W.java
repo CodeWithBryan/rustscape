@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import kotlin.jvm.functions.Function0;
 import kotlin.jvm.functions.Function1;
+import kotlin.jvm.functions.Function2;
 import kotlin.jvm.functions.Function3;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
@@ -31,7 +33,23 @@ public final class W {
         }
     }
 
+    /** An onEquip registration: its id and handler. */
+    public static final class Equip {
+        public int id; public Function2<Player, Node, Boolean> handler;
+    }
+    /** runTask's pulse: `task.invoke(); return --cycles <= 0`. */
+    public static final class Task {
+        public int cycles; public Function0<kotlin.Unit> task;
+        public boolean pulse() {
+            task.invoke();
+            return --cycles <= 0;
+        }
+    }
+
     public static final List<Registration> registrations = new ArrayList<>();
+    public static final List<Equip> equips = new ArrayList<>();
+    /** Every task the case ran, in order. */
+    public static final List<Task> tasks = new ArrayList<>();
     public static final Map<Integer, String> names = new HashMap<>();
     public static JSONObject state;
     public static JSONArray trace;
@@ -50,6 +68,19 @@ public final class W {
         Registration r = new Registration();
         r.type = type; r.used = used; r.with = with; r.handler = handler;
         registrations.add(r);
+    }
+    /** onEquip: kept in order with the use-with registrations as an "EQUIP" row. */
+    public static void registerEquip(int id, Function2<Player, Node, Boolean> handler) {
+        Equip e = new Equip();
+        e.id = id; e.handler = handler;
+        equips.add(e);
+        register("EQUIP", new int[] {id}, new int[0], null);
+    }
+    public static void runTask(int delay, int repeatTimes, Function0<kotlin.Unit> task) {
+        Task t = new Task();
+        t.cycles = repeatTimes; t.task = task;
+        tasks.add(t);
+        emit("runTask", delay, repeatTimes);
     }
     public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
     public static int level(int skill) { return ((Number) state.get("level")).intValue(); }

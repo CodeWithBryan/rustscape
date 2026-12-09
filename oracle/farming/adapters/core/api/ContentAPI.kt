@@ -86,6 +86,12 @@ fun sendDialogueOptions(player: Player, title: String, vararg options: String) {
 fun getQuestStage(player: Player, quest: Quests): Int = (W.state["questStage"] as Number?)?.toInt() ?: 0
 
 /* NOTE */
+fun getStatLevel(entity: Entity, skill: Int): Int {
+    W.emit("statLevel", skill, W.zoneIndex(entity))
+    return W.zoneNumber(entity, "level")
+}
+fun poofClear(npc: core.game.node.entity.npc.NPC) { W.emit("poofClear", npc.id) }
+/* GET_REGION_BORDERS */
 fun queueScript(entity: Entity, delay: Int = 1, strength: QueueStrength = QueueStrength.WEAK, persist: Boolean = false, script: (stage: Int) -> Boolean) {
     W.queue(delay, strength.name, persist, script)
 }

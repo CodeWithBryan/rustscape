@@ -1037,7 +1037,46 @@ def seedling_cases():
                  '{"stumps":[{"patch":703}]}', '{"stumps":[{"patch":703,"ttl":9223372036854775808}]}']:
         cases.append(dict(state=state(varbits={"703": 14, "702": 23}), ops=[op("stumpLoad", data=data), op("stumpSave"),
                                                                             op("stumpRun"), op("stumpSave")]))
+    cases += zone_cases()
     return cases
+
+
+def zone_cases():
+    """FarmingPatchZone: its borders, who enters the map, the ticks to Githan and SpiritDialogue."""
+    out = [dict(state=state(), ops=[op("zoneBorders")])]
+    players = [dict(level=1), dict(level=15), dict(level=16), dict(level=99), dict(level=1, artificial=True)]
+    enter = lambda n: op("zoneEnter", player=n)
+    leave = lambda n, logout=False: op("zoneLeave", player=n, logout=logout)
+    tick = lambda n: op("zoneTick", times=n)
+    handle = lambda stage=None: op("fileHandle", button=0) if stage is None else op("fileHandle", button=0, stage=stage)
+    # Who is kept: the level bound, a second entry, a leave, a re-entry (last, from 0), an NPC, a stranger's leave.
+    out.append(dict(state=state(zone=players), ops=[
+        enter(0), enter(1), enter(2), enter(3), enter(4), op("zoneMap"), tick(3), enter(0), op("zoneMap"),
+        leave(1), op("zoneMap"), enter(1), op("zoneMap"), leave(2, True), leave(3), op("zoneEnter", npc=7122),
+        op("zoneLeave", npc=7122, logout=False), op("zoneMap"), leave(0, True), leave(1), leave(4), op("zoneMap")]))
+    # A level that drops below the bound only counts on the next entry.
+    out.append(dict(state=state(zone=[dict(level=16)]), ops=[
+        enter(0), op("zoneMap"), op("state", key="zone", value=[dict(level=10)]), op("zoneMap"), enter(0),
+        op("zoneMap")]))
+    # One player to both visits of Githan and past them: each line, then end with the poof.
+    out.append(dict(state=state(zone=[dict(level=1)]), ops=[
+        enter(0), tick(499), op("zoneMap"), tick(1), op("zoneMap"), tick(1), op("zoneMap"), handle(), handle(),
+        handle(), tick(498), op("zoneMap"), tick(1), tick(1), op("zoneMap"), handle(), handle(), tick(500),
+        op("zoneMap")]))
+    # An artificial player stays at 0; leaving and coming back starts over.
+    out.append(dict(state=state(zone=[dict(level=1, artificial=True), dict(level=5)]), ops=[
+        enter(0), enter(1), tick(501), op("zoneMap"), leave(1), enter(1), tick(501), op("zoneMap")]))
+    # Three players: the two who reach 500 on the same tick, in the map's order; one who left before.
+    out.append(dict(state=state(zone=[dict(level=1), dict(level=2), dict(level=3)]), ops=[
+        enter(2), enter(0), tick(10), enter(1), tick(490), op("zoneMap"), tick(1), tick(10), leave(2), tick(1000),
+        op("zoneMap"), enter(2), op("zoneMap")]))
+    # SpiritDialogue on its own: both lines, with and without its NPC, each stage.
+    for first in [True, False]:
+        for npc in [7122, None]:
+            ops = [op("spiritFile", first=first) if npc is None else op("spiritFile", first=first, npc=npc)]
+            ops += [handle(), handle(), handle(), handle(5), handle(1), handle(0)]
+            out.append(dict(state=state(), ops=ops))
+    return out
 
 
 def census(out):

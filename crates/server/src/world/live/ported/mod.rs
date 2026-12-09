@@ -27,6 +27,7 @@ mod npc_options;
 mod ranged_tutor_dialogue;
 mod rune_mysteries;
 mod slayer_master_dialogue;
+mod tanners;
 mod tool_leprechaun_dialogue;
 mod tutors;
 mod zamorak_mage_dialogue;

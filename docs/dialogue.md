@@ -22,7 +22,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   The registry is an explicit world handle, not process-global state. Host
   services have no defaults and must not fabricate success; labels never select
   behaviour and no guard spans a host or content call. Plugin/file/interpreter
-  back-references are strong and not yet traced by the canonical capture graph.
+  back-references are strong and not yet traced by the canonical capture graph,
+  except a file's `dialoguePlugin`, which is weak (the plugin holds the file).
   `rs09-server --world` binds Host to the live world with one interpreter
   per player and the Continue packet (world/live/talk.rs); the registry holds
   SkillDialoguePlugin (items/fletching), LeatherCraftDialogue
@@ -166,8 +167,13 @@ canonical player, InterfaceManager, real packet writers, definitions, NPC
 queue/pulse state, attributes and events. Joining Continue (`interface_packets`)
 and the modern context services to this interpreter. Plugin, file and
 interpreter objects hold strong back-references like the original fields;
-they are not yet traced by the canonical capture graph, so detached
-plugin/file cycles are not collected. No live session, performance or
+they are not yet traced by the canonical capture graph. The exception is a
+file's `dialoguePlugin` (`File::dialogue_plugin`), held weakly so that a
+plugin and file the interpreter dropped are freed with what the file holds
+(TheDoorDialogues' own NPC); a file kept alone (by a pulse) after its plugin
+was dropped reads a null `dialoguePlugin`, where the JVM still reaches it.
+The live world drops a player's interpreter dialogue at logout
+(`round_logout`), which breaks the interpreter/plugin/file cycle. No live session, performance or
 capacity claim is made.
 
 ```powershell

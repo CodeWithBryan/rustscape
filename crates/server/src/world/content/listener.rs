@@ -259,6 +259,13 @@ pub trait ListenerHost: Host + BankHost {
         ticks: i32,
         location: Option<[i32; 3]>,
     ) -> d::Result<()>;
+    /// ContentAPI `handleAutowalkDoor(player, door)`: DoorActionHandler's
+    /// end location, then the walk through the door; its answer.
+    fn handle_autowalk_door(
+        &mut self,
+        player: &NodeHandle,
+        door: &Self::Scenery,
+    ) -> d::Result<bool>;
     /// `player.getDialogueInterpreter().open(key, args...)` from a listener:
     /// the interpreter read, then the open (its answer: whether a plugin
     /// opened). The live world refuses by name a key with no ported dialogue
