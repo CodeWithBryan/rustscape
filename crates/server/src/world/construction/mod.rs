@@ -7,6 +7,7 @@
 //! unchanged originals on JDK 11); docs/construction.md has the scope.
 //! Every call outside this library is a required [`Host`] service.
 pub mod bedroom;
+pub mod benches;
 pub mod build;
 pub mod chapel;
 pub mod door;

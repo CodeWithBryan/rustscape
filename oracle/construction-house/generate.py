@@ -4,7 +4,7 @@ Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, B
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
 BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
-PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, the kitchen\'s AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction, the costume room\'s StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer and StorageState, RegionSpecification and the regionspec contracts,
+PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, the kitchen\'s AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction, the costume room\'s StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer and StorageState, the workshop\'s ToolsPlugin, ClockmakersBenchPlugin, ArmourStand and EaselListener (with RepairItem, BarrowsEquipment and HeraldicProduct), RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -106,6 +106,13 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/pohstorage/StorageState.kt',
     CONSTRUCTION + 'decoration/questhall/MountedGlory.kt',
     CONSTRUCTION + 'decoration/skillhall/MountedCockatriceHead.kt',
+    CONSTRUCTION + 'decoration/workshop/ToolsPlugin.kt',
+    CONSTRUCTION + 'decoration/workshop/ClockmakersBenchPlugin.java',
+    CONSTRUCTION + 'decoration/workshop/ArmourStand.kt',
+    CONSTRUCTION + 'decoration/workshop/EaselListeners.kt',
+    'content/data/RepairItem.kt',
+    'content/global/handlers/item/equipment/BarrowsEquipment.kt',
+    'content/global/skill/crafting/HeraldicProduct.kt',
     'core/api/DialUtils.kt',
     'core/game/dialogue/DialogueTopic.kt',
     'core/tools/DialogueConst.kt',
@@ -129,7 +136,7 @@ SCOPE = (
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
     'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
-    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction, StoveInteraction, StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer, StorageState, MountedGlory, MountedCockatriceHead, DialUtils, DialogueTopic, DialogueConst, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
+    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction, StoveInteraction, StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer, StorageState, MountedGlory, MountedCockatriceHead, ToolsPlugin, ClockmakersBenchPlugin, ArmourStand (with RepairItem and BarrowsEquipment), EaselListener (with HeraldicProduct), DialUtils, DialogueTopic, DialogueConst, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
@@ -144,7 +151,7 @@ SCOPE = (
     'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), Rune (item ids), Quests.DESERT_TREASURE (scripted completion), closeSingleTab, NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
-    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, the kitchen\'s ContentAPI addItem/freeSlots/sendDialogue/openDialogue, the costume room\'s packetDispatch.sendInterfaceConfig (recorded "interfaceConfig"), getItemName ("item <id>", not recorded), the player\'s POH storage state, Quests (each completion answered "quest<NAME>", else "desertTreasure") and GameSettings ("2009Scape"), secondsToTicks, DialogueFile (showTopics inserted) and the DialogueInterpreter\'s DialogueFile open/handle/close, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), ForceMovement.run and the interaction locks (recorded), a pulse\'s stop() as PulseManager.clear runs it (the case\'s "stopPulses" op), GameWorld (a fixed-order pulser), the session '
+    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, the kitchen\'s ContentAPI addItem/freeSlots/sendDialogue/openDialogue, the costume room\'s packetDispatch.sendInterfaceConfig (recorded "interfaceConfig"), getItemName ("item <id>", not recorded), the player\'s POH storage state, the benches\' SirReniteeDialogueFile.ATTRIBUTE_CREST, ContentAPI hasLevelDyn and openDialogue of a dialogue key, Item.getCharge (1000, a new item\'s), Quests (each completion answered "quest<NAME>", else "desertTreasure") and GameSettings ("2009Scape"), secondsToTicks, DialogueFile (showTopics inserted) and the DialogueInterpreter\'s DialogueFile open/handle/close, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), ForceMovement.run and the interaction locks (recorded), a pulse\'s stop() as PulseManager.clear runs it (the case\'s "stopPulses" op), GameWorld (a fixed-order pulser), the session '
     'and the zone monitor. Players are placed into chunk player lists directly (RegionManager.move is not run).'
 )
 

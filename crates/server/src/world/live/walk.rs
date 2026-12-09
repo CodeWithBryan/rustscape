@@ -1164,6 +1164,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::HouseBedroom => return Ok(None),
                 // StorageOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::HouseStorage => return Ok(None),
+                // ToolsPlugin and ClockmakersBenchPlugin have no getDestination override.
+                super::scenery::SceneryPlugin::HouseBenches => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",

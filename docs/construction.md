@@ -255,6 +255,21 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 - Live (`world/live/halls.rs`): the two listeners' `on` when the class scan names them; the teleport's script is the
   workshop's queued script (`workshop::Script::Glory`); the cockatrice's dialogues are native DialogueFiles; "Rub" is
   refused by name (EnchantedJewelleryDialogueFile is `world::global_items`', not installed live).
+- The workshop's other benches (`world/construction/benches.rs`): ToolsPlugin ("search" on the tool stores 13699 to
+  13703: ToolDialogue, "con:tools", each store's tools in "Select a Tool" options, the moulds' "More Options" page, a
+  full inventory's "You have no space in your inventory." and its confirmation), ClockmakersBenchPlugin ("craft" on
+  13709 to 13712: ClockmakerBenchDialogue, "con:clockbench", the menu of the CRAFTING_TABLE tier, Craftable's level and
+  materials checks, 15 Crafting xp, the item, animation 3676 and "You made a <name>!"), ArmourStand (RepairItem's broken
+  tools and the Barrows pieces not fully repaired used on 13715: the cost less half the Smithing level in percent,
+  rounded up, RepairDialogue 58824213's offer, "Yes, please" and the exchange; the Barrows cost is
+  `equipment_registers::barrows::repair_cost` of the item's charge) and EaselListener ("use" and "make-helmet" on
+  13716 to 13718: the products of the stand in "What do you want to make?" and a DialogueAction of buttons 2 to 6;
+  the herald's crest attribute and a crest, the materials, Construction 16 and the Crafting level; the product of
+  HeraldicProduct for the house's crest, its xp, animation 3654 and message; a bolt of cloth used on the banner easel).
+- Live (`world/live/benches.rs`): ToolsPlugin's and ClockmakersBenchPlugin's options on the definitions
+  (`SceneryPlugin::HouseBenches`, no destination override) with their DialoguePlugins, ArmourStand as use-with
+  handler 35 (no getDestination override) with RepairDialogue, EaselListener's `on` and `onUseWith`, each when the
+  class scan names it; the easel's action is a native DialogueAction.
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -364,7 +379,16 @@ MountedCockatriceHead compiled too (cases flagged `halls`; ZoneMonitor.teleport,
 playGlobalAudio, EnchantedJewellery and a stand-in EnchantedJewelleryDialogueFile with the original's handle inserted;
 the export adds 13482 and 13523), three cases: a mounted glory's four teleports and "Rub" (a place picked), the zone
 refusing the teleport and building mode's removal dialogue, and the cockatrice head's three owner answers (and a
-button outside them) and a guest's lines naming the owner. After each action the snapshot holds the houses, every dynamic region with hashes
+button outside them) and a guest's lines naming the owner; with ToolsPlugin, ClockmakersBenchPlugin, ArmourStand (with
+RepairItem and BarrowsEquipment) and EaselListener (with HeraldicProduct) compiled too (cases flagged `benches`;
+NodeUsageEvent.getUsed, ContentAPI hasLevelDyn, Int.asItem and openDialogue of a key, Skills' CRAFTING and SMITHING and
+Item.getCharge (1000) inserted), five cases: the five tool stores (each store, the moulds' second page, a button past
+the options), a full inventory at a tool store, the clockmaker's fourth and first tables (made, a material missing,
+a level too low, "Nevermind", the first table's third button), the armour stand (a free repair refused without a coin
+and accepted with one, a paid repair refused and accepted, a Barrows piece at 50 and a broken one at two Smithing
+levels, "No, thanks", an item of no handler) and the easels (no crest attribute, no crest, a material, the
+Construction and Crafting levels, each product of the banner easel, a button outside them, the bolt of cloth used on
+it, the pluming stand's menu). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -419,8 +443,13 @@ takes the hot kettle; the logout save holds none of them (HouseZone.leave's `rem
 teak treasure chest) and two pieces of the mime costume, it opens and searches the box (interface 467), puts the set
 in, takes it out and puts it back, closes the box, opens the chest, picks "Medium-level rewards" and clicks a set it
 does not carry; the logout save's `pohstorage` holds both pieces in `fancy_dress`. Last, with a skill hall there
-(a cockatrice head) it talks to the head through "A Slayer Master told me to." to the cockatrice's answer, and with
-a quest hall there instead (a mounted amulet of glory) it picks "Edgeville" and arrives there. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+(a cockatrice head) it opens the hall's west doors from the garden (a chamber beside the garden gets closed doors
+outside building mode) and talks to the head through "A Slayer Master told me to." to the cockatrice's answer, and
+with a quest hall there instead (a mounted amulet of glory) it opens the doors, picks "Edgeville" and arrives there.
+Last, with a workshop there (a tool store, a clockmaker's bench, an armour stand and a banner easel), the herald's
+crest attribute, a crest and Crafting and Construction 50, it walks round the garden to the workshop's north doors
+(its doorways are north and south only), opens them, takes a saw from the tool store, makes a clockwork, has a broken bronze pickaxe
+repaired for free (with one coin) and makes a heraldic helmet; the logout save holds the four items. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -434,7 +463,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 112 cases and 2477 actions.
+  scenario. Preserve the 117 cases and 2630 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -517,6 +546,12 @@ cases.
   queues nothing; the guest's dialogue names the owner as Kotlin's `capitalize()`; an owner's button outside the
   three answers leaves the dialogue on its options. The cockatrice's dialogues open from scenery, so, as for the
   portal chamber, there is no explorer topic for them.
+- The benches corpus pins (cases flagged `benches`): even a free repair needs a coin in the inventory
+  (`containsItem(Item(995, 0))` is false without one) and removes `Item(995, 0)`; the clockmaker's first table's
+  third button sends no menu but moves to the device stage, whose next button crafts; an easel's DialogueAction takes
+  any of buttons 2 to 6 whatever the stand's menu holds; the herald's attribute is checked before the house's crest.
+  The benches' dialogues open from scenery and items, so, as for the portal chamber, there is no explorer topic for
+  them.
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -540,8 +575,8 @@ Everything of the skill outside the data, the estate agent, the house region, th
 BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 StaySeated for benches and chairs (the original's TODOs: a seated player there stays seated), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats, the fireplaces, the bedroom, the combat rings, the kitchen, the costume room and the quest and skill halls (decoration/*:
-the combat room's other pieces, the workshop's other benches, the games room and the dungeon's content) and the other construction NPCs. Outside the skill, the books' own `storeBookInHouse` calls (each book's
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats, the fireplaces, the bedroom, the combat rings, the kitchen, the costume room, the quest and skill halls and the workshop's benches (decoration/*:
+the combat room's other pieces, the games room and the dungeon's content) and the other construction NPCs. Outside the skill, the books' own `storeBookInHouse` calls (each book's
 reading listener), Diango's reclaim check of the toy box and Skillcape's check of the cape rack are not ported;
 Storable's companion lookups (hasStorable and the like) are unused. The live mounted glory's "Rub" is refused by
 name (EnchantedJewelleryDialogueFile is not installed live). Servants: the bell-pull has no handler in the

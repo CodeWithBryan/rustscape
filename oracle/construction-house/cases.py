@@ -199,6 +199,7 @@ def cases():
     out += kitchen()
     out += storage()
     out += halls()
+    out += benches()
     out += workshop()
     return out
 
@@ -1204,6 +1205,87 @@ def halls():
         {'op': 'enter', 'player': 'guest', 'build': False}, {'op': 'arrive', 'player': 'guest'},
         interact(head, 13482, 'talk-to', 'guest'), pick(1, 'guest'), pick(1, 'guest'), pick(1, 'guest'),
     ], [master(50), {'name': 'guest', 'location': RIMMINGTON_EXIT, 'level': 50}]))
+    return out
+
+
+def benches_case(name, ops, players, answers=None):
+    c = {'name': name, 'players': players, 'ops': ops, 'furnish': True, 'benches': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def benches():
+    out = []
+    door = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    look = lambda location, oid: {'op': 'objectAt', 'location': location, 'id': oid}
+    talk = lambda b: {'op': 'dialogue', 'button': b}
+    act = lambda b: {'op': 'action', 'button': b}
+    give = lambda i, n=1: {'op': 'give', 'id': i, 'amount': n}
+    def shop(rooms):
+        return [room(0, x, y, WORKSHOP, 0, spots) for (x, y, spots) in rooms] + [
+            {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'place', 'location': at(5, 3, 4, 2)}]
+    # The five tool stores (TOOL1 to TOOL5 at their hotspots): each store's tools, the moulds' second page, a full
+    # inventory's message and its confirmation.
+    stores = [(15, 0, (1, 0), 13699), (14, 1, (6, 0), 13700), (16, 2, (0, 1), 13701), (13, 3, (7, 1), 13702),
+              (17, 4, (0, 6), 13703)]
+    s1, s2, s3, s4, s5 = [at(5, 3, *xy) for (_, _, xy, _) in stores]
+    out.append(benches_case('the tool stores searched', STARTER + shop([(5, 3, [(i, c) for (i, c, _, _) in stores])]) + [
+        look(s1, 13699), look(s5, 13703),
+        door(s1, 13699, 'search'), talk(1), door(s2, 13700, 'search'), talk(4), door(s3, 13701, 'search'), talk(3),
+        door(s4, 13702, 'search'), talk(5), talk(2), door(s4, 13702, 'search'), talk(4), talk(1),
+        door(s5, 13703, 'search'), talk(5), door(s5, 13703, 'search'), talk(6), talk(2),
+    ], [master(50)]))
+    out.append(benches_case('a tool store with a full inventory', STARTER + shop([(5, 3, [(15, 0)])]) + [
+        door(s1, 13699, 'search'), talk(2), talk(1), door(s1, 13699, 'search'), talk(3),
+    ], [master(50, [(1000 + i, 1) for i in range(28)])]))
+    # The clockmaker's benches: the fourth table's menus (made, a missing material, a level too low), the first
+    # table's "Nevermind" and its third button (no menu sent, the stage moves on regardless).
+    t4, t1 = at(5, 3, 0, 3), at(5, 2, 0, 3)
+    out.append(benches_case('the clockmaker\'s benches', STARTER + shop([(5, 3, [(11, 3)]), (5, 2, [(11, 0)])]) + [
+        look(t4, 13712), look(t1, 13709),
+        door(t4, 13712, 'craft'), talk(1), talk(1),
+        door(t4, 13712, 'craft'), talk(2), talk(1),
+        door(t4, 13712, 'craft'), talk(3), talk(4), talk(1),
+        door(t4, 13712, 'craft'), talk(3), talk(1), talk(1),
+        door(t4, 13712, 'craft'), talk(4), talk(1),
+        door(t4, 13712, 'craft'), talk(5), talk(1),
+        door(t1, 13709, 'craft'), talk(2),
+        door(t1, 13709, 'craft'), talk(3), talk(2), talk(1),
+        {'op': 'level', 'level': 5}, door(t4, 13712, 'craft'), talk(1), talk(1),
+    ], [master(50, [(960, 4), (2353, 3)])]))
+    # The armour stand: a broken pickaxe with no coins (even the free repair needs one), then paid; a Barrows piece
+    # at 50 and a broken one (refused, accepted); an item of no handler.
+    stand = at(5, 3, 7, 3)
+    use = lambda item: {'op': 'useOn', 'location': stand, 'id': 13715, 'item': item}
+    out.append(benches_case('the armour stand', STARTER + shop([(5, 3, [(9, 2)])]) + [
+        look(stand, 13715),
+        use(468), talk(1), talk(1),
+        give(995, 1), use(468), talk(1), talk(1),
+        use(478), talk(1), talk(1), give(995, 2000), use(478), talk(1), talk(1),
+        use(4882), talk(1), talk(2),
+        use(4884), talk(1), talk(1),
+        {'op': 'level', 'level': 99}, use(4882), talk(1), talk(3), talk(1),
+        use(1265),
+    ], [master(50, [(468, 1), (478, 1), (4882, 1), (4884, 1)])]))
+    # The easels: no crest, then a crest; the materials, the Construction and Crafting levels; each product of the
+    # banner easel; a button outside the products; the bolt of cloth used on it; the pluming stand's menu.
+    banner, pluming = at(5, 3, 7, 6), at(5, 2, 7, 6)
+    make = lambda location, oid, option='make-helmet': {'op': 'interact', 'location': location, 'id': oid, 'option': option}
+    cloth = {'op': 'use', 'location': banner, 'id': 13718, 'item': 8790}
+    out.append(benches_case('the easels', STARTER + shop([(5, 3, [(10, 2)]), (5, 2, [(10, 0)])]) + [
+        look(banner, 13718), look(pluming, 13716),
+        make(banner, 13718), act(2),
+        {'op': 'attr', 'key': '/save:sir-renitee-assigned-crest', 'value': True}, make(banner, 13718), act(2),
+        {'op': 'crest', 'crest': 3}, make(banner, 13718), act(2),
+        give(1157), {'op': 'level', 'level': 10}, make(banner, 13718), act(2),
+        {'op': 'level', 'level': 30}, make(banner, 13718), act(2),
+        {'op': 'level', 'level': 50}, make(banner, 13718), act(2),
+        give(1163), give(1193), give(1201), make(banner, 13718, 'use'), act(3), make(banner, 13718), act(4),
+        make(banner, 13718), act(5), make(banner, 13718), act(1),
+        cloth, give(8790), cloth, give(960), make(banner, 13718), act(6), give(8790), give(960), cloth,
+        make(pluming, 13716), act(4), make(pluming, 13716, 'use'),
+    ], [master(50)]))
     return out
 
 

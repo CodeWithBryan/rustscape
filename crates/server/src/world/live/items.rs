@@ -1927,6 +1927,12 @@ impl listeners::Context for Ctx<'_> {
         if let Some(which) = f.value::<super::kitchen::KitchenListener>() {
             return self.0.kitchen_on(*which, p, n).map_err(lerr);
         }
+        // EaselListener's "use" and "make-helmet" (super::benches).
+        if f.value::<super::benches::EaselListener>().as_deref()
+            == Some(&super::benches::EaselListener::Make)
+        {
+            return self.0.easel_on(p, n).map_err(lerr);
+        }
         // MountedGlory's options and MountedCockatriceHead's "talk-to"
         // (super::halls).
         if let Some(which) = f.value::<super::halls::HallsListener>() {

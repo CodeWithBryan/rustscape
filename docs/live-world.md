@@ -1009,7 +1009,14 @@ the bookcases (world/live/storage.rs): StorageOptionPlugin is the
 definition handler of "search", "open" and "close" and StorageInterface
 the component listener of 467 when the scan names them; the containers
 are the profile's `pohstorage` state, the treasure chests' choice a
-native DialogueAction.
+native DialogueAction. The quest and skill halls (world/live/halls.rs):
+MountedGlory's and MountedCockatriceHead's `on` are interaction listeners
+when the scan names them; the glory's "Rub" is refused by name
+(EnchantedJewelleryDialogueFile is not installed live). The workshop's benches (world/live/benches.rs):
+ToolsPlugin and ClockmakersBenchPlugin are definition handlers of
+"search" and "craft" with their DialoguePlugins, ArmourStand use-with
+handler 35 with RepairDialogue, EaselListener interaction listeners, each
+when the scan names it.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

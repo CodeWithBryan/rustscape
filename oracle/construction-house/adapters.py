@@ -989,5 +989,35 @@ OWN['core/game/dialogue/DialogueFile.kt'] = OWN['core/game/dialogue/DialogueFile
     '    open fun npcl(id: Int, expr: FacialExpression?, msg: String?): core.game.component.Component? = npc(id, expr, *core.api.splitLines(msg!!))\n'
     '    open fun playerl(expr: FacialExpression?, msg: String?): core.game.component.Component? = player(expr, *core.api.splitLines(msg!!))\n'), 1)
 
+# ------------------------------------------------------------------ the workshop's benches
+# The unchanged ToolsPlugin, ClockmakersBenchPlugin, ArmourStand (with RepairItem and BarrowsEquipment) and EaselListener
+# (with HeraldicProduct) over these: NodeUsageEvent gains getUsed (the used item); SirReniteeDialogueFile is its companion's ATTRIBUTE_CREST alone; ContentAPI gains
+# hasLevelDyn, Int.asItem and openDialogue of a dialogue key (the interpreter's close, then open(key, args)); Skills
+# gains CRAFTING and SMITHING; Item.getCharge is a new item's 1000 (the model keeps no charge).
+OWN['content/region/asgarnia/falador/dialogue/SirReniteeDialogueFile.kt'] = (
+    'package content.region.asgarnia.falador.dialogue\n'
+    'class SirReniteeDialogueFile {\n'
+    '    companion object {\n'
+    '        const val ATTRIBUTE_CREST = "/save:sir-renitee-assigned-crest"\n'
+    '    }\n'
+    '}\n')
+_USED = 'public Item getUsedItem(){return used;}'
+assert _USED in OWN['core/game/interaction/NodeUsageEvent.java']
+OWN['core/game/interaction/NodeUsageEvent.java'] = OWN['core/game/interaction/NodeUsageEvent.java'].replace(
+    _USED, _USED + 'public Item getUsed(){return used;}', 1)
+_OPEN = '    player.dialogueInterpreter.open(dialogue as core.game.dialogue.DialogueFile, *args)\n'
+assert _OPEN in OWN['core/api/ContentAPI.kt']
+OWN['core/api/ContentAPI.kt'] = OWN['core/api/ContentAPI.kt'].replace(_OPEN, (
+    '    if (dialogue is Int) { player.dialogueInterpreter.open(dialogue, *args); return }\n' + _OPEN), 1) + (
+    'fun hasLevelDyn(player: Player, skill: Int, level: Int): Boolean = player.skills.getLevel(skill) >= level\n'
+    'fun Int.asItem(): core.game.node.item.Item = core.game.node.item.Item(this)\n')
+assert 'CONSTRUCTION=22;' in OWN['core/game/node/entity/skill/Skills.java']
+OWN['core/game/node/entity/skill/Skills.java'] = OWN['core/game/node/entity/skill/Skills.java'].replace(
+    'CONSTRUCTION=22;', 'CONSTRUCTION=22,CRAFTING=12,SMITHING=13;', 1)
+_NAME = ' public String getName(){return "item "+itemId;}'
+assert _NAME in OWN['core/game/node/item/Item.java']
+OWN['core/game/node/item/Item.java'] = OWN['core/game/node/item/Item.java'].replace(
+    _NAME, _NAME + '\n public int getCharge(){return 1000;}', 1)
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

@@ -65,7 +65,7 @@ fn original_houses_over_real_cache_regions() {
             .collect::<Vec<_>>()
             .join("\n")
     );
-    assert_eq!((cases, steps), (112, 2477));
+    assert_eq!((cases, steps), (117, 2630));
 }
 
 #[test]

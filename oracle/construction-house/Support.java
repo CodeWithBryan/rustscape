@@ -221,7 +221,7 @@ public class Support {
     }
     /** DialogueInterpreter.close(): true when `d` was the open dialogue (then closed). */
     public static boolean closeDialogue(core.game.dialogue.DialoguePlugin d) {
-        if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal") && !b(input, "stairs")) return false;
+        if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal") && !b(input, "stairs") && !b(input, "benches")) return false;
         if (dialogue != d) return false;
         dialogue = null;
         return true;
@@ -532,7 +532,7 @@ public class Support {
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
                 if (d == null) return null;
-                if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal") && !b(input, "stairs")) dialogue = null;
+                if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal") && !b(input, "stairs") && !b(input, "benches")) dialogue = null;
                 return d.handle(0, n(a.get("button")));
             }
             case "action": {
@@ -682,6 +682,15 @@ public class Support {
         if (b(c, "halls")) {
             new content.global.skill.construction.decoration.questhall.MountedGlory().defineListeners();
             new content.global.skill.construction.decoration.skillhall.MountedCockatriceHead().defineListeners();
+        }
+        if (b(c, "benches")) {
+            try {
+                new content.global.skill.construction.decoration.workshop.ToolsPlugin().newInstance(null);
+                new content.global.skill.construction.decoration.workshop.ClockmakersBenchPlugin().newInstance(null);
+                new content.global.skill.construction.decoration.workshop.ArmourStand().newInstance(null);
+            } catch (Throwable t) { throw new RuntimeException(t); }
+            definePlugin(new content.global.skill.construction.decoration.workshop.ArmourStand.RepairDialogue(null));
+            new content.global.skill.construction.decoration.workshop.EaselListener().defineListeners();
         }
         if (b(c, "doors")) {
             try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

@@ -17,6 +17,7 @@ use rs09_server::{
         construction::{
             self, Error, Manager, Result,
             bedroom::{self, Bedroom},
+            benches::{self, Benches, Clockbench, Opened, Repair, Tools},
             build::{Builder, Regions, dynamic_error},
             chapel::{self, Chapel, Offering},
             furnish::{self, BuildPulse, Furnish, Spot},
@@ -314,6 +315,9 @@ pub struct Model {
     storage: bool,
     /// MountedGlory and MountedCockatriceHead registered.
     halls: bool,
+    /// ToolsPlugin, ClockmakersBenchPlugin, ArmourStand and EaselListener
+    /// registered.
+    benches: bool,
     actions: Vec<(String, Action)>,
     answers: Value,
     scripts: Vec<(String, Script, i32, i32)>,
@@ -327,6 +331,8 @@ pub struct Model {
 enum Action {
     Remove([i32; 2], i32),
     Chest(usize),
+    /// EaselListener's products.
+    Easel,
 }
 
 /// Which DialogueFile is open.
@@ -365,6 +371,12 @@ enum Dialogue {
     Climb(doors::Handle),
     /// StaircasePlugin's BuildDialogue.
     Nfroom(Box<Nfroom>),
+    /// ToolsPlugin's ToolDialogue.
+    Tools(Tools),
+    /// ClockmakersBenchPlugin's ClockmakerBenchDialogue.
+    Clockbench(Clockbench),
+    /// ArmourStand's RepairDialogue at its stage.
+    Repair(Repair, i32),
 }
 macro_rules! world {
     ($m:expr) => {
@@ -738,6 +750,14 @@ impl Model {
                 let object = self.object_arg(a)?.ok_or(Error::Null)?;
                 let id = object.read().id;
                 let item = num(&a["item"]);
+                if self.benches && id == benches::BANNER_EASEL {
+                    // EaselListener's onUseWith of the bolt of cloth.
+                    return Ok(if item == benches::BOLT_OF_CLOTH {
+                        json!(benches::banner(self, &p)?)
+                    } else {
+                        Value::Null
+                    });
+                }
                 if self.kitchen {
                     // BeerBarrelInteraction's and StoveInteraction's onUseWith.
                     if kitchen::BARRELS.iter().any(|(b, _)| *b == id) {
@@ -865,6 +885,32 @@ impl Model {
                     handled?;
                     return Ok(json!(true));
                 }
+                if let Dialogue::Tools(_) | Dialogue::Clockbench(_) | Dialogue::Repair(..) =
+                    dialogue
+                {
+                    // Kept open unless `end()` closes it.
+                    self.ended = false;
+                    let handled = match &mut dialogue {
+                        Dialogue::Tools(state) => {
+                            benches::tools_handle_button(self, &name, state, button).map(|_| ())
+                        }
+                        Dialogue::Clockbench(state) => {
+                            benches::clockbench_handle_button(self, &name, state, button)
+                                .map(|_| ())
+                        }
+                        Dialogue::Repair(repair, stage) => {
+                            let repair = *repair;
+                            benches::repair_handle(self, &name, &repair, *stage, button)
+                                .map(|next| *stage = next)
+                        }
+                        _ => unreachable!(),
+                    };
+                    if !self.ended && self.dialogue.is_none() {
+                        self.dialogue = Some((name, dialogue));
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
                 if let Dialogue::Servant(talk) = &mut dialogue {
                     self.ended = false;
                     let handled = talk.handle(self, &name, button);
@@ -885,7 +931,10 @@ impl Model {
                     | Dialogue::Direct
                     | Dialogue::Chamber(_)
                     | Dialogue::Climb(_)
-                    | Dialogue::Nfroom(_) => {
+                    | Dialogue::Nfroom(_)
+                    | Dialogue::Tools(_)
+                    | Dialogue::Clockbench(_)
+                    | Dialogue::Repair(..) => {
                         unreachable!()
                     }
                 };
@@ -955,6 +1004,15 @@ impl Model {
                 // UseWithHandler.run: the first handler whose items allow it.
                 let object = self.object_arg(a)?;
                 let item = num(&a["item"]);
+                if self.benches {
+                    // ArmourStand, the only OBJECT_TYPE handler registered
+                    // (a new Item: its charge 1000).
+                    return Ok(if benches::repairable_items().contains(&item) {
+                        json!(benches::armour_stand(self, &p, item, 1000)?)
+                    } else {
+                        Value::Null
+                    });
+                }
                 if chapel::OFFERED.contains(&item) {
                     json!(chapel::offer(
                         self,
@@ -984,6 +1042,8 @@ impl Model {
                     } else {
                         kitchen::search(self, &p, &object)?
                     })
+                } else if self.benches && benches::easel_registrations().contains(&(id, option)) {
+                    json!(benches::easel(self, &p, id)?)
                 } else if self.halls
                     && halls::registrations()
                         .iter()
@@ -1019,6 +1079,17 @@ impl Model {
                 }
                 if self.study && study::TELESCOPES.contains(&id) && option == "observe" {
                     return Ok(json!(study::observe(self, &p, &object)?));
+                }
+                if self.benches
+                    && benches::option_registrations()
+                        .iter()
+                        .any(|(i, o, _)| *i == id && *o == option)
+                {
+                    return Ok(json!(if benches::TOOL_STORES.contains(&id) {
+                        benches::tools_handle(self, &p, id)?
+                    } else {
+                        benches::clockbench_handle(self, &p, &object)?
+                    }));
                 }
                 if self.storage && storage::registrations().contains(&(id, option)) {
                     return Ok(json!(storage::handle(self, &p, &object, option)?));
@@ -1074,6 +1145,7 @@ impl Model {
                         stairs::removal_action(self, &p, pos, z, num(&a["button"]))?
                     }
                     Action::Chest(b) => storage::chest_action(self, &p, b, num(&a["button"]))?,
+                    Action::Easel => benches::easel_action(self, &p, num(&a["button"]))?,
                 }
                 json!(true)
             }
@@ -2484,6 +2556,7 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         kitchen: input["kitchen"] == json!(true),
         storage: input["storage"] == json!(true),
         halls: input["halls"] == json!(true),
+        benches: input["benches"] == json!(true),
         file: None,
         actions: Vec::new(),
         answers: input["answers"].clone(),
@@ -3460,6 +3533,64 @@ impl Storage for Model {
         self.emit("addAction", vec![json!(player)]);
         self.actions
             .push((player.clone(), Action::Chest(box_index)));
+        Ok(())
+    }
+}
+
+impl Benches for Model {
+    fn open_bench_dialogue(&mut self, player: &String, dialogue: Opened) -> Result<()> {
+        // Support.openDialogueId: the plugin of the key's newInstance and
+        // open (a refused open leaves no dialogue).
+        let (key, args) = match &dialogue {
+            Opened::Tools(id) => {
+                // ContentAPI openDialogue: the interpreter's close first.
+                self.file_close();
+                ((1 << 16) | java_hash(benches::TOOLS_DIALOGUE), json!([id]))
+            }
+            Opened::Clockbench(object) => (
+                (1 << 16) | java_hash(benches::CLOCKBENCH_DIALOGUE),
+                json!([Self::scenery_value(object)]),
+            ),
+            Opened::Repair(r) => (
+                benches::REPAIR_DIALOGUE,
+                json!([{ "item": [r.item, 1] }, r.cost, { "item": [r.product, 1] }]),
+            ),
+        };
+        self.emit("openDialogueId", vec![json!(player), json!(key), args]);
+        let opened = match dialogue {
+            Opened::Tools(id) => {
+                let mut state = Tools::default();
+                let open = benches::tools_open(self, player, &mut state, id);
+                self.dialogue = Some((player.clone(), Dialogue::Tools(state)));
+                open
+            }
+            Opened::Clockbench(object) => {
+                let id = object.read().id;
+                let mut state = Clockbench::default();
+                let open = benches::clockbench_open(self, player, &mut state, id);
+                self.dialogue = Some((player.clone(), Dialogue::Clockbench(state)));
+                open
+            }
+            Opened::Repair(r) => {
+                let open = benches::repair_open(self, player, &r);
+                if let Ok(stage) = open {
+                    self.dialogue = Some((player.clone(), Dialogue::Repair(r, stage)));
+                }
+                open.map(|_| true)
+            }
+        };
+        opened.map(|_| ())
+    }
+    fn end_plugin(&mut self, player: &String) -> Result<()> {
+        // DialoguePlugin.end(): recorded, then the open dialogue closed.
+        self.emit("dialogueEnd", vec![json!(player)]);
+        self.ended = true;
+        self.dialogue = None;
+        Ok(())
+    }
+    fn add_easel_action(&mut self, player: &String) -> Result<()> {
+        self.emit("addAction", vec![json!(player)]);
+        self.actions.push((player.clone(), Action::Easel));
         Ok(())
     }
 }

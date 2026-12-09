@@ -34,6 +34,7 @@ pub mod appearance;
 pub mod bank;
 pub mod banks;
 pub mod bedroom;
+pub mod benches;
 pub mod boot;
 pub mod buttons;
 pub mod chapel;
