@@ -60,6 +60,7 @@ UNMODIFIED = [
     "content/global/skill/cooking/CookableItems.java",
     "content/global/skill/magic/MagicAltarListener.kt",
     "content/global/handlers/iface/NPCContactInterface.kt",
+    "content/global/skill/magic/SpellbookSwapDialogue.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -115,6 +116,7 @@ OBSERVED = [
     "content/region/kandarin/yanille/quest/thehandinthesand/quest/TheHandintheSand.kt",
     "core/game/interaction/InterfaceListener.kt",
     "core/game/dialogue/DialogueFile.kt",
+    "core/game/dialogue/DialoguePlugin.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = corpus.SCOPE

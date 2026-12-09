@@ -579,6 +579,40 @@ impl l::Host for ModernHost<'_> {
         self.live.inner.drain(&p);
         Ok(())
     }
+    fn swap_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        // interpreter.sendOptions(title, options...).
+        let p = self.p.clone();
+        let lines = crate::world::dialogue::Lines::new(
+            options
+                .iter()
+                .map(|o| Some(o.encode_utf16().collect()))
+                .collect(),
+        );
+        let interpreter = self.live.interpreter_of(&p);
+        let sent =
+            interpreter.send_options(self.live, Some(title.encode_utf16().collect()), &lines);
+        self.live.inner.drain(&p);
+        sent.map(|_| ()).map_err(bind)
+    }
+    fn open_tab(&mut self, id: i32) -> Result<()> {
+        // interfaceManager.openTab(Component(id)).
+        let p = self.p.clone();
+        let inner = &mut self.live.inner;
+        let manager = inner.canonical(&p).player.manager();
+        let component = inner.registry.component(id);
+        let opened =
+            crate::world::interfaces::open_tab_auto(inner, &manager, &component).map_err(bind);
+        self.live.inner.drain(&p);
+        opened
+    }
+    fn end_dialogue(&mut self) -> Result<()> {
+        // DialoguePlugin.end(): the interpreter's close.
+        let p = self.p.clone();
+        let interpreter = self.live.interpreter_of(&p);
+        let closed = interpreter.close(self.live);
+        self.live.inner.drain(&p);
+        closed.map(|_| ()).map_err(bind)
+    }
     fn consumable(&mut self, id: i32) -> Result<Option<Consumable>> {
         use crate::world::consumables::Kind;
         let table = self.live.round.eat.table.clone();

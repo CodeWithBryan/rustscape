@@ -13,7 +13,8 @@ import oracle.W;
 import org.json.simple.JSONArray;
 /** Adapter: the one player of a case; every member the sources reach is recorded and answered from the case. */
 public final class Player extends Entity {
-    private final Skills skills = new Skills(this);
+    /** Public as the original's field (SpellbookSwapDialogue reads player.skills). */
+    public final Skills skills = new Skills(this);
     private final int id; private final Object at;
     /** The player of the case. */
     public Player() { this(0, null); }
@@ -190,6 +191,7 @@ public final class Player extends Entity {
         public void setViewedTab(int tab) { W.emit("viewedTab", tab); }
         public void open(core.game.component.Component component) { W.emitAs(owner, "openInterface", component.getId()); }
         public void openSingleTab(core.game.component.Component component) { W.emit("openSingleTab", component.getId()); }
+        public void openTab(core.game.component.Component component) { W.emit("openTab", component.getId()); }
         public void restoreTabs() { W.emit("restoreTabs"); }
         public boolean close() { W.emit("closeInterface"); return true; }
     }

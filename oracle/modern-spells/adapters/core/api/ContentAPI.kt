@@ -20,6 +20,7 @@ fun setAttribute(entity: Entity, attribute: String, value: Any) { entity.setAttr
 fun removeAttribute(entity: Entity, attribute: String) { entity.removeAttribute(attribute) }
 fun sendDialogue(player: Player, message: String) { W.emit("dialogue", message) }
 fun sendMessage(player: Player, message: String) { W.emitAs(player, "sendMessage", message) }
+@JvmOverloads
 fun hasRequirement(player: Player, quest: Quests, message: Boolean = true): Boolean {
     W.emit("hasRequirement", quest.questName, message)
     return W.listed("quests", quest.questName)

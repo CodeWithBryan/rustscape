@@ -923,8 +923,8 @@ pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option
                 | L::MonsterExamine
                 | L::CurePlant
                 | L::FertileSoil
-                | L::NpcContact => None,
-                L::SpellbookSwap => Some("Spellbook Swap (its dialogue and SpellbookSwap timer)"),
+                | L::NpcContact
+                | L::SpellbookSwap => None,
             }
         }
         _ => None,

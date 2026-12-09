@@ -42,7 +42,11 @@ SCOPE = (
     "the spell, which calls the spell's stored lambda) with InterfaceListener, sendInterfaceConfig, isQuestComplete, "
     "the interface's close and DialogueInterpreter.open (the contact's key with its NPC and location, or a dialogue "
     "file's class) recorded; BertNPCContactDialogueFile is a stand-in holding its canContact and TheHandintheSand's "
-    "attribute key (pinned text spliced in); the contacts' dialogues themselves are not run (their own ports)."
+    "attribute key (pinned text spliced in); the contacts' dialogues themselves are not run (their own ports). SpellbookSwapDialogue runs unchanged "
+    "(swap- cases: its ids, open with the interpreter's key alone and with the perk's two arguments, then handle over "
+    "each button, Desert Treasure, the stored runes and the perk's books) over a DialoguePlugin stand-in recording the "
+    "interpreter's options and end(), with hasRequirement, the inventory's remove, addExperience, SpellbookChangeEvent, "
+    "setSpellBook and openTab recorded."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -946,11 +950,35 @@ def contact_cases():
     return cases
 
 
+def swap_cases():
+    cases = [dict(id="swap-ids", state=player_state(), ops=[dict(op="swapIds")])]
+    opening = lambda args=1: dict(op="swapOpen", args=args)
+    choose = lambda button, iface=228: dict(op="swapHandle", iface=iface, button=button)
+    runes = [[LAW, 1], [COSMIC, 2], [ASTRAL, 3]]
+    # The cast, then each answer, with and without Desert Treasure.
+    for quests in [[], ["Desert Treasure"]]:
+        for button in [0, 1, 2, 3]:
+            cases.append(dict(id=f"swap-cast-{len(quests)}-{button}", state=player_state(quests=quests, book=430),
+                              ops=[lrun(12), opening(), choose(button)]))
+    # The stored runes: none, an empty list, short in the inventory, then a second answer.
+    cases.append(dict(id="swap-no-runes", state=player_state(book=430), ops=[opening(), choose(2)]))
+    cases.append(dict(id="swap-empty-runes", state=player_state(book=430, attr={"spell:runes": []}), ops=[opening(), choose(2)]))
+    cases.append(dict(id="swap-short-runes", state=player_state(book=430, attr={"spell:runes": runes}, inv=inv((LAW, 1), (COSMIC, 1))),
+                      ops=[opening(), choose(2), choose(2)]))
+    cases.append(dict(id="swap-tablet", state=player_state(book=430, attr={"spell:runes": runes, "tablet-spell": True}),
+                      ops=[opening(), choose(2)]))
+    cases.append(dict(id="swap-other-value", state=player_state(book=430, attr={"spell:runes": 3}), ops=[opening(), choose(2)]))
+    # The perk's three books and the buttons outside them.
+    for button in [0, 1, 2, 3, 4]:
+        cases.append(dict(id=f"swap-perk-{button}", state=player_state(book=430), ops=[opening(2), choose(button)]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
             + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
             + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases()
-            + altar_cases() + hunter_kit_cases() + contact_cases())
+            + altar_cases() + hunter_kit_cases() + contact_cases() + swap_cases())
 
 
 def census(out):

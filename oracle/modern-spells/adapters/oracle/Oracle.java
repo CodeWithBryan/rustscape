@@ -65,6 +65,7 @@ public final class Oracle {
         W.slots.clear();
         W.others.clear();
         W.lambdas.clear();
+        W.dialogue = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -158,6 +159,16 @@ public final class Oracle {
                 new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
                 return W.ifaceButton.invoke(PLAYER, new core.game.component.Component(429), 155,
                         ((Number) op.get("button")).intValue(), -1, -1);
+            case "swapIds":
+                return new JSONArray() {{ for (int id : new content.global.skill.magic.SpellbookSwapDialogue().getIds()) add(id); }};
+            case "swapOpen": {
+                // newInstance(player), then open(args): the interpreter's key alone, or the perk's two.
+                W.dialogue = new content.global.skill.magic.SpellbookSwapDialogue().newInstance(PLAYER);
+                Object[] args = ((Number) op.get("args")).intValue() > 1 ? new Object[] {3264731, true} : new Object[] {3264731};
+                return W.dialogue.open(args);
+            }
+            case "swapHandle":
+                return W.dialogue.handle(((Number) op.get("iface")).intValue(), ((Number) op.get("button")).intValue());
             case "altar":
                 new content.global.skill.magic.MagicAltarListener().defineListeners();
                 return W.interaction.invoke(PLAYER, node(op.get("node")));

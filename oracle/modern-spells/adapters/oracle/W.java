@@ -32,6 +32,8 @@ public final class W {
     public static kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.component.Component, Boolean> ifaceOpen, ifaceClose;
     public static kotlin.jvm.functions.Function6<core.game.node.entity.player.Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean> ifaceButton;
     public static JSONArray ifaceRegistrations = new JSONArray();
+    /** The SpellbookSwapDialogue instance of a case. */
+    public static core.game.dialogue.DialoguePlugin dialogue;
     @SuppressWarnings("unchecked")
     public static void ifaceRegistered(String kind, int id) { JSONArray r = new JSONArray(); r.add(kind); r.add(id); ifaceRegistrations.add(r); }
     @SuppressWarnings("unchecked")
