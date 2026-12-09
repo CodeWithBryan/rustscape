@@ -56,7 +56,11 @@ impl zone::Host for Zoned<'_> {
         Ok(false)
     }
     fn npc_new(&mut self, id: i32) -> Result<NodeHandle> {
-        self.live.npc_new(id, None, None).map_err(fail)
+        // Githan: held by the zone's dialogue and, once initialised, the
+        // repository; poofClear's `clear()` drops the repository's handle,
+        // and `reclaim_transient_npcs` removes the node once the dialogue
+        // has let it go too.
+        self.live.npc_new_transient(id, None, None).map_err(fail)
     }
     fn set_npc_location_to(&mut self, npc: &NodeHandle, player: &usize) -> Result<()> {
         let at = self.live.inner.state.node_location(*player).map_err(fail)?;

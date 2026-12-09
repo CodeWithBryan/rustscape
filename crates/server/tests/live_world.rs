@@ -721,14 +721,27 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         530,
     )
     .unwrap();
-    tokio.block_on(async {
-        let server = service
-            .start("127.0.0.1:0".parse().unwrap(), None)
-            .await
-            .unwrap();
-        let address = server.tcp;
-        drive(address, &saves, Some(&accounts), Some(&stats.logged)).await;
-        server.shutdown().await.unwrap();
+    // The scenarios' state machine is too large for the test thread's 2 MiB
+    // stack in a debug build: drive it on a thread with a larger stack (and
+    // boxed, so the future itself lives on the heap).
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .name("live_world drive".into())
+            .stack_size(64 * 1024 * 1024)
+            .spawn_scoped(scope, || {
+                tokio.block_on(async {
+                    let server = service
+                        .start("127.0.0.1:0".parse().unwrap(), None)
+                        .await
+                        .unwrap();
+                    let address = server.tcp;
+                    Box::pin(drive(address, &saves, Some(&accounts), Some(&stats.logged))).await;
+                    server.shutdown().await.unwrap();
+                })
+            })
+            .unwrap()
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
     });
     let ticks = stats.ticks.load(Ordering::Relaxed);
     eprintln!(

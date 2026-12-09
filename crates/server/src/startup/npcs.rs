@@ -154,6 +154,19 @@ impl Npcs {
             unported: Unported::default(),
         })
     }
+    /// Gives up the start-up's own handle of `node` (its root), so the node
+    /// lives only as long as other handles hold it (a runtime NPC that only
+    /// its maker references: the dialogues' `new NPC(id)`).
+    pub fn release_root(&mut self, node: Node) -> Option<NodeHandle> {
+        self.roots.remove(&node)
+    }
+    /// Drops what the start-up keeps of an NPC whose node was reclaimed:
+    /// its root, row and AI.
+    pub fn forget(&mut self, node: Node) {
+        self.roots.remove(&node);
+        self.rows.remove(&node);
+        self.ai.remove(&node);
+    }
     /// `Repository.npcs` as `[slot, index, id, x, y, z]`, as the boot record
     /// lists it (the index is the one the NPC reports).
     pub fn list(&self, actors: &State) -> Vec<[Option<i32>; 6]> {
