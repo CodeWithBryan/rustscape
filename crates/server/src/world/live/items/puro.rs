@@ -711,6 +711,23 @@ impl Live {
         result
     }
 
+    /// A player left the world: a defender's capture of it and the pending
+    /// TryReleasePulse go (the original's pulse would run on the departed
+    /// Player object; here its slot is gone, so the release is cancelled).
+    pub fn puro_logout(&mut self, node: usize) {
+        let puro = &mut self.walk.hunter.puro;
+        let held: Vec<usize> = puro
+            .captures
+            .iter()
+            .filter(|(_, (player, _))| *player == node)
+            .map(|(npc, _)| *npc)
+            .collect();
+        for npc in &held {
+            puro.captures.remove(npc);
+        }
+        puro.releases.retain(|(npc, _)| !held.contains(npc));
+    }
+
     /// ImpDefenderBehavior.tick of an imp defender (true: the kernel goes on).
     pub fn puro_defender_tick(&mut self, n: usize) -> std::result::Result<(), String> {
         if !self.walk.hunter.puro.installed {

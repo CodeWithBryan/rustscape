@@ -31,12 +31,14 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     public abstract int[] getIds();
     public boolean special(FamiliarSpecial special) { return specialMove(special); }
     protected void handleFamiliarTick() { }
+    public void tick() { W.emit("npc_tick"); }
     public void familiarTick() { handleFamiliarTick(); }
     public void adjustPlayerBattle(final core.game.node.entity.combat.BattleState state) { }
     public boolean executeSpecialMove(FamiliarSpecial special) { W.emit("execute_special_move", W.key(special.getNode())); return W.flag("execute"); }
     public void dismiss() { W.emit("dismiss"); }
     public List<SkillBonus> getBoosts() { return boosts; }
     protected void configureFamiliar() { }
+    public void configure() { configureFamiliar(); }
     public void modifyFarmingReward(content.global.skill.farming.FarmingPatch patch, core.game.node.item.Item reward) { }
     protected String getText() { return ""; }
     public String text() { return getText(); }
@@ -59,7 +61,10 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     }
     public void sendFamiliarHit(Entity target, int maxHit) { sendFamiliarHit(target, maxHit, null); }
     public void projectile(Entity target, int projectileId) { W.emit("familiar_projectile", W.key(target), projectileId); }
-    public Plugin<Object> newInstance(Object arg) throws Throwable { return this; }
+    private core.game.node.entity.combat.CombatSwingHandler combatHandler;
+    public void setCombatHandler(core.game.node.entity.combat.CombatSwingHandler handler) { combatHandler = handler; }
+    public core.game.node.entity.combat.CombatSwingHandler getCombatHandler() { return combatHandler; }
+        public Plugin<Object> newInstance(Object arg) throws Throwable { return this; }
     public core.game.world.update.flag.context.Animation getViewAnimation() { return null; }
     public Object fireEvent(String identifier, Object... args) { return null; }
 }

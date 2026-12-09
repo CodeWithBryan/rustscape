@@ -187,6 +187,126 @@
   own shuffle and a tile only for a fruit that is not the empty entry (a
   ninth tile throws IndexOutOfBoundsException). The live world draws the
   shuffles from the world's random.
+  Then the 132 cases of `specials/items.rs` (2,349 in all; live_world
+  `familiaritems`): the four item classes take the 662 packet's
+  inventory item as the special's node and item (`items::Node::Item`,
+  `specials::special_move_on_item`; live, the framework's special carries
+  it as its item with no entity node). Keep the cobra's and pyre lord's
+  `(Item) special.getNode()` (an entity throws ClassCastException, null
+  NullPointerException at the first read) and the yak's and bunyip's
+  `special.getItem()` (null for an entity node: NullPointerException);
+  `Container.replace(product, slot)` in the egg's own slot; the yak's
+  winter storage scroll answering false without a message, the BANKABLE
+  refusal, a noted item removing one of the noted id and banking one of
+  `getNoteChange()`, `addItem(BANK)` before `removeItem(INVENTORY)`, the
+  bank removal and `PlayerMonitor.log` when the inventory removal fails,
+  and every banked or failed attempt answering true; the bunyip's
+  `Consumables.getConsumableById(id + 2)` (raw shrimps 317 give 319,
+  anchovies: the original's arithmetic, not the cooked fish), a missing
+  entry throwing before the Cooking check, `CookableItems.forId` read
+  again for the message, `getHealthEffectValue` read twice when positive
+  and a manual hit of the value otherwise, its `lastHeal` set in the
+  constructor (the prototype's too) and its `tick()` heal of 2 with
+  graphics 1507 (delay 1) after `super.tick()` when `lastHeal` is below
+  the ticks (live: after the familiar's NPC tick, whichever way it
+  returned); the pyre lord's `lock(1)`, its animation 8081, the owner's
+  1463 and `JewelleryCrafting.open`.
+  Then the 73 cases of `specials/kotlin.rs` (2,422 in all; live_world
+  `familiarkotlin`): the two Kotlin classes, compiled by the pinned Kotlin
+  1.8.20 compiler (the oracle's `core.api` adapter is Kotlin,
+  `ContentAPI.kt`, so the Java classes call it as `ContentAPIKt` and the
+  Kotlin classes as top-level functions). Keep the titan's `isAllowed`
+  refusal of anything but 1436 and 7936 before `BurdenBeast`'s; its four
+  amounts read in order (inventory rune, pure, beast rune, pure), the
+  "no essence" refusal on a zero total, one `bank.hasSpaceFor(rune,
+  pure)` of the totals, then each `removeItem` of the inventory amount
+  (even 0) followed by `addItem(BANK)` only when it answered true, then
+  the beast's `container.remove` likewise, and the message of the totals
+  whatever was banked (true); the titan's visualize (owner 7660/1316, then
+  itself 7694/1457). The graahk's `special.target` cast (a plain node or
+  an inventory item throws ClassCastException, null answers false) before
+  `canCombatSpecial`, then `combatPulse.attack`; its `getText` drawing
+  `random(2)` each time (the construct reads it once).
+  Then the 58 cases of `specials/plugins.rs` (2,480 in all; live_world
+  `familiaruse`): the giant ent's and the bunyip's `configureFamiliar`
+  use-with handlers, each added with `UseWithHandler.addHandler` on the
+  first id only (6800, 6813; the anonymous handler's `newInstance` never
+  runs, and `configureFamiliar` runs once per id, so the key holds the
+  handler twice). Keep the ent's `lock(1)` and `random(9) < 4` (earth
+  rune, else nature) before the removal of the used item, the rune added
+  and the message only when it was removed (`getName().toLowerCase()`
+  after "a"); the bunyip's `Fish.forItem` (a non-fish throws), the
+  consumable of id + 2 (a missing entry throws, a null consumable answers
+  true before the lock), `lock(1)`, `random(1, getHealthEffectValue)`
+  before the removal, then animation 2779, `Projectile.create(player,
+  bunyip, 1435)` (heights 40/36, delay 41, speed `46 + distance * 5`),
+  the water runes and the message. Neither checks whose familiar it is;
+  every call answers true.
+  Then the 34 cases of the option handlers (2,514 in all; live_world
+  `familiaroptions`): `DesertWyrmNPC`'s "burrow", `UnicornStallionNPC`'s
+  "cure", `SmokeDevilNPC`'s "flames" and `VoidTorcherNPC`'s "strike".
+  Keep where each goes: the wyrm's, unicorn's and torcher's through
+  `ClassScanner.definePlugin` (its `newInstance` puts the handler under
+  `"option:<name>"` into both of the class's NPC definitions), the smoke
+  devil's through `NPCDefinition.setOptionHandler("flames")` (every NPC
+  with that option; `newInstance` never runs). Keep the burrow's
+  `getClosestRock(player)` before the owner check (the four cardinal lines
+  up to 6 tiles out, the player's own tile read four times, objects named
+  exactly "Rocks"; of those the first with the highest `MiningNode`
+  ordinal below `SILVER_ORE_0` and above 0, so `COPPER_ORE_0` and silver
+  and above are never mined), then `isOwner` (the manager's "This is not
+  your familiar." for a player with another familiar), the familiar's
+  movement lock (true, silently), the no-rocks message, `player.lock(9)`,
+  `familiar.lock(8)`, the visualize 7800/1412 and `Pulse(1, player,
+  familiar)`: invisible at its fourth run, `call()` and the rock's ore on
+  the ground at the familiar for the player at its eighth. The cure reads
+  the owner's Magic level (`< 2`: "You don't have enough summoning points
+  left"), then `isPoisoned`, the sound 4372, the visualize 8267/1356,
+  `curePoison` and `updateLevel(SUMMONING, -2, 0)`. Flames and strike do
+  nothing past `isOwner` (the original's `// TODO:`). Every call answers
+  true.
+  Then the 58 cases of the firemake handlers (2,572 in all; live_world
+  `familiaroptions`): `ForgeRegentFiremake` and `PyreLordFiremake` (one
+  body). Keep that `newInstance` loops over `getIds()`, which in the inner
+  class is the familiar class's (`UseWithHandler` has none), so the
+  handler goes on both NPC ids of its class, and each `configureFamiliar`
+  call (one per id) adds a new handler object to both keys: a refusal
+  (answering false) is said once per handler and then "Nothing
+  interesting happens.". Keep `Log.forId` and the animation's
+  `getDurationTicks` before `isOwner`; the refusal "You can't light a
+  fire here." on an object under the familiar or in a "bank" zone;
+  `familiar.lock(ticks)`, the animation 8085, then only when the log left
+  the inventory the log on the ground under the familiar for the player
+  and `Pulse(ticks, player, familiar)`: nothing once that ground item is
+  gone, else the fire object made at the familiar's tile, `moveStep`, the
+  ground item destroyed, Firemaking experience of the log's + 10,
+  `faceLocation` of the fire seen from the familiar's tile, the fire
+  added for the log's life with its ashes, and the Seers' Village diary
+  task (1, 9) when the player stands in region 10806.
+  Then the 147 cases of `specials/handlers.rs` (2,719 in all; live_world
+  `familiarhandlers`): `DreadfowlNPC`, `IronTitanNPC` and `SteelTitanNPC`
+  with their own swing handlers (the driver's "canswing" and "swing" ops
+  call the handler `setCombatHandler` kept). Keep the dreadfowl's Farming
+  +1 and STYLE_CAST; its special's `(Entity)` cast, `canAttack`, the
+  owner's `isAttacking` and `inCombat` ("Your familiar can only attack
+  when you're in combat."), then `specialMove = true` and
+  `combatPulse.attack(target)` when its next attack is after the ticks or
+  the magic handler's `canSwing` answers NO_INTERACT, else the visualize
+  5387 (HIGH)/1523, `Projectile.magic(1318, 40, 36, 51, 10)`,
+  `setNextAttack(4)` and `Pulse(2 + floor(distance * 0.5))`: a magic
+  accuracy roll and `randomize(3)`, the owner as the hit's source. Its
+  handler (one object for every dreadfowl) answers the magic handler's
+  `canSwing` while the flag is set, and its `swing` runs the special's
+  body on the victim (no scroll) and answers -1 then, otherwise draws
+  `randomize(10) == 0` into the flag before the melee swing. The titans'
+  special: "Your familiar is already charging its attack." (false) while
+  charged, else the flag and the visualize 8183 with 1450 (iron) or 1449
+  (steel); each titan's own `MultiSwingHandler` swing, then while charged
+  2 (iron) or 3 (steel) more states on the victim, each its own
+  `isAccurateImpact` (the handler's type), `calculateHit(1.0)` as the
+  maximum, `random(max)` (the iron titan sets the estimate twice) and the
+  current attack's style, as the swing state's targets after itself, and
+  the flag cleared.
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -492,11 +612,10 @@ each class with `getText`, `visualizeSpecialMove`, `isCharged`,
 answer, the draws, bonus arrays, run energy and lifepoint states the
 bodies read, and the pulses. The adapters that only let `DesertWyrmNPC`'s
 and `GiantEntNPC`'s `configureFamiliar` bodies compile (`OptionHandler`,
-`UseWithHandler`, `NPCDefinition`, `MiningNode`, `FarmingPatch`, ...) are
-never run there; in the live world those two `configureFamiliar` bodies
-(the wyrm's "burrow" option, pure essence on the ent) are named as
-not ported once at boot, and `GiantEntNPC.modifyFarmingReward` is not
-called.
+`UseWithHandler`, `NPCDefinition`, `FarmingPatch`, ...) are
+never run there (the ent's use-with handler and the wyrm's "burrow" are
+driven since, see "Two use-with handlers" and "Option handlers"), and
+`GiantEntNPC.modifyFarmingReward` is not called.
 
 The live_world `familiarclasses` scenario (Draynor, Summoning 99) uses
 the tab's special button: Testudo (Defence +9), Volcanic Strength
@@ -589,8 +708,8 @@ Cloud: a manual hit of `random(6)` on every entity within 1 of it that
 are `cure_poison` and `remove_timer` (the live timer manager),
 `local_entities` (the special attacks' `RegionManager.getLocalEntities`)
 and `can_combat_special_quiet` (`world::familiars`). The unicorn's "cure"
-and the smoke devil's "flames" `configureFamiliar` plugins are named as
-not ported at boot. The live_world `familiarsupport` scenario (tutorial
+and the smoke devil's "flames" `configureFamiliar` plugins: "Option
+handlers". The live_world `familiarsupport` scenario (tutorial
 complete, since `handleImpact` misses every hit on a player who has not
 finished it): Blood Drain raises Attack 2 to 4 and hits the owner, Healing
 Aura heals 3 of 20, Dust Cloud out of combat is refused with the
@@ -622,9 +741,8 @@ weapon or shield goes from the equipment to the inventory as the same
 object: `equipment_remove` removes the equipped item with its own charge
 and the following `inventory_add` of it keeps that charge (a dragonfire
 shield is not recharged to 1000). The forge
-regent's (logs on it) and the void
-torcher's ("strike") `configureFamiliar` plugins are named as not ported
-at boot. The live_world `familiarvoid` scenario: Venom Shot keeps its
+regent's `configureFamiliar` plugin (logs on it): "Firemake handlers";
+the void torcher's "strike": "Option handlers". The live_world `familiarvoid` scenario: Venom Shot keeps its
 scroll and a second cast says the scorpion is already charging, Explode
 out of combat is refused, and the void spinner's Call to Arms uses its
 scroll and teleports the owner to 2659, 2658.
@@ -650,6 +768,150 @@ keeps the scroll; Fruitfall uses a scroll and a second cast within five
 ticks keeps it, and the bat's masks carry 8320 then 8321, each with
 delay 0; Egg Spawn uses a scroll.
 
+## Four item classes
+
+`world/summoning/specials/items.rs` ports `SpiritCobraNPC` (Ophidian
+Incubation: the seven cockatrice-family eggs become their familiar eggs
+in place), `PackYakNPC` (a beast of burden of 30, "Baroo!"; Winter
+Storage: one of the item to the bank), `BunyipNPC` (poison immune;
+Swallow Whole: a raw fish eaten as the consumable of its id + 2; its
+`tick()` heals the owner by 2 every 25 ticks) and `PyreLordNPC`
+(Firemaking +3; Immense Heat: a gold bar opens the jewellery interface).
+The pack yak and the bunyip have the owner-only `visualizeSpecialMove`
+(7660 with 1316). The special move packet (662 on an inventory item,
+`live/items/component_use.rs`) now passes the item; the new
+`specials::Host` services are `inventory_replace`, `bankable`,
+`unnoted`, `note_change`, `bank_add` and `container_remove` (the live
+ContentAPI's `addItem`/`removeItem`), `dupe_alert` (the server log),
+`close_dialogue`, `cooked_consumable` and `health_effect` (the live
+`Consumables` table, `Live::consumable_health_value`), `cook_level`
+(`world::cooking`) and `open_jewellery` (`Live::jewellery_open`);
+`specials::ticked` is joined after the familiar's NPC tick
+(`familiar_npc_tick`). The pyre lord's `configureFamiliar` plugin:
+"Firemake handlers" (the bunyip's: "Two use-with handlers").
+
+The live_world `familiaritems` scenario (Summoning 99, lifepoints 5):
+the cobra refuses a log and turns the penguin egg into the pengatrice egg
+in its slot; the pack yak banks a log; the bunyip refuses a log, swallows
+raw shrimps (a scroll used, lifepoints up) and then heals 2 from its
+tick; the pyre lord refuses a log and opens the jewellery interface
+(446) for a gold bar. Each special uses its scroll.
+
+## Two Kotlin classes
+
+`world/summoning/specials/kotlin.rs` ports `AbyssalTitanNPC` (a beast of
+burden of 7 holding unnoted essence only; Essence Shipment sends the
+rune and pure essence of the inventory and of the beast to the bank) and
+`SpiritGraahkNPC` (Hunter +5; Goad sets the graahk on the target;
+"Howl!" or "Rowr!"). The new `specials::Host` services are
+`inventory_amount` (ContentAPI's `amountInInventory`), `burden_amount`
+and `burden_remove` (the beast's container) and `bank_has_space`
+(`player.getBank().hasSpaceFor(items...)`, the bank in use);
+`container_remove` now removes any amount (`new Item(id, amount)`).
+`specials::text` takes the host (the graahk draws its text from the
+world's random) and `special_move_on_item` runs both classes (neither
+reads the item: the titan ships as from the tab's button, the graahk's
+cast fails). The graahk's "Interact" (`SpiritGraahkOptionPlugin` and
+`SpiritGraahkDialogue`) is refused with the other familiar dialogues.
+The live_world `familiarkotlin` scenario (by Lumbridge's chickens):
+Essence Shipment banks 5 rune and 3 pure essence with the original's
+message and uses a scroll, a second cast is refused ("You have no
+essence to send to the bank.") and keeps it; Goad from the tab's button
+(the owner as the target) keeps its scroll, Goad on a chicken the owner
+attacks uses one.
+
+## Two use-with handlers
+
+`world/summoning/specials/plugins.rs` ports the `configureFamiliar`
+use-with handlers of `GiantEntNPC` (pure essence on the giant ent: an
+earth or a nature rune) and `BunyipNPC` (a raw fish on the bunyip: water
+runes). The live world adds them where the class's `configure` runs (one
+handler object per id, as the original's `configureFamiliar` does), as
+use-with handler 34 (`live/familiars/specials.rs`, `familiar_use_with`;
+the player is the event's, the familiar the NPC's). The live_world
+`familiaruse` scenario: pure essence on a summoned giant ent becomes an
+earth or nature rune with the original's message, raw shrimps on a
+summoned bunyip become water runes.
+
+## Firemake handlers
+
+`world/summoning/specials/plugins.rs` ports `ForgeRegentNPC`'s and
+`PyreLordNPC`'s `configureFamiliar` use-with handlers
+(`ForgeRegentFiremake`, `PyreLordFiremake`): a log used on the familiar
+is dropped under it and lit after the animation's duration. The live
+world adds them as use-with handler 34 on the class's two NPC ids (each
+`configure` call adding one handler object to both keys, as the
+original). The new `specials::Host` services are `animation_ticks`,
+`in_zone` (the zone monitor), `move_step` (`Live::entity_move_step`,
+shared with firemaking), `face_location`, `ground_item_kept`,
+`ground_active` and `ground_destroy` (the log's ground item, kept by token
+in `FamiliarWorld::kept_grounds`: a finished firemake pulse releases its
+token whether or not it destroyed the log, so a log picked up before the
+fire is not kept; a pulse stopped before its run, its player or familiar
+gone, leaves its entry until the next `ground_item_kept`, which forgets
+every token whose ground item is no longer active; a forgotten token
+answers `ground_active` false), `add_fire` (`Live::firemaking_add_fire`, shared with
+firemaking: the fire and its ashes) and `finish_diary`. The live_world
+`familiaroptions` scenario: a log on the forge regent and oak logs on the
+pyre lord (summoned away from the first fire) are lit, a fire 2732
+appears and Firemaking experience rises by 50 and 70.
+
+## Option handlers
+
+`world/summoning/specials/plugins.rs` also ports the `configureFamiliar`
+option handlers of `DesertWyrmNPC` ("Burrow", option 3: the wyrm digs
+into the best rock on the owner's cardinal lines and comes back with its
+ore on the ground), `UnicornStallionNPC` ("Cure", option 5: the owner's
+poison cured for 2 summoning points), `SmokeDevilNPC` ("Flames") and
+`VoidTorcherNPC` ("Strike"), the last two doing nothing past the owner
+check as in the original. The live world installs them where the class's
+`configure` runs: the per-id ones as content NPC handlers in the NPC
+definitions (`Live::put_content_npc_handler`), the smoke devil's as the
+global "flames" handler (`Live::set_content_npc_option_handler`); the
+legacy arrival's deferred call reaches `familiar_option`
+(`live/familiars/specials.rs`). The new `specials::Host` services are
+`is_owner` (`FamiliarManager.isOwner`, `world::familiars`),
+`movement_locked`, `is_poisoned` (the live timers), `set_invisible` and
+`scenery_at` (`RegionManager.getObject` with the definition's name); the
+burrow's pulse is `SpecialPulse::Burrow` (its `call()` runs on the
+familiar object). The oracle compiles `MiningNode` unchanged. The
+live_world `familiaroptions` scenario (Lumbridge swamp mine, a saved
+poison): the unicorn's Cure takes 2 summoning points and a second Cure
+says "You are not poisoned."; the wyrm's Burrow leaves tin ore on the
+ground; the smoke devil's Flames does nothing (no "Nothing interesting
+happens.").
+
+## Three classes with their own swing handler
+
+`world/summoning/specials/handlers.rs` ports `DreadfowlNPC` (Dreadfowl
+Strike) and `IronTitanNPC` and `SteelTitanNPC` (Iron Within, Steel of
+Legends: the next swing hits 3 or 4 times), each setting its own combat
+handler. The live world makes the handler where the class is constructed
+(`live/familiars/handlers.rs`): the dreadfowl's one `MeleeSwingHandler`
+subclass slot (made with the first dreadfowl) with its `canSwing` and
+`swing` as overriding members, and each titan's `MultiSwingHandler`
+(`world::dragonfire::multi::new` over the class's attacks: the iron
+titan's melee 8183, the steel titan's ranged and magic 8190 with
+`Projectile.create(null, null, 1445, 60, 36, 41, 46)` and melee 8183)
+with the titan's `swing` in place of the base one; `Familiar.swing_handler`
+answers it. The overriding members run on a `SpecialHost` of the
+attacking familiar whose `handler` is the slot (the `super` calls:
+`combat_pulse::handler::base_can_swing`, the base instance's swing,
+`multi::swing`, the handler's `isAccurateImpact`, `calculateHit` and
+current attack's style). The new `specials::Host` services are
+`is_attacking`, `in_combat` (the owner's "combat-time"),
+`next_attack_tick`, `magic_can_swing`, `super_can_swing`, `super_swing`,
+`handler_accurate_impact`, `handler_calculate_hit`,
+`handler_current_style`, `set_maximum_hit`, `set_style` and
+`set_targets` (the swing state's targets, itself first); the strike's
+pulse is `SpecialPulse::Dreadfowl`. The live_world `familiarhandlers`
+scenario (Al Kharid's palace, multiway, against the warriors): Iron
+Within takes a scroll, a second press while charged is refused with the
+original's message and keeps it, and once the titan has swung at the
+owner's warrior the charge is spent and Iron Within takes a scroll
+again; Dreadfowl Strike out of combat is refused ("Your familiar can only
+attack when you're in combat.", no scroll) and in combat takes a scroll.
+
 ## Not ported
 
 Here: the pets'
@@ -657,25 +919,19 @@ dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the sixty-five of `specials` (summoning
-one of their pouches answers `Invalid familiar`): `AbyssalTitanNPC` and
-`SpiritGraahkNPC` (Kotlin), `BeaverNPC`, `BunyipNPC`,
-`CompostMoundNPC`, `DreadfowlNPC`, `HydraNPC`,
-`IronTitanNPC`, `PackYakNPC`, `PyreLordNPC`,
-`SpiritCobraNPC` and `SteelTitanNPC`; the
-`configureFamiliar` bodies of
-`DesertWyrmNPC` ("burrow"), `GiantEntNPC` (pure essence),
-`UnicornStallionNPC` (the "cure" option), `SmokeDevilNPC` (the
-"flames" option, whose handler does nothing), `ForgeRegentNPC` (logs on
-the familiar) and `VoidTorcherNPC` (the "strike" option, whose handler does
-nothing), and
-`GiantEntNPC.modifyFarmingReward`. Of the sixty-five, the familiar dialogues
+listener, and every familiar class but the seventy-four of `specials` (summoning
+one of their pouches answers `Invalid familiar`): `BeaverNPC`,
+`CompostMoundNPC` and `HydraNPC`; the
+`GiantEntNPC.modifyFarmingReward`. Of the seventy-four, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the
 cutscene's `stop` and the "wolf-dial" dialogue are refused by name),
-`MinotaurFamiliarNPC.fireEvent`, and a special on an item, ground item or
-scenery (refused by name; no combat class takes one). The minotaurs'
+`MinotaurFamiliarNPC.fireEvent`, a special on a ground item or scenery
+(refused by name; no ported class takes one), and a special on an
+inventory item for a class other than the four item classes (refused by
+name: the original runs those classes' bodies with an item node, most
+failing their entity cast). The minotaurs'
 `isPoisonImmune` is answered through the familiar's
 `poison_immune_override`, which the live poison reads. A Java exception inside
 `CreatePulse.pulse` stops the pulse as `Pulse.update` does; the exception the

@@ -168,6 +168,7 @@ pub fn text(class: Class) -> &'static str {
         Class::SpiritKalphite => "Hsssss!",
         Class::ObsidianGolem => "Onwards, to Glory!",
         Class::HoneyBadger => "Raaaar!",
+        Class::PackYak => "Baroo!",
         _ => "",
     }
 }

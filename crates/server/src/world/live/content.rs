@@ -28,6 +28,8 @@ pub struct ContentWorld {
     pub dragons: super::dragons::Dragons,
     /// `BansheeNPC.COMBAT_HANDLER` (super::slayer).
     pub banshee_handler: Option<usize>,
+    /// The dreadfowl's and the titans' own swing handlers.
+    pub familiar_handlers: super::familiars::handlers::FamiliarHandlers,
     /// The NPCs content made that only their makers hold
     /// ([`Live::npc_new_transient`]: TheDoorDialogues' uninitialised Master
     /// Crafter, FarmingPatchZone's Githan), each with the number of its
@@ -44,6 +46,7 @@ impl ContentWorld {
             hint_icons: BTreeMap::new(),
             dragons: Default::default(),
             banshee_handler: None,
+            familiar_handlers: Default::default(),
             transient_npcs: Default::default(),
         }
     }

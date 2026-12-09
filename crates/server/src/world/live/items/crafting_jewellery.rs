@@ -211,6 +211,17 @@ impl Live {
         Ok(())
     }
 
+    /// `JewelleryCrafting.open(player)` (the pyre lord's Immense Heat).
+    pub fn jewellery_open(&mut self, player: &P) -> Bound<()> {
+        let mut host = Crafter {
+            live: self,
+            p: player.clone(),
+        };
+        let result = jewellery::open(&mut host);
+        self.inner.drain(player);
+        result.map_err(bind)
+    }
+
     /// `JewelleryCraftPlugin.handle(event)`.
     pub fn jewellery_handle(&mut self, player: &P) -> Bound<bool> {
         let mut host = Crafter {
