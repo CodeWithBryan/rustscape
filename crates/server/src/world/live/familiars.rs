@@ -884,7 +884,7 @@ impl Live {
                     .rows
                     .get(&npc.node())
                     .map(|r| r.id)
-                    .ok_or_else(|| Error::Null)?;
+                    .ok_or(Error::Null)?;
                 if !self.round.talk.registry.contains(id) {
                     return refuse("a familiar's own dialogue (DialogueInterpreter.open(npc id))");
                 }
