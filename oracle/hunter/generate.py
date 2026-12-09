@@ -77,6 +77,15 @@ UNMODIFIED = [
     "core/game/world/map/Point.java",
     "core/game/world/map/path/ClipMaskSupplier.java",
     "core/game/world/update/flag/context/Animation.java",
+    "content/minigame/puropuro/PuroPuroPlugin.java",
+    "content/minigame/puropuro/CropCircleController.kt",
+    "content/minigame/puropuro/ImpDefenderBehavior.kt",
+    HUNTER + "ImpBoxListener.kt",
+    "content/data/Lamps.java",
+    "content/data/LightSource.java",
+    "core/api/IfaceSettingsBuilder.kt",
+    "core/game/dialogue/FacialExpression.java",
+    "core/game/node/entity/player/link/IronmanMode.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -142,6 +151,17 @@ OBSERVED = [
     "core/api/utils/WeightedTable.kt",
     "core/game/world/map/build/ChunkFlags.java",
     "core/game/node/entity/player/link/SpellBookManager.java",
+    "content/minigame/puropuro/ElnockInquisitorDialogue.java",
+    "content/minigame/puropuro/FairyAerykaDialogue.java",
+    "content/minigame/puropuro/WanderingImplingDialogue.java",
+    "core/game/component/Component.java",
+    "core/net/packet/PacketRepository.java",
+    "core/net/packet/context/MinimapStateContext.java",
+    "core/net/packet/out/MinimapState.java",
+    "core/game/world/map/zone/ZoneBuilder.java",
+    "core/game/world/map/zone/ZoneType.java",
+    "core/game/node/entity/player/link/TeleportManager.java",
+    "core/game/node/entity/impl/PulseManager.java",
 ]
 # Identity hashes (HashMap and HashSet order over objects without their own
 # hashCode) follow the JVM build and its run: hashCode=2 gives every object
@@ -208,6 +228,9 @@ def splices():
         "/* LOCATION_CONSTRUCTORS */": between(location, "    @JvmOverloads\n    constructor(x: Int, y: Int, z: Int = 0)", "    constructor(location: Location)"),
         "/* LOCATION_PROPERTIES */": between(location, "    var x: Int", "    companion object {"),
         "/* LOCATION_CREATE */": line(location, "@JvmStatic @JvmOverloads fun create(x: Int, y: Int, z: Int = 0): Location"),
+        "/* LOCATION_CREATE_COPY */": line(location, "@JvmStatic fun create(location: Location): Location = Location(location)"),
+        "/* LOCATION_COPY_CONSTRUCTOR */": line(location, "constructor(location: Location) : this(location.hash)"),
+        "/* LOCATION_SURROUNDING */": c.method(location, "val surroundingTiles: ArrayList<Location> get() {"),
         "/* LOCATION_DISTANCE */": c.method(location, "@JvmStatic fun getDistance(first: Location, second: Location): Double"),
         "/* LOCATION_DELTA */": line(location, "@JvmStatic fun getDelta(location: Location, other: Location): Location"),
         "/* LOCATION_INSTANCE_DISTANCE */": line(location, "fun getDistance(other: Location): Double = getDistance(this, other)"),
@@ -230,6 +253,7 @@ def splices():
         "/* TILE_OBJECT */": line(flags, "public static final int TILE_OBJECT"),
         "/* SOLID_TILE */": line(flags, "public static final int SOLID_TILE"),
         "/* SPELL_BOOKS */": ", ".join(books),
+        "/* BANKABLE */": line(read(SERVER / "core/game/system/config/ItemConfigParser.kt"), 'const val BANKABLE = "bankable"'),
         "/* IS_PLUS_N */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static boolean isPlusN(String word)"),
     }
 

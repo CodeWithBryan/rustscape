@@ -182,6 +182,7 @@ impl super::host::Live {
         self.milking_logout(node);
         self.smithing_logout(node);
         self.runecrafting_logout(node);
+        self.puro_logout(node);
         self.round.chests.pulses.retain(|(handle, owner, _)| {
             if *owner == node {
                 crate::pulses::stop_base(handle);

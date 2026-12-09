@@ -1,0 +1,27 @@
+# The wandering impling (6073, WanderingImplingDialogue in
+# world/content/minigame, docs/wandering-impling-dialogue.md), the one by Zanaris'
+# crop circle: the player's question and the first pages.
+npc = 6073
+at = [2424, 4438, 0]
+character = "wandimpling"
+end = "stay"
+
+[[step]]
+press = "talk"
+expect = "Hello. So, what is this place?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "This is my home, mundane human!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Stay out of my pockets!"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ah, but do you have anything that *you* want?"
+chatbox = 241

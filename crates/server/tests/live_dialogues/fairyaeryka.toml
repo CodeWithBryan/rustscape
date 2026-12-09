@@ -1,0 +1,51 @@
+# Fairy Aeryka (6072, FairyAerykaDialogue in world/content/minigame,
+# docs/fairy-aeryka-dialogue.md), by Zanaris' crop circle: her greeting, the
+# crop circle talk, the menu and "What's in Puro-Puro?", to the end.
+npc = 6072
+at = [2426, 4440, 0]
+
+[[step]]
+press = "talk"
+expect = "It's still here."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Pardon?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's still here. The crop circle is still here."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It didn't go anywhere in the"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Nope. It just sat there."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Jolly good."
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "What's in Puro-Puro?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "What's in Puro-Puro?"
+expect = "What's in Puro-Puro?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Implings...and wheat."
+chatbox = 241

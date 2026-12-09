@@ -1891,7 +1891,12 @@ reach with `dev = false`.
   classes (`items/implings.rs`: ImplingController as a tick listener, the
   spawner and impling behaviours' hooks dispatched on the NPC's id,
   ImplingClipper as `dispatch::IMPLING_CLIPPER`; docs/hunter.md) are live;
-  Puro Puro's minigame classes are not; an NPC's `faceLocation`
+  Puro Puro's classes (`items/puro.rs`: PuroPuroPlugin's zone, wheat and
+  pushThrough, its PuroOptionHandler, CropCircleController and
+  ImpDefenderBehavior; docs/hunter.md "Live world" lists the deviations)
+  and ImpBoxListener (`items/imp_box.rs`: the imp-in-a-box's banking, its
+  release interface 478 and ImpBoxDialogueFile over the dialogue_dsl
+  labeller) are live; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
   whole world); the magic box's positioned graphic is
@@ -1900,9 +1905,7 @@ reach with `dev = false`.
   `checkImpact` rolls) runs getPathableRandomLocalCoordinate over the live
   pathfinder, `Graphics.send(1119, location)` as a chunk GraphicUpdateFlag
   (`live/graphics.rs`, a `chunk_sync::Flag::Foreign`) and an INSTANT
-  teleport (the NPC's teleport location); the "puro puro" zone
-  (PuroPuroPlugin, asked for an impling's experience inside Puro Puro's
-  region) is refused by name. Thieving chests are
+  teleport (the NPC's teleport location). Thieving chests are
   installed (`items/chests.rs` over `world/thieving_chest.rs`,
   docs/thieving-chests.md; the library is replayed against the JVM
   corpus `fixtures/thieving-chests`, the live binding is not):

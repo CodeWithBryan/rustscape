@@ -43,7 +43,14 @@ SCOPE = (
     "the original), and RegionManager.getClippingFlag, poofClear, sendChat, getWorldTicks and the NPC's transform, "
     "visibility, walking and respawn setters are recording adapters. The driver calls the controller's tick, "
     "clearSomeImplings, generateSpawnersAt and deregister and the behaviours' hooks; no NPC tick, walking, "
-    "respawn or death runs."
+    "respawn or death runs. "
+    "ImpBoxListener.kt (with ImpBoxRefusal and ImpBoxDialogueFile), Lamps, LightSource, IfaceSettingsBuilder, "
+    "FacialExpression and IronmanMode are compiled unchanged; InterfaceListener and onUseAnyWith keep the handlers, "
+    "DialogueLabeller records addConversation's calls and keeps the exec callbacks, PlayerMonitor.log, "
+    "ItemConfigParser.BANKABLE (pinned text), the item's examine and configuration, unnote, the bank add and removal, "
+    "the inventory slots, teleblock, combat, ironman mode and skull level are recording adapters answering the case's "
+    "state. The driver calls the listeners' handlers, setText, getRefusal and the conversation's execs; no dialogue "
+    "paging, interface packet or bank container is established."
 )
 
 ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
@@ -474,6 +481,8 @@ def requests():
                 + attack_all + [op("pulses", n=4), trail]))
     cases.extend(falconry_cases())
     cases.extend(impling_cases())
+    cases.extend(puro_cases())
+    cases.extend(imp_box_cases())
     for i, c in enumerate(cases):
         c["id"] = i
     return cases
@@ -674,6 +683,203 @@ def impling_cases():
             cases.append(dict(state=implings(npcs=[imp(6056)], spell=spell), ops=[attack("MAGIC", message)]))
     cases.append(dict(state=implings(npcs=[imp(6065, (2592, 4333, 0))], sdraws=[0, 0, 0, 0, 0], doubles=[0.5], draws=[1]), ops=[
         hook("init"), op("implTicks", n=1300), hook("tick"), hook("death"), hook("tick"), hook("death")]))
+    return cases
+
+
+PURO_ITEMS = {"10012": "Butterfly jar", "11260": "Impling jar"}
+PURO_DURATIONS = {"6599": 2, "6596": 3, "6628": 2}
+MAZE = [2591, 4320, 0]
+
+
+def puro(**changes):
+    base = state(puro=True, loc=MAZE, levels={"21": 17, "17": 1}, inv={}, itemNames=PURO_ITEMS,
+                 durations=PURO_DURATIONS, kdraws=[], tdoubles=[])
+    base.update(changes)
+    return base
+
+
+def defender(at=(2603, 4306, 0)):
+    return dict(id=6074, loc=list(at), spawn=list(at))
+
+
+def puro_cases():
+    """Group 10: Puro-Puro (PuroPuroPlugin with PuroOptionHandler, CropCircleController, ImpDefenderBehavior)."""
+    cases = []
+    define = op("puroDefine")
+    wheat = op("puroWheat")
+    world = op("puroWorld")
+    ticks = lambda n: op("implTicks", n=n)
+    # newInstance: PULSE stopped, the uid, region 10307, the 35 sets, the four plugins defined (the option
+    # handler's five keys); configure() again adds 35 more sets to the static list.
+    cases.append(dict(state=puro(), ops=[define, wheat]))
+    cases.append(dict(state=puro(), ops=[define, op("puroConfigure"), wheat]))
+    # enter: the minimap state, then (PULSE stopped) every set's init with its next wilt, PULSE submitted; a
+    # second enter only sends the minimap state. An NPC's enter spawns the wheat without a packet.
+    first = [k * 7 % 260 for k in range(35)]
+    cases.append(dict(state=puro(draws=list(first)), ops=[define, op("puroEnter"), wheat, op("puroEnter"), world, wheat]))
+    cases.append(dict(state=puro(npcs=[defender()], draws=list(first)), ops=[define, op("puroEnter", npc=0), wheat]))
+    # Entered before newInstance: PULSE still runs (class initialisation), so nothing spawns.
+    cases.append(dict(state=puro(), ops=[op("puroNew"), op("puroEnter"), op("puroEnter")]))
+    # The wilt: every set's next wilt passed, two wilt pulses per set (animation, its duration, the removal),
+    # the busy ticks, then the regrowth (the object added back at once, its animation pulse).
+    rounds = [0] * 35 + [5] * 35 + [9] * 35
+    cases.append(dict(state=puro(draws=list(rounds)), ops=[
+        define, op("puroEnter"), ticks(1041), world, wheat, world, ticks(1043), world, world, world, wheat,
+        ticks(1046), world, ticks(1047), world, wheat, ticks(1086), world, world, world, world, world, wheat]))
+    # Only some sets due: varied first draws.
+    cases.append(dict(state=puro(draws=list(first) + [3] * 35), ops=[
+        define, op("puroEnter"), ticks(1100), world, wheat, ticks(1200), world, wheat]))
+    # leave: a player not logging out closes the interface and overlay and resets the minimap; logout and an NPC
+    # only reach the base.
+    cases.append(dict(state=puro(npcs=[defender()]), ops=[
+        define, op("puroLeave"), op("puroLeave", logout=True), op("puroLeave", npc=0), op("puroLeave", npc=0, logout=True)]))
+    # interact (pushThrough): a wheat id from each side, the level, each imp box, an object in the way, the two
+    # messages; other ids and an NPC's interact are the base's false; an item of a wheat id fails its cast.
+    W = [2591, 4325, 0]
+    for at, draws in [([2590, 4325, 0], [0]), ([2592, 4325, 0], [1]), ([2591, 4324, 0], [0]), ([2591, 4326, 0], [1]),
+                      ([2588, 4327, 0], [0]), ([2591, 4329, 0], [1])]:
+        for wid in [25021, 25016]:
+            cases.append(dict(state=puro(loc=at, draws=draws, objects=[dict(id=wid, loc=W, rot=0)]),
+                              ops=[define, op("puroInteract", object=0)]))
+    for levels, inv in [({"21": 16}, {}), ({"21": 17}, {"10025": 1}), ({"21": 99}, {"10027": 1}),
+                        ({"21": 99}, {"10028": 2}), ({"21": 16}, {"10025": 1})]:
+        cases.append(dict(state=puro(loc=[2590, 4325, 0], levels=levels, inv=inv,
+                                     objects=[dict(id=25029, loc=W, rot=0)]), ops=[define, op("puroInteract", object=0)]))
+    cases.append(dict(state=puro(loc=[2590, 4325, 0], objects=[dict(id=25019, loc=W, rot=0), dict(id=1, loc=[2592, 4325, 0], rot=0)]),
+                      ops=[define, op("puroInteract", object=0)]))
+    for wid in [25018, 25020]:
+        cases.append(dict(state=puro(loc=[2591, 4324, 0], draws=[1], objects=[dict(id=wid, loc=W, rot=1)]),
+                          ops=[define, op("puroInteract", object=0)]))
+    cases.append(dict(state=puro(objects=[dict(id=25022, loc=W, rot=0)], npcs=[defender()]), ops=[
+        define, op("puroInteract", object=0), op("puroInteract", object=0, by=0), op("puroInteract", target=0),
+        op("puroInteract", item=25016), op("puroInteract", item=11258)]))
+    # PuroOptionHandler: the jar generator's jars (charges 100 down to none), "check", an unknown option; the
+    # scroll outside and inside the maze, with and without an overlay; Elnock's trade.
+    gen = lambda option, charge: op("puroOption", item=11258, charge=charge, option=option)
+    cases.append(dict(state=puro(inv={"11258": 1}), ops=[
+        define, gen("butterfly-jar", 1000), gen("impling-jar", 1000), gen("check", 1000), gen("check", 950),
+        gen("butterfly-jar", 901), gen("impling-jar", 903), gen("impling-jar", 902), gen("butterfly-jar", 900),
+        gen("check", 0), gen("drop", 1000), gen("impling-jar", 65535)]))
+    scroll = op("puroOption", item=11273, option="toggle-view")
+    cases.append(dict(state=puro(), ops=[define, scroll]))
+    cases.append(dict(state=puro(zone="puro puro"), ops=[define, scroll, scroll, scroll]))
+    cases.append(dict(state=puro(zone="puro puro", overlay=True), ops=[define, scroll, scroll]))
+    cases.append(dict(state=puro(npcs=[dict(id=6070, loc=[2589, 4313, 0], spawn=[2589, 4313, 0])]), ops=[
+        define, op("puroOption", npc=0, option="trade"), op("puroOption", npc=0, option="talk-to")]))
+    cases.append(dict(state=puro(objects=[dict(id=25021, loc=W, rot=0)]), ops=[define, op("puroOption", object=0, option="push")]))
+    # CropCircleController: the first tick at each site (the centre, the eight pieces with their rotations, the
+    # news), a tick before the next circle, the next circle replacing the old; login before and after.
+    for k in range(8):
+        cases.append(dict(state=puro(kdraws=[k, (k + 3) % 8]), ops=[
+            op("cropLogin"), op("cropTick"), op("cropLogin"), ticks(2499), op("cropTick"), ticks(2500), op("cropTick"),
+            op("cropLogin")]))
+    # Its listeners: "enter" on the centre (an imp box refuses; otherwise the teleport and the saved exit), the
+    # exit's "leave" and "quick-leave" with and without a saved exit.
+    centre = dict(id=24991, loc=[3160, 3296, 0], rot=0)
+    exit_ = dict(id=25014, loc=[2591, 4318, 0], rot=0)
+    cases.append(dict(state=puro(), ops=[op("cropDefine")]))
+    cases.append(dict(state=puro(loc=[3160, 3297, 0], objects=[centre, exit_]), ops=[
+        op("cropDefine"), op("cropInteract", object=1, option="leave"), op("cropInteract", object=0, option="enter"),
+        op("cropInteract", object=1, option="quick-leave"), op("cropInteract", object=1, option="leave")]))
+    for box in ["10025", "10027", "10028"]:
+        cases.append(dict(state=puro(loc=[3160, 3297, 0], inv={box: 1}, objects=[centre]), ops=[
+            op("cropDefine"), op("cropInteract", object=0, option="enter")]))
+    # ImpDefenderBehavior: onCreation; tick's roll(10), the capture tick, the players near, the lowest impling jar
+    # held (BNetTypes.getImpling), the capture and the next capture tick; TryReleasePulse's face and animation, then
+    # the roll against the Thieving chance (with and without the imp repellent): freed (the chat, the animation,
+    # the jar removed, an empty jar on the ground) or kept; a second tick before the next capture tick.
+    hook = lambda h: op("defHook", hook=h, npc=0)
+    upd = op("puroUpdate")
+    cases.append(dict(state=puro(npcs=[defender()]), ops=[hook("create")]))
+    for d in [[0], [2], [9]]:
+        cases.append(dict(state=puro(npcs=[defender()], draws=d), ops=[hook("tick")]))
+    cases.append(dict(state=puro(npcs=[defender()], draws=[1]), ops=[hook("tick")]))
+    cases.append(dict(state=puro(npcs=[defender()], draws=[1], near=True, inv={"10012": 1}), ops=[hook("tick")]))
+    jars = [("11238", 1, 99.0, {}), ("11250", 1, 5.0, {}), ("11246", 99, 99.0, {}), ("11238", 60, 50.0, {"11262": 1}),
+            ("11256", 1, 14.0, {"11262": 1}), ("11242", 40, 99.9, {"11240": 1})]
+    for jar, thieving, roll, extra in jars:
+        inv = {jar: 1}
+        inv.update(extra)
+        cases.append(dict(state=puro(npcs=[defender()], draws=[1, 30, 1, 1, 40], near=True, inv=inv, tdoubles=[roll],
+                                     levels={"21": 17, "17": thieving}, randomLoc=[2604, 4305, 0]), ops=[
+            hook("tick"), upd, upd, upd, upd, ticks(1010), hook("tick"), ticks(1056), hook("tick")]))
+    return cases
+
+
+IMP_EXAMINES = {"1511": "A number of wooden logs.", "995": "Lovely money!", "1512": "A number of wooden logs."}
+
+
+def imp_box(**changes):
+    base = state(inv={"10027": 1}, examines=IMP_EXAMINES)
+    base.update(changes)
+    return base
+
+
+def imp_box_cases():
+    """Group 11: ImpBoxListener (with ImpBoxRefusal and ImpBoxDialogueFile's conversation)."""
+    cases = []
+    define = op("impDefine")
+    use = lambda item, amount=1, box=10027: op("impUse", item=item, amount=amount, **{"with": box})
+    # The registrations: onUseAnyWith on both boxes, "bank" and "talk-to", the interface's onOpen and on.
+    cases.append(dict(state=imp_box(), ops=[define]))
+    # Before defineListeners nothing is registered.
+    cases.append(dict(state=imp_box(), ops=[use(1511), op("impOption", item=10027, option="bank"), op("impOpen"),
+                                             op("impIface", opcode=155, button=14, slot=0)]))
+    # bank, talk-to and an unregistered option on each box; the interface's settings on open.
+    for box in [10027, 10028]:
+        cases.append(dict(state=imp_box(inv={str(box): 1}), ops=[
+            define, op("impOption", item=box, option="bank"), op("impOption", item=box, option="talk-to"),
+            op("impOption", item=box, option="drop"), op("impOpen")]))
+    # setText: each box, self-banking.
+    for box in [10027, 10028, 10025]:
+        for self_ in [False, True]:
+            cases.append(dict(state=imp_box(), ops=[op("impText", box=box, self=self_)]))
+    # A box used on a box; the banking: the two-charge box becomes the one-charge, the one-charge the magic box;
+    # a noted item is banked unnoted; a stack; no box left; the bank full; the removal refused (recovered from the
+    # bank, or not).
+    for box in [10027, 10028]:
+        cases.append(dict(state=imp_box(inv={str(box): 1}), ops=[define, use(10027, box=box), use(10028, box=box)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, draws=[0]), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10028": 1, "1511": 1}, draws=[0]), ops=[define, use(1511, box=10028)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1512": 5}, notes={"1512": 1511}, draws=[0]), ops=[define, use(1512, 5)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "10028": 1, "995": 100}, draws=[0, 0]), ops=[
+        define, use(995, 50), use(995, 50, box=10028)]))
+    cases.append(dict(state=imp_box(inv={"1511": 1}, draws=[0]), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, draws=[0], bankFull=True), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1}, draws=[0]), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1}, draws=[0], bankKeeps=True), ops=[define, use(1511)]))
+    # The checks in order: a refusal, unbankable, ultimate ironman (and the other modes), in combat, the roll and
+    # the Wilderness level.
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, unbankable=[1511]), ops=[define, use(1511)]))
+    for mode in ["ULTIMATE", "HARDCORE", "STANDARD"]:
+        cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, ironman=mode, draws=[0]), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, combat=True), ops=[define, use(1511)]))
+    for draw in [1, 9]:
+        cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, draws=[draw]), ops=[define, use(1511)]))
+    for wildy in [20, 21]:
+        cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, draws=[0], wildy=wildy), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, teleblocked=True), ops=[define, use(1511)]))
+    # ImpBoxRefusal over the ids each entry names, their edges and an ordinary item; teleblocked first.
+    for item in [7687, 7688, 7720, 7755, 7756, 33, 32, 594, 4531, 4524, 4539, 4550, 4702, 9065, 5013, 36, 596, 5014,
+                 2875, 11640, 4075, 751, 431, 3187, 4179, 2528, 12627, 13227, 4447, 11137, 11753, 11185, 14580, 14574,
+                 14633, 14635, 4683, 1842, 1511]:
+        cases.append(dict(state=imp_box(), ops=[op("impRefusal", item=item)]))
+    cases.append(dict(state=imp_box(teleblocked=True), ops=[op("impRefusal", item=1511), op("impRefusal", item=2528)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "4524": 1}), ops=[define, use(4524)]))
+    # The interface: deposit and examine on the clicked slot, an empty slot, another button and opcode; a deposit
+    # of the box itself.
+    slots = {"0": [1511, 1], "1": [10027, 1], "2": [995, 30]}
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1, "995": 30}, invSlots=slots, draws=[0, 0]), ops=[
+        define, op("impIface", opcode=196, button=14, slot=0), op("impIface", opcode=155, button=14, slot=0),
+        op("impIface", opcode=155, button=14, slot=1), op("impIface", opcode=155, button=13, slot=2),
+        op("impIface", opcode=124, button=14, slot=2), op("impIface", opcode=155, button=14, slot=2),
+        op("impIface", opcode=155, button=14, slot=5), op("impIface", opcode=196, button=13, slot=5)]))
+    cases.append(dict(state=imp_box(invSlots={}), ops=[define, op("impIface", opcode=196, button=14, slot=3)]))
+    # ImpBoxDialogueFile's conversation (its labeller calls, in order) for each box.
+    # Its execs: the first picks the start label by the box; "ok2" and "ok1" open the interface with the text.
+    for box in [10027, 10028, 10025]:
+        cases.append(dict(state=imp_box(), ops=[op("impConversation", box=box), op("impExec", n=0), op("impExec", n=1),
+                                                op("impExec", n=2)]))
     return cases
 
 

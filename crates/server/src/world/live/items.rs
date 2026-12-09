@@ -75,6 +75,7 @@ pub mod fletching_zogre;
 pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
+pub mod imp_box;
 pub mod implings;
 pub mod incubator;
 pub mod leprechaun;
@@ -85,6 +86,7 @@ pub mod patch_zone;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
+pub mod puro;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
@@ -1107,6 +1109,15 @@ impl item_option::Context for Ctx<'_> {
                 .hunter_item_option(&p, target, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_puro_option(&h) {
+            // PuroOptionHandler.handle(player, item, option) (super::items::puro).
+            let p = self.player_of(player)?;
+            let item = Self::item(node)?;
+            return self
+                .0
+                .puro_item_option(&p, item, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_hunter_item_plugin(&h) {
             // HunterItemPlugin.handle(player, item, option) (super::items::hunter).
             let p = self.player_of(player)?;
@@ -1792,6 +1803,15 @@ impl listeners::Context for Ctx<'_> {
                 .farmer_pay(&P(player.clone()), &P(npc.clone()), pay.0)
                 .map_err(lerr);
         }
+        // ImpBoxListener's "bank" and "talk-to" (super::imp_box).
+        if let Some(listener) = f.value::<imp_box::ImpBoxListener>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Item(item) = n else {
+                return Err(listeners::Error::Type);
+            };
+            let id = item.read().id();
+            return self.0.imp_box_on(*listener, &player, id).map_err(lerr);
+        }
         // ImplingJarListener's "loot" (super::hunter).
         if f.value::<hunter::ImplingJarListener>().is_some() {
             let player = self.player_of(p).map_err(lerr)?;
@@ -1829,6 +1849,14 @@ impl listeners::Context for Ctx<'_> {
                 return Err(listeners::Error::Type);
             };
             return self.0.werewolf_on(&listener, &player, object).map_err(lerr);
+        }
+        // CropCircleController's listeners (super::puro).
+        if let Some(listener) = f.value::<puro::CropListener>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self
+                .0
+                .crop_listener_on(*listener, &player)
+                .map_err(|e| listeners::Error::Binding(format!("{e:?}")));
         }
         // BrimhavenListeners' handlers (super::agility).
         if let Some(listener) = f.value::<agility::BrimListener>() {
@@ -1948,6 +1976,21 @@ impl listeners::Context for Ctx<'_> {
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedUse>() {
             return self.0.ported_use(&ported, p, used, with);
+        }
+        // ImpBoxListener's onUseAnyWith (super::imp_box): the used item.
+        if f.value::<imp_box::ImpBoxListener>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Item(item) = used else {
+                return Err(listeners::Error::Type);
+            };
+            let used = {
+                let item = item.read();
+                crate::world::hunter::imp_box::Item {
+                    id: item.id(),
+                    amount: item.amount(),
+                }
+            };
+            return self.0.imp_box_use(&player, used).map_err(lerr);
         }
         // MysteriousRuinListener's talisman on the ruins (super::runecrafting).
         if f.value::<runecrafting::RuinUse>().is_some() {
