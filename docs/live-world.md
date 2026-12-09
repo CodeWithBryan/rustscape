@@ -1193,7 +1193,7 @@ callback other than the deposit box's refresh,
 buying the secondary bank account, the Grand Exchange collection box,
 `new NPC(id)`, the
 Lunar Isle seal, a morphing NPC's shown NPC, random event and holiday NPC
-conversations, the barcrawl and gnome cooking dialogues, a
+conversations, the gnome cooking dialogues, a
 TradeCloseEvent reached by an interface close without the world (deaths
 and the other interface paths that close through the plain context);
 shops: content item views; trade: `AssistSession.open`, the money-doubling bots;
@@ -2063,12 +2063,12 @@ reach with `dev = false`.
   pulse and ForceMovements on the world pulser, the ForceMove mask, the
   rope's scenery animation chunk flag, the course extension and the
   logout listeners. BarcrawlManager (the outpost's gates and the barcrawl
-  card) and the guard's dialogue are refused by name. The first eight
+  card) and the guard's dialogue are bound (docs/barcrawl.md). The first eight
   AgilityShortcut classes (crumbling wall, log balances, fence jump, Al
   Kharid pit, Zanaris squeeze, strange floor, pipes, monkey bars) are their objects' option
   handlers, with their ForceMovements and pulses on the world pulser, the
-  level dialogue and the diary tasks; the card's and the
-  scorpions' item and NPC options are not registered. The Wilderness
+  level dialogue and the diary tasks; the scorpions' NPC option is not
+  registered. The Wilderness
   course is installed too (its gates' autowalk, the pipe's
   WILDY_TELEPORT, the stepping stones' queued script), and so are the
   other shortcut classes, StileShortcut and the grapples
