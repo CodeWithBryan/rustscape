@@ -574,10 +574,16 @@ impl dsl::Host for Live {
         // `new NPC(id)`: `NPC(id, null)`, no location, facing south, never
         // initialised (not in a region, not ticked): what a dialogue
         // reads of it is its id and definition (TheDoorDialogues' Master
-        // Crafter). Retained as the familiars' `new NPC` is.
+        // Crafter). Only the dialogue's handles keep it: the start-up's
+        // root is given up, and once the dialogue drops it
+        // `reclaim_dialogue_npcs` removes the node and its rows (the JVM's
+        // garbage collection of the unreferenced NPC).
         let npc = self
             .npc_new(id, None, Some(rs09_game_core::direction::Direction::South))
             .map_err(bind)?;
+        self.inner.npcs.release_root(npc.node);
+        let own = self.inner.state.handle_count(npc.node).saturating_sub(1);
+        self.content.dialogue_npcs.insert(npc.node, own);
         Ok(P(npc))
     }
     fn new_item_amount(&mut self, id: i32, amount: i32) -> d::Result<ItemHandle> {

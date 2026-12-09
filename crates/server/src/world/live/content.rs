@@ -28,6 +28,11 @@ pub struct ContentWorld {
     pub dragons: super::dragons::Dragons,
     /// `BansheeNPC.COMBAT_HANDLER` (super::slayer).
     pub banshee_handler: Option<usize>,
+    /// The uninitialised NPCs a dialogue made (`new NPC(id)`), each with
+    /// the number of its handles the actor itself keeps (counted when it
+    /// was made); reclaimed once only those are left
+    /// ([`Live::reclaim_dialogue_npcs`]).
+    pub dialogue_npcs: BTreeMap<Node, usize>,
 }
 
 impl ContentWorld {
@@ -38,6 +43,7 @@ impl ContentWorld {
             hint_icons: BTreeMap::new(),
             dragons: Default::default(),
             banshee_handler: None,
+            dialogue_npcs: Default::default(),
         }
     }
 }

@@ -727,7 +727,9 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
             .await
             .unwrap();
         let address = server.tcp;
-        drive(address, &saves, Some(&accounts), Some(&stats.logged)).await;
+        // Boxed: the scenarios' state machine is too large for the test
+        // thread's stack in a debug build.
+        Box::pin(drive(address, &saves, Some(&accounts), Some(&stats.logged))).await;
         server.shutdown().await.unwrap();
     });
     let ticks = stats.ticks.load(Ordering::Relaxed);

@@ -900,6 +900,7 @@ fn collect(live: &mut Live) {
     if live.inner.ticks % 100 == 0 {
         live.inner.state.collect();
     }
+    live.reclaim_dialogue_npcs();
 }
 
 /// The worker loop's checks after `handleTickActions`: the 20-second ping

@@ -153,7 +153,13 @@ impl super::host::Live {
         self.magic_logout(node);
         self.familiar_forget(node);
         let talk = &mut self.round.talk;
-        talk.interpreters.remove(&node);
+        if let Some(interpreter) = talk.interpreters.remove(&node) {
+            // The interpreter and its open dialogue refer to each other (a
+            // DialogueFile keeps its interpreter): a cycle the JVM's collector
+            // frees with the Player. Drop the edge so both go, with the
+            // player's handle and a file's own NPC (TheDoorDialogues').
+            interpreter.set_dialogue(None);
+        }
         talk.scripts.remove(&node);
         self.inner.shops.open.remove(&node);
         // The Player object, and its hook map with it, is gone.

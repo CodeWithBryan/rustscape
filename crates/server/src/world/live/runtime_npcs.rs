@@ -252,6 +252,33 @@ impl Live {
         Ok(())
     }
 
+    /// Removes the dialogues' NPCs ([`ContentWorld::dialogue_npcs`]) that no
+    /// handle outside their own actor holds any more: the actor and what
+    /// the start-up, the renderer and combat keep of it. Nothing can reach
+    /// them, so nothing observes the removal.
+    ///
+    /// [`ContentWorld::dialogue_npcs`]: super::content::ContentWorld::dialogue_npcs
+    pub fn reclaim_dialogue_npcs(&mut self) {
+        let gone: Vec<Node> = self
+            .content
+            .dialogue_npcs
+            .iter()
+            .filter(|(node, own)| self.inner.state.handle_count(**node) <= **own)
+            .map(|(node, _)| *node)
+            .collect();
+        for node in gone {
+            self.content.dialogue_npcs.remove(&node);
+            self.inner.npcs.forget(node);
+            self.inner.state.remove_actor(node);
+            self.inner.entity_hooks.remove(&node);
+            self.npc_views.remove(&node);
+            self.content.spawning.original.remove(&node);
+            self.inner.combat.npc_masks.remove(&node);
+            self.inner.combat.npc_animators.remove(&node);
+            self.inner.combat.ai.remove(&node);
+        }
+    }
+
     /// The number of NPCs made at runtime that are active now.
     pub fn runtime_npcs_active(&self) -> usize {
         self.content
