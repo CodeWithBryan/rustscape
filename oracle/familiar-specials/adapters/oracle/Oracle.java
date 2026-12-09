@@ -38,6 +38,9 @@ public final class Oracle {
         VoidFamiliarNPC voids = new VoidFamiliarNPC();
         switch (name) {
             case "SpiritWolfNPC": return new SpiritWolfNPC();
+            case "DreadfowlNPC": return new DreadfowlNPC();
+            case "IronTitanNPC": return new IronTitanNPC();
+            case "SteelTitanNPC": return new SteelTitanNPC();
             case "ThornySnailNPC": return new ThornySnailNPC();
             case "ArcticBearNPC": return new ArcticBearNPC();
             case "SpiritJellyNPC": return new SpiritJellyNPC();
@@ -91,6 +94,12 @@ public final class Oracle {
             case "SpiritSpiderNPC": return new SpiritSpiderNPC();
             case "MacawNPC": return new MacawNPC();
             case "FruitBatNPC": return new FruitBatNPC();
+            case "SpiritCobraNPC": return new SpiritCobraNPC();
+            case "PackYakNPC": return new PackYakNPC();
+            case "BunyipNPC": return new BunyipNPC();
+            case "PyreLordNPC": return new PyreLordNPC();
+            case "AbyssalTitanNPC": return new AbyssalTitanNPC();
+            case "SpiritGraahkNPC": return new SpiritGraahkNPC();
             case "VoidRavagerNPC": return voids.new VoidRavagerNPC();
             case "VoidShifterNPC": return voids.new VoidShifterNPC();
             case "VoidSpinnerNPC": return voids.new VoidSpinnerNPC();
@@ -179,6 +188,52 @@ public final class Oracle {
                     case "special":
                         value = familiar.special(new FamiliarSpecial(target));
                         break;
+                    case "itemspecial": {
+                        // The 662 packet on an inventory item: the item is the node and the item.
+                        JSONArray a = (JSONArray) op.get("item");
+                        core.game.node.item.Item item = new core.game.node.item.Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+                        item.setSlot(((Number) a.get(2)).intValue());
+                        item.key = "i";
+                        value = familiar.special(new FamiliarSpecial(item, 662, 0, item));
+                        break;
+                    }
+                    case "configure":
+                        core.game.interaction.UseWithHandler.last = null;
+                        core.game.interaction.OptionHandler.last = null;
+                        familiar.configure();
+                        break;
+                    case "usewith": {
+                        // The configured use-with handler: the item (with its slot) used on the familiar.
+                        JSONArray a = (JSONArray) op.get("item");
+                        core.game.node.item.Item item = new core.game.node.item.Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+                        item.setSlot(((Number) a.get(2)).intValue());
+                        item.key = "i";
+                        Player user = owner;
+                        if ("q".equals(op.get("player"))) {
+                            user = new Player();
+                            user.key = "q";
+                            setLocation(user, W.location("q"));
+                        }
+                        value = core.game.interaction.UseWithHandler.last.handle(new core.game.interaction.NodeUsageEvent(user, item, familiar));
+                        break;
+                    }
+                    case "option": {
+                        // The configured option handler: a player (the owner or another) clicks the option on the familiar.
+                        Player clicker = owner;
+                        if ("q".equals(op.get("player"))) {
+                            clicker = new Player();
+                            clicker.key = "q";
+                            setLocation(clicker, W.location("q"));
+                        }
+                        value = core.game.interaction.OptionHandler.last.handle(clicker, familiar, (String) op.get("option"));
+                        break;
+                    }
+                    case "ticks":
+                        W.state.put("ticks", op.get("ticks"));
+                        break;
+                    case "npctick":
+                        familiar.tick();
+                        break;
                     case "passive":
                         ((Forager) familiar).handlePassiveAction();
                         break;
@@ -216,6 +271,14 @@ public final class Oracle {
                         break;
                     case "attack":
                         familiar.onAttack((core.game.node.entity.Entity) target);
+                        break;
+                    case "canswing":
+                        // The familiar's own combat handler on the target.
+                        value = familiar.getCombatHandler().canSwing(familiar, (core.game.node.entity.Entity) target).name();
+                        break;
+                    case "swing":
+                        value = familiar.getCombatHandler().swing(familiar, (core.game.node.entity.Entity) target,
+                            core.game.node.entity.combat.BattleState.swingState());
                         break;
                     default:
                         throw new IllegalArgumentException(String.valueOf(op.get("op")));

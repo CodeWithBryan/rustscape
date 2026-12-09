@@ -30,6 +30,9 @@ spec.loader.exec_module(corpus)
 FAMILIAR = "content/global/skill/summoning/familiar/"
 UNMODIFIED = [
     FAMILIAR + "SpiritWolfNPC.java",
+    FAMILIAR + "DreadfowlNPC.java",
+    FAMILIAR + "IronTitanNPC.java",
+    FAMILIAR + "SteelTitanNPC.java",
     FAMILIAR + "ThornySnailNPC.java",
     FAMILIAR + "ArcticBearNPC.java",
     FAMILIAR + "SpiritJellyNPC.java",
@@ -81,6 +84,14 @@ UNMODIFIED = [
     FAMILIAR + "SpiritSpiderNPC.java",
     FAMILIAR + "MacawNPC.java",
     FAMILIAR + "FruitBatNPC.java",
+    FAMILIAR + "SpiritCobraNPC.java",
+    FAMILIAR + "PackYakNPC.java",
+    FAMILIAR + "BunyipNPC.java",
+    FAMILIAR + "PyreLordNPC.java",
+    FAMILIAR + "AbyssalTitanNPC.kt",
+    FAMILIAR + "SpiritGraahkNPC.kt",
+    "content/global/skill/gather/mining/MiningNode.java",
+    "content/global/skill/firemaking/Log.java",
     "core/game/node/item/WeightedChanceItem.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
@@ -111,6 +122,15 @@ OBSERVED = [
     "content/data/consumables/Consumables.java",
     "core/tools/RandomFunction.java",
     "core/game/node/entity/player/link/PacketDispatch.java",
+    "content/global/skill/summoning/SummoningScroll.java",
+    "content/global/skill/cooking/CookableItems.java",
+    "content/global/skill/crafting/jewellery/JewelleryCrafting.java",
+    "core/api/Container.kt",
+    "core/cache/def/impl/ItemDefinition.java",
+    "core/game/node/item/Item.java",
+    "core/game/consumable/Consumable.java",
+    "core/game/node/entity/player/info/PlayerMonitor.kt",
+    "core/game/dialogue/DialogueInterpreter.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "--add-opens", "java.base/java.util=ALL-UNNAMED", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -152,7 +172,35 @@ SCOPE = (
     "spliced verbatim) are driven the same way; RegionManager.isTeleportPermitted (false on the case's blocked tiles), "
     "the packet dispatch's sendPositionedGraphic, the owner's setAttribute, Entity.animate(animation, delay) and "
     "Location.equals are recording adapters, and java.util.Collections' shuffle source is replaced per case by "
-    "new Random(the case's shuffleSeed) through reflection (--add-opens java.base/java.util)."
+    "new Random(the case's shuffleSeed) through reflection (--add-opens java.base/java.util). "
+    "SpiritCobraNPC, PackYakNPC, BunyipNPC and PyreLordNPC are driven with an inventory item as the special's node and item (the item adapter is a node with the case's slot; its definition's BANKABLE, isUnnoted and getNoteChange answer from the case), a player node and null; Container.replace, ContentAPI addItem and removeItem, PlayerMonitor.log, the dialogue interpreter's close, CookableItems.forId, Consumable.getHealthEffectValue, JewelleryCrafting.open and the familiar's NPC tick (before the bunyip's own tick body) are recording adapters; SummoningScroll's winter storage item id is spliced. "
+    "The Kotlin classes AbyssalTitanNPC and SpiritGraahkNPC are compiled unchanged with the pinned Kotlin 1.8.20 compiler (the "
+    "core.api ContentAPI adapter is Kotlin, so the Java classes reach it as ContentAPIKt) and driven the same way; ContentAPI's "
+    "amountInInventory keeps its body over the inventory adapter, whose getAmount (the case's amounts), the beast's container "
+    "(getAmount, remove) and the bank's hasSpaceFor are recording adapters. "
+    "GiantEntNPC's and BunyipNPC's configureFamiliar use-with handlers are driven through configureFamiliar (UseWithHandler.addHandler "
+    "records the key and keeps the handler) and handle(new NodeUsageEvent(owner, the case's item, the familiar)); "
+    "Projectile.create(source, victim, id) records its fixed heights and delay with the distance-based speed as null. "
+    "DesertWyrmNPC's, UnicornStallionNPC's, SmokeDevilNPC's and VoidTorcherNPC's configureFamiliar option handlers are driven "
+    "through configureFamiliar (ClassScanner.definePlugin records the class and calls newInstance; NPCDefinition's "
+    "getHandlers().put and setOptionHandler record the key and keep the handler) and handle(the owner or another player, the "
+    "familiar, the option), with the submitted burrow pulse run; MiningNode is compiled unchanged (ServerConstants and "
+    "Repository are compile-only stubs), Direction.get is spliced verbatim, and FamiliarManager.isOwner, the NPC's "
+    "isMovementLocked, ContentAPI.isPoisoned, setInvisible and RegionManager.getObject (the case's declared tiles with an "
+    "optional object id and name) are recording adapters. "
+    "ForgeRegentNPC's and PyreLordNPC's firemake use-with handlers (ForgeRegentFiremake, PyreLordFiremake) are driven "
+    "through configureFamiliar (definePlugin, newInstance's addHandler on the class's two NPC ids) and handle(new "
+    "NodeUsageEvent(the owner or another player, the case's log, the familiar)) with the submitted pulse run; Log is "
+    "compiled unchanged; the animation definition's getDurationTicks, the zone monitor's isInZone, Entity.moveStep and "
+    "faceLocation, GroundItemManager's create (a ground item whose isActive answers from the case) and destroy, "
+    "FireMakingPulse.getAsh (the ashes), SceneryBuilder.add, the diary's finishTask are recording adapters; "
+    "Location.getRegionId and Scenery.getFaceLocation (a 1x1 node) are the original's formulas. "
+    "DreadfowlNPC, IronTitanNPC and SteelTitanNPC are compiled unchanged and driven the same way, plus the familiar's own "
+    "combat handler (Familiar.setCombatHandler keeps it): canSwing and swing(familiar, the case's target, a swing state); "
+    "MeleeSwingHandler's canSwing and swing, the magic handler's canSwing (the case's InteractionType), MultiSwingHandler's "
+    "swing, isAccurateImpact, calculateHit and getCurrent().getStyle(), SwitchAttack, the combat pulse's isAttacking and "
+    "getNextAttack, Entity.inCombat and BattleState's setMaximumHit, setStyle and setTargets are recording adapters "
+    "(world/dragonfire's MultiSwingHandler and the melee and magic handlers have their own corpora)."
 )
 
 
@@ -188,8 +236,10 @@ def splices():
         "/* ROLL_WEIGHTED */": c.method(read(SERVER / "core/tools/RandomFunction.java"), "public static Item rollWeightedChanceTable(List<WeightedChanceItem> table)"),
         "/* EQUIPMENT_SLOTS */": re.search(r"public static final int SLOT_HAT = 0,[^;]*;", read(SERVER / "core/game/container/impl/EquipmentContainer.java")).group(),
         "/* LOGICAL_DIRECTION */": c.method(direction, "public static Direction getLogicalDirection(Location location, Location l)"),
+        "/* DIRECTION_GET */": c.method(direction, "public static Direction get(int rotation)"),
         "/* FISH */": fish_constants(),
         "/* GEMS */": gem_constants(),
+        "/* WINTER_STORAGE_ITEM */": re.search(r"WINTER_STORAGE_SCROLL\(\d+, (\d+),", read(SERVER / "content/global/skill/summoning/SummoningScroll.java")).group(1),
         "/* GET_DISTANCE */": "/* " + c.method(location, "@JvmStatic fun getDistance(first: Location, second: Location): Double {") + " */",
     }
 
@@ -210,17 +260,19 @@ def generate(check):
                                 sorted((ROOT / "runs").glob("*-oracle/json-simple-1.1.1.jar")))
     constants = json.loads(read(ROOT / "oracle/bank/constants.lock.json"))
     consts = summoning.artifact(constants, "ConstLib-1.4.28.jar", sorted((ROOT / "runs").glob("*-oracle/ConstLib-1.4.28.jar")))
-    java = []
+    jars = c.artifacts()
+    std = next(p for p in jars if p.name.startswith("kotlin-stdlib-"))
+    java, kotlin = [], []
     for name in UNMODIFIED:
         read(SERVER / name)
-        java.append(SERVER / name)
+        (java if name.endswith(".java") else kotlin).append(SERVER / name)
     for name in OBSERVED:
         read(SERVER / name)
     spliced = splices()
     staged = RUN / "adapters"
     if staged.exists():
         shutil.rmtree(staged)
-    for source in sorted((HERE / "adapters").rglob("*.java")):
+    for source in sorted(p for p in (HERE / "adapters").rglob("*") if p.suffix in (".java", ".kt")):
         text = read(source)
         for token, value in spliced.items():
             text = text.replace(token, value)
@@ -229,8 +281,12 @@ def generate(check):
         target = staged / source.relative_to(HERE / "adapters")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8", newline="\n")
-        java.append(target)
-    cp = os.pathsep.join(map(str, [classes, simple, consts]))
+        (java if target.suffix == ".java" else kotlin).append(target)
+    cp = os.pathsep.join(map(str, [classes, std, simple, consts]))
+    # Kotlin first (it reads the Java sources for their symbols), then javac against its classes.
+    run(["java", "-Xmx1g", "-cp", os.pathsep.join(map(str, jars)), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler", "-no-stdlib",
+         "-no-reflect", "-nowarn", "-jvm-target", "11", "-classpath", os.pathsep.join(map(str, [std, simple, consts])), "-d", classes,
+         *kotlin, *java])
     run(["javac", "--release", "11", "-nowarn", "-encoding", "UTF-8", "-cp", cp, "-d", classes, *java])
     cases = corpus.requests()
     source = RUN / "input.jsonl"
@@ -248,7 +304,7 @@ def generate(check):
     read(ROOT / "oracle/login/generate.py")
     read(ROOT / "oracle/summoning/generate.py")
     provenance = dict(format=1, upstream=dict(server=lock["server"]), sources=dict(sorted(c.SOURCES.items())), caseCount=len(cases),
-                      fixtureSha256=hashlib.sha256(data).hexdigest(), sourceHashAlgorithm="sha256, CR removed", jvmFlags=JVM_FLAGS,
+                      fixtureSha256=hashlib.sha256(data).hexdigest(), sourceHashAlgorithm="sha256, CR removed", kotlinCompiler="1.8.20", jvmFlags=JVM_FLAGS,
                       constants=dict(version=constants["version"], sha256=constants["sha256"]), kinds=corpus.census(out), scope=SCOPE)
     folder = ROOT / "fixtures/familiar-specials"
     if check:

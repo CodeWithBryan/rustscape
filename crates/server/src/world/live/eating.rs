@@ -481,6 +481,22 @@ impl Live {
         result?;
         finished
     }
+    /// `Consumables.getConsumableById(id).getConsumable()
+    /// .getHealthEffectValue(player)` (the bunyip's Swallow Whole); `None`
+    /// when the id has no entry.
+    pub fn consumable_health_value(&mut self, p: &P, id: i32) -> Result<Option<i32>> {
+        let table = self.round.eat.table.clone();
+        let Some(index) = table.lookup(id) else {
+            return Ok(None);
+        };
+        let mut host = Eating::new(self, p.clone())?;
+        let result = table.rows[index].consumable.health_value(&mut host);
+        let finished = host.finish();
+        self.inner.drain(p);
+        let value = result?;
+        finished?;
+        Ok(Some(value))
+    }
     /// The potions' dose scripts due for a player at its tick.
     pub fn run_dose_scripts(&mut self, p: &P) -> Result<()> {
         let ticks = self.inner.ticks;

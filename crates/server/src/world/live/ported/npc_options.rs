@@ -34,6 +34,14 @@ impl Live {
             .npc_definition_handlers
             .insert((npc, key.to_owned()), handler);
     }
+    /// `NPCDefinition.setOptionHandler(option, handler)`: a new handler
+    /// object of the class for the option on every NPC definition.
+    pub fn set_content_npc_option_handler(&mut self, option: &str, class: &'static str) {
+        let handler = option_handler::Handler::new(class, ContentNpcHandler { class });
+        self.walk
+            .npc_option_handlers
+            .insert(option.to_owned(), handler);
+    }
     /// Runs a deferred content NPC option handler; `false` sends the legacy
     /// arrival's "Nothing interesting happens."
     pub fn run_content_npc_handler(&mut self, call: NpcHandlerCall, class: &'static str) {
@@ -82,6 +90,22 @@ impl Live {
         if class == crate::world::hunter::falconry::PLUGIN_CLASS {
             if let Err(e) = self.falconry_option(&p, call.npc.node, &call.option) {
                 self.inner.log_line(format!("FalconryPlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
+        // The familiar classes' configureFamiliar option handlers
+        // (super::super::familiars::specials).
+        if let Some(familiar_class) = crate::world::summoning::specials::Class::ALL
+            .into_iter()
+            .find(|c| {
+                crate::world::summoning::specials::plugins::option_handler(*c)
+                    .is_some_and(|(name, ..)| name == class)
+            })
+        {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.familiar_option(&p, &npc, familiar_class) {
+                self.inner.log_line(format!("{class} failed: {e:?}"));
             }
             self.inner.drain(&p);
             return;

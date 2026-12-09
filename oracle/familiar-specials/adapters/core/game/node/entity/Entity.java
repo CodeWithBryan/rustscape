@@ -25,8 +25,18 @@ public abstract class Entity extends Node {
     public boolean sendChat(String text) { W.emit("send_chat", key, text); return true; }
     public void onAttack(Entity target) { }
     public core.game.node.entity.player.Player asPlayer() { return (core.game.node.entity.player.Player) this; }
-    public void moveStep() { throw new UnsupportedOperationException(); }
-    public ZoneMonitor getZoneMonitor() { throw new UnsupportedOperationException(); }
-    public static final class ZoneMonitor { public boolean isInZone(String name) { throw new UnsupportedOperationException(); } }
+    public void moveStep() { W.emit("move_step", key); }
+    public ZoneMonitor getZoneMonitor() { return new ZoneMonitor(this); }
+    // isInZone(name): recorded; true for the names the case lists in "zones".
+    public static final class ZoneMonitor {
+        private final Entity e;
+        ZoneMonitor(Entity e) { this.e = e; }
+        public boolean isInZone(String name) {
+            W.emit("in_zone", e.key, name);
+            Object v = W.state.get("zones");
+            return v != null && ((org.json.simple.JSONArray) v).contains(name);
+        }
+    }
     public void lock(int ticks) { W.emit("lock", key, ticks); }
+    public boolean inCombat() { W.emit("in_combat", key); return W.flag("inCombat"); }
 }

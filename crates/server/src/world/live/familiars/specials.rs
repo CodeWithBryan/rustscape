@@ -20,6 +20,63 @@ use crate::world::{
     },
 };
 
+/// The use-with handler id of the giant ent's and the bunyip's
+/// `configureFamiliar` handlers (`specials::plugins`).
+pub const USE_WITH_HANDLER: usize = 34;
+
+impl Live {
+    /// A configureFamiliar option handler's `handle(player, node, option)`
+    /// (`sp::plugins::option`); always true.
+    pub fn familiar_option(&mut self, player: &P, npc: &P, class: sp::Class) -> Result<bool> {
+        // `(Familiar) node`.
+        let familiar = self.familiar_of_npc(npc.node()).ok_or(Error::Cast)?;
+        let mut host = SpecialHost {
+            live: self,
+            familiar: Some(familiar),
+            removed: None,
+            handler: None,
+        };
+        sp::plugins::option(&mut host, class, player)
+    }
+    /// The handler's `handle(event)`: the used item and the familiar's NPC.
+    pub fn familiar_use_with(
+        &mut self,
+        player: &P,
+        event: &crate::world::packet_handlers::use_with::Event<super::super::items::Node>,
+    ) -> Result<bool> {
+        use super::super::items::Node;
+        let Node::Item(item) = &event.used else {
+            return Err(Error::Cast);
+        };
+        let used = {
+            let item = item.read();
+            sp::items::ItemNode {
+                id: item.id(),
+                amount: item.amount(),
+                slot: item.index,
+            }
+        };
+        let Node::Npc(npc) = &event.with else {
+            return Err(Error::Cast);
+        };
+        let familiar = self.familiar_of_npc(P(npc.clone()).node()).ok_or_else(|| {
+            Error::Binding("(Familiar) event.getUsedWith() of a plain NPC".into())
+        })?;
+        let super::Class::Content(class) = familiar.class() else {
+            return Err(Error::Cast);
+        };
+        let mut host = SpecialHost {
+            live: self,
+            familiar: Some(familiar),
+            removed: None,
+            handler: None,
+        };
+        let result = sp::plugins::use_with(&mut host, class, player, used);
+        self.inner.drain(player);
+        result
+    }
+}
+
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
 }
@@ -68,6 +125,10 @@ pub struct SpecialHost<'a> {
     /// regent's `getInventory().add(remove)`), so `inventory_add` of it
     /// keeps its charge. (id, amount, charge).
     pub removed: Option<(i32, i32, i32)>,
+    /// The swing handler instance whose overriding member is running (the
+    /// dreadfowl's and the titans' own handlers, super::handlers): the
+    /// `super` and `this` of its calls.
+    pub handler: Option<usize>,
 }
 
 impl SpecialHost<'_> {
@@ -250,6 +311,9 @@ impl sp::Host for SpecialHost<'_> {
         let factor = match p.kind {
             ProjectileKind::Magic => 10.0,
             ProjectileKind::Ranged => 5.0,
+            // Projectile.create(source, victim, id): speed (int) (46 +
+            // distance * 5).
+            ProjectileKind::Create if p.speed.is_none() => 5.0,
             ProjectileKind::Create => {
                 // Projectile.create(..., startDelay, speed): angle 5.
                 let projectile = self.live.projectile_create(
@@ -710,8 +774,378 @@ impl sp::Host for SpecialHost<'_> {
         // Collections.shuffle's own java.util.Random: the world's draws.
         fm::Host::random(self.live, bound).map_err(framework)
     }
+    fn inventory_replace(&mut self, player: &P, item: Item, slot: i32) -> Result<()> {
+        // Container.replace(item, slot) of the player's inventory.
+        let handle = crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
+            item.id,
+            item.amount,
+            1000,
+            &self.live.inner.items,
+        ));
+        self.live
+            .on_inventory(player, |c, defs, ctx| {
+                c.replace(Some(&handle), slot, true, defs, ctx).map(|_| ())
+            })
+            .map_err(framework)
+    }
+    fn bankable(&mut self, id: i32) -> Result<bool> {
+        fm::Host::item_bankable(self.live, id).map_err(framework)
+    }
+    fn unnoted(&mut self, id: i32) -> Result<bool> {
+        Ok(self.live.inner.items.for_id(id).read().unnoted)
+    }
+    fn note_change(&mut self, id: i32) -> Result<i32> {
+        let note = self.live.inner.items.for_id(id).read().note_id;
+        Ok(if note > -1 { note } else { id })
+    }
+    fn bank_add(&mut self, player: &P, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI.addItem(player, id, amount, Container.BANK).
+        use crate::world::content_api as api;
+        let node = self.live.content_api_player(&player.0).map_err(bind)?;
+        self.live
+            .with_content_api(|h| api::items::add_item(h, &node, id, amount, api::Container::Bank))
+            .map_err(bind)
+    }
+    fn container_remove(&mut self, player: &P, holder: sp::Holder, item: Item) -> Result<bool> {
+        // ContentAPI.removeItem(player, new Item(id, amount), container).
+        use crate::world::content_api as api;
+        let container = match holder {
+            sp::Holder::Inventory => api::Container::Inventory,
+            sp::Holder::Bank => api::Container::Bank,
+        };
+        let node = self.live.content_api_player(&player.0).map_err(bind)?;
+        self.live
+            .with_content_api(|h| {
+                let it = api::new_item(h, item.id, item.amount, 1000)?;
+                api::items::remove_item(h, &node, &api::Value::Node(it), container)
+            })
+            .map_err(bind)
+    }
+    fn inventory_amount(&mut self, player: &P, id: i32) -> Result<i32> {
+        // amountInInventory(player, id): player.inventory.getAmount(id).
+        use crate::world::content_api as api;
+        let node = self.live.content_api_player(&player.0).map_err(bind)?;
+        self.live
+            .with_content_api(|h| api::items::amount_in_inventory(h, &node, id))
+            .map_err(bind)
+    }
+    fn burden_amount(&mut self, id: i32) -> Result<i32> {
+        let container = self.familiar()?.container().map_err(framework)?;
+        fm::Host::get_amount(self.live, &container, &Item::one(id)).map_err(framework)
+    }
+    fn burden_remove(&mut self, item: Item) -> Result<bool> {
+        let container = self.familiar()?.container().map_err(framework)?;
+        fm::Host::remove(self.live, &container, &item, None).map_err(framework)
+    }
+    fn bank_has_space(&mut self, player: &P, items: &[Item]) -> Result<bool> {
+        // player.getBank().hasSpaceFor(items...): the items in a new
+        // container of 28, then each added to a copy of the bank.
+        let handles: Vec<_> = items
+            .iter()
+            .map(|i| Some(self.live.item_handle(i)))
+            .collect();
+        let handles = crate::definitions::item::Shared::new(handles);
+        self.live
+            .on_bank(player, |c, defs, ctx| {
+                c.has_space_for_many(&handles, defs, ctx)
+            })
+            .map_err(framework)
+    }
+    fn dupe_alert(&mut self, _player: &P, text: &str) -> Result<()> {
+        // PlayerMonitor.log(player, DUPE_ALERT, text): the server log.
+        eprintln!("[DUPE_ALERT] {text}");
+        Ok(())
+    }
+    fn close_dialogue(&mut self, player: &P) -> Result<()> {
+        self.live
+            .close_dialogue_of(player)
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn cooked_consumable(&mut self, id: i32) -> Result<bool> {
+        // Every Consumables entry carries its consumable.
+        match self.live.round.eat.table.lookup(id) {
+            Some(_) => Ok(true),
+            None => Err(Error::Null),
+        }
+    }
+    fn cook_level(&mut self, id: i32) -> Result<i32> {
+        crate::world::cooking::for_id(id)
+            .map(|c| c.level)
+            .ok_or(Error::Null)
+    }
+    fn health_effect(&mut self, player: &P, id: i32) -> Result<i32> {
+        self.live
+            .consumable_health_value(player, id)
+            .map_err(bind)?
+            .ok_or(Error::Null)
+    }
+    fn open_jewellery(&mut self, player: &P) -> Result<()> {
+        self.live.jewellery_open(player).map_err(bind)
+    }
+    fn is_owner(&mut self, player: &P) -> Result<bool> {
+        let familiar = self.familiar()?;
+        let manager = self.live.familiar_manager(player).map_err(framework)?;
+        manager.is_owner(self.live, &familiar).map_err(framework)
+    }
+    fn movement_locked(&mut self, entity: &P) -> Result<bool> {
+        self.live
+            .locked_kind(entity, crate::world::action_locks::Kind::Movement)
+            .map_err(bind)
+    }
+    fn is_poisoned(&mut self, entity: &P) -> Result<bool> {
+        self.live
+            .with_timers(entity, |_, manager| {
+                crate::timers::content::is_poisoned(manager)
+            })
+            .map_err(bind)
+    }
+    fn set_invisible(&mut self, entity: &P, invisible: bool) -> Result<()> {
+        fm::Host::set_invisible(self.live, entity, invisible).map_err(framework)
+    }
+    fn scenery_at(&mut self, location: Loc) -> Result<Option<(i32, String)>> {
+        // RegionManager.getObject(location): the first object of any id
+        // and type on the tile; Scenery.getName() is its definition's name.
+        let [x, y, z] = location;
+        let live = &mut *self.live;
+        let object = live
+            .walk
+            .scene
+            .context(&mut live.walk.maps)
+            .object(crate::world::doors::Location::new(x, y, z), -1, -1)
+            .map_err(|e| bind(e.0))?;
+        Ok(object.map(|o| {
+            let id = o.read().id;
+            let definition = live.walk.scene.definitions.for_id(id);
+            let name = definition.read().name.clone();
+            (id, name.unwrap_or_else(|| "null".into()))
+        }))
+    }
+    fn animation_ticks(&mut self, id: i32) -> Result<i32> {
+        Ok(Animation::new(id).duration(&mut self.live.walk.animations))
+    }
+    fn in_zone(&mut self, entity: &P, name: &str) -> Result<bool> {
+        let monitor = self.live.monitor(&entity.0);
+        monitor.is_in_zone(Some(name)).map_err(bind)
+    }
+    fn move_step(&mut self, entity: &P) -> Result<()> {
+        let [x, y, z] = sp::Host::location(self, entity)?.ok_or(Error::Null)?;
+        self.live
+            .entity_move_step(entity.node(), crate::world::doors::Location::new(x, y, z))
+            .map_err(bind)
+    }
+    fn face_location(&mut self, entity: &P, location: Loc) -> Result<()> {
+        let [x, y, z] = location;
+        let at = Some(crate::world::doors::Location::new(x, y, z));
+        if self.live.inner.is_npc_node(entity.node()) {
+            self.live
+                .npc_face_location(entity.node(), at)
+                .map_err(bind)?;
+            return Ok(());
+        }
+        self.live
+            .inner
+            .canonical(entity)
+            .player
+            .masks()
+            .face_location(at)
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn ground_item_kept(&mut self, item: Item, location: Loc, player: &P) -> Result<usize> {
+        // GroundItemManager.create(item, location, player): new
+        // GroundItem(item, location, 200, player).
+        let input = self.live.item_handle(&item);
+        let [x, y, z] = location;
+        let at = crate::world::doors::Location::new(x, y, z);
+        let owner = player.0.clone();
+        let ground = super::super::ground_items::World::with(self.live, |w| {
+            let manager = w.ground.manager.clone();
+            let ground =
+                crate::world::ground_item::construct(w, &input, Some(at), 200, Some(owner))?;
+            crate::world::ground_manager::create(w, &manager, Some(ground))
+        })
+        .map_err(bind)?;
+        self.live.drain_all();
+        // Tokens whose ground item is gone (picked up, expired, or its
+        // pulse stopped before it ran) are forgotten here, so none is kept
+        // past its item.
+        let kept = std::mem::take(&mut self.live.inner.familiars.kept_grounds);
+        let kept = super::super::ground_items::World::with(self.live, |w| {
+            let mut alive = std::collections::BTreeMap::new();
+            for (token, handle) in kept {
+                if crate::world::ground_item::is_active(w, &handle)? {
+                    alive.insert(token, handle);
+                }
+            }
+            Ok::<_, crate::world::ground_item::Error>(alive)
+        })
+        .map_err(bind)?;
+        self.live.inner.familiars.kept_grounds = kept;
+        let world = &mut self.live.inner.familiars;
+        let token = world.next_kept_ground;
+        world.next_kept_ground = token.wrapping_add(1);
+        world.kept_grounds.insert(token, ground);
+        Ok(token)
+    }
+    fn ground_active(&mut self, ground: usize) -> Result<bool> {
+        // A forgotten token's item is no longer active.
+        let Some(ground) = self.live.inner.familiars.kept_grounds.get(&ground).cloned() else {
+            return Ok(false);
+        };
+        super::super::ground_items::World::with(self.live, |w| {
+            crate::world::ground_item::is_active(w, &ground)
+        })
+        .map_err(bind)
+    }
+    fn ground_destroy(&mut self, ground: usize) -> Result<()> {
+        let ground = self
+            .live
+            .inner
+            .familiars
+            .kept_grounds
+            .remove(&ground)
+            .ok_or(Error::Null)?;
+        super::super::ground_items::World::with(self.live, |w| {
+            let manager = w.ground.manager.clone();
+            crate::world::ground_manager::destroy(w, &manager, Some(ground))
+        })
+        .map_err(bind)?;
+        self.live.drain_all();
+        Ok(())
+    }
+    fn add_fire(&mut self, player: &P, fire: i32, location: Loc, life: i32) -> Result<()> {
+        let [x, y, z] = location;
+        self.live
+            .firemaking_add_fire(
+                player.0.clone(),
+                fire,
+                crate::world::doors::Location::new(x, y, z),
+                life,
+            )
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn finish_diary(&mut self, player: &P, kind: i32, level: i32, task: i32) -> Result<()> {
+        let finished = super::super::subclasses::with_diaries(self.live, player, |h, owner| {
+            crate::world::player_managers::diary::finish_task(
+                h,
+                owner,
+                owner,
+                Some(kind as usize),
+                level,
+                task,
+            )
+        });
+        self.live.inner.drain(player);
+        finished.map_err(bind)
+    }
+    fn is_attacking(&mut self, entity: &P) -> Result<bool> {
+        cp::pulse::is_attacking(self.live, entity).map_err(bind)
+    }
+    fn in_combat(&mut self, entity: &P) -> Result<bool> {
+        // Entity.inCombat: the "combat-time" attribute against the clock
+        // (the owner, a player).
+        if self.live.ckind(entity) != Kind::Player {
+            return Err(Error::Binding(
+                "Entity.inCombat of an NPC (only the owner's is read)".into(),
+            ));
+        }
+        crate::world::repository::Host::in_combat(self.live, entity).map_err(bind)
+    }
+    fn next_attack_tick(&mut self, entity: &P) -> Result<i32> {
+        Ok(cp::Host::combat_pulse(self.live, entity).next_attack)
+    }
+    fn magic_can_swing(&mut self, entity: &P, victim: Option<&P>) -> Result<cs::InteractionType> {
+        let magic = super::super::combat::style_handler(CombatStyle::Magic);
+        cp::handler::can_swing(self.live, &magic, entity, Self::target(victim)?).map_err(bind)
+    }
+    fn super_can_swing(&mut self, entity: &P, victim: &P) -> Result<cs::InteractionType> {
+        let r = self.handler.ok_or(Error::Null)?;
+        cp::handler::base_can_swing(self.live, &r, entity, victim).map_err(bind)
+    }
+    fn super_swing(
+        &mut self,
+        entity: &P,
+        victim: Option<&P>,
+        state: &mut BattleState<Live>,
+    ) -> Result<i32> {
+        let r = self.handler.ok_or(Error::Null)?;
+        if self.live.content.familiar_handlers.titans.contains_key(&r) {
+            return crate::world::dragonfire::multi::swing(
+                self.live,
+                &r,
+                Some(entity),
+                victim,
+                state,
+            )
+            .map_err(bind);
+        }
+        // MeleeSwingHandler.swing on the instance's own fields.
+        let mut instance = cp::Host::handler(self.live, &r).clone();
+        let delay = instance.swing(self.live, Some(entity), victim, state);
+        *cp::Host::handler(self.live, &r) = instance;
+        delay.map_err(bind)
+    }
+    fn handler_accurate_impact(&mut self, entity: &P, victim: &P) -> Result<bool> {
+        // isAccurateImpact(entity, victim): the instance's own type.
+        let r = self.handler.ok_or(Error::Null)?;
+        let typed = cp::Host::handler(self.live, &r).style;
+        cp::handler::is_accurate_impact(self.live, &r, Some(entity), Some(victim), typed, 1.0, 1.0)
+            .map_err(bind)
+    }
+    fn handler_calculate_hit(&mut self, entity: &P, victim: &P) -> Result<i32> {
+        let r = self.handler.ok_or(Error::Null)?;
+        cp::handler::calculate_hit(self.live, &r, Some(entity), Some(victim), 1.0).map_err(bind)
+    }
+    fn handler_current_style(&mut self) -> Result<Option<Style>> {
+        let r = self.handler.ok_or(Error::Null)?;
+        let attack = match self.live.content.dragons.subclasses.get(&r) {
+            Some(crate::world::dragonfire::Subclass::Multi(m)) => {
+                m.attacks.get(m.current).cloned().ok_or(Error::Index)?
+            }
+            _ => return Err(Error::Binding("not a MultiSwingHandler".into())),
+        };
+        // SwitchAttack.getStyle(): its handler's type.
+        let typed = crate::world::dragonfire::attack_style(self.live, &attack).map_err(bind)?;
+        Ok(typed.map(|s| match s {
+            CombatStyle::Melee => Style::Melee,
+            CombatStyle::Range => Style::Range,
+            CombatStyle::Magic => Style::Magic,
+        }))
+    }
+    fn set_maximum_hit(&mut self, state: &mut BattleState<Live>, max: i32) -> Result<()> {
+        state.maximum_hit = max;
+        Ok(())
+    }
+    fn set_style(&mut self, state: &mut BattleState<Live>, s: Option<Style>) -> Result<()> {
+        state.style = s.map(style);
+        Ok(())
+    }
+    fn set_targets(
+        &mut self,
+        state: &mut BattleState<Live>,
+        extra: Vec<BattleState<Live>>,
+    ) -> Result<()> {
+        let mut targets = vec![Some(cs::Target::This)];
+        targets.extend(
+            extra
+                .into_iter()
+                .map(|s| Some(cs::Target::State(Box::new(s)))),
+        );
+        state.targets = Some(targets);
+        Ok(())
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
+            // Pulse(ticks, player, familiar).
+            SpecialPulse::Firemake {
+                player, familiar, ..
+            } => vec![Some(player.node()), Some(familiar.node())],
+            // Pulse(1, player, familiar).
+            SpecialPulse::Burrow {
+                player, familiar, ..
+            } => vec![Some(player.node()), Some(familiar.node())],
             SpecialPulse::Howl { wolf, npc } => vec![Some(wolf.node()), Some(npc.node())],
             SpecialPulse::Slime { snail, target, .. } => {
                 vec![Some(snail.node()), Some(target.node())]
@@ -733,6 +1167,10 @@ impl sp::Host for SpecialHost<'_> {
             SpecialPulse::Chinchompa { familiar, .. } => {
                 vec![Some(sp::Host::owner(self)?.node()), Some(familiar.node())]
             }
+            // Pulse(ticks, this, target).
+            SpecialPulse::Dreadfowl {
+                familiar, target, ..
+            } => vec![Some(familiar.node()), Some(target.node())],
             // Pulse(1, owner).
             SpecialPulse::CallToArms { owner, .. } => vec![Some(owner.node())],
             // Pulse(5, owner).
@@ -758,17 +1196,26 @@ pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, 
             // A pulse that calls the familiar's own members (the gaze's
             // sendFamiliarHit) runs on its familiar object.
             let familiar = match pulse {
-                SpecialPulse::Gaze { familiar, .. } | SpecialPulse::Chinchompa { familiar, .. } => {
-                    live.familiar_of_npc(familiar.node())
-                }
+                SpecialPulse::Gaze { familiar, .. }
+                | SpecialPulse::Chinchompa { familiar, .. }
+                | SpecialPulse::Burrow { familiar, .. } => live.familiar_of_npc(familiar.node()),
                 _ => None,
             };
             let mut host = SpecialHost {
                 live,
                 familiar,
                 removed: None,
+                handler: None,
             };
-            sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"))
+            let result = sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"));
+            // A finished firemake pulse releases its log's token (it is
+            // still kept when the log was picked up before the fire).
+            if let (SpecialPulse::Firemake { ground, .. }, false) =
+                (pulse, matches!(result, Ok(false)))
+            {
+                live.inner.familiars.kept_grounds.remove(ground);
+            }
+            result
         }
         FamiliarPulse::Hit(hit) => hit.pulse(live).map_err(|e| format!("{e:?}")),
         FamiliarPulse::Animate { entity, animation } => {
