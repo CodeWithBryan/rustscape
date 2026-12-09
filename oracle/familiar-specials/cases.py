@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests() + option_requests()
+    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests() + option_requests() + firemake_requests()
 
 
 SKILLING = [
@@ -518,6 +518,36 @@ def option_requests():
         out.append(skilling(name, ident, base(), ["configure"]))
         for state in [{}, dict(notOwner=True)]:
             out.append(skilling(name, ident, rocks([], **state), ["configure", option(key), option(key, "q")]))
+    return out
+
+
+LOGS = [1511, 2862, 1521, 1519, 6333, 10810, 1517, 6332, 12581, 1515, 1513, 13567, 10329, 10328, 7406, 7405, 7404]
+
+
+def firemake(state_changes, ops):
+    state = base(locations=dict(f=F, p=P, q=[3190, 3190, 0]), animTicks=2)
+    state.update(state_changes)
+    return state, ops
+
+
+def firemake_requests():
+    """ForgeRegentFiremake and PyreLordFiremake: logs used on the forge regent or the pyre lord."""
+    out = []
+    for name, ids in [("ForgeRegentNPC", [7335, 7336]), ("PyreLordNPC", [7377, 7378])]:
+        ident = ids[0]
+        out.append(skilling(name, ident, base(), ["configure"]))
+        out.append(skilling(name, ids[1], base(), ["configure"]))
+        for log in LOGS:
+            state, ops = firemake({}, ["configure", use_with(log, 1, 4), "pulse"])
+            out.append(skilling(name, ident, state, ops))
+        for changes in [dict(notOwner=True), dict(objects=[F]), dict(zones=["bank"]), dict(objects=[F], zones=["bank"]),
+                        dict(removeFails=True), dict(groundGone=True), dict(animTicks=5),
+                        dict(locations=dict(f=[2725, 3485, 0], p=[2726, 3485, 0])),
+                        dict(locations=dict(f=[2690, 3460, 1], p=[2690, 3459, 1]))]:
+            state, ops = firemake(changes, ["configure", use_with(1521, 1, 0), "pulse", "again"])
+            out.append(skilling(name, ident, state, ops))
+        state, ops = firemake({}, ["configure", dict(use_with(1519, 1, 2), player="q"), "pulse"])
+        out.append(skilling(name, ident, state, ops))
     return out
 
 

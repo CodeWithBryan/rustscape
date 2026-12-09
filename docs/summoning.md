@@ -265,6 +265,24 @@
   `curePoison` and `updateLevel(SUMMONING, -2, 0)`. Flames and strike do
   nothing past `isOwner` (the original's `// TODO:`). Every call answers
   true.
+  Then the 58 cases of the firemake handlers (2,572 in all; live_world
+  `familiaroptions`): `ForgeRegentFiremake` and `PyreLordFiremake` (one
+  body). Keep that `newInstance` loops over `getIds()`, which in the inner
+  class is the familiar class's (`UseWithHandler` has none), so the
+  handler goes on both NPC ids of its class, and each `configureFamiliar`
+  call (one per id) adds a new handler object to both keys: a refusal
+  (answering false) is said once per handler and then "Nothing
+  interesting happens.". Keep `Log.forId` and the animation's
+  `getDurationTicks` before `isOwner`; the refusal "You can't light a
+  fire here." on an object under the familiar or in a "bank" zone;
+  `familiar.lock(ticks)`, the animation 8085, then only when the log left
+  the inventory the log on the ground under the familiar for the player
+  and `Pulse(ticks, player, familiar)`: nothing once that ground item is
+  gone, else the fire object made at the familiar's tile, `moveStep`, the
+  ground item destroyed, Firemaking experience of the log's + 10,
+  `faceLocation` of the fire seen from the familiar's tile, the fire
+  added for the log's life with its ashes, and the Seers' Village diary
+  task (1, 9) when the player stands in region 10806.
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -699,8 +717,8 @@ weapon or shield goes from the equipment to the inventory as the same
 object: `equipment_remove` removes the equipped item with its own charge
 and the following `inventory_add` of it keeps that charge (a dragonfire
 shield is not recharged to 1000). The forge
-regent's `configureFamiliar` plugin (logs on it) is named as not ported
-at boot (the void torcher's "strike": "Option handlers"). The live_world `familiarvoid` scenario: Venom Shot keeps its
+regent's `configureFamiliar` plugin (logs on it): "Firemake handlers";
+the void torcher's "strike": "Option handlers". The live_world `familiarvoid` scenario: Venom Shot keeps its
 scroll and a second cast says the scorpion is already charging, Explode
 out of combat is refused, and the void spinner's Call to Arms uses its
 scroll and teleports the owner to 2659, 2658.
@@ -745,8 +763,8 @@ ContentAPI's `addItem`/`removeItem`), `dupe_alert` (the server log),
 `Consumables` table, `Live::consumable_health_value`), `cook_level`
 (`world::cooking`) and `open_jewellery` (`Live::jewellery_open`);
 `specials::ticked` is joined after the familiar's NPC tick
-(`familiar_npc_tick`). The pyre lord's `configureFamiliar` plugin is
-named as not ported at boot (the bunyip's: "Two use-with handlers").
+(`familiar_npc_tick`). The pyre lord's `configureFamiliar` plugin:
+"Firemake handlers" (the bunyip's: "Two use-with handlers").
 
 The live_world `familiaritems` scenario (Summoning 99, lifepoints 5):
 the cobra refuses a log and turns the penguin egg into the pengatrice egg
@@ -791,6 +809,26 @@ the player is the event's, the familiar the NPC's). The live_world
 earth or nature rune with the original's message, raw shrimps on a
 summoned bunyip become water runes.
 
+## Firemake handlers
+
+`world/summoning/specials/plugins.rs` ports `ForgeRegentNPC`'s and
+`PyreLordNPC`'s `configureFamiliar` use-with handlers
+(`ForgeRegentFiremake`, `PyreLordFiremake`): a log used on the familiar
+is dropped under it and lit after the animation's duration. The live
+world adds them as use-with handler 34 on the class's two NPC ids (each
+`configure` call adding one handler object to both keys, as the
+original). The new `specials::Host` services are `animation_ticks`,
+`in_zone` (the zone monitor), `move_step` (`Live::entity_move_step`,
+shared with firemaking), `face_location`, `ground_item_kept`,
+`ground_active` and `ground_destroy` (the log's ground item, kept by token
+in `FamiliarWorld::kept_grounds` until the pulse destroys it; a pulse
+stopped before its run, its player or familiar gone, leaves its entry
+behind), `add_fire` (`Live::firemaking_add_fire`, shared with
+firemaking: the fire and its ashes) and `finish_diary`. The live_world
+`familiaroptions` scenario: a log on the forge regent and oak logs on the
+pyre lord (summoned away from the first fire) are lit, a fire 2732
+appears and Firemaking experience rises by 50 and 70.
+
 ## Option handlers
 
 `world/summoning/specials/plugins.rs` also ports the `configureFamiliar`
@@ -827,9 +865,7 @@ listener, and every familiar class but the seventy-one of `specials` (summoning
 one of their pouches answers `Invalid familiar`): `BeaverNPC`,
 `CompostMoundNPC`, `DreadfowlNPC`, `HydraNPC`,
 `IronTitanNPC` and `SteelTitanNPC`; the
-`configureFamiliar` bodies of `ForgeRegentNPC` (`ForgeRegentFiremake`,
-logs on the familiar) and `PyreLordNPC` (`PyreLordFiremake`, logs on the
-pyre lord), and `GiantEntNPC.modifyFarmingReward`. Of the seventy-one, the familiar dialogues
+`GiantEntNPC.modifyFarmingReward`. Of the seventy-one, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the

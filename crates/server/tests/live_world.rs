@@ -18313,7 +18313,10 @@ async fn familiar_use_scenario(address: std::net::SocketAddr, saves: &std::path:
 ///   owner and comes back with the ore on the ground next to it;
 /// - the smoke devil's "Flames" (option 5) does nothing (the original's
 ///   `// TODO:`), and the arrival does not answer "Nothing interesting
-///   happens.".
+///   happens.";
+/// - logs used on the forge regent and on the pyre lord
+///   (`ForgeRegentFiremake`, `PyreLordFiremake`) are lit under it: a fire
+///   (2732) appears and Firemaking experience is gained (log xp + 10).
 async fn familiar_options_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     const ORES: [i32; 9] = [434, 436, 438, 440, 442, 444, 447, 449, 453];
     let players = saves.join("players");
@@ -18322,7 +18325,15 @@ async fn familiar_options_scenario(address: std::net::SocketAddr, saves: &std::p
         "traceone",
         "famopts",
         [3226, 3146, 0],
-        &[(0, 12039, 1), (1, 12049, 1), (2, 12085, 1)],
+        &[
+            (0, 12039, 1),
+            (1, 12049, 1),
+            (2, 12085, 1),
+            (3, 12782, 1),
+            (4, 1511, 1),
+            (5, 12816, 1),
+            (6, 1521, 1),
+        ],
         |save| {
             save["quests"]["questStages"]
                 .as_array_mut()
@@ -18429,6 +18440,54 @@ async fn familiar_options_scenario(address: std::net::SocketAddr, saves: &std::p
         &one.messages[from..]
     );
     eprintln!("famopts: the smoke devil's flames did nothing");
+    dismiss(&mut one, 6865, "the smoke devil dismissed").await;
+
+    // The forge regent and the pyre lord: logs used on them are lit.
+    // The second familiar is summoned away from the first one's fire (on
+    // the fire's tile both handlers refuse: "You can't light a fire here."
+    // twice, then "Nothing interesting happens.").
+    for (pouch, npc, log, xp, at) in [
+        (12782, 7335, 1511, 50.0, None),
+        (12816, 7377, 1521, 70.0, Some([3229, 3150])),
+    ] {
+        if let Some([x, y]) = at {
+            one.send(actions::worldspace_walk(x, y, false)).await;
+            one.until_pinging(
+                Duration::from_secs(15),
+                "the walk away from the fire",
+                |c| c.position() == [x, y, 0],
+            )
+            .await;
+        }
+        let familiar = summon(&mut one, pouch, npc, "the fire familiar summoned").await;
+        let fires = one
+            .loc_changes
+            .iter()
+            .filter(|(_, _, id)| *id == Some(2732))
+            .count();
+        let before = one.skills.get(&11).map_or(0, |s| s.1);
+        let slot = one.slot_of(93, log).expect("the logs");
+        one.send(use_with_npc(log, slot as i32, familiar as i32))
+            .await;
+        one.until_pinging(Duration::from_secs(20), "the familiar's fire", |c| {
+            c.loc_changes
+                .iter()
+                .filter(|(_, _, id)| *id == Some(2732))
+                .count()
+                > fires
+                && c.slot_of(93, log).is_none()
+        })
+        .await;
+        one.until_pinging(Duration::from_secs(10), "the firemaking experience", |c| {
+            c.skills.get(&11).map_or(0, |s| s.1) > before
+        })
+        .await;
+        let after = one.skills.get(&11).map_or(0, |s| s.1);
+        eprintln!(
+            "famopts: NPC {npc} lit log {log} (firemaking experience {before} -> {after}, {xp} xp)"
+        );
+        dismiss(&mut one, npc, "the fire familiar dismissed").await;
+    }
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

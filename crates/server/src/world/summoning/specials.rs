@@ -164,6 +164,14 @@ pub enum SpecialPulse<N> {
         reward: i32,
         counter: Counter,
     },
+    /// `ForgeRegentFiremake`'s and `PyreLordFiremake`'s `Pulse(ticks,
+    /// player, familiar)`: the log on the ground (a kept token) lit.
+    Firemake {
+        player: N,
+        familiar: N,
+        ground: usize,
+        log: Option<i32>,
+    },
     /// `FruitBatNPC`'s `Pulse(4, this)`: the fruit around the owner.
     FruitBat {
         familiar: N,
@@ -974,6 +982,32 @@ pub trait Host {
     /// `RegionManager.getObject(location)`: the object's id and `getName()`.
     fn scenery_at(&mut self, location: Loc) -> Result<Option<(i32, String)>>;
 
+    /// `animation.getDefinition().getDurationTicks()`.
+    fn animation_ticks(&mut self, id: i32) -> Result<i32>;
+    /// `entity.getZoneMonitor().isInZone(name)`.
+    fn in_zone(&mut self, entity: &Self::Node, name: &str) -> Result<bool>;
+    /// `entity.moveStep()`.
+    fn move_step(&mut self, entity: &Self::Node) -> Result<()>;
+    /// `entity.faceLocation(location)`.
+    fn face_location(&mut self, entity: &Self::Node, location: Loc) -> Result<()>;
+    /// `GroundItemManager.create(item, location, player)`, kept for the
+    /// pulse that reads it: a token of the ground item.
+    fn ground_item_kept(&mut self, item: Item, location: Loc, player: &Self::Node)
+    -> Result<usize>;
+    /// `ground.isActive()` of a kept ground item.
+    fn ground_active(&mut self, ground: usize) -> Result<bool>;
+    /// `GroundItemManager.destroy(ground)` of a kept ground item (the token
+    /// is forgotten).
+    fn ground_destroy(&mut self, ground: usize) -> Result<()>;
+    /// `SceneryBuilder.add(new Scenery(fire, location), life,
+    /// FireMakingPulse.getAsh(player, log, object))`: the fire and the ashes
+    /// it leaves for the player.
+    fn add_fire(&mut self, player: &Self::Node, fire: i32, location: Loc, life: i32) -> Result<()>;
+    /// `player.getAchievementDiaryManager().finishTask(player, type, level,
+    /// task)` (the type's ordinal).
+    fn finish_diary(&mut self, player: &Self::Node, kind: i32, level: i32, task: i32)
+    -> Result<()>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
@@ -1338,6 +1372,12 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
             reward,
             counter,
         } => plugins::burrow_pulse(h, player, familiar, *reward, counter),
+        SpecialPulse::Firemake {
+            player,
+            familiar,
+            ground,
+            log,
+        } => plugins::firemake_pulse(h, player, familiar, *ground, *log),
         SpecialPulse::Ibis { owner } => {
             for _ in 0..2 {
                 let at = h.location(owner)?.ok_or(Error::Null)?;

@@ -915,8 +915,120 @@ impl sp::Host for SpecialHost<'_> {
             (id, name.unwrap_or_else(|| "null".into()))
         }))
     }
+    fn animation_ticks(&mut self, id: i32) -> Result<i32> {
+        Ok(Animation::new(id).duration(&mut self.live.walk.animations))
+    }
+    fn in_zone(&mut self, entity: &P, name: &str) -> Result<bool> {
+        let monitor = self.live.monitor(&entity.0);
+        monitor.is_in_zone(Some(name)).map_err(bind)
+    }
+    fn move_step(&mut self, entity: &P) -> Result<()> {
+        let [x, y, z] = sp::Host::location(self, entity)?.ok_or(Error::Null)?;
+        self.live
+            .entity_move_step(entity.node(), crate::world::doors::Location::new(x, y, z))
+            .map_err(bind)
+    }
+    fn face_location(&mut self, entity: &P, location: Loc) -> Result<()> {
+        let [x, y, z] = location;
+        let at = Some(crate::world::doors::Location::new(x, y, z));
+        if self.live.inner.is_npc_node(entity.node()) {
+            self.live
+                .npc_face_location(entity.node(), at)
+                .map_err(bind)?;
+            return Ok(());
+        }
+        self.live
+            .inner
+            .canonical(entity)
+            .player
+            .masks()
+            .face_location(at)
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn ground_item_kept(&mut self, item: Item, location: Loc, player: &P) -> Result<usize> {
+        // GroundItemManager.create(item, location, player): new
+        // GroundItem(item, location, 200, player).
+        let input = self.live.item_handle(&item);
+        let [x, y, z] = location;
+        let at = crate::world::doors::Location::new(x, y, z);
+        let owner = player.0.clone();
+        let ground = super::super::ground_items::World::with(self.live, |w| {
+            let manager = w.ground.manager.clone();
+            let ground =
+                crate::world::ground_item::construct(w, &input, Some(at), 200, Some(owner))?;
+            crate::world::ground_manager::create(w, &manager, Some(ground))
+        })
+        .map_err(bind)?;
+        self.live.drain_all();
+        let world = &mut self.live.inner.familiars;
+        let token = world.next_kept_ground;
+        world.next_kept_ground = token.wrapping_add(1);
+        world.kept_grounds.insert(token, ground);
+        Ok(token)
+    }
+    fn ground_active(&mut self, ground: usize) -> Result<bool> {
+        let ground = self
+            .live
+            .inner
+            .familiars
+            .kept_grounds
+            .get(&ground)
+            .cloned()
+            .ok_or(Error::Null)?;
+        super::super::ground_items::World::with(self.live, |w| {
+            crate::world::ground_item::is_active(w, &ground)
+        })
+        .map_err(bind)
+    }
+    fn ground_destroy(&mut self, ground: usize) -> Result<()> {
+        let ground = self
+            .live
+            .inner
+            .familiars
+            .kept_grounds
+            .remove(&ground)
+            .ok_or(Error::Null)?;
+        super::super::ground_items::World::with(self.live, |w| {
+            let manager = w.ground.manager.clone();
+            crate::world::ground_manager::destroy(w, &manager, Some(ground))
+        })
+        .map_err(bind)?;
+        self.live.drain_all();
+        Ok(())
+    }
+    fn add_fire(&mut self, player: &P, fire: i32, location: Loc, life: i32) -> Result<()> {
+        let [x, y, z] = location;
+        self.live
+            .firemaking_add_fire(
+                player.0.clone(),
+                fire,
+                crate::world::doors::Location::new(x, y, z),
+                life,
+            )
+            .map(|_| ())
+            .map_err(bind)
+    }
+    fn finish_diary(&mut self, player: &P, kind: i32, level: i32, task: i32) -> Result<()> {
+        let finished = super::super::subclasses::with_diaries(self.live, player, |h, owner| {
+            crate::world::player_managers::diary::finish_task(
+                h,
+                owner,
+                owner,
+                Some(kind as usize),
+                level,
+                task,
+            )
+        });
+        self.live.inner.drain(player);
+        finished.map_err(bind)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
+            // Pulse(ticks, player, familiar).
+            SpecialPulse::Firemake {
+                player, familiar, ..
+            } => vec![Some(player.node()), Some(familiar.node())],
             // Pulse(1, player, familiar).
             SpecialPulse::Burrow {
                 player, familiar, ..

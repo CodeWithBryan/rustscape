@@ -792,6 +792,54 @@ impl Host for World {
             None => (0, String::new()),
         }))
     }
+    fn animation_ticks(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["animation_ticks", id]));
+        Ok(self.number("animTicks", 3))
+    }
+    fn in_zone(&mut self, entity: &String, name: &str) -> Result<bool> {
+        self.emit(json!(["in_zone", entity, name]));
+        Ok(self
+            .state
+            .get("zones")
+            .and_then(Value::as_array)
+            .is_some_and(|z| z.contains(&json!(name))))
+    }
+    fn move_step(&mut self, entity: &String) -> Result<()> {
+        self.emit(json!(["move_step", entity]));
+        Ok(())
+    }
+    fn face_location(&mut self, entity: &String, l: Loc) -> Result<()> {
+        self.emit(json!(["face_location", entity, l[0], l[1], l[2]]));
+        Ok(())
+    }
+    fn ground_item_kept(&mut self, item: Item, l: Loc, player: &String) -> Result<usize> {
+        self.ground_item(item, l, player)?;
+        Ok(0)
+    }
+    fn ground_active(&mut self, _ground: usize) -> Result<bool> {
+        self.emit(json!(["ground_active", "g"]));
+        Ok(!self.flag("groundGone"))
+    }
+    fn ground_destroy(&mut self, _ground: usize) -> Result<()> {
+        self.emit(json!(["ground_destroy", "g"]));
+        Ok(())
+    }
+    fn add_fire(&mut self, _player: &String, fire: i32, l: Loc, life: i32) -> Result<()> {
+        self.emit(json!([
+            "add_fire",
+            fire,
+            l[0],
+            l[1],
+            l[2],
+            life,
+            [specials::plugins::ASHES]
+        ]));
+        Ok(())
+    }
+    fn finish_diary(&mut self, player: &String, kind: i32, level: i32, task: i32) -> Result<()> {
+        self.emit(json!(["finish_diary", player, kind, level, task]));
+        Ok(())
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
@@ -911,8 +959,13 @@ pub fn replay(case: &Value) -> Value {
                     .map(Value::from)
             }
             "configure" => {
-                if let Some(((id, kind), _)) = specials::plugins::use_handler(class) {
-                    w.emit(json!(["add_use_handler", id, kind]));
+                if let Some(handler) = specials::plugins::use_handler(class) {
+                    if handler.defined {
+                        w.emit(json!(["define_plugin", handler.name]));
+                    }
+                    for (id, kind) in handler.keys {
+                        w.emit(json!(["add_use_handler", id, kind]));
+                    }
                 }
                 use specials::plugins::OptionKey;
                 match specials::plugins::option_handler(class) {
@@ -940,7 +993,9 @@ pub fn replay(case: &Value) -> Value {
                     amount: a[1].as_i64().unwrap() as i32,
                     slot: a[2].as_i64().unwrap() as i32,
                 };
-                specials::plugins::use_with(&mut w, class, &"p".to_owned(), item).map(Value::from)
+                let player = op.get("player").and_then(Value::as_str).unwrap_or("p");
+                specials::plugins::use_with(&mut w, class, &player.to_owned(), item)
+                    .map(Value::from)
             }
             "ticks" => {
                 w.state.insert("ticks".into(), op["ticks"].clone());

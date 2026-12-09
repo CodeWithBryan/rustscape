@@ -210,48 +210,13 @@ impl Host for Fire<'_> {
         destroyed.map(|_| ()).map_err(fail)
     }
     fn add_fire(&mut self, fire_id: i32, life: i32) -> Result<Scenery> {
-        // `new Scenery(id, location)`: type 10, rotation 0.
         let at = self.location()?;
-        let object = crate::world::scenery_node::construct(
-            &mut self.live.walk.scene.definitions,
-            fire_id,
-            at.clone(),
-            10,
-            0,
-            false,
-        )
-        .map_err(fail)?;
-        let state = &mut self.live.round.firemaking;
-        let token = state.next_ash;
-        state.next_ash = state.next_ash.wrapping_add(1);
-        state.ashes.insert(
-            token,
-            Ash {
-                location: at,
-                player: self.p.0.clone(),
-            },
-        );
-        let items = Shared::new(vec![Some(token)].into_boxed_slice());
-        let walk = &mut self.live.walk;
-        let mut world = walk.scene.context(&mut walk.maps);
-        builder::add(&mut world, Some(&object), life, Some(items)).map_err(fail)
+        let player = self.p.0.clone();
+        self.live.firemaking_add_fire(player, fire_id, at, life)
     }
     fn move_step(&mut self) -> Result<()> {
-        // The movement lock is `walk_path`'s own first check.
-        let node = self.p.node();
-        let [x, y, z] = self.location()?.coordinates();
-        self.live
-            .with_walk(|world| {
-                for (dx, dy) in [(-1, 0), (0, -1), (1, 0), (0, 1)] {
-                    let to = Location::new(x + dx, y + dy, z);
-                    let path = world.find_path(node, to, crate::world::movement::DUMB, false)?;
-                    if path.successful {
-                        return world.walk_path(node, path);
-                    }
-                }
-                Ok(())
-            })
-            .map_err(fail)
+        let at = self.location()?;
+        self.live.entity_move_step(self.p.node(), at)
     }
     fn face_fire(&mut self, fire: &Scenery) -> Result<()> {
         // `object.getFaceLocation(player.getLocation())` of a 1x1 object on
@@ -479,6 +444,62 @@ impl Live {
     /// The ashes of the fires whose scenery pulse ran: `GroundItemManager
     /// .create(ash)` of `getAsh`'s ground item, whose decay time
     /// (`life + 200` from the lighting) leaves it 200 ticks.
+    /// `SceneryBuilder.add(new Scenery(fireId, at), life,
+    /// FireMakingPulse.getAsh(player, log, object))`: the scene's pulse
+    /// hands the ash back as a token, [`Live::firemaking_tick`] drops it.
+    pub fn firemaking_add_fire(
+        &mut self,
+        player: crate::world::player_walk::NodeHandle,
+        fire_id: i32,
+        at: Location,
+        life: i32,
+    ) -> Result<Scenery> {
+        // `new Scenery(id, location)`: type 10, rotation 0.
+        let object = crate::world::scenery_node::construct(
+            &mut self.walk.scene.definitions,
+            fire_id,
+            at.clone(),
+            10,
+            0,
+            false,
+        )
+        .map_err(fail)?;
+        let state = &mut self.round.firemaking;
+        let token = state.next_ash;
+        state.next_ash = state.next_ash.wrapping_add(1);
+        state.ashes.insert(
+            token,
+            Ash {
+                location: at,
+                player,
+            },
+        );
+        let items = Shared::new(vec![Some(token)].into_boxed_slice());
+        let walk = &mut self.walk;
+        let mut world = walk.scene.context(&mut walk.maps);
+        builder::add(&mut world, Some(&object), life, Some(items)).map_err(fail)
+    }
+    /// `Entity.moveStep()` from `at` (the entity's location): the first of
+    /// west, south, east and north that a DUMB path reaches. The movement
+    /// lock is `walk_path`'s own first check.
+    pub fn entity_move_step(
+        &mut self,
+        node: crate::world::player_walk::Node,
+        at: Location,
+    ) -> Result<()> {
+        let [x, y, z] = at.coordinates();
+        self.with_walk(|world| {
+            for (dx, dy) in [(-1, 0), (0, -1), (1, 0), (0, 1)] {
+                let to = Location::new(x + dx, y + dy, z);
+                let path = world.find_path(node, to, crate::world::movement::DUMB, false)?;
+                if path.successful {
+                    return world.walk_path(node, path);
+                }
+            }
+            Ok(())
+        })
+        .map_err(fail)
+    }
     pub fn firemaking_tick(&mut self) -> std::result::Result<(), String> {
         let due = std::mem::take(&mut self.walk.maps.ash_due);
         for token in due {

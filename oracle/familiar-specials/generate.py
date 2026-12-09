@@ -88,6 +88,7 @@ UNMODIFIED = [
     FAMILIAR + "AbyssalTitanNPC.kt",
     FAMILIAR + "SpiritGraahkNPC.kt",
     "content/global/skill/gather/mining/MiningNode.java",
+    "content/global/skill/firemaking/Log.java",
     "core/game/node/item/WeightedChanceItem.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
@@ -183,7 +184,14 @@ SCOPE = (
     "familiar, the option), with the submitted burrow pulse run; MiningNode is compiled unchanged (ServerConstants and "
     "Repository are compile-only stubs), Direction.get is spliced verbatim, and FamiliarManager.isOwner, the NPC's "
     "isMovementLocked, ContentAPI.isPoisoned, setInvisible and RegionManager.getObject (the case's declared tiles with an "
-    "optional object id and name) are recording adapters."
+    "optional object id and name) are recording adapters. "
+    "ForgeRegentNPC's and PyreLordNPC's firemake use-with handlers (ForgeRegentFiremake, PyreLordFiremake) are driven "
+    "through configureFamiliar (definePlugin, newInstance's addHandler on the class's two NPC ids) and handle(new "
+    "NodeUsageEvent(the owner or another player, the case's log, the familiar)) with the submitted pulse run; Log is "
+    "compiled unchanged; the animation definition's getDurationTicks, the zone monitor's isInZone, Entity.moveStep and "
+    "faceLocation, GroundItemManager's create (a ground item whose isActive answers from the case) and destroy, "
+    "FireMakingPulse.getAsh (the ashes), SceneryBuilder.add, the diary's finishTask are recording adapters; "
+    "Location.getRegionId and Scenery.getFaceLocation (a 1x1 node) are the original's formulas."
 )
 
 

@@ -8,7 +8,11 @@
 //! only: water runes). Both are `UseWithHandler.addHandler(id, NPC_TYPE,
 //! handler)` with the anonymous handler's own `newInstance` never called,
 //! so the second form (6801, 6814) has none. Neither reads whose familiar
-//! it is.
+//! it is. And `ForgeRegentNPC`'s and `PyreLordNPC`'s firemake handlers
+//! (`ForgeRegentFiremake`, `PyreLordFiremake`: a log on the familiar is
+//! lit under it), defined through `ClassScanner.definePlugin` on both of
+//! the class's NPC ids.
+use super::items::FIREMAKING;
 use super::items::ItemNode;
 use super::other::SUMMONING;
 use super::*;
@@ -24,12 +28,62 @@ pub const BUNYIP_FISH: [i32; 27] = [
     2148, 7944, 3142, 383, 395, 389, 401, 405, 407,
 ];
 
-/// The `(npc id, type)` keys and the item ids of the use-with handler the
-/// class's `configureFamiliar()` adds, if it adds one.
-pub fn use_handler(class: Class) -> Option<((i32, i32), &'static [i32])> {
+/// `ForgeRegentFiremake`'s and `PyreLordFiremake`'s item ids, in order.
+pub const FIREMAKE_LOGS: [i32; 17] = [
+    1511, 2862, 1521, 1519, 6333, 10810, 1517, 6332, 12581, 1515, 1513, 13567, 10329, 10328, 7406,
+    7405, 7404,
+];
+/// `FIREMAKE_ANIMATION` of both classes.
+pub const FIREMAKE_ANIMATION: i32 = 8085;
+/// The ashes `FireMakingPulse.getAsh` leaves.
+pub const ASHES: i32 = 592;
+/// Seers' Village (`DiaryType.SEERS_VILLAGE.ordinal()`).
+pub const SEERS_VILLAGE: i32 = 5;
+
+/// The use-with handler a class's `configureFamiliar()` adds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UseHandler {
+    /// The handler's class name.
+    pub name: &'static str,
+    /// Whether it goes through `ClassScanner.definePlugin` (its
+    /// `newInstance` adds it to the keys) or `UseWithHandler.addHandler`.
+    pub defined: bool,
+    /// The `(npc id, type)` keys it is added to.
+    pub keys: &'static [(i32, i32)],
+    /// Its item ids.
+    pub items: &'static [i32],
+}
+
+/// The use-with handler the class's `configureFamiliar()` adds, if it adds
+/// one. The firemake handlers' `newInstance` loops over `getIds()`, which
+/// in the inner class is the familiar class's own (`UseWithHandler` has
+/// none): the two NPC ids.
+pub fn use_handler(class: Class) -> Option<UseHandler> {
     match class {
-        Class::GiantEnt => Some(((6800, NPC_TYPE), &[PURE_ESSENCE])),
-        Class::Bunyip => Some(((6813, NPC_TYPE), &BUNYIP_FISH)),
+        Class::GiantEnt => Some(UseHandler {
+            name: "content.global.skill.summoning.familiar.GiantEntNPC$1",
+            defined: false,
+            keys: &[(6800, NPC_TYPE)],
+            items: &[PURE_ESSENCE],
+        }),
+        Class::Bunyip => Some(UseHandler {
+            name: "content.global.skill.summoning.familiar.BunyipNPC$1",
+            defined: false,
+            keys: &[(6813, NPC_TYPE)],
+            items: &BUNYIP_FISH,
+        }),
+        Class::ForgeRegent => Some(UseHandler {
+            name: "content.global.skill.summoning.familiar.ForgeRegentNPC$ForgeRegentFiremake",
+            defined: true,
+            keys: &[(7335, NPC_TYPE), (7336, NPC_TYPE)],
+            items: &FIREMAKE_LOGS,
+        }),
+        Class::PyreLord => Some(UseHandler {
+            name: "content.global.skill.summoning.familiar.PyreLordNPC$PyreLordFiremake",
+            defined: true,
+            keys: &[(7377, NPC_TYPE), (7378, NPC_TYPE)],
+            items: &FIREMAKE_LOGS,
+        }),
         _ => None,
     }
 }
@@ -96,8 +150,73 @@ pub fn use_with<H: Host>(
             }
             Ok(true)
         }
+        Class::ForgeRegent | Class::PyreLord => firemake(h, &player, used),
         other => unreachable!("{other:?} adds no use-with handler"),
     }
+}
+
+/// `ForgeRegentFiremake.handle` / `PyreLordFiremake.handle` (the same
+/// body): the log is dropped under the familiar and lit after the
+/// animation's duration.
+fn firemake<H: Host>(h: &mut H, player: &H::Node, used: ItemNode) -> Result<bool> {
+    // Log.forId(id): every id the handler allows is a log.
+    let log = crate::world::firemaking::log_for_id(used.id);
+    let me = h.this()?;
+    let ticks = h.animation_ticks(FIREMAKE_ANIMATION)?;
+    if !h.is_owner(player)? {
+        return Ok(true);
+    }
+    let at = h.location(&me)?.ok_or(Error::Null)?;
+    if h.object_at(at)? || h.in_zone(&me, "bank")? {
+        h.message(player, "You can't light a fire here.")?;
+        return Ok(false);
+    }
+    h.lock(&me, ticks)?;
+    h.animate(&me, Anim::mid(FIREMAKE_ANIMATION))?;
+    if h.inventory_remove(player, Item::new(used.id, used.amount))? {
+        let ground = h.ground_item_kept(Item::new(used.id, used.amount), at, player)?;
+        h.submit(
+            ticks,
+            SpecialPulse::Firemake {
+                player: player.clone(),
+                familiar: me,
+                ground,
+                log: log.map(|l| l.log_id),
+            },
+        )?;
+    }
+    Ok(true)
+}
+
+/// The firemake pulse's `pulse()`.
+pub(super) fn firemake_pulse<H: Host>(
+    h: &mut H,
+    player: &H::Node,
+    familiar: &H::Node,
+    ground: usize,
+    log: Option<i32>,
+) -> Result<bool> {
+    if !h.ground_active(ground)? {
+        return Ok(true);
+    }
+    let log = log
+        .and_then(crate::world::firemaking::log_for_id)
+        .ok_or(Error::Null)?;
+    let at = h.location(familiar)?.ok_or(Error::Null)?;
+    h.move_step(familiar)?;
+    h.ground_destroy(ground)?;
+    h.add_experience(player, FIREMAKING, log.xp + 10.0)?;
+    // object.getFaceLocation(familiar.getLocation()) of the 1x1 fire on the
+    // familiar's own tile (the step is only queued).
+    let now = h.location(familiar)?.ok_or(Error::Null)?;
+    let face = [at[0] + -(now[0] - at[0]), at[1] + -(now[1] - at[1]), now[2]];
+    h.face_location(familiar, face)?;
+    h.add_fire(player, log.fire_id, at, log.life)?;
+    let [x, y, _] = h.location(player)?.ok_or(Error::Null)?;
+    if ((x >> 6) << 8 | (y >> 6)) == 10806 {
+        h.finish_diary(player, SEERS_VILLAGE, 1, 9)?;
+    }
+    Ok(true)
 }
 
 /// Where `configureFamiliar()` puts its option handler.

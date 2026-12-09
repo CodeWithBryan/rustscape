@@ -9,8 +9,7 @@
 //! (a cast failure or a null item here).
 //!
 //! The bunyip's raw fish on it (`configureFamiliar`'s water runes) and the
-//! pyre lord's logs on it (`PyreLordFiremake`) are named as not ported at
-//! boot by the live world.
+//! pyre lord's logs on it (`PyreLordFiremake`) are `plugins`'.
 use super::*;
 
 /// `SpiritCobraNPC.Egg`: (egg, product) in declaration order.

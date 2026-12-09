@@ -205,7 +205,13 @@ public final class Oracle {
                         core.game.node.item.Item item = new core.game.node.item.Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
                         item.setSlot(((Number) a.get(2)).intValue());
                         item.key = "i";
-                        value = core.game.interaction.UseWithHandler.last.handle(new core.game.interaction.NodeUsageEvent(owner, item, familiar));
+                        Player user = owner;
+                        if ("q".equals(op.get("player"))) {
+                            user = new Player();
+                            user.key = "q";
+                            setLocation(user, W.location("q"));
+                        }
+                        value = core.game.interaction.UseWithHandler.last.handle(new core.game.interaction.NodeUsageEvent(user, item, familiar));
                         break;
                     }
                     case "option": {

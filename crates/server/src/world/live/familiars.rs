@@ -317,6 +317,10 @@ pub struct FamiliarWorld {
     /// here: written back unchanged by every save while the player has no
     /// familiar, so the save does not lose it.
     pub held: BTreeMap<Node, ActiveFamiliar>,
+    /// The ground items a familiar pulse reads later (the firemake
+    /// handlers' log), by token; forgotten when destroyed.
+    pub kept_grounds: BTreeMap<usize, crate::world::ground_item::Handle>,
+    pub next_kept_ground: usize,
 }
 
 /// A copy of a saved familiar (`ActiveFamiliar` has no `Clone`).
@@ -2196,22 +2200,25 @@ impl fm::Host for Live {
         // classes whose plugins are not ported (their option or use-with
         // handler is then not installed; named once at boot).
         if let Class::Content(class) = familiar.class()
-            && let Some(((id, kind), items)) = sp::plugins::use_handler(class)
+            && let Some(use_handler) = sp::plugins::use_handler(class)
         {
-            // UseWithHandler.addHandler(id, NPC_TYPE, new UseWithHandler(items) {..}):
-            // one more handler object on the key each time (configureFamiliar
-            // runs for each of the class's ids).
+            // UseWithHandler.addHandler(id, NPC_TYPE, new UseWithHandler(items) {..}),
+            // or ClassScanner.definePlugin(handler) whose newInstance adds it
+            // to each key: one more handler object on each key each time
+            // (configureFamiliar runs for each of the class's ids).
             let handler = crate::definitions::item::Shared::new(
                 crate::world::packet_handlers::use_with::HandlerData {
-                    name: format!("{}$1", class.name()),
-                    allowed_nodes: Some(items.to_vec()),
+                    name: use_handler.name.to_owned(),
+                    allowed_nodes: Some(use_handler.items.to_vec()),
                     dynamic: false,
                     handler: specials::USE_WITH_HANDLER,
                 },
             );
-            self.item_actions
-                .use_handlers
-                .add_handler(id, kind, &handler);
+            for &(id, kind) in use_handler.keys {
+                self.item_actions
+                    .use_handlers
+                    .add_handler(id, kind, &handler);
+            }
             return Ok(());
         }
         if let Class::Content(class) = familiar.class()
@@ -2234,16 +2241,6 @@ impl fm::Host for Live {
             }
             return Ok(());
         }
-        let what = match familiar.class() {
-            Class::Content(sp::Class::ForgeRegent) => {
-                "ForgeRegentNPC.configureFamiliar (logs on the forge regent)"
-            }
-            Class::Content(sp::Class::PyreLord) => {
-                "PyreLordNPC.configureFamiliar (PyreLordFiremake: logs on the pyre lord)"
-            }
-            _ => return Ok(()),
-        };
-        self.inner.not_ported.default_answer(what);
         Ok(())
     }
     fn text(&mut self, familiar: &Familiar<Self>) -> Result<String> {
