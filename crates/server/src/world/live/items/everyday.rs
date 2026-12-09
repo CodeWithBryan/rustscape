@@ -1109,6 +1109,8 @@ impl super::super::host::Live {
         let mut pickpocket = false;
         let mut firemaking = false;
         let mut bones = false;
+        let mut house_tablet = false;
+        let mut burner = false;
         let mut altar = false;
         let mut ruins = false;
         let mut abyss = false;
@@ -1218,6 +1220,12 @@ impl super::super::host::Live {
             }
             if name == crate::world::bone_burying::LISTENER_CLASS {
                 bones = true;
+            }
+            if name == super::super::house_tablet::CLASS {
+                house_tablet = true;
+            }
+            if name == super::super::chapel::BURNER_CLASS {
+                burner = true;
             }
             if name == crate::world::dialogue_dsl::otto::CLASS {
                 otto = true;
@@ -1487,6 +1495,14 @@ impl super::super::host::Live {
         if bones {
             // BoneBuryListener.defineListeners (super::bones).
             self.define_bone_bury_listener()?;
+        }
+        if house_tablet {
+            // HouseTeleTabOptionListener.defineListeners (super::super::house_tablet).
+            self.define_house_tablet_listener()?;
+        }
+        if burner {
+            // BurnerListener.defineListeners (super::super::chapel).
+            self.define_burner_listener()?;
         }
         if pickpocket {
             // ThievingListeners.defineListeners (super::pickpocket).

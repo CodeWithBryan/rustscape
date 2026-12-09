@@ -476,6 +476,7 @@ fn construct_class(
     let mut special = specials::SpecialHost {
         live: host,
         familiar: Some(familiar.clone()),
+        removed: None,
     };
     sp::constructed(&mut special, content).map_err(specials::to_framework)?;
     Ok(familiar)
@@ -648,6 +649,7 @@ impl Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::on_attack(&mut host, class).map_err(specials::to_framework)
     }
@@ -2131,6 +2133,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         // An inventory item as the node (the 662 packet on an item) comes
         // with no entity node and the item (with its slot).
@@ -2205,6 +2208,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::familiar_tick(&mut host, class).map_err(specials::to_framework)
     }
@@ -2229,6 +2233,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::adjust_player_battle(&mut host, class, &battle).map_err(specials::to_framework)
     }
@@ -2245,6 +2250,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::produced(&mut host, class, *item).map_err(specials::to_framework)
     }
@@ -2260,6 +2266,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::allowed(&mut host, class, *item).map_err(specials::to_framework)
     }
@@ -2270,6 +2277,7 @@ impl fm::Host for Live {
         let mut host = specials::SpecialHost {
             live: self,
             familiar: Some(familiar.clone()),
+            removed: None,
         };
         sp::visualize_override(&mut host, class).map_err(specials::to_framework)
     }

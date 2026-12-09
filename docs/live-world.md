@@ -955,6 +955,25 @@ goes through `dynamic_region::*` (docs/dynamic-regions.md). Furniture
 the player's pulse manager; a stopped one is dropped (Pulse.stop).
 Rooms (world/live/rooms.rs): the room list 402, BuildRoomDialogue and
 RemovalDialogue are installed when the class scan names them.
+Servants (world/live/servants.rs): HouseServantPlugin's UseWithHandler
+(handler 33) and HouseServantDialogue are installed when the class scan
+names the plugin; the servant is a runtime NPC of the house, its
+MovementPulse a follow motion and its return pulses visit pulses. Unloading
+a house's regions clears its NPCs (`npc.clear()`). The house tablet 8013
+(world/live/house_tablet.rs): HouseTeleTabOptionListener's "break" over
+`global_items::tablets`, the one global-items listener installed. The
+chapel (world/live/chapel.rs): BoneOfferPlugin and ShieldBlessingPlugin are
+UseWithHandlers 31 and 32 on the altars, BoneOfferPlugin's offering a
+standard pulse on the player's pulse manager, and BurnerListener's "light"
+an item-actions scenery listener. The house doors
+(world/live/house_doors.rs): ConstructionDoorPlugin is the definition
+handler of "open" on the styles' door ids and of "open", "pick-lock" and
+"force" on the dungeon doors when the class scan names it; opening is
+`doors::open` over the door binding's `Opener`, the restore SceneryBuilder's
+temporary replace pulse. The study (world/live/study.rs): LecternPlugin and
+TelescopePlugin are the definition handlers of "study" and "observe",
+TeleTabInterface the onOpen and button listener of interface 400; the
+telescope is refused by name (the shooting star is not ported).
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

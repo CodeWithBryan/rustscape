@@ -641,7 +641,11 @@ player's inventory and equipment (`inventory`, `inventory_remove`,
 `adjust_player_battle` and `on_attack` are joined to the framework's
 `familiar_tick` and `adjust_player_battle` and to the live `onAttack`
 (`live/subclasses.rs`). A familiar pulse that answers false is kept and
-runs again (`live/combat.rs`; Call to Arms counts to three). The forge
+runs again (`live/combat.rs`; Call to Arms counts to three). Inferno's
+weapon or shield goes from the equipment to the inventory as the same
+object: `equipment_remove` removes the equipped item with its own charge
+and the following `inventory_add` of it keeps that charge (a dragonfire
+shield is not recharged to 1000). The forge
 regent's (logs on it) and the void
 torcher's ("strike") `configureFamiliar` plugins are named as not ported
 at boot. The live_world `familiarvoid` scenario: Venom Shot keeps its
@@ -657,7 +661,9 @@ herbs, `getRandom` 40; Herbcall and its pulse) and `FruitBatNPC` (a
 forager of eight fruits; Fruitfall and its pulse). The new
 `specials::Host` services: `positioned_graphic`
 (`PacketDispatch.sendPositionedGraphic`), `teleport_permitted`,
-`animate_delayed`, the owner's int attributes (`attribute_int`,
+`animate_delayed` (`Entity.animate(animation, delay)`: a world pulse of
+that delay on the entity, `FamiliarPulse::Animate`, then the animation with
+delay 0; Fruitfall's 8321 follows 8320 three ticks later), the owner's int attributes (`attribute_int`,
 `set_attribute_int`) and `shuffle_draw` (one draw of
 `Collections.shuffle`'s generator); `specials::constructed` runs a class's
 field initializers when the live world constructs it. `MacawDialogue` ("Interact": chat, `RemoteViewer`,
@@ -665,7 +671,8 @@ withdraw) is refused with the other familiar dialogues. The live_world
 `familiardrops` scenario: Herbcall uses a scroll and drops a herb, a
 second cast within the minute is refused with the original's message and
 keeps the scroll; Fruitfall uses a scroll and a second cast within five
-ticks keeps it; Egg Spawn uses a scroll.
+ticks keeps it, and the bat's masks carry 8320 then 8321, each with
+delay 0; Egg Spawn uses a scroll.
 
 ## Four item classes
 

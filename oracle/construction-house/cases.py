@@ -14,7 +14,14 @@ ROOF2, ROOF3, ROOF4, SKILL_HALL_2, QUEST_HALL_2 = range(22, 27)
 THRONE = 15
 
 NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'musicUnlock', 'submit', 'message', 'unseat',
-                 'animate', 'logoutListener', 'removeLogoutListener', 'removeAll', 'log', 'lock', 'debug', 'closeInterface']
+                 'animate', 'logoutListener', 'removeLogoutListener', 'removeAll', 'log', 'lock', 'debug', 'closeInterface',
+                 # The servants.
+                 'npcInit', 'npcWalkRadius', 'npcClear', 'bankRemove', 'dialogues', 'openDialogueId', 'setInvisible',
+                 'lockMovement', 'unlockMovement', 'runPulse',
+                 # The chapel.
+                 'positionedGraphics', 'randomBetween', 'dialogue',
+                 # The study.
+                 'onOpen', 'diary']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -165,6 +172,10 @@ def cases():
     ]))
     out += furnishing()
     out += rooms()
+    out += servants()
+    out += chapel()
+    out += doors()
+    out += study()
     return out
 
 
@@ -405,6 +416,300 @@ def rooms():
         build(at(5, 3, 7, 3, 1), 15313), answer(1), {'op': 'arrive'},
         {'op': 'roomAt', 'location': at(6, 3, 3, 3, 1)}, {'op': 'roomAt', 'location': at(6, 3, 3, 3, 2)},
     ], rich(80)))
+    return out
+
+
+# ------------------------------------------------------------------ servants (Servant, HouseServantDialogue, HouseServantPlugin)
+RICK, MAID, COOK, BUTLER, DEMON = 1, 2, 3, 4, 5
+GUILD = {RICK: 4235, MAID: 4237, COOK: 4239, BUTLER: 4241, DEMON: 4243}
+LOGS, OAK_LOGS, TEAK_LOGS = 1511, 1521, 6333
+
+
+def say(b=1):
+    return {'op': 'dialogue', 'button': b}
+
+
+def scase(name, ops, player, players=None):
+    c = {'name': name, 'players': players or [player], 'ops': ops, 'servants': True}
+    return c
+
+
+def master(level=50, inventory=(), **extra):
+    p = {'name': 'owner', 'location': RIMMINGTON_EXIT, 'level': level, 'inventory': [list(i) for i in inventory]}
+    p.update(extra)
+    return p
+
+
+def servants():
+    out = []
+    guild = lambda kind: {'op': 'npc', 'label': 'guild', 'id': GUILD[kind]}
+    talk_guild = {'op': 'talk', 'npc': 'guild'}
+    home = [{'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'tick', 'count': 1}]
+    # Hiring at the guild: the offer, the two unanswered options, "You're hired!", the fee.
+    out.append(scase('a butler hired', STARTER + [
+        guild(BUTLER), talk_guild, say(), say(1), say(2), say(3), say(), say(), say(),
+        {'op': 'talk', 'npc': 'guild'},
+    ], master(40, [(COINS, 6000)])))
+    out.append(scase('servants refused at the guild', STARTER + [
+        guild(RICK), talk_guild, say(),
+        guild(DEMON), talk_guild, say(), say(3), say(), say(), say(),
+        {'op': 'servant', 'type': MAID}, guild(COOK), talk_guild, say(),
+        guild(MAID), talk_guild,
+    ], master(19, [(COINS, 400)], male=False)))
+    out.append(scase('a maid hired by a lady without enough coins, then with', STARTER + [
+        guild(MAID), talk_guild, say(), say(3), say(), say(), say(),
+        {'op': 'give', 'id': COINS, 'amount': 1000},
+        talk_guild, say(), say(3), say(), say(), say(),
+    ], master(25, [(COINS, 999)], male=False)))
+    out.append(scase('an ultimate ironman', STARTER + [guild(RICK), talk_guild, say()], master(40, [(COINS, 1000)], ironman='ULTIMATE')))
+    out.append(scase('a hardcore ironman hires', STARTER + [guild(RICK), talk_guild, say(), say(3), say(), say()],
+                     master(40, [(COINS, 1000)], ironman='HARDCORE')))
+    guest = {'name': 'guest', 'location': RIMMINGTON_EXIT, 'level': 50}
+    out.append(scase('a guest without a house', STARTER + [
+        {'op': 'construct'}, {'op': 'enter', 'build': False, 'player': 'guest'}, {'op': 'arrive', 'player': 'guest'},
+        guild(BUTLER), {'op': 'talk', 'npc': 'guild', 'player': 'guest'}, {'op': 'dialogue', 'button': 1, 'player': 'guest'},
+    ], None, players=[master(50), guest]))
+    # The servant spawned at postEnter, greeting or not; talking at home; misc tasks.
+    out.append(scase('a demon butler at home', STARTER + [
+        {'op': 'servant', 'type': DEMON, 'greet': True},
+    ] + home + [
+        {'op': 'talk'}, say(), say(2), say(1), say(), say(), say(2), say(2), say(1), say(),
+        {'op': 'talk'}, say(), say(3), say(),
+        {'op': 'talk'}, say(), say(2), say(2), say(2),
+        {'op': 'leave'}, {'op': 'arrive'}, {'op': 'zoneLeave', 'logout': False}, {'op': 'tick', 'count': 2},
+        {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'tick', 'count': 1},
+        {'op': 'talk'}, say(), say(4), say(), say(),
+        {'op': 'talk'}, {'op': 'tick', 'count': 1}, {'op': 'leave'}, {'op': 'arrive'}, {'op': 'enter', 'build': False}, {'op': 'tick', 'count': 1},
+    ], master(50, [(COINS, 100)])))
+    out.append(scase('a butler cooks', STARTER + [
+        {'op': 'servant', 'type': BUTLER, 'uses': 6},
+    ] + home + [
+        {'op': 'talk'}, say(), say(2), say(2), say(1), say(),
+        say(2), say(2), say(2), say(),
+        say(2), say(2), say(3), say(),
+        {'op': 'talk'}, say(), say(2), say(2), say(1),
+    ], master(50, [(COINS + 1 + i, 1) for i in range(27)])))
+    out.append(scase('a cook with a full inventory, a maid, rick', STARTER + [
+        {'op': 'servant', 'type': COOK},
+    ] + home + [
+        {'op': 'talk'}, say(), say(2), say(2), say(1),
+        {'op': 'servant', 'type': RICK}, {'op': 'talk'}, say(), say(2), say(2),
+        {'op': 'servant', 'type': MAID}, {'op': 'talk'}, say(), say(2), say(2), say(1), say(), say(),
+    ], master(50, [(COINS + 1 + i, 1) for i in range(28)])))
+    # Fetching from the bank: nothing banked, planks fetched, the remainder kept, repeated, paid for.
+    out.append(scase('planks fetched from the bank', STARTER + [
+        {'op': 'servant', 'type': BUTLER},
+    ] + home + [
+        {'op': 'talk'}, say(), say(1), say(1), say(), say(1), say(2), say(2),
+        {'op': 'talk'}, say(), say(1), say(2), say(1), {'op': 'tick', 'count': 19}, {'op': 'tick', 'count': 1},
+        say(), {'op': 'talk'}, say(),
+        {'op': 'talk'}, say(), say(1), say(1),
+        {'op': 'give', 'id': COINS, 'amount': 5000},
+        {'op': 'talk'}, say(), say(1), say(4),
+        {'op': 'talk'}, say(), say(1), say(4), say(),
+        {'op': 'talk'}, say(), say(1), say(4), say(),
+        {'op': 'talk'}, say(), say(1), say(1), {'op': 'tick', 'count': 20},
+        say(),
+    ], master(50, [(OAK_PLANK + 10 + i, 1) for i in range(20)], bank={str(PLANK): 30, str(OAK_PLANK): 5})))
+    out.append(scase('every bank fetch', STARTER + [
+        {'op': 'servant', 'type': DEMON},
+    ] + home + sum([[{'op': 'talk'}, say(), say(1), say(2)] + path + [{'op': 'tick', 'count': 11}] for path in [
+        [say(3)], [say(4)], [say(5), say(1)], [say(5), say(2)], [say(5), say(3)], [say(5), say(4)],
+        [say(5), say(5), say(1)], [say(5), say(5), say(2)], [say(5), say(5), say(3)],
+    ]], []) + [{'op': 'talk'}, say()], master(60, [], bank={str(i): 1 for i in [8780, 8782, 1761, 3420, 2353, 8790, 4692, 8786, 8788]})))
+    out.append(scase('a fetch returning to an empty house, unpaid servants leave', STARTER + [
+        {'op': 'servant', 'type': DEMON, 'uses': 7},
+    ] + home + [
+        {'op': 'talk'}, say(), say(1), say(2), say(1),
+        {'op': 'leave'}, {'op': 'arrive'}, {'op': 'tick', 'count': 12},
+        {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'tick', 'count': 1},
+        {'op': 'talk'}, say(), say(1), say(2), say(1),
+        {'op': 'talk'}, say(), say(1), say(2), say(1),
+    ], master(60, [], bank={str(PLANK): 50})))
+    out.append(scase('a servant still holding items', STARTER + [
+        {'op': 'servant', 'type': DEMON, 'item': [PLANK, 3]},
+    ] + home + [
+        {'op': 'talk'}, {'op': 'servant', 'type': DEMON, 'item': [PLANK, 3]}, {'op': 'tick', 'count': 1},
+        {'op': 'leave'}, {'op': 'arrive'}, {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'tick', 'count': 1},
+        {'op': 'talk'}, say(),
+    ], master(60, [(COINS + 1 + i, 1) for i in range(28)])))
+    # The sawmill: logs used on the servant, taken to the mill, the planks brought back; refusals.
+    out.append(scase('logs taken to the sawmill', STARTER + [
+        {'op': 'servant', 'type': COOK},
+    ] + home + [
+        {'op': 'useWith', 'item': LOGS}, say(), {'op': 'tick', 'count': 28}, say(),
+        {'op': 'talk'}, say(), say(1), say(1), {'op': 'tick', 'count': 28}, say(),
+        {'op': 'talk'}, say(), say(1), say(3), say(),
+        {'op': 'useWith', 'item': OAK_LOGS}, say(),
+        {'op': 'useWith', 'item': TEAK_LOGS}, say(),
+        {'op': 'useWith'},
+    ], master(50, [(COINS, 2600), (LOGS, 30), (TEAK_LOGS, 1)])))
+    out.append(scase('rick and the maid at the sawmill', STARTER + [
+        {'op': 'servant', 'type': RICK},
+    ] + home + [
+        {'op': 'useWith', 'item': LOGS}, say(),
+        {'op': 'talk'}, say(), say(1), say(3), say(),
+        {'op': 'servant', 'type': MAID}, {'op': 'useWith', 'item': LOGS}, say(),
+    ], master(50, [(COINS, 2600), (LOGS, 30)])))
+    out.append(scase('the servant used from outside the house', STARTER + [
+        {'op': 'servant', 'type': COOK}, {'op': 'npc', 'label': 'guild', 'id': GUILD[COOK]},
+        {'op': 'useWith', 'item': LOGS, 'npc': 'guild'}, say(),
+    ], master(50, [(COINS, 2600), (LOGS, 30)])))
+    return out
+
+
+# ------------------------------------------------------------------ the chapel (BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin)
+BIG_BONES, DRAGON_BONES, BONES, TINDERBOX, MARRENTILL, ELIXIR, SPIRIT_SHIELD = 532, 536, 526, 590, 251, 13754, 13734
+# The chapel's hotspot indexes: the altar and the two burners.
+ALTAR_SPOT, LEFT_BURNER_SPOT, RIGHT_BURNER_SPOT = 0, 5, 6
+CLOTH_ALTAR, MAHOGANY_ALTAR, GILDED_ALTAR = 2, 3, 6
+STEEL_TORCHES, MARBLE_BURNERS = 0, 6
+
+
+def ccase(name, ops, player, players=None, answers=None):
+    c = {'name': name, 'players': players or [player], 'ops': ops, 'chapel': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def chapel_room(rotation=0, altar=GILDED_ALTAR, burners=None):
+    spots = [(ALTAR_SPOT, altar)] if altar is not None else []
+    if burners is not None:
+        spots += [(LEFT_BURNER_SPOT, burners), (RIGHT_BURNER_SPOT, burners)]
+    return room(0, 5, 3, CHAPEL, rotation, spots)
+
+
+def chapel():
+    out = []
+    home = [{'op': 'enter', 'build': False}, {'op': 'arrive'}]
+    look = [{'op': 'objectAt', 'location': at(5, 3, x, y)} for x, y in [(3, 5), (4, 5), (1, 5), (6, 5), (5, 3), (3, 2), (5, 6), (5, 1)]]
+    stand = {'op': 'place', 'location': at(5, 3, 3, 3)}
+    altar = at(5, 3, 3, 5)
+    offer = lambda item=BIG_BONES, where=altar: {'op': 'useOn', 'location': where, 'item': item}
+    # Bones on a gilded altar, no burners: every fifth tick one, until none are left.
+    out.append(ccase('bones offered on a gilded altar', STARTER + [chapel_room()] + home + look + [stand, offer()] + ticks(12) + [
+        offer(BONES),
+    ], master(40, [(BIG_BONES, 3)], direction=1)))
+    out.append(ccase('burners lit, then bones on a cloth altar', STARTER + [chapel_room(altar=CLOTH_ALTAR, burners=MARBLE_BURNERS)] + home + look + [
+        stand, {'op': 'interact', 'location': at(5, 3, 1, 5), 'option': 'light'},
+        {'op': 'give', 'id': TINDERBOX}, {'op': 'interact', 'location': at(5, 3, 1, 5), 'option': 'light'},
+        {'op': 'give', 'id': MARRENTILL, 'amount': 2},
+        {'op': 'interact', 'location': at(5, 3, 1, 5), 'option': 'light'},
+        {'op': 'objectAt', 'location': at(5, 3, 1, 5)},
+        offer(DRAGON_BONES),
+    ] + ticks(5) + [
+        {'op': 'interact', 'location': at(5, 3, 6, 5), 'option': 'light'},
+        offer(DRAGON_BONES), {'op': 'tick', 'count': 1}, {'op': 'place', 'location': at(5, 3, 3, 2)}, {'op': 'tick', 'count': 1},
+    ] + ticks(4) + [{'op': 'objectAt', 'location': at(5, 3, 1, 5)}], master(40, [(DRAGON_BONES, 4)], direction=2),
+        answers={'randomBetween': 100}))
+    out.append(ccase('steel torches and a turned chapel', STARTER + [chapel_room(1, MAHOGANY_ALTAR, STEEL_TORCHES)] + home + look + [
+        {'op': 'give', 'id': TINDERBOX}, {'op': 'give', 'id': MARRENTILL},
+    ] + [{'op': 'interact', 'location': at(5, 3, x, y), 'option': 'light'} for x, y in [(5, 6), (5, 1)]] + [
+        offer(BONES, at(5, 3, 5, 3)),
+    ] + ticks(2), master(40, [(BONES, 2)], direction=0), answers={'randomBetween': 2}))
+    out.append(ccase('an ironman guest at the altar', STARTER + [chapel_room(altar=CLOTH_ALTAR, burners=MARBLE_BURNERS)] + home + [
+        {'op': 'createAt', 'house': 'guest', 'player': 'guest', 'location': 2},
+        {'op': 'enter', 'player': 'guest', 'build': False}, {'op': 'arrive', 'player': 'guest'},
+        {'op': 'place', 'player': 'guest', 'location': at(5, 3, 3, 3)},
+        {'op': 'useOn', 'player': 'guest', 'location': altar, 'item': BONES},
+        {'op': 'interact', 'player': 'guest', 'location': at(5, 3, 1, 5), 'option': 'light'},
+        {'op': 'useOn', 'player': 'guest', 'location': altar, 'item': ELIXIR},
+        stand, {'op': 'interact', 'location': at(5, 3, 1, 5), 'option': 'light'}, offer(BONES),
+    ], None,
+        players=[master(40, [(BONES, 1)], ironman='STANDARD', direction=3),
+                 {'name': 'guest', 'location': RIMMINGTON_EXIT, 'level': 90, 'inventory': [[BONES, 1], [TINDERBOX, 1], [MARRENTILL, 1], [ELIXIR, 1]], 'ironman': 'HARDCORE', 'direction': 1}]))
+    out.append(ccase('the spirit shield blessed', STARTER + [chapel_room(altar=CLOTH_ALTAR)] + home + [
+        stand, {'op': 'useOn', 'location': altar, 'item': SPIRIT_SHIELD},
+        {'op': 'level', 'level': 85}, {'op': 'useOn', 'location': altar, 'item': SPIRIT_SHIELD},
+        {'op': 'useOn', 'location': altar, 'item': ELIXIR},
+    ], master(84, [(ELIXIR, 2), (SPIRIT_SHIELD, 1)])))
+    return out
+
+
+# ------------------------------------------------------------------ the doors (ConstructionDoorPlugin)
+def dcase(name, ops, players=None):
+    return {'name': name, 'players': players or [master()], 'ops': ops, 'doors': True}
+
+
+def doors():
+    out = []
+    home = [{'op': 'enter', 'build': False}, {'op': 'arrive'}]
+    door = lambda location, option='open': {'op': 'door', 'location': location, 'option': option}
+    # The parlour east of the garden: its west doors (13101 at y 27, 13100 at y 28), the east pair the other
+    # way round, the open doors swung onto the tiles beside them; 500 ticks later they are closed again.
+    west = [at(5, 3, x, y) for x in (0, 1) for y in (3, 4)] + [at(4, 3, 7, 3), at(4, 3, 7, 4)]
+    east = [at(5, 3, x, y) for x in (6, 7) for y in (3, 4)] + [at(6, 3, 0, 3), at(6, 3, 0, 4)]
+    look = lambda tiles: [{'op': 'objectAt', 'location': t} for t in tiles]
+    out.append(dcase('the parlour doors opened and closed again', STARTER + [room(0, 5, 3, PARLOUR, 0)] + home + look(west) + [
+        door(at(5, 3, 0, 3)),
+    ] + look(west) + [
+        door(at(5, 3, 0, 4)), door(at(5, 3, 0, 3), 'close'), door(at(5, 3, 1, 3)),
+        door(at(5, 3, 7, 4)),
+    ] + look(east) + [{'op': 'tick', 'count': 499}] + look(west) + [{'op': 'tick', 'count': 1}] + look(west) + look(east) + [
+        door(at(5, 3, 0, 4)), door(at(5, 3, 3, 7)),
+    ] + look([at(5, 3, x, y) for x in (3, 4) for y in (6, 7)])))
+    # Every style's pair: the replacement table (whitewashed stone's two doors both open to 13008).
+    for style in range(1, 6):
+        out.append(dcase(f'style {style} doors opened', STARTER + [room(0, 5, 3, PARLOUR, 1), {'op': 'redecorate', 'style': style}] + home + [
+            door(at(5, 3, 0, 4)),
+        ] + look(west) + [door(at(5, 3, 4, 0))] + look([at(5, 3, x, y) for x in (3, 4) for y in (0, 1)])))
+    # The dungeon corridor's oak doors: pick-lock and force answer false, open swings both (+6), and a door
+    # with no second door beside it throws before anything changes.
+    dungeon = lambda spots: STARTER + [room(0, 5, 3, PARLOUR, 0), room(3, 4, 3, DUNGEON_STAIRS, 0), room(3, 5, 3, CORRIDOR, 1, spots)] + home + [
+        {'op': 'enterDungeon'}, {'op': 'arrive'}]
+    cell = [['DBASE', x, y] for x in (40, 41, 42) for y in (27, 28)]
+    out.append(dcase('the dungeon doors', dungeon([(0, 0), (1, 0)]) + look(cell) + [
+        door(cell[2], 'pick-lock'), door(cell[3], 'force'), door(cell[2]),
+    ] + look(cell) + [{'op': 'tick', 'count': 500}] + look(cell)))
+    out.append(dcase('a dungeon door alone', dungeon([(1, 2)]) + look(cell) + [door(cell[2]), door(cell[2], 'force')] + look(cell)))
+    return out
+
+
+# ------------------------------------------------------------------ the study (LecternPlugin, TelescopePlugin)
+def stcase(name, ops, player, answers=None):
+    c = {'name': name, 'players': [player], 'ops': ops, 'study': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def study():
+    out = []
+    home = [{'op': 'enter', 'build': False}, {'op': 'arrive'}]
+    LECTERN_SPOT, TELESCOPE_SPOT = 1, 9
+    CLAY, LAW, FIRE, AIR, EARTH, WATER, COSMIC, NATURE = 1761, 563, 554, 556, 557, 555, 564, 561
+    room_with = lambda lectern, telescope=0: room(0, 5, 3, STUDY, 0, [(LECTERN_SPOT, lectern), (TELESCOPE_SPOT, telescope)])
+    lectern = lambda oid: {'op': 'door', 'location': at(5, 3, 2, 2), 'id': oid, 'option': 'study'}
+    tab = lambda b: {'op': 'button', 'interface': 400, 'button': b}
+    # A mahogany eagle lectern: studied (the animation and lock, then 400 with its varps), Varrock tablets made
+    # with a fire staff worn (two, then the clay runs out), the diary task, refusals by quest, MTA and button.
+    out.append(stcase('tablets made on a mahogany eagle lectern', STARTER + [room_with(5)] + home + [
+        lectern(13647), {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1},
+        tab(15),
+    ] + ticks(14) + [
+        tab(2), tab(4), tab(99), {'op': 'give', 'id': CLAY}, tab(14),
+    ] + ticks(3) + [{'op': 'place', 'location': at(5, 3, 3, 3)}] + ticks(4),
+        master(70, [(CLAY, 2), (LAW, 3), (AIR, 7), (EARTH, 1)], equipment=[1387])))
+    # An oak lectern: a button before studying, the level on the modern spellbook only, the wrong lectern,
+    # missing materials, a demon lectern's enchantment with a water staff.
+    out.append(stcase('an oak lectern and a demon lectern', STARTER + [room_with(0)] + home + [
+        tab(11), lectern(13642), {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1},
+        tab(15), {'op': 'level', 'level': 30}, tab(15), tab(12), tab(11),
+        {'op': 'give', 'id': CLAY}, {'op': 'give', 'id': COSMIC}, tab(11),
+    ] + ticks(4), master(20, [(LAW, 1)], equipment=[1383])))
+    out.append(stcase('a lectern off the modern spellbook', STARTER + [room_with(6)] + home + [
+        lectern(13648), {'op': 'tick', 'count': 2}, tab(9), tab(4), tab(7),
+    ] + ticks(4), master(10, [(CLAY, 1), (COSMIC, 1), (EARTH, 15), (WATER, 15)], spellbook=193, peaches=True)))
+    out.append(stcase('an Ardougne tablet unlocked', STARTER + [room_with(3)] + home + [
+        lectern(13645), {'op': 'tick', 'count': 2}, tab(2),
+    ] + ticks(4), master(60, [(CLAY, 1), (LAW, 2), (WATER, 2)], attributes={'/save:Ardougne:teleport': True})))
+    # The telescopes: the star's time left, give or take each telescope's window.
+    for index, oid in enumerate([13656, 13657, 13658]):
+        out.append(stcase(f'telescope {oid} observed', STARTER + [room_with(0, index)] + home + [
+            {'op': 'door', 'location': at(5, 3, 5, 7), 'id': oid, 'option': 'observe'},
+            {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1},
+        ], master(50), answers={'starTicks': 1000 * (index + 1), 'randomBetween': index - 2}))
     return out
 
 
