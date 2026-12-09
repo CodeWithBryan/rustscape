@@ -76,6 +76,12 @@ public final class Oracle {
         W.trace = null;
         W.reset((JSONObject) copy(c.get("state")));
         W.player = new Player();
+        puroReset();
+        if (W.flag("puro")) {
+            // The class scan registered ImpDefenderBehavior before any NPC was made.
+            content.minigame.puropuro.ImpDefenderBehavior defender = new content.minigame.puropuro.ImpDefenderBehavior();
+            NPCBehavior.register(defender.getIds(), defender);
+        }
         if (W.flag("implings")) {
             // The class scan registered the impling behaviours before any NPC was made.
             ImplingBehavior impling = new ImplingBehavior();
@@ -109,6 +115,83 @@ public final class Oracle {
         }
         W.trace = null;
         return results;
+    }
+
+    /** The PuroPuroPlugin a case defined. */
+    private static content.minigame.puropuro.PuroPuroPlugin puro;
+
+    /** The Puro-Puro classes' statics back to their class-initialised state (the JVM runs every case). */
+    @SuppressWarnings("unchecked")
+    private static void puroReset() {
+        puro = null;
+        try {
+            java.lang.reflect.Field wheat = content.minigame.puropuro.PuroPuroPlugin.class.getDeclaredField("WHEAT");
+            wheat.setAccessible(true);
+            ((java.util.List<Object>) wheat.get(null)).clear();
+            java.lang.reflect.Field pulse = content.minigame.puropuro.PuroPuroPlugin.class.getDeclaredField("PULSE");
+            pulse.setAccessible(true);
+            Pulse p = (Pulse) pulse.get(null);
+            p.running = true;
+            p.setTicksPassed(0);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        content.minigame.puropuro.CropCircleController.Companion.setCurrentLocName("");
+        content.minigame.puropuro.CropCircleController.Companion.setNextCircle(0);
+        content.minigame.puropuro.CropCircleController.Companion.getActiveObjects().clear();
+    }
+
+    private static Object field(Object o, String name) {
+        try {
+            java.lang.reflect.Field f = o.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(o);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The wheat sets' state: next wilt, busy ticks, removed, the objects' serials; then PULSE's running flag. */
+    @SuppressWarnings("unchecked")
+    private static JSONObject wheat() {
+        JSONArray sets = new JSONArray();
+        try {
+            java.lang.reflect.Field wheat = content.minigame.puropuro.PuroPuroPlugin.class.getDeclaredField("WHEAT");
+            wheat.setAccessible(true);
+            for (Object o : (java.util.List<Object>) wheat.get(null)) {
+                JSONArray row = new JSONArray();
+                row.add(field(o, "nextWhilt")); row.add(field(o, "busyTicks")); row.add(field(o, "removed")); row.add(field(o, "rot"));
+                for (Scenery sc : (Scenery[]) field(o, "objects")) row.add(sc == null ? null : sc.serial);
+                sets.add(row);
+            }
+            java.lang.reflect.Field pulse = content.minigame.puropuro.PuroPuroPlugin.class.getDeclaredField("PULSE");
+            pulse.setAccessible(true);
+            JSONObject out = new JSONObject();
+            out.put("sets", sets);
+            out.put("running", ((Pulse) pulse.get(null)).isRunning());
+            return out;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONObject crop(Object result) {
+        JSONObject out = new JSONObject();
+        out.put("result", W.json(result));
+        out.put("name", content.minigame.puropuro.CropCircleController.Companion.getCurrentLocName());
+        out.put("next", content.minigame.puropuro.CropCircleController.Companion.getNextCircle());
+        JSONArray active = new JSONArray();
+        for (Scenery sc : content.minigame.puropuro.CropCircleController.Companion.getActiveObjects()) active.add(sc.serial);
+        out.put("active", active);
+        return out;
+    }
+
+    /** An operation's Puro-Puro node: the case NPC "npc", an item "item" (with its "charge"), or the scenery serial "object". */
+    private static Node puroNode(JSONObject op) {
+        if (op.containsKey("npc")) return W.npcs.get(num(op, "npc"));
+        if (op.containsKey("item")) return new Item(num(op, "item"), 1, op.containsKey("charge") ? num(op, "charge") : 1000);
+        return scenery(op);
     }
 
     /** The player, or the case's NPC "npc". */
@@ -348,6 +431,90 @@ public final class Oracle {
         String kind = (String) op.get("op");
         switch (kind) {
             case "table": return table();
+            // Puro-Puro (PuroPuroPlugin, its option handler, CropCircleController, ImpDefenderBehavior).
+            case "puroDefine": {
+                puro = new content.minigame.puropuro.PuroPuroPlugin();
+                try { puro.newInstance(null); } catch (RuntimeException e) { throw e; } catch (Throwable e) { throw new IllegalStateException(e); }
+                return new JSONArray() {{ addAll(W.registered); }};
+            }
+            // ImpBoxListener (with ImpBoxDialogueFile and ImpBoxRefusal).
+            case "impDefine": {
+                content.global.skill.hunter.ImpBoxListener l = new content.global.skill.hunter.ImpBoxListener();
+                l.defineListeners();
+                l.defineInterfaceListeners();
+                return new JSONArray() {{ addAll(W.registered); }};
+            }
+            case "impUse": {
+                kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, Node, Node, Boolean> h = W.useAny.get("ITEM|" + num(op, "with"));
+                if (h == null) return "none";
+                return h.invoke(W.player, new Item(num(op, "item"), num(op, "amount")), new Item(num(op, "with")));
+            }
+            case "impOption": {
+                kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, Node, Boolean> h = W.handlers.get("ITEM|" + num(op, "item") + "|" + op.get("option"));
+                if (h == null) return "none";
+                return h.invoke(W.player, new Item(num(op, "item")));
+            }
+            case "impOpen": {
+                kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.component.Component, Boolean> h = W.ifaceOpen.get(478);
+                if (h == null) return "none";
+                return h.invoke(W.player, new core.game.component.Component(478));
+            }
+            case "impIface": {
+                kotlin.jvm.functions.Function6<core.game.node.entity.player.Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean> h = W.ifaceOn.get(478);
+                if (h == null) return "none";
+                return h.invoke(W.player, new core.game.component.Component(478), num(op, "opcode"), num(op, "button"), num(op, "slot"), -1);
+            }
+            case "impConversation": new content.global.skill.hunter.ImpBoxDialogueFile(num(op, "box")).addConversation(); return null;
+            case "impExec": W.execs.get(num(op, "n")).invoke(W.player, new NPC(1531)); return null;
+            case "impRefusal": {
+                content.global.skill.hunter.ImpBoxRefusal r = content.global.skill.hunter.ImpBoxRefusal.Companion.getRefusal(W.player, new Item(num(op, "item")));
+                return r == null ? null : r.name();
+            }
+            case "impText": content.global.skill.hunter.ImpBoxListener.Companion.setText(W.player, num(op, "box"), Boolean.TRUE.equals(op.get("self"))); return null;
+            case "puroNew": puro = new content.minigame.puropuro.PuroPuroPlugin(); return null;
+            case "puroConfigure": puro.configure(); return null;
+            case "puroWheat": return wheat();
+            case "puroEnter": return puro.enter(entity(op));
+            case "puroLeave": return puro.leave(entity(op), Boolean.TRUE.equals(op.get("logout")));
+            case "puroInteract": {
+                Node target = op.containsKey("target") ? W.npcs.get(num(op, "target")) : puroNode(op);
+                return puro.interact(op.containsKey("by") ? W.npcs.get(num(op, "by")) : W.player, target, null);
+            }
+            case "puroWorld": {
+                JSONArray done = new JSONArray();
+                for (Pulse p : new java.util.ArrayList<>(W.world)) {
+                    boolean d = p.update();
+                    if (d) W.world.remove(p);
+                    done.add(d);
+                }
+                return done;
+            }
+            case "puroOption": {
+                core.game.interaction.OptionHandler handler = null;
+                for (Object o : W.defined) if (o instanceof core.game.interaction.OptionHandler) handler = (core.game.interaction.OptionHandler) o;
+                Node node = puroNode(op);
+                JSONObject out = new JSONObject();
+                out.put("walk", handler.isWalk(W.player, node));
+                out.put("walkPlain", handler.isWalk());
+                out.put("result", handler.handle(W.player, node, (String) op.get("option")));
+                if (node instanceof Item) out.put("charge", ((Item) node).getCharge());
+                return out;
+            }
+            case "puroUpdate": return W.pulse.update();
+            case "cropTick": new content.minigame.puropuro.CropCircleController().tick(); return crop(null);
+            case "cropDefine": new content.minigame.puropuro.CropCircleController().defineListeners(); return new JSONArray() {{ addAll(W.registered); }};
+            case "cropInteract": {
+                Scenery sc = scenery(op);
+                return crop(W.handlers.get("SCENERY|" + sc.getId() + "|" + op.get("option")).invoke(W.player, sc));
+            }
+            case "cropLogin": new content.minigame.puropuro.CropCircleController().login(W.player); return null;
+            case "defHook": {
+                NPC n = W.npcs.get(num(op, "npc"));
+                switch ((String) op.get("hook")) {
+                    case "create": n.behavior.onCreation(n); return null;
+                    default: return n.behavior.tick(n);
+                }
+            }
             case "set":
                 W.state.putAll((JSONObject) copy(op.get("state")));
                 return null;

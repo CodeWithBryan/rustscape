@@ -16,6 +16,8 @@
   "content.global.skill.runecrafting.abyss.DarkMageDialogue": "kit: content::global::dark_mage_dialogue",
   "content.global.skill.runecrafting.abyss.ZamorakMageDialogue": "kit: content::global::zamorak_mage_dialogue",
   "content.global.skill.slayer.SlayerMasterDialogue": "kit: content::global::slayer_master_dialogue",
+  "content.minigame.puropuro.FairyAerykaDialogue": "kit: content::minigame::fairy_aeryka_dialogue",
+  "content.minigame.puropuro.WanderingImplingDialogue": "kit: content::minigame::wandering_impling_dialogue",
   "content.region.asgarnia.dialogue.TannerDialogue": "kit: content::asgarnia::tanner_dialogue",
   "content.region.asgarnia.taverley.dialogue.PikkupstixDialogue": "kit: content::taverley::pikkupstix_dialogue",
   "content.region.desert.alkharid.dialogue.EllisDialogue": "kit: content::alkharid::ellis_dialogue",
@@ -51,14 +53,14 @@
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1207,
+  "not_ported": 1205,
   "status": {
    "other": 286,
-   "plain": 419,
+   "plain": 417,
    "quest": 502
   },
   "reach": {
-   "kit": 725,
+   "kit": 723,
    "kit (args)": 66,
    "kit (from a plugin)": 153,
    "kit (key)": 52,
@@ -68,8 +70,8 @@
   "npcs": 3566,
   "spawned": 3225,
   "waves": 74,
-  "ready_files": 325,
-  "ready_classes": 349
+  "ready_files": 323,
+  "ready_classes": 347
  },
  "gaps": [
   {
@@ -3666,7 +3668,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/minigame/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -3737,7 +3739,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/minigame/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -3803,7 +3805,6 @@
    "wave": 42,
    "areas": [
     "minigame/pestcontrol",
-    "minigame/puropuro",
     "minigame/sorceress"
    ],
    "module_areas": [
@@ -3812,7 +3813,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/minigame/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -3839,26 +3840,6 @@
       3802,
       6140,
       6141
-     ],
-     "services": []
-    },
-    {
-     "file": "content/minigame/puropuro/FairyAerykaDialogue.java",
-     "classes": [
-      "FairyAerykaDialogue"
-     ],
-     "ids": [
-      6072
-     ],
-     "services": []
-    },
-    {
-     "file": "content/minigame/puropuro/WanderingImplingDialogue.java",
-     "classes": [
-      "WanderingImplingDialogue"
-     ],
-     "ids": [
-      6073
      ],
      "services": []
     },
@@ -14835,7 +14816,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::minigame::fairy_aeryka_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -14870,7 +14851,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::minigame::wandering_impling_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -148667,7 +148648,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 6073,
@@ -148693,7 +148674,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 6074,

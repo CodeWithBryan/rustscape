@@ -6,8 +6,10 @@
 //! log must equal the original's.
 use rs09_server::world::hunter::bnet::{self, BNetPulse};
 use rs09_server::world::hunter::falconry::{self, FalconCatch};
+use rs09_server::world::hunter::imp_box::{self, Exec, Step};
 use rs09_server::world::hunter::implings::{self, Controller, Impling, SpawnType, Spawner};
 use rs09_server::world::hunter::pitfall;
+use rs09_server::world::hunter::puro::{self, CropCircle, Puro, ReleasePulse, WheatPulse};
 use rs09_server::world::hunter::tracking::{self, Tracker, TrailDefinition};
 use rs09_server::world::hunter::{
     self as hunter, CatchPulse, Error, Host, Hunting, Loc, Placement, Result, SkillPulse, Target,
@@ -79,6 +81,27 @@ pub struct World {
     imp: Controller<usize>,
     imp_ids: HashMap<usize, i32>,
     imp_times: HashMap<usize, i32>,
+    /// Puro-Puro: PuroPuroPlugin's and CropCircleController's statics,
+    /// whether a plugin was made, the option handler defined and the crop
+    /// listeners defined, the world pulser's pulses, the pulse the NPC's
+    /// pulse manager last ran, the items the operations made (id, charge),
+    /// the overlay, the saved exit and the defenders' captures (their jars).
+    puro: Puro<usize>,
+    crop: CropCircle<usize>,
+    puro_made: bool,
+    puro_option: bool,
+    crop_defined: bool,
+    puro_world: Vec<PuroPulse>,
+    release: Option<(usize, ReleasePulse)>,
+    puro_items: Vec<(i32, i32)>,
+    overlay: bool,
+    puro_exit: Option<Loc>,
+    captures: HashMap<usize, i32>,
+    /// ImpBoxListener: whether its listeners are defined, and the execs
+    /// the last conversation kept (with its box).
+    imp_defined: bool,
+    imp_execs: Vec<Exec>,
+    imp_box: i32,
 }
 impl World {
     fn emit(&mut self, row: Value) {
@@ -757,6 +780,12 @@ fn wrapper_of(world: &mut World, object: usize) -> Result<u64> {
 fn step(world: &mut World, op: &Value) -> Result<Value> {
     let num = |k: &str| op[k].as_i64().unwrap() as i32;
     let object = || op["object"].as_u64().unwrap() as usize;
+    if let Some(result) = puro_step(world, op) {
+        return result;
+    }
+    if let Some(result) = imp_step(world, op) {
+        return result;
+    }
     match op["op"].as_str().unwrap() {
         "table" => Ok(table()),
         "set" => {
@@ -2261,7 +2290,22 @@ pub fn replay(case: &Value) -> Value {
         imp: Controller::default(),
         imp_ids: HashMap::new(),
         imp_times: HashMap::new(),
+        puro: Puro::default(),
+        crop: CropCircle::default(),
+        puro_made: false,
+        puro_option: false,
+        crop_defined: false,
+        puro_world: Vec::new(),
+        release: None,
+        puro_items: Vec::new(),
+        overlay: false,
+        puro_exit: None,
+        captures: HashMap::new(),
+        imp_defined: false,
+        imp_execs: Vec::new(),
+        imp_box: 0,
     };
+    world.overlay = world.state.get("overlay") == Some(&Value::Bool(true));
     for o in world.state["objects"].as_array().unwrap().clone() {
         let s = world
             .new_scenery(Placement {
@@ -2294,4 +2338,803 @@ pub fn replay(case: &Value) -> Value {
         results.push(Value::Object(result));
     }
     Value::Array(results)
+}
+
+// ------------------------------------------------------------- Puro-Puro
+
+/// A pulse on the world pulser of the Puro-Puro cases: PULSE (the wheat's,
+/// whose state is the static [`Puro`]) or one wheat object's.
+pub enum PuroPulse {
+    Wheat,
+    Set(WheatPulse<usize>),
+}
+
+fn plabel(who: &puro::Who<(), usize>) -> String {
+    match who {
+        puro::Who::Player(()) => "player".into(),
+        puro::Who::Npc(n) => format!("n{n}"),
+    }
+}
+
+impl World {
+    fn puro_who(op: &Value) -> puro::Who<(), usize> {
+        match op.get("npc").and_then(Value::as_u64) {
+            Some(n) => puro::Who::Npc(n as usize),
+            None => puro::Who::Player(()),
+        }
+    }
+    /// The operation's node: the case NPC "npc", an item "item" (with its
+    /// "charge", 1000 by default) or the scenery serial "object".
+    fn puro_node(&mut self, op: &Value) -> Result<puro::Node<usize, usize, usize>> {
+        if let Some(n) = op.get("npc").and_then(Value::as_u64) {
+            let id = self.npc(n as usize)["id"].as_i64().unwrap() as i32;
+            return Ok(puro::Node::Npc(n as usize, id));
+        }
+        if let Some(id) = op.get("item").and_then(Value::as_i64) {
+            let charge = op.get("charge").and_then(Value::as_i64).unwrap_or(1000);
+            self.puro_items.push((id as i32, charge as i32));
+            return Ok(puro::Node::Item(self.puro_items.len() - 1, id as i32));
+        }
+        let s = op["object"].as_u64().unwrap() as usize;
+        let id = self.sceneries.get(s).ok_or(Error::Index)?.id;
+        Ok(puro::Node::Scenery(s, id))
+    }
+    fn puro_wheat(&self) -> Value {
+        let sets: Vec<Value> = self
+            .puro
+            .wheat
+            .iter()
+            .map(|s| {
+                json!([
+                    s.next_whilt,
+                    s.busy_ticks,
+                    s.removed,
+                    s.rot,
+                    s.objects[0],
+                    s.objects[1]
+                ])
+            })
+            .collect();
+        json!({"sets": sets, "running": self.puro.running})
+    }
+    fn crop_state(&self, result: Value) -> Value {
+        json!({
+            "result": result,
+            "name": self.crop.current_name,
+            "next": self.crop.next_circle,
+            "active": self.crop.active,
+        })
+    }
+    /// Runs the static Puro state against the world.
+    fn with_puro<T>(
+        &mut self,
+        f: impl FnOnce(&mut Puro<usize>, &mut World) -> Result<T>,
+    ) -> Result<T> {
+        let mut state = std::mem::take(&mut self.puro);
+        let out = f(&mut state, self);
+        self.puro = state;
+        out
+    }
+    fn with_crop<T>(
+        &mut self,
+        f: impl FnOnce(&mut CropCircle<usize>, &mut World) -> Result<T>,
+    ) -> Result<T> {
+        let mut state = std::mem::take(&mut self.crop);
+        let out = f(&mut state, self);
+        self.crop = state;
+        out
+    }
+    /// One pass of the world pulser over the pulses submitted so far (a
+    /// pulse submitted during the pass waits for the next).
+    fn puro_world_pass(&mut self) -> Result<Value> {
+        let pulses = std::mem::take(&mut self.puro_world);
+        let mut kept = Vec::new();
+        let mut done = Vec::new();
+        for mut p in pulses {
+            let d = match &mut p {
+                PuroPulse::Wheat => self.with_puro(|s, w| s.pulse_update(w))?,
+                PuroPulse::Set(set) => set.update(self)?,
+            };
+            done.push(json!(d));
+            if !d {
+                kept.push(p);
+            }
+        }
+        let added = std::mem::take(&mut self.puro_world);
+        kept.extend(added);
+        self.puro_world = kept;
+        Ok(Value::Array(done))
+    }
+}
+
+impl puro::Host for World {
+    type Player = ();
+    type Npc = usize;
+    type Scenery = usize;
+    type Item = usize;
+
+    fn set_zone_uid(&mut self, uid: i32) -> Result<()> {
+        self.emit(json!(["zoneUid", uid]));
+        Ok(())
+    }
+    fn register_region(&mut self, region: i32) -> Result<()> {
+        self.emit(json!(["registerRegion", region]));
+        Ok(())
+    }
+    fn define_plugin(&mut self, class: &str) -> Result<()> {
+        self.emit(json!(["definePlugin", class]));
+        if class == puro::OPTION_CLASS {
+            self.puro_option = true;
+            puro::option_new_instance(self)?;
+        }
+        Ok(())
+    }
+    fn put_npc_handler(&mut self, id: i32, key: &str) -> Result<()> {
+        self.registered
+            .insert(format!("npc|{key}|{id}|{}", puro::OPTION_CLASS));
+        Ok(())
+    }
+    fn put_item_handler(&mut self, id: i32, key: &str) -> Result<()> {
+        self.registered
+            .insert(format!("item|{key}|{id}|{}", puro::OPTION_CLASS));
+        Ok(())
+    }
+    fn ticks(&mut self) -> Result<i32> {
+        Ok(self.number("ticks"))
+    }
+    fn api_ticks(&mut self) -> Result<i32> {
+        self.emit(json!(["worldTicks"]));
+        Ok(self.number("ticks"))
+    }
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        Host::random(self, bound)
+    }
+    fn random_double(&mut self, max: f64) -> Result<f64> {
+        let draws = self.state["tdoubles"].as_array_mut().unwrap();
+        if draws.is_empty() {
+            return Err(Error::Index);
+        }
+        let v = draws.remove(0).as_f64().unwrap();
+        self.emit(json!(["threadRandom", bits(max), bits(v)]));
+        Ok(v)
+    }
+    fn kotlin_random(&mut self, size: i32) -> Result<i32> {
+        let draws = self.state["kdraws"].as_array_mut().unwrap();
+        if draws.is_empty() {
+            return Err(Error::Index);
+        }
+        let v = draws.remove(0).as_i64().unwrap() as i32;
+        self.emit(json!(["kotlinRandom", size, v]));
+        Ok(v)
+    }
+    fn borders_random_loc(&mut self, b: [i32; 4]) -> Result<Loc> {
+        self.emit(json!(["randomLoc", [b[0], b[1], b[2], b[3], 0]]));
+        Ok(loc(&self.state["randomLoc"]))
+    }
+    fn new_scenery(&mut self, id: i32, at: Loc, kind: i32, rotation: i32) -> Result<usize> {
+        Host::new_scenery(
+            self,
+            Placement {
+                id,
+                location: at,
+                kind,
+                rotation,
+            },
+        )
+    }
+    fn scenery_add(&mut self, object: &usize) -> Result<()> {
+        Host::add_scenery(self, object).map(|_| ())
+    }
+    fn scenery_remove(&mut self, object: &usize) -> Result<bool> {
+        Host::remove_scenery(self, object)
+    }
+    fn scenery_location(&mut self, object: &usize) -> Result<Loc> {
+        Ok(self.sceneries[*object].location)
+    }
+    fn object_at(&mut self, at: Loc) -> Result<bool> {
+        Host::object_at(self, at).map(|o| o.is_some())
+    }
+    fn animate_scenery(&mut self, object: &usize, id: i32) -> Result<()> {
+        self.emit(json!(["animateScenery", object, id]));
+        Ok(())
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Host::animation_duration(self, id)
+    }
+    fn submit_wheat_pulse(&mut self) -> Result<()> {
+        self.emit(json!(["submitWorld"]));
+        self.puro_world.push(PuroPulse::Wheat);
+        Ok(())
+    }
+    fn submit_world_pulse(&mut self, pulse: WheatPulse<usize>) -> Result<()> {
+        self.emit(json!(["submitWorld"]));
+        self.puro_world.push(PuroPulse::Set(pulse));
+        Ok(())
+    }
+    fn send_news(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["news", message]));
+        Ok(())
+    }
+    fn base_enter(&mut self, e: &puro::Who<(), usize>) -> Result<bool> {
+        self.emit(json!(["zoneEnter", plabel(e), puro::ZONE]));
+        Ok(true)
+    }
+    fn base_leave(&mut self, e: &puro::Who<(), usize>, logout: bool) -> Result<bool> {
+        self.emit(json!(["zoneLeave", plabel(e), puro::ZONE, logout]));
+        Ok(true)
+    }
+    fn minimap_state(&mut self, _: &(), state: i32) -> Result<()> {
+        self.emit(json!(["minimapState", state]));
+        Ok(())
+    }
+    fn close_interface(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["closeInterface"]));
+        Ok(())
+    }
+    fn close_overlay(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["closeOverlay"]));
+        self.overlay = false;
+        Ok(())
+    }
+    fn has_overlay(&mut self, _: &()) -> Result<bool> {
+        self.emit(json!(["getOverlay"]));
+        Ok(self.overlay)
+    }
+    fn open_overlay(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["openOverlay", id]));
+        self.overlay = true;
+        Ok(())
+    }
+    fn in_zone(&mut self, _: &(), name: &str) -> Result<bool> {
+        self.emit(json!(["inZone", name]));
+        Ok(self.state.get("zone").and_then(Value::as_str) == Some(name))
+    }
+    fn player_location(&mut self, p: &()) -> Result<Loc> {
+        Host::player_location(self, p)
+    }
+    fn static_level(&mut self, _: &(), skill: i32) -> Result<i32> {
+        Host::static_level(self, &Who::Player(()), skill)
+    }
+    fn message(&mut self, p: &(), text: &str) -> Result<()> {
+        Host::message(self, p, text)
+    }
+    fn api_message(&mut self, _: &(), text: &str) -> Result<()> {
+        self.emit(json!(["apiMessage", text]));
+        Ok(())
+    }
+    fn send_dialogue(&mut self, _: &(), lines: &[&str]) -> Result<()> {
+        self.emit(json!(["dialogue", lines.join("|")]));
+        Ok(())
+    }
+    fn api_send_dialogue(&mut self, _: &(), message: &str) -> Result<()> {
+        self.emit(json!(["apiDialogue", message]));
+        Ok(())
+    }
+    fn inventory_contains(&mut self, p: &(), id: i32, amount: i32) -> Result<bool> {
+        Host::contains(self, p, id, amount)
+    }
+    fn inventory_contains_item(&mut self, p: &(), id: i32) -> Result<bool> {
+        Host::contains(self, p, id, 1)
+    }
+    fn inventory_add(&mut self, p: &(), id: i32) -> Result<bool> {
+        Host::add_item(self, p, id, 1).map(|()| true)
+    }
+    fn inventory_remove(&mut self, p: &(), item: &usize) -> Result<bool> {
+        let id = self.puro_items[*item].0;
+        Host::remove_item(self, p, id, 1)
+    }
+    fn api_remove_item(&mut self, p: &(), id: i32) -> Result<bool> {
+        self.emit(json!(["removeItem", "INVENTORY"]));
+        Host::remove_item(self, p, id, 1)
+    }
+    fn set_attribute_true(&mut self, _: &(), key: &str) -> Result<()> {
+        self.emit(json!(["setAttribute", "player", key, true]));
+        Ok(())
+    }
+    fn set_location_attribute(&mut self, _: &(), key: &str, at: Loc) -> Result<()> {
+        let plain = key.trim_start_matches("/save:");
+        self.emit(json!(["setAttribute", "player", key, "Location"]));
+        self.emit(json!(["setAttribute", "player", plain, "Location"]));
+        self.puro_exit = Some(at);
+        Ok(())
+    }
+    fn location_attribute(&mut self, _: &(), key: &str, default: Loc) -> Result<Loc> {
+        let plain = key.trim_start_matches("/save:");
+        self.emit(json!(["getAttribute", "player", plain]));
+        self.emit(json!(["getAttribute", "player", key, "Location"]));
+        Ok(self.puro_exit.unwrap_or(default))
+    }
+    fn lock(&mut self, _: &(), ticks: i32) -> Result<()> {
+        Host::lock(self, &Who::Player(()), ticks)
+    }
+    fn animate(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["animate", "player", id, "MID"]));
+        Ok(())
+    }
+    fn force_move(
+        &mut self,
+        _: &(),
+        start: Loc,
+        dest: Loc,
+        sa: i32,
+        da: i32,
+        anim: i32,
+    ) -> Result<()> {
+        self.emit(json!(["forceMove", start, dest, sa, da, null, anim, false]));
+        Ok(())
+    }
+    fn teleport_puro(&mut self, _: &(), to: Loc) -> Result<bool> {
+        self.emit(json!(["teleportNpc", "player", to, "PURO_PURO"]));
+        Ok(true)
+    }
+    fn open_elnock_shop(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["openShop"]));
+        Ok(())
+    }
+    fn item_charge(&mut self, item: &usize) -> Result<i32> {
+        Ok(self.puro_items[*item].1)
+    }
+    fn set_item_charge(&mut self, item: &usize, charge: i32) -> Result<()> {
+        self.emit(json!(["setCharge", charge]));
+        self.puro_items[*item].1 = charge;
+        Ok(())
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        Host::item_name(self, id)
+    }
+    fn set_walks(&mut self, n: &usize, walks: bool) -> Result<()> {
+        self.emit(json!(["walks", format!("n{n}"), walks]));
+        Ok(())
+    }
+    fn set_never_walks(&mut self, n: &usize, never: bool) -> Result<()> {
+        self.emit(json!(["neverWalks", format!("n{n}"), never]));
+        Ok(())
+    }
+    fn set_walk_radius(&mut self, n: &usize, radius: i32) -> Result<()> {
+        self.emit(json!(["walkRadius", format!("n{n}"), radius]));
+        Ok(())
+    }
+    fn npc_location(&mut self, n: &usize) -> Result<Loc> {
+        Ok(self.npc_locations[*n])
+    }
+    fn next_capture_tick(&mut self, n: &usize) -> Result<i32> {
+        let key = "next-capture-tick";
+        let v = *self
+            .attributes
+            .get(&(format!("n{n}"), key.into()))
+            .unwrap_or(&0);
+        self.emit(json!(["getAttribute", format!("n{n}"), key]));
+        self.emit(json!(["getAttribute", format!("n{n}"), key, v]));
+        Ok(v)
+    }
+    fn set_next_capture_tick(&mut self, n: &usize, tick: i32) -> Result<()> {
+        let key = "next-capture-tick";
+        for _ in 0..2 {
+            self.emit(json!(["setAttribute", format!("n{n}"), key, tick]));
+        }
+        self.attributes.insert((format!("n{n}"), key.into()), tick);
+        Ok(())
+    }
+    fn set_capture(&mut self, n: &usize, _: &(), jar: i32) -> Result<()> {
+        for _ in 0..2 {
+            self.emit(json!([
+                "setAttribute",
+                format!("n{n}"),
+                "capture-target",
+                "Player"
+            ]));
+        }
+        for _ in 0..2 {
+            self.emit(json!([
+                "setAttribute",
+                format!("n{n}"),
+                "capture-item",
+                "Item"
+            ]));
+        }
+        self.captures.insert(*n, jar);
+        Ok(())
+    }
+    fn capture(&mut self, n: &usize) -> Result<(Option<()>, Option<i32>)> {
+        let jar = self.captures.get(n).copied();
+        let target = jar.map(|_| "Player");
+        self.emit(json!(["getAttribute", format!("n{n}"), "capture-target"]));
+        self.emit(json!([
+            "getAttribute",
+            format!("n{n}"),
+            "capture-target",
+            target
+        ]));
+        self.emit(json!(["getAttribute", format!("n{n}"), "capture-item"]));
+        self.emit(json!([
+            "getAttribute",
+            format!("n{n}"),
+            "capture-item",
+            jar.map(|_| "Item")
+        ]));
+        Ok((jar.map(|_| ()), jar))
+    }
+    fn local_players(&mut self, at: Loc, distance: i32) -> Result<Vec<()>> {
+        self.emit(json!(["localPlayers", at, distance]));
+        Ok(if self.state.get("near") == Some(&Value::Bool(true)) {
+            vec![()]
+        } else {
+            Vec::new()
+        })
+    }
+    fn submit_release_pulse(&mut self, n: &usize, pulse: ReleasePulse) -> Result<()> {
+        self.emit(json!(["run", format!("n{n}")]));
+        self.emit(json!(["submit"]));
+        self.release = Some((*n, pulse));
+        Ok(())
+    }
+    fn npc_face(&mut self, n: &usize, _: &()) -> Result<()> {
+        self.emit(json!(["faceEntity", format!("n{n}"), "player"]));
+        Ok(())
+    }
+    fn npc_animate(&mut self, n: &usize, id: i32) -> Result<()> {
+        self.emit(json!(["animatorAnimate", format!("n{n}"), id]));
+        Ok(())
+    }
+    fn npc_chat(&mut self, n: &usize, text: &str) -> Result<()> {
+        self.emit(json!(["chat", format!("n{n}"), text, -1]));
+        Ok(())
+    }
+    fn npc_reset_face(&mut self, n: &usize) -> Result<()> {
+        let at = self.npc_locations[*n];
+        self.emit(json!(["faceEntity", format!("n{n}"), null]));
+        self.emit(json!(["face", format!("n{n}"), at]));
+        Ok(())
+    }
+    fn ground_create(&mut self, id: i32, at: Loc, _: &()) -> Result<()> {
+        self.emit(json!(["createGroundAt", id, 1, at, "player"]));
+        Ok(())
+    }
+}
+
+/// The Puro-Puro operations (group 10); `None` for any other.
+fn puro_step(world: &mut World, op: &Value) -> Option<Result<Value>> {
+    let kind = op["op"].as_str().unwrap();
+    if let Err(e) = puro_needs_plugin(world, op) {
+        return Some(Err(e));
+    }
+    Some(match kind {
+        "puroDefine" => {
+            world.puro_made = true;
+            world
+                .with_puro(|s, w| s.new_instance(w))
+                .map(|()| json!(world.registered))
+        }
+        "puroNew" => {
+            world.puro_made = true;
+            Ok(Value::Null)
+        }
+        "puroConfigure" => world.with_puro(|s, w| s.configure(w)).map(|()| Value::Null),
+        "puroWheat" => Ok(world.puro_wheat()),
+        "puroEnter" => {
+            let who = World::puro_who(op);
+            world.with_puro(|s, w| s.enter(w, &who)).map(|b| json!(b))
+        }
+        "puroLeave" => {
+            let who = World::puro_who(op);
+            let logout = op.get("logout") == Some(&Value::Bool(true));
+            world
+                .with_puro(|s, w| s.leave(w, &who, logout))
+                .map(|b| json!(b))
+        }
+        "puroInteract" => (|| {
+            let target = match op.get("target").and_then(Value::as_u64) {
+                Some(n) => {
+                    let id = world.npc(n as usize)["id"].as_i64().unwrap() as i32;
+                    puro::Node::Npc(n as usize, id)
+                }
+                None => world.puro_node(op)?,
+            };
+            let by = match op.get("by").and_then(Value::as_u64) {
+                Some(n) => puro::Who::Npc(n as usize),
+                None => puro::Who::Player(()),
+            };
+            world
+                .with_puro(|s, w| s.interact(w, &by, &target))
+                .map(|b| json!(b))
+        })(),
+        "puroWorld" => world.puro_world_pass(),
+        "puroOption" => (|| {
+            if !world.puro_option {
+                return Err(Error::Null);
+            }
+            let node = world.puro_node(op)?;
+            let walk = puro::option_is_walk(&node);
+            let option = op["option"].as_str().unwrap();
+            let result = puro::option_handle(world, &(), &node, option)?;
+            let mut out = json!({"walk": walk, "walkPlain": false, "result": result});
+            if let puro::Node::Item(i, _) = node {
+                out["charge"] = json!(world.puro_items[i].1);
+            }
+            Ok(out)
+        })(),
+        "puroUpdate" => (|| {
+            let (n, mut pulse) = world.release.take().ok_or(Error::Null)?;
+            let done = pulse.update(world, &n);
+            world.release = Some((n, pulse));
+            done.map(|b| json!(b))
+        })(),
+        "cropTick" => world
+            .with_crop(|s, w| s.tick(w))
+            .map(|()| world.crop_state(Value::Null)),
+        "cropDefine" => {
+            for key in [
+                "listener.SCENERY|enter|24991|content.minigame.puropuro.CropCircleController$defineListeners$1",
+                "listener.SCENERY|leave|25014|content.minigame.puropuro.CropCircleController$defineListeners$2",
+                "listener.SCENERY|quick-leave|25014|content.minigame.puropuro.CropCircleController$defineListeners$2",
+            ] {
+                world.registered.insert(key.into());
+            }
+            world.crop_defined = true;
+            Ok(json!(world.registered))
+        }
+        "cropInteract" => (|| {
+            let s = op["object"].as_u64().unwrap() as usize;
+            let id = world.sceneries.get(s).ok_or(Error::Index)?.id;
+            let option = op["option"].as_str().unwrap();
+            if !world.crop_defined {
+                return Err(Error::Null);
+            }
+            let result = match (id, option) {
+                (puro::CIRCLE_CENTER, "enter") => puro::circle_enter(world, &())?,
+                (puro::PURO_EXIT, "leave" | "quick-leave") => puro::circle_leave(world, &())?,
+                _ => return Err(Error::Null),
+            };
+            Ok(world.crop_state(json!(result)))
+        })(),
+        "cropLogin" => world
+            .with_crop(|s, w| s.login(w, &()))
+            .map(|()| Value::Null),
+        "defHook" => {
+            let n = op["npc"].as_u64().unwrap() as usize;
+            match op["hook"].as_str().unwrap() {
+                "create" => puro::defender_on_creation(world, &n).map(|()| Value::Null),
+                _ => puro::defender_tick(world, &n).map(|b| json!(b)),
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// The operations that need the plugin made (a NullPointerException otherwise).
+fn puro_needs_plugin(world: &World, op: &Value) -> Result<()> {
+    let kind = op["op"].as_str().unwrap();
+    let needs = matches!(
+        kind,
+        "puroConfigure" | "puroEnter" | "puroLeave" | "puroInteract"
+    );
+    if needs && !world.puro_made {
+        return Err(Error::Null);
+    }
+    Ok(())
+}
+
+impl imp_box::Host for World {
+    type Player = ();
+    fn message(&mut self, _: &(), text: &str) -> Result<()> {
+        self.emit(json!(["apiMessage", text]));
+        Ok(())
+    }
+    fn interface_text(&mut self, _: &(), text: &str, iface: i32, child: i32) -> Result<()> {
+        self.emit(json!(["interfaceText", text, iface, child]));
+        Ok(())
+    }
+    fn open_interface(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["openInterface", id]));
+        Ok(())
+    }
+    fn close_interface(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["closeInterface"]));
+        Ok(())
+    }
+    fn open_box_dialogue(&mut self, _: &(), box_id: i32) -> Result<()> {
+        let npc = format!("npc:{}", imp_box::IMP);
+        self.emit(json!(["openDialogue", "ImpBoxDialogueFile", box_id, [npc]]));
+        Ok(())
+    }
+    fn iface_settings(
+        &mut self,
+        _: &(),
+        settings: i32,
+        child: i32,
+        iface: i32,
+        from: i32,
+        to: i32,
+    ) -> Result<()> {
+        self.emit(json!(["ifaceSettings", settings, child, iface, from, to]));
+        Ok(())
+    }
+    fn inventory_slot(&mut self, _: &(), slot: i32) -> Result<Option<imp_box::Item>> {
+        self.emit(json!(["invSlot", slot]));
+        Ok(self
+            .state
+            .get("invSlots")
+            .and_then(|s| s.get(slot.to_string()))
+            .map(|v| imp_box::Item {
+                id: v[0].as_i64().unwrap() as i32,
+                amount: v[1].as_i64().unwrap() as i32,
+            }))
+    }
+    fn examine(&mut self, id: i32) -> Result<String> {
+        self.emit(json!(["examine", id]));
+        Ok(self.state["examines"]
+            .get(id.to_string())
+            .and_then(Value::as_str)
+            .unwrap_or("null")
+            .to_owned())
+    }
+    fn teleblocked(&mut self, _: &()) -> Result<bool> {
+        self.emit(json!(["teleBlocked"]));
+        Ok(self.state.get("teleblocked") == Some(&Value::Bool(true)))
+    }
+    fn bankable(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["itemConfig", id, "bankable"]));
+        let un = self.state.get("unbankable").and_then(Value::as_array);
+        Ok(!un.is_some_and(|a| a.iter().any(|v| v.as_i64() == Some(id as i64))))
+    }
+    fn ironman_mode(&mut self, _: &()) -> Result<imp_box::IronmanMode> {
+        self.emit(json!(["ironmanMode"]));
+        Ok(match self.state.get("ironman").and_then(Value::as_str) {
+            Some("STANDARD") => imp_box::IronmanMode::Standard,
+            Some("HARDCORE") => imp_box::IronmanMode::Hardcore,
+            Some("ULTIMATE") => imp_box::IronmanMode::Ultimate,
+            _ => imp_box::IronmanMode::None,
+        })
+    }
+    fn in_combat(&mut self, _: &()) -> Result<bool> {
+        self.emit(json!(["inCombat"]));
+        Ok(self.state.get("combat") == Some(&Value::Bool(true)))
+    }
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        self.next_int(bound)
+    }
+    fn skull_level(&mut self, _: &()) -> Result<i32> {
+        self.emit(json!(["skullLevel"]));
+        Ok(self.state.get("wildy").and_then(Value::as_i64).unwrap_or(0) as i32)
+    }
+    fn npc_dialogue(&mut self, _: &(), npc: i32, message: &str) -> Result<()> {
+        self.emit(json!(["npcDialogue", npc, message, "OLD_DEFAULT", false]));
+        Ok(())
+    }
+    fn unnote(&mut self, id: i32) -> Result<i32> {
+        let unnoted = self
+            .state
+            .get("notes")
+            .and_then(|n| n.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map(|v| v as i32);
+        self.emit(json!(["unnote", id, unnoted]));
+        Ok(unnoted.unwrap_or(id))
+    }
+    fn bank_add(&mut self, _: &(), id: i32, amount: i32) -> Result<bool> {
+        let ok = self.state.get("bankFull") != Some(&Value::Bool(true));
+        self.emit(json!(["bankAdd", id, amount, ok]));
+        Ok(ok)
+    }
+    fn remove_item(&mut self, p: &(), item: imp_box::Item) -> Result<bool> {
+        self.emit(json!(["removeItem", "INVENTORY"]));
+        Host::remove_item(self, p, item.id, item.amount)
+    }
+    fn bank_remove(&mut self, _: &(), item: imp_box::Item) -> Result<bool> {
+        self.emit(json!(["removeItem", "BANK"]));
+        let ok = self.state.get("bankKeeps") != Some(&Value::Bool(true));
+        self.emit(json!(["bankRemove", item.id, item.amount, ok]));
+        Ok(ok)
+    }
+    fn dupe_alert(&mut self, _: &(), details: &str) -> Result<()> {
+        self.emit(json!(["monitorLog", "DUPE_ALERT", details]));
+        Ok(())
+    }
+    fn amount_in_inventory(&mut self, _: &(), id: i32) -> Result<i32> {
+        self.emit(json!(["amount", id]));
+        Ok(self.held(id))
+    }
+    fn add_item(&mut self, p: &(), id: i32) -> Result<()> {
+        Host::add_item(self, p, id, 1)
+    }
+}
+
+/// The ImpBoxListener operations (group 11); `None` for any other.
+fn imp_step(world: &mut World, op: &Value) -> Option<Result<Value>> {
+    let num = |k: &str| op[k].as_i64().unwrap() as i32;
+    let none = || Ok(json!("none"));
+    Some(match op["op"].as_str().unwrap() {
+        "impDefine" => {
+            for (kind, option, ids, lambda) in imp_box::REGISTRATIONS {
+                for id in ids {
+                    world
+                        .registered
+                        .insert(format!("{kind}|{option}|{id}|ImpBoxListener${lambda}"));
+                }
+            }
+            world.imp_defined = true;
+            Ok(json!(world.registered))
+        }
+        "impUse" => {
+            if !world.imp_defined || !imp_box::BOXES.contains(&num("with")) {
+                return Some(none());
+            }
+            let used = imp_box::Item {
+                id: num("item"),
+                amount: num("amount"),
+            };
+            imp_box::use_with(world, &(), used).map(|b| json!(b))
+        }
+        "impOption" => {
+            let (id, option) = (num("item"), op["option"].as_str().unwrap());
+            if !world.imp_defined || !imp_box::BOXES.contains(&id) {
+                return Some(none());
+            }
+            match option {
+                "bank" => imp_box::bank(world, &(), id).map(|b| json!(b)),
+                "talk-to" => imp_box::talk_to(world, &(), id).map(|b| json!(b)),
+                _ => none(),
+            }
+        }
+        "impOpen" => {
+            if !world.imp_defined {
+                return Some(none());
+            }
+            imp_box::on_open(world, &()).map(|b| json!(b))
+        }
+        "impIface" => {
+            if !world.imp_defined {
+                return Some(none());
+            }
+            imp_box::on_button(world, &(), num("opcode"), num("button"), num("slot"))
+                .map(|b| json!(b))
+        }
+        "impConversation" => {
+            world.imp_box = num("box");
+            world.imp_execs.clear();
+            for step in imp_box::CONVERSATION {
+                let row = match *step {
+                    Step::Exec(e) => {
+                        world.imp_execs.push(e);
+                        json!(["dl.exec", world.imp_execs.len() - 1])
+                    }
+                    Step::Label(l) => json!(["dl.label", l]),
+                    Step::Goto(l) => json!(["dl.goto", l]),
+                    Step::Player(m) => json!(["dl.player", "NEUTRAL", m, false]),
+                    Step::Npc(m) => json!(["dl.npc", "OLD_DEFAULT", m, false]),
+                    Step::Options(o) => {
+                        let all: Vec<Value> = o
+                            .iter()
+                            .map(|(g, t, s)| json!([g, t, s, "NEUTRAL", false, false]))
+                            .collect();
+                        json!(["dl.options", all, "Select an Option", false])
+                    }
+                };
+                world.emit(row);
+            }
+            Ok(Value::Null)
+        }
+        "impExec" => (|| {
+            let e = *world.imp_execs.get(num("n") as usize).ok_or(Error::Index)?;
+            match e {
+                Exec::Start => {
+                    let label = imp_box::start_label(world.imp_box);
+                    world.emit(json!(["dl.loadLabel", label]));
+                }
+                Exec::Open(b) => {
+                    imp_box::exec_open(world, &(), b)?;
+                    world.emit(json!(["dl.end"]));
+                }
+            }
+            Ok(Value::Null)
+        })(),
+        "impRefusal" => {
+            imp_box::refusal(world, &(), num("item")).map(|r| json!(r.map(|r| r.name())))
+        }
+        "impText" => {
+            let own = op.get("self") == Some(&Value::Bool(true));
+            imp_box::set_text(world, &(), num("box"), own).map(|()| Value::Null)
+        }
+        _ => return None,
+    })
 }

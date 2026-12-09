@@ -133,6 +133,10 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.silver_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // ImpBoxListener's on(478) (super::items::imp_box).
+        if let Some(result) = self.live.imp_box_interface(&callback, player, Some(button)) {
+            return result.map_err(ui);
+        }
         // ToolLeprechaunInterface's on(125) and on(126)
         // (super::items::leprechaun).
         if let Some(result) = self

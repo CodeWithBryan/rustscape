@@ -2,7 +2,7 @@
 //! live world: a spell from the spell book on an NPC, a player, an item or a
 //! ground item (`SpellListeners.run`, then `MagicSpell.castSpell`, both in
 //! super::super::magic). Spells on scenery (the charge-orb listeners) and
-//! familiar specials are refused by name.
+//! familiar specials on a ground item or scenery are refused by name.
 use super::super::{P, host::Live, magic};
 use super::{Ctx, Node, err, refused};
 use crate::world::{
@@ -127,14 +127,30 @@ impl component::Context for Ctx<'_> {
         // getFamiliarManager().getFamiliar().executeSpecialMove(new
         // FamiliarSpecial(target, iface, child, item)) (super::super::familiars).
         let p = self.player_of(player)?;
-        let Some(entity) = Self::entity(target) else {
-            return refused(
-                "Familiar.executeSpecialMove on an item, a ground item or scenery (the non-combat familiars' specials are not ported)",
-            );
+        // An inventory item is the node and the item: the framework's
+        // special carries it as the item (with its slot) and no entity node.
+        let (entity, item) = match (target, item) {
+            (Node::Item(handle), Some(_)) => {
+                let handle = handle.read();
+                let item = crate::world::familiars::Item {
+                    id: handle.id(),
+                    amount: handle.amount(),
+                    slot: handle.index,
+                };
+                (None, Some(item))
+            }
+            _ => {
+                let Some(entity) = Self::entity(target) else {
+                    return refused(
+                        "Familiar.executeSpecialMove on a ground item or scenery (no ported familiar class takes one)",
+                    );
+                };
+                if item.is_some() {
+                    return refused("Familiar.executeSpecialMove with an item");
+                }
+                (Some(entity), None)
+            }
         };
-        if item.is_some() {
-            return refused("Familiar.executeSpecialMove with an item");
-        }
         let binding = |e: crate::world::familiars::Error| {
             crate::world::packet_handlers::Error::Binding(Some(format!("{e:?}")))
         };
@@ -142,8 +158,7 @@ impl component::Context for Ctx<'_> {
             .0
             .familiar_of_player(p.node())
             .ok_or(crate::world::packet_handlers::Error::Null)?;
-        let special =
-            crate::world::familiars::FamiliarSpecial::with(Some(entity), iface, child, None);
+        let special = crate::world::familiars::FamiliarSpecial::with(entity, iface, child, item);
         familiar
             .execute_special_move(self.0, &special)
             .map(|_| ())

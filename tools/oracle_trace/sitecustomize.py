@@ -7,6 +7,9 @@ line per file opened and per subprocess argument that names an existing path
 (javac sources, classpath entries), so the runner can check that a check's
 declared `inputs` cover what it actually read. It changes nothing a check
 does; without RS09_ORACLE_TRACE it is not installed.
+
+With RS09_ARTIFACT_CACHE set it also installs locked_downloads.py (beside this
+file): pinned jars come from one shared store and downloads retry HTTP 429.
 """
 import os
 import sys
@@ -73,3 +76,8 @@ def _install(log):
 
 if _LOG:
     _install(_LOG)
+
+if os.environ.get("RS09_ARTIFACT_CACHE"):
+    import locked_downloads
+
+    locked_downloads.install()

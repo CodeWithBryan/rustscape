@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original WanderingImplingDialogue content (wandering-impling-dialogue)"
+xtask = ["wandering-impling-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

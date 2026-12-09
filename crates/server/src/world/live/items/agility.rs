@@ -3341,3 +3341,59 @@ fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<bool> {
     }
     Ok(true)
 }
+
+/// ContentAPI calls of another content port (super::puro) that the
+/// grapples' host already binds, for one player.
+#[derive(Clone, Copy, Debug)]
+pub enum PlayerCall {
+    /// `forceMove(player, start, dest, startArrive, destArrive, null, anim)`.
+    ForceMove {
+        start: fm::Location,
+        dest: fm::Location,
+        start_arrive: i32,
+        dest_arrive: i32,
+        anim: i32,
+    },
+    /// `getInterfaceManager().openOverlay(new Component(id))`.
+    OpenOverlay(i32),
+    /// `getInterfaceManager().closeOverlay()`.
+    CloseOverlay,
+    /// `getInterfaceManager().close()`.
+    CloseInterface,
+    /// `PacketRepository.send(MinimapState, ...)`.
+    MinimapState(i32),
+}
+
+impl Live {
+    /// Runs one [`PlayerCall`] through the grapples' host.
+    pub fn content_player_call(
+        &mut self,
+        p: &P,
+        call: PlayerCall,
+    ) -> std::result::Result<(), String> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let done = match call {
+            PlayerCall::ForceMove {
+                start,
+                dest,
+                start_arrive,
+                dest_arrive,
+                anim,
+            } => gr::Host::force_move(
+                &mut host,
+                start,
+                dest,
+                start_arrive,
+                dest_arrive,
+                None,
+                anim,
+            ),
+            PlayerCall::OpenOverlay(id) => gr::Host::open_overlay(&mut host, id),
+            PlayerCall::CloseOverlay => gr::Host::close_overlay(&mut host),
+            PlayerCall::CloseInterface => gr::Host::close_interface(&mut host),
+            PlayerCall::MinimapState(state) => gr::Host::minimap_state(&mut host, state),
+        };
+        self.inner.drain(p);
+        done.map_err(|e| format!("{e:?}"))
+    }
+}

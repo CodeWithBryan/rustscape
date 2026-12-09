@@ -557,6 +557,15 @@ impl interfaces::Context for Inner {
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result.map(|_| ());
             }
+            // ImpBoxListener's onOpen(478) (super::items::imp_box).
+            if callback
+                .value::<super::items::imp_box::ImpBoxInterface>()
+                .is_some()
+            {
+                let p = self.current()?;
+                self.imp_box_open(&p);
+                return Ok(());
+            }
             // ToolLeprechaunInterface's onOpen(125)
             // (super::items::leprechaun): `openSingleTab(player, 126)`.
             if callback

@@ -320,6 +320,10 @@ impl Live {
                     self.brim_interact(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::PuroPush(player, object) => Some(
+                    self.puro_push(&P(player), &object)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::CloseDialogue(node) => self.player_of(node).map(|p| {
                     self.close_dialogue_of(&p)
                         .map(|_| ())

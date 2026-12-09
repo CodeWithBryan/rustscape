@@ -68,13 +68,20 @@ public final class W {
     public static final java.util.HashMap<String, kotlin.jvm.functions.Function2<Player, core.game.node.Node, Boolean>> handlers = new java.util.HashMap<>();
     /** The destination overrides (setDest) listeners registered, by "TYPE|id|option". */
     public static final java.util.HashMap<String, kotlin.jvm.functions.Function2<core.game.node.entity.Entity, core.game.node.Node, Location>> destinations = new java.util.HashMap<>();
+    /** The callbacks DialogueLabeller.exec kept, in order. */
+    public static final List<kotlin.jvm.functions.Function2<Player, NPC, kotlin.Unit>> execs = new ArrayList<>();
+    /** The onUseAnyWith handlers, by "TYPE|with id". */
+    public static final java.util.HashMap<String, kotlin.jvm.functions.Function3<Player, core.game.node.Node, core.game.node.Node, Boolean>> useAny = new java.util.HashMap<>();
+    /** The interface handlers InterfaceListeners registered (onOpen and on), by component id. */
+    public static final java.util.HashMap<Integer, kotlin.jvm.functions.Function2<Player, core.game.component.Component, Boolean>> ifaceOpen = new java.util.HashMap<>();
+    public static final java.util.HashMap<Integer, kotlin.jvm.functions.Function6<Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean>> ifaceOn = new java.util.HashMap<>();
     private static final java.util.IdentityHashMap<Object, Object> excluded = new java.util.IdentityHashMap<>();
     public static JSONObject state;
     public static JSONArray trace;
 
     public static void reset(JSONObject s) {
         state = s;
-        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear(); defined.clear(); handlers.clear(); destinations.clear(); trackers.clear();
+        npcs.clear(); sceneries.clear(); placed.clear(); grounds.clear(); world.clear(); hooks.clear(); registered.clear(); defined.clear(); handlers.clear(); destinations.clear(); ifaceOpen.clear(); ifaceOn.clear(); useAny.clear(); execs.clear(); trackers.clear();
         pulse = null;
         listener = null;
         excluded.clear();
@@ -114,6 +121,13 @@ public final class W {
         if (o instanceof NPC) return "n" + npcs.indexOf(o);
         if (o instanceof Scenery) return "s" + ((Scenery) o).serial;
         return o.getClass().getSimpleName();
+    }
+    /** The values as a JSON array. */
+    @SuppressWarnings("unchecked")
+    public static JSONArray array(Object... values) {
+        JSONArray a = new JSONArray();
+        for (Object v : values) a.add(v);
+        return a;
     }
     public static Object json(Object value) {
         // A Long is a System.currentTimeMillis() stamp (the pitfall's timestamps): the wall clock is not recorded.
@@ -159,6 +173,27 @@ public final class W {
     public static void add(Item item) {
         emit("add", item.getId(), item.getAmount());
         ((JSONObject) state.get("inv")).put(Integer.toString(item.getId()), (long) (held(item.getId()) + item.getAmount()));
+    }
+    /** The case's bank: "bankFull" refuses an add; "bankKeeps" refuses a removal. */
+    @SuppressWarnings("unchecked")
+    public static boolean bankAdd(int id, int amount) {
+        boolean ok = !flag("bankFull");
+        emit("bankAdd", id, amount, ok);
+        return ok;
+    }
+    public static boolean bankRemove(int id, int amount) {
+        boolean ok = !flag("bankKeeps");
+        emit("bankRemove", id, amount, ok);
+        return ok;
+    }
+    /** The case's inventory slots ("invSlots": slot -> [id, amount]); null for an empty slot. */
+    public static Item invSlot(int slot) {
+        JSONObject slots = (JSONObject) state.get("invSlots");
+        Object v = slots == null ? null : slots.get(Integer.toString(slot));
+        emit("invSlot", slot);
+        if (v == null) return null;
+        JSONArray a = (JSONArray) v;
+        return new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
     }
     public static boolean equipped(int id) {
         for (Object o : (JSONArray) state.get("equipment")) if (((Number) o).intValue() == id) return true;

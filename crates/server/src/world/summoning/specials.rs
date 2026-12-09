@@ -19,10 +19,14 @@
 
 pub mod combat;
 pub mod drops;
+pub mod handlers;
+pub mod items;
+pub mod kotlin;
 pub mod other;
+pub mod plugins;
 pub mod support;
 pub use combat::{Battle, Counter, Void};
-pub use other::{allowed, gaze_skill, is_charged, owner_special_graphics, text};
+pub use other::{gaze_skill, is_charged, owner_special_graphics};
 
 /// A tile.
 pub type Loc = [i32; 3];
@@ -109,6 +113,13 @@ pub struct Projectile {
     pub speed: Option<i32>,
 }
 
+/// The `core.api.Container` a `removeItem` names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holder {
+    Inventory,
+    Bank,
+}
+
 /// `CombatStyle` as the classes name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
@@ -145,6 +156,26 @@ pub enum SpecialPulse<N> {
     CallToArms { owner: N, counter: Counter },
     /// `MacawNPC`'s `Pulse(5, owner)`: the herb under the macaw.
     Macaw { familiar: N, owner: N, herb: i32 },
+    /// `DesertWyrmNPC`'s burrow handler's `Pulse(1, player, familiar)`:
+    /// the wyrm goes invisible at the fourth run and is called back with
+    /// the rock's ore at the eighth.
+    Burrow {
+        player: N,
+        familiar: N,
+        reward: i32,
+        counter: Counter,
+    },
+    /// `ForgeRegentFiremake`'s and `PyreLordFiremake`'s `Pulse(ticks,
+    /// player, familiar)`: the log on the ground (a kept token) lit.
+    Firemake {
+        player: N,
+        familiar: N,
+        ground: usize,
+        log: Option<i32>,
+    },
+    /// `DreadfowlNPC`'s `Pulse(ticks, this, target)`: a magic hit of up to
+    /// 3 from the owner.
+    Dreadfowl { familiar: N, target: N, owner: N },
     /// `FruitBatNPC`'s `Pulse(4, this)`: the fruit around the owner.
     FruitBat {
         familiar: N,
@@ -271,6 +302,18 @@ pub enum Class {
     SpiritSpider,
     Macaw,
     FruitBat,
+    // ---- the classes of `items` (see there)
+    SpiritCobra,
+    PackYak,
+    Bunyip,
+    PyreLord,
+    // ---- the classes of `kotlin` (see there)
+    AbyssalTitan,
+    SpiritGraahk,
+    // ---- the classes of `handlers` (see there)
+    Dreadfowl,
+    IronTitan,
+    SteelTitan,
 }
 
 /// The three `ElementalTitanNPC` classes.
@@ -334,14 +377,16 @@ impl Class {
     /// Every class, in the class scan's order of the pinned build
     /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
     /// their `newInstance` order).
-    pub const ALL: [Class; 65] = [
+    pub const ALL: [Class; 74] = [
         Class::AbyssalLurker,
         Class::AbyssalParasite,
+        Class::AbyssalTitan,
         Class::AlbinoRat,
         Class::ArcticBear,
         Class::BarkerToad,
         Class::BloatedLeech,
         Class::BullAnt,
+        Class::Bunyip,
         Class::Cockatrice(Gaze::Cockatrice),
         Class::Cockatrice(Gaze::Guthatrice),
         Class::Cockatrice(Gaze::Zamatrice),
@@ -350,6 +395,7 @@ impl Class {
         Class::Cockatrice(Gaze::Vulatrice),
         Class::Cockatrice(Gaze::Saratrice),
         Class::DesertWyrm,
+        Class::Dreadfowl,
         Class::EvilTurnip,
         Class::ElementalTitan(Element::Fire),
         Class::ForgeRegent,
@@ -362,6 +408,7 @@ impl Class {
         Class::HoneyBadger,
         Class::Ibis,
         Class::ElementalTitan(Element::Ice),
+        Class::IronTitan,
         Class::KaramthulhuOverlord,
         Class::LavaTitan,
         Class::Macaw,
@@ -374,10 +421,14 @@ impl Class {
         Class::Minotaur(Metal::Rune),
         Class::ElementalTitan(Element::Moss),
         Class::ObsidianGolem,
+        Class::PackYak,
         Class::PrayingMantis,
+        Class::PyreLord,
         Class::RavenousLocust,
         Class::SmokeDevil,
+        Class::SpiritCobra,
         Class::SpiritDagannoth,
+        Class::SpiritGraahk,
         Class::SpiritJelly,
         Class::SpiritKalphite,
         Class::SpiritKyatt,
@@ -388,6 +439,7 @@ impl Class {
         Class::SpiritTerrorbird,
         Class::SpiritTzKih,
         Class::SpiritWolf,
+        Class::SteelTitan,
         Class::StrangerPlant,
         Class::SwampTitan,
         Class::TalonBeast,
@@ -478,6 +530,11 @@ impl Class {
             | Class::ForgeRegent
             | Class::Void(_) => combat::name(self),
             Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::name(self),
+            Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
+                items::name(self)
+            }
+            Class::AbyssalTitan | Class::SpiritGraahk => kotlin::name(self),
+            Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => handlers::name(self),
             Class::Cockatrice(gaze) => match gaze {
                 Gaze::Cockatrice => {
                     "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
@@ -649,6 +706,11 @@ impl Class {
             | Class::ForgeRegent
             | Class::Void(_) => combat::construction(self),
             Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::construction(self),
+            Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
+                items::construction(self)
+            }
+            Class::AbyssalTitan | Class::SpiritGraahk => kotlin::construction(self),
+            Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => handlers::construction(self),
             other => other::construction(other),
         }
     }
@@ -884,6 +946,120 @@ pub trait Host {
     /// One `nextInt(bound)` of `Collections.shuffle`'s random (unrecorded).
     fn shuffle_draw(&mut self, bound: i32) -> Result<i32>;
 
+    /// `Container.replace(item, slot)` of the player's inventory.
+    fn inventory_replace(&mut self, player: &Self::Node, item: Item, slot: i32) -> Result<()>;
+    /// `item.getDefinition().getConfiguration(BANKABLE, true)` (unrecorded).
+    fn bankable(&mut self, id: i32) -> Result<bool>;
+    /// `item.getDefinition().isUnnoted()` (unrecorded).
+    fn unnoted(&mut self, id: i32) -> Result<bool>;
+    /// `item.getNoteChange()` (unrecorded).
+    fn note_change(&mut self, id: i32) -> Result<i32>;
+    /// `ContentAPI.addItem(player, id, amount, Container.BANK)`.
+    fn bank_add(&mut self, player: &Self::Node, id: i32, amount: i32) -> Result<bool>;
+    /// `ContentAPI.removeItem(player, item, container)`.
+    fn container_remove(&mut self, player: &Self::Node, holder: Holder, item: Item)
+    -> Result<bool>;
+    /// `PlayerMonitor.log(player, LogType.DUPE_ALERT, text)`.
+    fn dupe_alert(&mut self, player: &Self::Node, text: &str) -> Result<()>;
+    /// `player.getDialogueInterpreter().close()`.
+    fn close_dialogue(&mut self, player: &Self::Node) -> Result<()>;
+    /// `Consumables.getConsumableById(id).getConsumable() != null`; a
+    /// missing entry is `Error::Null`.
+    fn cooked_consumable(&mut self, id: i32) -> Result<bool>;
+    /// `CookableItems.forId(id).level`; a missing row is `Error::Null`.
+    fn cook_level(&mut self, id: i32) -> Result<i32>;
+    /// `getConsumableById(id).getConsumable().getHealthEffectValue(player)`.
+    fn health_effect(&mut self, player: &Self::Node, id: i32) -> Result<i32>;
+    /// `JewelleryCrafting.open(player)`.
+    fn open_jewellery(&mut self, player: &Self::Node) -> Result<()>;
+
+    // ---- the Kotlin classes (`kotlin`)
+    /// `amountInInventory(player, id)` (`player.inventory.getAmount(id)`).
+    fn inventory_amount(&mut self, player: &Self::Node, id: i32) -> Result<i32>;
+    /// The beast of burden's `container.getAmount(id)`.
+    fn burden_amount(&mut self, id: i32) -> Result<i32>;
+    /// The beast of burden's `container.remove(item)`.
+    fn burden_remove(&mut self, item: Item) -> Result<bool>;
+    /// `player.bank.hasSpaceFor(items...)`.
+    fn bank_has_space(&mut self, player: &Self::Node, items: &[Item]) -> Result<bool>;
+
+    /// `player.getFamiliarManager().isOwner(this)` (the manager's "This is
+    /// not your familiar." for a player with another familiar included).
+    fn is_owner(&mut self, player: &Self::Node) -> Result<bool>;
+    /// `npc.getLocks().isMovementLocked()`.
+    fn movement_locked(&mut self, entity: &Self::Node) -> Result<bool>;
+    /// `ContentAPI.isPoisoned(entity)`.
+    fn is_poisoned(&mut self, entity: &Self::Node) -> Result<bool>;
+    /// `npc.setInvisible(invisible)`.
+    fn set_invisible(&mut self, entity: &Self::Node, invisible: bool) -> Result<()>;
+    /// `RegionManager.getObject(location)`: the object's id and `getName()`.
+    fn scenery_at(&mut self, location: Loc) -> Result<Option<(i32, String)>>;
+
+    /// `animation.getDefinition().getDurationTicks()`.
+    fn animation_ticks(&mut self, id: i32) -> Result<i32>;
+    /// `entity.getZoneMonitor().isInZone(name)`.
+    fn in_zone(&mut self, entity: &Self::Node, name: &str) -> Result<bool>;
+    /// `entity.moveStep()`.
+    fn move_step(&mut self, entity: &Self::Node) -> Result<()>;
+    /// `entity.faceLocation(location)`.
+    fn face_location(&mut self, entity: &Self::Node, location: Loc) -> Result<()>;
+    /// `GroundItemManager.create(item, location, player)`, kept for the
+    /// pulse that reads it: a token of the ground item.
+    fn ground_item_kept(&mut self, item: Item, location: Loc, player: &Self::Node)
+    -> Result<usize>;
+    /// `ground.isActive()` of a kept ground item.
+    fn ground_active(&mut self, ground: usize) -> Result<bool>;
+    /// `GroundItemManager.destroy(ground)` of a kept ground item (the token
+    /// is forgotten).
+    fn ground_destroy(&mut self, ground: usize) -> Result<()>;
+    /// `SceneryBuilder.add(new Scenery(fire, location), life,
+    /// FireMakingPulse.getAsh(player, log, object))`: the fire and the ashes
+    /// it leaves for the player.
+    fn add_fire(&mut self, player: &Self::Node, fire: i32, location: Loc, life: i32) -> Result<()>;
+    /// `player.getAchievementDiaryManager().finishTask(player, type, level,
+    /// task)` (the type's ordinal).
+    fn finish_diary(&mut self, player: &Self::Node, kind: i32, level: i32, task: i32)
+    -> Result<()>;
+
+    /// `entity.getProperties().getCombatPulse().isAttacking()`.
+    fn is_attacking(&mut self, entity: &Self::Node) -> Result<bool>;
+    /// `entity.inCombat()`.
+    fn in_combat(&mut self, entity: &Self::Node) -> Result<bool>;
+    /// `entity.getProperties().getCombatPulse().getNextAttack()`.
+    fn next_attack_tick(&mut self, entity: &Self::Node) -> Result<i32>;
+    /// `CombatStyle.MAGIC.getSwingHandler().canSwing(entity, victim)`.
+    fn magic_can_swing(
+        &mut self,
+        entity: &Self::Node,
+        victim: Option<&Self::Node>,
+    ) -> Result<crate::world::combat_swing::InteractionType>;
+    /// The running swing handler's base class `canSwing` (`super`).
+    fn super_can_swing(
+        &mut self,
+        entity: &Self::Node,
+        victim: &Self::Node,
+    ) -> Result<crate::world::combat_swing::InteractionType>;
+    /// The running swing handler's base class `swing` (`super`).
+    fn super_swing(
+        &mut self,
+        entity: &Self::Node,
+        victim: Option<&Self::Node>,
+        state: &mut Self::State,
+    ) -> Result<i32>;
+    /// The running swing handler's `isAccurateImpact(entity, victim)`.
+    fn handler_accurate_impact(&mut self, entity: &Self::Node, victim: &Self::Node)
+    -> Result<bool>;
+    /// The running swing handler's `calculateHit(entity, victim, 1.0)`.
+    fn handler_calculate_hit(&mut self, entity: &Self::Node, victim: &Self::Node) -> Result<i32>;
+    /// The running `MultiSwingHandler`'s `getCurrent().getStyle()`.
+    fn handler_current_style(&mut self) -> Result<Option<Style>>;
+    /// `state.setMaximumHit(max)`.
+    fn set_maximum_hit(&mut self, state: &mut Self::State, max: i32) -> Result<()>;
+    /// `state.setStyle(style)`.
+    fn set_style(&mut self, state: &mut Self::State, style: Option<Style>) -> Result<()>;
+    /// `s.setTargets(states)` with `s` first.
+    fn set_targets(&mut self, state: &mut Self::State, extra: Vec<Self::State>) -> Result<()>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
@@ -1081,6 +1257,13 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
         | Class::ForgeRegent
         | Class::Void(_) => combat::special_move(h, class, node),
         Class::SpiritSpider | Class::Macaw | Class::FruitBat => drops::special_move(h, class),
+        Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
+            items::special_move(h, class, items::Node::Entity(node))
+        }
+        Class::AbyssalTitan | Class::SpiritGraahk => kotlin::special_move(h, class, node, false),
+        Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => {
+            handlers::special_move(h, class, node, false)
+        }
         other => other::special_move(h, other, node),
     }
 }
@@ -1238,6 +1421,23 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
             h.stun(target, 4)?;
             Ok(true)
         }
+        SpecialPulse::Burrow {
+            player,
+            familiar,
+            reward,
+            counter,
+        } => plugins::burrow_pulse(h, player, familiar, *reward, counter),
+        SpecialPulse::Dreadfowl {
+            familiar,
+            target,
+            owner,
+        } => handlers::dreadfowl_pulse(h, familiar, target, owner),
+        SpecialPulse::Firemake {
+            player,
+            familiar,
+            ground,
+            log,
+        } => plugins::firemake_pulse(h, player, familiar, *ground, *log),
         SpecialPulse::Ibis { owner } => {
             for _ in 0..2 {
                 let at = h.location(owner)?.ok_or(Error::Null)?;
@@ -1356,6 +1556,9 @@ pub fn passive_action<H: Host>(h: &mut H, class: Class) -> Result<()> {
 /// The class's `visualizeSpecialMove()` override, if it has one (true when
 /// it ran in place of `Familiar`'s).
 pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
+    if items::visualize_override(h, class)? || kotlin::visualize_override(h, class)? {
+        return Ok(true);
+    }
     match class {
         Class::GraniteCrab => {
             let owner = h.owner()?;
@@ -1379,6 +1582,24 @@ pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
     }
 }
 
+/// The class's `getText()`: the graahk draws its text; every other class
+/// answers its constant (`Familiar`'s "" unless overridden).
+pub fn text<H: Host>(h: &mut H, class: Class) -> Result<String> {
+    match kotlin::text(h, class)? {
+        Some(text) => Ok(text),
+        None => Ok(other::text(class).to_owned()),
+    }
+}
+
+/// The class's `isAllowed(owner, item)` override before `super.isAllowed`:
+/// false (after the message) refuses, true goes on to `BurdenBeast`'s.
+pub fn allowed<H: Host>(h: &mut H, class: Class, item: Item) -> Result<bool> {
+    match kotlin::allowed(h, class, item)? {
+        Some(go) => Ok(go),
+        None => other::allowed(h, class, item),
+    }
+}
+
 /// The class's `handleFamiliarTick()` body (`Familiar`'s is empty).
 pub fn familiar_tick<H: Host>(h: &mut H, class: Class) -> Result<()> {
     combat::familiar_tick(h, class)?;
@@ -1388,7 +1609,31 @@ pub fn familiar_tick<H: Host>(h: &mut H, class: Class) -> Result<()> {
 /// The field initializers the class's constructor runs (a prototype's and
 /// each `construct`ed instance's).
 pub fn constructed<H: Host>(h: &mut H, class: Class) -> Result<()> {
-    drops::constructed(h, class)
+    drops::constructed(h, class)?;
+    items::constructed(h, class)
+}
+
+/// The class's `specialMove(special)` for a special whose node is an
+/// inventory item (the 662 packet on an item): the item classes take it;
+/// `None` for every other class (not ported: the live world refuses it by
+/// name).
+pub fn special_move_on_item<H: Host>(
+    h: &mut H,
+    class: Class,
+    item: items::ItemNode,
+) -> Option<Result<bool>> {
+    if kotlin::is_kotlin_class(class) {
+        return Some(kotlin::special_move(h, class, None, true));
+    }
+    if handlers::is_handler_class(class) {
+        return Some(handlers::special_move(h, class, None, true));
+    }
+    items::is_item_class(class).then(|| items::special_move(h, class, items::Node::Item(item)))
+}
+
+/// What the class's `tick()` override does after `super.tick()`.
+pub fn ticked<H: Host>(h: &mut H, class: Class) -> Result<()> {
+    items::ticked(h, class)
 }
 
 /// The class's `adjustPlayerBattle(state)` (`Familiar`'s is empty).

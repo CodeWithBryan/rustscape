@@ -8,13 +8,22 @@ public class Player extends Entity {
     public void setAttribute(String name, Object value) { W.emit("set_attribute", key, name, value); attributes.put(name, value); }
     public <T> T getAttribute(String name, T fail) { Object v = attributes.get(name); return v == null ? fail : (T) v; }
     public core.game.container.Container getInventory() { return new core.game.container.Container(key, "inventory"); }
+    public core.game.container.Container getBank() { return new core.game.container.Container(key, "bank"); }
     public core.game.container.Container getEquipment() { return new core.game.container.Container(key, "equipment"); }
-    public content.global.skill.summoning.familiar.FamiliarManager getFamiliarManager() { throw new UnsupportedOperationException(); }
-    public AchievementDiaryManager getAchievementDiaryManager() { throw new UnsupportedOperationException(); }
+    public content.global.skill.summoning.familiar.FamiliarManager getFamiliarManager() { return new content.global.skill.summoning.familiar.FamiliarManager(this); }
+    public AchievementDiaryManager getAchievementDiaryManager() { return new AchievementDiaryManager(); }
     public static final class AchievementDiaryManager {
-        public void finishTask(Player player, core.game.node.entity.player.link.diary.DiaryType type, int level, int task) { throw new UnsupportedOperationException(); }
+        public void finishTask(Player player, core.game.node.entity.player.link.diary.DiaryType type, int level, int task) {
+            W.emit("finish_diary", player.key, type.ordinal(), level, task);
+        }
     }
     public void sendMessage(String text) { W.emit("message", key, text); }
+    public DialogueInterpreter getDialogueInterpreter() { return new DialogueInterpreter(this); }
+    public static final class DialogueInterpreter {
+        private final Player p;
+        DialogueInterpreter(Player p) { this.p = p; }
+        public boolean close() { W.emit("close_dialogue", p.key); return true; }
+    }
     public Settings getSettings() { return new Settings(this); }
     public static final class Settings {
         private final Player p;

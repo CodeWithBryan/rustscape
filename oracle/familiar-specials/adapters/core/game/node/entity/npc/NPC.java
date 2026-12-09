@@ -8,7 +8,11 @@ public class NPC extends Entity {
     public NPC(int id, Location location) { this.id = id; this.location = location; }
     public int getId() { return id; }
     public void setInvisible(boolean invisible) { W.emit("set_invisible", key, invisible); }
-    public Locks getLocks() { return new Locks(); }
-    public static final class Locks { public boolean isMovementLocked() { throw new UnsupportedOperationException(); } }
+    public Locks getLocks() { return new Locks(this); }
+    public static final class Locks {
+        private final NPC npc;
+        Locks(NPC npc) { this.npc = npc; }
+        public boolean isMovementLocked() { W.emit("movement_locked", npc.key); return W.flag("movementLocked"); }
+    }
     public int getWalkRadius() { return W.walkRadius(key); }
 }
