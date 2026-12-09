@@ -196,6 +196,7 @@ public final class Oracle {
                     }
                     case "configure":
                         core.game.interaction.UseWithHandler.last = null;
+                        core.game.interaction.OptionHandler.last = null;
                         familiar.configure();
                         break;
                     case "usewith": {
@@ -205,6 +206,17 @@ public final class Oracle {
                         item.setSlot(((Number) a.get(2)).intValue());
                         item.key = "i";
                         value = core.game.interaction.UseWithHandler.last.handle(new core.game.interaction.NodeUsageEvent(owner, item, familiar));
+                        break;
+                    }
+                    case "option": {
+                        // The configured option handler: a player (the owner or another) clicks the option on the familiar.
+                        Player clicker = owner;
+                        if ("q".equals(op.get("player"))) {
+                            clicker = new Player();
+                            clicker.key = "q";
+                            setLocation(clicker, W.location("q"));
+                        }
+                        value = core.game.interaction.OptionHandler.last.handle(clicker, familiar, (String) op.get("option"));
                         break;
                     }
                     case "ticks":

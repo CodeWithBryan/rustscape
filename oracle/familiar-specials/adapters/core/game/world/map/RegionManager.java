@@ -1,6 +1,7 @@
 package core.game.world.map;
 import oracle.W;
-// RegionManager.getObject(location): recorded; an object stands on the case's declared tiles.
+// RegionManager.getObject(location): recorded; an object stands on the case's declared tiles ([x, y, z] or
+// [x, y, z, id, name]; a bare tile is id 0 named "").
 // getLocalEntities: the case's declared entities.
 public final class RegionManager {
     public static boolean isTeleportPermitted(Location l) {
@@ -15,7 +16,9 @@ public final class RegionManager {
     }
     public static core.game.node.scenery.Scenery getObject(Location l) {
         W.emit("object_at", l.getX(), l.getY(), l.getZ());
-        return W.objectAt(l) ? new core.game.node.scenery.Scenery(0, "", l) : null;
+        org.json.simple.JSONArray row = W.objectRow(l);
+        if (row == null) return null;
+        return row.size() > 3 ? new core.game.node.scenery.Scenery(((Number) row.get(3)).intValue(), (String) row.get(4), l) : new core.game.node.scenery.Scenery(0, "", l);
     }
     // getLocalEntities(location, distance): recorded; the case's "local" keys, as a new mutable list.
     public static java.util.List<core.game.node.entity.Entity> getLocalEntities(Location l, int distance) {

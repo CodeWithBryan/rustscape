@@ -383,7 +383,12 @@ impl Host for World {
             .state
             .get("objects")
             .and_then(Value::as_array)
-            .is_some_and(|tiles| tiles.iter().any(|t| *t == json!(l))))
+            .is_some_and(|tiles| {
+                tiles
+                    .iter()
+                    .filter_map(Value::as_array)
+                    .any(|t| t[..3] == [json!(l[0]), json!(l[1]), json!(l[2])])
+            }))
     }
     fn ground_item(&mut self, item: Item, l: Loc, player: &String) -> Result<()> {
         self.emit(json!([
@@ -752,6 +757,41 @@ impl Host for World {
         self.emit(json!(["bank_has_space", player, row]));
         Ok(!self.flag("noSpace"))
     }
+    fn is_owner(&mut self, player: &String) -> Result<bool> {
+        self.emit(json!(["is_owner", player, "f"]));
+        Ok(player == "p" && !self.flag("notOwner"))
+    }
+    fn movement_locked(&mut self, entity: &String) -> Result<bool> {
+        self.emit(json!(["movement_locked", entity]));
+        Ok(self.flag("movementLocked"))
+    }
+    fn is_poisoned(&mut self, entity: &String) -> Result<bool> {
+        self.emit(json!(["is_poisoned", entity]));
+        Ok(self.flag("poisoned"))
+    }
+    fn set_invisible(&mut self, entity: &String, invisible: bool) -> Result<()> {
+        self.emit(json!(["set_invisible", entity, invisible]));
+        Ok(())
+    }
+    fn scenery_at(&mut self, l: Loc) -> Result<Option<(i32, String)>> {
+        self.emit(json!(["object_at", l[0], l[1], l[2]]));
+        let row = self
+            .state
+            .get("objects")
+            .and_then(Value::as_array)
+            .and_then(|rows| {
+                rows.iter()
+                    .filter_map(Value::as_array)
+                    .find(|t| t[..3] == [json!(l[0]), json!(l[1]), json!(l[2])])
+            });
+        Ok(row.map(|t| match t.get(3) {
+            Some(id) => (
+                id.as_i64().unwrap() as i32,
+                t[4].as_str().unwrap().to_owned(),
+            ),
+            None => (0, String::new()),
+        }))
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
@@ -874,7 +914,24 @@ pub fn replay(case: &Value) -> Value {
                 if let Some(((id, kind), _)) = specials::plugins::use_handler(class) {
                     w.emit(json!(["add_use_handler", id, kind]));
                 }
+                use specials::plugins::OptionKey;
+                match specials::plugins::option_handler(class) {
+                    Some((name, option, OptionKey::Definitions(ids))) => {
+                        w.emit(json!(["define_plugin", name]));
+                        for id in ids {
+                            w.emit(json!(["npc_handler", id, format!("option:{option}")]));
+                        }
+                    }
+                    Some((_, option, OptionKey::Global)) => {
+                        w.emit(json!(["npc_option_handler", option]));
+                    }
+                    None => {}
+                }
                 Ok(Value::Null)
+            }
+            "option" => {
+                let player = op["player"].as_str().unwrap().to_owned();
+                specials::plugins::option(&mut w, class, &player).map(Value::from)
             }
             "usewith" => {
                 let a = op["item"].as_array().unwrap();

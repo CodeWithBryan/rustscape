@@ -87,6 +87,7 @@ UNMODIFIED = [
     FAMILIAR + "PyreLordNPC.java",
     FAMILIAR + "AbyssalTitanNPC.kt",
     FAMILIAR + "SpiritGraahkNPC.kt",
+    "content/global/skill/gather/mining/MiningNode.java",
     "core/game/node/item/WeightedChanceItem.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
@@ -175,7 +176,14 @@ SCOPE = (
     "(getAmount, remove) and the bank's hasSpaceFor are recording adapters. "
     "GiantEntNPC's and BunyipNPC's configureFamiliar use-with handlers are driven through configureFamiliar (UseWithHandler.addHandler "
     "records the key and keeps the handler) and handle(new NodeUsageEvent(owner, the case's item, the familiar)); "
-    "Projectile.create(source, victim, id) records its fixed heights and delay with the distance-based speed as null."
+    "Projectile.create(source, victim, id) records its fixed heights and delay with the distance-based speed as null. "
+    "DesertWyrmNPC's, UnicornStallionNPC's, SmokeDevilNPC's and VoidTorcherNPC's configureFamiliar option handlers are driven "
+    "through configureFamiliar (ClassScanner.definePlugin records the class and calls newInstance; NPCDefinition's "
+    "getHandlers().put and setOptionHandler record the key and keep the handler) and handle(the owner or another player, the "
+    "familiar, the option), with the submitted burrow pulse run; MiningNode is compiled unchanged (ServerConstants and "
+    "Repository are compile-only stubs), Direction.get is spliced verbatim, and FamiliarManager.isOwner, the NPC's "
+    "isMovementLocked, ContentAPI.isPoisoned, setInvisible and RegionManager.getObject (the case's declared tiles with an "
+    "optional object id and name) are recording adapters."
 )
 
 
@@ -211,6 +219,7 @@ def splices():
         "/* ROLL_WEIGHTED */": c.method(read(SERVER / "core/tools/RandomFunction.java"), "public static Item rollWeightedChanceTable(List<WeightedChanceItem> table)"),
         "/* EQUIPMENT_SLOTS */": re.search(r"public static final int SLOT_HAT = 0,[^;]*;", read(SERVER / "core/game/container/impl/EquipmentContainer.java")).group(),
         "/* LOGICAL_DIRECTION */": c.method(direction, "public static Direction getLogicalDirection(Location location, Location l)"),
+        "/* DIRECTION_GET */": c.method(direction, "public static Direction get(int rotation)"),
         "/* FISH */": fish_constants(),
         "/* GEMS */": gem_constants(),
         "/* WINTER_STORAGE_ITEM */": re.search(r"WINTER_STORAGE_SCROLL\(\d+, (\d+),", read(SERVER / "content/global/skill/summoning/SummoningScroll.java")).group(1),

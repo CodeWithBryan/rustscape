@@ -10,7 +10,7 @@ fun playAudio(player: Player, sound: Int) { W.emit("play_audio", player.key, sou
 fun applyPoison(entity: Entity, source: Entity, severity: Int) { W.emit("apply_poison", entity.key, source.key, severity) }
 fun curePoison(entity: Entity) { W.emit("cure_poison", entity.key) }
 fun removeTimer(entity: Entity, identifier: String) { W.emit("remove_timer", entity.key, identifier) }
-fun isPoisoned(entity: Entity): Boolean { throw UnsupportedOperationException() }
+fun isPoisoned(entity: Entity): Boolean { W.emit("is_poisoned", entity.key); return W.flag("poisoned") }
 fun addItem(player: Player, id: Int, amount: Int = 1, container: Container = Container.INVENTORY): Boolean {
     W.emit("bank_add", player.key, id, amount)
     return !W.flag("bankAddFails")

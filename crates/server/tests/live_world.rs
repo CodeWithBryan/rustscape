@@ -1989,6 +1989,7 @@ async fn drive(
                 "familiaritems" => familiar_items_scenario(address, saves).await,
                 "familiarkotlin" => familiar_kotlin_scenario(address, saves).await,
                 "familiaruse" => familiar_use_scenario(address, saves).await,
+                "familiaroptions" => familiar_options_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
@@ -2117,6 +2118,7 @@ async fn drive(
     familiar_items_scenario(address, saves).await;
     familiar_kotlin_scenario(address, saves).await;
     familiar_use_scenario(address, saves).await;
+    familiar_options_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
@@ -18298,6 +18300,135 @@ async fn familiar_use_scenario(address: std::net::SocketAddr, saves: &std::path:
         "famuse: the bunyip transmuted the fish ({} water runes)",
         held(&one, 555)
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The familiar classes' configureFamiliar option handlers
+/// (docs/summoning.md, "Option handlers"), from a save at the Lumbridge
+/// swamp mine that is poisoned (a saved Poison timer of severity 10):
+/// - the unicorn stallion's "Cure" (option 5) cures the poison and takes 2
+///   summoning points; a second "Cure" says "You are not poisoned.";
+/// - the desert wyrm's "Burrow" (option 3) digs into the rocks around the
+///   owner and comes back with the ore on the ground next to it;
+/// - the smoke devil's "Flames" (option 5) does nothing (the original's
+///   `// TODO:`), and the arrival does not answer "Nothing interesting
+///   happens.".
+async fn familiar_options_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const ORES: [i32; 9] = [434, 436, 438, 440, 442, 444, 447, 449, 453];
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famopts",
+        [3226, 3146, 0],
+        &[(0, 12039, 1), (1, 12049, 1), (2, 12085, 1)],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            for skill in [3, 6, 23] {
+                save["skills"][skill]["static"] = Value::String("99".into());
+                save["skills"][skill]["dynamic"] = Value::String("99".into());
+            }
+            save["core_data"]["timers"] =
+                serde_json::json!({"poison": {"source-uid": "-1", "severity": "10"}});
+        },
+    );
+    let mut one = enter(address, "famopts").await;
+    let said = |c: &Client, from: usize, f: &dyn Fn(&str) -> bool| {
+        c.messages[from..].iter().any(|(_, m)| f(m))
+    };
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) -> usize {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+        nearest_npcs(one, &[npc])[0].0
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // Unicorn stallion: Cure.
+    let unicorn = summon(&mut one, 12039, 6822, "the unicorn stallion summoned").await;
+    let points = one
+        .skills
+        .get(&23)
+        .map(|s| s.0)
+        .expect("the summoning level");
+    one.send(npc_option(5, unicorn as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the poison cured", |c| {
+        c.skills.get(&23).map(|s| s.0) == Some(points - 2)
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(npc_option(5, unicorn as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the second cure refused", |c| {
+        said(c, from, &|m| m == "You are not poisoned.")
+    })
+    .await;
+    eprintln!(
+        "famopts: the unicorn stallion cured the poison (summoning {points} -> {})",
+        points - 2
+    );
+    dismiss(&mut one, 6822, "the unicorn stallion dismissed").await;
+
+    // Desert wyrm: Burrow.
+    let wyrm = summon(&mut one, 12049, 6831, "the desert wyrm summoned").await;
+    let from = one.messages.len();
+    one.send(npc_option(3, wyrm as i32)).await;
+    let ore_near = |c: &Client| -> Option<i32> {
+        let [x, y, z] = c.position();
+        for dx in -4..=4 {
+            for dy in -4..=4 {
+                if let Some(id) = c
+                    .ground_ids([x + dx, y + dy, z])
+                    .into_iter()
+                    .find(|id| ORES.contains(id))
+                {
+                    return Some(id);
+                }
+            }
+        }
+        None
+    };
+    one.until_pinging(Duration::from_secs(20), "the wyrm's ore", |c| {
+        ore_near(c).is_some()
+    })
+    .await;
+    assert!(
+        !said(&one, from, &|m| m
+            .starts_with("There are no rocks around here")),
+        "the burrow's messages: {:?}",
+        &one.messages[from..]
+    );
+    eprintln!(
+        "famopts: the desert wyrm burrowed and left ore {:?}",
+        ore_near(&one)
+    );
+    dismiss(&mut one, 6831, "the desert wyrm dismissed").await;
+
+    // Smoke devil: Flames does nothing.
+    let devil = summon(&mut one, 12085, 6865, "the smoke devil summoned").await;
+    let from = one.messages.len();
+    one.send(npc_option(5, devil as i32)).await;
+    one.pump(Duration::from_secs(4)).await;
+    assert!(
+        !said(&one, from, &|m| m == "Nothing interesting happens."),
+        "the flames' messages: {:?}",
+        &one.messages[from..]
+    );
+    eprintln!("famopts: the smoke devil's flames did nothing");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

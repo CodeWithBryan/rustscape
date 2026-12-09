@@ -155,6 +155,15 @@ pub enum SpecialPulse<N> {
     CallToArms { owner: N, counter: Counter },
     /// `MacawNPC`'s `Pulse(5, owner)`: the herb under the macaw.
     Macaw { familiar: N, owner: N, herb: i32 },
+    /// `DesertWyrmNPC`'s burrow handler's `Pulse(1, player, familiar)`:
+    /// the wyrm goes invisible at the fourth run and is called back with
+    /// the rock's ore at the eighth.
+    Burrow {
+        player: N,
+        familiar: N,
+        reward: i32,
+        counter: Counter,
+    },
     /// `FruitBatNPC`'s `Pulse(4, this)`: the fruit around the owner.
     FruitBat {
         familiar: N,
@@ -953,6 +962,18 @@ pub trait Host {
     /// `player.bank.hasSpaceFor(items...)`.
     fn bank_has_space(&mut self, player: &Self::Node, items: &[Item]) -> Result<bool>;
 
+    /// `player.getFamiliarManager().isOwner(this)` (the manager's "This is
+    /// not your familiar." for a player with another familiar included).
+    fn is_owner(&mut self, player: &Self::Node) -> Result<bool>;
+    /// `npc.getLocks().isMovementLocked()`.
+    fn movement_locked(&mut self, entity: &Self::Node) -> Result<bool>;
+    /// `ContentAPI.isPoisoned(entity)`.
+    fn is_poisoned(&mut self, entity: &Self::Node) -> Result<bool>;
+    /// `npc.setInvisible(invisible)`.
+    fn set_invisible(&mut self, entity: &Self::Node, invisible: bool) -> Result<()>;
+    /// `RegionManager.getObject(location)`: the object's id and `getName()`.
+    fn scenery_at(&mut self, location: Loc) -> Result<Option<(i32, String)>>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
@@ -1311,6 +1332,12 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
             h.stun(target, 4)?;
             Ok(true)
         }
+        SpecialPulse::Burrow {
+            player,
+            familiar,
+            reward,
+            counter,
+        } => plugins::burrow_pulse(h, player, familiar, *reward, counter),
         SpecialPulse::Ibis { owner } => {
             for _ in 0..2 {
                 let at = h.location(owner)?.ok_or(Error::Null)?;

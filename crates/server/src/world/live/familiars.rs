@@ -2214,21 +2214,29 @@ impl fm::Host for Live {
                 .add_handler(id, kind, &handler);
             return Ok(());
         }
+        if let Class::Content(class) = familiar.class()
+            && let Some((name, option, key)) = sp::plugins::option_handler(class)
+        {
+            let key_name = format!("option:{option}");
+            match key {
+                // ClassScanner.definePlugin(handler): its newInstance puts
+                // the handler into the class's NPC definitions.
+                sp::plugins::OptionKey::Definitions(ids) => {
+                    for &id in ids {
+                        self.put_content_npc_handler(id, &key_name, name);
+                    }
+                }
+                // NPCDefinition.setOptionHandler(option, handler): a new
+                // handler object each time.
+                sp::plugins::OptionKey::Global => {
+                    self.set_content_npc_option_handler(option, name);
+                }
+            }
+            return Ok(());
+        }
         let what = match familiar.class() {
-            Class::Content(sp::Class::DesertWyrm) => {
-                "DesertWyrmNPC.configureFamiliar (the \"burrow\" option handler)"
-            }
-            Class::Content(sp::Class::UnicornStallion) => {
-                "UnicornStallionNPC.configureFamiliar (the \"cure\" option handler)"
-            }
-            Class::Content(sp::Class::SmokeDevil) => {
-                "SmokeDevilNPC.configureFamiliar (the \"flames\" option handler)"
-            }
             Class::Content(sp::Class::ForgeRegent) => {
                 "ForgeRegentNPC.configureFamiliar (logs on the forge regent)"
-            }
-            Class::Content(sp::Class::Void(sp::Void::Torcher)) => {
-                "VoidTorcherNPC.configureFamiliar (the \"strike\" option handler)"
             }
             Class::Content(sp::Class::PyreLord) => {
                 "PyreLordNPC.configureFamiliar (PyreLordFiremake: logs on the pyre lord)"

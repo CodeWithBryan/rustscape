@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests()
+    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests() + option_requests()
 
 
 SKILLING = [
@@ -463,6 +463,61 @@ def use_requests():
                   dict(consumables=[319], health=0), dict(consumables=[319], health=-3), dict(consumables=[319], health=12)]:
         out.append(skilling(bunyip[0], bunyip[1], base(draws=[1, 2], names=RUNE_NAMES, **state),
                             ["configure", use_with(317, 1, 0)]))
+    return out
+
+
+def option(name, player="p"):
+    return dict(op="option", option=name, player=player)
+
+
+# Rocks around the owner (3201, 3200): (dx, dy, id, name). 2090 is COPPER_ORE_0 (ordinal 0, never picked), 2091
+# COPPER_ORE_1, 2094 TIN_ORE_0, 2109 CLAY_0, 2092 IRON_ORE_0, 2101 SILVER_ORE_0, 2097 COAL_0, 1511 no mining node.
+ROCKS = [
+    [],
+    [(0, 0, 2094, "Rocks")],
+    [(0, 3, 2092, "Rocks")],
+    [(6, 0, 2109, "Rocks"), (0, -6, 2091, "Rocks")],
+    [(7, 0, 2092, "Rocks"), (0, 7, 2092, "Rocks"), (1, 1, 2092, "Rocks")],
+    [(2, 0, 2090, "Rocks")],
+    [(0, -2, 2101, "Rocks"), (-3, 0, 2097, "Rocks")],
+    [(0, 2, 2092, "Rock"), (0, 4, 2094, "rocks")],
+    [(0, 1, 1511, "Rocks")],
+    [(-1, 0, 2094, "Rocks"), (1, 0, 2094, "Rocks"), (0, 5, 2109, "Rocks"), (0, -5, 2092, "Rocks")],
+    [(3, 0, 2092, "Rocks"), (-3, 0, 2092, "Rocks")],
+]
+
+
+def rocks(placed, **changes):
+    state = base(objects=[[3201 + dx, 3200 + dy, 0, ident, name] for dx, dy, ident, name in placed])
+    state["locations"] = dict(state["locations"], q=[3190, 3190, 0])
+    state.update(changes)
+    return state
+
+
+def option_requests():
+    """The configureFamiliar option handlers: the desert wyrm's burrow, the unicorn's cure, the smoke devil's flames and
+    the void torcher's strike."""
+    out = []
+    wyrm = ("DesertWyrmNPC", 6831)
+    out.append(skilling(wyrm[0], wyrm[1], base(), ["configure"]))
+    out.append(skilling(wyrm[0], 6832, base(), ["configure"]))
+    for placed in ROCKS:
+        out.append(skilling(wyrm[0], wyrm[1], rocks(placed), ["configure", option("burrow")] + ["pulse"] + ["again"] * 8))
+    for state in [dict(notOwner=True), dict(movementLocked=True)]:
+        out.append(skilling(wyrm[0], wyrm[1], rocks(ROCKS[2], **state), ["configure", option("burrow")]))
+    out.append(skilling(wyrm[0], wyrm[1], rocks(ROCKS[2]), ["configure", option("burrow", "q")]))
+    out.append(skilling(wyrm[0], wyrm[1], rocks(ROCKS[0], movementLocked=True), ["configure", option("burrow")]))
+    unicorn = ("UnicornStallionNPC", 6822)
+    out.append(skilling(unicorn[0], unicorn[1], base(), ["configure"]))
+    for level in [0, 1, 2, 99]:
+        for poisoned in [True, False]:
+            out.append(skilling(unicorn[0], unicorn[1], rocks([], level=level, poisoned=poisoned), ["configure", option("cure")]))
+    for state in [dict(notOwner=True, poisoned=True), dict(poisoned=True)]:
+        out.append(skilling(unicorn[0], 6823, rocks([], **state), ["configure", option("cure"), option("cure", "q")]))
+    for name, ident, key in [("SmokeDevilNPC", 6865, "flames"), ("VoidTorcherNPC", 7351, "strike")]:
+        out.append(skilling(name, ident, base(), ["configure"]))
+        for state in [{}, dict(notOwner=True)]:
+            out.append(skilling(name, ident, rocks([], **state), ["configure", option(key), option(key, "q")]))
     return out
 
 

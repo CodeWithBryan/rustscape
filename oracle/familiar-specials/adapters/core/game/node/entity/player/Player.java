@@ -10,7 +10,7 @@ public class Player extends Entity {
     public core.game.container.Container getInventory() { return new core.game.container.Container(key, "inventory"); }
     public core.game.container.Container getBank() { return new core.game.container.Container(key, "bank"); }
     public core.game.container.Container getEquipment() { return new core.game.container.Container(key, "equipment"); }
-    public content.global.skill.summoning.familiar.FamiliarManager getFamiliarManager() { throw new UnsupportedOperationException(); }
+    public content.global.skill.summoning.familiar.FamiliarManager getFamiliarManager() { return new content.global.skill.summoning.familiar.FamiliarManager(this); }
     public AchievementDiaryManager getAchievementDiaryManager() { throw new UnsupportedOperationException(); }
     public static final class AchievementDiaryManager {
         public void finishTask(Player player, core.game.node.entity.player.link.diary.DiaryType type, int level, int task) { throw new UnsupportedOperationException(); }

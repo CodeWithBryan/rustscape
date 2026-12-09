@@ -25,6 +25,18 @@ use crate::world::{
 pub const USE_WITH_HANDLER: usize = 34;
 
 impl Live {
+    /// A configureFamiliar option handler's `handle(player, node, option)`
+    /// (`sp::plugins::option`); always true.
+    pub fn familiar_option(&mut self, player: &P, npc: &P, class: sp::Class) -> Result<bool> {
+        // `(Familiar) node`.
+        let familiar = self.familiar_of_npc(npc.node()).ok_or(Error::Cast)?;
+        let mut host = SpecialHost {
+            live: self,
+            familiar: Some(familiar),
+            removed: None,
+        };
+        sp::plugins::option(&mut host, class, player)
+    }
     /// The handler's `handle(event)`: the used item and the familiar's NPC.
     pub fn familiar_use_with(
         &mut self,
@@ -865,8 +877,50 @@ impl sp::Host for SpecialHost<'_> {
     fn open_jewellery(&mut self, player: &P) -> Result<()> {
         self.live.jewellery_open(player).map_err(bind)
     }
+    fn is_owner(&mut self, player: &P) -> Result<bool> {
+        let familiar = self.familiar()?;
+        let manager = self.live.familiar_manager(player).map_err(framework)?;
+        manager.is_owner(self.live, &familiar).map_err(framework)
+    }
+    fn movement_locked(&mut self, entity: &P) -> Result<bool> {
+        self.live
+            .locked_kind(entity, crate::world::action_locks::Kind::Movement)
+            .map_err(bind)
+    }
+    fn is_poisoned(&mut self, entity: &P) -> Result<bool> {
+        self.live
+            .with_timers(entity, |_, manager| {
+                crate::timers::content::is_poisoned(manager)
+            })
+            .map_err(bind)
+    }
+    fn set_invisible(&mut self, entity: &P, invisible: bool) -> Result<()> {
+        fm::Host::set_invisible(self.live, entity, invisible).map_err(framework)
+    }
+    fn scenery_at(&mut self, location: Loc) -> Result<Option<(i32, String)>> {
+        // RegionManager.getObject(location): the first object of any id
+        // and type on the tile; Scenery.getName() is its definition's name.
+        let [x, y, z] = location;
+        let live = &mut *self.live;
+        let object = live
+            .walk
+            .scene
+            .context(&mut live.walk.maps)
+            .object(crate::world::doors::Location::new(x, y, z), -1, -1)
+            .map_err(|e| bind(e.0))?;
+        Ok(object.map(|o| {
+            let id = o.read().id;
+            let definition = live.walk.scene.definitions.for_id(id);
+            let name = definition.read().name.clone();
+            (id, name.unwrap_or_else(|| "null".into()))
+        }))
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
+            // Pulse(1, player, familiar).
+            SpecialPulse::Burrow {
+                player, familiar, ..
+            } => vec![Some(player.node()), Some(familiar.node())],
             SpecialPulse::Howl { wolf, npc } => vec![Some(wolf.node()), Some(npc.node())],
             SpecialPulse::Slime { snail, target, .. } => {
                 vec![Some(snail.node()), Some(target.node())]
@@ -913,9 +967,9 @@ pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, 
             // A pulse that calls the familiar's own members (the gaze's
             // sendFamiliarHit) runs on its familiar object.
             let familiar = match pulse {
-                SpecialPulse::Gaze { familiar, .. } | SpecialPulse::Chinchompa { familiar, .. } => {
-                    live.familiar_of_npc(familiar.node())
-                }
+                SpecialPulse::Gaze { familiar, .. }
+                | SpecialPulse::Chinchompa { familiar, .. }
+                | SpecialPulse::Burrow { familiar, .. } => live.familiar_of_npc(familiar.node()),
                 _ => None,
             };
             let mut host = SpecialHost {

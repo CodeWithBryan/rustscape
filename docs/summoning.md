@@ -242,6 +242,29 @@
   bunyip, 1435)` (heights 40/36, delay 41, speed `46 + distance * 5`),
   the water runes and the message. Neither checks whose familiar it is;
   every call answers true.
+  Then the 34 cases of the option handlers (2,514 in all; live_world
+  `familiaroptions`): `DesertWyrmNPC`'s "burrow", `UnicornStallionNPC`'s
+  "cure", `SmokeDevilNPC`'s "flames" and `VoidTorcherNPC`'s "strike".
+  Keep where each goes: the wyrm's, unicorn's and torcher's through
+  `ClassScanner.definePlugin` (its `newInstance` puts the handler under
+  `"option:<name>"` into both of the class's NPC definitions), the smoke
+  devil's through `NPCDefinition.setOptionHandler("flames")` (every NPC
+  with that option; `newInstance` never runs). Keep the burrow's
+  `getClosestRock(player)` before the owner check (the four cardinal lines
+  up to 6 tiles out, the player's own tile read four times, objects named
+  exactly "Rocks"; of those the first with the highest `MiningNode`
+  ordinal below `SILVER_ORE_0` and above 0, so `COPPER_ORE_0` and silver
+  and above are never mined), then `isOwner` (the manager's "This is not
+  your familiar." for a player with another familiar), the familiar's
+  movement lock (true, silently), the no-rocks message, `player.lock(9)`,
+  `familiar.lock(8)`, the visualize 7800/1412 and `Pulse(1, player,
+  familiar)`: invisible at its fourth run, `call()` and the rock's ore on
+  the ground at the familiar for the player at its eighth. The cure reads
+  the owner's Magic level (`< 2`: "You don't have enough summoning points
+  left"), then `isPoisoned`, the sound 4372, the visualize 8267/1356,
+  `curePoison` and `updateLevel(SUMMONING, -2, 0)`. Flames and strike do
+  nothing past `isOwner` (the original's `// TODO:`). Every call answers
+  true.
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -547,11 +570,10 @@ each class with `getText`, `visualizeSpecialMove`, `isCharged`,
 answer, the draws, bonus arrays, run energy and lifepoint states the
 bodies read, and the pulses. The adapters that only let `DesertWyrmNPC`'s
 and `GiantEntNPC`'s `configureFamiliar` bodies compile (`OptionHandler`,
-`UseWithHandler`, `NPCDefinition`, `MiningNode`, `FarmingPatch`, ...) are
-never run there (the ent's use-with handler is driven since, see "Two
-use-with handlers"); in the live world the wyrm's "burrow" option is
-named as not ported once at boot, and `GiantEntNPC.modifyFarmingReward`
-is not called.
+`UseWithHandler`, `NPCDefinition`, `FarmingPatch`, ...) are
+never run there (the ent's use-with handler and the wyrm's "burrow" are
+driven since, see "Two use-with handlers" and "Option handlers"), and
+`GiantEntNPC.modifyFarmingReward` is not called.
 
 The live_world `familiarclasses` scenario (Draynor, Summoning 99) uses
 the tab's special button: Testudo (Defence +9), Volcanic Strength
@@ -644,8 +666,8 @@ Cloud: a manual hit of `random(6)` on every entity within 1 of it that
 are `cure_poison` and `remove_timer` (the live timer manager),
 `local_entities` (the special attacks' `RegionManager.getLocalEntities`)
 and `can_combat_special_quiet` (`world::familiars`). The unicorn's "cure"
-and the smoke devil's "flames" `configureFamiliar` plugins are named as
-not ported at boot. The live_world `familiarsupport` scenario (tutorial
+and the smoke devil's "flames" `configureFamiliar` plugins: "Option
+handlers". The live_world `familiarsupport` scenario (tutorial
 complete, since `handleImpact` misses every hit on a player who has not
 finished it): Blood Drain raises Attack 2 to 4 and hits the owner, Healing
 Aura heals 3 of 20, Dust Cloud out of combat is refused with the
@@ -677,9 +699,8 @@ weapon or shield goes from the equipment to the inventory as the same
 object: `equipment_remove` removes the equipped item with its own charge
 and the following `inventory_add` of it keeps that charge (a dragonfire
 shield is not recharged to 1000). The forge
-regent's (logs on it) and the void
-torcher's ("strike") `configureFamiliar` plugins are named as not ported
-at boot. The live_world `familiarvoid` scenario: Venom Shot keeps its
+regent's `configureFamiliar` plugin (logs on it) is named as not ported
+at boot (the void torcher's "strike": "Option handlers"). The live_world `familiarvoid` scenario: Venom Shot keeps its
 scroll and a second cast says the scorpion is already charging, Explode
 out of combat is refused, and the void spinner's Call to Arms uses its
 scroll and teleports the owner to 2659, 2658.
@@ -770,6 +791,31 @@ the player is the event's, the familiar the NPC's). The live_world
 earth or nature rune with the original's message, raw shrimps on a
 summoned bunyip become water runes.
 
+## Option handlers
+
+`world/summoning/specials/plugins.rs` also ports the `configureFamiliar`
+option handlers of `DesertWyrmNPC` ("Burrow", option 3: the wyrm digs
+into the best rock on the owner's cardinal lines and comes back with its
+ore on the ground), `UnicornStallionNPC` ("Cure", option 5: the owner's
+poison cured for 2 summoning points), `SmokeDevilNPC` ("Flames") and
+`VoidTorcherNPC` ("Strike"), the last two doing nothing past the owner
+check as in the original. The live world installs them where the class's
+`configure` runs: the per-id ones as content NPC handlers in the NPC
+definitions (`Live::put_content_npc_handler`), the smoke devil's as the
+global "flames" handler (`Live::set_content_npc_option_handler`); the
+legacy arrival's deferred call reaches `familiar_option`
+(`live/familiars/specials.rs`). The new `specials::Host` services are
+`is_owner` (`FamiliarManager.isOwner`, `world::familiars`),
+`movement_locked`, `is_poisoned` (the live timers), `set_invisible` and
+`scenery_at` (`RegionManager.getObject` with the definition's name); the
+burrow's pulse is `SpecialPulse::Burrow` (its `call()` runs on the
+familiar object). The oracle compiles `MiningNode` unchanged. The
+live_world `familiaroptions` scenario (Lumbridge swamp mine, a saved
+poison): the unicorn's Cure takes 2 summoning points and a second Cure
+says "You are not poisoned."; the wyrm's Burrow leaves tin ore on the
+ground; the smoke devil's Flames does nothing (no "Nothing interesting
+happens.").
+
 ## Not ported
 
 Here: the pets'
@@ -781,13 +827,9 @@ listener, and every familiar class but the seventy-one of `specials` (summoning
 one of their pouches answers `Invalid familiar`): `BeaverNPC`,
 `CompostMoundNPC`, `DreadfowlNPC`, `HydraNPC`,
 `IronTitanNPC` and `SteelTitanNPC`; the
-`configureFamiliar` bodies of
-`DesertWyrmNPC` ("burrow"),
-`UnicornStallionNPC` (the "cure" option), `SmokeDevilNPC` (the
-"flames" option, whose handler does nothing), `ForgeRegentNPC` (logs on
-the familiar) and `VoidTorcherNPC` (the "strike" option, whose handler does
-nothing) and `PyreLordNPC` (`PyreLordFiremake`, logs on the pyre lord), and
-`GiantEntNPC.modifyFarmingReward`. Of the seventy-one, the familiar dialogues
+`configureFamiliar` bodies of `ForgeRegentNPC` (`ForgeRegentFiremake`,
+logs on the familiar) and `PyreLordNPC` (`PyreLordFiremake`, logs on the
+pyre lord), and `GiantEntNPC.modifyFarmingReward`. Of the seventy-one, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the
