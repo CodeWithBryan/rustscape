@@ -26089,6 +26089,143 @@ async fn house_benches_part(
         },
     )
     .await;
+    house_friend_part(address, saves, name, exit).await;
+}
+
+/// PortalOptionPlugin's "Go to a friend's house": with the owner at home
+/// (outside building mode), a second character at the Rimmington portal
+/// picks the third option and answers the name prompt (script 109, the
+/// base-37 name packet 244): first a name nobody has ("This player is not
+/// online."), then the owner's, and arrives in the owner's garden. The
+/// visitor's logout save is at the portal's exit (HouseZone's logout
+/// listener).
+async fn house_friend_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let visitor = "housefriend";
+    let option = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    let in_garden = |c: &Client| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    };
+    write_save_with(&players, name, name, exit, &[], |_| {});
+    write_save_with(&players, name, visitor, exit, &[(0, 8463, 1)], |save| {
+        if let Some(attributes) = save["attributes"].as_array_mut() {
+            attributes.retain(|a| {
+                !a["key"]
+                    .as_str()
+                    .is_some_and(|k| k.starts_with("bookcase_bitfield"))
+            });
+        }
+    });
+    // The owner goes home.
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        option(c, from, "Go to your house").is_some()
+    })
+    .await;
+    let at = option(&one, from, "Go to your house").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the owner's garden", in_garden)
+        .await;
+    // The visitor reads the construction guide (ConstructionGuideBook's
+    // "read": the beta resources, the bookcase's bit, then the message), then asks for a
+    // friend's house twice.
+    let mut two = enter(address, visitor).await;
+    let messages = two.messages.len();
+    two.send(item_option1(8463, 0)).await;
+    two.until_pinging(Duration::from_secs(10), "the guide's message", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m.starts_with("Upon reading the book you discover"))
+    })
+    .await;
+    // The test world is dev-mode and beta: the resources came first (the
+    // saw, and the noted planks).
+    for id in [8794, 961] {
+        assert!(
+            two.containers
+                .get(&93)
+                .is_some_and(|inventory| inventory.values().any(|(i, _)| *i == id)),
+            "{visitor}: the guide's resource {id}: {:?}",
+            two.containers.get(&93)
+        );
+    }
+    eprintln!("{visitor}: read the construction guide");
+    for (answer, done) in [("nobody", false), (name, true)] {
+        let from = two.texts.len();
+        let messages = two.messages.len();
+        two.send(scenery_option(1, 15478, 2951, 3222)).await;
+        two.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+            option(c, from, "Go to a friend's house").is_some()
+        })
+        .await;
+        let at = option(&two, from, "Go to a friend's house").unwrap();
+        let frames = two.frames.len();
+        two.send(continue_option(at >> 16, at & 0xffff)).await;
+        two.until_pinging(Duration::from_secs(10), "the name prompt", |c| {
+            c.frames[frames..].iter().any(|f| {
+                matches!(
+                    updates::ServerUpdate::decode(f),
+                    Ok(Some(updates::ServerUpdate::RunClientScript { id: 109, .. }))
+                )
+            })
+        })
+        .await;
+        let encoded = rs09_protocol::login::encode_name(answer.as_bytes());
+        two.send(frame(244, &[&encoded.to_be_bytes()])).await;
+        if done {
+            two.until_pinging(Duration::from_secs(20), "the friend's garden", in_garden)
+                .await;
+        } else {
+            two.until_pinging(Duration::from_secs(10), "not online", |c| {
+                c.messages[messages..]
+                    .iter()
+                    .any(|(_, m)| m == "This player is not online.")
+            })
+            .await;
+        }
+        one.pump(Duration::from_millis(300)).await;
+    }
+    eprintln!("{name}: {visitor} entered the friend's house");
+    two.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, visitor);
+    two.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        visitor,
+        before,
+        "the friend's house visit",
+        None,
+        |s| {
+            let read = s["attributes"].as_array().is_some_and(|attributes| {
+                attributes.iter().any(|a| {
+                    a["key"] == "bookcase_bitfield_low" && a["value"].to_string().contains("524288")
+                })
+            });
+            read && s["core_data"]["location"]
+                == format!("{},{},{}", exit[0], exit[1], exit[2]).as_str()
+        },
+    )
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the host's logout", None, |_| true).await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`

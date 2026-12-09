@@ -21,6 +21,7 @@ use rs09_server::{
             build::{Builder, Regions, dynamic_error},
             chapel::{self, Chapel, Offering},
             furnish::{self, BuildPulse, Furnish, Spot},
+            guide::{self, Guide},
             halls::{self, CockatriceFile, Halls},
             kitchen::{self, ContainerFile, Kitchen},
             portal::{self, Portals},
@@ -30,6 +31,7 @@ use rs09_server::{
             stairs::{self, Nfroom, Stairs},
             storage::{self, Storage},
             study::{self, Study, StudyPulse, TabletPulse, TelescopePulse},
+            town::{self, Town},
             visit::{self, House, Visit},
             workshop::{self, Arrival, Script, Workshop},
         },
@@ -318,6 +320,12 @@ pub struct Model {
     /// ToolsPlugin, ClockmakersBenchPlugin, ArmourStand and EaselListener
     /// registered.
     benches: bool,
+    /// PortalOptionPlugin registered; the player of the open input prompt
+    /// (sendInputDialogue's kept handler).
+    town: bool,
+    input: Option<String>,
+    /// ConstructionGuideBook registered.
+    guide: bool,
     actions: Vec<(String, Action)>,
     answers: Value,
     scripts: Vec<(String, Script, i32, i32)>,
@@ -377,6 +385,8 @@ enum Dialogue {
     Clockbench(Clockbench),
     /// ArmourStand's RepairDialogue at its stage.
     Repair(Repair, i32),
+    /// PortalOptionPlugin's PortalDialogue at its stage.
+    Town(i32),
 }
 macro_rules! world {
     ($m:expr) => {
@@ -833,6 +843,12 @@ impl Model {
                 let Some((name, mut dialogue)) = self.dialogue.take() else {
                     return Ok(Value::Null);
                 };
+                if let Dialogue::Town(stage) = dialogue {
+                    // Dropped before `handle`, whose first `end()` is recorded.
+                    self.emit("dialogueEnd", vec![json!(name)]);
+                    town::choice(self, &name, stage, button)?;
+                    return Ok(json!(true));
+                }
                 // Without the room dialogues the open dialogue is dropped
                 // before `handle`; with them it stays open unless `end()`
                 // closes it (also when `handle` throws).
@@ -934,7 +950,8 @@ impl Model {
                     | Dialogue::Nfroom(_)
                     | Dialogue::Tools(_)
                     | Dialogue::Clockbench(_)
-                    | Dialogue::Repair(..) => {
+                    | Dialogue::Repair(..)
+                    | Dialogue::Town(_) => {
                         unreachable!()
                     }
                 };
@@ -1067,6 +1084,34 @@ impl Model {
                 } else {
                     Value::Null
                 }
+            }
+            "town" => {
+                // The option handler on the portal's definition, if
+                // PortalOptionPlugin put one there.
+                let id = num(&a["id"]);
+                let option = a["option"].as_str().unwrap();
+                if !self.town || !town::registrations().contains(&(id, option)) {
+                    return Ok(Value::Null);
+                }
+                json!(town::handle(self, &p, id, option)?)
+            }
+            "item" => {
+                // An `on(ITEM)` listener: ConstructionGuideBook's "read".
+                if !self.guide
+                    || num(&a["id"]) != guide::CONSTRUCTION_GUIDE
+                    || a["option"] != "read"
+                {
+                    return Ok(Value::Null);
+                }
+                json!(guide::read(self, &p)?)
+            }
+            "input" => {
+                // The kept handler, once, on its own player.
+                let Some(holder) = self.input.take() else {
+                    return Ok(Value::Null);
+                };
+                town::friend(self, &holder, a["value"].as_str().unwrap())?;
+                json!(true)
             }
             "door" => {
                 // The option handler on the scenery's definition:
@@ -2557,6 +2602,9 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         storage: input["storage"] == json!(true),
         halls: input["halls"] == json!(true),
         benches: input["benches"] == json!(true),
+        town: input["town"] == json!(true),
+        guide: input["guide"] == json!(true),
+        input: None,
         file: None,
         actions: Vec::new(),
         answers: input["answers"].clone(),
@@ -3591,6 +3639,71 @@ impl Benches for Model {
     fn add_easel_action(&mut self, player: &String) -> Result<()> {
         self.emit("addAction", vec![json!(player)]);
         self.actions.push((player.clone(), Action::Easel));
+        Ok(())
+    }
+}
+
+impl Guide for Model {
+    fn dev_beta(&mut self) -> Result<bool> {
+        Ok(self.answers["devMode"] == json!(true) && self.answers["beta"] == json!(true))
+    }
+    fn add_resource(&mut self, _: &String, _: i32, _: i32) -> Result<()> {
+        Err(Error::Service(
+            "no case reads the guide on a dev-mode beta world".into(),
+        ))
+    }
+}
+
+impl Town for Model {
+    fn set_portal(&mut self, player: &String, id: i32) -> Result<()> {
+        self.set_attribute(player, "con:portal", json!(id));
+        Ok(())
+    }
+    fn portal(&mut self, player: &String) -> Result<i32> {
+        Ok(self.players[player]
+            .attributes
+            .get("con:portal")
+            .and_then(Value::as_i64)
+            .map_or(-1, |v| v as i32))
+    }
+    fn open_portal_dialogue(&mut self, player: &String) -> Result<()> {
+        // Support.openDialogue: PortalDialogue's newInstance and open.
+        self.emit(
+            "openDialogue",
+            vec![json!(player), json!(town::PORTAL_DIALOGUE), json!([])],
+        );
+        self.emit(
+            "options",
+            vec![
+                json!(player),
+                json!("Select an Option"),
+                json!(town::OPTIONS),
+            ],
+        );
+        self.dialogue = Some((player.clone(), Dialogue::Town(1)));
+        Ok(())
+    }
+    fn end_portal_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit("dialogueEnd", vec![json!(player)]);
+        Ok(())
+    }
+    fn is_ironman(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].ironman != "NONE")
+    }
+    fn open_friend_input(&mut self, player: &String, prompt: &str) -> Result<()> {
+        self.emit("input", vec![json!(player), json!(false), json!(prompt)]);
+        self.input = Some(player.clone());
+        Ok(())
+    }
+    fn active_player(&mut self, name: &str) -> Result<Option<String>> {
+        let key = name.to_lowercase().replace(' ', "_");
+        Ok(self.players.contains_key(&key).then_some(key))
+    }
+    fn username(&mut self, player: &String) -> Result<String> {
+        Ok(player.clone())
+    }
+    fn set_owner_name(&mut self, friend: &String, name: &str) -> Result<()> {
+        self.set_attribute(friend, "poh_owner", json!(name));
         Ok(())
     }
 }

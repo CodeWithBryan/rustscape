@@ -4,7 +4,7 @@ Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, B
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
 BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
-PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, the kitchen\'s AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction, the costume room\'s StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer and StorageState, the workshop\'s ToolsPlugin, ClockmakersBenchPlugin, ArmourStand and EaselListener (with RepairItem, BarrowsEquipment and HeraldicProduct), RegionSpecification and the regionspec contracts,
+PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, the kitchen\'s AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction, the costume room\'s StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer and StorageState, the workshop\'s ToolsPlugin, ClockmakersBenchPlugin, ArmourStand and EaselListener (with RepairItem, BarrowsEquipment and HeraldicProduct), PortalOptionPlugin (with its PortalDialogue), ConstructionGuideBook, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -51,8 +51,7 @@ corpus = load('construction_house_cases', HERE / 'cases.py')
 CONSTRUCTION = 'content/global/skill/construction/'
 ACTIVITY_ONLY = {
     'core/game/activity/ActivityManager.java', 'core/game/activity/ActivityPlugin.java', 'core/game/activity/CutscenePlugin.java',
-    'core/game/activity/Cutscene.kt', 'core/api/utils/CameraUtils.kt', 'core/plugin/Plugin.java', 'core/plugin/PluginManifest.java',
-    'core/plugin/PluginType.java',
+    'core/game/activity/Cutscene.kt', 'core/api/utils/CameraUtils.kt', 'core/plugin/Plugin.java',
 }
 ORIGINAL = [
     CONSTRUCTION + 'HouseManager.java',
@@ -83,6 +82,8 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/study/LecternPlugin.kt',
     CONSTRUCTION + 'decoration/study/TelescopePlugin.kt',
     CONSTRUCTION + 'decoration/portalchamber/PortalChamberPlugin.java',
+    CONSTRUCTION + 'PortalOptionPlugin.java',
+    CONSTRUCTION + 'ConstructionGuideBook.kt',
     CONSTRUCTION + 'decoration/portalchamber/PortalChamberDialogue.kt',
     CONSTRUCTION + 'decoration/workshop/WorkbenchListeners.kt',
     CONSTRUCTION + 'decoration/StaySeated.kt',
@@ -136,7 +137,7 @@ SCOPE = (
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
     'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
-    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction, StoveInteraction, StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer, StorageState, MountedGlory, MountedCockatriceHead, ToolsPlugin, ClockmakersBenchPlugin, ArmourStand (with RepairItem and BarrowsEquipment), EaselListener (with HeraldicProduct), DialUtils, DialogueTopic, DialogueConst, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
+    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction, StoveInteraction, StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer, StorageState, MountedGlory, MountedCockatriceHead, ToolsPlugin, ClockmakersBenchPlugin, ArmourStand (with RepairItem and BarrowsEquipment), EaselListener (with HeraldicProduct), PortalOptionPlugin (with PortalDialogue, PluginManifest and PluginType), ConstructionGuideBook (GameSettings.isBeta added, the case\'s devMode and beta answers), DialUtils, DialogueTopic, DialogueConst, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
@@ -145,7 +146,7 @@ SCOPE = (
     'DoorActionHandler open/openFence/getRotationPoint/getAdjacentDoor/getSecondDoor, ContentAPI removeItemsIfPlayerHasEnough/replaceScenery/storeBookInHouse/setInterfaceText/setComponentVisibility/sendDialogueOptions/addDialogueAction. Recording adapters: Player and Entity members (house manager, '
     'attributes, properties, locks, animation, walking queue, pulse manager, interface manager, packet dispatch, dialogue '
     'interpreter, music player, skills, logout listeners, a 28-slot inventory model, rights, gender, ironman mode), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
-    'closeInterface/getDynLevel/inInventory/sendDialogueLines/addItemOrDrop (identity hashes in logged text written @hash)/'
+    'closeInterface/getDynLevel/inInventory/sendDialogueLines/sendInputDialogue (the handler kept for the case\'s answer)/Repository.getPlayerByName (the case\'s players)/addItemOrDrop (identity hashes in logged text written @hash)/'
     'submitWorldPulse/submitIndividualPulse/log, Graphics, sendPositionedGraphics, InteractionListener, '
     'RandomFunction.random(a, b) (scripted), the spellbook, bones-to-peaches flag, worn items and diary, InterfaceListener.onOpen, '
     'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), Rune (item ids), Quests.DESERT_TREASURE (scripted completion), closeSingleTab, NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '

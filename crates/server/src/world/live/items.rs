@@ -1927,6 +1927,13 @@ impl listeners::Context for Ctx<'_> {
         if let Some(which) = f.value::<super::kitchen::KitchenListener>() {
             return self.0.kitchen_on(*which, p, n).map_err(lerr);
         }
+        // ConstructionGuideBook's "read" (super::storage).
+        if f.value::<super::storage::GuideListener>().is_some() {
+            let Node::Player(handle) = p else {
+                return Err(lerr("ClassCastException: the guide's player"));
+            };
+            return self.0.guide_read(&super::P(handle.clone())).map_err(lerr);
+        }
         // EaselListener's "use" and "make-helmet" (super::benches).
         if f.value::<super::benches::EaselListener>().as_deref()
             == Some(&super::benches::EaselListener::Make)

@@ -36,6 +36,8 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  'openFile', 'fileClose', 'closeChatbox',
                  # The costume room and the bookcases.
                  'interfaceConfig',
+                 # The town portals.
+                 'input', 'setAttribute',
                  # The quest and skill halls.
                  'zoneTeleport', 'visualize', 'globalAudio', 'jewelleryFile', 'jewelleryUse', 'npcDialogue']
 
@@ -200,6 +202,8 @@ def cases():
     out += storage()
     out += halls()
     out += benches()
+    out += town()
+    out += guide()
     out += workshop()
     return out
 
@@ -1286,6 +1290,59 @@ def benches():
         cloth, give(8790), cloth, give(960), make(banner, 13718), act(6), give(8790), give(960), cloth,
         make(pluming, 13716), act(4), make(pluming, 13716, 'use'),
     ], [master(50)]))
+    return out
+
+
+
+def town_case(name, ops, players):
+    return {'name': name, 'players': players, 'ops': ops, 'town': True}
+
+
+def town():
+    out = []
+    portal = lambda oid, option='enter', player='owner': {'op': 'town', 'id': oid, 'option': option, 'location': RIMMINGTON_EXIT, 'player': player}
+    talk = lambda b, player='owner': {'op': 'dialogue', 'button': b, 'player': player}
+    answer = lambda value, player='guest': {'op': 'input', 'value': value, 'player': player}
+    arrive = lambda player='owner': {'op': 'arrive', 'player': player}
+    # PortalOptionPlugin: a town portal's dialogue (never mind, the wrong town, building mode and not), the house
+    # portal's lock and unlock in the house and outside it, its "enter" leaving.
+    out.append(town_case('the town portals', STARTER + [
+        portal(15478), talk(4), portal(15477), talk(1), portal(15478), talk(2), arrive(),
+        portal(13405, 'lock'), portal(13405, 'lock'), portal(13405), arrive(), portal(13405, 'lock'),
+        portal(15478), talk(1), arrive(), {'op': 'isInHouse'}, portal(15478, 'lock'),
+    ], [owner()]))
+    # Without a house; an option past the four.
+    out.append(town_case('a town portal without a house', [
+        portal(15478), talk(1), portal(15478), talk(2), portal(15478), talk(5),
+    ], [owner()]))
+    # A friend's house: no such player, oneself, not at home, building mode, locked, then entered (the name's case and
+    # spaces folded); an ironman refused; an answer with no prompt.
+    friend = lambda value: [portal(15478, player='guest'), talk(3, 'guest'), answer(value)]
+    out.append(town_case("a friend's house", STARTER + [answer('owner')] + friend('nobody') + friend('guest') + friend('owner') + [
+        {'op': 'enter', 'build': True}, arrive(),
+    ] + friend('Owner') + [
+        {'op': 'toggle', 'enable': False}, arrive(), portal(13405, 'lock'),
+    ] + friend('owner') + [
+        portal(13405, 'lock'),
+    ] + friend('OWNER') + [
+        arrive('guest'), {'op': 'isInHouse', 'player': 'guest'}, {'op': 'zoneEnter', 'player': 'guest'},
+        portal(15478, player='iron'), talk(3, 'iron'), answer('owner', 'iron'),
+    ], [owner(), {'name': 'guest', 'location': RIMMINGTON_EXIT},
+        {'name': 'iron', 'location': RIMMINGTON_EXIT, 'ironman': 'STANDARD'}]))
+    return out
+
+
+def guide():
+    read = {'op': 'item', 'id': 8463, 'option': 'read'}
+    out = []
+    # ConstructionGuideBook's "read": the book stored in the bookcase the first time, then the message; a dev world
+    # that is not beta adds nothing; another option has no listener.
+    for name, answers in [('the construction guide read', {}), ('the construction guide on a dev world', {'devMode': True})]:
+        c = {'name': name, 'players': [master(50)], 'ops': STARTER + [read, read, {'op': 'storage'},
+             {'op': 'item', 'id': 8463, 'option': 'drop'}], 'guide': True}
+        if answers:
+            c['answers'] = answers
+        out.append(c)
     return out
 
 

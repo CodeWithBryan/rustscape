@@ -55,8 +55,20 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   and HouseZone's `configure`, `enter` (the logout listener, `/save:original-loc`), `move`, `death`, `leave`
   (the PoH tea and beer items removed) and its teardown pulse (the regions removed once no player is in
   them, else "Players still in region"). The `Visit` trait is the player host.
-- Live (`world/live/house.rs`): `Visitor` is the `Visit` host over the live world. The town portals
-  (PortalOptionPlugin: "enter", "lock" and the "con:portal" dialogue with its four options) are a scenery
+- `world/construction/town.rs`: the town portals, PortalOptionPlugin's `handle` (the house portal's "enter"
+  leaving, "lock" in one's own house, a town portal's "enter" setting "con:portal" and opening the "con:portal"
+  dialogue) and its PortalDialogue's answers: "Go to your house" with or without building mode (no house; the
+  house in another town), "Go to a friend's house" (an ironman refused after a second `end()`, else the
+  "Enter friend's name:" prompt, whose answer checks the friend online, not oneself, at home, not in building
+  mode and not locked, sets the friend's "poh_owner" and enters their house outside building mode). The `Town`
+  trait is the host.
+- `world/construction/guide.rs`: ConstructionGuideBook's "read" of the Construction guide (8463): on a dev-mode
+  beta world each beta resource the inventory lacks is added; then `storeBookInHouse` and the book's message. The
+  `Guide` trait is the host; live it is an interaction listener (world/live/storage.rs), the resources added as
+  `Container.add(item, player)` (what does not fit dropped at the player).
+- Live (`world/live/house.rs`): `Visitor` is the `Visit` and `Town` host over the live world. The town portals
+  (PortalOptionPlugin: "enter", "lock" and the "con:portal" dialogue with its four options, the friend's name a
+  STRING_SHORT input prompt, `talk::Script::Friend`, its player found in the repository) are a scenery
   option handler classified as `SceneryPlugin::HousePortal`; the house's own exit portal (13405) leaves.
   ConstructionInterface's 398 buttons (building mode on 14 and off 1, expel guests 15, leave 13) are an
   interface listener; the settings tab's House button opens 398. The load interface 399 closes and the house
@@ -388,7 +400,15 @@ a level too low, "Nevermind", the first table's third button), the armour stand 
 and accepted with one, a paid repair refused and accepted, a Barrows piece at 50 and a broken one at two Smithing
 levels, "No, thanks", an item of no handler) and the easels (no crest attribute, no crest, a material, the
 Construction and Crafting levels, each product of the banner easel, a button outside them, the bolt of cloth used on
-it, the pluming stand's menu). After each action the snapshot holds the houses, every dynamic region with hashes
+it, the pluming stand's menu); with PortalOptionPlugin (with its PortalDialogue, PluginManifest and PluginType)
+compiled too (cases flagged `town`; ContentAPI sendInputDialogue records the prompt and keeps the handler for the
+case's `input` answer, Repository.getPlayerByName is the case's player of the name), three cases: the town portals
+(never mind, the wrong town, building mode and not, the house portal's lock in and out of the house and its
+"enter"), a town portal without a house (and a button past the options), and a friend's house (no such player,
+oneself, not at home, building mode, locked, then entered with the name's case folded; an ironman refused; an answer
+with no prompt); with ConstructionGuideBook compiled too (cases flagged `guide`; GameSettings gains isBeta, set from
+the case's answers), two cases: the guide read twice (stored in the bookcase the first time), its other option, on a
+world neither dev nor beta and on a dev world that is not beta. After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -449,7 +469,12 @@ with a quest hall there instead (a mounted amulet of glory) it opens the doors, 
 Last, with a workshop there (a tool store, a clockmaker's bench, an armour stand and a banner easel), the herald's
 crest attribute, a crest and Crafting and Construction 50, it walks round the garden to the workshop's north doors
 (its doorways are north and south only), opens them, takes a saw from the tool store, makes a clockwork, has a broken bronze pickaxe
-repaired for free (with one coin) and makes a heraldic helmet; the logout save holds the four items. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+repaired for free (with one coin) and makes a heraldic helmet; the logout save holds the four items. Last, with the owner
+at home, a second character at the Rimmington portal picks "Go to a friend's house", answers the name prompt (the
+base-37 name packet) with a name nobody has ("This player is not online.") and then the owner's, and arrives in the
+owner's garden; before that it reads the Construction guide (on the dev-mode beta test world the saw and the noted planks
+among the resources, then the book's message), and its logout save holds the
+bookcase's bit and is at the portal's exit. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -463,7 +488,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 117 cases and 2630 actions.
+  scenario. Preserve the 122 cases and 2696 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -552,6 +577,19 @@ cases.
   any of buttons 2 to 6 whatever the stand's menu holds; the herald's attribute is checked before the house's crest.
   The benches' dialogues open from scenery and items, so, as for the portal chamber, there is no explorer topic for
   them.
+- The town corpus pins (cases flagged `town`): PortalDialogue's `handle` ends the dialogue before reading the
+  button, so every answer records an `end()` first and an ironman's "Go to a friend's house" a second one; a
+  button past the four ends it silently; the friend's name is looked up lower-cased with spaces as underscores, and
+  "poh_owner" is set on the friend to the name as typed. The portal dialogue opens from scenery, so there is no
+  explorer topic for it.
+- The guide corpus pins (cases flagged `guide`): the book's message follows every read, the bookcase's bit only the
+  first; no case reads it on a dev-mode beta world (its 500000-of-each resources are not in the corpus; the live
+  world, dev-mode and beta, adds them in the live part).
+- A guest who logs out in a house stays in its chunk's player list (HouseZone's logout listener moves it to the
+  exit before Entity.clear removes it from the exit's chunk, as in the original); live `Visitor::players_on` leaves
+  out players without a live slot, so the owner's later expelGuests skips them (the original's `leave` of that
+  cleared player is a no-op: it is at the exit). The `house` scenario's friend part covers it (the guest logs out
+  first, then the owner).
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -571,14 +609,19 @@ cases.
 
 ## Not ported
 
-Everything of the skill outside the data, the estate agent, the house region, the visits and furniture:
-BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
-branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
-StaySeated for benches and chairs (the original's TODOs: a seated player there stays seated), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats, the fireplaces, the bedroom, the combat rings, the kitchen, the costume room, the quest and skill halls and the workshop's benches (decoration/*:
-the combat room's other pieces, the games room and the dungeon's content) and the other construction NPCs. Outside the skill, the books' own `storeBookInHouse` calls (each book's
-reading listener), Diango's reclaim check of the toy box and Skillcape's check of the cape rack are not ported;
-Storable's companion lookups (hasStorable and the like) are unused. The live mounted glory's "Rub" is refused by
+Every class of the skill (content/global/skill/construction; EstateAgentDialogue through the content kit) is
+ported except POHStorageProxyContainer (only ContentAPI's POH search, below, uses it) and StonemasonPlugin (npc/): its
+`handle` does nothing for "trade" and "talk-to" on NPC 4248, and both options are claimed earlier by interaction
+listeners (NPCTalkListener's "talk-to" on every NPC, the shops' "trade"), so it is not installed live and has no
+corpus. PaintingType and RoomTemplate serve only SirReniteeDialogue (outside the skill). The games room and the
+dungeon have no handlers in the original (their RoomProperties and Decoration data are ported), and the combat room's
+only handler is CombatRing. Within the ported classes: BuildRoomDialogue's "You can't build this room inside your
+dungeon." and "There's no space to build this room." branches and building in the dungeon are ported but not in the
+corpus (no case enters the dungeon to build); StaySeated for benches and chairs keeps the original's TODOs (a seated
+player there stays seated); ConstructionGuideBook's beta resources are ported but not in the corpus (no case is a dev-mode beta world).
+Outside the skill, the books' own `storeBookInHouse` calls (each book's reading listener), ContentAPI's POH search
+(`POHStorageProxyContainer`, used by Diango's reclaim check of the toy box and Skillcape's check of the cape rack)
+and those checks are not ported; Storable's companion lookups (hasStorable and the like) are unused. The live mounted glory's "Rub" is refused by
 name (EnchantedJewelleryDialogueFile is not installed live). Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known

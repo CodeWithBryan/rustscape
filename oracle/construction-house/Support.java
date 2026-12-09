@@ -40,6 +40,10 @@ public class Support {
     static Map cache;
     public static List<Pulse> queue;
     static Map<String, Player> players;
+    /** Repository.getPlayerByName's map (the case's players by name). */
+    public static Player playerNamed(String name) { return players.get(name); }
+    /** The handler of the last sendInputDialogue, for the "input" op. */
+    public static kotlin.jvm.functions.Function1<Object, kotlin.Unit> inputHandler;
     /** Repository.players: the case's players in name order, read through on every access. */
     public static final List<Player> PLAYER_LIST = new AbstractList<Player>() {
         public Player get(int i) { return new ArrayList<>(players.values()).get(i); }
@@ -504,6 +508,28 @@ public class Support {
                 Object handler = core.cache.def.impl.SceneryDefinition.forId(o.getId()).getHandlers().get("option:" + option);
                 return handler == null ? null : ((core.game.interaction.OptionHandler) handler).handle(p, o, option);
             }
+            case "town": {
+                // The option handler on the portal's definition (PortalOptionPlugin's "option:<name>"), the portal a new
+                // Scenery of the id at the location.
+                int id = n(a.get("id"));
+                String option = (String) a.get("option");
+                Object handler = core.cache.def.impl.SceneryDefinition.forId(id).getHandlers().get("option:" + option);
+                return handler == null ? null : ((core.game.interaction.OptionHandler) handler).handle(p, new Scenery(id, location(a.get("location"))), option);
+            }
+            case "item": {
+                // InteractionListeners.run of an `on(ITEM)` handler: a new Item of the id.
+                int id = n(a.get("id"));
+                kotlin.jvm.functions.Function2 f = (kotlin.jvm.functions.Function2) listeners.get("ITEM|" + id + "|" + a.get("option"));
+                return f == null ? null : f.invoke(p, new core.game.node.item.Item(id));
+            }
+            case "input": {
+                // The input prompt's answer: the kept handler, once.
+                kotlin.jvm.functions.Function1<Object, kotlin.Unit> f = inputHandler;
+                if (f == null) return null;
+                inputHandler = null;
+                f.invoke(a.get("value"));
+                return true;
+            }
             case "file": {
                 // PacketProcessor's ContinueOption into the interpreter's handle (the open DialogueFile's).
                 if (p.getDialogueInterpreter().file == null) return null;
@@ -581,7 +607,7 @@ public class Support {
         plugins = new ArrayList<>(); interfaces = new HashMap<>(); dialogue = null; randoms = 0; buildOption = null;
         useHandler = null; npcs = new TreeMap<>(); openListeners = new HashMap<>(); objectHandlers = new ArrayList<>(); listeners = new TreeMap<>();
         closeListeners = new HashMap<>(); scripts = new ArrayList<>(); moves = new ArrayList<>(); timers = new TreeMap<>(); timerEntity = null;
-        labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0; minute = 0;
+        inputHandler = null; labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0; minute = 0;
         Map defs = (Map) cache.get("definitions");
         for (Object id : new TreeSet<Object>(defs.keySet())) {
             int k = Integer.parseInt((String) id);
@@ -639,6 +665,16 @@ public class Support {
                 new content.global.skill.construction.decoration.study.TelescopePlugin().newInstance(null);
             } catch (Throwable t) { throw new RuntimeException(t); }
             new content.global.skill.construction.decoration.study.LecternPlugin.TeleTabInterface().defineInterfaceListeners();
+        }
+        if (b(c, "guide")) {
+            Map answers = (Map) c.getOrDefault("answers", Collections.emptyMap());
+            core.game.world.GameSettings settings = new core.game.world.GameSettings("2009Scape", b(answers, "devMode"));
+            settings.setBeta(b(answers, "beta"));
+            core.game.world.GameWorld.setSettings(settings);
+            new ConstructionGuideBook().defineListeners();
+        }
+        if (b(c, "town")) {
+            try { new PortalOptionPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
         }
         if (b(c, "portal")) {
             try { new content.global.skill.construction.decoration.portalchamber.PortalChamberPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

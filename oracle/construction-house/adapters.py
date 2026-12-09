@@ -1019,5 +1019,33 @@ assert _NAME in OWN['core/game/node/item/Item.java']
 OWN['core/game/node/item/Item.java'] = OWN['core/game/node/item/Item.java'].replace(
     _NAME, _NAME + '\n public int getCharge(){return 1000;}', 1)
 
+# ------------------------------------------------------------------ the town portals
+# The unchanged PortalOptionPlugin (with its PortalDialogue) over these: ContentAPI sendInputDialogue records "input"
+# (the player, numeric, the prompt) and keeps the handler for the case's "input" op; Repository.getPlayerByName is the
+# case's player of the lower-cased name, spaces to underscores.
+OWN['core/api/ContentAPI.kt'] += (
+    'fun sendInputDialogue(player: Player, numeric: Boolean, prompt: String, handler: (value: Any) -> Unit) {\n'
+    '    oracle.Support.emit("input", player.name, numeric, prompt)\n'
+    '    oracle.Support.inputHandler = handler\n'
+    '}\n')
+_REPOSITORY = 'public class Repository{'
+assert _REPOSITORY in OWN['core/game/world/repository/Repository.java']
+OWN['core/game/world/repository/Repository.java'] = OWN['core/game/world/repository/Repository.java'].replace(
+    _REPOSITORY, _REPOSITORY + 'public static core.game.node.entity.player.Player getPlayerByName(String name)'
+    '{return name==null?null:oracle.Support.playerNamed(name.toLowerCase().replace(" ","_"));}', 1)
+
+# ------------------------------------------------------------------ the guide book
+# The unchanged ConstructionGuideBook over these: GameSettings gains isBeta (false unless the case sets it).
+_SETTINGS = 'class GameSettings(var name: String, var isDevMode: Boolean)'
+assert 'core/game/world/GameWorld.kt' not in OWN and _SETTINGS in BASE['core/game/world/GameWorld.kt']
+OWN['core/game/world/GameWorld.kt'] = BASE['core/game/world/GameWorld.kt'].replace(
+    _SETTINGS, _SETTINGS + ' { var isBeta: Boolean = false }', 1)
+
+_ADD = ' public boolean add(Item i){'
+assert 'oracle/Inventory.java' in OWN and _ADD in OWN['oracle/Inventory.java']
+# Container.add(item, player): the model's add (the beta resources are never added: no case is a dev-mode beta world).
+OWN['oracle/Inventory.java'] = OWN['oracle/Inventory.java'].replace(
+    _ADD, ' public boolean add(Item i,core.game.node.entity.player.Player p){return add(i);}\n' + _ADD, 1)
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

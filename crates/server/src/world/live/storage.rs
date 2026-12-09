@@ -4,6 +4,9 @@
 //! each installed when the class scan names it. The containers are the
 //! profile's `pohstorage` state, written by the logout save; the
 //! treasure chests' choice is a native DialogueAction of the interpreter.
+//! ConstructionGuideBook's "read" (`world::construction::guide`) is an
+//! interaction listener on the guide (on a dev-mode beta world the
+//! resources go to the inventory, else to the ground).
 use super::{
     P,
     host::Live,
@@ -15,6 +18,7 @@ use crate::{
     world::{
         construction::{
             Error, Result,
+            guide::{self, Guide},
             storage::{self, BOXES, Family, Storage},
         },
         dialogue as d,
@@ -28,6 +32,57 @@ use std::{any::Any, sync::Arc};
 #[derive(Clone, Copy, Debug)]
 pub struct StoragePlugin;
 impl option_handler::NativeOptionHandler for StoragePlugin {}
+
+/// ConstructionGuideBook's `on(8463, ITEM, "read")` lambda.
+#[derive(Clone, Copy, Debug)]
+pub struct GuideListener;
+impl crate::world::component_objects::NativeObject for GuideListener {}
+
+impl Guide for Visitor<'_> {
+    fn dev_beta(&mut self) -> Result<bool> {
+        Ok(self.live.inner.settings.dev_mode && self.live.commands.beta)
+    }
+    fn add_resource(&mut self, player: &P, id: i32, amount: i32) -> Result<()> {
+        // Container.add(item, player): add(item, true, -1), else
+        // GroundItemManager.create(item, player) at the player's location.
+        let canonical = self.live.inner.canonical(player).player.clone();
+        let mut inventory = canonical.inventory();
+        let inner = &mut self.live.inner;
+        let added = canonical
+            .apply(
+                &mut inner.state,
+                &mut inner.frames,
+                super::now_millis,
+                |_, defs, ctx| {
+                    let item = crate::inventory::item::Handle::new(
+                        crate::inventory::item::Item::new(id, amount, 0, defs),
+                    );
+                    inventory.add(Some(&item), true, -1, defs, ctx)
+                },
+            )
+            .map_err(fail)?;
+        self.live.inner.drain(player);
+        if added {
+            return Ok(());
+        }
+        let at = self
+            .live
+            .inner
+            .state
+            .node_location(player.node())
+            .map_err(fail)?;
+        let item = crate::inventory::item::Handle::new(crate::inventory::item::Item::new(
+            id,
+            amount,
+            0,
+            &self.live.inner.items,
+        ));
+        self.live
+            .ground_create(item, at, Some(player.0.clone()))
+            .map(|_| ())
+            .map_err(fail)
+    }
+}
 
 /// StorageInterface's on(467).
 pub struct StorageButtons;
@@ -159,7 +214,29 @@ impl Live {
                 )
                 .map_err(|e| format!("{}: {e:?}", storage::INTERFACE_CLASS))?;
         }
+        if interfaces.contains(&guide::CLASS) {
+            let casing = super::global::RootCasing;
+            let item = crate::world::interaction_listeners::Kind::Item.ordinal();
+            let options: Vec<Vec<u16>> = vec!["read".encode_utf16().collect()];
+            let f = crate::world::interaction_listeners::Function::new(
+                crate::world::interaction_listeners::FunctionKind::On,
+                guide::LAMBDA,
+                GuideListener,
+            );
+            self.item_actions
+                .listeners
+                .clone()
+                .add_ids(&casing, &[guide::CONSTRUCTION_GUIDE], item, &options, f)
+                .map_err(|e| format!("{}: {e:?}", guide::CLASS))?;
+        }
         Ok(())
+    }
+
+    /// ConstructionGuideBook's "read".
+    pub fn guide_read(&mut self, p: &P) -> Result<bool> {
+        let read = guide::read(&mut Visitor { live: self }, p);
+        self.inner.drain(p);
+        read
     }
 
     /// StorageOptionPlugin.handle.

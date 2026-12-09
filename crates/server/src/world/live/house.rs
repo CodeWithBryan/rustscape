@@ -6,8 +6,9 @@
 //! house portal's "enter"), the load interface 399 with its closing pulse
 //! and the house teardown pulse.
 //!
-//! [`Visitor`] is the library's `Visit` host over the live world. Refused by
-//! name (docs/construction.md): a friend's house (the input prompt), a
+//! [`Visitor`] is the library's `Visit` and `Town` host over the live world
+//! (a friend's house is its name prompt, [`super::talk::Script::Friend`]).
+//! Refused by name (docs/construction.md): a
 //! servant, StaySeated (a seated player), an NPC, familiar or ground item on
 //! an instance being unloaded (super::regions).
 use super::{P, host::Live};
@@ -21,6 +22,7 @@ use crate::{
             self, Error, Result,
             build::{Builder, Regions, dynamic_error},
             servant, tables,
+            town::{self, Town},
             visit::{self, House, Visit},
         },
         content_api as api,
@@ -36,11 +38,9 @@ use crate::{
 };
 use std::{any::Any, collections::BTreeMap};
 
-/// PortalOptionPlugin's class and its dialogue's key name.
-pub const PORTAL_CLASS: &str = "content.global.skill.construction.PortalOptionPlugin";
-pub const PORTAL_DIALOGUE: &str = "con:portal";
-/// The house's own exit portal (the PORTAL decoration).
-pub const HOUSE_PORTAL: i32 = 13405;
+/// PortalOptionPlugin's class, its dialogue's key name and the house's own
+/// exit portal (`world::construction::town`).
+pub use construction::town::{HOUSE_PORTAL, PORTAL_CLASS, PORTAL_DIALOGUE};
 /// ConstructionInterface's class and POH_HOUSE_OPTIONS_398.
 pub const INTERFACE_CLASS: &str = "content.global.skill.construction.ConstructionInterface";
 pub const HOUSE_OPTIONS: i32 = 398;
@@ -274,6 +274,73 @@ impl Builder for Visitor<'_> {
         ))
     }
 }
+impl Town for Visitor<'_> {
+    fn set_portal(&mut self, player: &P, id: i32) -> Result<()> {
+        self.live
+            .inner
+            .canonical(player)
+            .player
+            .attributes()
+            .set_value("con:portal", Some(AttributeValue::Int(id)));
+        Ok(())
+    }
+    fn portal(&mut self, player: &P) -> Result<i32> {
+        self.live
+            .inner
+            .canonical(player)
+            .player
+            .attributes()
+            .integer("con:portal", -1)
+            .map_err(|_| Error::Cast)
+    }
+    fn open_portal_dialogue(&mut self, player: &P) -> Result<()> {
+        let interpreter = self.live.interpreter_of(player);
+        let key = d::Registry::<Live>::dialogue_key(&d::text(PORTAL_DIALOGUE));
+        let opened = interpreter.open(self.live, key, &[]);
+        self.live.inner.drain(player);
+        opened.map(|_| ()).map_err(fail)
+    }
+    fn end_portal_dialogue(&mut self, player: &P) -> Result<()> {
+        // DialoguePlugin.end(): the interpreter's close (the dialogue has
+        // already ended).
+        let interpreter = self.live.interpreter_of(player);
+        let closed = interpreter.close(self.live);
+        self.live.inner.drain(player);
+        closed.map(|_| ()).map_err(fail)
+    }
+    fn is_ironman(&mut self, player: &P) -> Result<bool> {
+        Ok(self
+            .live
+            .inner
+            .canonical(player)
+            .player
+            .ironman()
+            .is_ironman())
+    }
+    fn open_friend_input(&mut self, player: &P, prompt: &str) -> Result<()> {
+        self.live.friend_prompt(player, prompt).map_err(fail)
+    }
+    fn active_player(&mut self, name: &str) -> Result<Option<P>> {
+        let repository = self.live.repository.clone();
+        Ok(repository.get_player_by_name(self.live, Some(name)))
+    }
+    fn username(&mut self, player: &P) -> Result<String> {
+        Ok(self.live.inner.slot(player).name.clone())
+    }
+    fn set_owner_name(&mut self, friend: &P, name: &str) -> Result<()> {
+        self.live
+            .inner
+            .canonical(friend)
+            .player
+            .attributes()
+            .set_value("poh_owner", Some(AttributeValue::Text(name.to_owned())));
+        Ok(())
+    }
+    fn house_changed(&mut self, player: &P) -> Result<()> {
+        self.live.house_saved(player)
+    }
+}
+
 impl Visit for Visitor<'_> {
     type P = P;
     fn own_house(&mut self, player: &P) -> Result<House> {
@@ -395,11 +462,20 @@ impl Visit for Visitor<'_> {
         self.live.stay_seated_unseat(player, forced)
     }
     fn players_on(&mut self, region: &region::Handle, z: usize) -> Result<Vec<P>> {
-        dynamic_region::assemble_player_list(region, z)
-            .map_err(zfail)?
-            .into_iter()
-            .map(|n| n.map(P).ok_or(Error::Null))
-            .collect()
+        // A guest who logged out in the house stays in its chunk's list:
+        // HouseZone's logout listener moves it to the portal's exit before
+        // Entity.clear removes it from the exit's chunk. The original's
+        // expelGuests then calls leave on that cleared player, a no-op (it
+        // is at the exit, not in the house); live its slot is gone, so it
+        // is left out.
+        let mut players = Vec::new();
+        for n in dynamic_region::assemble_player_list(region, z).map_err(zfail)? {
+            let p = P(n.ok_or(Error::Null)?);
+            if self.live.inner.players.contains_key(&p.node()) {
+                players.push(p);
+            }
+        }
+        Ok(players)
     }
     fn region_at(&mut self, location: &Location) -> Result<region::Handle> {
         let [x, y, _] = location.coordinates();
@@ -519,17 +595,7 @@ impl PluginBody<Live> for PortalDialogue {
         Plugin::new(host, player, PortalDialogue).map(Some)
     }
     fn open(&self, host: &mut Live, this: &Plugin<Live>, _: &[Arg<Live>]) -> d::Result<bool> {
-        let lines = Lines::new(
-            [
-                "Go to your house",
-                "Go to your house (building mode)",
-                "Go to a friend's house",
-                "Never mind",
-            ]
-            .iter()
-            .map(|l| Some(d::text(l)))
-            .collect(),
-        );
+        let lines = Lines::new(town::OPTIONS.iter().map(|l| Some(d::text(l))).collect());
         this.options(host, &lines)?;
         this.set_stage(1);
         Ok(true)
@@ -537,10 +603,8 @@ impl PluginBody<Live> for PortalDialogue {
     fn handle(&self, host: &mut Live, this: &Plugin<Live>, _: i32, button: i32) -> d::Result<bool> {
         this.end(host)?;
         let p = P(this.player().ok_or(d::Error::Null)?);
-        if this.stage() == 1 {
-            host.portal_choice(&p, button)
-                .map_err(|e| d::Error::Binding(format!("{e:?}")))?;
-        }
+        host.portal_choice(&p, this.stage(), button)
+            .map_err(|e| d::Error::Binding(format!("{e:?}")))?;
         Ok(true)
     }
     fn as_any(&self) -> &dyn Any {
@@ -718,81 +782,17 @@ impl Live {
 
     /// `PortalOptionPlugin.handle(player, node, option)`.
     pub fn portal_handle(&mut self, p: &P, id: i32, option: &str) -> Result<bool> {
-        if id == HOUSE_PORTAL && option == "enter" {
-            self.house_leave_of(p)?;
-            return Ok(true);
-        }
-        if option == "lock" {
-            let house = self.house_of(p);
-            if visit::is_in_house(&mut Visitor { live: self }, &house, p)? {
-                let locked = {
-                    let mut m = house.manager.write();
-                    m.locked = !m.locked;
-                    m.locked
-                };
-                self.house_saved(p)?;
-                let text = format!(
-                    "Your house is now {}",
-                    if locked { "locked." } else { "unlocked." }
-                );
-                Visitor { live: self }.message(p, &text)?;
-                return Ok(true);
-            }
-            Visitor { live: self }.message(p, "This is not your house.")?;
-            return Ok(true);
-        }
-        self.inner
-            .canonical(p)
-            .player
-            .attributes()
-            .set_value("con:portal", Some(AttributeValue::Int(id)));
-        let interpreter = self.interpreter_of(p);
-        let key = d::Registry::<Live>::dialogue_key(&d::text(PORTAL_DIALOGUE));
-        let opened = interpreter.open(self, key, &[]);
-        self.inner.drain(p);
-        opened.map_err(fail)?;
-        Ok(true)
+        town::handle(&mut Visitor { live: self }, p, id, option)
     }
 
-    /// PortalDialogue's stage 1 answer.
-    fn portal_choice(&mut self, p: &P, button: i32) -> Result<()> {
-        match button {
-            1 | 2 => {
-                let house = self.house_of(p);
-                let location = house.manager.read().location;
-                if !house.manager.read().has_house() {
-                    return Visitor { live: self }.message(
-                        p,
-                        "<col=FF0000>You don't have a house, talk to an estate agent to purchase a house.",
-                    );
-                }
-                let portal = self
-                    .inner
-                    .canonical(p)
-                    .player
-                    .attributes()
-                    .integer("con:portal", -1)
-                    .map_err(|_| Error::Cast)?;
-                let here = &tables::HOUSE_LOCATIONS[location];
-                if here.portal_id != portal {
-                    let mut v = Visitor { live: self };
-                    v.message(
-                        p,
-                        &format!("<col=FF0000>Your house is in {}.", here.display_name),
-                    )?;
-                    return v.message(
-                        p,
-                        "<col=FF0000>Speak with an estate agent to change your house location.",
-                    );
-                }
-                visit::enter(&mut Visitor { live: self }, &house, p, button == 2)?;
-                self.house_saved(p)
-            }
-            3 => refuse(
-                "PortalDialogue's \"Go to a friend's house\" (the friend's name input prompt)",
-            ),
-            _ => Ok(()),
-        }
+    /// PortalDialogue's answer after its first `end()`.
+    fn portal_choice(&mut self, p: &P, stage: i32, button: i32) -> Result<()> {
+        town::choice(&mut Visitor { live: self }, p, stage, button)
+    }
+
+    /// The friend's name prompt's answer (PortalDialogue's input handler).
+    pub fn portal_friend(&mut self, p: &P, value: &str) -> Result<()> {
+        town::friend(&mut Visitor { live: self }, p, value)
     }
 
     /// ConstructionInterface's on(398) buttons.
