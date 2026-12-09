@@ -38,12 +38,13 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   registered combat spell (world/live/magic.rs); the non-combat
   MagicSpell plugins run there through spells::plugins
   (world/live/magic_plugins.rs), TeleotherSpells and the ancient
-  teleports stay refused by name. Lunar spells are not ported.
+  teleports stay refused by name. The lunar book is `spells::lunar`
+  (below); what of it is not bound live is refused by name.
 - For the standard book's listeners (`spells::modern`: SpellListeners.run,
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
   suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
-  with Python/JDK 11, plus `suite::spells::`. Preserve the 610 cases. Keep
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 802 cases. Keep
   the id-specific key before the generic one (and the charge orbs' stray
   id 3 registration), removeWeakScripts before the dispatch, the movement
   pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
@@ -100,6 +101,23 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   motion's, and `movement_pulse`'s IllegalStateException removing
   "spell:runes" only. The skill dialogue's "Make All" on 309 is child 3:
   DialogueInterpreter hands the handler `buttonId - 1`.
+- For the lunar book (`spells::lunar`: LunarListeners' bodies and the five
+  lunar MagicSpell classes), run the modern-spells suite and oracle above
+  (the `lunar-` cases share its fixture). Keep requires before every body,
+  the teleblock read and the global audio before `sendTeleport`,
+  `sendTeleport`'s LUNAR teleport type, `sendGroupTeleport`'s order (every
+  local player within one tile except the caster, skipped when teleblocked,
+  inactive, refusing aid or an ironman, in that order; the attribute
+  `t-o_location`, the teleother interface 326 and its two texts; the
+  caster's own teleport last), the Barbarian group teleport's level 77 and
+  the home teleport at 2100,3914. A service of another player is
+  `Who::Other` and its trace rows are `["other", id, ...]`. The live
+  binding is world/live/lunar_spells.rs; `modern_spells::other_registration`
+  refuses by name every LunarListeners body whose services are not bound
+  there, before `requires` runs. The login's `LUNAR_DIPLOMACY` gate
+  (world/login/configuration.rs) is the only way onto the book: a save with
+  `"spellbook": "430"` keeps it only when `hasRequirement` passes. Run the
+  live_world `lunarteleports` scenario after changing any of these.
 
 ## Overview
 
@@ -111,8 +129,9 @@ installs it for the registered combat spells, cast with the spell-on-entity
 packets and from the combat pulse, with each class's `fireEffect`
 (`spells::effects`, below), the standard book's listeners
 (`spells::modern`) and its non-combat plugins (`spells::plugins`);
-TeleotherSpells, the ancient teleports and the lunar book are refused
-there by name (docs/live-world.md). Nothing in the controlled
+the lunar book's teleports (`spells::lunar`); TeleotherSpells, the
+ancient teleports and the lunar spells whose services are not bound are
+refused there by name (docs/live-world.md). Nothing in the controlled
 sessions calls it.
 
 The sources are the pinned `MagicSpell.java`, `CombatSpell.java`,
@@ -310,12 +329,12 @@ orbs are all here.
 `runes::rune_cost` is `hasRunes` without the attribute write (its
 `RuneServices` are the staff and the inventory), shared with `has_runes`.
 
-The corpus (`oracle/modern-spells`, 332 cases in `fixtures/modern-spells`)
+The corpus (`oracle/modern-spells`, 802 cases in `fixtures/modern-spells`)
 compiles the unchanged sources over recording stand-ins; its scope is in
 `fixtures/modern-spells/provenance.json`. Not established there: the
 teleport, smelting, script processor, movement, container, dialogue and
 quest behaviour behind the services (each has its own port), and
-MTAListeners and LunarListeners.
+MTAListeners. LunarListeners is in the same corpus (below).
 
 The live world (`world/live/modern_spells.rs`) binds the host to the
 canonical player, the teleporter, the quest framework's `hasRequirement`,
@@ -323,8 +342,8 @@ the diaries, the script processor (`Queued::ModernSpell`), the smelting
 pulse and the update masks. The magic tab reaches `run` with no node, the
 spell-on-item packet (253) with the slot's item, the other spell packets
 with their node (the spell-on-scenery packet with the object at the
-tile). MTAListeners and LunarListeners keys are refused by name before the
-lookup, as is the house. The movement pulse of a listener with a target
+tile). MTAListeners keys and the LunarListeners bodies not bound live are
+refused by name before the lookup, as is the house. The movement pulse of a listener with a target
 node (only the charge orbs register one, on scenery; another node is
 refused by name) runs on the live walk, and the charge-orb skill dialogue
 opens through `dialogue_dsl::skill` (`SkillDialogue.ONE_OPTION`, its
@@ -361,6 +380,54 @@ pulse walks into range (three tiles, in sight), the skill dialogue (309)
 offers the air orb and "Make All" charges both unpowered orbs six ticks
 apart (the runes and 76 experience each). The water, earth and fire orbs
 run the same code and are covered by the corpus only.
+
+## Lunar book (`spells::lunar`)
+
+`LunarListeners` (every listener it registers: the home teleport, the
+fifteen teleports and group teleports, Bake Pie, Cure Plant, Monster
+Examine, NPC Contact, Cure Other, Humidify, Cure Me, Hunter Kit, Cure
+Group, Stat Spy, Superglass Make, Dream, String Jewellery, Fertile Soil,
+Plank Make, Energy Transfer and Spellbook Swap) and the lunar
+`MagicSpell` classes (`MagicImbueSpell`, `VengeanceSpell` for Vengeance
+and Vengeance Other, `HealSpell` for Heal Other and Heal Group,
+`StatBoostSpell`, `StatRestoreSpell`), ported from the pinned sources as
+one library. `lunar::Host` extends `plugins::Host` (itself over
+`modern::Host`) with the services the bodies call; a service on another
+player takes `Who::Other(node)`. `modern::listener("lunar", ...)` answers
+LunarListeners' registrations through `lunar::registered`, and
+`plugins::registered` the lunar plugins through `lunar::registered_plugin`.
+The pinned source has no Tune Bane Ore or Disrupt Shield; it has the
+Ourania teleport (level 71, 69 experience).
+
+The `lunar-` cases of the modern-spells corpus run LunarListeners
+unchanged through `SpellListeners.run`: each teleport accepted, teleblocked
+and refused by the teleporter (and repeated within the magic delay), below
+and at its level, one short in each rune, with exactly its runes and as a
+tablet; each group teleport over seven local players (the caster, one of
+each refusal and two who are asked), alone and short of runes; a staff and
+a combination rune; the home teleport's stages, tutorial gate and
+teleblock; the wrong node type and unregistered buttons.
+
+The live world (`world/live/lunar_spells.rs`) binds `lunar::Host` to the
+same `ModernHost`: the local players (`Live::local`), another player's
+activity, interaction lock, accept-aid setting, teleblock, ironman flag,
+attributes (a `Location` value included), interfaces, interface texts,
+messages and visuals, the magic level and the LUNAR teleport. The
+teleother interface (326) the group teleport opens is the ported
+`TeleotherInterface`. Every other lunar service answers "not ported in the
+live world", and `modern_spells::other_registration` refuses those
+listeners by name before `requires` takes the runes.
+
+The live_world `lunarteleports` scenario logs in a save on the lunar book
+without Lunar Diplomacy's requirements (set back to the standard book with
+the original's message, the lunar button does nothing), then one that
+meets them (the nested quests, skills and quest points of
+`QuestRequirements.LUNAR_DIPLOMACY`): the Ourania teleport refused by its
+level, the Moonclan teleport (the arrival, the runes, 66 experience), and
+the Moonclan group teleport, which asks a neighbour who accepts aid
+through interface 326 with the caster's name and "Moonclan Island" and
+takes the caster. The other teleports run the same code and are covered by
+the corpus only.
 
 ## Non-combat `MagicSpell` plugins (`spells::plugins`)
 
@@ -505,10 +572,13 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 `TeleotherSpells` (refused by name in the live world: its PvP
 prerequisites, the accept interface and the target's teleport, are not
-ported) and the whole lunar book; the house teleport's player-owned house
+ported); the lunar book in the live world except its teleports (each
+other lunar listener and the lunar plugins are refused by name until its
+services are bound); the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery (only the lunar book
-registers one); the Mage Training Arena's parts of the plugins
+registers one: Cure Plant, Monster Examine, Cure Other, Stat Spy, Fertile
+Soil and Energy Transfer); the Mage Training Arena's parts of the plugins
 (Enchantment Chamber shapes and points, the Telekinetic Theatre's statue)
 and Ahab's dialogue in the live world (refused by name);
 `BountyHunterActivity` (no player carries its extension, so the locate

@@ -269,8 +269,14 @@ impl Client {
                 }
                 162 => {
                     let (base, local) = rebuild_base(&frame.payload);
+                    // A later rebuild keeps the local players (the client
+                    // moves them with the scene); the next update places
+                    // this player.
+                    match self.base {
+                        Some(old) => self.players.rebase([base[0] - old[0], base[1] - old[1]]),
+                        None => self.players = players::State::new(local[0], local[1]),
+                    }
                     self.base = Some(base);
-                    self.players = players::State::new(local[0], local[1]);
                     self.ground = ground::State::default();
                     self.ground.plane = base[2];
                     self.ground.self_id = self.index;
@@ -1981,6 +1987,7 @@ async fn drive(
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
+                "lunarteleports" => lunar_teleports_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2108,6 +2115,7 @@ async fn drive(
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
+    lunar_teleports_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -3251,6 +3259,177 @@ fn inventory_amount(c: &Client, id: i32) -> i32 {
                 .sum()
         })
         .unwrap_or(0)
+}
+
+/// The skills `QuestRequirements.LUNAR_DIPLOMACY` asks for, nested ones
+/// included (The Fremennik Trials, Lost City, Shilo Village), at magic 69.
+const LUNAR_DIPLOMACY_LEVELS: [(usize, i32); 9] = [
+    (1, 40),
+    (6, 69),
+    (8, 55),
+    (9, 25),
+    (11, 49),
+    (12, 61),
+    (14, 60),
+    (15, 5),
+    (16, 32),
+];
+
+/// A save on the lunar book (`"spellbook": "430"`) that meets
+/// `hasRequirement(LUNAR_DIPLOMACY)`: Lunar Diplomacy is not a registered
+/// quest, so the requirement is its nested tree (Lost City, Rune Mysteries
+/// and Jungle Potion complete, the skills) and the quest points its
+/// unregistered quests and the registered ones add up to (20): Merlin's
+/// Crystal, Goblin Diplomacy and The Grand Tree make the total 21.
+fn lunar_book(save: &mut Value) {
+    save["spellbook"] = Value::String("430".into());
+    let stages = save["quests"]["questStages"]
+        .as_array_mut()
+        .expect("the save's quest stages");
+    for quest in ["83", "27", "81", "87", "20", "71"] {
+        match stages.iter_mut().find(|s| s["questId"] == quest) {
+            Some(stage) => stage["questStage"] = Value::String("100".into()),
+            None => stages.push(serde_json::json!({"questId": quest, "questStage": "100"})),
+        }
+    }
+}
+
+/// The lunar book's teleports through `world::spells::lunar` (the magic
+/// tab, interface 430). `lnoreq` logs in with the save's spellbook set to
+/// the lunar book but without Lunar Diplomacy's requirements: the login
+/// sets the book back to the standard one with the original's message.
+/// `ltele` (magic 69, meeting the requirements, in Lumbridge) is refused
+/// the Ourania teleport by its level and keeps its runes, then casts the
+/// Moonclan teleport: the arrival on Moonclan Island, the runes and 66
+/// experience. `ltelegrp` (magic 70) and `ltelepal` stand together in
+/// Lumbridge: the Moonclan group teleport asks `ltelepal` through the
+/// teleother interface (326) with the caster's name and the destination,
+/// then takes the caster to Moonclan Island.
+async fn lunar_teleports_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "lnoreq",
+        lumbridge,
+        &[(0, 9075, 2), (1, 563, 1), (2, 557, 2)],
+        &[(6, 69)],
+        |save| save["spellbook"] = Value::String("430".into()),
+    );
+    let mut none = enter_welcomed(address, "lnoreq", 3).await;
+    none.until(Duration::from_secs(5), "the lunar book's refusal", |c| {
+        c.messages.iter().any(|(_, m)| {
+            m.contains("As you can no longer use Lunar Magic, you have been set back to Modern.")
+        })
+    })
+    .await;
+    none.send(button(430, 20)).await;
+    none.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        none.position(),
+        lumbridge,
+        "no lunar teleport without the book"
+    );
+    assert_eq!(
+        inventory_amount(&none, 9075),
+        2,
+        "lnoreq's astral runes kept"
+    );
+    none.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_spell_save(
+        &players,
+        "ltele",
+        lumbridge,
+        &[(0, 9075, 2), (1, 563, 1), (2, 557, 6)],
+        &LUNAR_DIPLOMACY_LEVELS,
+        lunar_book,
+    );
+    let mut one = enter_welcomed(address, "ltele", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    assert_eq!(magic, experience_at(69) as i32, "ltele's magic experience");
+    assert!(
+        !one.messages
+            .iter()
+            .any(|(_, m)| m.contains("no longer use Lunar Magic")),
+        "ltele keeps the lunar book"
+    );
+    let from = one.messages.len();
+    one.send(button(430, 31)).await;
+    one.until(Duration::from_secs(5), "the Ourania level refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need a magic level of 71 to cast this spell.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(one.position(), lumbridge, "no Ourania teleport");
+    assert_eq!(inventory_amount(&one, 557), 6, "the earth runes kept");
+    one.send(button(430, 20)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the arrival on Moonclan Island",
+        |c| c.position() == [2111, 3916, 0],
+    )
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "Moonclan's runes and experience",
+        |c| {
+            inventory_amount(c, 9075) == 0
+                && inventory_amount(c, 563) == 0
+                && inventory_amount(c, 557) == 4
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 66)
+        },
+    )
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let mut levels = LUNAR_DIPLOMACY_LEVELS;
+    levels[1] = (6, 70);
+    write_spell_save(
+        &players,
+        "ltelegrp",
+        lumbridge,
+        &[(0, 9075, 2), (1, 563, 1), (2, 557, 4)],
+        &levels,
+        lunar_book,
+    );
+    // The pal accepts aid (the settings' acceptAid, off in a new save).
+    write_spell_save(&players, "ltelepal", [3223, 3218, 0], &[], &[], |save| {
+        save["settings"]["acceptAid"] = Value::Bool(true);
+    });
+    let mut pal = enter_welcomed(address, "ltelepal", 0).await;
+    let mut caster = enter_welcomed(address, "ltelegrp", 3).await;
+    caster.pump(Duration::from_secs(1)).await;
+    let opened = pal.opened.len();
+    let texts = pal.texts.len();
+    caster.send(button(430, 33)).await;
+    caster
+        .until(Duration::from_secs(10), "the group caster's arrival", |c| {
+            c.position() == [2111, 3916, 0]
+        })
+        .await;
+    pal.until(Duration::from_secs(5), "the teleother request", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 326)
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, ptr, t)| *ptr == 326 << 16 | 1 && t == "ltelegrp")
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, ptr, t)| *ptr == 326 << 16 | 3 && t == "Moonclan Island")
+    })
+    .await;
+    assert_eq!(
+        pal.position(),
+        [3223, 3218, 0],
+        "the pal waits for an answer"
+    );
+    caster.writer.close(1000, "logout").await.unwrap();
+    pal.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The standard book's teleports through `world::spells::modern` (the

@@ -301,7 +301,12 @@ impl p::Host for ModernHost<'_> {
             1,
             Some(Shared::new(Vec::new())),
             pulses::Class::Other,
-            "content.global.handlers.iface.BoltEnchantingInterface$1".into(),
+            pulse
+                .describe()
+                .split(' ')
+                .next()
+                .unwrap_or_default()
+                .to_string(),
         ));
         let p = self.p.clone();
         let submitted = self
@@ -549,7 +554,7 @@ impl Live {
     ) -> Option<std::result::Result<bool, String>> {
         let pulses = &mut self.round.magic.plugin_pulses;
         let at = pulses.iter().position(|(h, _, _)| h.same(pulse))?;
-        let (handle, player, task) = pulses.remove(at);
+        let (handle, player, mut task) = pulses.remove(at);
         if !self.inner.players.contains_key(&player.node()) {
             // The player left: the pulse ends.
             return Some(Ok(true));
@@ -558,7 +563,7 @@ impl Live {
             live: self,
             p: player.clone(),
         };
-        let result = p::pulse(&mut h, &task);
+        let result = p::pulse(&mut h, &mut task);
         self.drain_all();
         if matches!(result, Ok(false)) {
             self.round.magic.plugin_pulses.push((handle, player, task));

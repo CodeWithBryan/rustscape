@@ -20,7 +20,10 @@ SCOPE = (
     "SpellListeners.run with no node, an inventory slot's item or a scenery, then the movement pulse's update, a queued "
     "script at a stage, and the skill dialogue's callbacks. Not established: the teleport, smelting, script processor, "
     "movement, container, dialogue or quest behaviour behind those services (each has its own port), MTAListeners, "
-    "LunarListeners, MagicTabInterface and PacketProcessor (read for provenance), and no injected failures."
+    "MagicTabInterface and PacketProcessor (read for provenance), and no injected failures. LunarListeners runs "
+    "unchanged through the same SpellListeners.run (lunar- cases: its fifteen teleports with sendTeleport's LUNAR type "
+    "and sendGroupTeleport over the case's local players, each another recording player answering from the case's "
+    "players entry, and the home teleport at Lunar Isle)."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -464,9 +467,88 @@ def bounty_cases():
     return cases
 
 
+ASTRAL, BODY = 9075, 559
+LUNAR_NAMES = dict(PLUGIN_NAMES, **{"9075": "Astral rune", "559": "Body rune"})
+LUNAR_TELEPORTS = {
+    20: (69, [(ASTRAL, 2), (LAW, 1), (EARTH, 2)], None), 33: (70, [(ASTRAL, 2), (LAW, 1), (EARTH, 4)], "Moonclan Island"),
+    31: (71, [(ASTRAL, 2), (LAW, 1), (EARTH, 6)], None), 24: (72, [(ASTRAL, 2), (LAW, 1), (WATER, 1)], None),
+    34: (73, [(ASTRAL, 2), (LAW, 1), (WATER, 5)], "Waterbirth Island"), 0: (75, [(ASTRAL, 2), (LAW, 2), (FIRE, 3)], None),
+    35: (77, [(ASTRAL, 2), (LAW, 2), (FIRE, 6)], "Barbarian Outpost"), 18: (78, [(ASTRAL, 2), (LAW, 2), (WATER, 4)], None),
+    36: (79, [(ASTRAL, 2), (LAW, 2), (WATER, 8)], "Port Khazard"), 17: (85, [(ASTRAL, 3), (LAW, 3), (WATER, 10)], None),
+    37: (86, [(ASTRAL, 3), (LAW, 3), (WATER, 14)], "Fishing Guild"), 21: (87, [(ASTRAL, 3), (LAW, 3), (WATER, 10)], None),
+    38: (88, [(ASTRAL, 3), (LAW, 3), (WATER, 15)], "Catherby"), 28: (89, [(ASTRAL, 3), (LAW, 3), (WATER, 8)], None),
+    39: (90, [(ASTRAL, 3), (LAW, 3), (WATER, 16)], "Ice Plateau"),
+}
+LUNAR_RUNES = ((ASTRAL, 1000), (FIRE, 1000), (WATER, 1000), (AIR, 1000), (EARTH, 1000), (LAW, 1000), (COSMIC, 1000),
+               (NATURE, 1000), (MIND, 1000), (BODY, 1000), (BLOOD, 1000), (DEATH, 1000))
+
+
+def lstate(**changes):
+    """A lunar caster: magic 99, the lunar names, and no other players unless a case adds them."""
+    base = dict(names=LUNAR_NAMES, locks=[], book=430, players={}, local=[0], doubles=[], durations={})
+    base.update(changes)
+    return state(**base)
+
+
+def other(id, **changes):
+    base = dict(loc=[3223, 3218, 0], active=True, acceptAid=True, teleBlocked=False, ironman=False, attr={},
+                username=f"friend{id}")
+    base.update(changes)
+    return base
+
+
+def lrun(button, type=NONE, node=None):
+    return run(button, type, node, "lunar")
+
+
+def lunar_teleport_cases():
+    cases = []
+    for button, (level, runes, group) in LUNAR_TELEPORTS.items():
+        for flags in [{}, dict(teleBlocked=True), dict(teleportSent=False)]:
+            name = "-".join(f"{k}" for k in flags) or "ok"
+            cases.append(dict(id=f"lunar-teleport-{button}-{name}", state=lstate(inv=inv(*LUNAR_RUNES), **flags),
+                              ops=[lrun(button), lrun(button), setop(ticks=110), lrun(button)]))
+        for at in [level - 1, level]:
+            cases.append(dict(id=f"lunar-teleport-{button}-level-{at}", state=lstate(inv=inv(*LUNAR_RUNES), levels={"6": at}),
+                              ops=[lrun(button)]))
+        for n, (rune, amount) in enumerate(runes):
+            held = [(r, a - (1 if i == n else 0)) for i, (r, a) in enumerate(runes)]
+            cases.append(dict(id=f"lunar-teleport-{button}-short-{rune}", state=lstate(inv=inv(*[h for h in held if h[1] > 0])),
+                              ops=[lrun(button)]))
+        cases.append(dict(id=f"lunar-teleport-{button}-exact", state=lstate(inv=inv(*runes)), ops=[lrun(button)]))
+        cases.append(dict(id=f"lunar-teleport-{button}-tablet", state=lstate(attr={"tablet-spell": True}, levels={"6": 1}),
+                          ops=[lrun(button)]))
+        if group:
+            # The group: the caster skipped, each refusal on its own player, and two who are asked.
+            players = {"1": other(1), "2": other(2, teleBlocked=True), "3": other(3, active=False),
+                       "4": other(4, acceptAid=False), "5": other(5, ironman=True), "6": other(6, username="Zezima")}
+            for flags in [{}, dict(teleBlocked=True), dict(teleportSent=False)]:
+                name = "-".join(f"{k}" for k in flags) or "ok"
+                cases.append(dict(id=f"lunar-group-{button}-{name}",
+                                  state=lstate(inv=inv(*LUNAR_RUNES), players=players, local=[1, 0, 2, 3, 4, 5, 6], **flags),
+                                  ops=[lrun(button)]))
+            cases.append(dict(id=f"lunar-group-{button}-alone", state=lstate(inv=inv(*LUNAR_RUNES), local=[0]), ops=[lrun(button)]))
+            cases.append(dict(id=f"lunar-group-{button}-short", state=lstate(inv=inv(*runes[:-1]), players=players, local=[0, 1]),
+                              ops=[lrun(button)]))
+    # Staves and combination runes stand in for elemental runes in the lunar book too.
+    cases.append(dict(id="lunar-teleport-staff", state=lstate(inv=inv((ASTRAL, 2), (LAW, 1)), equip={"3": WATER_STAFF}), ops=[lrun(24)]))
+    cases.append(dict(id="lunar-teleport-mud", state=lstate(inv=inv((ASTRAL, 2), (LAW, 1), (MUD, 2))), ops=[lrun(20)]))
+    cases.append(dict(id="lunar-teleport-delay", state=lstate(inv=inv(*LUNAR_RUNES), attr={"magic-delay": 101}), ops=[lrun(20)]))
+    # Home: the lunar book's own destination through the shared helper.
+    done = {"tutorial:complete": True}
+    cases.append(dict(id="lunar-home", state=lstate(attr=done), ops=[lrun(16)] + [script(s) for s in range(19)]))
+    cases.append(dict(id="lunar-home-tutorial", state=lstate(), ops=[lrun(16)]))
+    cases.append(dict(id="lunar-home-teleblock", state=lstate(attr=done, timers=["teleblock"]), ops=[lrun(16)]))
+    # The wrong node type and an unregistered button do nothing.
+    cases.append(dict(id="lunar-unregistered", state=lstate(inv=inv(*LUNAR_RUNES)),
+                      ops=[lrun(20, ITEM, item(0)), lrun(40), lrun(13), lrun(26), lrun(1, NONE)]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
-            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases())
+            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
+            + lunar_teleport_cases())
 
 
 def census(out):

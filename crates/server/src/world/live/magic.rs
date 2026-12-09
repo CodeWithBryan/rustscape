@@ -1119,11 +1119,11 @@ pub fn refused_registration(book: SpellBook, button: i32) -> Option<&'static str
     Some(match (book, button) {
         (SpellBook::Modern, 54 | 59 | 62) => "TeleotherSpells",
         (SpellBook::Ancient, 20..=28) => "AncientTeleportPlugin (the ancient teleports)",
-        (SpellBook::Lunar, 13) => "MagicImbueSpell",
-        (SpellBook::Lunar, 14 | 19) => "VengeanceSpell",
-        (SpellBook::Lunar, 26) => "StatBoostSpell",
-        (SpellBook::Lunar, 27) => "StatRestoreSpell",
-        (SpellBook::Lunar, 29 | 30) => "HealSpell",
+        (SpellBook::Lunar, 13) => "MagicImbueSpell (not bound yet)",
+        (SpellBook::Lunar, 14 | 19) => "VengeanceSpell (not bound yet)",
+        (SpellBook::Lunar, 26) => "StatBoostSpell (not bound yet)",
+        (SpellBook::Lunar, 27) => "StatRestoreSpell (not bound yet)",
+        (SpellBook::Lunar, 29 | 30) => "HealSpell (not bound yet)",
         _ => return None,
     })
 }

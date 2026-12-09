@@ -61,6 +61,7 @@ use std::sync::{Arc, Mutex};
 pub const HOME_LAMBDA: &str = "content.global.skill.magic.HomeTeleportHelperKt$homeTeleport$1";
 pub const CHARGE_ORB_LAMBDA: &str =
     "content.global.skill.magic.modern.ModernListeners$chargeOrb$1$3$1";
+pub const DREAM_LAMBDA: &str = "content.global.skill.magic.lunar.LunarListeners$dream$1";
 
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
@@ -209,6 +210,7 @@ impl m::Host for ModernHost<'_> {
             Some(AttributeValue::Int(v)) => Some(Attr::Int(v)),
             Some(AttributeValue::Bool(v)) => Some(Attr::Bool(v)),
             Some(AttributeValue::Text(v)) => Some(Attr::Str(v)),
+            Some(AttributeValue::Location(l)) => Some(Attr::Location(l.coordinates())),
             Some(AttributeValue::Object(o)) => {
                 match o.as_any().downcast_ref::<super::magic::RuneList>() {
                     Some(list) => Some(Attr::Items(list.0.clone())),
@@ -223,6 +225,9 @@ impl m::Host for ModernHost<'_> {
             Attr::Int(v) => AttributeValue::Int(v),
             Attr::Bool(v) => AttributeValue::Bool(v),
             Attr::Str(v) => AttributeValue::Text(v),
+            Attr::Location([x, y, z]) => {
+                AttributeValue::Location(crate::player::attributes::AttributeLocation::new(x, y, z))
+            }
             Attr::Items(items) => AttributeValue::Object(
                 Arc::new(super::magic::RuneList(items)) as Arc<dyn AttributeObject>
             ),
@@ -433,6 +438,7 @@ impl m::Host for ModernHost<'_> {
         let class = match script {
             Script::HomeTeleport(_) => HOME_LAMBDA,
             Script::ChargeOrb { .. } => CHARGE_ORB_LAMBDA,
+            Script::Dream { .. } => DREAM_LAMBDA,
         };
         let strength = match strength {
             Strength::Weak => ScriptStrength::Weak,
@@ -840,7 +846,8 @@ impl Live {
 }
 
 /// The listeners other classes register under the standard and lunar books
-/// (MTAListeners' playground alchemy, LunarListeners): not ported. The
+/// that the live world does not run: MTAListeners' playground alchemy and
+/// the `LunarListeners` bodies whose services are not bound yet. The
 /// id-specific keys are looked up before the generic ones, as
 /// `SpellListeners.run` does.
 pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option<&'static str> {
@@ -850,19 +857,11 @@ pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option
         "modern" => (kind == k::ITEM && (button == 13 || button == 34) && MTA_ALCH.contains(&id))
             .then_some("MTAListeners alchemy (Mage Training Arena)"),
         "lunar" => {
-            const NONE: [i32; 28] = [
-                16, 15, 4, 7, 20, 33, 31, 23, 8, 24, 34, 3, 0, 35, 25, 18, 36, 10, 22, 17, 37, 21,
-                38, 28, 39, 12, 2, 32,
-            ];
-            let registered = match kind {
-                k::NONE => NONE.contains(&button) && button != 2 && button != 32,
-                k::OBJECT => button == 32 || button == 2,
-                k::NPC => button == 6,
-                k::PLAYER => matches!(button, 1 | 9 | 5),
-                k::ITEM => button == 11,
-                _ => false,
-            };
-            registered.then_some("LunarListeners (the lunar book is not ported)")
+            use crate::world::spells::lunar::{self as l, Listener as L};
+            match l::registered(button, kind)? {
+                L::Home | L::Teleport(_) => None,
+                _ => Some("this LunarListeners spell (its services are not bound yet)"),
+            }
         }
         _ => None,
     }
