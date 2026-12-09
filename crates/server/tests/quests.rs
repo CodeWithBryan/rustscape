@@ -7,6 +7,7 @@
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
+use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
@@ -143,6 +144,8 @@ struct World {
     recorder: Shared,
     /// `new Random()`s so far: the oracle seeds the k-th with k.
     seeds: i64,
+    /// The last script `queueScript` queued.
+    queued: Option<quests::Queued>,
 }
 
 impl World {
@@ -328,6 +331,50 @@ impl Host for World {
     fn open_info_bars(&mut self, _: Player) -> Result<()> {
         self.emit(json!(["open_info_bars"]))
     }
+    fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()> {
+        // rewardXP's original body: player.skills.addExperience.
+        self.add_experience(player, skill, amount)
+    }
+    fn close_chatbox(&mut self, _: Player) -> Result<()> {
+        self.emit(json!(["close_chatbox"]))
+    }
+    fn queue_script(
+        &mut self,
+        _: Player,
+        delay: i32,
+        strength: rs09_server::scripts::Strength,
+        persist: bool,
+        script: quests::Queued,
+    ) -> Result<()> {
+        let name = format!("{strength:?}").to_uppercase();
+        self.emit(json!(["queue_script", delay, name, persist]))?;
+        self.queued = Some(script);
+        Ok(())
+    }
+}
+
+/// The queued script's calls, as the oracle's adapters record them.
+impl druidic_ritual::ScriptHost for World {
+    type Npc = i32;
+    type Error = Error;
+    fn location(&mut self) -> Result<[i32; 3]> {
+        self.emit(json!(["location"]))?;
+        Ok(match self.acting().get("location") {
+            Some(l) => [int(&l[0]), int(&l[1]), int(&l[2])],
+            None => [3222, 3218, 0],
+        })
+    }
+    fn npc_create(&mut self, id: i32, at: [i32; 3]) -> Result<i32> {
+        self.emit(json!(["npc_create", id, at]))?;
+        Ok(id)
+    }
+    fn open_dialogue(&mut self, dialogue: i32, npc: i32, flag: bool) -> Result<()> {
+        self.emit(json!(["open_dialogue", dialogue, [["npc", npc], flag]]))
+    }
+    fn stop_executing(&mut self) -> Result<bool> {
+        self.emit(json!(["stop_executing"]))?;
+        Ok(true)
+    }
 }
 
 fn error_text(error: &Error) -> String {
@@ -349,6 +396,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "wolf" {
         return Arc::new(WolfWhistle::default());
+    }
+    if spec["kind"] == "druidic" {
+        return Arc::new(DruidicRitual::default());
     }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
@@ -398,6 +448,7 @@ fn world(input: &Json) -> World {
         opened: None,
         recorder: recorder.clone(),
         seeds: 0,
+        queued: None,
     };
     let mut late = Vec::new();
     for spec in input["quests"].as_array().unwrap() {
@@ -502,6 +553,9 @@ fn run(w: &mut World, op: &Json) -> Result<Json> {
             let (id, close) = w.opened.clone().unwrap();
             json!(quests::close_reward(w, &close.unwrap(), me, id)?)
         }
+        "run_queued" => match w.queued.expect("a queued script") {
+            quests::Queued::DruidicRitualLesson => json!(druidic_ritual::close_script(w)?),
+        },
         "scan" => json!(scan(w, object())?),
         "sync_tab" => json!(repository::syncronize_tab(w, me)?),
         "repo_set_stage" => json!(repository::set_stage(
@@ -587,7 +641,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 6444);
+    assert_eq!(provenance["caseCount"], 8085);
 }
 
 #[test]

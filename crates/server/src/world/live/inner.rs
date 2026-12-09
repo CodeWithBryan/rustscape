@@ -201,6 +201,18 @@ pub struct Inner {
     pub interface_listeners: crate::world::interface_listeners::Registry,
     /// The players' slayer managers (super::slayer).
     pub slayer: super::slayer::SlayerWorld,
+    /// Scripts a quest class queued (`queueScript`) through the quest host,
+    /// waiting for the tick to queue them on the player's ScriptProcessor:
+    /// the player, the tick of the call, the delay, strength and persist,
+    /// and the script (super::quests).
+    pub quest_scripts: Vec<(
+        P,
+        i32,
+        i32,
+        crate::scripts::Strength,
+        bool,
+        crate::world::quests::Queued,
+    )>,
     /// The shops' tables, configuration and open-shop attributes
     /// (super::shopping).
     pub shops: super::shopping::ShopState,

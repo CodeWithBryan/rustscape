@@ -22770,8 +22770,8 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 9] = [
-    "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto",
+const QUEST_STEP_KINDS: [&str; 11] = [
+    "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -22866,13 +22866,36 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["points"] => known(step, &["points"], &what),
             ["xp"] => known(step, &["xp"], &what),
             ["set"] => known(step, &["set"], &what),
-            ["close"] => known(step, &["close"], &what),
+            ["close"] => {
+                known(step, &["close", "expect", "chatbox"], &what);
+                assert_eq!(
+                    step.contains_key("expect"),
+                    step.contains_key("chatbox"),
+                    "{}: {what}: a close's `expect` goes with its `chatbox`",
+                    path.display()
+                );
+            }
             ["goto"] => {
                 known(step, &["goto", "npc"], &what);
                 let goto = step["goto"].as_array();
                 assert!(
                     goto.is_some_and(|g| g.len() == 3 && g.iter().all(|v| v.is_integer())),
                     "{}: {what}: goto is [x, y, z]",
+                    path.display()
+                );
+            }
+            [kind @ ("use" | "click")] => {
+                known(step, &[kind, "message", "holds"], &what);
+                let n = if *kind == "use" { 5 } else { 2 };
+                let v = step[*kind].as_array();
+                assert!(
+                    v.is_some_and(|g| g.len() == n && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: use is [item, slot, scenery, x, y], click is [item, slot]",
+                    path.display()
+                );
+                assert!(
+                    step.contains_key("message"),
+                    "{}: {what}: a `{kind}` step names the `message` it waits for",
                     path.display()
                 );
             }
@@ -22911,9 +22934,11 @@ fn quest_scenario_files_are_well_formed() {
 /// screen 277 opened with those texts), `stage` (the quest's tab config at
 /// that stage: its varp's last value), `points` (the points varp 101), `set`
 /// (`::setqueststage`, the original's command), `close` (closes the open
-/// interface) and `goto` (`::tele x y z`, the original's command, and with
+/// interface; with `expect` and `chatbox`, waiting for the dialogue the
+/// close opens) and `goto` (`::tele x y z`, the original's command, and with
 /// `npc` the NPC type the next dialogue steps talk to, waited for in view:
-/// a quest whose NPCs are far apart). Then `items`/`holds` as in a dialogue scenario, the logout's
+/// a quest whose NPCs are far apart), `use` (an item on a scenery) and
+/// `click` (an item's first option), each waiting for its `message`. Then `items`/`holds` as in a dialogue scenario, the logout's
 /// save (the last `stage` and `points` kept) and a returning login with the
 /// same points and tab config.
 async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
@@ -23130,8 +23155,69 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             })
             .await;
         } else if step.contains_key("close") {
+            let from = one.texts.len();
             one.send(close_interface()).await;
-            one.pump(Duration::from_millis(1200)).await;
+            if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
+                // A dialogue the close opens (a quest's close event).
+                one.until_pinging(Duration::from_secs(20), &what, |c| {
+                    c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+                })
+                .await;
+                let at = one.texts[from..]
+                    .iter()
+                    .find(|(_, _, t)| t.contains(expect))
+                    .map(|(_, p, _)| *p)
+                    .unwrap();
+                assert_eq!(
+                    at >> 16,
+                    int(&step["chatbox"]),
+                    "{what}: {expect:?}'s chatbox"
+                );
+            } else {
+                one.pump(Duration::from_millis(1200)).await;
+            }
+        } else if let Some(act) = step
+            .get("use")
+            .or_else(|| step.get("click"))
+            .and_then(|v| v.as_array())
+        {
+            // An item used on a scenery (USE_WITH on scenery, walked to as the
+            // original walks) or an item's first option, waiting for a game
+            // message containing `message` and, with `holds`, exactly those
+            // inventory stacks.
+            let a: Vec<i32> = act.iter().map(int).collect();
+            let from = one.messages.len();
+            if a.len() == 5 {
+                one.send(use_with_scenery(a[0], a[1], a[2], a[3], a[4]))
+                    .await;
+            } else {
+                one.send(item_option1(a[0], a[1])).await;
+            }
+            let message = step["message"].as_str().unwrap();
+            one.until_pinging(Duration::from_secs(20), &what, |c| {
+                c.messages[from..].iter().any(|(_, m)| m.contains(message))
+            })
+            .await;
+            if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
+                let mut expected: Vec<(i32, i32)> = holds
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                expected.sort_unstable();
+                let held = |c: &Client| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    held
+                };
+                one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
+                    .await;
+            }
         } else if let Some(goto) = step.get("goto").and_then(|v| v.as_array()) {
             let to: Vec<i32> = goto.iter().map(int).collect();
             let to = [to[0], to[1], to[2]];

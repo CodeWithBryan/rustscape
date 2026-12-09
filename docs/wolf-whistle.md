@@ -88,7 +88,7 @@ varp 1178 natively, so the login-tick comparison counts 61 native quest tab entr
 - Run `suite::content_dialogues::taverley::pikkupstix_dialogue`, `cargo xtask pikkupstix-dialogue-oracle --check`,
   `suite::quests::` and `cargo xtask quests-oracle --check`, `suite::summoning::` and `cargo xtask
   summoning-oracle --check` for the training room, and the live_world `wolf_whistle`, `wolf_whistle_shop` and
-  `summoning` scenarios. Preserve the 2,058 Pikkupstix cases, the quests corpus's 6,444 and the summoning corpus's
+  `summoning` scenarios. Preserve the 2,058 Pikkupstix cases, the quests corpus's 8,085 and the summoning corpus's
   1,989.
 - Keep each stage's call order: the stage set before the supplies are given (30), the key checked in the inventory,
   then the bank, then the attribute (40), the supplies' `taken-summoning-supplies` set before each item (50), and

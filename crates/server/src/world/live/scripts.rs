@@ -118,6 +118,8 @@ pub enum Queued {
     Ruin(crate::world::runecrafting::ruins::Script),
     /// WorkbenchListeners' and StaySeated's scripts (super::workshop).
     Workshop(crate::world::construction::workshop::Script),
+    /// A quest class's `queueScript` (super::quests).
+    Quest(crate::world::quests::Queued),
 }
 impl NativeObject for Queued {}
 
@@ -497,6 +499,7 @@ impl Live {
                 Some(Queued::Ruin(script)) => self.ruin_script(&p, *script, stage),
                 Some(Queued::Brewing(script)) => self.brewing_queued(&p, *script, stage),
                 Some(Queued::Workshop(script)) => self.workshop_queued(&p, script, stage),
+                Some(Queued::Quest(script)) => self.quest_queued(&p, *script),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),
