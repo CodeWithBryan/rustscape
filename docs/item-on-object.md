@@ -152,5 +152,5 @@ lambda on arrival). `WithObject`
 the services bound. The woodcutting pulse's services over the live world
 are `world/live/items/woodcutting.rs`, written without a corpus of its own;
 its header and docs/live-world.md list what is answered natively and what
-is skipped or defaulted by name (familiars, skillcape perks, bird nests,
-the adze's projectile, farming patches).
+is skipped or defaulted by name (familiars, skillcape perks, the adze's
+projectile, farming patches).

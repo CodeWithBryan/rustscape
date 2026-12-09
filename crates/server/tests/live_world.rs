@@ -36,6 +36,9 @@ use std::{
 };
 use tokio::time::timeout;
 
+#[path = "live_world/skill_items.rs"]
+mod skill_items;
+
 const TRACE: &str = include_str!("../../../fixtures/world-trace/trace.jsonl");
 const ORIGINS: &str = include_str!("../../../fixtures/world-login/origins.jsonl");
 
@@ -1998,6 +2001,7 @@ async fn drive(
                 "cookrecipes" => cook_recipes_scenario(address, saves).await,
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
+                "skillitems" => skill_items::skill_items_scenario(address, saves).await,
                 "digsite" => digsite_scenario(address, saves).await,
                 "agilitymore" => agility_more_parts(address, &saves.join("players")).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
@@ -2146,6 +2150,7 @@ async fn drive(
     use_with_scenario(address, saves).await;
     cook_recipes_scenario(address, saves).await;
     gather_scenario(address, saves).await;
+    skill_items::skill_items_scenario(address, saves).await;
     digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
