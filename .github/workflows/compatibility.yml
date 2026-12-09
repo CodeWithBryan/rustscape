@@ -220,7 +220,8 @@ jobs:
       # SHA-256 (tools/oracle_trace/locked_downloads.py). Each oracle used to
       # download its own copy into its runs/ folder, about a dozen fetches of
       # the same jars per job, and Maven Central answered HTTP 429. Now each
-      # pinned URL is fetched once into the store, retried with backoff on 429
+      # pinned URL is fetched once into the store (from Google's Maven Central
+      # mirror when Central refuses the runner), retried with backoff on 429
       # and 5xx, and the store is kept here; the oracles' urlopen reads it
       # (sitecustomize.py, which tools/run_oracles.py puts on PYTHONPATH). The
       # oracles still check size and SHA-256, so the cache cannot change what

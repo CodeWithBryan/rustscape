@@ -12,7 +12,8 @@ on PYTHONPATH for every oracle check: tools/run_oracles.py) installs
 process:
 
 - a URL that a lock file pins is answered from <store>/<sha256>; a missing or
-  mismatching stored file is downloaded (with retries) and stored;
+  mismatching stored file is downloaded (with retries, and from a mirror of
+  Maven Central when the original refuses) and stored;
 - every other request goes to the original urlopen, retried the same way.
 
 A download that fails with HTTP 429, a 5xx status or a network error is
@@ -96,11 +97,48 @@ def retrying(label, call):
             time.sleep(wait)
 
 
-def download(url, size):
-    def call():
+# Maven Central rate-limits shared CI addresses hard enough that a runner can
+# get nothing but 429 for minutes. Google's mirror of it serves the same paths;
+# what either returns is accepted only if it matches the pinned SHA-256.
+MIRRORS = {
+    "https://repo.maven.apache.org/maven2/": [
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://repo1.maven.org/maven2/",
+    ],
+}
+
+
+def sources(url):
+    for prefix, mirrors in MIRRORS.items():
+        if url.startswith(prefix):
+            return [url] + [mirror + url[len(prefix):] for mirror in mirrors]
+    return [url]
+
+
+def download(entry):
+    """Pinned bytes: each round tries the URL and its mirrors, then backs off."""
+    def read(url):
         with _original(url, timeout=TIMEOUT) as response:
-            return response.read(size + 1)
-    return retrying(url, call)
+            return response.read(entry["size"] + 1)
+    for attempt in range(1, ATTEMPTS + 1):
+        failures = []
+        for url in sources(entry["url"]):
+            try:
+                data = read(url)
+            except Exception as error:
+                if not transient(error):
+                    raise
+                failures.append((url, error))
+                continue
+            if matches(data, entry):
+                return data
+            failures.append((url, RuntimeError(f"got {len(data)} bytes that differ from the pin")))
+        if attempt == ATTEMPTS:
+            detail = "; ".join(f"{url}: {error}" for url, error in failures)
+            raise RuntimeError(f"{entry['url']} could not be fetched after {ATTEMPTS} rounds: {detail}")
+        wait = max(delay(error, attempt) for _, error in failures)
+        print(f"locked_downloads: {entry['url']}: {failures[-1][1]} (all {len(failures)} sources); round {attempt}/{ATTEMPTS - 1} again in {wait:.0f}s", file=sys.stderr, flush=True)
+        time.sleep(wait)
 
 
 def fetch(entry):
@@ -110,9 +148,7 @@ def fetch(entry):
         data = path.read_bytes()
         if matches(data, entry):
             return data
-    data = download(entry["url"], entry["size"])
-    if not matches(data, entry):
-        raise RuntimeError(f"{entry['url']} differs from its pin (got {len(data)} bytes, pinned {entry['size']})")
+    data = download(entry)
     # Checks run in parallel: write a private file and rename it into place.
     handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
     with os.fdopen(handle, "wb") as out:
