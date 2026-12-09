@@ -25395,6 +25395,7 @@ async fn house_bedroom_part(
     let from = one.texts.len();
     one.send(scenery_option(1, 13169, bx + 47, by + 24)).await;
     one.until_pinging(Duration::from_secs(20), "the clock's item message", |c| {
+        // Any minute's message: at minute 0 it is "It's Rune o'clock.".
         c.texts[from..].iter().any(|(_, _, t)| {
             (0..60).any(|m| *t == rs09_server::world::construction::bedroom::clock_text(m))
         })
