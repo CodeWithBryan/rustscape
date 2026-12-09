@@ -2003,6 +2003,7 @@ async fn drive(
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
+                "autocast" => autocast_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
@@ -2148,6 +2149,7 @@ async fn drive(
     gather_scenario(address, saves).await;
     digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
+    autocast_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
     lunar_teleports_scenario(address, saves).await;
@@ -2813,6 +2815,153 @@ async fn magic_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
         c.skills.get(&6).is_some_and(|s| s.1 > 37224)
     })
     .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Autocast from the weapon tab: a mage wielding a staff of air (1381) in
+/// the Lumbridge chicken pen, with mind and air runes and a staff of water (1383).
+/// The staff interface's (90) autocast button (4): CombatTabInterface,
+/// `WeaponInterface.setAttackStyle` then `openAutocastSelect` (the select
+/// tab 319 opened in the weapon tab's slot, "autocast_select" and
+/// "autocast_component" set); Wind Strike on 319 (button 0):
+/// AutocastSelectPlugin, `selectAutoSpell(0, true, false)` and the weapon
+/// tab (90) opened again. Attacking a chicken casts Wind Strike (its
+/// projectile 91, a mind rune taken). Wielding the staff of water while
+/// autocasting: EquipmentContainer's removal of the old staff refreshes
+/// the tab unarmed (92), which forgets the spell (`selectAutoSpell(-1,
+/// false, false)`), then the new staff's (90), so EquipHandler's own
+/// autocast branch finds no spell, as in the original; the autocast button
+/// again (319) and Water Strike (button 1) is chosen, the save keeps it (`autocastSpell` spell id 4) and the next
+/// login restores it (`openDefaultTabs`: `getAutospellId` and
+/// `selectAutoSpell`): the chicken is hit by Water Strike's projectile (94).
+async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const CHICKENS: [i32; 2] = [41, 1017];
+    let players = saves.join("players");
+    let at = [3232, 3294, 0];
+    let name = "autocastone";
+    let mut one = mage(
+        address,
+        saves,
+        name,
+        at,
+        &[(0, 558, 100), (1, 1383, 1), (2, 556, 100)],
+        |save| {
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "1381", "amount": "1", "charge": "1000"}
+            ]);
+        },
+    )
+    .await;
+    let minds = |c: &Client| inventory_amount(c, 558);
+    // The autocast button of the staff interface.
+    let opened = one.opened.len();
+    one.send(button(90, 4)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the autocast selection (319)",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 319),
+    )
+    .await;
+    // Wind Strike: the weapon tab comes back.
+    let opened = one.opened.len();
+    one.send(button(319, 0)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the staff interface (90) again",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 90),
+    )
+    .await;
+    eprintln!("{name}: Wind Strike selected for autocast from 319");
+    let shots = one.projectiles.len();
+    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    assert!(
+        one.projectiles[shots..]
+            .iter()
+            .any(|(_, p)| p.spot == 91 && p.target == chicken as i32 + 1),
+        "the autocast Wind Strike's projectile (91) toward the chicken"
+    );
+    assert!(minds(&one) < 100, "the autocast took mind runes");
+    eprintln!(
+        "{name}: autocast Wind Strike on chicken {chicken}; mind runes {}",
+        minds(&one)
+    );
+    // Wielding another staff: the tab refreshes and the spell is forgotten.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let opened = one.opened.len();
+    one.send(item_option2(1383, 1)).await;
+    one.until(Duration::from_secs(10), "the staff of water wielded", |c| {
+        c.containers.get(&94).and_then(|e| e.get(&3)).map(|i| i.0) == Some(1383)
+    })
+    .await;
+    // The old staff's removal refreshes the tab unarmed (92: the spell
+    // forgotten), then the new staff's (90).
+    one.until(
+        Duration::from_secs(10),
+        "the weapon tab refreshed (92, 90)",
+        |c| {
+            let ids: Vec<i32> = c.opened[opened..].iter().map(|(_, id)| *id).collect();
+            ids.windows(2).any(|w| w == [92, 90])
+        },
+    )
+    .await;
+    let opened = one.opened.len();
+    one.send(button(90, 4)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the autocast selection (319) again",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 319),
+    )
+    .await;
+    let opened = one.opened.len();
+    one.send(button(319, 1)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the staff interface (90) again",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 90),
+    )
+    .await;
+    eprintln!("{name}: the staff of water wielded, Water Strike selected");
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the autocast spell Water Strike (4)",
+        None,
+        |s| s["autocastSpell"]["spellId"] == "4",
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    // The next login restores the spell (openDefaultTabs).
+    let (code, again) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s second login");
+    let mut one = again.unwrap();
+    one.until(Duration::from_secs(10), "the mage's lobby", |c| {
+        c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+    })
+    .await;
+    one.send(button(378, 140)).await;
+    one.until(Duration::from_secs(10), "the mage's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty() && !c.npcs.actors.is_empty()
+    })
+    .await;
+    let left = minds(&one);
+    let shots = one.projectiles.len();
+    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    assert!(
+        one.projectiles[shots..]
+            .iter()
+            .any(|(_, p)| p.spot == 94 && p.target == chicken as i32 + 1),
+        "the restored Water Strike's projectile (94) toward the chicken: {:?}",
+        one.projectiles[shots..]
+            .iter()
+            .map(|(_, p)| (p.spot, p.target))
+            .collect::<Vec<_>>()
+    );
+    assert!(minds(&one) < left, "the restored autocast took mind runes");
+    eprintln!("{name}: after a new login the saved Water Strike is cast on chicken {chicken}");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

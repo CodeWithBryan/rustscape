@@ -553,7 +553,12 @@ impl gh::Host for GHost<'_> {
         refuse("open_tab")
     }
     fn open_tab_weapon(&mut self, player: &Self::Node, weapon: &Self::Weapon) -> Result<()> {
-        refuse("open_tab_weapon")
+        // player.getInterfaceManager().openTab(w): the weapon tab back in
+        // slot 0 (AutocastSelectPlugin).
+        // The weapon is the player's own extension (Self::Weapon is its node).
+        let _ = weapon;
+        let p = self.player(player)?;
+        self.live.inner.open_weapon_tab_of(&p).map_err(bind)
     }
     fn open_windows_pane(&mut self, player: &Self::Node, id: i32, kind: Option<i32>) -> Result<()> {
         refuse("open_windows_pane")
@@ -1101,7 +1106,9 @@ impl gh::Host for GHost<'_> {
         refuse("beast_container")
     }
     fn has_timer(&mut self, player: &Self::Node, id: &str) -> Result<bool> {
-        refuse("has_timer")
+        // player.timers.getTimer(id) != null.
+        let p = self.player(player)?;
+        self.live.has_timer_of(p.node(), id).map_err(bind)
     }
     fn dragon_slayer_attribute(&mut self, player: &Self::Node, name: &str) -> Result<bool> {
         // getSavedData().getQuestData().getDragonSlayerAttribute(name).

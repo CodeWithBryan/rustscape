@@ -66,6 +66,17 @@ pub fn music_frame(id: i32, secondary: bool) -> Frame {
     }
 }
 
+/// The `Component` object `WeaponInterface.openAutocastSelect` stores in the
+/// player's "autocast_component" attribute; CombatSwingHandler.isAttackable
+/// closes it ([`Inner::autocast_component`]).
+pub struct AutocastComponent(pub interfaces::Handle);
+
+impl std::fmt::Display for AutocastComponent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("core.game.component.Component")
+    }
+}
+
 /// The host of `world::player_tabs` for one live player. `walk` is the
 /// scene, the animation definitions and the walk services' deferred calls,
 /// present when the caller holds the whole live world (button handlers);
@@ -164,7 +175,12 @@ impl<'a> Tabs<'a> {
         match value {
             Value::Bool(v) => attributes.set_boolean(key, v),
             Value::Int(v) => attributes.set_integer(key, v),
-            Value::Component(_) => return refused("a Component-valued attribute"),
+            Value::Component(c) => attributes.set_value(
+                key,
+                Some(crate::player::attributes::AttributeValue::Object(
+                    std::sync::Arc::new(AutocastComponent(c)),
+                )),
+            ),
         }
         Ok(())
     }
@@ -490,8 +506,10 @@ impl tab_weapon::Host for Tabs<'_> {
     fn varp(&mut self, id: i32, value: i32, save: bool) -> player_tabs::Result<()> {
         Tabs::varp(self, id, value, save)
     }
-    fn open_tab(&mut self, _: &interfaces::Handle) -> player_tabs::Result<()> {
-        refused("the autocast selection tab (spells are not installed)")
+    fn open_tab(&mut self, component: &interfaces::Handle) -> player_tabs::Result<()> {
+        // player.getInterfaceManager().openTab(component): the autocast
+        // selection (797, 319, 310 or 406) in the weapon tab's slot.
+        self.inner.open_tab_of(&self.p, component).map_err(binding)
     }
 }
 
