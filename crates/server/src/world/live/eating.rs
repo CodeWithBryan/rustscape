@@ -464,6 +464,23 @@ impl Live {
         finished?;
         Ok(value)
     }
+    /// `Consumables.valueOf(name).getConsumable().effect.activate(player)`:
+    /// the potion share spells' effect on each player they reach.
+    pub fn consumable_effect(&mut self, p: &P, name: &str) -> Result<()> {
+        let table = self.round.eat.table.clone();
+        let row = table.value_of(name).ok_or(Error::Null)?;
+        let effect = table.rows[row]
+            .consumable
+            .effect
+            .clone()
+            .ok_or(Error::Null)?;
+        let mut host = Eating::new(self, p.clone())?;
+        let result = effect.activate(&mut host);
+        let finished = host.finish();
+        self.inner.drain(p);
+        result?;
+        finished
+    }
     /// The potions' dose scripts due for a player at its tick.
     pub fn run_dose_scripts(&mut self, p: &P) -> Result<()> {
         let ticks = self.inner.ticks;

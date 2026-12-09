@@ -498,7 +498,12 @@ pub fn meets_requirements<H: Host>(
             return Ok(false);
         }
     }
-    // The binding spells' delay (12, 30, 56) is not one of these.
+    // The binding spells' delay reads the spell id whatever the book: Heal
+    // Group is the lunar book's 30.
+    if matches!(spell.spell_id, 12 | 30 | 56) && m::attr_int(h, "entangleDelay", 0)? > h.ticks()? {
+        h.message("You have recently cast a binding spell.")?;
+        return Ok(false);
+    }
     if h.equipment(3)?.is_some() && h.equipment(3)? == Some(STAFF_OF_LIGHT) && h.random(100)? < 13 {
         h.message("Your staff negates the rune requirement of the spell.")?;
         return Ok(true);

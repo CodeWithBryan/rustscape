@@ -12,6 +12,7 @@ use crate::world::spells::{
     modern::{self as m, Animation, Attr, Error, Graphics, Result},
     plugins as p,
 };
+use crate::world::{combat_pulse as cp, combat_swing as cs};
 
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
@@ -142,29 +143,52 @@ impl l::Host for ModernHost<'_> {
     fn graphics_of(&mut self, who: Who<'_, Node>, g: Graphics) -> Result<()> {
         self.on(who, |h| p::Host::graphics(h, Some(g)))
     }
-    fn face_entity(&mut self, _: &Node, _: i32) -> Result<()> {
-        refuse("Entity.face from the lunar book")
+    fn face_entity(&mut self, target: Who<'_, Node>, _: i32) -> Result<()> {
+        let target = self.who(target)?;
+        let p = self.p.clone();
+        self.live
+            .face_entity(&p, Some(&target))
+            .map_err(Error::Binding)
     }
-    fn lifepoints(&mut self, _: Who<'_, Node>) -> Result<i32> {
-        refuse("Skills.lifepoints from the lunar book")
+    fn lifepoints(&mut self, who: Who<'_, Node>) -> Result<i32> {
+        let p = self.who(who)?;
+        cs::Host::lifepoints(self.live, &p).map_err(bind)
     }
-    fn maximum_lifepoints(&mut self, _: Who<'_, Node>) -> Result<i32> {
-        refuse("Skills.maximumLifepoints from the lunar book")
+    fn maximum_lifepoints(&mut self, who: Who<'_, Node>) -> Result<i32> {
+        let p = self.who(who)?;
+        cs::Host::maximum_lifepoints(self.live, &p).map_err(bind)
     }
     fn level_of(&mut self, who: Who<'_, Node>, skill: i32) -> Result<i32> {
         self.on(who, |h| m::Host::level(h, skill))
     }
-    fn static_level(&mut self, _: Who<'_, Node>, _: i32) -> Result<i32> {
-        refuse("Skills.getStaticLevel from the lunar book")
+    fn static_level(&mut self, who: Who<'_, Node>, skill: i32) -> Result<i32> {
+        let p = self.who(who)?;
+        cs::Host::static_level(self.live, &p, skill).map_err(bind)
     }
-    fn heal(&mut self, _: Who<'_, Node>, _: i32) -> Result<()> {
-        refuse("Skills.heal from the lunar book")
+    fn heal(&mut self, who: Who<'_, Node>, amount: i32) -> Result<()> {
+        let p = self.who(who)?;
+        let healed = cp::Host::heal(self.live, &p, amount)
+            .map(|_| ())
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        healed
     }
     fn impact(&mut self, _: i32) -> Result<()> {
         refuse("ContentAPI impact from the lunar book")
     }
-    fn manual_hit(&mut self, _: i32, _: Option<&str>) -> Result<()> {
-        refuse("ImpactHandler.manualHit from the lunar book")
+    fn manual_hit(&mut self, amount: i32, kind: Option<&str>) -> Result<()> {
+        // `player.getImpactHandler().manualHit(player, amount, kind)`.
+        let kind = match kind {
+            None => None,
+            Some("NORMAL") => Some(cp::HitsplatType::Normal),
+            Some(other) => return refuse(&format!("manualHit with {other}")),
+        };
+        let p = self.p.clone();
+        let hit = cp::impact::manual_hit(self.live, &p, Some(&p), amount, kind)
+            .map(|_| ())
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        hit
     }
     fn run_energy(&mut self, _: Who<'_, Node>) -> Result<f64> {
         refuse("Settings.runEnergy from the lunar book")
@@ -187,8 +211,8 @@ impl l::Host for ModernHost<'_> {
     fn random_double(&mut self, _: f64) -> Result<f64> {
         refuse("RandomFunction.randomDouble from the lunar book")
     }
-    fn animation_duration(&mut self, _: i32) -> Result<i32> {
-        refuse("animationDuration from the lunar book")
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(crate::world::animation::Animation::new(id).duration(&mut self.live.walk.animations))
     }
     fn delay_entity(&mut self, _: i32) -> Result<()> {
         refuse("delayEntity from the lunar book")
@@ -263,10 +287,25 @@ impl l::Host for ModernHost<'_> {
     fn npc_poison_immune(&mut self, _: &Node) -> Result<bool> {
         refuse("NPC.isPoisonImmune from Monster Examine")
     }
-    fn consumable(&mut self, _: i32) -> Result<Option<Consumable>> {
-        refuse("Consumables from the potion share spells")
+    fn consumable(&mut self, id: i32) -> Result<Option<Consumable>> {
+        use crate::world::consumables::Kind;
+        let table = self.live.round.eat.table.clone();
+        Ok(table.lookup(id).map(|row| {
+            let row = &table.rows[row];
+            match row.consumable.kind {
+                // BarbarianMix extends Potion.
+                Kind::Potion | Kind::BarbarianMix => Consumable::Potion {
+                    name: row.name.to_string(),
+                    ids: row.consumable.ids.clone(),
+                },
+                _ => Consumable::Other,
+            }
+        }))
     }
-    fn potion_effect(&mut self, _: Who<'_, Node>, _: &str) -> Result<()> {
-        refuse("a potion's effect from the potion share spells")
+    fn potion_effect(&mut self, who: Who<'_, Node>, potion: &str) -> Result<()> {
+        let p = self.who(who)?;
+        self.live
+            .consumable_effect(&p, potion)
+            .map_err(|e| Error::Binding(format!("{e:?}")))
     }
 }

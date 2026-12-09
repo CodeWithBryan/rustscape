@@ -1988,6 +1988,7 @@ async fn drive(
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
+                "lunarplugins" => lunar_plugins_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2118,6 +2119,7 @@ async fn drive(
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
     lunar_teleports_scenario(address, saves).await;
+    lunar_plugins_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -3432,6 +3434,166 @@ async fn lunar_teleports_scenario(address: std::net::SocketAddr, saves: &std::pa
         "the pal waits for an answer"
     );
     caster.writer.close(1000, "logout").await.unwrap();
+    pal.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A spell on another player (IF_ON_PLAYER, 195): the spell's component and
+/// the player's index.
+fn spell_on_player(interface: i32, child: i32, index: i32) -> Frame {
+    frame(
+        195,
+        &[&sa16(0), &le16(child), &le16(interface), &la16(index)],
+    )
+}
+
+/// The lunar `MagicSpell` plugins through `world::spells::lunar` (the magic
+/// tab and the spell-on-player packet, cast by `spells::plugins`). `limbue`
+/// stands in the air altar with a binding necklace: a water rune on the
+/// altar is refused without the water talisman; Magic Imbue (its runes, 86
+/// experience, "You are charged to combine runes!") sets `spell:imbue`, and
+/// the water rune on the altar then binds both pure essence into mist runes
+/// without a talisman (runecrafting's CombinationRunePlugin). Vengeance takes
+/// its runes and 112 experience, and a second cast within the delay is
+/// refused. `lhealer` casts Heal Other on `lhealpal` (accepting aid, 10 of
+/// 50 hitpoints): three quarters of the caster's 50 hitpoints go to the pal.
+async fn lunar_plugins_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let altar_room = [2841, 4829, 0];
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 94);
+    levels.push((20, 6));
+    write_spell_save(
+        &players,
+        "limbue",
+        altar_room,
+        &[
+            (0, 9075, 6),
+            (1, 554, 7),
+            (2, 555, 9),
+            (3, 7936, 1),
+            (4, 7936, 1),
+            (5, 560, 2),
+            (6, 557, 10),
+        ],
+        &levels,
+        |save| {
+            lunar_book(save);
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "2", "id": "5521", "amount": "1", "charge": "1000"}
+            ]);
+        },
+    );
+    let mut one = enter_welcomed(address, "limbue", 7).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let from = one.messages.len();
+    one.send(use_with_scenery(555, 2, 2478, 2843, 4833)).await;
+    one.until(Duration::from_secs(10), "the talisman refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You don't have the correct talisman to combine this rune.")
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 7936), 2, "the essence kept");
+    let from = one.messages.len();
+    one.send(button(430, 13)).await;
+    one.until(Duration::from_secs(5), "Magic Imbue", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You are charged to combine runes!")
+            && inventory_amount(c, 9075) == 4
+            && inventory_amount(c, 554) == 0
+            && inventory_amount(c, 555) == 2
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 86)
+    })
+    .await;
+    // The imbue's lock (the animation and a tick) passes; its twenty ticks
+    // do not.
+    one.pump(Duration::from_secs(3)).await;
+    one.send(use_with_scenery(555, 2, 2478, 2843, 4833)).await;
+    one.until(Duration::from_secs(8), "the imbued mist runes", |c| {
+        inventory_amount(c, 4695) == 2
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 555), 0, "the water runes are bound");
+    assert_eq!(inventory_amount(&one, 7936), 0, "the pure essence is bound");
+    // Vengeance after the imbue's lock and the magic delay.
+    one.pump(Duration::from_secs(4)).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(430, 14)).await;
+    one.until(Duration::from_secs(5), "Vengeance", |c| {
+        inventory_amount(c, 9075) == 0
+            && inventory_amount(c, 560) == 0
+            && inventory_amount(c, 557) == 0
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 112)
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(button(430, 14)).await;
+    one.until(Duration::from_secs(5), "the vengeance delay", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can only cast vengeance spells once every 30 seconds.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let lumbridge = [3222, 3218, 0];
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 92);
+    levels.push((3, 50));
+    write_spell_save(
+        &players,
+        "lhealer",
+        lumbridge,
+        &[(0, 565, 1), (1, 563, 3), (2, 9075, 3)],
+        &levels,
+        |save| {
+            lunar_book(save);
+            save["skills"][3]["lifepoints"] = Value::String("50".into());
+        },
+    );
+    write_spell_save(
+        &players,
+        "lhealpal",
+        [3223, 3218, 0],
+        &[],
+        &[(3, 50)],
+        |save| {
+            save["settings"]["acceptAid"] = Value::Bool(true);
+            save["skills"][3]["lifepoints"] = Value::String("10".into());
+        },
+    );
+    let pal = enter_welcomed(address, "lhealpal", 0).await;
+    let mut healer = enter_welcomed(address, "lhealer", 3).await;
+    let mut pal = pal;
+    let index = pal.index;
+    healer
+        .until(Duration::from_secs(10), "lhealpal in view", |c| {
+            c.players.players[index as usize].is_some()
+        })
+        .await;
+    assert_eq!(
+        pal.skills.get(&3).map(|s| s.0),
+        Some(10),
+        "the pal's hitpoints"
+    );
+    healer.send(spell_on_player(430, 29, index as i32)).await;
+    pal.until(Duration::from_secs(10), "the pal healed", |c| {
+        c.skills.get(&3).is_some_and(|s| s.0 == 47)
+    })
+    .await;
+    healer
+        .until(Duration::from_secs(5), "the healer's cost", |c| {
+            c.skills.get(&3).is_some_and(|s| s.0 == 13)
+                && inventory_amount(c, 565) == 0
+                && inventory_amount(c, 563) == 0
+                && inventory_amount(c, 9075) == 0
+        })
+        .await;
+    healer.writer.close(1000, "logout").await.unwrap();
     pal.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

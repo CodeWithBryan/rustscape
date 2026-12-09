@@ -105,8 +105,9 @@ pub trait Host: p::Host {
     /// `entity.graphics(graphics)` ("graphics").
     fn graphics_of(&mut self, who: Who<'_, Self::Node>, graphics: Graphics) -> Result<()>;
     /// `player.face(entity)` or ContentAPI `face(player, entity)`
-    /// ("faceEntity"): the node and its id.
-    fn face_entity(&mut self, node: &Self::Node, id: i32) -> Result<()>;
+    /// ("faceEntity"): the entity (the caster itself when a plugin is cast
+    /// on its own player) and its id.
+    fn face_entity(&mut self, target: Who<'_, Self::Node>, id: i32) -> Result<()>;
     /// `skills.lifepoints` ("lifepoints").
     fn lifepoints(&mut self, who: Who<'_, Self::Node>) -> Result<i32>;
     /// `skills.maximumLifepoints` ("maxLifepoints").
@@ -921,7 +922,7 @@ fn monster_examine<H: Host>(h: &mut H, npc: &H::Node, id: i32) -> Result<()> {
         h.api_message("You must get closer to use this spell.")?;
         return Err(Error::IllegalState);
     }
-    h.face_entity(npc, id)?;
+    h.face_entity(Who::Other(npc), id)?;
     visualize_spell(h, me(), 6293, 1060, 0, 3620)?;
     remove_runes(h, true)?;
     m::add_xp(h, 66.0)?;
@@ -974,7 +975,7 @@ fn cure_other<H: Host>(h: &mut H, node: &H::Node, id: i32) -> Result<()> {
         h.api_message("This player is not poisoned.")?;
         return Err(Error::IllegalState);
     }
-    h.face_entity(node, id)?;
+    h.face_entity(Who::Other(node), id)?;
     visualize_spell(h, me(), 4411, 736, 130, 2886)?;
     visualize_spell(h, it, -1, 736, 130, 2889)?;
     remove_runes(h, true)?;
@@ -1053,7 +1054,7 @@ fn stat_spy<H: Host>(h: &mut H, node: &H::Node, id: i32) -> Result<()> {
         return Err(Error::IllegalState);
     }
     remove_runes(h, true)?;
-    h.face_entity(node, id)?;
+    h.face_entity(Who::Other(node), id)?;
     h.animate(Some(Animation {
         id: 6293,
         priority: "MID",
@@ -1298,7 +1299,7 @@ fn energy_transfer<H: Host>(h: &mut H, node: &H::Node, id: i32) -> Result<()> {
         return Err(Error::IllegalState);
     }
     let it = Who::Other(node);
-    h.face_entity(node, id)?;
+    h.face_entity(Who::Other(node), id)?;
     visualize_spell(h, me(), 4411, 738, 90, 2885)?;
     h.visualize_of(
         it,
@@ -1494,16 +1495,13 @@ fn vengeance<H: Host>(
         h.packet_message("You can only cast vengeance spells once every 30 seconds.")?;
         return Ok(false);
     }
-    let node = match target {
-        CastTarget::Entity(n, _) if h.is_player_node(n) => Some(n),
-        _ => None,
-    };
+    let node = player_target(h, target);
     if other && node.is_none() {
         return Ok(false);
     }
     // `(Player) (vengOther ? target : entity)`.
     let who = match node {
-        Some(n) if other => Who::Other(n),
+        Some((n, _)) if other => n,
         _ => Who::Caster,
     };
     if other && !h.accept_aid(who)? {
@@ -1522,6 +1520,19 @@ fn vengeance<H: Host>(
     Ok(true)
 }
 
+/// A cast target that is a `Player`: the caster's own player (id 0 in the
+/// recording) or another player's node.
+fn player_target<'a, H: Host>(
+    h: &mut H,
+    target: &'a CastTarget<H::Node, H::Ground>,
+) -> Option<(Who<'a, H::Node>, i32)> {
+    match target {
+        CastTarget::Caster => Some((Who::Caster, 0)),
+        CastTarget::Entity(n, id) if h.is_player_node(n) => Some((Who::Other(n), *id)),
+        _ => None,
+    }
+}
+
 fn heal<H: Host>(
     h: &mut H,
     spell: &Spell,
@@ -1534,12 +1545,10 @@ fn heal<H: Host>(
         return Ok(false);
     }
     if !group {
-        let (o, id) = match target {
-            CastTarget::Entity(n, id) if h.is_player_node(n) => (n, *id),
-            _ => return Ok(false),
+        let Some((it, id)) = player_target(h, target) else {
+            return Ok(false);
         };
-        h.face_entity(o, id)?;
-        let it = Who::Other(o);
+        h.face_entity(it, id)?;
         if !h.active(it)? || h.interaction_locked_of(it)? {
             h.packet_message("This player is busy.")?;
             return Ok(false);
@@ -1629,11 +1638,13 @@ const RESTORES: [&str; 5] = ["RESTORE", "SUPER_RESTO", "PRAYER", "ENERGY", "SUPE
 fn share<H: Host>(h: &mut H, spell: &Spell, item: ItemNode) -> Result<bool> {
     let boost = spell.class == p::Class::StatBoost;
     h.viewed_tab(m::MAGIC_TAB)?;
-    let Some(consumable) = h.consumable(item.id)? else {
+    if h.consumable(item.id)?.is_none() {
         h.packet_message("You can only cast this spell on a potion.")?;
         return Ok(false);
-    };
-    let Consumable::Potion { name, ids } = consumable else {
+    }
+    // `(Potion) Consumables.getConsumableById(id).getConsumable()`: the
+    // lookup again, then the cast.
+    let Consumable::Potion { name, ids } = h.consumable(item.id)?.ok_or(Error::Null)? else {
         return Err(Error::Cast);
     };
     let refused = if boost {

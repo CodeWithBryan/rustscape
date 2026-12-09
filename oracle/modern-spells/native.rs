@@ -1137,7 +1137,7 @@ impl l::Host for World {
         self.emit_as(who, json!(["graphics", [g.id, g.height, g.delay]]));
         Ok(())
     }
-    fn face_entity(&mut self, _: &Scenery, id: i32) -> Result<()> {
+    fn face_entity(&mut self, _: Who<'_, Scenery>, id: i32) -> Result<()> {
         self.emit(json!(["faceEntity", id]));
         Ok(())
     }

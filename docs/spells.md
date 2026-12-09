@@ -44,7 +44,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
   suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
-  with Python/JDK 11, plus `suite::spells::`. Preserve the 802 cases. Keep
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 885 cases. Keep
   the id-specific key before the generic one (and the charge orbs' stray
   id 3 registration), removeWeakScripts before the dispatch, the movement
   pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
@@ -116,8 +116,16 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   refuses by name every LunarListeners body whose services are not bound
   there, before `requires` runs. The login's `LUNAR_DIPLOMACY` gate
   (world/login/configuration.rs) is the only way onto the book: a save with
-  `"spellbook": "430"` keeps it only when `hasRequirement` passes. Run the
-  live_world `lunarteleports` scenario after changing any of these.
+  `"spellbook": "430"` keeps it only when `hasRequirement` passes. For the
+  lunar plugins keep `meetsRequirements`' binding-delay check on spell ids
+  12, 30 and 56 whatever the book (Heal Group is 30), Magic Imbue's
+  `spell:imbue` of ticks + 20 before its lock, Vengeance Other's target
+  read before the requirements and the caster as a `Player` target when
+  cast on itself, Heal's eleven percent read before the target, the share
+  spells' two `Consumables` lookups, their requirements checked without
+  removal before the players and with removal after, and the dose index
+  `(ids - doses) + shared`. Run the live_world `lunarteleports` and
+  `lunarplugins` scenarios after changing any of these.
 
 ## Overview
 
@@ -399,6 +407,17 @@ LunarListeners' registrations through `lunar::registered`, and
 The pinned source has no Tune Bane Ore or Disrupt Shield; it has the
 Ourania teleport (level 71, 69 experience).
 
+The plugins' `lunar-` cases cast each through `MagicSpell.castSpell`:
+Magic Imbue repeated, while charged (at, below and above the tick), below
+its level, short of runes, with a staff and with steam runes; Vengeance and
+Vengeance Other over the delay, the level, the runes, a target refusing
+aid, out of range, the caster itself and an item; Heal Other over each
+refusal and the caster's hitpoints; Heal Group over the local players'
+filter, nobody left and the caster's hitpoints; Stat Boost and Stat Restore
+Pot Share for every dose of two potions each, the dose limit, nobody
+accepting aid, no local players, food, a vial, an untradeable potion, the
+other's potions and the runes.
+
 The `lunar-` cases of the modern-spells corpus run LunarListeners
 unchanged through `SpellListeners.run`: each teleport accepted, teleblocked
 and refused by the teleporter (and repeated within the magic delay), below
@@ -412,9 +431,16 @@ The live world (`world/live/lunar_spells.rs`) binds `lunar::Host` to the
 same `ModernHost`: the local players (`Live::local`), another player's
 activity, interaction lock, accept-aid setting, teleblock, ironman flag,
 attributes (a `Location` value included), interfaces, interface texts,
-messages and visuals, the magic level and the LUNAR teleport. The
-teleother interface (326) the group teleport opens is the ported
-`TeleotherInterface`. Every other lunar service answers "not ported in the
+messages and visuals, the magic level and the LUNAR teleport; for the
+plugins, facing, lifepoints and static levels (`combat_swing::Host`),
+healing (`combat_pulse::Host::heal`), the caster's manual hit
+(`combat_pulse::impact::manual_hit`), animation durations, and the
+`Consumables` table with a potion's effect run by the consumables port
+(`Live::consumable_effect`). The teleother interface (326) the group
+teleport opens is the ported `TeleotherInterface`. The plugins are cast by
+`spells::plugins` from the magic tab and the spell-on-player and
+spell-on-item packets; runecrafting's combination runes read the
+`spell:imbue` attribute Magic Imbue sets. Every other lunar service answers "not ported in the
 live world", and `modern_spells::other_registration` refuses those
 listeners by name before `requires` takes the runes.
 
@@ -428,6 +454,16 @@ the Moonclan group teleport, which asks a neighbour who accepts aid
 through interface 326 with the caster's name and "Moonclan Island" and
 takes the caster. The other teleports run the same code and are covered by
 the corpus only.
+
+The `lunarplugins` scenario stands a lunar caster in the air altar: a
+water rune on the altar is refused without the water talisman, Magic
+Imbue (its runes, 86 experience, its message) charges the caster, and the
+water rune then binds both pure essence into mist runes without a
+talisman. Vengeance takes its runes and 112 experience and a second cast
+within the delay is refused. Heal Other (the spell-on-player packet) moves
+three quarters of the caster's 50 hitpoints to a neighbour on 10 who
+accepts aid. Heal Group and the two potion share spells run the same
+bindings and are covered by the corpus only.
 
 ## Non-combat `MagicSpell` plugins (`spells::plugins`)
 
@@ -572,9 +608,8 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 `TeleotherSpells` (refused by name in the live world: its PvP
 prerequisites, the accept interface and the target's teleport, are not
-ported); the lunar book in the live world except its teleports (each
-other lunar listener and the lunar plugins are refused by name until its
-services are bound); the house teleport's player-owned house
+ported); the lunar book's listeners in the live world other than its
+teleports (each is refused by name until its services are bound); the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery (only the lunar book
 registers one: Cure Plant, Monster Examine, Cure Other, Stat Spy, Fertile
