@@ -1991,6 +1991,7 @@ async fn drive(
                 "lunarplugins" => lunar_plugins_scenario(address, saves).await,
                 "lunarinventory" => lunar_inventory_scenario(address, saves).await,
                 "lunarplayers" => lunar_players_scenario(address, saves).await,
+                "lunarnodes" => lunar_nodes_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2129,6 +2130,7 @@ async fn drive(
     lunar_plugins_scenario(address, saves).await;
     lunar_inventory_scenario(address, saves).await;
     lunar_players_scenario(address, saves).await;
+    lunar_nodes_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -3822,6 +3824,113 @@ async fn lunar_players_scenario(address: std::net::SocketAddr, saves: &std::path
     .await;
     one.until_pinging(Duration::from_secs(45), "Dream's heal", |c| {
         c.skills.get(&3).is_some_and(|s| s.0 == 46)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The lunar book's spells on scenery and NPCs through
+/// `world::spells::lunar` (the spell-on-scenery and spell-on-NPC packets).
+/// `lfarmer` (magic 91) stands south of the Falador north-west allotment,
+/// whose saved potatoes are diseased: Cure Plant walks there and cures them
+/// (60 experience; a second cast finds them "growing just fine"), Fertile
+/// Soil fertilizes the patch (87 experience, its message; a second cast is
+/// refused as composted), and Monster Examine on the nearest NPC opens the
+/// monster stats tab (522) with its name, combat level, hitpoints, max hit
+/// and poison line (66 experience).
+async fn lunar_nodes_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let far = 4_000_000_000_000i64;
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 91);
+    let patch = [FALADOR_ALLOTMENT_X, FALADOR_ALLOTMENT_Y];
+    write_spell_save(
+        &players,
+        "lfarmer",
+        [patch[0], patch[1] - 3, 0],
+        &[
+            (0, 9075, 10),
+            (1, 557, 50),
+            (2, 561, 4),
+            (3, 558, 2),
+            (4, 564, 2),
+        ],
+        &levels,
+        |save| {
+            lunar_book(save);
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
+            "patch-diseased": true, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
+            "patch-nextGrowth": far, "patch-harvestAmt": 1, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+    );
+    let mut one = enter_welcomed(address, "lfarmer", 5).await;
+    let magic = |c: &Client| c.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let on_patch = |button: i32| spell_on_scenery(430, button, 8550, patch[0], patch[1]);
+    let start = magic(&one);
+    one.send(on_patch(32)).await;
+    one.until(Duration::from_secs(10), "Cure Plant", |c| {
+        magic(c) == start + 60 && inventory_amount(c, 557) == 42
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(on_patch(32)).await;
+    one.until(
+        Duration::from_secs(5),
+        "Cure Plant on the cured patch",
+        |c| said(c, from, "It is growing just fine."),
+    )
+    .await;
+    let start = magic(&one);
+    let from = one.messages.len();
+    one.send(on_patch(2)).await;
+    one.until(Duration::from_secs(5), "Fertile Soil", |c| {
+        said(c, from, "You fertilize the soil.")
+            && magic(c) == start + 87
+            && inventory_amount(c, 561) == 2
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(on_patch(2)).await;
+    one.until(
+        Duration::from_secs(5),
+        "Fertile Soil on the composted patch",
+        |c| said(c, from, "This patch has already been composted."),
+    )
+    .await;
+    assert_eq!(inventory_amount(&one, 561), 2, "lfarmer's nature runes");
+    let (index, _) = *nearest_npcs(
+        &one,
+        &one.npcs
+            .actors
+            .values()
+            .map(|n| n.type_id)
+            .collect::<Vec<_>>(),
+    )
+    .first()
+    .expect("an NPC in view");
+    let start = magic(&one);
+    let texts = one.texts.len();
+    one.send(spell_on_npc(430, 6, index)).await;
+    let stat = |c: &Client, from: usize, child: i32, prefix: &str| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, at, t)| *at == (522 << 16) | child && t.starts_with(prefix))
+    };
+    one.until(Duration::from_secs(15), "Monster Examine", |c| {
+        magic(c) == start + 66
+            && inventory_amount(c, 558) == 1
+            && stat(c, texts, 0, "Monster name : ")
+            && stat(c, texts, 1, "Combat Level : ")
+            && stat(c, texts, 2, "Hitpoints : ")
+            && stat(c, texts, 3, "Max hit : ")
+            && stat(c, texts, 4, "This creature is ")
     })
     .await;
     one.writer.close(1000, "logout").await.unwrap();

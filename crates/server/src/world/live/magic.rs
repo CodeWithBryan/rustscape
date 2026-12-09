@@ -75,6 +75,9 @@ pub struct MagicWorld {
     /// The plugin pulse whose body is running (a lunar pulse's
     /// `setDelay`).
     pub current_plugin_pulse: Option<pulses::Handle>,
+    /// The `FarmingPatch.forObject` a lunar farming spell found
+    /// (`fPatch`), read by its `getPatchFor` and patch calls.
+    pub lunar_patch: Option<crate::world::farming::FarmingPatch>,
 }
 
 impl Default for MagicWorld {
@@ -88,6 +91,7 @@ impl Default for MagicWorld {
             teleports: Vec::new(),
             plugin_pulses: Vec::new(),
             current_plugin_pulse: None,
+            lunar_patch: None,
         }
     }
 }

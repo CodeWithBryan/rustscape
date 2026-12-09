@@ -7,6 +7,7 @@
 //! yet are refused by name (and those listeners are refused before their
 //! lookup: super::modern_spells::other_registration).
 use super::{P, items::Node, modern_spells::ModernHost};
+use crate::world::farming::{CompostType, FarmingPatch, compost::CompostBins};
 use crate::world::spells::{
     lunar::{self as l, Consumable, Local, Who},
     modern::{self as m, Animation, Attr, Error, Graphics, Result},
@@ -23,7 +24,58 @@ fn refuse<T>(what: &str) -> Result<T> {
     )))
 }
 
+/// The scenery's id (`obj.id`).
+fn scenery_id(node: &Node) -> Result<i32> {
+    match node {
+        Node::Scenery(object) => Ok(object.read().id),
+        _ => Err(Error::Cast),
+    }
+}
+
 impl ModernHost<'_> {
+    /// `SceneryDefinition.forId(id).varbitID`.
+    fn object_varbit(&mut self, id: i32) -> i32 {
+        let def = self.live.walk.scene.definitions.for_id(id);
+        def.read().config_file_id
+    }
+    /// `f` over the patch `fPatch.getPatchFor(player)` answers
+    /// (`getOrStartTimer<CropGrowth>`, the patch added when missing) with
+    /// the live farming host.
+    fn with_patch<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut crate::world::farming::Patch,
+            &mut super::farming::LiveFarm<'_>,
+        ) -> crate::world::farming::Result<T>,
+    ) -> Result<T> {
+        let fp = self.live.round.magic.lunar_patch.ok_or(Error::Null)?;
+        let p = self.p.clone();
+        let result = self
+            .live
+            .with_crops(&p, |crops, farm| {
+                let i = crops
+                    .get_patch(fp, true)
+                    .ok_or(crate::world::farming::Error::Null)?;
+                f(&mut crops.patches[i].1, farm)
+            })
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        result
+    }
+    /// The NPC's definition (`npc.definition`).
+    fn npc_definition(&mut self, node: &Node) -> Result<crate::definitions::npc::Handle> {
+        let Node::Npc(npc) = node else {
+            return Err(Error::Cast);
+        };
+        let row = self
+            .live
+            .inner
+            .npcs
+            .rows
+            .get(&P(npc.clone()).node())
+            .ok_or(Error::Null)?;
+        Ok(row.definition.clone())
+    }
     /// A ContentAPI call on the caster.
     fn api<T>(
         &mut self,
@@ -181,7 +233,11 @@ impl l::Host for ModernHost<'_> {
         self.on(who, |h| p::Host::graphics(h, Some(g)))
     }
     fn face_entity(&mut self, target: Who<'_, Node>, _: i32) -> Result<()> {
-        let target = self.who(target)?;
+        let target = match target {
+            // Monster Examine's `face(player, npc)`.
+            Who::Other(Node::Npc(npc)) => P(npc.clone()),
+            other => self.who(other)?,
+        };
         let p = self.p.clone();
         self.live
             .face_entity(&p, Some(&target))
@@ -349,41 +405,100 @@ impl l::Host for ModernHost<'_> {
         handle.write().delay = ticks;
         Ok(())
     }
-    fn compost_bin(&mut self, _: &Node) -> Result<bool> {
-        refuse("CompostBins.forObject from the lunar book")
+    fn compost_bin(&mut self, node: &Node) -> Result<bool> {
+        // CompostBins.forObject(obj): forObjectID(obj.id).
+        let id = scenery_id(node)?;
+        self.compost_bin_id(id)
     }
-    fn compost_bin_id(&mut self, _: i32) -> Result<bool> {
-        refuse("CompostBins.forObjectID from the lunar book")
+    fn compost_bin_id(&mut self, id: i32) -> Result<bool> {
+        // bins[SceneryDefinition.forId(id).varbitID].
+        let varbit = self.object_varbit(id);
+        Ok(CompostBins::for_varbit(varbit).is_some())
     }
-    fn farming_patch(&mut self, _: &Node) -> Result<bool> {
-        refuse("FarmingPatch.forObject from the lunar book")
+    fn farming_patch(&mut self, node: &Node) -> Result<bool> {
+        // FarmingPatch.forObject(obj): patches[forId(obj.id).varbitID].
+        let id = scenery_id(node)?;
+        let varbit = self.object_varbit(id);
+        let patch = FarmingPatch::for_varbit(varbit);
+        self.live.round.magic.lunar_patch = patch;
+        Ok(patch.is_some())
     }
     fn patch_for(&mut self) -> Result<()> {
-        refuse("FarmingPatch.getPatchFor from the lunar book")
+        // fPatch.getPatchFor(player): getOrStartTimer<CropGrowth>, then
+        // crops.getPatch(fPatch, true).
+        self.with_patch(|_, _| Ok(()))
     }
     fn patch(&mut self, query: &str) -> Result<bool> {
-        refuse(&format!("Patch.{query} from the lunar book"))
+        let query = query.to_string();
+        self.with_patch(move |patch, farm| match query.as_str() {
+            "isWeedy" => patch.is_weedy(farm),
+            "isEmptyAndWeeded" => patch.is_empty_and_weeded(farm),
+            "isGrown" => Ok(patch.is_grown()),
+            "isDead" => Ok(patch.is_dead),
+            "isDiseased" => Ok(patch.is_diseased),
+            "isFertilized" => Ok(patch.is_fertilized()),
+            other => Err(crate::world::farming::Error::Binding(format!(
+                "Patch.{other} from the lunar book"
+            ))),
+        })
     }
     fn cure_disease(&mut self) -> Result<()> {
-        refuse("Patch.cureDisease from the lunar book")
+        self.with_patch(|patch, farm| patch.cure_disease(farm))
     }
     fn supercompost(&mut self) -> Result<()> {
-        refuse("Patch.compost from the lunar book")
+        // patch.compost = CompostType.SUPERCOMPOST: the field alone.
+        self.with_patch(|patch, _| {
+            patch.compost = CompostType::Supercompost;
+            Ok(())
+        })
     }
-    fn npc_name(&mut self, _: &Node) -> Result<String> {
-        refuse("NPC definitions from Monster Examine")
+    fn npc_name(&mut self, node: &Node) -> Result<String> {
+        // Kotlin's template of a null name is "null".
+        let definition = self.npc_definition(node)?;
+        let name = definition.read().name.clone();
+        Ok(name.unwrap_or_else(|| "null".into()))
     }
-    fn npc_combat_level(&mut self, _: &Node) -> Result<i32> {
-        refuse("NPC definitions from Monster Examine")
+    fn npc_combat_level(&mut self, node: &Node) -> Result<i32> {
+        let definition = self.npc_definition(node)?;
+        let level = definition.read().combat_level;
+        Ok(level)
     }
-    fn npc_lifepoints(&mut self, _: &Node) -> Result<Option<String>> {
-        refuse("NPC definitions from Monster Examine")
+    fn npc_lifepoints(&mut self, node: &Node) -> Result<Option<String>> {
+        // definition.handlers[NPCConfigParser.LIFEPOINTS] as text.
+        use crate::definitions::property::Property;
+        let definition = self.npc_definition(node)?;
+        let handlers = definition.read().handlers.clone();
+        let value = handlers.read().get("lifepoints").cloned();
+        Ok(match value {
+            None | Some(Property::Null) => None,
+            Some(Property::Int(v)) => Some(v.to_string()),
+            Some(Property::Long(v)) => Some(v.to_string()),
+            Some(Property::Text(v)) => Some(v),
+            Some(other) => {
+                return refuse(&format!("an NPC lifepoints handler of {other:?}"));
+            }
+        })
     }
-    fn npc_max_hit(&mut self, _: &Node) -> Result<i32> {
-        refuse("the NPC swing handler from Monster Examine")
+    fn npc_max_hit(&mut self, node: &Node) -> Result<i32> {
+        // npc.getSwingHandler(false).calculateHit(npc, player, 1.0).
+        let Node::Npc(npc) = node else {
+            return Err(Error::Cast);
+        };
+        let npc = P(npc.clone());
+        let r = super::combat::behaviour::npc_swing_handler(self.live, &npc).map_err(bind)?;
+        let p = self.p.clone();
+        let hit =
+            cp::handler::calculate_hit(self.live, &r, Some(&npc), Some(&p), 1.0).map_err(bind);
+        self.live.inner.drain(&p);
+        hit
     }
-    fn npc_poison_immune(&mut self, _: &Node) -> Result<bool> {
-        refuse("NPC.isPoisonImmune from Monster Examine")
+    fn npc_poison_immune(&mut self, node: &Node) -> Result<bool> {
+        let Node::Npc(npc) = node else {
+            return Err(Error::Cast);
+        };
+        self.live
+            .npc_poison_immune(&P(npc.clone()))
+            .map_err(Error::Binding)
     }
     fn consumable(&mut self, id: i32) -> Result<Option<Consumable>> {
         use crate::world::consumables::Kind;

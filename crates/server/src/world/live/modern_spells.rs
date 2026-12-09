@@ -123,8 +123,8 @@ impl m::Host for ModernHost<'_> {
                 .state
                 .scenery_target(object.clone())
                 .map_err(bind)?,
-            // The lunar book's spells on another player.
-            Target::Node(Node::Player(other), _) => self
+            // The lunar book's spells on another player or an NPC.
+            Target::Node(Node::Player(other) | Node::Npc(other), _) => self
                 .live
                 .inner
                 .state
@@ -132,7 +132,7 @@ impl m::Host for ModernHost<'_> {
                 .map_err(bind)?,
             _ => {
                 return refuse(
-                    "SpellListeners.run's MovementPulse to a node other than scenery or a player",
+                    "SpellListeners.run's MovementPulse to a node other than scenery, a player or an NPC",
                 );
             }
         };
@@ -192,7 +192,31 @@ impl m::Host for ModernHost<'_> {
                     .ok_or(Error::Null)?;
                 (location, 1)
             }
-            _ => return refuse("Node.getFaceLocation of a node other than scenery or a player"),
+            // An NPC: its location, its definition's size.
+            Target::Node(Node::Npc(npc), _) => {
+                let npc = P(npc.clone());
+                let size = self
+                    .live
+                    .inner
+                    .npcs
+                    .rows
+                    .get(&npc.node())
+                    .map(|row| row.definition.read().size)
+                    .ok_or(Error::Null)?;
+                let location = self
+                    .live
+                    .inner
+                    .state
+                    .node_location(npc.node())
+                    .map_err(bind)?
+                    .ok_or(Error::Null)?;
+                (location, size)
+            }
+            _ => {
+                return refuse(
+                    "Node.getFaceLocation of a node other than scenery, a player or an NPC",
+                );
+            }
         };
         let [x, y, z] = from;
         Ok(Some(
@@ -895,15 +919,12 @@ pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option
                 | L::CureGroup
                 | L::StatSpy
                 | L::Dream
-                | L::EnergyTransfer => None,
-                L::MonsterExamine => {
-                    Some("Monster Examine (NPC definitions and the swing handler's calculateHit)")
-                }
+                | L::EnergyTransfer
+                | L::MonsterExamine
+                | L::CurePlant
+                | L::FertileSoil => None,
                 L::NpcContact => Some("NPC Contact (interface 429 and its contacts)"),
                 L::SpellbookSwap => Some("Spellbook Swap (its dialogue and SpellbookSwap timer)"),
-                L::CurePlant | L::FertileSoil => {
-                    Some("Cure Plant and Fertile Soil (FarmingPatch and CompostBins services)")
-                }
             }
         }
         _ => None,

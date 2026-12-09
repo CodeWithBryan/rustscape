@@ -130,7 +130,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   there), Superglass Make's weed walk in slot order with its 0.3 draw per
   glass, Humidify's runes before `delayEntity`, and Plank Make's coins read
   before their removal. Run the live_world `lunarteleports`,
-  `lunarplugins`, `lunarinventory` and `lunarplayers` scenarios after changing any of
+  `lunarplugins`, `lunarinventory`, `lunarplayers` and `lunarnodes` scenarios after changing any of
   these.
 
 ## Overview
@@ -475,7 +475,15 @@ energy (`Settings`, special energy through its varp), `openSingleTab`,
 ContentAPI `impact`, `sendGraphics` at a location, `resetAnimator`, the
 SkillRestore timer (`getOrStartTimer<SkillRestore>` and its heal amount)
 and the spell listeners' movement pulse to another player (its face
-location is the player's tile). Every other lunar service answers "not
+location is the player's tile) or an NPC (its definition's size). Monster
+Examine reads the NPC's definition (name, combat level, the `lifepoints`
+handler), its swing handler's `calculateHit` (the combat port's
+`npc_swing_handler` and `handler::calculate_hit`) and `isPoisonImmune`.
+Cure Plant and Fertile Soil read `CompostBins` and `FarmingPatch` by the
+scenery definition's varbit and the patch of the player's `CropGrowth`
+timer (`Live::with_crops`, added when missing, as `getPatchFor` does);
+`cureDisease` sets the patch's varbit, the supercompost is the patch's
+field alone. Every other lunar service answers "not
 ported in the live world", and `modern_spells::other_registration`
 refuses those listeners by name before `requires` takes the runes.
 
@@ -517,6 +525,14 @@ restarts, so its own hitpoint restore is 100 ticks away) Dream takes its
 runes and 82 experience and its queued script heals one hitpoint 50 ticks
 after the start animation. Cure Group runs the same bindings and is
 covered by the corpus only.
+
+The `lunarnodes` scenario stands a lunar caster south of the Falador
+north-west allotment with saved diseased potatoes: Cure Plant (the
+spell-on-scenery packet, walking to the patch) cures them (60 experience)
+and a second cast finds them "growing just fine"; Fertile Soil fertilizes
+the patch (87 experience, its message) and a second cast is refused as
+composted; Monster Examine (the spell-on-NPC packet) on the nearest NPC
+opens the monster stats tab (522) with its five lines (66 experience).
 
 ## Non-combat `MagicSpell` plugins (`spells::plugins`)
 
@@ -662,11 +678,11 @@ order, not `Container.remove` itself, which the inventory port covers.
 `TeleotherSpells` (refused by name in the live world: its PvP
 prerequisites, the accept interface and the target's teleport, are not
 ported); the lunar book's listeners in the live world other than its
-teleports, inventory spells, cures, Energy Transfer, Stat Spy and Dream
-(each is refused by name until its services are bound); `HunterKitInteraction` (LunarData's "open" option on the kit); the house teleport's player-owned house
+NPC Contact and Spellbook Swap (each refused by name: NPCContactInterface
+with its contacts' dialogues, and SpellbookSwapDialogue, are not ported); `HunterKitInteraction` (LunarData's "open" option on the kit); the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
-movement pulse to a node other than scenery or a player (only the lunar
-book registers one: Monster Examine's to an NPC); the Mage Training Arena's parts of the plugins
+movement pulse to a node other than scenery, a player or an NPC (none
+registers one); the Mage Training Arena's parts of the plugins
 (Enchantment Chamber shapes and points, the Telekinetic Theatre's statue)
 and Ahab's dialogue in the live world (refused by name);
 `BountyHunterActivity` (no player carries its extension, so the locate
