@@ -136,5 +136,5 @@ map.
 Engine hooks observe the action that dispatches them and must not abort
 it: DarkZone's tinderbox task (`runTask`'s two-tick `checkDarkArea`) is a
 named skip, not a refusal. SpellbookSwap's DialogueCloseEvent hook reads
-the closed plugin's ids when it runs; it never starts here (the Lunar book
-is not ported).
+the closed plugin's ids when it runs (SpellbookSwapDialogue's are
+[3264731]: live_world `lunarswap`).

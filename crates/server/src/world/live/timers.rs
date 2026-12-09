@@ -47,8 +47,10 @@ pub enum NoRandomEvent {}
 /// `RandomEventNPC`: not ported.
 #[derive(Clone, Debug)]
 pub enum NoEventNpc {}
-/// A `WeaponInterface` extension as SpellbookSwap reaches it: not bound.
-pub enum NoWeapon {}
+/// The player's `WeaponInterface` extension as SpellbookSwap reaches it
+/// (the canonical player's weapon tab; its calls go through super::tabs).
+#[derive(Clone, Copy, Debug)]
+pub struct WeaponTab;
 /// A closed `DialoguePlugin` as SpellbookSwap's DialogueCloseEvent hook
 /// reads it: its `getIds()`, read when the hook runs (super::events).
 #[derive(Clone, Debug)]
@@ -69,6 +71,10 @@ pub struct TimerWorld {
     /// NPCs whose `SkillRestore` was registered on joining the live timers
     /// (the start-up has no port of its hooks: [`Live::with_npc_timers`]).
     pub npc_restore: std::collections::HashSet<Node>,
+    /// SpellbookSwap's logout listener of each player that holds one
+    /// (`registerLogoutListener(player, "spellbook:swap")`), run by
+    /// `Player.clear` ([`Live::swap_logout_listener`]).
+    pub swap_logout: std::collections::HashMap<Node, Logout>,
     /// FarmingPatch's definitions and the farming varbits' layouts
     /// (super::farming), once installed.
     pub farming: Option<std::sync::Arc<super::farming::FarmingDefs>>,
@@ -86,6 +92,11 @@ pub enum TimerCall {
     ResetSkull(P),
     /// A varp a parsed CropGrowth set (super::farming): its frame.
     Varp(P, i32, i32),
+    /// `entity.hook(class, hook)` of a parsed timer's `onRegister`
+    /// (SpellbookSwap's three hooks).
+    Hook(P, EventClass, Hook),
+    /// `registerLogoutListener` of a parsed SpellbookSwap.
+    Logout(P, Logout),
 }
 
 fn refused<T>(what: &str) -> Result<T> {
@@ -534,7 +545,7 @@ impl<'a> content::Host for Host<'a> {
     type Entity = P;
     type RandomEvent = NoRandomEvent;
     type EventNpc = NoEventNpc;
-    type Weapon = NoWeapon;
+    type Weapon = WeaponTab;
     type Dialogue = ClosedDialogue;
     type SkillsContext = Ctx<'a>;
     type SettingsContext = Ctx<'a>;
@@ -837,33 +848,84 @@ impl<'a> content::Host for Host<'a> {
         }
         Ok(())
     }
-    fn register_logout_listener(&mut self, _: &P, _: &str, _: Logout) -> Result<()> {
-        refused("SpellbookSwap's logout listener (Lunar spells are not ported)")
+    fn register_logout_listener(&mut self, player: &P, _: &str, listener: Logout) -> Result<()> {
+        // player.logoutListeners[key] = listener: SpellbookSwap's is the
+        // only one a timer registers ("spellbook:swap").
+        self.player(player)?;
+        self.inner()
+            .timers
+            .swap_logout
+            .insert(player.node(), listener);
+        Ok(())
     }
-    fn clear_logout_listener(&mut self, _: &P, _: &str) -> Result<()> {
-        refused("SpellbookSwap's logout listener (Lunar spells are not ported)")
+    fn clear_logout_listener(&mut self, player: &P, _: &str) -> Result<()> {
+        self.player(player)?;
+        self.inner().timers.swap_logout.remove(&player.node());
+        Ok(())
     }
-    fn weapon_interface(&mut self, _: &P) -> Result<Option<NoWeapon>> {
-        refused("SpellbookSwap's weapon interface (Lunar spells are not ported)")
+    fn weapon_interface(&mut self, player: &P) -> Result<Option<WeaponTab>> {
+        // player.getExtension(WeaponInterface.class): the login adds it.
+        self.player(player)?;
+        Ok(self
+            .inner()
+            .slot_mut(player)
+            .canonical
+            .weapon_tab
+            .is_some()
+            .then_some(WeaponTab))
     }
-    fn autocast_set(&mut self, _: &P) -> Result<bool> {
-        refused("SpellbookSwap's autocast spell (Lunar spells are not ported)")
+    fn autocast_set(&mut self, player: &P) -> Result<bool> {
+        // player.getProperties().getAutocastSpell() != null.
+        self.player(player)?;
+        Ok(self.ctx.live.autocast_key(player).map_err(err)?.is_some())
     }
     fn select_auto_spell(
         &mut self,
-        _: &P,
-        weapon: &NoWeapon,
-        _: i32,
-        _: bool,
-        _: bool,
+        player: &P,
+        _: &WeaponTab,
+        button: i32,
+        adjust: bool,
+        forget: bool,
     ) -> Result<()> {
-        match *weapon {}
+        // The weapon tab reads the player's own state: the skills this
+        // operation holds go back first.
+        self.release(player)?;
+        let selected = self
+            .ctx
+            .live
+            .tabs(player)
+            .weapon(|tabs, w| w.select_auto_spell(tabs, button, adjust, forget))
+            .map_err(err);
+        self.inner().drain(player);
+        selected
     }
-    fn open_tab(&mut self, _: &P, _: Tab<'_, NoWeapon>) -> Result<()> {
-        refused("SpellbookSwap's spell book tab (Lunar spells are not ported)")
+    fn open_tab(&mut self, player: &P, tab: Tab<'_, WeaponTab>) -> Result<()> {
+        let Tab::Book(id) = tab else {
+            // Only openAutocastSelect sets "autocast_select", and the
+            // autocast selection tab is not ported.
+            return refused(
+                "SpellbookSwap's weapon tab after the autocast selection (openAutocastSelect)",
+            );
+        };
+        // interfaceManager.openTab(Component(spellBook)).
+        let inner = self.inner();
+        let manager = inner.canonical(player).player.manager();
+        let component = inner.registry.component(id);
+        let opened =
+            crate::world::interfaces::open_tab_auto(inner, &manager, &component).map_err(err);
+        self.inner().drain(player);
+        opened
     }
-    fn set_varbit(&mut self, _: &P, _: i32, _: i32, _: bool) -> Result<()> {
-        refused("SpellbookSwap's varbit (Lunar spells are not ported)")
+    fn set_varbit(&mut self, player: &P, id: i32, value: i32, save: bool) -> Result<()> {
+        self.player(player)?;
+        let set = self
+            .inner()
+            .variables(player, |ctx, owner| {
+                crate::player::variables::set_varbit(ctx, Some(owner), id, value, save)
+            })
+            .map_err(err);
+        self.inner().drain(player);
+        set
     }
     fn attribute_flag(&mut self, entity: &P, key: &str, default: bool) -> Result<bool> {
         self.player(entity)?;
@@ -960,7 +1022,7 @@ impl content::Host for Saving<'_> {
     type Entity = P;
     type RandomEvent = NoRandomEvent;
     type EventNpc = NoEventNpc;
-    type Weapon = NoWeapon;
+    type Weapon = WeaponTab;
     type Dialogue = ClosedDialogue;
     type SkillsContext = super::inner::Rest;
     type SettingsContext = super::inner::Rest;
@@ -1092,8 +1154,11 @@ impl content::Host for Saving<'_> {
         self.calls.push(TimerCall::ResetSkull(player.clone()));
         Ok(())
     }
-    fn hook(&mut self, _: &P, _: EventClass, _: Hook) -> Result<()> {
-        refused("entity hooks while a save file is read")
+    fn hook(&mut self, player: &P, class: EventClass, hook: Hook) -> Result<()> {
+        // A parsed SpellbookSwap's onRegister: hooked right after the parse.
+        self.calls
+            .push(TimerCall::Hook(player.clone(), class, hook));
+        Ok(())
     }
     fn unhook(&mut self, _: &P, _: &Hook) -> Result<()> {
         refused("entity hooks while a save file is read")
@@ -1107,33 +1172,28 @@ impl content::Host for Saving<'_> {
     ) -> Result<()> {
         refused("entity events while a save file is read")
     }
-    fn register_logout_listener(&mut self, _: &P, _: &str, _: Logout) -> Result<()> {
-        refused("SpellbookSwap's logout listener (Lunar spells are not ported)")
+    fn register_logout_listener(&mut self, player: &P, _: &str, listener: Logout) -> Result<()> {
+        // A parsed SpellbookSwap's onRegister: registered after the parse.
+        self.calls.push(TimerCall::Logout(player.clone(), listener));
+        Ok(())
     }
     fn clear_logout_listener(&mut self, _: &P, _: &str) -> Result<()> {
-        refused("SpellbookSwap's logout listener (Lunar spells are not ported)")
+        refused("SpellbookSwap's logout listener cleared while a save file is read")
     }
-    fn weapon_interface(&mut self, _: &P) -> Result<Option<NoWeapon>> {
-        refused("SpellbookSwap's weapon interface (Lunar spells are not ported)")
+    fn weapon_interface(&mut self, _: &P) -> Result<Option<WeaponTab>> {
+        refused("SpellbookSwap's weapon interface while a save file is read")
     }
     fn autocast_set(&mut self, _: &P) -> Result<bool> {
-        refused("SpellbookSwap's autocast spell (Lunar spells are not ported)")
+        refused("SpellbookSwap's autocast spell while a save file is read")
     }
-    fn select_auto_spell(
-        &mut self,
-        _: &P,
-        weapon: &NoWeapon,
-        _: i32,
-        _: bool,
-        _: bool,
-    ) -> Result<()> {
-        match *weapon {}
+    fn select_auto_spell(&mut self, _: &P, _: &WeaponTab, _: i32, _: bool, _: bool) -> Result<()> {
+        refused("SpellbookSwap's autocast spell while a save file is read")
     }
-    fn open_tab(&mut self, _: &P, _: Tab<'_, NoWeapon>) -> Result<()> {
-        refused("SpellbookSwap's spell book tab (Lunar spells are not ported)")
+    fn open_tab(&mut self, _: &P, _: Tab<'_, WeaponTab>) -> Result<()> {
+        refused("SpellbookSwap's spell book tab while a save file is read")
     }
     fn set_varbit(&mut self, _: &P, _: i32, _: i32, _: bool) -> Result<()> {
-        refused("SpellbookSwap's varbit (Lunar spells are not ported)")
+        refused("SpellbookSwap's varbit while a save file is read")
     }
     fn attribute_flag(&mut self, _: &P, _: &str, _: bool) -> Result<bool> {
         refused("attributes while a save file is read")
@@ -1335,6 +1395,19 @@ impl Live {
         self.npc_poison_immune(entity)
     }
 
+    /// SpellbookSwap's logout listener (`revertSpellbook(player)`), if the
+    /// player holds one: run by `Player.clear` with the other logout
+    /// listeners.
+    pub fn swap_logout_listener(&mut self, p: &P) -> std::result::Result<(), String> {
+        let Some(listener) = self.inner.timers.swap_logout.remove(&p.node()) else {
+            return Ok(());
+        };
+        self.with_timers(p, |natives, manager| {
+            content::logout(natives, manager, &listener)
+        })
+        .map_err(|e| format!("{e:?}"))
+    }
+
     /// Makes the calls a parsed save's timers queued.
     pub fn run_timer_calls(&mut self) {
         for call in std::mem::take(&mut self.inner.timers.calls) {
@@ -1372,6 +1445,18 @@ impl Live {
                     if self.inner.players.contains_key(&p.node()) {
                         self.inner.queue_native(&p, updates::varp(id, value));
                     }
+                    Ok(())
+                }
+                TimerCall::Hook(p, class, hook) => {
+                    self.inner.hook_entity(
+                        p.node(),
+                        events::timer_class(class),
+                        LiveHook::Timer(hook),
+                    );
+                    Ok(())
+                }
+                TimerCall::Logout(p, listener) => {
+                    self.inner.timers.swap_logout.insert(p.node(), listener);
                     Ok(())
                 }
             };

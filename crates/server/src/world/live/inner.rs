@@ -580,6 +580,16 @@ impl interfaces::Context for Inner {
                 return interfaces::open_single_tab(self, &manager, &side).map(|_| ());
             }
             // TeleTabInterface's onOpen(400) (super::study).
+            // NPCContactInterface's onOpen(429) (super::npc_contact).
+            if callback
+                .value::<super::npc_contact::ContactListener>()
+                .is_some()
+            {
+                let p = self.current()?;
+                if let Some(result) = self.npc_contact_listener(&callback, &p) {
+                    return result.map(|_| ());
+                }
+            }
             if callback.value::<super::study::TabletOpen>().is_some() {
                 let p = self.current()?;
                 if let Some(result) = self.study_open_listener(&callback, &p) {
@@ -649,6 +659,16 @@ impl interfaces::Context for Inner {
                 let manager = self.canonical(&p).player.manager();
                 interfaces::close_single_tab(self, &manager)?;
                 return Ok(true);
+            }
+            // NPCContactInterface's onClose(429) (super::npc_contact).
+            if callback
+                .value::<super::npc_contact::ContactListener>()
+                .is_some()
+            {
+                let p = self.current()?;
+                if let Some(result) = self.npc_contact_listener(&callback, &p) {
+                    return result;
+                }
             }
             // WorkbenchListeners' onClose(397) and onClose(396)
             // (super::workshop).
