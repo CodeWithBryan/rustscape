@@ -1,0 +1,9 @@
+# The compost mound's "Interact" (CompostMoundNPC$CompostMoundDialogue, docs/summoning.md, "Three scenery classes"):
+# the character's saved familiar is the mound, spawned beside it at login. Chat, Withdraw (the forager's interface)
+# and Farming boost (Farming 40 to 41).
+[[target]]
+npc = 6871
+at = [3222, 3222, 0]
+familiar = true
+skills = [[19, 40], [23, 99]]
+reach = ["(Aye, right ye are, zur. Oi'll be roight there.)", "(Oi do believe oi can!)"]
