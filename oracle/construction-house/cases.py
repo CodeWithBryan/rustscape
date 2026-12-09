@@ -816,6 +816,15 @@ def workshop():
         button(397, 110), button(397, 127), button(397, 126), button(396, 132, 13), close(396),
         button(396, 132, 0), work(13705), close(397), upgrade(13705), tick,
     ], master(99, [(PLANK, 5)] + tools + [(8782, 2)]), answers=durations))
+    # Overlapping refusals at an oak workbench: a mahogany armchair (beyond the bench) chosen at level 1 without
+    # materials gives the level message, at level 99 the materials message, and only with the planks the bench's,
+    # as ConstructionInterface checks the bench after the level, materials and tools.
+    out.append(wcase('overlapping refusals at an oak workbench', STARTER + shop(1, False) + [
+        work(13705), tick, tick,
+        button(397, 111), button(396, 132, 5), {'op': 'level', 'level': 99},
+        button(397, 111), button(396, 132, 5), {'op': 'give', 'id': 8782, 'amount': 2},
+        button(397, 111), button(396, 132, 5),
+    ], master(1, tools), answers=durations))
     # Admin and the steel framed bench (oak stool): a teak armchair made with no materials, a bench made beyond a
     # wooden bench's level.
     out.append(wcase('an admin at a steel framed workbench', STARTER + shop(2, False) + [

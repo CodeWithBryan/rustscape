@@ -292,8 +292,9 @@ answer outside the page and a closed dialogue answered; and nine directed portal
 (with "direct-portal" refused and the pool scried); with WorkbenchListeners, StaySeated and FlatpackListener
 compiled unchanged too (cases flagged `workshop`; the oracle runs queued scripts, force moves and timers each
 tick after the pulses; `removeItemsIfPlayerHasEnough` and `replaceScenery` are the originals; the export adds
-13704-13720 and 13581-13588), six workshop cases: flatpacks made at an oak workbench (the stool's seat, the
-categories, the bench level, the level, items and tools, the closes), an admin at a steel framed workbench,
+13704-13720 and 13581-13588), seven workshop cases: flatpacks made at an oak workbench (the stool's seat, the
+categories, the bench level, the level, items and tools, the closes), overlapping refusals at an oak workbench
+(level, then materials, then the bench), an admin at a steel framed workbench,
 the workbenches upgraded, flatpacks used on hotspots (the wrong hotspot, the tools, the chair built for no
 experience), and a seated player attacked or animating (StaySeated's run unseats); with StaircasePlugin (with ClimbPohLadder and
 BuildDialogue) compiled unchanged too (cases flagged `stairs`; DialogueInterpreter.addAction's actions run by the
@@ -367,7 +368,7 @@ hall with its staircase down. Last, with a parlour there instead (a crude chair 
 tinderbox, it sits on the chair (the ForceMovement takes it onto the chair's tile), walks off it (the pulse's stop
 lifts the interaction lock), lights the fireplace (the lit form 13610 shown) and the save holds 80 Firemaking
 experience without the logs. Last, with a bedroom there instead (an oak clock, a shaving stand and a shoe box), it
-reads the clock ("It's ... Rune." in an item message), preens (the hairdresser interface opens) and changes clothes
+reads the clock (one of `bedroom::clock_text`'s sixty messages in an item message, the exact hour included), preens (the hairdresser interface opens) and changes clothes
 (the clothes interface opens). Last, with a kitchen there instead (a wooden larder, wooden shelves, a beer barrel
 and a small oven) and a full kettle, it takes tea leaves from the larder and a beer glass from the shelves (picking
 their topics), fills the glass at the barrel, boils the kettle on the oven ("The kettle boils." after 16 ticks) and
@@ -386,7 +387,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 105 cases and 2234 actions.
+  scenario. Preserve the 106 cases and 2250 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -431,8 +432,8 @@ cases.
   the live_world part cover them.
 - The workshop corpus pins (cases flagged `workshop`): "work-at" seats the player on the bench's stool (a
   force move, then StaySeated registered) and opens 397 from a weak queued script; the category button opens
-  396 in flatpack mode; the build button checks the bench's level before the decoration's level, items and
-  tools (staff skip both) and the flatpack takes the items and gives the experience; closing 397 keeps the
+  396 in flatpack mode; the build button checks the decoration's level, upgrade-only, items and tools first
+  and the bench's level last (a case with overlapping refusals pins that order; staff skip all of them) and the flatpack takes the items and gives the experience; closing 397 keeps the
   attributes in flatpack mode, closing 396 clears them; "upgrade" locks for the build animation and its
   stage 1 replaces the bench, so the 3-tick build pulse finds its object inactive and never sets the
   decoration (the replaced object is all that shows); `removeItemsIfPlayerHasEnough` checks only that each

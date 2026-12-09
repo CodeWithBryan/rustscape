@@ -55,14 +55,16 @@ public final class W {
         return new Location(((Number) l.get(0)).intValue(), ((Number) l.get(1)).intValue(), ((Number) l.get(2)).intValue());
     }
     /** Whether the case declares an object on the tile (state "objects"). */
-    public static boolean objectAt(Location l) {
+    public static boolean objectAt(Location l) { return objectRow(l) != null; }
+    /** The case's first declared object row on the tile, or null. */
+    public static JSONArray objectRow(Location l) {
         Object v = state.get("objects");
-        if (v == null) return false;
+        if (v == null) return null;
         for (Object o : (JSONArray) v) {
             JSONArray t = (JSONArray) o;
-            if (((Number) t.get(0)).intValue() == l.getX() && ((Number) t.get(1)).intValue() == l.getY() && ((Number) t.get(2)).intValue() == l.getZ()) return true;
+            if (((Number) t.get(0)).intValue() == l.getX() && ((Number) t.get(1)).intValue() == l.getY() && ((Number) t.get(2)).intValue() == l.getZ()) return t;
         }
-        return false;
+        return null;
     }
     public static int number(String name, int fallback) { Object v = state.get(name); return v == null ? fallback : ((Number) v).intValue(); }
     public static int walkRadius(String key) { return ((Number) state.get("walkRadius")).intValue(); }

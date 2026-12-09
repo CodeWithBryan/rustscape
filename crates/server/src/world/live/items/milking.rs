@@ -192,6 +192,12 @@ impl Live {
             super::super::servants::HOUSE_SERVANT_HANDLER => {
                 Some(self.servant_use(player, event).map_err(bind))
             }
+            // The giant ent's and the bunyip's configureFamiliar handlers
+            // (super::super::familiars::specials).
+            super::super::familiars::specials::USE_WITH_HANDLER => Some(
+                self.familiar_use_with(player, event)
+                    .map_err(|e| Error::Binding(format!("{e:?}"))),
+            ),
             // FamiliarFeedPlugin.handle (super::super::familiars::pets).
             super::super::familiars::pets::FEED_HANDLER => Some(
                 self.pet_feed(player, event)

@@ -2,6 +2,7 @@
 //! state answers every query as the oracle's recording world does, and every
 //! recorded call is logged in the same form.
 use rs09_game_core::random::JavaRandom;
+use rs09_server::world::combat_swing::InteractionType;
 use rs09_server::world::summoning::specials::{
     self, Anim, Class, Element, Error, Gaze, Gfx, Host, Item, Loc, Metal, NodeKind, Priority,
     Projectile, ProjectileKind, Result, SpecialPulse, Style, Void,
@@ -26,6 +27,9 @@ pub struct World {
 fn class(name: &str) -> Class {
     match name {
         "SpiritWolfNPC" => Class::SpiritWolf,
+        "DreadfowlNPC" => Class::Dreadfowl,
+        "IronTitanNPC" => Class::IronTitan,
+        "SteelTitanNPC" => Class::SteelTitan,
         "ThornySnailNPC" => Class::ThornySnail,
         "ArcticBearNPC" => Class::ArcticBear,
         "SpiritJellyNPC" => Class::SpiritJelly,
@@ -90,6 +94,12 @@ fn class(name: &str) -> Class {
         "SpiritSpiderNPC" => Class::SpiritSpider,
         "MacawNPC" => Class::Macaw,
         "FruitBatNPC" => Class::FruitBat,
+        "SpiritCobraNPC" => Class::SpiritCobra,
+        "PackYakNPC" => Class::PackYak,
+        "BunyipNPC" => Class::Bunyip,
+        "PyreLordNPC" => Class::PyreLord,
+        "AbyssalTitanNPC" => Class::AbyssalTitan,
+        "SpiritGraahkNPC" => Class::SpiritGraahk,
         other => panic!("{other}"),
     }
 }
@@ -132,6 +142,24 @@ impl World {
             .get(name)
             .and_then(Value::as_i64)
             .unwrap_or(fallback) as i32
+    }
+    /// The case's declared `InteractionType` name (STILL_INTERACT when
+    /// undeclared).
+    fn interaction(&self, name: &str) -> InteractionType {
+        match self.state.get(name).and_then(Value::as_str) {
+            Some("NO_INTERACT") => InteractionType::NoInteract,
+            Some("MOVE_INTERACT") => InteractionType::MoveInteract,
+            _ => InteractionType::StillInteract,
+        }
+    }
+    /// The case's `"amounts"` of a container kind (0 when undeclared).
+    fn amount(&self, kind: &str, id: i32) -> i32 {
+        self.state
+            .get("amounts")
+            .and_then(|a| a.get(kind))
+            .and_then(|a| a.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32
     }
     fn level(&self) -> i32 {
         self.state["level"].as_i64().unwrap() as i32
@@ -368,7 +396,12 @@ impl Host for World {
             .state
             .get("objects")
             .and_then(Value::as_array)
-            .is_some_and(|tiles| tiles.iter().any(|t| *t == json!(l))))
+            .is_some_and(|tiles| {
+                tiles
+                    .iter()
+                    .filter_map(Value::as_array)
+                    .any(|t| t[..3] == [json!(l[0]), json!(l[1]), json!(l[2])])
+            }))
     }
     fn ground_item(&mut self, item: Item, l: Loc, player: &String) -> Result<()> {
         self.emit(json!([
@@ -630,10 +663,272 @@ impl Host for World {
     fn shuffle_draw(&mut self, bound: i32) -> Result<i32> {
         self.shuffle.next_bound(bound).ok_or(Error::Index)
     }
+    fn inventory_replace(&mut self, player: &String, item: Item, slot: i32) -> Result<()> {
+        self.emit(json!([
+            "inventory_replace",
+            player,
+            item.id,
+            item.amount,
+            slot
+        ]));
+        Ok(())
+    }
+    fn bankable(&mut self, id: i32) -> Result<bool> {
+        Ok(!self
+            .state
+            .get("unbankable")
+            .and_then(Value::as_array)
+            .is_some_and(|ids| ids.contains(&json!(id))))
+    }
+    fn unnoted(&mut self, id: i32) -> Result<bool> {
+        Ok(!self
+            .state
+            .get("noted")
+            .and_then(Value::as_object)
+            .is_some_and(|m| m.contains_key(&id.to_string())))
+    }
+    fn note_change(&mut self, id: i32) -> Result<i32> {
+        Ok(self
+            .state
+            .get("noted")
+            .and_then(|m| m.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map_or(id, |v| v as i32))
+    }
+    fn bank_add(&mut self, player: &String, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["bank_add", player, id, amount]));
+        Ok(!self.flag("bankAddFails"))
+    }
+    fn container_remove(
+        &mut self,
+        player: &String,
+        holder: specials::Holder,
+        item: Item,
+    ) -> Result<bool> {
+        let name = match holder {
+            specials::Holder::Inventory => "INVENTORY",
+            specials::Holder::Bank => "BANK",
+        };
+        self.emit(json!([
+            "container_remove",
+            player,
+            name,
+            item.id,
+            item.amount
+        ]));
+        Ok(!self
+            .state
+            .get("apiRemoveFails")
+            .and_then(Value::as_array)
+            .is_some_and(|names| names.contains(&json!(name))))
+    }
+    fn dupe_alert(&mut self, player: &String, text: &str) -> Result<()> {
+        self.emit(json!(["dupe_alert", player, text]));
+        Ok(())
+    }
+    fn close_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit(json!(["close_dialogue", player]));
+        Ok(())
+    }
+    fn cooked_consumable(&mut self, id: i32) -> Result<bool> {
+        if !self.consumable(id)? {
+            return Err(Error::Null);
+        }
+        Ok(!self.flag("nullConsumable"))
+    }
+    fn cook_level(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["cook_level", id]));
+        self.state
+            .get("cookLevels")
+            .and_then(|m| m.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map(|v| v as i32)
+            .ok_or(Error::Null)
+    }
+    fn health_effect(&mut self, player: &String, _id: i32) -> Result<i32> {
+        self.emit(json!(["health_effect", player]));
+        Ok(self.number("health", 0))
+    }
+    fn open_jewellery(&mut self, player: &String) -> Result<()> {
+        self.emit(json!(["open_jewellery", player]));
+        Ok(())
+    }
+    fn inventory_amount(&mut self, player: &String, id: i32) -> Result<i32> {
+        self.emit(json!(["inventory_amount", player, id]));
+        Ok(self.amount("inventory", id))
+    }
+    fn burden_amount(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["burden_amount", "f", id]));
+        Ok(self.amount("burden", id))
+    }
+    fn burden_remove(&mut self, item: Item) -> Result<bool> {
+        self.emit(json!(["burden_remove", "f", item.id, item.amount]));
+        Ok(!self.flag("removeFails"))
+    }
+    fn bank_has_space(&mut self, player: &String, items: &[Item]) -> Result<bool> {
+        let row: Vec<Value> = items.iter().map(|i| json!([i.id, i.amount])).collect();
+        self.emit(json!(["bank_has_space", player, row]));
+        Ok(!self.flag("noSpace"))
+    }
+    fn is_owner(&mut self, player: &String) -> Result<bool> {
+        self.emit(json!(["is_owner", player, "f"]));
+        Ok(player == "p" && !self.flag("notOwner"))
+    }
+    fn movement_locked(&mut self, entity: &String) -> Result<bool> {
+        self.emit(json!(["movement_locked", entity]));
+        Ok(self.flag("movementLocked"))
+    }
+    fn is_poisoned(&mut self, entity: &String) -> Result<bool> {
+        self.emit(json!(["is_poisoned", entity]));
+        Ok(self.flag("poisoned"))
+    }
+    fn set_invisible(&mut self, entity: &String, invisible: bool) -> Result<()> {
+        self.emit(json!(["set_invisible", entity, invisible]));
+        Ok(())
+    }
+    fn scenery_at(&mut self, l: Loc) -> Result<Option<(i32, String)>> {
+        self.emit(json!(["object_at", l[0], l[1], l[2]]));
+        let row = self
+            .state
+            .get("objects")
+            .and_then(Value::as_array)
+            .and_then(|rows| {
+                rows.iter()
+                    .filter_map(Value::as_array)
+                    .find(|t| t[..3] == [json!(l[0]), json!(l[1]), json!(l[2])])
+            });
+        Ok(row.map(|t| match t.get(3) {
+            Some(id) => (
+                id.as_i64().unwrap() as i32,
+                t[4].as_str().unwrap().to_owned(),
+            ),
+            None => (0, String::new()),
+        }))
+    }
+    fn animation_ticks(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["animation_ticks", id]));
+        Ok(self.number("animTicks", 3))
+    }
+    fn in_zone(&mut self, entity: &String, name: &str) -> Result<bool> {
+        self.emit(json!(["in_zone", entity, name]));
+        Ok(self
+            .state
+            .get("zones")
+            .and_then(Value::as_array)
+            .is_some_and(|z| z.contains(&json!(name))))
+    }
+    fn move_step(&mut self, entity: &String) -> Result<()> {
+        self.emit(json!(["move_step", entity]));
+        Ok(())
+    }
+    fn face_location(&mut self, entity: &String, l: Loc) -> Result<()> {
+        self.emit(json!(["face_location", entity, l[0], l[1], l[2]]));
+        Ok(())
+    }
+    fn ground_item_kept(&mut self, item: Item, l: Loc, player: &String) -> Result<usize> {
+        self.ground_item(item, l, player)?;
+        Ok(0)
+    }
+    fn ground_active(&mut self, _ground: usize) -> Result<bool> {
+        self.emit(json!(["ground_active", "g"]));
+        Ok(!self.flag("groundGone"))
+    }
+    fn ground_destroy(&mut self, _ground: usize) -> Result<()> {
+        self.emit(json!(["ground_destroy", "g"]));
+        Ok(())
+    }
+    fn add_fire(&mut self, _player: &String, fire: i32, l: Loc, life: i32) -> Result<()> {
+        self.emit(json!([
+            "add_fire",
+            fire,
+            l[0],
+            l[1],
+            l[2],
+            life,
+            [specials::plugins::ASHES]
+        ]));
+        Ok(())
+    }
+    fn finish_diary(&mut self, player: &String, kind: i32, level: i32, task: i32) -> Result<()> {
+        self.emit(json!(["finish_diary", player, kind, level, task]));
+        Ok(())
+    }
+    fn is_attacking(&mut self, entity: &String) -> Result<bool> {
+        self.emit(json!(["is_attacking", entity]));
+        Ok(self.flag("attacking"))
+    }
+    fn in_combat(&mut self, entity: &String) -> Result<bool> {
+        self.emit(json!(["in_combat", entity]));
+        Ok(self.flag("inCombat"))
+    }
+    fn next_attack_tick(&mut self, entity: &String) -> Result<i32> {
+        self.emit(json!(["next_attack_tick", entity]));
+        Ok(self.number("nextAttack", 0))
+    }
+    fn magic_can_swing(
+        &mut self,
+        entity: &String,
+        victim: Option<&String>,
+    ) -> Result<InteractionType> {
+        self.emit(json!(["magic_can_swing", entity, victim]));
+        Ok(self.interaction("magicCanSwing"))
+    }
+    fn super_can_swing(&mut self, entity: &String, victim: &String) -> Result<InteractionType> {
+        self.emit(json!(["super_can_swing", entity, victim]));
+        Ok(self.interaction("superCanSwing"))
+    }
+    fn super_swing(
+        &mut self,
+        entity: &String,
+        victim: Option<&String>,
+        _state: &mut (),
+    ) -> Result<i32> {
+        self.emit(json!(["super_swing", entity, victim]));
+        Ok(self.number("superSwing", 1))
+    }
+    fn handler_accurate_impact(&mut self, entity: &String, victim: &String) -> Result<bool> {
+        self.emit(json!(["handler_accurate_impact", entity, victim]));
+        Ok(self.flag("accurate"))
+    }
+    fn handler_calculate_hit(&mut self, entity: &String, victim: &String) -> Result<i32> {
+        self.emit(json!(["handler_calculate_hit", entity, victim, bits(1.0)]));
+        Ok(self.number("maxHit", 5))
+    }
+    fn handler_current_style(&mut self) -> Result<Option<Style>> {
+        self.emit(json!(["handler_current_style"]));
+        Ok(
+            match self.state.get("currentStyle").and_then(Value::as_str) {
+                Some("MELEE") => Some(Style::Melee),
+                Some("RANGE") => Some(Style::Range),
+                Some("MAGIC") => Some(Style::Magic),
+                _ => None,
+            },
+        )
+    }
+    fn set_maximum_hit(&mut self, _state: &mut (), max: i32) -> Result<()> {
+        self.emit(json!(["set_maximum_hit", max]));
+        Ok(())
+    }
+    fn set_style(&mut self, _state: &mut (), s: Option<Style>) -> Result<()> {
+        self.emit(json!(["set_style", s.map(style)]));
+        Ok(())
+    }
+    fn set_targets(&mut self, _state: &mut (), extra: Vec<()>) -> Result<()> {
+        self.emit(json!(["set_targets", extra.len() + 1, true]));
+        Ok(())
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
         Ok(())
+    }
+}
+
+fn interaction_name(i: InteractionType) -> &'static str {
+    match i {
+        InteractionType::StillInteract => "STILL_INTERACT",
+        InteractionType::MoveInteract => "MOVE_INTERACT",
+        InteractionType::NoInteract => "NO_INTERACT",
     }
 }
 
@@ -724,21 +1019,83 @@ pub fn replay(case: &Value) -> Value {
                 }
                 let boosts: Vec<Value> =
                     c.boosts.iter().map(|(s, b)| json!([s, bits(*b)])).collect();
+                let text = match specials::text(&mut w, class) {
+                    Ok(text) => text,
+                    Err(e) => break 'construct Err(e),
+                };
                 Ok(json!([
                     c.ids,
-                    specials::text(class),
+                    text,
                     c.poison_immune,
                     style(c.style),
                     boosts
                 ]))
             }
             "special" => specials::special_move(&mut w, class, target.as_ref()).map(Value::from),
+            "itemspecial" => {
+                let a = op["item"].as_array().unwrap();
+                let item = specials::items::ItemNode {
+                    id: a[0].as_i64().unwrap() as i32,
+                    amount: a[1].as_i64().unwrap() as i32,
+                    slot: a[2].as_i64().unwrap() as i32,
+                };
+                specials::special_move_on_item(&mut w, class, item)
+                    .expect("an item class")
+                    .map(Value::from)
+            }
+            "configure" => {
+                if let Some(handler) = specials::plugins::use_handler(class) {
+                    if handler.defined {
+                        w.emit(json!(["define_plugin", handler.name]));
+                    }
+                    for (id, kind) in handler.keys {
+                        w.emit(json!(["add_use_handler", id, kind]));
+                    }
+                }
+                use specials::plugins::OptionKey;
+                match specials::plugins::option_handler(class) {
+                    Some((name, option, OptionKey::Definitions(ids))) => {
+                        w.emit(json!(["define_plugin", name]));
+                        for id in ids {
+                            w.emit(json!(["npc_handler", id, format!("option:{option}")]));
+                        }
+                    }
+                    Some((_, option, OptionKey::Global)) => {
+                        w.emit(json!(["npc_option_handler", option]));
+                    }
+                    None => {}
+                }
+                Ok(Value::Null)
+            }
+            "option" => {
+                let player = op["player"].as_str().unwrap().to_owned();
+                specials::plugins::option(&mut w, class, &player).map(Value::from)
+            }
+            "usewith" => {
+                let a = op["item"].as_array().unwrap();
+                let item = specials::items::ItemNode {
+                    id: a[0].as_i64().unwrap() as i32,
+                    amount: a[1].as_i64().unwrap() as i32,
+                    slot: a[2].as_i64().unwrap() as i32,
+                };
+                let player = op.get("player").and_then(Value::as_str).unwrap_or("p");
+                specials::plugins::use_with(&mut w, class, &player.to_owned(), item)
+                    .map(Value::from)
+            }
+            "ticks" => {
+                w.state.insert("ticks".into(), op["ticks"].clone());
+                Ok(Value::Null)
+            }
+            "npctick" => {
+                w.emit(json!(["npc_tick"]));
+                specials::ticked(&mut w, class).map(|()| Value::Null)
+            }
             "passive" => specials::passive_action(&mut w, class).map(|()| Value::Null),
             "produce" => specials::produce_random(&mut w, class).map(Value::from),
             // ((Forager) familiar).getRandom(): a cast for any other class.
             "random" if !class.is_forager() => Err(Error::Cast),
             "random" => Ok(json!(class.forager_random())),
-            "text" => Ok(json!(specials::text(class))),
+            "text" => specials::text(&mut w, class).map(Value::from),
             "charged" => specials::is_charged(&mut w, class).map(Value::from),
             "allowed" => {
                 let item = Item::one(op["item"].as_i64().unwrap() as i32);
@@ -776,6 +1133,35 @@ pub fn replay(case: &Value) -> Value {
             }
             "tick" => specials::familiar_tick(&mut w, class).map(|()| Value::Null),
             "attack" => specials::on_attack(&mut w, class).map(|()| Value::Null),
+            // `(Entity) target` of a plain node.
+            "canswing" | "swing" if w.state["target"].as_str() == Some("other") => Err(Error::Cast),
+            // The familiar's own combat handler: canSwing and swing on the target.
+            "canswing" => match class {
+                Class::Dreadfowl => match target.as_ref() {
+                    None => Err(Error::Null),
+                    Some(t) => specials::handlers::dreadfowl_can_swing(&mut w, &"f".to_owned(), t)
+                        .map(|i| json!(interaction_name(i))),
+                },
+                // The titans' MultiSwingHandler.canSwing is world::dragonfire's.
+                other => panic!("{other:?} canswing"),
+            },
+            "swing" => match class {
+                Class::Dreadfowl => specials::handlers::dreadfowl_swing(
+                    &mut w,
+                    &"f".to_owned(),
+                    target.as_ref(),
+                    &mut (),
+                )
+                .map(Value::from),
+                Class::IronTitan | Class::SteelTitan => match target.as_ref() {
+                    None => Err(Error::Null),
+                    Some(t) => {
+                        specials::handlers::titan_swing(&mut w, class, &"f".to_owned(), t, &mut ())
+                            .map(Value::from)
+                    }
+                },
+                other => panic!("{other:?} swing"),
+            },
             other => panic!("{other}"),
         };
         let (value, error) = match result {

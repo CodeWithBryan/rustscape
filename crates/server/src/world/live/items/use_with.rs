@@ -191,6 +191,9 @@ impl use_with::Context for Ctx<'_> {
                 super::super::servants::HOUSE_SERVANT_HANDLER,
                 // FamiliarFeedPlugin has none either.
                 super::super::familiars::pets::FEED_HANDLER,
+                // Nor do the giant ent's and the bunyip's configureFamiliar
+                // handlers.
+                super::super::familiars::specials::USE_WITH_HANDLER,
                 // Neither BoneOfferPlugin nor ShieldBlessingPlugin has one.
                 super::super::chapel::BONE_OFFER_HANDLER,
                 super::super::chapel::SHIELD_BLESSING_HANDLER,

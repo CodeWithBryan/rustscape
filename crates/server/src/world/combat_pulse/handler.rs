@@ -601,6 +601,17 @@ pub fn can_swing<H: Host>(
     if let Some(member) = h.overrides(r).and_then(|o| o.can_swing) {
         return member(h, r, entity, victim);
     }
+    base_can_swing(h, r, entity, victim)
+}
+
+/// `canSwing(entity, victim)` of the instance's base class (a subclass's
+/// `super.canSwing`), without its overriding member.
+pub fn base_can_swing<H: Host>(
+    h: &mut H,
+    r: &H::HandlerRef,
+    entity: &H::Entity,
+    victim: &H::Entity,
+) -> Result<InteractionType> {
     match kind_of(h, r) {
         HandlerKind::Melee => melee_can_swing(h, r, entity, victim),
         HandlerKind::Range => range_can_swing(h, r, entity, victim),

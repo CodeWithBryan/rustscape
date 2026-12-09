@@ -28,6 +28,8 @@ pub struct ContentWorld {
     pub dragons: super::dragons::Dragons,
     /// `BansheeNPC.COMBAT_HANDLER` (super::slayer).
     pub banshee_handler: Option<usize>,
+    /// The dreadfowl's and the titans' own swing handlers.
+    pub familiar_handlers: super::familiars::handlers::FamiliarHandlers,
     /// The NPCs content made that only their makers hold
     /// ([`Live::npc_new_transient`]: TheDoorDialogues' uninitialised Master
     /// Crafter, FarmingPatchZone's Githan), each with the number of its
@@ -44,6 +46,7 @@ impl ContentWorld {
             hint_icons: BTreeMap::new(),
             dragons: Default::default(),
             banshee_handler: None,
+            familiar_handlers: Default::default(),
             transient_npcs: Default::default(),
         }
     }
@@ -95,6 +98,8 @@ impl Live {
         self.barbarian_tick();
         // ImplingController (super::items::implings).
         self.implings_tick()?;
+        // CropCircleController, with Puro Puro's pulses (super::items::puro).
+        self.puro_tick()?;
         // The ashes of the fires that went out (super::items::firemaking).
         self.firemaking_tick()?;
         self.graves_tick()

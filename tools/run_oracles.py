@@ -531,13 +531,16 @@ def main():
         output, ok = [], True
         trace = None
         environ = dict(os.environ)
+        # Every check gets tools/oracle_trace/sitecustomize.py: it traces when
+        # RS09_ORACLE_TRACE is set (below) and serves pinned downloads from
+        # the shared store when RS09_ARTIFACT_CACHE is (locked_downloads.py).
+        environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(TRACE), environ.get("PYTHONPATH")]))
         pycache = None
         if entry["covered"] is not None:
             handle, trace = tempfile.mkstemp(prefix="oracle-trace-", suffix=".log")
             os.close(handle)
             trace = pathlib.Path(trace)
             environ["RS09_ORACLE_TRACE"] = str(trace)
-            environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(TRACE), environ.get("PYTHONPATH")]))
             # A module imported from a valid __pycache__/*.pyc is never opened
             # as source, so the trace would miss it (another entry may have
             # compiled oracle/login/generate.py before). An empty cache prefix

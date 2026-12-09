@@ -495,6 +495,7 @@ impl Context for Gather<'_> {
                     live: self.live,
                     familiar: Some(familiar.clone()),
                     removed: None,
+                    handler: None,
                 };
                 if let Err(e) = sp::Host::walk_to(&mut host, &familiar.npc(), dest) {
                     return self.fail(e);
@@ -511,6 +512,7 @@ impl Context for Gather<'_> {
                     live: self.live,
                     familiar: Some(familiar),
                     removed: None,
+                    handler: None,
                 };
                 if let Err(e) = sp::passive_action(&mut host, class) {
                     return self.fail(e);
