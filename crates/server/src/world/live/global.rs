@@ -2197,6 +2197,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // ClockPlugin, ShavingStandHandler, WardrobeHandler and CombatRing.
+                super::scenery::SceneryPlugin::HouseBedroom => match call.target.as_ref() {
+                    Some(object) => self
+                        .bedroom_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // ChairBenchPlugin.handle and FireplacePlugin.handle.
                 super::scenery::SceneryPlugin::HouseSeats => match call.target.as_ref() {
                     Some(object) => self

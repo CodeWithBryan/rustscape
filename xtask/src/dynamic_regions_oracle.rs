@@ -213,6 +213,10 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
             objects.extend(13300..=13306);
             objects.extend(13665..=13671);
             objects.extend(13609..=13614);
+            // The bedroom's clocks, dressers and wardrobes (ClockPlugin,
+            // ShavingStandHandler, WardrobeHandler) and the combat rings.
+            objects.extend(13155..=13171);
+            objects.extend(13129..=13137);
         }
         let mut exported = BTreeMap::new();
         for id in regions {

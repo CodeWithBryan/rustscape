@@ -15,6 +15,7 @@ use rs09_server::{
         chunk::HandleChunk,
         construction::{
             self, Error, Manager, Result,
+            bedroom::{self, Bedroom},
             build::{Builder, Regions, dynamic_error},
             chapel::{self, Chapel, Offering},
             furnish::{self, BuildPulse, Furnish, Spot},
@@ -287,6 +288,10 @@ pub struct Model {
     stairs: bool,
     /// ChairBenchPlugin and FireplacePlugin registered.
     seats: bool,
+    /// ClockPlugin, ShavingStandHandler, WardrobeHandler and CombatRing
+    /// registered; the minute the case's "minute" op set.
+    bedroom: bool,
+    minute: i32,
     actions: Vec<(String, [i32; 2], i32)>,
     answers: Value,
     scripts: Vec<(String, Script, i32, i32)>,
@@ -924,6 +929,9 @@ impl Model {
                 if self.study && study::TELESCOPES.contains(&id) && option == "observe" {
                     return Ok(json!(study::observe(self, &p, &object)?));
                 }
+                if self.bedroom && bedroom::registered(id, option) {
+                    return Ok(json!(bedroom::handle(self, &p, &object, option)?));
+                }
                 if self.seats && seats::registrations().contains(&(id, option)) {
                     return Ok(json!(if option == "light" {
                         seats::light(self, &p, &object)?
@@ -970,6 +978,10 @@ impl Model {
                 let (_, pos, z) = self.actions.remove(at);
                 stairs::removal_action(self, &p, pos, z, num(&a["button"]))?;
                 json!(true)
+            }
+            "minute" => {
+                self.minute = num(&a["value"]);
+                Value::Null
             }
             "stopPulses" => {
                 // PulseManager.clear: the named pulse class stopped.
@@ -2348,6 +2360,8 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         workshop: input["workshop"] == json!(true),
         stairs: input["stairs"] == json!(true),
         seats: input["seats"] == json!(true),
+        bedroom: input["bedroom"] == json!(true),
+        minute: 0,
         actions: Vec::new(),
         answers: input["answers"].clone(),
         scripts: vec![],
@@ -3188,5 +3202,21 @@ impl Seats for Model {
         );
         self.queue.push(Pending::Restore(constructed, 0, ticks));
         Ok(())
+    }
+}
+
+impl Bedroom for Model {
+    fn minute(&mut self) -> Result<i32> {
+        Ok(self.minute)
+    }
+    fn item_message(&mut self, player: &String, item: i32, text: &str) -> Result<()> {
+        self.emit(
+            "itemMessage",
+            vec![json!(player), json!(item), json!([text])],
+        );
+        Ok(())
+    }
+    fn appearance_male(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].male)
     }
 }

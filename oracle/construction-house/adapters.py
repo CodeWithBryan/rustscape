@@ -792,5 +792,15 @@ OWN['core/game/node/entity/skill/Skills.java'] = OWN['core/game/node/entity/skil
     'public static final int PRAYER=5,', 'public static final int PRAYER=5,FIREMAKING=11,')
 assert 'FIREMAKING' in OWN['core/game/node/entity/skill/Skills.java']
 
+# ------------------------------------------------------------------ the bedroom and the combat rings
+# The unchanged ShavingStandHandler, WardrobeHandler and CombatRing, and ClockPlugin with its one
+# Calendar.getInstance().getTime() redirected to oracle.Support.clock() (the minute the case's "minute" op sets, in the
+# default time zone; generate.py inserts the substituted source): sendItemMessage records "itemMessage".
+OWN['content/global/skill/construction/decoration/bedroom/ClockPlugin.java'] = '/* ORIGINAL_CLOCK_PLUGIN */'
+OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/DialogueInterpreter.java'].replace(
+    ' public static int getDialogueKey(String name){',
+    ' public core.game.component.Component sendItemMessage(int id,String... messages){oracle.Support.emit("itemMessage",owner.getName(),id,java.util.Arrays.asList(messages));return null;}\n public static int getDialogueKey(String name){')
+assert 'itemMessage' in OWN['core/game/dialogue/DialogueInterpreter.java']
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

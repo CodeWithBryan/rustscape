@@ -645,6 +645,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_portal_chamber()?;
     live.install_stairs()?;
     live.install_seats()?;
+    live.install_bedroom()?;
     live.install_workshop()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]

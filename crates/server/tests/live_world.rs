@@ -24354,6 +24354,96 @@ async fn house_seats_part(
         },
     )
     .await;
+    house_bedroom_part(address, saves, name, exit).await;
+}
+
+/// ClockPlugin, ShavingStandHandler and WardrobeHandler: with a bedroom
+/// east of the garden (an oak clock, a shaving stand and a shoe box), the
+/// character enters in building mode, reads the clock (an item message of
+/// the oak clock's item, "It's ... Rune."), preens at the shaving stand (the
+/// hairdresser interface: 596 for a man, 592 for a woman) and changes
+/// clothes at the shoe box (591 or 594).
+async fn house_bedroom_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    write_save_with(&players, name, name, exit, &[], |save| {
+        let spot = |index: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": "0"});
+        let bedroom = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "5",
+            "rotation": "0", "hotspots": [spot("2"), spot("3"), spot("4")]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["x"] == "5" && r["y"] == "3"));
+        rooms.push(bedroom);
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        pick(c, from, "Go to your house (building mode)").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Go to your house (building mode)").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The bedroom is the region's chunk (5, 3): the clock at (7, 0), the
+    // shaving stand at (0, 7), the shoe box at (6, 7).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let from = one.texts.len();
+    one.send(scenery_option(1, 13169, bx + 47, by + 24)).await;
+    one.until_pinging(Duration::from_secs(20), "the clock's item message", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t.starts_with("It's ") && t.ends_with("Rune."))
+    })
+    .await;
+    eprintln!("{name}: read the oak clock");
+    one.pump(Duration::from_millis(1200)).await;
+    let frames = one.frames.len();
+    one.send(scenery_option(1, 13162, bx + 40, by + 31)).await;
+    one.until_pinging(Duration::from_secs(20), "the hairdresser interface", |c| {
+        c.opened
+            .iter()
+            .any(|(n, id)| *n >= frames && (*id == 596 || *id == 592))
+    })
+    .await;
+    eprintln!("{name}: preened at the shaving stand");
+    one.pump(Duration::from_millis(1200)).await;
+    let frames = one.frames.len();
+    one.send(scenery_option(1, 13155, bx + 46, by + 31)).await;
+    one.until_pinging(Duration::from_secs(20), "the clothes interface", |c| {
+        c.opened
+            .iter()
+            .any(|(n, id)| *n >= frames && (*id == 591 || *id == 594))
+    })
+    .await;
+    eprintln!("{name}: changed clothes at the shoe box");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the bedroom visit", None, |s| {
+        s["houseData"]["rooms"]
+            .as_array()
+            .is_some_and(|rooms| rooms.iter().any(|r| r["properties"] == "5"))
+    })
+    .await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`

@@ -996,7 +996,11 @@ FireplacePlugin are the definition handlers of "sit-on" and "light" when
 the class scan names them; the seat's ForceMovement is agility's
 `force_movement_run`, its Pulse(2) a standard pulse whose stop() runs from
 the pulse manager's stop chain, the fireplace's Pulse(2, player) a world
-pulse and its lit form SceneryBuilder's temporary replace.
+pulse and its lit form SceneryBuilder's temporary replace. The bedroom
+(world/live/bedroom.rs): ClockPlugin, ShavingStandHandler, WardrobeHandler
+and CombatRing are the definition handlers of their options when the scan
+names them; the clock reads the system clock's minute in UTC, and the
+hairdresser and clothes interfaces' ComponentPlugins are skipped by name.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

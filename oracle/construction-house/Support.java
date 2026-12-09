@@ -67,6 +67,13 @@ public class Support {
     public static void fail(String what) {}
     public static void frame(byte[] bytes) { frames.add(hex(bytes)); }
     public static void submit(Pulse p) { emit("submit", p.getClass().getName(), p.getDelay()); queue.add(p); }
+    /** ClockPlugin's Calendar.getInstance().getTime(): the minute the case's "minute" op set, of the current hour. */
+    static int minute;
+    public static java.util.Date clock() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(java.util.Calendar.MINUTE, minute);
+        return c.getTime();
+    }
     public static String copyName() { return "copy" + (++copies); }
     public static String npcName() { return "npc" + (++copies); }
     public static <T> T answer(String name, T fallback) {
@@ -490,6 +497,7 @@ public class Support {
                 Object handler = core.cache.def.impl.SceneryDefinition.forId(o.getId()).getHandlers().get("option:" + option);
                 return handler == null ? null : ((core.game.interaction.OptionHandler) handler).handle(p, o, option);
             }
+            case "minute": minute = n(a.get("value")); return null;
             case "stopPulses": {
                 // PulseManager.clear: the player's running pulses (here: those of the named class) stopped.
                 int stopped = 0;
@@ -551,7 +559,7 @@ public class Support {
         plugins = new ArrayList<>(); interfaces = new HashMap<>(); dialogue = null; randoms = 0; buildOption = null;
         useHandler = null; npcs = new TreeMap<>(); openListeners = new HashMap<>(); objectHandlers = new ArrayList<>(); listeners = new TreeMap<>();
         closeListeners = new HashMap<>(); scripts = new ArrayList<>(); moves = new ArrayList<>(); timers = new TreeMap<>(); timerEntity = null;
-        labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0;
+        labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0; minute = 0;
         Map defs = (Map) cache.get("definitions");
         for (Object id : new TreeSet<Object>(defs.keySet())) {
             int k = Integer.parseInt((String) id);
@@ -628,6 +636,14 @@ public class Support {
             try {
                 new content.global.skill.construction.decoration.ChairBenchPlugin().newInstance(null);
                 new content.global.skill.construction.decoration.FireplacePlugin().newInstance(null);
+            } catch (Throwable t) { throw new RuntimeException(t); }
+        }
+        if (b(c, "bedroom")) {
+            try {
+                new content.global.skill.construction.decoration.bedroom.ClockPlugin().newInstance(null);
+                new content.global.skill.construction.decoration.bedroom.ShavingStandHandler().newInstance(null);
+                new content.global.skill.construction.decoration.bedroom.WardrobeHandler().newInstance(null);
+                new content.global.skill.construction.decoration.combatroom.CombatRing().newInstance(null);
             } catch (Throwable t) { throw new RuntimeException(t); }
         }
         if (b(c, "doors")) {

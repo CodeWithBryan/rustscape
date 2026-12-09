@@ -29,7 +29,9 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The staircases.
                  'addAction', 'plainMessage',
                  # The seats and the fireplaces.
-                 'forceMovement', 'lockInteractions', 'unlockInteraction', 'experience']
+                 'forceMovement', 'lockInteractions', 'unlockInteraction', 'experience',
+                 # The bedroom.
+                 'itemMessage']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -187,6 +189,7 @@ def cases():
     out += portal()
     out += staircases()
     out += seats()
+    out += bedroom()
     out += workshop()
     return out
 
@@ -988,6 +991,38 @@ def seats():
         {'op': 'objectAt', 'location': at(4, 3, 3, 6)}, {'op': 'objectAt', 'location': at(4, 3, 4, 6)},
         obj(at(4, 3, 3, 6), 13665, 'sit-on'), stop, obj(at(4, 3, 4, 6), 13671, 'sit-on'), tick, tick, stop,
     ], master(80, [(1511, 1), (1511, 1), (590, 1)])))
+    return out
+
+
+# ------------------------------------------------------------------ the bedroom and the combat rings (ClockPlugin, ShavingStandHandler, WardrobeHandler, CombatRing)
+def bedroom_case(name, ops, player=None):
+    return {'name': name, 'players': [player or master(50)], 'ops': ops, 'bedroom': True}
+
+
+def bedroom():
+    out = []
+    obj = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    minute = lambda m: {'op': 'minute', 'value': m}
+    # An oak clock read at every kind of minute (o'clock, a quarter past, past, half, a quarter till, till); a
+    # shaving stand and a shoe box for a man, a gilded clock, dresser and wardrobe for a woman.
+    for male, spots, ids in [(True, [(2, 0), (3, 0), (4, 0)], (13169, 13162, 13155)),
+                             (False, [(2, 2), (3, 6), (4, 6)], (13171, 13168, 13161))]:
+        ops = [room(0, 5, 3, BEDROOM, 0, spots), {'op': 'enter', 'build': False}, {'op': 'arrive'},
+               {'op': 'place', 'location': at(5, 3, 4, 4)},
+               {'op': 'objectAt', 'location': at(5, 3, 7, 0)}, {'op': 'objectAt', 'location': at(5, 3, 0, 7)},
+               {'op': 'objectAt', 'location': at(5, 3, 6, 7)}]
+        for m in ([0, 15, 7, 29, 30, 45, 59] if male else [1]):
+            ops += [minute(m), obj(at(5, 3, 7, 0), ids[0], 'read')]
+        ops += [obj(at(5, 3, 0, 7), ids[1], 'preen'), obj(at(5, 3, 6, 7), ids[2], 'change-clothes')]
+        out.append(bedroom_case(f'bedroom furniture ({"male" if male else "female"})', STARTER + ops,
+                                master(50, male=male)))
+    # The combat room's boxing and combat rings: climb-over answers false.
+    out.append(bedroom_case('combat rings climbed over', STARTER + [
+        room(0, 5, 3, COMBAT, 0, [(15, 0), (16, 2)]), {'op': 'enter', 'build': False}, {'op': 'arrive'},
+        {'op': 'place', 'location': at(5, 3, 3, 3)},
+        {'op': 'objectAt', 'location': at(5, 3, 2, 1)}, {'op': 'objectAt', 'location': at(5, 3, 3, 1)},
+        obj(at(5, 3, 2, 1), 13129, 'climb-over'), obj(at(5, 3, 3, 1), 13137, 'climb-over'),
+    ]))
     return out
 
 

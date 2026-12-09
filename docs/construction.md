@@ -202,6 +202,17 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   (`SceneryPlugin::HouseSeats`, no destination override); the ForceMovement is agility's
   (`Live::force_movement_run`), the seat's pulse a standard pulse (its `stop()` from the pulse manager's stop
   chain, as a walk stops it), the fireplace's a world pulse with the player as its check.
+- The bedroom and the combat rings (`world/construction/bedroom.rs`): ClockPlugin ("read" on 13169-13171: the
+  minute of the hour as "It's Rune o'clock.", "It's a quarter past Rune.", "It's N past Rune." below 30, "It's a
+  quarter till Rune." and else "It's N till Rune." (60 - minute; so 30 reads "30 till"), in an item message of the
+  item `id - 5117`), ShavingStandHandler ("preen" on 13162, 13163 and 13168: interface 596 for a man, 592 for a
+  woman), WardrobeHandler ("change-clothes" on 13155, 13156 and 13161: 591 or 594) and CombatRing ("climb-over" on
+  13129, 13133 and 13137, which answers false: "Nothing interesting happens.").
+- Live (`world/live/bedroom.rs`): each plugin's options when the class scan names it (`SceneryPlugin::HouseBedroom`,
+  no destination override). The clock reads the system clock's minute in UTC (the original formats the JVM's
+  default time zone: the same in every whole-hour zone). The hairdresser and clothes interfaces open as components
+  but their ComponentPlugins (HairDresserInterface, ThessaliaInterface: the set-up and buttons) are not ported;
+  each open is logged as skipped by name.
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -286,7 +297,12 @@ case's "stopPulses" op as PulseManager.clear runs it; the export adds 13581-1358
 13609-13614), three cases: a parlour turned 0 and 3 (a crude chair, a mahogany armchair and an oak chair sat on and
 stood up from, the clay fireplace refused without logs and without a tinderbox, lit, its lit form found, the lit
 form with no handler) and a dining room with a throne room (a gilded and a teak bench, the marble fireplace lit
-twice before the first pulse runs: the second finds it replaced, one log taken; an oak and a demonic throne). After each action the snapshot holds the houses, every dynamic region with hashes
+twice before the first pulse runs: the second finds it replaced, one log taken; an oak and a demonic throne); with
+ShavingStandHandler, WardrobeHandler, CombatRing and ClockPlugin compiled too (cases flagged `bedroom`; ClockPlugin's
+one `Calendar.getInstance().getTime()` is redirected to `oracle.Support.clock()`, the minute the case's "minute" op
+sets, as bank-pin redirects its clock; the export adds 13155-13171 and 13129-13137), three cases: an oak clock read
+at minutes 0, 15, 7, 29, 30, 45 and 59 with a shaving stand and a shoe box for a man; a gilded clock, dresser and
+wardrobe for a woman; the boxing and combat rings climbed over. After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -331,7 +347,9 @@ it enters in building mode and uses "Climb-up": BuildDialogue offers a room at t
 hall with its staircase down. Last, with a parlour there instead (a crude chair and a clay fireplace) and logs and a
 tinderbox, it sits on the chair (the ForceMovement takes it onto the chair's tile), walks off it (the pulse's stop
 lifts the interaction lock), lights the fireplace (the lit form 13610 shown) and the save holds 80 Firemaking
-experience without the logs. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+experience without the logs. Last, with a bedroom there instead (an oak clock, a shaving stand and a shoe box), it
+reads the clock ("It's ... Rune." in an item message), preens (the hairdresser interface opens) and changes clothes
+(the clothes interface opens). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -345,7 +363,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 98 cases and 2105 actions.
+  scenario. Preserve the 101 cases and 2150 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -433,8 +451,8 @@ Everything of the skill outside the data, the estate agent, the house region, th
 BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 StaySeated for benches and chairs (the original's TODOs: a seated player there stays seated), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats and the fireplaces (decoration/*:
-the bedroom, the combat room, the kitchen, the costume room, the quest and skill
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats, the fireplaces, the bedroom and the combat rings (decoration/*:
+the combat room's other pieces, the kitchen, the costume room, the quest and skill
 halls, the workshop's other benches, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known
