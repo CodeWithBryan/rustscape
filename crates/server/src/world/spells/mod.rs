@@ -24,6 +24,7 @@ pub mod combat;
 pub mod effects;
 pub mod lunar;
 pub mod modern;
+pub mod npc_contact;
 pub mod plugins;
 pub mod runes;
 pub mod table;

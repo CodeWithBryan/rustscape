@@ -73,6 +73,12 @@ public final class Player extends Entity {
     public boolean inCombat() { W.emit("inCombat"); return W.flag("inCombat"); }
     public static final class DialogueInterpreter {
         public boolean open(int id, Object... args) { W.emit("openDialogue", id); return true; }
+        /** open(id, NPC): NPCContactInterface's contact (the NPC's id and location recorded). */
+        public boolean open(int id, core.game.node.entity.npc.NPC npc) { W.emit("openDialogue", id, npc.getId(), npc.getLocation() == null ? null : npc.getLocation().json()); return true; }
+        /** open(file, args): the file's class and the NPC's id. */
+        public void open(core.game.dialogue.DialogueFile file, Object... args) {
+            W.emit("openDialogueFile", file.getClass().getSimpleName(), args.length > 0 && args[0] instanceof core.game.node.entity.npc.NPC ? ((core.game.node.entity.npc.NPC) args[0]).getId() : null);
+        }
         public void sendDialogue(String... messages) { W.emit("interpreterDialogue", String.join("|", messages)); }
     }
     public boolean isTeleBlocked() { W.emitAs(this, "teleBlocked"); return W.flagOf(this, "teleBlocked"); }
@@ -172,6 +178,7 @@ public final class Player extends Entity {
         public void sendGraphic(int id) { W.emit("sendGraphic", id); }
         public void sendAnimation(int id) { W.emit("sendAnimation", id); }
         public void sendItemZoomOnInterface(int item, int amount, int zoom, int iface, int child) { W.emit("itemZoom", item, amount, zoom, iface, child); }
+        public void sendInterfaceConfig(int iface, int child, boolean hidden) { W.emit("interfaceConfig", iface, child, hidden); }
         public void sendPositionedGraphics(core.game.world.update.flag.context.Graphics g, Location at) { W.emit("positionedGraphics", g.getId(), g.getHeight(), g.getDelay(), at.json()); }
     }
     public static final class Timers {

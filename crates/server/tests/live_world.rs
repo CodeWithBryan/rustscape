@@ -1993,6 +1993,7 @@ async fn drive(
                 "lunarplayers" => lunar_players_scenario(address, saves).await,
                 "lunarnodes" => lunar_nodes_scenario(address, saves).await,
                 "lunaraltar" => lunar_altar_scenario(address, saves).await,
+                "lunarcontact" => lunar_contact_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2133,6 +2134,7 @@ async fn drive(
     lunar_players_scenario(address, saves).await;
     lunar_nodes_scenario(address, saves).await;
     lunar_altar_scenario(address, saves).await;
+    lunar_contact_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -4012,6 +4014,107 @@ async fn lunar_altar_scenario(address: std::net::SocketAddr, saves: &std::path::
         said(c, from, "Modern spells activated!") && client_varbit(c, book_varbit) == Some(0)
     })
     .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The last `sendInterfaceConfig` of a component since frame `from`:
+/// whether it hid the component.
+fn interface_hidden_since(c: &Client, from: usize, pointer: i32) -> Option<bool> {
+    let shown = updates::interface_hidden(false, 0, pointer);
+    let hidden = updates::interface_hidden(true, 0, pointer);
+    c.frames[from..]
+        .iter()
+        .rev()
+        .find(|f| f.opcode == shown.opcode && f.payload.get(3..) == shown.payload.get(3..))
+        .map(|f| f.payload[0] == hidden.payload[0])
+}
+
+/// NPC Contact through `NPCContactInterface` (world/live/npc_contact.rs):
+/// `lcontact` (magic 67, the lunar book, Lunar Diplomacy's quests, Lost City
+/// among them) casts it from the lunar tab: interface 429 opens with Honest
+/// Jimmy and Bert hidden and Chaeldar shown (onOpen), the runes still held.
+/// Larry's head is refused by name (Penguin Hide and Seek is not ported):
+/// the runes stay and nothing opens. Turael's head runs the spell's lambda
+/// (the astral, cosmic and two air runes, 63 experience), closes the
+/// interface and opens Turael's ported SlayerMasterDialogue, which goes on
+/// to its options and "Who are you?".
+async fn lunar_contact_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 67);
+    write_spell_save(
+        &players,
+        "lcontact",
+        lumbridge,
+        &[(0, 9075, 2), (1, 564, 2), (2, 556, 4)],
+        &levels,
+        lunar_book,
+    );
+    let mut one = enter_welcomed(address, "lcontact", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let opened = one.opened.len();
+    let frames = one.frames.len();
+    one.send(button(430, 4)).await;
+    one.until(Duration::from_secs(5), "the contact interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 429)
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        interface_hidden_since(&one, frames, 429 << 16 | 10),
+        Some(true),
+        "Honest Jimmy hidden"
+    );
+    assert_eq!(
+        interface_hidden_since(&one, frames, 429 << 16 | 11),
+        Some(true),
+        "Bert hidden without The Hand in the Sand"
+    );
+    assert_eq!(
+        interface_hidden_since(&one, frames, 429 << 16 | 29),
+        Some(false),
+        "Chaeldar shown after Lost City"
+    );
+    assert_eq!(inventory_amount(&one, 9075), 2, "no runes taken on open");
+    // Larry: refused by name, the runes kept.
+    let texts = one.texts.len();
+    one.send(button(429, 34)).await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(inventory_amount(&one, 9075), 2, "Larry refused: runes kept");
+    assert!(
+        !one.texts[texts..]
+            .iter()
+            .any(|(_, ptr, _)| (64..=244).contains(&(ptr >> 16))),
+        "no dialogue for Larry"
+    );
+    // Turael: the lambda, the close, his dialogue.
+    let from = one.texts.len();
+    one.send(button(429, 13)).await;
+    one.until(Duration::from_secs(5), "Turael on NPC Contact", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "'Ello, and what are you after, then?")
+    })
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "the spell's runes and experience",
+        |c| {
+            inventory_amount(c, 9075) == 1
+                && inventory_amount(c, 564) == 1
+                && inventory_amount(c, 556) == 2
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 63)
+        },
+    )
+    .await;
+    let options = tutor_continue(&mut one, "Who are you?").await;
+    assert_eq!(options, 230, "Turael's options");
+    let asked = tutor_choose(&mut one, "Who are you?", "Who are you?").await;
+    assert_eq!(asked, 64, "the player asks");
+    let said = tutor_continue(&mut one, "I'm the lowest level Slayer Master").await;
+    assert_eq!(said, 242, "Turael answers");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

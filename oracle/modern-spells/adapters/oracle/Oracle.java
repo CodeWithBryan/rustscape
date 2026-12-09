@@ -143,6 +143,21 @@ public final class Oracle {
             case "kit":
                 new content.global.skill.magic.lunar.HunterKitInteraction().defineListeners();
                 return W.interaction.invoke(PLAYER, node(op.get("node")));
+            case "contactListeners":
+                // NPCContactInterface.defineInterfaceListeners: its three registrations.
+                W.ifaceRegistrations = new JSONArray();
+                new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
+                return W.ifaceRegistrations;
+            case "contactOpen":
+                new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
+                return W.ifaceOpen.invoke(PLAYER, new core.game.component.Component(429));
+            case "contactClose":
+                new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
+                return W.ifaceClose.invoke(PLAYER, new core.game.component.Component(429));
+            case "contactButton":
+                new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
+                return W.ifaceButton.invoke(PLAYER, new core.game.component.Component(429), 155,
+                        ((Number) op.get("button")).intValue(), -1, -1);
             case "altar":
                 new content.global.skill.magic.MagicAltarListener().defineListeners();
                 return W.interaction.invoke(PLAYER, node(op.get("node")));

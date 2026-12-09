@@ -24,6 +24,10 @@ fun hasRequirement(player: Player, quest: Quests, message: Boolean = true): Bool
     W.emit("hasRequirement", quest.questName, message)
     return W.listed("quests", quest.questName)
 }
+fun isQuestComplete(player: Player, quest: Quests): Boolean {
+    W.emit("isQuestComplete", quest.questName)
+    return W.listed("completed", quest.questName)
+}
 fun getItemFromEquipment(player: Player, slot: EquipmentSlot): Item? = player.equipment.get(slot.ordinal)
 fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean { W.emit("inInventory", id, amount); return W.amountOf(id) >= amount }
 fun amountInInventory(player: Player, id: Int): Int { W.emit("amountInInventory", id); return W.amountOf(id) }

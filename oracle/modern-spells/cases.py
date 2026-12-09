@@ -37,7 +37,12 @@ SCOPE = (
     "current book, the weapon interface's autocast and the prayer points) with hasRequirement, the static levels, the "
     "prayer points, the WeaponInterface extension, the spell book and SpellbookChangeEvent recorded from the case. "
     "LunarData's HunterKitInteraction runs unchanged (kit- cases: its registration and its \"open\" over freeSlots and "
-    "the kit's removal) with addItemOrDrop recorded."
+    "the kit's removal) with addItemOrDrop recorded. NPCContactInterface runs unchanged (contact- cases: its three "
+    "registrations, onOpen over Bert's saved attribute and Lost City, onClose, and every button of interface 429 after "
+    "the spell, which calls the spell's stored lambda) with InterfaceListener, sendInterfaceConfig, isQuestComplete, "
+    "the interface's close and DialogueInterpreter.open (the contact's key with its NPC and location, or a dialogue "
+    "file's class) recorded; BertNPCContactDialogueFile is a stand-in holding its canContact and TheHandintheSand's "
+    "attribute key (pinned text spliced in); the contacts' dialogues themselves are not run (their own ports)."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -902,11 +907,50 @@ def hunter_kit_cases():
     return cases
 
 
+BERT_KEY = "/save:thehandinthesand_bert_post_quest"
+
+
+def contact_state(**changes):
+    """A lunar caster with NPC Contact's runes: Bert's attribute and Lost City as the case declares."""
+    base = dict(completed=[])
+    base.update(changes)
+    return player_state(**base)
+
+
+def contact_cases():
+    cases = [dict(id="contact-registration", state=contact_state(), ops=[dict(op="contactListeners")])]
+    opened = dict(op="contactOpen")
+    # onOpen over Bert's attribute (absent, false, true, another type) and Lost City.
+    for name, attr in [("none", {}), ("false", {BERT_KEY: False}), ("true", {BERT_KEY: True}), ("int", {BERT_KEY: 1})]:
+        for completed in [[], ["Lost City"]]:
+            cases.append(dict(id=f"contact-open-bert-{name}-{len(completed)}", state=contact_state(attr=dict(attr), completed=completed),
+                              ops=[opened]))
+    # onClose with and without the spell's lambda.
+    cases.append(dict(id="contact-close-none", state=contact_state(), ops=[dict(op="contactClose")]))
+    cases.append(dict(id="contact-close-cast", state=contact_state(), ops=[lrun(4), opened, dict(op="contactClose")]))
+    # Every button after the cast, with every contact's gate open.
+    everyone = dict(attr={BERT_KEY: True}, completed=["Lost City"])
+    for button in range(0, 51):
+        cases.append(dict(id=f"contact-button-{button}", state=contact_state(**everyone),
+                          ops=[lrun(4), opened, dict(op="contactButton", button=button)]))
+    # The gates shut: Bert and Chaeldar answer nothing.
+    for button in [11, 39, 29, 48]:
+        cases.append(dict(id=f"contact-shut-{button}", state=contact_state(), ops=[lrun(4), dict(op="contactButton", button=button)]))
+    # No lambda stored (no cast), a value of another type, a second click, the runes short.
+    cases.append(dict(id="contact-nocast", state=contact_state(), ops=[dict(op="contactButton", button=13)]))
+    cases.append(dict(id="contact-other-value", state=contact_state(attr={"contact-caller": 5}), ops=[dict(op="contactButton", button=13)]))
+    cases.append(dict(id="contact-twice", state=contact_state(), ops=[lrun(4), dict(op="contactButton", button=45),
+                                                                     dict(op="contactButton", button=45)]))
+    cases.append(dict(id="contact-runes", state=contact_state(inv=inv((ASTRAL, 1), (COSMIC, 1), (AIR, 2))),
+                      ops=[lrun(4), setop(inv=inv((ASTRAL, 1), (COSMIC, 1))), dict(op="contactButton", button=28)]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
             + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
             + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases()
-            + altar_cases() + hunter_kit_cases())
+            + altar_cases() + hunter_kit_cases() + contact_cases())
 
 
 def census(out):

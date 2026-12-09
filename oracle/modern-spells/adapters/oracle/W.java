@@ -28,6 +28,12 @@ public final class W {
     /** The interaction handler an InteractionListener registered for an id array, and that registration. */
     public static kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean> interaction;
     public static JSONArray registration;
+    /** NPCContactInterface's listeners: onOpen, onClose and on (the component's buttons), and their registrations. */
+    public static kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.component.Component, Boolean> ifaceOpen, ifaceClose;
+    public static kotlin.jvm.functions.Function6<core.game.node.entity.player.Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean> ifaceButton;
+    public static JSONArray ifaceRegistrations = new JSONArray();
+    @SuppressWarnings("unchecked")
+    public static void ifaceRegistered(String kind, int id) { JSONArray r = new JSONArray(); r.add(kind); r.add(id); ifaceRegistrations.add(r); }
     @SuppressWarnings("unchecked")
     public static void registered(java.util.List<Integer> ids, String type, java.util.List<String> options) {
         registration = new JSONArray();

@@ -3,10 +3,13 @@ import oracle.W;
 /** Adapter: an NPC of an id; the lunar Monster Examine's reads are recorded and answered by the case's "npc". */
 public final class NPC extends core.game.node.entity.Entity {
     private final int id;
-    public NPC(int id) { this.id = id; }
+    private final core.game.world.map.Location at;
+    public NPC(int id) { this.id = id; this.at = null; }
+    /** NPC(id, location): NPCContactInterface's contact, kept with its location. */
+    public NPC(int id, core.game.world.map.Location at) { this.id = id; this.at = at; }
     @Override public int getId() { return id; }
     private static org.json.simple.JSONObject spec() { return W.object("npc"); }
-    @Override public core.game.world.map.Location getLocation() { return core.game.world.map.Location.of(spec().get("at")); }
+    @Override public core.game.world.map.Location getLocation() { return at != null ? at : core.game.world.map.Location.of(spec().get("at")); }
     public Definition getDefinition() { return new Definition(); }
     public boolean isPoisonImmune() { W.emit("poisonImmune"); return Boolean.TRUE.equals(spec().get("poisonImmune")); }
     public Swing getSwingHandler(boolean b) { return new Swing(); }
