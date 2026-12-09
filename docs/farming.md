@@ -328,8 +328,10 @@ call outside these classes is a required method with no default.
   InspectionHandler, HealthChecker, FruitAndBerryPicker and FruitTreeChopper
   on the scenery definitions' options (in the original's registration order), runs the pulses as STANDARD pulses of the player's
   pulse manager and the scripts as WEAK scripts of the ScriptProcessor.
-  `familiarManager.familiar is GiantEntNPC` and `is WolpertingerNPC` answer
-  false (neither familiar can be summoned in the live world); the hatchet is
+  `familiarManager.familiar is GiantEntNPC` and `is WolpertingerNPC` read
+  the summoned familiar's class (docs/summoning.md, "Three scenery
+  classes"; the giant ent's doubled reward is not played by a live_world
+  scenario: `RandomFunction.roll(2)` cannot be pinned there); the hatchet is
   `SkillingTool.getHatchet` of the gathering port; DigUpPatchDialogue is
   `items/dig.rs`'s native DialoguePlugin (67984003, registered when
   `scan.initializable` names it), opened with the patch once the spade's

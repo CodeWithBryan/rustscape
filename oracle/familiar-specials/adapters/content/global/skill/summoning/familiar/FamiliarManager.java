@@ -9,4 +9,5 @@ public final class FamiliarManager {
         W.emit("is_owner", player.key, W.key(familiar));
         return "p".equals(player.key) && !W.flag("notOwner");
     }
+    public Familiar getFamiliar() { return W.flag("noFamiliar") ? null : (Familiar) W.nodes.get("f"); }
 }

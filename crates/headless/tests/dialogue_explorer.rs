@@ -97,6 +97,10 @@ struct Target {
     /// administrator), stored before the login; default: what the world
     /// gives a new account.
     rights: Option<i32>,
+    /// The NPC is the character's familiar: the save's `familiarManager`
+    /// holds it (`originalId` the NPC), so the login spawns it beside the
+    /// player.
+    familiar: bool,
     /// Texts some path must show (substrings of a line, title or option).
     reach: Vec<String>,
     /// `(item, amount)`: an inventory change some path must make.
@@ -126,6 +130,7 @@ impl Target {
             "quests": self.quests,
             "ironman": self.ironman,
             "rights": self.rights,
+            "familiar": self.familiar,
             "reach": self.reach,
             "gains": self.gains,
         })
@@ -221,6 +226,7 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                     "quests",
                     "ironman",
                     "rights",
+                    "familiar",
                     "reach",
                     "gains",
                 ],
@@ -314,6 +320,10 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                 skills,
                 attributes,
                 quests,
+                familiar: row
+                    .get("familiar")
+                    .map(|v| v.as_bool().expect("familiar is a boolean"))
+                    .unwrap_or(false),
                 rights: row.get("rights").map(|v| {
                     let rights = int(v);
                     assert!(
@@ -389,6 +399,7 @@ fn selected(request: &str, spawns: &BTreeMap<i32, [i32; 3]>) -> Vec<Target> {
                 quests: vec![],
                 ironman: None,
                 rights: None,
+                familiar: false,
                 reach: vec![],
                 gains: vec![],
             });
@@ -484,6 +495,11 @@ fn write_save(players: &Path, seed: &str, name: &str, t: &Target) {
     }
     if let Some(mode) = t.ironman {
         save["ironManMode"] = Value::String(mode.to_string());
+    }
+    if t.familiar {
+        save["familiarManager"] = json!({"petDetails": {}, "familiar": {
+            "originalId": t.npc.to_string(), "ticks": "3000", "specialPoints": "60",
+            "lifepoints": 30}});
     }
     if !t.quests.is_empty() {
         let stages = save["quests"]["questStages"].as_array_mut().unwrap();

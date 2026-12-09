@@ -62,7 +62,9 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests() + option_requests() + firemake_requests() + handler_requests()
+    return (out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests()
+            + item_requests() + kotlin_requests() + use_requests() + option_requests() + firemake_requests()
+            + handler_requests() + scenery_requests())
 
 
 SKILLING = [
@@ -405,6 +407,24 @@ def essence(amounts, **changes):
     return state
 
 
+SCENERY = [("BeaverNPC", [6808]), ("CompostMoundNPC", [6871, 6872]), ("HydraNPC", [6811, 6812])]
+TREES = ["Tree", "Oak", "Hollow", "Willow", "Arctic pine", "Eucalyptus", "Maple", "Yew", "Magic", "Cursed magic", "Teak",
+         "Mahogany", "tree", "Compost Bin", ""]
+# Multichop's draws: the seven chances (counters 4..10), each followed by a log index when below 4, then the
+# eleventh's index when no log came.
+CHOP_DRAWS = [[5] * 7 + [3], [0, 2] + [5] * 6, [3, 10, 3, 0] + [11] * 5, [0, 11], [4] * 7 + [11], [4] * 7 + [-1],
+              [1, 0, 2, 1, 3, 2, 0, 3, 1, 4, 2, 5, 3, 6], [5, 5, 5, 5, 5, 5, 11, 0]]
+BINS = [dict(finished=f, full=u, closed=c) for f in [False, True] for u in [False, True] for c in [False, True]]
+# Farming levels for the mound's boost: (static, dynamic).
+BOOST = [(40, 40), (40, 41), (40, 39), (1, 1), (99, 99), (50, 50), (49, 49), (0, 0), (40, 2147483647)]
+
+
+def scenery_state(**changes):
+    state = base(target="scenery", targetId=1276, sceneryName="Tree")
+    state.update(changes)
+    return state
+
+
 def kotlin_requests():
     out = []
     for name, ids in KOTLIN:
@@ -589,6 +609,74 @@ def handler_requests():
                         state["currentStyle"] = style
                     out.append(skilling(name, ident, state, ["special", "swing", "swing"]))
         out.append(skilling(name, ident, base(target=None), ["special"]))
+    return out
+
+
+def all_classes():
+    named = [(name, [ident]) for name, ident in CLASSES]
+    handlers = [("DreadfowlNPC", [6825]), ("IronTitanNPC", [7375]), ("SteelTitanNPC", [7343])]
+    return named + SKILLING + OTHER + SUPPORT + COMBAT + DROPS + ITEM_CLASSES + KOTLIN + handlers
+
+
+def scenery_requests():
+    out = []
+    # Every earlier class's special on a scenery (a node that is not an entity).
+    for name, ids in all_classes():
+        out.append(skilling(name, ids[0], scenery_state(), ["special", "pulse"]))
+    for name, ids in SCENERY:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(), ["text", "visualize", "random"]))
+        for kind in ["npc", "player", "other", None]:
+            out.append(skilling(name, ident, scenery_state(target=kind), ["special"]))
+        out.append(skilling(name, ident, scenery_state(draws=[3]), ["produce", "passive"]))
+        if name == "BeaverNPC":
+            for tree in TREES:
+                out.append(skilling(name, ident, scenery_state(sceneryName=tree), ["special", "pulse", "pulse"]))
+            for slots in [0, 1, 28]:
+                out.append(skilling(name, ident, scenery_state(freeSlots=slots), ["special"]))
+            for tile in TILES + [[3205, 3200, 0], [3204, 3203, 0], [3196, 3196, 0], [3200, 3206, 1]]:
+                state = scenery_state()
+                state["locations"] = dict(state["locations"], t=tile)
+                out.append(skilling(name, ident, state, ["special", "pulse", "follow"]))
+            for draws in CHOP_DRAWS:
+                for fails in [False, True]:
+                    out.append(skilling(name, ident, scenery_state(draws=list(draws), addFails=fails),
+                                        ["follow", "special", "follow", "pulse", "pulse"] + ["again"] * 10 + ["follow"]))
+            out.append(skilling(name, ident, scenery_state(draws=[0, 1]), ["pulse"]))
+        if name == "CompostMoundNPC":
+            for bin_name in ["Compost Bin", "Compost bin", "Tree", ""]:
+                out.append(skilling(name, ident, scenery_state(sceneryName=bin_name, bin=BINS[0], draws=[0]), ["special"]))
+            for bin_state in BINS + [None]:
+                for draws in [[0], [1], [9]]:
+                    out.append(skilling(name, ident, scenery_state(sceneryName="Compost Bin", bin=bin_state, draws=draws),
+                                        ["special"]))
+            for owner in [True, False]:
+                for slot in [0, 5, 27]:
+                    out.append(skilling(name, ident, base(notOwner=not owner), [dict(op="bucket", slot=slot)]))
+            out.append(skilling(name, ident, base(), [dict(op="bucket", slot=3, **{"with": "t"})]))
+            # configureFamiliar: the bucket handler on both ids, then the dialogue unless 6872 has one.
+            for other in ids:
+                for registered in [False, True]:
+                    out.append(skilling(name, other, base(dialogueRegistered=registered), ["configure"]))
+            for state in [{}, dict(notOwner=True)]:
+                out.append(skilling(name, ident, base(**state), ["configure", use_with(1925, 1, 7)]))
+            out.append(skilling(name, ident, base(), ["configure", dict(use_with(1925, 1, 2), player="q")]))
+            chat = ["dopen", dict(op="dhandle", button=1), dict(op="dhandle", button=1), dict(op="dhandle", button=1),
+                    dict(op="dhandle", button=1)]
+            out.append(skilling(name, ident, base(), chat))
+            for missing in [False, True]:
+                out.append(skilling(name, ident, base(noFamiliar=missing), ["dopen", dict(op="dhandle", button=2)]))
+            for button in [0, 4, 9]:
+                out.append(skilling(name, ident, base(), ["dopen", dict(op="dhandle", button=button)]))
+            for static, dynamic in BOOST:
+                out.append(skilling(name, ident, base(level=static, dynamic=dynamic),
+                                    ["dopen", dict(op="dhandle", button=3), dict(op="dhandle", button=1),
+                                     dict(op="dhandle", button=1), dict(op="dhandle", button=1)]))
+        if name == "HydraNPC":
+            for patch in [True, False]:
+                for kind in ["scenery", "npc", "other", None]:
+                    out.append(skilling(name, ident, scenery_state(target=kind, patch=patch), ["special"]))
     return out
 
 

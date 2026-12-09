@@ -132,7 +132,7 @@
     "oracle/quests/Support.java": "7358c6f0a81e860e2aad0e0a4a7545282f2bc95bee5ba6cb1c09ef6a946bc27e",
     "oracle/quests/adapters.py": "2bac33ebe2475a99608b56a08b747736b0ad4f264c85bcccb87277d3b3ae47cf",
     "oracle/quests/cases.py": "6a37e2c25677244841dd56d29acfa3be6ffbfd32f7ce39be831212188b100ea5",
-    "oracle/quests/generate.py": "efe03efa854531230bec7d4670444aa87d33833a6ac5493e10c4c5e2ce99e59c",
+    "oracle/quests/generate.py": "ceb7d2560fb474832676104021d4d52f494fd04350c962f317b0701836b2394f",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/global/handlers/iface/tabs/QuestTabUtils.kt": "5ec90efca84e0243a93c8b1e0e3728e47937577b080c8bf02aa167bbc5c9cf23",
     "reference/server/Server/src/main/content/region/asgarnia/taverley/quest/WolfWhistle.java": "9395c1a73b2ae8daa2377c803dd1441e9708cc3e8f72aa4ea48cd069dce6aff7",

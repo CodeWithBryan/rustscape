@@ -45,6 +45,10 @@ public class Container {
         W.emit(kind + "_has_space", owner, row);
         return !W.flag("noSpace");
     }
+    public boolean add(Item item, core.game.node.entity.player.Player player) {
+        W.emit(kind + "_add_or_drop", owner, item.getId(), item.getAmount());
+        return !W.flag("addFails");
+    }
     public boolean add(Item... items) {
         for (Item item : items) W.emit(kind + "_add", owner, item.getId(), item.getAmount());
         return !W.flag("addFails");

@@ -614,8 +614,9 @@ bodies read, and the pulses. The adapters that only let `DesertWyrmNPC`'s
 and `GiantEntNPC`'s `configureFamiliar` bodies compile (`OptionHandler`,
 `UseWithHandler`, `NPCDefinition`, `FarmingPatch`, ...) are
 never run there (the ent's use-with handler and the wyrm's "burrow" are
-driven since, see "Two use-with handlers" and "Option handlers"), and
-`GiantEntNPC.modifyFarmingReward` is not called.
+driven since, see "Two use-with handlers" and "Option handlers");
+`GiantEntNPC.modifyFarmingReward` is the farming port's
+(`farming::actions::giant_ent_reward`, docs/farming.md).
 
 The live_world `familiarclasses` scenario (Draynor, Summoning 99) uses
 the tab's special button: Testudo (Defence +9), Volcanic Strength
@@ -912,6 +913,54 @@ owner's warrior the charge is spent and Iron Within takes a scroll
 again; Dreadfowl Strike out of combat is refused ("Your familiar can only
 attack when you're in combat.", no scroll) and in combat takes a scroll.
 
+## Three scenery classes
+
+`world/summoning/specials/scenery.rs` ports `BeaverNPC` (a forager of
+logs; Multichop on a tree whose name is one of `TREE_NAMES`, within 5
+tiles of the beaver: it walks beside the tree, both are locked and the
+chop runs for eleven ticks, a log or plank of `ITEMS` one time in three
+from the fourth tick and one at the eleventh unless one came; its
+`startFollowing` does nothing meanwhile, the `multiChop` class field),
+`CompostMoundNPC` (a forager of seeds, poison immune; Generate Compost on
+an empty "Compost Bin" fills the owner's bin with fifteen potatoes, or
+pineapples one time in ten, and closes it) and `HydraNPC` (Regrowth on a
+farming patch regrows the owner's tree stump). A familiar special's node
+may now be a scene object: `NodeKind::Scenery` (`world::familiars` and
+`specials`), whose `(Entity)` cast fails as any other non-entity's does;
+`live/items/component_use.rs` passes a scene object or a ground item as
+its canonical node (a ground item is the special's item too). The
+compost mound's `configureFamiliar` adds `CompostBucketPlugin` (an empty
+bucket on the mound, 6871 and 6872: the owner's bucket becomes a bucket
+of compost and the mound takes a 2 hit from its owner) through `plugins`'
+use-with handlers, then registers `CompostMoundDialogue` (the "Interact"
+dialogue: Chat, Withdraw (the forager's interface) and Farming boost,
+`1 + static * 0.02` levels unless already boosted) unless 6872 has a
+dialogue; `live/familiars/compost.rs` is that native DialoguePlugin, and
+the familiar "interact" option opens a dialogue the interpreter holds for
+the familiar's id (the other familiars' "Interact" dialogues are still
+refused by name). The farming reads are `Live::familiar_patch`,
+`familiar_regrow`, `familiar_bin` and `familiar_bin_fill`
+(`live/items/farming.rs`), and `familiarManager.familiar is GiantEntNPC`
+/ `is WolpertingerNPC` now read the summoned familiar's class, so
+`GiantEntNPC.modifyFarmingReward` (`farming::actions::giant_ent_reward`)
+runs on a harvest or pick with a giant ent. The corpus drives the three
+classes' specials against every target kind, the beaver's pulses and
+`startFollowing`, the bucket handler directly and through
+`configureFamiliar`, the dialogue's every stage, and every earlier
+class's special on a scenery target. The live_world `familiarscenery`
+scenario: a beaver's Multichop on the Lumbridge tree patch is refused
+with the original's two messages and keeps its scroll; the hydra's
+Regrowth on the patch's saved oak stump regrows the oak (its varbit and
+the save); the beaver's Multichop on the tree east of Lumbridge castle
+chops a log into the inventory; the compost mound's Generate Compost on
+the Falador bin is refused ("This scroll can only be used on an empty
+compost bin.", the scroll kept) as in the original, whose
+`object.getName().equals("Compost Bin")` no compost bin of the cache
+passes (the fill and close are played by the corpus only); an empty
+bucket on the mound becomes a bucket of compost and the mound takes a 2
+hit, and
+"Interact"'s Farming boost raises Farming 40 to 41.
+
 ## Not ported
 
 Here: the pets'
@@ -919,16 +968,15 @@ dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the seventy-four of `specials` (summoning
-one of their pouches answers `Invalid familiar`): `BeaverNPC`,
-`CompostMoundNPC` and `HydraNPC`; the
-`GiantEntNPC.modifyFarmingReward`. Of the seventy-four, the familiar dialogues
-("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
+listener, and every familiar class but the seventy-seven of `specials`
+(summoning a pouch without a class, the phoenix's, answers `Invalid
+familiar`; `SpiritPengatriceNPC` is not `@Initializable` and is never
+scanned). Of the seventy-seven, the familiar dialogues ("Interact") but the
+compost mound's are still refused by name, as is `BeaverDialogue`. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the
 cutscene's `stop` and the "wolf-dial" dialogue are refused by name),
-`MinotaurFamiliarNPC.fireEvent`, a special on a ground item or scenery
-(refused by name; no ported class takes one), and a special on an
+`MinotaurFamiliarNPC.fireEvent`, and a special on an
 inventory item for a class other than the four item classes (refused by
 name: the original runs those classes' bodies with an item node, most
 failing their entity cast). The minotaurs'
