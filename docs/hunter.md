@@ -415,6 +415,10 @@ Deviations, by name:
   (the zone is configured after the NPC spawn, so the start-up NPCs enter
   it when they first move, not during NPCSpawner); ImpDefenderBehavior's
   tick runs before the NPC kernel (as the impling behaviours');
+  a captured player's logout (`Live::puro_logout`, from round_logout)
+  drops the defender's capture and cancels its pending TryReleasePulse (the
+  original's pulse would go on with the departed Player object; here the
+  slot is gone);
   `RegionManager.getLocalPlayers(location, 2)` is the players within two
   tiles in node order; Kotlin's `Array.random()` and `randomDouble` draw the
   world thread's ThreadLocalRandom, `ZoneBorders.getRandomLoc` the
