@@ -16,6 +16,7 @@ pub mod falconry;
 pub mod implings;
 pub mod pitfall;
 pub mod pulses;
+pub mod puro;
 pub mod tracking;
 
 pub use data::{NetTrap, NodeClass, SettingClass, Trap};

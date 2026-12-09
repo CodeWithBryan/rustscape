@@ -45,7 +45,7 @@ public class NPC extends Entity {
     public boolean isIgnoreAttackRestrictions(Entity victim) { return false; }
     public int walkRadius() { return walkRadius; }
     /** Recorded in the impling cases only (the trap tables construct NPCs that set it). */
-    public void setWalks(boolean walks) { if (W.flag("implings")) W.emit("walks", W.label(this), walks); }
+    public void setWalks(boolean walks) { if (W.flag("implings") || W.flag("puro")) W.emit("walks", W.label(this), walks); }
     public boolean isWalks() { return true; }
     public boolean isNeverWalks() { return false; }
     public boolean isRespawn() { return false; }

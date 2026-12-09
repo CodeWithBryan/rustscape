@@ -113,3 +113,61 @@ fun <T> setAttribute(entity: Entity, attribute: String, value: T) {
     W.emit("setAttribute", W.label(entity), attribute, W.json(value))
     entity.setAttribute(attribute.replace("/save:", ""), value)
 }
+
+/** Adapter: records the call (the force movement's script and masks are the host's). */
+fun forceMove(player: Player, start: Location, dest: Location, startArrive: Int, destArrive: Int, dir: core.game.world.map.Direction? = null, anim: Int = 819, callback: (() -> Unit)? = null) {
+    W.emit("forceMove", W.loc(start), W.loc(dest), startArrive, destArrive, dir?.name, anim, callback != null)
+}
+
+/** Adapter: the original's body (Pulser.submit). */
+fun submitWorldPulse(pulse: core.game.system.task.Pulse) { core.game.world.GameWorld.Pulser.submit(pulse) }
+
+/** Adapter: the original's body (entity.pulseManager.run(pulse)). */
+fun submitIndividualPulse(entity: Entity, pulse: core.game.system.task.Pulse) { entity.pulseManager.run(pulse) }
+
+/** Adapter: records the call (the chunk's AnimateObjectUpdateFlag is the host's). */
+fun animateScenery(obj: core.game.node.scenery.Scenery, animationId: Int) { W.emit("animateScenery", obj.serial, animationId) }
+
+/** Adapter: the original's bodies. */
+fun getAnimation(id: Int): core.game.world.update.flag.context.Animation = core.game.world.update.flag.context.Animation(id)
+fun animationDuration(animation: core.game.world.update.flag.context.Animation): Int = animation.definition.durationTicks
+
+/** Adapter: the original's body (a new Scenery, then SceneryBuilder.add). */
+fun addScenery(sceneryId: Int, location: Location, rotation: Int = 0, type: Int = 22): core.game.node.scenery.Scenery {
+    val scenery = core.game.node.scenery.Scenery(sceneryId, location, type, rotation)
+    core.game.node.scenery.SceneryBuilder.add(scenery)
+    return scenery
+}
+
+/** Adapter: the original's body (SceneryBuilder.remove). */
+fun removeScenery(scenery: core.game.node.scenery.Scenery) { core.game.node.scenery.SceneryBuilder.remove(scenery) }
+
+/** Adapter: records the call (Repository.sendNews(message, 12, "CC6600")). */
+fun sendNews(message: String) { W.emit("news", message) }
+
+/** Adapter: records the call (the dialogue's splitLines is the host's). */
+fun sendDialogue(player: Player, message: String) { W.emit("apiDialogue", message) }
+
+/** Adapter: the original's body (player.inventory.contains(id, amount)). */
+fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean = player.inventory.contains(id, amount)
+
+/** Adapter: the original's body for duration -1 (an Entity faced). */
+fun face(entity: Entity, toFace: core.game.node.Node, duration: Int = -1) {
+    if (toFace is Entity) entity.face(toFace) else throw IllegalStateException("face of a " + toFace.javaClass.simpleName)
+}
+
+/** Adapter: the original's body. */
+fun resetFace(entity: Entity) {
+    entity.face(null)
+    entity.faceLocation(entity.location)
+}
+
+/** Adapter: the original's body (the animator's animate, or forceAnimation). */
+fun <T> animate(entity: Entity, anim: T, forced: Boolean = false) {
+    val animation = when (anim) {
+        is Int -> core.game.world.update.flag.context.Animation(anim)
+        is core.game.world.update.flag.context.Animation -> anim
+        else -> throw IllegalStateException("Invalid value passed for anim")
+    }
+    if (forced) entity.animator.forceAnimation(animation) else entity.animator.animate(animation)
+}

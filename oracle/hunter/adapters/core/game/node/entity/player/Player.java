@@ -45,6 +45,20 @@ public final class Player extends Entity {
     }
     private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries = new core.game.node.entity.player.link.diary.AchievementDiaryManager();
     public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
+    private final InterfaceManager interfaces = new InterfaceManager();
+    public InterfaceManager getInterfaceManager() { return interfaces; }
+    /** The player's interfaces: close, the overlay (the case's "overlay" answers getOverlay until one is opened or closed). */
+    public static final class InterfaceManager {
+        private Boolean overlay;
+        public void close() { W.emit("closeInterface"); }
+        public void closeOverlay() { W.emit("closeOverlay"); overlay = false; }
+        public core.game.component.Component getOverlay() {
+            W.emit("getOverlay");
+            boolean open = overlay != null ? overlay : W.flag("overlay");
+            return open ? new core.game.component.Component(-1) : null;
+        }
+        public void openOverlay(core.game.component.Component component) { W.emit("openOverlay", component.getId()); overlay = true; }
+    }
     public ZoneMonitor getZoneMonitor() { return new ZoneMonitor(); }
     private final DialogueInterpreter dialogues = new DialogueInterpreter();
     public DialogueInterpreter getDialogueInterpreter() { return dialogues; }

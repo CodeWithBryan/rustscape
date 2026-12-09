@@ -21,8 +21,14 @@ Matthias's dialogue (`MathiasFlaconryDialogue`: the falcon hire,
 quick-falconry's dialogue) is a content-kit port, docs/mathias-flaconry-dialogue.md.
 The impling classes (`world::hunter::implings`: ImplingController,
 ImplingSpawnerBehavior, ImplingBehavior and ImplingData with
-ImplingClipper, with `WeightedTable.roll`) are ported and live; Puro Puro
-itself (`content/minigame/puropuro`) is not (see "Not ported").
+ImplingClipper, with `WeightedTable.roll`) are ported and live. Puro Puro
+(`world::hunter::puro`, `content/minigame/puropuro`): PuroPuroPlugin (the
+"puro puro" MapZone on region 10307 with its minimap state, the 35 wheat
+sets and their world pulse, `pushThrough`) with its PuroOptionHandler
+(the jar generator, the impling scroll's "toggle-view", Elnock's "trade"),
+CropCircleController and ImpDefenderBehavior; its FairyAerykaDialogue and
+WanderingImplingDialogue are content-kit ports
+(docs/fairy-aeryka-dialogue.md, docs/wandering-impling-dialogue.md).
 
 ## Rules for changes
 
@@ -32,7 +38,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 491 cases of fixtures/hunter; add cases at the end of
+  Preserve the 551 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. The pitfall cases' `System.currentTimeMillis()`
   is the oracle JVM's wall clock (the replay's is the state's `now`):
   only stamps far from both (long past, or the year 2100) are compared.
@@ -49,7 +55,16 @@ what must be preserved.
   `Collections.shuffle`): the oracle's WeightedTable is the pinned text
   with that one call answered from the case's `sdraws`, the library's
   `implings::Draws::shuffle_draw`; keep it apart from `random_double`
-  (`RandomFunction.random(a, b)`, the case's `doubles`).
+  (`RandomFunction.random(a, b)`, the case's `doubles`). Puro Puro
+  (group 10) adds three more unseeded sources: CropCircleController's
+  Kotlin `Array.random()` (`kdraws`, `puro::Host::kotlin_random`),
+  ImpDefenderBehavior's `RandomFunction.randomDouble` (ThreadLocalRandom:
+  `tdoubles`, `random_double`) and `ZoneBorders.getRandomLoc` (the case's
+  `randomLoc`, `borders_random_loc`); `GameWorld.getTicks()` (`ticks`,
+  unrecorded) and ContentAPI `getWorldTicks()` (`api_ticks`, recorded as
+  `worldTicks`) are separate methods. The oracle resets PuroPuroPlugin's
+  statics (WHEAT, PULSE) and CropCircleController's companion before every
+  case by reflection, since one JVM runs every case.
   Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -105,7 +120,7 @@ what must be preserved.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (491 cases, 5,582 operations, 32,895
+- `fixtures/hunter/oracle.jsonl` (551 cases, 5,843 operations, 34,943
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -208,7 +223,28 @@ what must be preserved.
   (onDeathFinished's deregister), the implings' onCreation, tick chat
   roll, onRespawn (with a null teleport location), drops, canBeAttackedBy
   (styles, books, spells, a null spell, an NPC attacker) and a transformed
-  Puro spawner's death (reTransform). Not covered: `generateTrail` running out
+  Puro spawner's death (reTransform); Puro Puro (group 10, 60 cases,
+  PuroPuroPlugin.java, CropCircleController.kt and ImpDefenderBehavior.kt
+  compiled unchanged): newInstance (the zone's uid, region and the four
+  plugins, the option handler's five keys), configure twice, enter (a
+  player, an NPC, before and after the wheat is spawned, from a plugin
+  made without newInstance), the wheat pulse's wilting and regrowth over
+  the world pulser (with the wheat pulses' animation durations), leave
+  (logout or not, player or NPC), pushThrough from each side of the wheat
+  (level, each imp box, an object in the way, both messages), interact by
+  an NPC, on an NPC or an item (a ClassCastException for an item with a
+  wheat id), the jar generator (both jars, "check", the last charge, too
+  few charges, a removal that fails, a foreign option), the scroll in and
+  out of the zone with and without an overlay, Elnock's options, a scenery
+  option, the crop circle at each of the eight sites and its move after
+  1,500 ticks, its login message before and after, "enter" (each imp box)
+  and "leave"/"quick-leave" (with and without the saved exit), and the
+  imp defenders' onCreation, tick (each roll, the capture tick, no player
+  near, no jar, each jar, a repellent) and TryReleasePulse (freed or not).
+  The oracle's SceneryBuilder adapter places a copy, so the wheat pulse's
+  and the crop circle's removal of the original object answers false in
+  the corpus (the replay's recording host emulates it); ElnockInquisitorDialogue's
+  `openShop` is a recorded host service. Not covered: `generateTrail` running out
   of tries (no draw sequence of these trails reaches it). ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
