@@ -21,8 +21,14 @@ Matthias's dialogue (`MathiasFlaconryDialogue`: the falcon hire,
 quick-falconry's dialogue) is a content-kit port, docs/mathias-flaconry-dialogue.md.
 The impling classes (`world::hunter::implings`: ImplingController,
 ImplingSpawnerBehavior, ImplingBehavior and ImplingData with
-ImplingClipper, with `WeightedTable.roll`) are ported and live; Puro Puro
-itself (`content/minigame/puropuro`) is not (see "Not ported").
+ImplingClipper, with `WeightedTable.roll`) are ported and live. Puro Puro
+(`world::hunter::puro`, `content/minigame/puropuro`): PuroPuroPlugin (the
+"puro puro" MapZone on region 10307 with its minimap state, the 35 wheat
+sets and their world pulse, `pushThrough`) with its PuroOptionHandler
+(the jar generator, the impling scroll's "toggle-view", Elnock's "trade"),
+CropCircleController and ImpDefenderBehavior; its FairyAerykaDialogue and
+WanderingImplingDialogue are content-kit ports
+(docs/fairy-aeryka-dialogue.md, docs/wandering-impling-dialogue.md).
 
 ## Rules for changes
 
@@ -32,7 +38,7 @@ what must be preserved.
 - For the trap framework (world/hunter) run `cargo test -p rs09-server
   --test all suite::hunter::` and `cargo xtask hunter-oracle --check` with
   Python/JDK 11 (oracle/hunter, its [[check]] in oracle/ci.toml).
-  Preserve the 491 cases of fixtures/hunter; add cases at the end of
+  Preserve the 627 cases of fixtures/hunter; add cases at the end of
   oracle/hunter/cases.py. The pitfall cases' `System.currentTimeMillis()`
   is the oracle JVM's wall clock (the replay's is the state's `now`):
   only stamps far from both (long past, or the year 2100) are compared.
@@ -49,7 +55,16 @@ what must be preserved.
   `Collections.shuffle`): the oracle's WeightedTable is the pinned text
   with that one call answered from the case's `sdraws`, the library's
   `implings::Draws::shuffle_draw`; keep it apart from `random_double`
-  (`RandomFunction.random(a, b)`, the case's `doubles`).
+  (`RandomFunction.random(a, b)`, the case's `doubles`). Puro Puro
+  (group 10) adds three more unseeded sources: CropCircleController's
+  Kotlin `Array.random()` (`kdraws`, `puro::Host::kotlin_random`),
+  ImpDefenderBehavior's `RandomFunction.randomDouble` (ThreadLocalRandom:
+  `tdoubles`, `random_double`) and `ZoneBorders.getRandomLoc` (the case's
+  `randomLoc`, `borders_random_loc`); `GameWorld.getTicks()` (`ticks`,
+  unrecorded) and ContentAPI `getWorldTicks()` (`api_ticks`, recorded as
+  `worldTicks`) are separate methods. The oracle resets PuroPuroPlugin's
+  statics (WHEAT, PULSE) and CropCircleController's companion before every
+  case by reflection, since one JVM runs every case.
   Every call the original makes outside these
   classes is a required `hunter::Host` method in the original order; never
   add a default or answer one inside the library.
@@ -98,14 +113,15 @@ what must be preserved.
   (`LiveImpling`), pathfinding/dispatch.rs and player_walk.rs
   (`IMPLING_CLIPPER`))
   run `RS09_LIVE_SCENARIOS=hunter cargo test --release -p rs09-server
-  --test live_world -- --nocapture` (under `flock /tmp/live_world.lock`
+  --test live_world -- --nocapture` (with `puro` for live/items/puro.rs
+  and `impbox` for live/items/imp_box.rs; under `flock /tmp/live_world.lock`
   on a shared machine). The binding has no JVM corpus; keep the
   deviations listed under "Live world" named in this doc and in
   docs/live-world.md.
 
 ## Evidence, and what it does not show
 
-- `fixtures/hunter/oracle.jsonl` (491 cases, 5,582 operations, 32,895
+- `fixtures/hunter/oracle.jsonl` (627 cases, 5,973 operations, 35,425
   trace rows) is recorded from the unmodified sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/hunter/generate.py`, `cargo xtask hunter-oracle`),
   and `suite::hunter::` replays every case over this module
@@ -208,7 +224,45 @@ what must be preserved.
   (onDeathFinished's deregister), the implings' onCreation, tick chat
   roll, onRespawn (with a null teleport location), drops, canBeAttackedBy
   (styles, books, spells, a null spell, an NPC attacker) and a transformed
-  Puro spawner's death (reTransform). Not covered: `generateTrail` running out
+  Puro spawner's death (reTransform); Puro Puro (group 10, 60 cases,
+  PuroPuroPlugin.java, CropCircleController.kt and ImpDefenderBehavior.kt
+  compiled unchanged): newInstance (the zone's uid, region and the four
+  plugins, the option handler's five keys), configure twice, enter (a
+  player, an NPC, before and after the wheat is spawned, from a plugin
+  made without newInstance), the wheat pulse's wilting and regrowth over
+  the world pulser (with the wheat pulses' animation durations), leave
+  (logout or not, player or NPC), pushThrough from each side of the wheat
+  (level, each imp box, an object in the way, both messages), interact by
+  an NPC, on an NPC or an item (a ClassCastException for an item with a
+  wheat id), the jar generator (both jars, "check", the last charge, too
+  few charges, a removal that fails, a foreign option), the scroll in and
+  out of the zone with and without an overlay, Elnock's options, a scenery
+  option, the crop circle at each of the eight sites and its move after
+  1,500 ticks, its login message before and after, "enter" (each imp box)
+  and "leave"/"quick-leave" (with and without the saved exit), and the
+  imp defenders' onCreation, tick (each roll, the capture tick, no player
+  near, no jar, each jar, a repellent) and TryReleasePulse (freed or not);
+  ImpBoxListener (group 11, 76 cases, ImpBoxListener.kt with Lamps.java,
+  LightSource.java, IfaceSettingsBuilder.kt, FacialExpression.java and
+  IronmanMode.java compiled unchanged; InterfaceListener, DialogueLabeller,
+  PlayerMonitor, ItemConfigParser and the ContentAPI calls it makes are
+  recording adapters): its registrations (none before defineListeners),
+  "bank", "talk-to" (the dialogue file and its box) and a foreign option
+  on each box, setText for every box and self-banking, the interface's
+  onOpen settings (`IfaceSettingsBuilder`'s 6), bankItem through every
+  check in order (ImpBoxRefusal swept over its ids and edges, teleblocked,
+  unbankable, each ironman mode, the box itself, combat, the roll, the
+  Wilderness level 20 and 21), banking a stack and a noted item (unnoted),
+  each box's decrement (and none left), a full bank, a failed removal
+  (recovered from the bank or not), the interface's deposit and examine on
+  a slot, an empty slot (a NullPointerException) and other buttons and
+  opcodes, and ImpBoxDialogueFile's conversation as its labeller calls in
+  order with its three execs for each box (the conversation's paging
+  through the live dialogue_dsl labeller is not part of this corpus).
+  The oracle's SceneryBuilder adapter places a copy, so the wheat pulse's
+  and the crop circle's removal of the original object answers false in
+  the corpus (the replay's recording host emulates it); ElnockInquisitorDialogue's
+  `openShop` is a recorded host service. Not covered: `generateTrail` running out
   of tries (no draw sequence of these trails reaches it). ImplingJarListener.kt, WeightedItem, IntType and
   Container are compiled unchanged; WeightBasedTable, InteractionListener,
   TreasureTrailManager and ContentAPI's removeItem/addItemOrDrop are
@@ -345,9 +399,55 @@ Deviations, by name:
   state (as the `hunter` attribute is), not the NPC's attribute map.
 - ImplingLoot's tables (with their random insert positions) are made at
   the first jar looted, not at the class scan.
-- The "puro puro" zone (PuroPuroPlugin) is not registered: an impling
-  caught inside Puro Puro's region (10307) is refused by name where its
-  experience asks the zone.
+- Puro Puro (`world/live/items/puro.rs`, live_world `puro`): PuroPuroPlugin
+  is installed after HunterPlugin when the class scan names it (the "puro
+  puro" zone, SAFE, on region 10307 with its uid; the option handler's five
+  keys; CropCircleController's three scenery listeners). The zone's `enter`
+  and `leave` come from the zone monitors (an impling's experience now asks
+  the real zone); its `interact` on the six wheat ids is
+  `content_zones::Decision::Puro`, run with the whole world right after the
+  scenery option (as BrimhavenArena's), and refused from an
+  InteractionListeners arrival. Deviations, by name: PULSE, the wheat
+  pulses and ImpDefenderBehavior's TryReleasePulse run on the content tick
+  at CropCircleController's place among the tick listeners (after
+  ImplingController), not on the world pulser or the NPC's pulse manager;
+  the spawned imp defenders' onCreation runs once at the first such call
+  (the zone is configured after the NPC spawn, so the start-up NPCs enter
+  it when they first move, not during NPCSpawner); ImpDefenderBehavior's
+  tick runs before the NPC kernel (as the impling behaviours');
+  a captured player's logout (`Live::puro_logout`, from round_logout)
+  drops the defender's capture and cancels its pending TryReleasePulse (the
+  original's pulse would go on with the departed Player object; here the
+  slot is gone);
+  `RegionManager.getLocalPlayers(location, 2)` is the players within two
+  tiles in node order; Kotlin's `Array.random()` and `randomDouble` draw the
+  world thread's ThreadLocalRandom, `ZoneBorders.getRandomLoc` the
+  start-up generators' unseeded constructions. Refused by name:
+  ElnockInquisitorDialogue's `openShop` (Elnock's "trade"). Not run:
+  CropCircleController's login listener stays the login's named skip
+  (`GameWorld.loginListeners`), since world_login pins the original's
+  stand-in packet for it; the live scenario covers the zone's `enter`
+  (the wheat spawned), the jar generator's "Butterfly-jar" and
+  "Impling-jar", the impling scroll's "Toggle-view" (overlay 169) and the
+  wheat's "Push-through" (the message and the forced move past it), not
+  the crop circle's listeners or the defenders.
+- ImpBoxListener (`world/hunter/imp_box.rs`, `world/live/items/imp_box.rs`,
+  live_world `impbox`): installed when `scan.contentInterfaces` names it.
+  Its `onUseAnyWith` on both boxes and the boxes' "bank" and "talk-to"
+  go into the InteractionListeners registry (an item on a box arrives
+  flipped, the used item first, as `InteractionListeners.run` does); its
+  `onOpen(478)` runs inside `InterfaceManager.open` on the world's inner
+  state (its one call, the slot settings packet) and `on(478)` from the
+  button dispatch. ImpBoxDialogueFile is `ImpConversation` over the
+  dialogue_dsl labeller, opened by ContentAPI `openDialogue` with a new
+  NPC 1531. The bank add and removals, `unnote`, `amountInInventory` and
+  the inventory slot read go through the ContentAPI port's live host;
+  `PlayerMonitor.log(DUPE_ALERT)` is a line of the world's log (the
+  player monitor is not ported). The live scenario covers "Bank" (the
+  interface and its text), an item used on the two-charge box (banked,
+  the box becomes the one-charge box), the interface's deposit (the
+  magic box) and "Talk-to" opening the conversation; not the refusals,
+  the examine button or the conversation's options.
 - The magic box's positioned graphic is
   `Live::send_positioned_graphic` (`live/graphics.rs`, the telekinetic
   grab's packet). HunterNPC's `tick` (after the NPC's own tick, in
@@ -431,14 +531,10 @@ tick before the kernel, onRespawn right after the walking call), and the
 
 ## Not ported
 
-`CommonKebbitWest` (an empty class in the original),
-`ImpBoxListener` (the imp-in-a-box's banking), and Puro Puro
-(`content/minigame/puropuro`: PuroPuroPlugin's zone, the wheat walls and
-the impling's teleport in and out, CropCircleController, ImpDefenderBehavior,
-ElnockInquisitorDialogue's exchange, FairyAerykaDialogue and
-WanderingImplingDialogue), so the "puro puro" zone is still refused by
-name where an impling catch asks it; Puro Puro's spawned implings and
-spawners do run the impling behaviours live. Rabbit snares catch nothing in the original
+`CommonKebbitWest` (an empty class in the original) and Puro Puro's
+ElnockInquisitorDialogue (the dialogue and its exchange interface, so
+Elnock's "trade" is refused by name) and CropCircleController's login
+message (see "Live world"). Rabbit snares catch nothing in the original
 (`Traps.RABBIT_SNARE` lists no NPC node). A successful bait or smoke (`TrapWrapper.bait`,
 `smoke`) is not reachable through HuntingItemUseWithHandler in the
 original (the owner is refused, anyone else fails), so only the corpus

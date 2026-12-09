@@ -25,6 +25,10 @@ public final class Player extends Entity {
         public int getAmount(Item item) { W.emit("amount", item.getId()); return W.held(item.getId()); }
         public int freeSlots() { W.emit("freeSlots"); return W.number("free"); }
         public boolean remove(Item item) { return W.remove(item); }
+        /** get(slot): the case's "invSlots" (ImpBoxListener's interface reads the clicked slot). */
+        public Item get(int slot) { return W.invSlot(slot); }
+        /** toArray(): not used by the cases (LightSource.getActiveLightSource is not called). */
+        public Item[] toArray() { throw new UnsupportedOperationException("inventory toArray"); }
         public boolean remove(Item... items) {
             boolean all = true;
             for (Item item : items) all &= W.remove(item);
@@ -45,6 +49,35 @@ public final class Player extends Entity {
     }
     private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries = new core.game.node.entity.player.link.diary.AchievementDiaryManager();
     public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
+    private final InterfaceManager interfaces = new InterfaceManager();
+    public InterfaceManager getInterfaceManager() { return interfaces; }
+    /** The player's interfaces: close, the overlay (the case's "overlay" answers getOverlay until one is opened or closed). */
+    public static final class InterfaceManager {
+        private Boolean overlay;
+        public void close() { W.emit("closeInterface"); }
+        public void closeOverlay() { W.emit("closeOverlay"); overlay = false; }
+        public core.game.component.Component getOverlay() {
+            W.emit("getOverlay");
+            boolean open = overlay != null ? overlay : W.flag("overlay");
+            return open ? new core.game.component.Component(-1) : null;
+        }
+        public void openOverlay(core.game.component.Component component) { W.emit("openOverlay", component.getId()); overlay = true; }
+    }
+    /** The case's "teleblocked", "combat", "ironman" (an IronmanMode name) and "wildy" (the skull level). */
+    public boolean isTeleBlocked() { W.emit("teleBlocked"); return W.flag("teleblocked"); }
+    public boolean inCombat() { W.emit("inCombat"); return W.flag("combat"); }
+    public IronmanManager getIronmanManager() { return new IronmanManager(); }
+    public static final class IronmanManager {
+        public core.game.node.entity.player.link.IronmanMode getMode() {
+            W.emit("ironmanMode");
+            Object m = W.state.get("ironman");
+            return core.game.node.entity.player.link.IronmanMode.valueOf(m == null ? "NONE" : (String) m);
+        }
+    }
+    public SkullManager getSkullManager() { return new SkullManager(); }
+    public static final class SkullManager {
+        public int getLevel() { W.emit("skullLevel"); Object v = W.state.get("wildy"); return v == null ? 0 : ((Number) v).intValue(); }
+    }
     public ZoneMonitor getZoneMonitor() { return new ZoneMonitor(); }
     private final DialogueInterpreter dialogues = new DialogueInterpreter();
     public DialogueInterpreter getDialogueInterpreter() { return dialogues; }
@@ -70,6 +103,8 @@ public final class Player extends Entity {
         }
         /** remove(item): the id taken from the declared equipment (and the weapon slot when it is the weapon). */
         public boolean remove(Item item) { return W.unequip(item.getId()); }
+        /** toArray(): not used by the cases (LightSource.getActiveLightSource is not called). */
+        public Item[] toArray() { throw new UnsupportedOperationException("equipment toArray"); }
         /** add(item, fire, fromInventory): recorded; the case's "equipRefused" refuses it, otherwise it is worn (a weapon-slot id of "weaponItems" becomes the weapon). */
         public boolean add(Item item, boolean fire, boolean fromInventory) { return W.equip(item.getId(), fire, fromInventory); }
     }
@@ -78,6 +113,7 @@ public final class Player extends Entity {
     }
     public static final class PacketDispatch {
         public void sendMessage(String message) { W.emit("message", message); }
+        public void sendIfaceSettings(int settings, int child, int iface, int from, int to) { W.emit("ifaceSettings", settings, child, iface, from, to); }
         public void sendPositionedGraphic(int id, int height, int delay, Location location) { W.emit("positionedGraphic", id, height, delay, W.loc(location)); }
     }
 }

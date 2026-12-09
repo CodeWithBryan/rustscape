@@ -24,5 +24,11 @@ interface InteractionListener {
             W.destinations[type.name + "|" + id + "|" + o] = handler
         }
     }
+    fun onUseAnyWith(type: IntType, vararg with: Int, handler: (player: Player, used: Node, with: Node) -> Boolean) {
+        for (id in with) {
+            W.register("useAny." + type.name, "", id, handler.javaClass.name)
+            W.useAny[type.name + "|" + id] = handler
+        }
+    }
     fun defineListeners()
 }

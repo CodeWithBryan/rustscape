@@ -273,6 +273,8 @@ pub enum Deferred {
     /// BrimhavenArena.interact took a scenery option (it answered true):
     /// its body with the whole world.
     BrimInteract(NodeHandle, crate::world::doors::Handle),
+    /// PuroPuroPlugin.interact's `pushThrough` (super::items::puro).
+    PuroPush(NodeHandle, crate::world::doors::Handle),
 }
 
 /// `player_walk::Services` and `script_runtime::Bindings` over disjoint parts

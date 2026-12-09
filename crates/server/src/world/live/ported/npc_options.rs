@@ -77,6 +77,15 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // PuroPuroPlugin's PuroOptionHandler (super::super::items::puro).
+        if class == crate::world::hunter::puro::OPTION_CLASS {
+            if let Err(e) = self.puro_npc_option(&p, call.npc.node, &call.option) {
+                self.inner
+                    .log_line(format!("PuroOptionHandler failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // FalconryActivityPlugin's FalconryPlugin (super::super::items::falconry).
         if class == crate::world::hunter::falconry::PLUGIN_CLASS {
             if let Err(e) = self.falconry_option(&p, call.npc.node, &call.option) {

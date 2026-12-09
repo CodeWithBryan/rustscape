@@ -381,6 +381,18 @@ impl Live {
         {
             self.implings_npc_tick(node).map_err(npc::Error::Binding)?;
         }
+        // ImpDefenderBehavior.tick (super::items::puro): true, as the
+        // impling behaviours' tick.
+        if reaches_entity_tick
+            && self
+                .inner
+                .npcs
+                .rows
+                .get(&node)
+                .is_some_and(|row| row.id == crate::world::hunter::puro::DEFENDER)
+        {
+            self.puro_defender_tick(node).map_err(npc::Error::Binding)?;
+        }
         if reaches_entity_tick && rockslug {
             crate::world::slayer::combat::rockslug_tick(
                 &mut super::slayer::LiveCombat { live: self },
