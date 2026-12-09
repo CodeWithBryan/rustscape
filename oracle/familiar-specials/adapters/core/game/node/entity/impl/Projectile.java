@@ -20,8 +20,8 @@ public class Projectile {
         p.speed = speed;
         return p;
     }
-    // create(source, victim, id): compiled for BunyipNPC's configureFamiliar handler only (never run by the driver).
-    public static Projectile create(Entity source, Entity victim, int id) { throw new UnsupportedOperationException(); }
+    // create(source, victim, id): heights 40 and 36, delay 41, angle 5, the distance-based speed (recorded as null).
+    public static Projectile create(Entity source, Entity victim, int id) { return new Projectile("create", source, victim, id, 40, 36, 41, 5); }
     public void setSpeed(int speed) { this.speed = speed; }
     public void send() { W.emit("projectile", kind, W.key(source), W.key(victim), id, start, end, delay, angle, speed); }
 }

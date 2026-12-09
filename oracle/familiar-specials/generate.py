@@ -172,7 +172,10 @@ SCOPE = (
     "The Kotlin classes AbyssalTitanNPC and SpiritGraahkNPC are compiled unchanged with the pinned Kotlin 1.8.20 compiler (the "
     "core.api ContentAPI adapter is Kotlin, so the Java classes reach it as ContentAPIKt) and driven the same way; ContentAPI's "
     "amountInInventory keeps its body over the inventory adapter, whose getAmount (the case's amounts), the beast's container "
-    "(getAmount, remove) and the bank's hasSpaceFor are recording adapters."
+    "(getAmount, remove) and the bank's hasSpaceFor are recording adapters. "
+    "GiantEntNPC's and BunyipNPC's configureFamiliar use-with handlers are driven through configureFamiliar (UseWithHandler.addHandler "
+    "records the key and keeps the handler) and handle(new NodeUsageEvent(owner, the case's item, the familiar)); "
+    "Projectile.create(source, victim, id) records its fixed heights and delay with the distance-based speed as null."
 )
 
 

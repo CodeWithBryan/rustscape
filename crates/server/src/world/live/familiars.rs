@@ -2195,12 +2195,28 @@ impl fm::Host for Live {
         // Familiar.configureFamiliar(): the base's empty body, but for the
         // classes whose plugins are not ported (their option or use-with
         // handler is then not installed; named once at boot).
+        if let Class::Content(class) = familiar.class()
+            && let Some(((id, kind), items)) = sp::plugins::use_handler(class)
+        {
+            // UseWithHandler.addHandler(id, NPC_TYPE, new UseWithHandler(items) {..}):
+            // one more handler object on the key each time (configureFamiliar
+            // runs for each of the class's ids).
+            let handler = crate::definitions::item::Shared::new(
+                crate::world::packet_handlers::use_with::HandlerData {
+                    name: format!("{}$1", class.name()),
+                    allowed_nodes: Some(items.to_vec()),
+                    dynamic: false,
+                    handler: specials::USE_WITH_HANDLER,
+                },
+            );
+            self.item_actions
+                .use_handlers
+                .add_handler(id, kind, &handler);
+            return Ok(());
+        }
         let what = match familiar.class() {
             Class::Content(sp::Class::DesertWyrm) => {
                 "DesertWyrmNPC.configureFamiliar (the \"burrow\" option handler)"
-            }
-            Class::Content(sp::Class::GiantEnt) => {
-                "GiantEntNPC.configureFamiliar (pure essence on the giant ent)"
             }
             Class::Content(sp::Class::UnicornStallion) => {
                 "UnicornStallionNPC.configureFamiliar (the \"cure\" option handler)"
@@ -2213,9 +2229,6 @@ impl fm::Host for Live {
             }
             Class::Content(sp::Class::Void(sp::Void::Torcher)) => {
                 "VoidTorcherNPC.configureFamiliar (the \"strike\" option handler)"
-            }
-            Class::Content(sp::Class::Bunyip) => {
-                "BunyipNPC.configureFamiliar (raw fish on the bunyip for water runes)"
             }
             Class::Content(sp::Class::PyreLord) => {
                 "PyreLordNPC.configureFamiliar (PyreLordFiremake: logs on the pyre lord)"

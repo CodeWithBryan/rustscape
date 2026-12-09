@@ -22,6 +22,7 @@ pub mod drops;
 pub mod items;
 pub mod kotlin;
 pub mod other;
+pub mod plugins;
 pub mod support;
 pub use combat::{Battle, Counter, Void};
 pub use other::{gaze_skill, is_charged, owner_special_graphics};

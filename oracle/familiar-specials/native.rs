@@ -870,6 +870,21 @@ pub fn replay(case: &Value) -> Value {
                     .expect("an item class")
                     .map(Value::from)
             }
+            "configure" => {
+                if let Some(((id, kind), _)) = specials::plugins::use_handler(class) {
+                    w.emit(json!(["add_use_handler", id, kind]));
+                }
+                Ok(Value::Null)
+            }
+            "usewith" => {
+                let a = op["item"].as_array().unwrap();
+                let item = specials::items::ItemNode {
+                    id: a[0].as_i64().unwrap() as i32,
+                    amount: a[1].as_i64().unwrap() as i32,
+                    slot: a[2].as_i64().unwrap() as i32,
+                };
+                specials::plugins::use_with(&mut w, class, &"p".to_owned(), item).map(Value::from)
+            }
             "ticks" => {
                 w.state.insert("ticks".into(), op["ticks"].clone());
                 Ok(Value::Null)

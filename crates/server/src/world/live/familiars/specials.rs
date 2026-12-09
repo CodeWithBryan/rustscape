@@ -20,6 +20,49 @@ use crate::world::{
     },
 };
 
+/// The use-with handler id of the giant ent's and the bunyip's
+/// `configureFamiliar` handlers (`specials::plugins`).
+pub const USE_WITH_HANDLER: usize = 34;
+
+impl Live {
+    /// The handler's `handle(event)`: the used item and the familiar's NPC.
+    pub fn familiar_use_with(
+        &mut self,
+        player: &P,
+        event: &crate::world::packet_handlers::use_with::Event<super::super::items::Node>,
+    ) -> Result<bool> {
+        use super::super::items::Node;
+        let Node::Item(item) = &event.used else {
+            return Err(Error::Cast);
+        };
+        let used = {
+            let item = item.read();
+            sp::items::ItemNode {
+                id: item.id(),
+                amount: item.amount(),
+                slot: item.index,
+            }
+        };
+        let Node::Npc(npc) = &event.with else {
+            return Err(Error::Cast);
+        };
+        let familiar = self.familiar_of_npc(P(npc.clone()).node()).ok_or_else(|| {
+            Error::Binding("(Familiar) event.getUsedWith() of a plain NPC".into())
+        })?;
+        let super::Class::Content(class) = familiar.class() else {
+            return Err(Error::Cast);
+        };
+        let mut host = SpecialHost {
+            live: self,
+            familiar: Some(familiar),
+            removed: None,
+        };
+        let result = sp::plugins::use_with(&mut host, class, player, used);
+        self.inner.drain(player);
+        result
+    }
+}
+
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
 }
@@ -250,6 +293,9 @@ impl sp::Host for SpecialHost<'_> {
         let factor = match p.kind {
             ProjectileKind::Magic => 10.0,
             ProjectileKind::Ranged => 5.0,
+            // Projectile.create(source, victim, id): speed (int) (46 +
+            // distance * 5).
+            ProjectileKind::Create if p.speed.is_none() => 5.0,
             ProjectileKind::Create => {
                 // Projectile.create(..., startDelay, speed): angle 5.
                 let projectile = self.live.projectile_create(

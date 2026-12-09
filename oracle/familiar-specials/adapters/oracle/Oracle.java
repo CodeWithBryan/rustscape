@@ -194,6 +194,19 @@ public final class Oracle {
                         value = familiar.special(new FamiliarSpecial(item, 662, 0, item));
                         break;
                     }
+                    case "configure":
+                        core.game.interaction.UseWithHandler.last = null;
+                        familiar.configure();
+                        break;
+                    case "usewith": {
+                        // The configured use-with handler: the item (with its slot) used on the familiar.
+                        JSONArray a = (JSONArray) op.get("item");
+                        core.game.node.item.Item item = new core.game.node.item.Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+                        item.setSlot(((Number) a.get(2)).intValue());
+                        item.key = "i";
+                        value = core.game.interaction.UseWithHandler.last.handle(new core.game.interaction.NodeUsageEvent(owner, item, familiar));
+                        break;
+                    }
                     case "ticks":
                         W.state.put("ticks", op.get("ticks"));
                         break;

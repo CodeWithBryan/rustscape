@@ -38,6 +38,7 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     public void dismiss() { W.emit("dismiss"); }
     public List<SkillBonus> getBoosts() { return boosts; }
     protected void configureFamiliar() { }
+    public void configure() { configureFamiliar(); }
     public void modifyFarmingReward(content.global.skill.farming.FarmingPatch patch, core.game.node.item.Item reward) { }
     protected String getText() { return ""; }
     public String text() { return getText(); }

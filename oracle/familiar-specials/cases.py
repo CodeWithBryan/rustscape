@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests()
+    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests()
 
 
 SKILLING = [
@@ -431,6 +431,38 @@ def kotlin_requests():
                     out.append(skilling(name, ident, base(target=kind, canCombatSpecial=combat), ["special"]))
             out.append(skilling(name, ident, base(), [item_special(1436, 1, 0)]))
             out.append(skilling(name, ident, base(), ["special", "special", "visualize"]))
+    return out
+
+
+RUNE_NAMES = {"557": "Earth rune", "561": "Nature rune", "555": "Water rune"}
+BUNYIP_FISH = [317, 327, 3150, 345, 321, 353, 335, 341, 349, 3379, 331, 5004, 359, 10138, 5001, 377, 363, 371, 2148, 7944,
+               3142, 383, 395, 389, 401, 405, 407]
+
+
+def use_with(item, amount=1, slot=0):
+    return dict(op="usewith", item=[item, amount, slot])
+
+
+def use_requests():
+    """The configureFamiliar use-with handlers: the giant ent's pure essence and the bunyip's raw fish."""
+    out = []
+    ent, bunyip = ("GiantEntNPC", 6800), ("BunyipNPC", 6813)
+    out.append(skilling(ent[0], ent[1], base(), ["configure"]))
+    for draws in [[0], [3], [4], [8], [9]]:
+        for state in [{}, dict(removeFails=True)]:
+            for slot in [0, 27]:
+                out.append(skilling(ent[0], ent[1], base(draws=list(draws), names=RUNE_NAMES, **state),
+                                    ["configure", use_with(7936, 1, slot)]))
+    out.append(skilling(ent[0], ent[1], base(draws=[0]), ["configure", use_with(7936, 1, 3)]))
+    out.append(skilling(bunyip[0], bunyip[1], base(), ["configure"]))
+    for fish in BUNYIP_FISH + [1511]:
+        out.append(skilling(bunyip[0], bunyip[1], base(consumables=[fish + 2], health=7, draws=[4], names=RUNE_NAMES),
+                            ["configure", use_with(fish, 1, 5)]))
+    for state in [dict(consumables=[], health=7), dict(consumables=[319], nullConsumable=True, health=7),
+                  dict(consumables=[319], health=7, removeFails=True), dict(consumables=[319], health=1),
+                  dict(consumables=[319], health=0), dict(consumables=[319], health=-3), dict(consumables=[319], health=12)]:
+        out.append(skilling(bunyip[0], bunyip[1], base(draws=[1, 2], names=RUNE_NAMES, **state),
+                            ["configure", use_with(317, 1, 0)]))
     return out
 
 

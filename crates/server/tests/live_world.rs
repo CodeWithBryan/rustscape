@@ -1988,6 +1988,7 @@ async fn drive(
                 "familiardrops" => familiar_drops_scenario(address, saves).await,
                 "familiaritems" => familiar_items_scenario(address, saves).await,
                 "familiarkotlin" => familiar_kotlin_scenario(address, saves).await,
+                "familiaruse" => familiar_use_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
@@ -2115,6 +2116,7 @@ async fn drive(
     familiar_drops_scenario(address, saves).await;
     familiar_items_scenario(address, saves).await;
     familiar_kotlin_scenario(address, saves).await;
+    familiar_use_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
@@ -18205,6 +18207,97 @@ async fn familiar_kotlin_scenario(address: std::net::SocketAddr, saves: &std::pa
         }
     }
     assert!(goaded, "Goad on an attacked chicken uses a scroll");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The use-with handlers of two classes' `configureFamiliar`
+/// (docs/summoning.md, "Two use-with handlers"):
+/// - Giant ent (12013): pure essence used on it becomes an earth or a
+///   nature rune ("The giant ent transmutes the pure essence into a ...").
+/// - Bunyip (12029): raw shrimps used on it become water runes ("The bunyip
+///   transmutes the fish into some water runes.").
+async fn familiar_use_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famuse",
+        [3088, 3228, 0],
+        &[(0, 12013, 1), (1, 7936, 1), (2, 12029, 1), (3, 317, 1)],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "famuse").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said = |c: &Client, from: usize, f: &dyn Fn(&str) -> bool| {
+        c.messages[from..].iter().any(|(_, m)| f(m))
+    };
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) -> usize {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+        nearest_npcs(one, &[npc])[0].0
+    }
+
+    // Giant ent: pure essence on it.
+    let ent = summon(&mut one, 12013, 6800, "the giant ent summoned").await;
+    let from = one.messages.len();
+    let slot = one.slot_of(93, 7936).expect("the pure essence");
+    one.send(use_with_npc(7936, slot as i32, ent as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the essence transmuted", |c| {
+        said(c, from, &|m| {
+            m == "The giant ent transmutes the pure essence into a earth rune."
+                || m == "The giant ent transmutes the pure essence into a nature rune."
+        }) && held(c, 7936) == 0
+            && held(c, 557) + held(c, 561) == 1
+    })
+    .await;
+    eprintln!("famuse: the giant ent transmuted the pure essence");
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the giant ent dismissed", |c| {
+        nearest_npcs(c, &[6800]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+
+    // Bunyip: raw shrimps on it.
+    let bunyip = summon(&mut one, 12029, 6813, "the bunyip summoned").await;
+    let from = one.messages.len();
+    let slot = one.slot_of(93, 317).expect("the raw shrimps");
+    one.send(use_with_npc(317, slot as i32, bunyip as i32))
+        .await;
+    one.until_pinging(Duration::from_secs(15), "the fish transmuted", |c| {
+        said(c, from, &|m| {
+            m == "The bunyip transmutes the fish into some water runes."
+        }) && held(c, 317) == 0
+    })
+    .await;
+    eprintln!(
+        "famuse: the bunyip transmuted the fish ({} water runes)",
+        held(&one, 555)
+    );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

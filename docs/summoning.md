@@ -227,6 +227,21 @@
   an inventory item throws ClassCastException, null answers false) before
   `canCombatSpecial`, then `combatPulse.attack`; its `getText` drawing
   `random(2)` each time (the construct reads it once).
+  Then the 58 cases of `specials/plugins.rs` (2,480 in all; live_world
+  `familiaruse`): the giant ent's and the bunyip's `configureFamiliar`
+  use-with handlers, each added with `UseWithHandler.addHandler` on the
+  first id only (6800, 6813; the anonymous handler's `newInstance` never
+  runs, and `configureFamiliar` runs once per id, so the key holds the
+  handler twice). Keep the ent's `lock(1)` and `random(9) < 4` (earth
+  rune, else nature) before the removal of the used item, the rune added
+  and the message only when it was removed (`getName().toLowerCase()`
+  after "a"); the bunyip's `Fish.forItem` (a non-fish throws), the
+  consumable of id + 2 (a missing entry throws, a null consumable answers
+  true before the lock), `lock(1)`, `random(1, getHealthEffectValue)`
+  before the removal, then animation 2779, `Projectile.create(player,
+  bunyip, 1435)` (heights 40/36, delay 41, speed `46 + distance * 5`),
+  the water runes and the message. Neither checks whose familiar it is;
+  every call answers true.
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -533,10 +548,10 @@ answer, the draws, bonus arrays, run energy and lifepoint states the
 bodies read, and the pulses. The adapters that only let `DesertWyrmNPC`'s
 and `GiantEntNPC`'s `configureFamiliar` bodies compile (`OptionHandler`,
 `UseWithHandler`, `NPCDefinition`, `MiningNode`, `FarmingPatch`, ...) are
-never run there; in the live world those two `configureFamiliar` bodies
-(the wyrm's "burrow" option, pure essence on the ent) are named as
-not ported once at boot, and `GiantEntNPC.modifyFarmingReward` is not
-called.
+never run there (the ent's use-with handler is driven since, see "Two
+use-with handlers"); in the live world the wyrm's "burrow" option is
+named as not ported once at boot, and `GiantEntNPC.modifyFarmingReward`
+is not called.
 
 The live_world `familiarclasses` scenario (Draynor, Summoning 99) uses
 the tab's special button: Testudo (Defence +9), Volcanic Strength
@@ -709,8 +724,8 @@ ContentAPI's `addItem`/`removeItem`), `dupe_alert` (the server log),
 `Consumables` table, `Live::consumable_health_value`), `cook_level`
 (`world::cooking`) and `open_jewellery` (`Live::jewellery_open`);
 `specials::ticked` is joined after the familiar's NPC tick
-(`familiar_npc_tick`). The bunyip's and pyre lord's `configureFamiliar`
-plugins are named as not ported at boot.
+(`familiar_npc_tick`). The pyre lord's `configureFamiliar` plugin is
+named as not ported at boot (the bunyip's: "Two use-with handlers").
 
 The live_world `familiaritems` scenario (Summoning 99, lifepoints 5):
 the cobra refuses a log and turns the penguin egg into the pengatrice egg
@@ -742,6 +757,19 @@ essence to send to the bank.") and keeps it; Goad from the tab's button
 (the owner as the target) keeps its scroll, Goad on a chicken the owner
 attacks uses one.
 
+## Two use-with handlers
+
+`world/summoning/specials/plugins.rs` ports the `configureFamiliar`
+use-with handlers of `GiantEntNPC` (pure essence on the giant ent: an
+earth or a nature rune) and `BunyipNPC` (a raw fish on the bunyip: water
+runes). The live world adds them where the class's `configure` runs (one
+handler object per id, as the original's `configureFamiliar` does), as
+use-with handler 34 (`live/familiars/specials.rs`, `familiar_use_with`;
+the player is the event's, the familiar the NPC's). The live_world
+`familiaruse` scenario: pure essence on a summoned giant ent becomes an
+earth or nature rune with the original's message, raw shrimps on a
+summoned bunyip become water runes.
+
 ## Not ported
 
 Here: the pets'
@@ -754,12 +782,11 @@ one of their pouches answers `Invalid familiar`): `BeaverNPC`,
 `CompostMoundNPC`, `DreadfowlNPC`, `HydraNPC`,
 `IronTitanNPC` and `SteelTitanNPC`; the
 `configureFamiliar` bodies of
-`DesertWyrmNPC` ("burrow"), `GiantEntNPC` (pure essence),
+`DesertWyrmNPC` ("burrow"),
 `UnicornStallionNPC` (the "cure" option), `SmokeDevilNPC` (the
 "flames" option, whose handler does nothing), `ForgeRegentNPC` (logs on
 the familiar) and `VoidTorcherNPC` (the "strike" option, whose handler does
-nothing), `BunyipNPC` (raw fish on the bunyip for water runes) and
-`PyreLordNPC` (`PyreLordFiremake`, logs on the pyre lord), and
+nothing) and `PyreLordNPC` (`PyreLordFiremake`, logs on the pyre lord), and
 `GiantEntNPC.modifyFarmingReward`. Of the seventy-one, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
