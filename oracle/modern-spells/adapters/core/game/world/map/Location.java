@@ -24,6 +24,7 @@ public final class Location extends core.game.node.Node {
         return Math.sqrt((double) (xDiff * xDiff + yDiff * yDiff));
     }
     public double getDistance(Location other) { return getDistance(this, other); }
+    public boolean withinDistance(Location other) { return withinDistance(other, 15); }
     public boolean withinDistance(Location other, int dist) {
         if (other.z != z) return false;
         return getDistance(this, other) <= dist;

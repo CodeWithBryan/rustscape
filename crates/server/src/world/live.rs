@@ -67,6 +67,7 @@ pub mod inner;
 pub mod interface_container;
 pub mod items;
 pub mod log_tap;
+pub mod lunar_spells;
 pub mod magic;
 pub mod magic_plugins;
 pub mod modern_spells;

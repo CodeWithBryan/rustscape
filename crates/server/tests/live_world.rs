@@ -269,8 +269,14 @@ impl Client {
                 }
                 162 => {
                     let (base, local) = rebuild_base(&frame.payload);
+                    // A later rebuild keeps the local players (the client
+                    // moves them with the scene); the next update places
+                    // this player.
+                    match self.base {
+                        Some(old) => self.players.rebase([base[0] - old[0], base[1] - old[1]]),
+                        None => self.players = players::State::new(local[0], local[1]),
+                    }
                     self.base = Some(base);
-                    self.players = players::State::new(local[0], local[1]);
                     self.ground = ground::State::default();
                     self.ground.plane = base[2];
                     self.ground.self_id = self.index;
@@ -1999,6 +2005,12 @@ async fn drive(
                 "magic" => magic_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
+                "lunarteleports" => lunar_teleports_scenario(address, saves).await,
+                "lunarplugins" => lunar_plugins_scenario(address, saves).await,
+                "lunarinventory" => lunar_inventory_scenario(address, saves).await,
+                "lunarplayers" => lunar_players_scenario(address, saves).await,
+                "lunarnodes" => lunar_nodes_scenario(address, saves).await,
+                "lunaraltar" => lunar_altar_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2136,6 +2148,12 @@ async fn drive(
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
+    lunar_teleports_scenario(address, saves).await;
+    lunar_plugins_scenario(address, saves).await;
+    lunar_inventory_scenario(address, saves).await;
+    lunar_players_scenario(address, saves).await;
+    lunar_nodes_scenario(address, saves).await;
+    lunar_altar_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -3290,6 +3308,740 @@ fn inventory_amount(c: &Client, id: i32) -> i32 {
         })
         .unwrap_or(0)
 }
+
+/// The skills `QuestRequirements.LUNAR_DIPLOMACY` asks for, nested ones
+/// included (The Fremennik Trials, Lost City, Shilo Village), at magic 69.
+const LUNAR_DIPLOMACY_LEVELS: [(usize, i32); 9] = [
+    (1, 40),
+    (6, 69),
+    (8, 55),
+    (9, 25),
+    (11, 49),
+    (12, 61),
+    (14, 60),
+    (15, 5),
+    (16, 32),
+];
+
+/// A save on the lunar book (`"spellbook": "430"`) that meets
+/// `hasRequirement(LUNAR_DIPLOMACY)`: Lunar Diplomacy is not a registered
+/// quest, so the requirement is its nested tree (Lost City, Rune Mysteries
+/// and Jungle Potion complete, the skills) and the quest points its
+/// unregistered quests and the registered ones add up to (20): Merlin's
+/// Crystal, Goblin Diplomacy and The Grand Tree make the total 21.
+fn lunar_book(save: &mut Value) {
+    save["spellbook"] = Value::String("430".into());
+    let stages = save["quests"]["questStages"]
+        .as_array_mut()
+        .expect("the save's quest stages");
+    for quest in ["83", "27", "81", "87", "20", "71"] {
+        match stages.iter_mut().find(|s| s["questId"] == quest) {
+            Some(stage) => stage["questStage"] = Value::String("100".into()),
+            None => stages.push(serde_json::json!({"questId": quest, "questStage": "100"})),
+        }
+    }
+}
+
+/// The lunar book's teleports through `world::spells::lunar` (the magic
+/// tab, interface 430). `lnoreq` logs in with the save's spellbook set to
+/// the lunar book but without Lunar Diplomacy's requirements: the login
+/// sets the book back to the standard one with the original's message.
+/// `ltele` (magic 69, meeting the requirements, in Lumbridge) is refused
+/// the Ourania teleport by its level and keeps its runes, then casts the
+/// Moonclan teleport: the arrival on Moonclan Island, the runes and 66
+/// experience. `ltelegrp` (magic 70) and `ltelepal` stand together in
+/// Lumbridge: the Moonclan group teleport asks `ltelepal` through the
+/// teleother interface (326) with the caster's name and the destination,
+/// then takes the caster to Moonclan Island.
+async fn lunar_teleports_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "lnoreq",
+        lumbridge,
+        &[(0, 9075, 2), (1, 563, 1), (2, 557, 2)],
+        &[(6, 69)],
+        |save| save["spellbook"] = Value::String("430".into()),
+    );
+    let mut none = enter_welcomed(address, "lnoreq", 3).await;
+    none.until(Duration::from_secs(5), "the lunar book's refusal", |c| {
+        c.messages.iter().any(|(_, m)| {
+            m.contains("As you can no longer use Lunar Magic, you have been set back to Modern.")
+        })
+    })
+    .await;
+    none.send(button(430, 20)).await;
+    none.pump(Duration::from_secs(2)).await;
+    assert_eq!(
+        none.position(),
+        lumbridge,
+        "no lunar teleport without the book"
+    );
+    assert_eq!(
+        inventory_amount(&none, 9075),
+        2,
+        "lnoreq's astral runes kept"
+    );
+    none.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_spell_save(
+        &players,
+        "ltele",
+        lumbridge,
+        &[(0, 9075, 2), (1, 563, 1), (2, 557, 6)],
+        &LUNAR_DIPLOMACY_LEVELS,
+        lunar_book,
+    );
+    let mut one = enter_welcomed(address, "ltele", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    assert_eq!(magic, experience_at(69) as i32, "ltele's magic experience");
+    assert!(
+        !one.messages
+            .iter()
+            .any(|(_, m)| m.contains("no longer use Lunar Magic")),
+        "ltele keeps the lunar book"
+    );
+    let from = one.messages.len();
+    one.send(button(430, 31)).await;
+    one.until(Duration::from_secs(5), "the Ourania level refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need a magic level of 71 to cast this spell.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(one.position(), lumbridge, "no Ourania teleport");
+    assert_eq!(inventory_amount(&one, 557), 6, "the earth runes kept");
+    one.send(button(430, 20)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the arrival on Moonclan Island",
+        |c| c.position() == [2111, 3916, 0],
+    )
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "Moonclan's runes and experience",
+        |c| {
+            inventory_amount(c, 9075) == 0
+                && inventory_amount(c, 563) == 0
+                && inventory_amount(c, 557) == 4
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 66)
+        },
+    )
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let mut levels = LUNAR_DIPLOMACY_LEVELS;
+    levels[1] = (6, 70);
+    write_spell_save(
+        &players,
+        "ltelegrp",
+        lumbridge,
+        &[(0, 9075, 2), (1, 563, 1), (2, 557, 4)],
+        &levels,
+        lunar_book,
+    );
+    // The pal accepts aid (the settings' acceptAid, off in a new save).
+    write_spell_save(&players, "ltelepal", [3223, 3218, 0], &[], &[], |save| {
+        save["settings"]["acceptAid"] = Value::Bool(true);
+    });
+    let mut pal = enter_welcomed(address, "ltelepal", 0).await;
+    let mut caster = enter_welcomed(address, "ltelegrp", 3).await;
+    caster.pump(Duration::from_secs(1)).await;
+    let opened = pal.opened.len();
+    let texts = pal.texts.len();
+    caster.send(button(430, 33)).await;
+    caster
+        .until(Duration::from_secs(10), "the group caster's arrival", |c| {
+            c.position() == [2111, 3916, 0]
+        })
+        .await;
+    pal.until(Duration::from_secs(5), "the teleother request", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 326)
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, ptr, t)| *ptr == 326 << 16 | 1 && t == "ltelegrp")
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, ptr, t)| *ptr == 326 << 16 | 3 && t == "Moonclan Island")
+    })
+    .await;
+    assert_eq!(
+        pal.position(),
+        [3223, 3218, 0],
+        "the pal waits for an answer"
+    );
+    caster.writer.close(1000, "logout").await.unwrap();
+    pal.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A spell on another player (IF_ON_PLAYER, 195): the spell's component and
+/// the player's index.
+fn spell_on_player(interface: i32, child: i32, index: i32) -> Frame {
+    frame(
+        195,
+        &[&sa16(0), &le16(child), &le16(interface), &la16(index)],
+    )
+}
+
+/// The lunar `MagicSpell` plugins through `world::spells::lunar` (the magic
+/// tab and the spell-on-player packet, cast by `spells::plugins`). `limbue`
+/// stands in the air altar with a binding necklace: a water rune on the
+/// altar is refused without the water talisman; Magic Imbue (its runes, 86
+/// experience, "You are charged to combine runes!") sets `spell:imbue`, and
+/// the water rune on the altar then binds both pure essence into mist runes
+/// without a talisman (runecrafting's CombinationRunePlugin). Vengeance takes
+/// its runes and 112 experience, and a second cast within the delay is
+/// refused. `lhealer` casts Heal Other on `lhealpal` (accepting aid, 10 of
+/// 50 hitpoints): three quarters of the caster's 50 hitpoints go to the pal.
+async fn lunar_plugins_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let altar_room = [2841, 4829, 0];
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 94);
+    levels.push((20, 6));
+    write_spell_save(
+        &players,
+        "limbue",
+        altar_room,
+        &[
+            (0, 9075, 6),
+            (1, 554, 7),
+            (2, 555, 9),
+            (3, 7936, 1),
+            (4, 7936, 1),
+            (5, 560, 2),
+            (6, 557, 10),
+        ],
+        &levels,
+        |save| {
+            lunar_book(save);
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "2", "id": "5521", "amount": "1", "charge": "1000"}
+            ]);
+        },
+    );
+    let mut one = enter_welcomed(address, "limbue", 7).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let from = one.messages.len();
+    one.send(use_with_scenery(555, 2, 2478, 2843, 4833)).await;
+    one.until(Duration::from_secs(10), "the talisman refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You don't have the correct talisman to combine this rune.")
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 7936), 2, "the essence kept");
+    let from = one.messages.len();
+    one.send(button(430, 13)).await;
+    one.until(Duration::from_secs(5), "Magic Imbue", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You are charged to combine runes!")
+            && inventory_amount(c, 9075) == 4
+            && inventory_amount(c, 554) == 0
+            && inventory_amount(c, 555) == 2
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 86)
+    })
+    .await;
+    // The imbue's lock (the animation and a tick) passes; its twenty ticks
+    // do not.
+    one.pump(Duration::from_secs(3)).await;
+    one.send(use_with_scenery(555, 2, 2478, 2843, 4833)).await;
+    one.until(Duration::from_secs(8), "the imbued mist runes", |c| {
+        inventory_amount(c, 4695) == 2
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 555), 0, "the water runes are bound");
+    assert_eq!(inventory_amount(&one, 7936), 0, "the pure essence is bound");
+    // Vengeance after the imbue's lock and the magic delay.
+    one.pump(Duration::from_secs(4)).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(button(430, 14)).await;
+    one.until(Duration::from_secs(5), "Vengeance", |c| {
+        inventory_amount(c, 9075) == 0
+            && inventory_amount(c, 560) == 0
+            && inventory_amount(c, 557) == 0
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 112)
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(button(430, 14)).await;
+    one.until(Duration::from_secs(5), "the vengeance delay", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You can only cast vengeance spells once every 30 seconds.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let lumbridge = [3222, 3218, 0];
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 92);
+    levels.push((3, 50));
+    write_spell_save(
+        &players,
+        "lhealer",
+        lumbridge,
+        &[(0, 565, 1), (1, 563, 3), (2, 9075, 3)],
+        &levels,
+        |save| {
+            lunar_book(save);
+            save["skills"][3]["lifepoints"] = Value::String("50".into());
+        },
+    );
+    write_spell_save(
+        &players,
+        "lhealpal",
+        [3223, 3218, 0],
+        &[],
+        &[(3, 50)],
+        |save| {
+            save["settings"]["acceptAid"] = Value::Bool(true);
+            save["skills"][3]["lifepoints"] = Value::String("10".into());
+        },
+    );
+    let pal = enter_welcomed(address, "lhealpal", 0).await;
+    let mut healer = enter_welcomed(address, "lhealer", 3).await;
+    let mut pal = pal;
+    let index = pal.index;
+    healer
+        .until(Duration::from_secs(10), "lhealpal in view", |c| {
+            c.players.players[index as usize].is_some()
+        })
+        .await;
+    assert_eq!(
+        pal.skills.get(&3).map(|s| s.0),
+        Some(10),
+        "the pal's hitpoints"
+    );
+    healer.send(spell_on_player(430, 29, index as i32)).await;
+    pal.until(Duration::from_secs(10), "the pal healed", |c| {
+        c.skills.get(&3).is_some_and(|s| s.0 == 47)
+    })
+    .await;
+    healer
+        .until(Duration::from_secs(5), "the healer's cost", |c| {
+            c.skills.get(&3).is_some_and(|s| s.0 == 13)
+                && inventory_amount(c, 565) == 0
+                && inventory_amount(c, 563) == 0
+                && inventory_amount(c, 9075) == 0
+        })
+        .await;
+    healer.writer.close(1000, "logout").await.unwrap();
+    pal.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The lunar book's inventory spells through `world::spells::lunar` (the
+/// magic tab and the spell-on-item packet). `linvent` (magic 86, cooking
+/// 10) casts Plank Make on logs (the 70 coins, a plank, 90 experience),
+/// Humidify (both vials and the jug filled), Superglass Make (the sand and
+/// seaweed become molten glass), Hunter Kit (the kit), String Jewellery (the
+/// pulse strings the gold amulet, 4 crafting experience) and Bake Pie (the
+/// pulse bakes both redberry pies, 78 cooking experience each), then opens
+/// the kit (HunterKitInteraction: its seven tools).
+async fn lunar_inventory_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 86);
+    levels.push((7, 10));
+    write_spell_save(
+        &players,
+        "linvent",
+        [3222, 3218, 0],
+        &[
+            (0, 9075, 11),
+            (1, 561, 1),
+            (2, 557, 27),
+            (3, 555, 16),
+            (4, 554, 17),
+            (5, 556, 10),
+            (6, 1511, 1),
+            (7, 995, 70),
+            (8, 229, 1),
+            (9, 229, 1),
+            (10, 1935, 1),
+            (11, 2321, 1),
+            (12, 2321, 1),
+            (13, 1673, 1),
+            (14, 1783, 1),
+            (15, 401, 1),
+        ],
+        &levels,
+        lunar_book,
+    );
+    let mut one = enter_welcomed(address, "linvent", 16).await;
+    let skill = |c: &Client, id: i32| c.skills.get(&id).map(|s| s.1).unwrap_or(0);
+    let magic = skill(&one, 6);
+    one.send(spell_on_item(430, 11, 6, 1511)).await;
+    one.until(Duration::from_secs(5), "Plank Make", |c| {
+        inventory_amount(c, 960) == 1
+            && inventory_amount(c, 1511) == 0
+            && inventory_amount(c, 995) == 0
+            && skill(c, 6) == magic + 90
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    one.send(button(430, 7)).await;
+    one.until(Duration::from_secs(5), "Humidify", |c| {
+        inventory_amount(c, 227) == 2
+            && inventory_amount(c, 1937) == 1
+            && inventory_amount(c, 229) == 0
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(button(430, 25)).await;
+    one.until(Duration::from_secs(5), "Superglass Make", |c| {
+        inventory_amount(c, 1775) >= 1
+            && inventory_amount(c, 1783) == 0
+            && inventory_amount(c, 401) == 0
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    one.send(button(430, 8)).await;
+    one.until(Duration::from_secs(5), "Hunter Kit", |c| {
+        inventory_amount(c, 11159) == 1
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let crafting = skill(&one, 12);
+    one.send(button(430, 22)).await;
+    one.until(Duration::from_secs(10), "String Jewellery", |c| {
+        inventory_amount(c, 1692) == 1
+            && inventory_amount(c, 1673) == 0
+            && skill(c, 12) == crafting + 4
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    let cooking = skill(&one, 7);
+    one.send(button(430, 15)).await;
+    one.until(Duration::from_secs(15), "Bake Pie", |c| {
+        inventory_amount(c, 2325) == 2
+            && inventory_amount(c, 2321) == 0
+            && skill(c, 7) == cooking + 2 * 78
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 9075), 0, "every astral rune used");
+    // HunterKitInteraction's "open" on the kit Hunter Kit made.
+    let kit = one
+        .containers
+        .get(&93)
+        .and_then(|slots| {
+            slots
+                .iter()
+                .find(|(_, (id, _))| *id == 11159)
+                .map(|(slot, _)| *slot)
+        })
+        .expect("linvent's hunter kit");
+    one.send(item_option1(11159, kit)).await;
+    one.until(Duration::from_secs(5), "the hunter kit opened", |c| {
+        inventory_amount(c, 11159) == 0
+            && [10150, 10010, 10006, 10031, 10029, 596, 10008]
+                .iter()
+                .all(|id| inventory_amount(c, *id) == 1)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The lunar book's player spells through `world::spells::lunar` (the magic
+/// tab and the spell-on-player packet). `lcurer` (magic 91, 50 of 60
+/// hitpoints) and `lcurepal` (accepting aid) log in poisoned (a saved
+/// poison timer). Cure Me cures the caster (69 experience), Cure Other the
+/// pal (65 experience, "You have been cured of poison." for the pal), Stat
+/// Spy opens the stats tab with the pal's name (76 experience), Energy
+/// Transfer costs the caster a tenth of its hitpoints (100 experience), and
+/// Dream's queued script heals a hitpoint fifty ticks after its start
+/// animation (the SkillRestore timer's heal amount).
+async fn lunar_players_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let poisoned = |save: &mut Value| {
+        save["core_data"]["timers"] = serde_json::json!({
+            "poison": {"ticksLeft": "300", "source-uid": -1, "severity": "10"}
+        });
+    };
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 91);
+    levels.push((3, 60));
+    write_spell_save(
+        &players,
+        "lcurer",
+        [3222, 3218, 0],
+        &[
+            (0, 9075, 10),
+            (1, 564, 5),
+            (2, 563, 4),
+            (3, 559, 10),
+            (4, 557, 10),
+            (5, 561, 1),
+        ],
+        &levels,
+        |save| {
+            lunar_book(save);
+            poisoned(save);
+            save["skills"][3]["lifepoints"] = Value::String("50".into());
+        },
+    );
+    write_spell_save(
+        &players,
+        "lcurepal",
+        [3223, 3218, 0],
+        &[],
+        &[(3, 50)],
+        |save| {
+            poisoned(save);
+            save["settings"]["acceptAid"] = Value::Bool(true);
+            save["settings"]["specialEnergy"] = Value::String("0".into());
+        },
+    );
+    let mut pal = enter_welcomed(address, "lcurepal", 0).await;
+    let mut one = enter_welcomed(address, "lcurer", 6).await;
+    let index = pal.index;
+    one.until(Duration::from_secs(10), "lcurepal in view", |c| {
+        c.players.players[index as usize].is_some()
+    })
+    .await;
+    let magic = |c: &Client| c.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let start = magic(&one);
+    let from = one.messages.len();
+    one.send(button(430, 23)).await;
+    one.until(Duration::from_secs(5), "Cure Me", |c| {
+        said(c, from, "You have been cured of poison.") && magic(c) == start + 69
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(button(430, 23)).await;
+    one.until(Duration::from_secs(5), "Cure Me without poison", |c| {
+        said(c, from, "You are not poisoned.")
+    })
+    .await;
+    let start = magic(&one);
+    let from = pal.messages.len();
+    one.send(spell_on_player(430, 1, index as i32)).await;
+    pal.until(Duration::from_secs(10), "Cure Other", |c| {
+        said(c, from, "You have been cured of poison.")
+    })
+    .await;
+    one.until(Duration::from_secs(5), "Cure Other's experience", |c| {
+        magic(c) == start + 65
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let start = magic(&one);
+    let texts = one.texts.len();
+    one.send(spell_on_player(430, 9, index as i32)).await;
+    one.until(Duration::from_secs(10), "Stat Spy", |c| {
+        magic(c) == start + 76 && c.texts[texts..].iter().any(|(_, _, t)| t == "lcurepal")
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let start = magic(&one);
+    one.send(spell_on_player(430, 5, index as i32)).await;
+    one.until(Duration::from_secs(10), "Energy Transfer", |c| {
+        magic(c) == start + 100
+            && c.skills.get(&3).is_some_and(|s| s.0 == 45)
+            && inventory_amount(c, 561) == 0
+    })
+    .await;
+    // Dream from a fresh login: the SkillRestore timer (not persisted)
+    // restarts there, so its own hitpoint restore is 100 ticks away while
+    // Dream's heal comes 50 ticks after its start animation.
+    pal.writer.close(1000, "logout").await.unwrap();
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let mut one = enter_welcomed(address, "lcurer", 3).await;
+    let start = magic(&one);
+    one.send(button(430, 10)).await;
+    one.until(Duration::from_secs(5), "Dream's cast", |c| {
+        magic(c) == start + 82 && inventory_amount(c, 9075) == 0
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(45), "Dream's heal", |c| {
+        c.skills.get(&3).is_some_and(|s| s.0 == 46)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The lunar book's spells on scenery and NPCs through
+/// `world::spells::lunar` (the spell-on-scenery and spell-on-NPC packets).
+/// `lfarmer` (magic 91) stands south of the Falador north-west allotment,
+/// whose saved potatoes are diseased: Cure Plant walks there and cures them
+/// (60 experience; a second cast finds them "growing just fine"), Fertile
+/// Soil fertilizes the patch (87 experience, its message; a second cast is
+/// refused as composted), and Monster Examine on the nearest NPC opens the
+/// monster stats tab (522) with its name, combat level, hitpoints, max hit
+/// and poison line (66 experience).
+async fn lunar_nodes_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let far = 4_000_000_000_000i64;
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 91);
+    let patch = [FALADOR_ALLOTMENT_X, FALADOR_ALLOTMENT_Y];
+    write_spell_save(
+        &players,
+        "lfarmer",
+        [patch[0], patch[1] - 3, 0],
+        &[
+            (0, 9075, 10),
+            (1, 557, 50),
+            (2, 561, 4),
+            (3, 558, 2),
+            (4, 564, 2),
+        ],
+        &levels,
+        |save| {
+            lunar_book(save);
+            save["core_data"]["timers"] = serde_json::json!({"farming:crops": {"patches": [{
+            "patch-ordinal": 0, "patch-plantable-ordinal": 7, "patch-watered": false,
+            "patch-diseased": true, "patch-dead": false, "patch-stage": 1, "patch-state": 7,
+            "patch-nextGrowth": far, "patch-harvestAmt": 1, "patch-checkHealth": false,
+            "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+    );
+    let mut one = enter_welcomed(address, "lfarmer", 5).await;
+    let magic = |c: &Client| c.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let on_patch = |button: i32| spell_on_scenery(430, button, 8550, patch[0], patch[1]);
+    let start = magic(&one);
+    one.send(on_patch(32)).await;
+    one.until(Duration::from_secs(10), "Cure Plant", |c| {
+        magic(c) == start + 60 && inventory_amount(c, 557) == 42
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(on_patch(32)).await;
+    one.until(
+        Duration::from_secs(5),
+        "Cure Plant on the cured patch",
+        |c| said(c, from, "It is growing just fine."),
+    )
+    .await;
+    let start = magic(&one);
+    let from = one.messages.len();
+    one.send(on_patch(2)).await;
+    one.until(Duration::from_secs(5), "Fertile Soil", |c| {
+        said(c, from, "You fertilize the soil.")
+            && magic(c) == start + 87
+            && inventory_amount(c, 561) == 2
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(on_patch(2)).await;
+    one.until(
+        Duration::from_secs(5),
+        "Fertile Soil on the composted patch",
+        |c| said(c, from, "This patch has already been composted."),
+    )
+    .await;
+    assert_eq!(inventory_amount(&one, 561), 2, "lfarmer's nature runes");
+    let (index, _) = *nearest_npcs(
+        &one,
+        &one.npcs
+            .actors
+            .values()
+            .map(|n| n.type_id)
+            .collect::<Vec<_>>(),
+    )
+    .first()
+    .expect("an NPC in view");
+    let start = magic(&one);
+    let texts = one.texts.len();
+    one.send(spell_on_npc(430, 6, index)).await;
+    let stat = |c: &Client, from: usize, child: i32, prefix: &str| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, at, t)| *at == (522 << 16) | child && t.starts_with(prefix))
+    };
+    one.until(Duration::from_secs(15), "Monster Examine", |c| {
+        magic(c) == start + 66
+            && inventory_amount(c, 558) == 1
+            && stat(c, texts, 0, "Monster name : ")
+            && stat(c, texts, 1, "Combat Level : ")
+            && stat(c, texts, 2, "Hitpoints : ")
+            && stat(c, texts, 3, "Max hit : ")
+            && stat(c, texts, 4, "This creature is ")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Lunar Isle altar (17010) through `MagicAltarListener`: `laltarno`
+/// (magic 70, standard book, without Lunar Diplomacy) is refused by the
+/// quest framework's `hasRequirement` message and keeps its book; `laltar`
+/// (Lunar Diplomacy's requirements met) prays: "Lunar spells activated!",
+/// the lunar tab (430) and varbit 357 = 2, then prays again: "Modern spells
+/// activated!", the standard tab (192) and varbit 357 = 0.
+async fn lunar_altar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let altar = LUNAR_ALTAR_TILE;
+    let near = [altar[0], altar[1] - 2, 0];
+    write_spell_save(&players, "laltarno", near, &[], &[(6, 70)], |_| {});
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 70);
+    write_spell_save(&players, "laltar", near, &[], &levels, |save| {
+        lunar_book(save);
+        save["spellbook"] = Value::String("192".into());
+    });
+    let said = |c: &Client, from: usize, text: &str| {
+        let lines: Vec<&str> = c.messages[from..].iter().map(|(_, m)| m.as_str()).collect();
+        lines.join(" ").contains(text)
+    };
+    let book_varbit = cache_varbit(357);
+    let pray = || scenery_option2(17010, altar[0], altar[1]);
+    let mut no = enter_welcomed(address, "laltarno", 0).await;
+    let from = no.messages.len();
+    no.send(pray()).await;
+    no.until(
+        Duration::from_secs(10),
+        "the Lunar Diplomacy refusal",
+        |c| said(c, from, "Lunar Diplomacy"),
+    )
+    .await;
+    no.pump(Duration::from_secs(2)).await;
+    assert!(
+        !said(&no, from, "Lunar spells activated!"),
+        "laltarno's book kept: {:?}",
+        &no.messages[from..]
+    );
+    no.writer.close(1000, "logout").await.unwrap();
+    let mut one = enter_welcomed(address, "laltar", 0).await;
+    let from = one.messages.len();
+    one.send(pray()).await;
+    one.until(Duration::from_secs(10), "the lunar book", |c| {
+        said(c, from, "Lunar spells activated!") && client_varbit(c, book_varbit) == Some(2)
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(pray()).await;
+    one.until(Duration::from_secs(10), "the standard book again", |c| {
+        said(c, from, "Modern spells activated!") && client_varbit(c, book_varbit) == Some(0)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Lunar Isle altar (17010).
+const LUNAR_ALTAR_TILE: [i32; 2] = [2157, 3863];
 
 /// The standard book's teleports through `world::spells::modern` (the
 /// magic tab's NONE listeners). `mtele` (magic 70, in Lumbridge) is refused

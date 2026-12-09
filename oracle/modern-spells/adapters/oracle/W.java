@@ -25,6 +25,16 @@ public final class W {
     /** The skill dialogue's create callback and its max amount callback. */
     public static kotlin.jvm.functions.Function2<Integer, Integer, kotlin.Unit> create;
     public static kotlin.jvm.functions.Function1<Integer, Integer> maxAmount;
+    /** The interaction handler an InteractionListener registered for an id array, and that registration. */
+    public static kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean> interaction;
+    public static JSONArray registration;
+    @SuppressWarnings("unchecked")
+    public static void registered(java.util.List<Integer> ids, String type, java.util.List<String> options) {
+        registration = new JSONArray();
+        JSONArray i = new JSONArray(); i.addAll(ids);
+        JSONArray o = new JSONArray(); o.addAll(options);
+        registration.add(i); registration.add(type); registration.add(o);
+    }
 
     @SuppressWarnings("unchecked")
     public static void emit(String name, Object... args) {
@@ -33,6 +43,36 @@ public final class W {
         for (Object a : args) row.add(a);
         trace.add(row);
     }
+    /** The other players of a case (lunar targets and local players), by id: one object each. */
+    public static java.util.Map<Integer, core.game.node.entity.player.Player> others = new java.util.HashMap<>();
+    /** The lambdas the content stored as attribute values, by key. */
+    public static java.util.Map<String, Object> lambdas = new java.util.HashMap<>();
+    public static core.game.node.entity.player.Player other(int id) {
+        return others.computeIfAbsent(id, i -> new core.game.node.entity.player.Player(i));
+    }
+    /** Whether a node is the case's caster (or not a player: an NPC records as the caster's world does). */
+    public static boolean caster(Object entity) {
+        return !(entity instanceof core.game.node.entity.player.Player) || entity == Oracle.player()
+                || ((core.game.node.entity.player.Player) entity).getId() == 0;
+    }
+    /** A call on an entity: the caster's rows as before, another player's prefixed with "other" and its id. */
+    @SuppressWarnings("unchecked")
+    public static void emitAs(Object entity, String name, Object... args) {
+        if (caster(entity)) { emit(name, args); return; }
+        JSONArray row = new JSONArray();
+        row.add("other");
+        row.add(((core.game.node.Node) entity).getId());
+        row.add(name);
+        for (Object a : args) row.add(a);
+        trace.add(row);
+    }
+    /** The state an entity's answers come from: the case's root for the caster, its "players" entry for another. */
+    public static JSONObject stateOf(Object entity) {
+        if (caster(entity)) return state;
+        return (JSONObject) object("players").get(Integer.toString(((core.game.node.Node) entity).getId()));
+    }
+    public static boolean flagOf(Object entity, String key) { return Boolean.TRUE.equals(stateOf(entity).get(key)); }
+    public static int numberOf(Object entity, String key) { return ((Number) stateOf(entity).get(key)).intValue(); }
     public static String bits(double value) { return String.format("d:%016x", Double.doubleToRawLongBits(value)); }
     public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
     public static int number(String key) { return ((Number) state.get(key)).intValue(); }

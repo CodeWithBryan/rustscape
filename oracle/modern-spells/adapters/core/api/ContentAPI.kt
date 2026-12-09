@@ -19,7 +19,7 @@ fun <T> getAttribute(entity: Entity, attribute: String, default: T): T = entity.
 fun setAttribute(entity: Entity, attribute: String, value: Any) { entity.setAttribute(attribute, value) }
 fun removeAttribute(entity: Entity, attribute: String) { entity.removeAttribute(attribute) }
 fun sendDialogue(player: Player, message: String) { W.emit("dialogue", message) }
-fun sendMessage(player: Player, message: String) { W.emit("sendMessage", message) }
+fun sendMessage(player: Player, message: String) { W.emitAs(player, "sendMessage", message) }
 fun hasRequirement(player: Player, quest: Quests, message: Boolean = true): Boolean {
     W.emit("hasRequirement", quest.questName, message)
     return W.listed("quests", quest.questName)
@@ -114,3 +114,61 @@ fun spawnTimer(identifier: String, vararg args: Any): core.game.system.timer.RST
 }
 fun hasTimerActive(entity: Entity, identifier: String): Boolean = (entity as Player).timers.getTimer(identifier) != null
 fun isStunned(entity: Entity): Boolean { W.emit("stunned"); return W.flag("stunned") }
+
+// ---- the lunar book's ContentAPI calls
+
+fun freeSlots(player: Player): Int { W.emit("freeSlots"); return W.number("freeSlots") }
+fun <T> removeItem(player: Player, item: T, container: Container = Container.INVENTORY): Boolean {
+    item ?: return false
+    val it = when (item) {
+        is Item -> item
+        is Int -> Item(item)
+        else -> throw IllegalStateException("Invalid value passed for item")
+    }
+    W.emit("removeItem", it.id, it.amount, container.name)
+    return W.take(it.id, it.amount)
+}
+fun isPlayer(node: Node): Boolean = node is Player
+fun isPoisoned(entity: Entity): Boolean { W.emitAs(entity, "isPoisoned"); return W.flagOf(entity, "poisoned") }
+fun curePoison(entity: Entity) { W.emitAs(entity, "curePoison") }
+fun openInterface(player: Player, id: Int) { player.interfaceManager.open(core.game.component.Component(id)) }
+fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) { W.emitAs(player, "interfaceText", string, iface, child) }
+fun openSingleTab(player: Player, component: Int) { player.interfaceManager.openSingleTab(core.game.component.Component(component)) }
+fun getDynLevel(entity: Entity, skill: Int): Int = entity.skills.getLevel(skill)
+fun getStatLevel(entity: Entity, skill: Int): Int = entity.skills.getStaticLevel(skill)
+fun hasLevelStat(player: Player, skill: Int, level: Int): Boolean = player.skills.getStaticLevel(skill) >= level
+fun rewardXP(player: Player, skill: Int, amount: Double) { player.skills.addExperience(skill, amount) }
+fun <T> animate(entity: Entity, anim: T, forced: Boolean = false) {
+    val animation = when (anim) {
+        is Int -> Animation(anim)
+        is Animation -> anim
+        else -> throw IllegalStateException("Invalid value passed for anim")
+    }
+    if (forced) throw IllegalStateException("forced animation is not covered")
+    entity.animate(animation)
+}
+fun <G> sendGraphics(gfx: G, location: Location) {
+    val id = when (gfx) {
+        is Int -> gfx
+        is Graphics -> gfx.id
+        else -> throw IllegalStateException("graphics")
+    }
+    W.emit("sendGraphics", id, location.json())
+}
+fun heal(entity: Entity, amount: Int) { entity.skills.heal(amount) }
+fun impact(entity: Entity, amount: Int, type: core.game.node.entity.combat.ImpactHandler.HitsplatType = core.game.node.entity.combat.ImpactHandler.HitsplatType.NORMAL) {
+    W.emitAs(entity, "impact", amount)
+}
+fun delayEntity(entity: Entity, ticks: Int) { W.emit("delayEntity", ticks) }
+fun animationDuration(animation: Animation): Int = animation.duration
+fun resetAnimator(player: Player) { W.emit("resetAnimator") }
+fun lock(entity: Entity, duration: Int) { entity.lock(duration) }
+fun getWorldTicks(): Int = core.game.world.GameWorld.ticks
+fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) { W.emit("addItemOrDrop", id, amount); W.put(id, amount) }
+fun applyPoison(entity: Entity, source: Entity, severity: Int) { W.emit("applyPoison", severity) }
+inline fun <reified T: core.game.system.timer.RSTimer> getOrStartTimer(entity: Entity, vararg args: Any): T {
+    val timer = T::class.java.getDeclaredConstructor().newInstance()
+    W.emit("getOrStartTimer", timer.identifier)
+    return timer
+}
+inline fun <reified T: core.game.system.timer.RSTimer> removeTimer(entity: Entity) { W.emit("removeTimer", T::class.java.simpleName) }

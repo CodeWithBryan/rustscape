@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 /** Adapter: the books (valueOf is the enum's), their interface ids and register/getSpell as the original's. */
 public final class SpellBookManager {
+    public enum SpellbookChangeSource { ALTAR, MAGIC_CAPE_PERK, SPELLBOOK_SWAP_CAST, SPELLBOOK_SWAP_RESTORE }
     public enum SpellBook {
         MODERN(192), ANCIENT(193), LUNAR(430);
         private final int interfaceId;

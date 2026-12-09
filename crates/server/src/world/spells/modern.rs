@@ -68,6 +68,8 @@ pub enum Attr {
     /// An `ArrayList<Item>` (`spell:runes`): id and amount.
     Items(Vec<(i32, i32)>),
     Str(String),
+    /// A `Location` (the group teleports' `t-o_location`).
+    Location([i32; 3]),
 }
 
 /// An inventory item a spell is cast on: its id, amount and slot.
@@ -179,6 +181,13 @@ pub enum Script {
         node: i32,
         amount: i32,
         crafted: i32,
+    },
+    /// The lunar `dream`'s script: the next heal tick, the next hard-reset
+    /// tick and whether it waits for that reset.
+    Dream {
+        next_heal: i32,
+        next_reset: i32,
+        waiting: bool,
     },
 }
 
@@ -393,6 +402,8 @@ pub enum Listener {
     BonesToBananas,
     BonesToPeaches,
     ChargeOrb,
+    /// A `LunarListeners` body.
+    Lunar(super::lunar::Listener),
 }
 
 /// `Modern.*` button ids.
@@ -558,16 +569,17 @@ pub fn registrations() -> Vec<String> {
 /// `SpellListeners.get(spellID, type, id, book)`, then the generic key: the
 /// listener ModernListeners registered for it, if any.
 pub fn listener(book: &str, button: i32, kind: i32, id: i32) -> Option<Listener> {
-    if book != "modern" {
-        return None;
+    match book {
+        "modern" => registered(button, kind, Some(id)).or_else(|| registered(button, kind, None)),
+        "lunar" => super::lunar::registered(button, kind).map(Listener::Lunar),
+        _ => None,
     }
-    registered(button, kind, Some(id)).or_else(|| registered(button, kind, None))
 }
 
 /// `SpellListeners.run(button, type, book, player, node)` with a listener
 /// already found by [`listener`] (a key the original does not register
 /// does nothing there).
-pub fn run<H: Host>(
+pub fn run<H: super::lunar::Host>(
     h: &mut H,
     found: Listener,
     button: i32,
@@ -611,7 +623,10 @@ pub fn run<H: Host>(
 /// The movement pulse's `update()`: in range and in sight of the node, it
 /// faces it, stops the walk, runs the body (`pulse()`) and stops; otherwise
 /// the base update walks on.
-pub fn movement_update<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Result<bool> {
+pub fn movement_update<H: super::lunar::Host>(
+    h: &mut H,
+    pulse: &MovementPulse<H::Node>,
+) -> Result<bool> {
     let here = h.location()?.ok_or(Error::Null)?;
     let centre = h.center_location(&pulse.node)?.ok_or(Error::Null)?;
     let near = here[2] == centre[2]
@@ -626,7 +641,10 @@ pub fn movement_update<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Re
 
 /// The override's step in range and in sight, before its `stop()`: faces
 /// the node, resets the walk and runs `pulse()`.
-pub fn movement_arrive<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Result<()> {
+pub fn movement_arrive<H: super::lunar::Host>(
+    h: &mut H,
+    pulse: &MovementPulse<H::Node>,
+) -> Result<()> {
     let from = h.location()?.ok_or(Error::Null)?;
     let face = h.node_face_location(&pulse.node, from)?;
     h.face_location(face)?;
@@ -636,7 +654,10 @@ pub fn movement_arrive<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Re
 
 /// The movement pulse's `pulse()`: the body; requires'
 /// IllegalStateException removes the runes attribute. Always true.
-pub fn movement_pulse<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Result<bool> {
+pub fn movement_pulse<H: super::lunar::Host>(
+    h: &mut H,
+    pulse: &MovementPulse<H::Node>,
+) -> Result<bool> {
     match invoke(h, pulse.listener, &pulse.node) {
         Ok(()) => {}
         Err(Error::IllegalState) => h.remove_attribute(SPELL_RUNES)?,
@@ -645,7 +666,11 @@ pub fn movement_pulse<H: Host>(h: &mut H, pulse: &MovementPulse<H::Node>) -> Res
     Ok(true)
 }
 
-fn invoke<H: Host>(h: &mut H, listener: Listener, node: &Target<H::Node>) -> Result<()> {
+fn invoke<H: super::lunar::Host>(
+    h: &mut H,
+    listener: Listener,
+    node: &Target<H::Node>,
+) -> Result<()> {
     use Listener::*;
     let item = || match node {
         Target::Item(item) => Some(*item),
@@ -752,6 +777,7 @@ fn invoke<H: Host>(h: &mut H, listener: Listener, node: &Target<H::Node>) -> Res
             bone_convert(h, false)
         }
         ChargeOrb => charge_orb(h, node),
+        Lunar(found) => super::lunar::invoke(h, found, node),
     }
 }
 
@@ -783,7 +809,7 @@ fn home_audio(count: i32) -> i32 {
 }
 
 /// `homeTeleport(player, dest)`.
-fn home_teleport<H: Host>(h: &mut H, dest: [i32; 3]) -> Result<()> {
+pub fn home_teleport<H: Host>(h: &mut H, dest: [i32; 3]) -> Result<()> {
     h.reset_walk()?;
     h.clear_pulses()?;
     if h.has_timer("teleblock")? {
@@ -797,7 +823,7 @@ fn home_teleport<H: Host>(h: &mut H, dest: [i32; 3]) -> Result<()> {
 
 /// A queued script's lambda at a stage: its answer is the script's
 /// (`true` ends it).
-pub fn script<H: Host>(h: &mut H, script: &mut Script, stage: i32) -> Result<bool> {
+pub fn script<H: super::lunar::Host>(h: &mut H, script: &mut Script, stage: i32) -> Result<bool> {
     match script {
         Script::HomeTeleport(dest) => {
             if stage == 18 {
@@ -850,6 +876,11 @@ pub fn script<H: Host>(h: &mut H, script: &mut Script, stage: i32) -> Result<boo
             h.set_script_state(0)?;
             h.delay_script(6)
         }
+        Script::Dream {
+            next_heal,
+            next_reset,
+            waiting,
+        } => super::lunar::dream_script(h, next_heal, next_reset, waiting, stage),
     }
 }
 

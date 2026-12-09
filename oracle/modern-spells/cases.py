@@ -20,7 +20,24 @@ SCOPE = (
     "SpellListeners.run with no node, an inventory slot's item or a scenery, then the movement pulse's update, a queued "
     "script at a stage, and the skill dialogue's callbacks. Not established: the teleport, smelting, script processor, "
     "movement, container, dialogue or quest behaviour behind those services (each has its own port), MTAListeners, "
-    "LunarListeners, MagicTabInterface and PacketProcessor (read for provenance), and no injected failures."
+    "MagicTabInterface and PacketProcessor (read for provenance), and no injected failures. LunarListeners runs "
+    "unchanged through the same SpellListeners.run (lunar- cases: its fifteen teleports with sendTeleport's LUNAR type "
+    "and sendGroupTeleport over the case's local players, each another recording player answering from the case's "
+    "players entry, and the home teleport at Lunar Isle). The lunar MagicSpell classes (MagicImbueSpell, VengeanceSpell, "
+    "HealSpell, StatBoostSpell, StatRestoreSpell) run unchanged through MagicSpell.castSpell (lunar- cases): the caster's "
+    "and other players' hitpoints, settings and activity, the local players and the Consumables lookup and potion "
+    "effects are recording stand-ins answering from the case. LunarListeners' inventory spells (lunar- cases: Bake Pie and "
+    "String Jewellery with their pulses, Humidify, Superglass Make with its draws, Plank Make, Hunter Kit) run over "
+    "the unchanged CookableItems and LunarData with freeSlots, removeItem, animation durations and the draws answered "
+    "from the case. LunarListeners' remaining spells (lunar- cases: Cure Other, Cure Me, Cure Group, Energy Transfer, "
+    "Stat Spy, Monster Examine, NPC Contact, Dream with its queued script, Spellbook Swap, Cure Plant, Fertile Soil) "
+    "run with the other players' poison, energies and skills, the NPC's definitions, the interfaces, the timers and "
+    "the farming patch and compost bin answered from the case. MagicAltarListener runs unchanged (altar- cases: its "
+    "registration, then its handler on the ancient and Lunar Isle altars over the quest gate, the magic level, the "
+    "current book, the weapon interface's autocast and the prayer points) with hasRequirement, the static levels, the "
+    "prayer points, the WeaponInterface extension, the spell book and SpellbookChangeEvent recorded from the case. "
+    "LunarData's HunterKitInteraction runs unchanged (kit- cases: its registration and its \"open\" over freeSlots and "
+    "the kit's removal) with addItemOrDrop recorded."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -464,9 +481,432 @@ def bounty_cases():
     return cases
 
 
+ASTRAL, BODY = 9075, 559
+LUNAR_NAMES = dict(PLUGIN_NAMES, **{"9075": "Astral rune", "559": "Body rune"})
+LUNAR_TELEPORTS = {
+    20: (69, [(ASTRAL, 2), (LAW, 1), (EARTH, 2)], None), 33: (70, [(ASTRAL, 2), (LAW, 1), (EARTH, 4)], "Moonclan Island"),
+    31: (71, [(ASTRAL, 2), (LAW, 1), (EARTH, 6)], None), 24: (72, [(ASTRAL, 2), (LAW, 1), (WATER, 1)], None),
+    34: (73, [(ASTRAL, 2), (LAW, 1), (WATER, 5)], "Waterbirth Island"), 0: (75, [(ASTRAL, 2), (LAW, 2), (FIRE, 3)], None),
+    35: (77, [(ASTRAL, 2), (LAW, 2), (FIRE, 6)], "Barbarian Outpost"), 18: (78, [(ASTRAL, 2), (LAW, 2), (WATER, 4)], None),
+    36: (79, [(ASTRAL, 2), (LAW, 2), (WATER, 8)], "Port Khazard"), 17: (85, [(ASTRAL, 3), (LAW, 3), (WATER, 10)], None),
+    37: (86, [(ASTRAL, 3), (LAW, 3), (WATER, 14)], "Fishing Guild"), 21: (87, [(ASTRAL, 3), (LAW, 3), (WATER, 10)], None),
+    38: (88, [(ASTRAL, 3), (LAW, 3), (WATER, 15)], "Catherby"), 28: (89, [(ASTRAL, 3), (LAW, 3), (WATER, 8)], None),
+    39: (90, [(ASTRAL, 3), (LAW, 3), (WATER, 16)], "Ice Plateau"),
+}
+LUNAR_RUNES = ((ASTRAL, 1000), (FIRE, 1000), (WATER, 1000), (AIR, 1000), (EARTH, 1000), (LAW, 1000), (COSMIC, 1000),
+               (NATURE, 1000), (MIND, 1000), (BODY, 1000), (BLOOD, 1000), (DEATH, 1000))
+
+
+def lstate(**changes):
+    """A lunar caster: magic 99, the lunar names, and no other players unless a case adds them."""
+    base = dict(names=LUNAR_NAMES, locks=[], book=430, players={}, local=[0], doubles=[], durations={})
+    base.update(changes)
+    return state(**base)
+
+
+def other(id, **changes):
+    base = dict(loc=[3223, 3218, 0], active=True, acceptAid=True, teleBlocked=False, ironman=False, attr={},
+                username=f"friend{id}")
+    base.update(changes)
+    return base
+
+
+def lrun(button, type=NONE, node=None):
+    return run(button, type, node, "lunar")
+
+
+def lunar_teleport_cases():
+    cases = []
+    for button, (level, runes, group) in LUNAR_TELEPORTS.items():
+        for flags in [{}, dict(teleBlocked=True), dict(teleportSent=False)]:
+            name = "-".join(f"{k}" for k in flags) or "ok"
+            cases.append(dict(id=f"lunar-teleport-{button}-{name}", state=lstate(inv=inv(*LUNAR_RUNES), **flags),
+                              ops=[lrun(button), lrun(button), setop(ticks=110), lrun(button)]))
+        for at in [level - 1, level]:
+            cases.append(dict(id=f"lunar-teleport-{button}-level-{at}", state=lstate(inv=inv(*LUNAR_RUNES), levels={"6": at}),
+                              ops=[lrun(button)]))
+        for n, (rune, amount) in enumerate(runes):
+            held = [(r, a - (1 if i == n else 0)) for i, (r, a) in enumerate(runes)]
+            cases.append(dict(id=f"lunar-teleport-{button}-short-{rune}", state=lstate(inv=inv(*[h for h in held if h[1] > 0])),
+                              ops=[lrun(button)]))
+        cases.append(dict(id=f"lunar-teleport-{button}-exact", state=lstate(inv=inv(*runes)), ops=[lrun(button)]))
+        cases.append(dict(id=f"lunar-teleport-{button}-tablet", state=lstate(attr={"tablet-spell": True}, levels={"6": 1}),
+                          ops=[lrun(button)]))
+        if group:
+            # The group: the caster skipped, each refusal on its own player, and two who are asked.
+            players = {"1": other(1), "2": other(2, teleBlocked=True), "3": other(3, active=False),
+                       "4": other(4, acceptAid=False), "5": other(5, ironman=True), "6": other(6, username="Zezima")}
+            for flags in [{}, dict(teleBlocked=True), dict(teleportSent=False)]:
+                name = "-".join(f"{k}" for k in flags) or "ok"
+                cases.append(dict(id=f"lunar-group-{button}-{name}",
+                                  state=lstate(inv=inv(*LUNAR_RUNES), players=players, local=[1, 0, 2, 3, 4, 5, 6], **flags),
+                                  ops=[lrun(button)]))
+            cases.append(dict(id=f"lunar-group-{button}-alone", state=lstate(inv=inv(*LUNAR_RUNES), local=[0]), ops=[lrun(button)]))
+            cases.append(dict(id=f"lunar-group-{button}-short", state=lstate(inv=inv(*runes[:-1]), players=players, local=[0, 1]),
+                              ops=[lrun(button)]))
+    # Staves and combination runes stand in for elemental runes in the lunar book too.
+    cases.append(dict(id="lunar-teleport-staff", state=lstate(inv=inv((ASTRAL, 2), (LAW, 1)), equip={"3": WATER_STAFF}), ops=[lrun(24)]))
+    cases.append(dict(id="lunar-teleport-mud", state=lstate(inv=inv((ASTRAL, 2), (LAW, 1), (MUD, 2))), ops=[lrun(20)]))
+    cases.append(dict(id="lunar-teleport-delay", state=lstate(inv=inv(*LUNAR_RUNES), attr={"magic-delay": 101}), ops=[lrun(20)]))
+    # Home: the lunar book's own destination through the shared helper.
+    done = {"tutorial:complete": True}
+    cases.append(dict(id="lunar-home", state=lstate(attr=done), ops=[lrun(16)] + [script(s) for s in range(19)]))
+    cases.append(dict(id="lunar-home-tutorial", state=lstate(), ops=[lrun(16)]))
+    cases.append(dict(id="lunar-home-teleblock", state=lstate(attr=done, timers=["teleblock"]), ops=[lrun(16)]))
+    # The wrong node type and an unregistered button do nothing.
+    cases.append(dict(id="lunar-unregistered", state=lstate(inv=inv(*LUNAR_RUNES)),
+                      ops=[lrun(20, ITEM, item(0)), lrun(40), lrun(13), lrun(26), lrun(1, NONE)]))
+    return cases
+
+
+POTIONS = {"RESTORE": [2430, 127, 129, 131], "SUPER_RESTO": [3024, 3026, 3028, 3030], "PRAYER": [2434, 139, 141, 143],
+           "ENERGY": [3008, 3010, 3012, 3014], "SUPER_ENERGY": [3016, 3018, 3020, 3022], "ATTACK": [2428, 121, 123, 125],
+           "STRENGTH": [113, 115, 117, 119], "SUPER_ATTACK": [2436, 145, 147, 149], "ZAMORAK": [2450, 189, 191, 193],
+           "SARADOMIN": [6685, 6687, 6689, 6691]}
+POTION_NAMES = {"RESTORE": "Restore potion", "SUPER_RESTO": "Super restore", "PRAYER": "Prayer potion",
+                "ENERGY": "Energy potion", "SUPER_ENERGY": "Super energy", "ATTACK": "Attack potion",
+                "STRENGTH": "Strength potion", "SUPER_ATTACK": "Super attack", "ZAMORAK": "Zamorak brew",
+                "SARADOMIN": "Saradomin brew"}
+SHARK = 385
+
+
+def share_world():
+    """The consumables, potions, names and definitions the share spells read."""
+    consumables = {str(SHARK): "FOOD"}
+    names = dict(LUNAR_NAMES, **{str(SHARK): "Shark", "229": "Vial"})
+    defs = {str(SHARK): dict(tradeable=True, alchemizable=False, low=0, high=0)}
+    for name, ids in POTIONS.items():
+        for n, id in enumerate(ids):
+            consumables[str(id)] = name
+            names[str(id)] = f"{POTION_NAMES[name]}({4 - n})"
+            defs[str(id)] = dict(tradeable=True, alchemizable=False, low=0, high=0)
+    return dict(consumables=consumables, potions={k: dict(ids=v) for k, v in POTIONS.items()}, names=names, defs=defs)
+
+
+def friend(id, **changes):
+    """Another player for the plugins: hitpoints too."""
+    base = dict(lifepoints=50, maxLifepoints=99, levels={"3": 99}, interactionLocked=False)
+    base.update(changes)
+    return other(id, **base)
+
+
+def plugin_state(**changes):
+    base = dict(lifepoints=99, maxLifepoints=99, static={"3": 99}, inv=inv(*LUNAR_RUNES))
+    base.update(changes)
+    return lstate(**base)
+
+
+def lcast(spell, node=SELF):
+    return cast(spell, node, "LUNAR")
+
+
+def player(id):
+    return dict(kind="player", id=id)
+
+
+def lunar_plugin_cases():
+    cases = []
+    # Magic Imbue: the active charge, the level, the runes, then a second cast while charged.
+    cases.append(dict(id="lunar-imbue", state=plugin_state(), ops=[lcast(13), setop(ticks=104), lcast(13), setop(ticks=121), lcast(13)]))
+    for value in [99, 100, 101]:
+        cases.append(dict(id=f"lunar-imbue-active-{value}", state=plugin_state(attr={"spell:imbue": value}), ops=[lcast(13)]))
+    cases.append(dict(id="lunar-imbue-level", state=plugin_state(levels={"6": 81}), ops=[lcast(13)]))
+    cases.append(dict(id="lunar-imbue-runes", state=plugin_state(inv=inv((ASTRAL, 2), (FIRE, 7), (WATER, 6))), ops=[lcast(13)]))
+    cases.append(dict(id="lunar-imbue-staff", state=plugin_state(inv=inv((ASTRAL, 2), (FIRE, 7)), equip={"3": WATER_STAFF}), ops=[lcast(13)]))
+    cases.append(dict(id="lunar-imbue-steam", state=plugin_state(inv=inv((ASTRAL, 2), (STEAM, 7))), ops=[lcast(13)]))
+    # Vengeance and Vengeance Other.
+    cases.append(dict(id="lunar-veng", state=plugin_state(), ops=[lcast(14), setop(ticks=120), lcast(14), setop(ticks=150), lcast(14)]))
+    for value in [149, 150, 151]:
+        cases.append(dict(id=f"lunar-veng-delay-{value}", state=plugin_state(ticks=150, attr={"vengeance_delay": value}), ops=[lcast(14)]))
+    friends = {"1": friend(1), "2": friend(2, acceptAid=False), "3": friend(3, loc=[3240, 3218, 0])}
+    cases.append(dict(id="lunar-veng-level", state=plugin_state(levels={"6": 93}, players=friends), ops=[lcast(14), lcast(19, player(1))]))
+    cases.append(dict(id="lunar-veng-runes", state=plugin_state(inv=inv((ASTRAL, 4), (DEATH, 2), (EARTH, 9))), ops=[lcast(14)]))
+    for target in [1, 2, 3]:
+        cases.append(dict(id=f"lunar-veng-other-{target}", state=plugin_state(players=friends), ops=[lcast(19, player(target))]))
+    cases.append(dict(id="lunar-veng-other-self", state=plugin_state(players=friends), ops=[lcast(19)]))
+    cases.append(dict(id="lunar-veng-other-item", state=plugin_state(players=friends), ops=[lcast(19, item(0))]))
+    cases.append(dict(id="lunar-veng-other-delay", state=plugin_state(players=friends, attr={"vengeance_delay": 140}), ops=[lcast(19, player(1))]))
+    cases.append(dict(id="lunar-veng-other-runes", state=plugin_state(players=friends, inv=inv((ASTRAL, 3), (DEATH, 2), (EARTH, 9))),
+                      ops=[lcast(19, player(1))]))
+    # Heal Other: the caster's eleven percent, each refusal, then the transfer.
+    heal = {"1": friend(1), "2": friend(2, active=False), "3": friend(3, interactionLocked=True), "4": friend(4, acceptAid=False),
+            "5": friend(5, lifepoints=99), "6": friend(6, levels={"3": 80}, lifepoints=80)}
+    for target in range(1, 7):
+        cases.append(dict(id=f"lunar-heal-other-{target}", state=plugin_state(players=heal, lifepoints=73), ops=[lcast(29, player(target))]))
+    for lifepoints in [9, 10, 11, 14]:
+        cases.append(dict(id=f"lunar-heal-other-hp-{lifepoints}", state=plugin_state(players=heal, lifepoints=lifepoints, static={"3": 99}),
+                          ops=[lcast(29, player(1))]))
+    cases.append(dict(id="lunar-heal-other-self", state=plugin_state(players=heal), ops=[lcast(29)]))
+    cases.append(dict(id="lunar-heal-other-item", state=plugin_state(players=heal), ops=[lcast(29, item(0))]))
+    cases.append(dict(id="lunar-heal-other-level", state=plugin_state(players=heal, levels={"6": 91}), ops=[lcast(29, player(1))]))
+    cases.append(dict(id="lunar-heal-other-runes", state=plugin_state(players=heal, inv=inv((BLOOD, 1), (LAW, 2), (ASTRAL, 3))),
+                      ops=[lcast(29, player(1))]))
+    # Heal Group: the local players filtered, nobody left, the caster's hitpoints.
+    group = {"1": friend(1), "2": friend(2, acceptAid=False), "3": friend(3, active=False), "4": friend(4, lifepoints=99),
+             "5": friend(5, lifepoints=7)}
+    for lifepoints in [80, 33, 1]:
+        cases.append(dict(id=f"lunar-heal-group-{lifepoints}", state=plugin_state(players=group, local=[1, 0, 2, 3, 4, 5], lifepoints=lifepoints),
+                          ops=[lcast(30)]))
+    cases.append(dict(id="lunar-heal-group-nobody", state=plugin_state(players=group, local=[0, 2, 3, 4]), ops=[lcast(30)]))
+    cases.append(dict(id="lunar-heal-group-zero", state=plugin_state(players=group, local=[0, 1], lifepoints=0, static={"3": 1}), ops=[lcast(30)]))
+    cases.append(dict(id="lunar-heal-group-low", state=plugin_state(players=group, local=[0, 1], lifepoints=5), ops=[lcast(30)]))
+    cases.append(dict(id="lunar-heal-group-runes", state=plugin_state(players=group, local=[0, 1], inv=inv((BLOOD, 3), (LAW, 6), (ASTRAL, 3))),
+                      ops=[lcast(30)]))
+    # Stat Boost and Stat Restore Pot Share.
+    world = share_world()
+    share = {"1": friend(1), "2": friend(2, acceptAid=False), "3": friend(3, active=False), "4": friend(4), "5": friend(5),
+             "6": friend(6, interactionLocked=True)}
+    def potion_case(name, spell, potion, local, **extra):
+        st = dict(world, players=share, local=local, inv=inv((potion, 1), *LUNAR_RUNES))
+        st.update(extra)
+        cases.append(dict(id=name, state=plugin_state(**st), ops=[lcast(spell, item(0))]))
+    for spell, ids in [(26, POTIONS["ATTACK"] + POTIONS["SUPER_ATTACK"][:1]), (27, POTIONS["SUPER_RESTO"] + POTIONS["PRAYER"][:1])]:
+        for potion in ids:
+            potion_case(f"lunar-share-{spell}-{potion}", spell, potion, [0, 1, 2, 3, 4, 5, 6])
+        first = ids[0]
+        potion_case(f"lunar-share-{spell}-one", spell, ids[3], [1, 0])
+        potion_case(f"lunar-share-{spell}-nobody", spell, first, [0, 2, 3, 6])
+        potion_case(f"lunar-share-{spell}-alone", spell, first, [0])
+        potion_case(f"lunar-share-{spell}-empty", spell, first, [])
+        potion_case(f"lunar-share-{spell}-shark", spell, SHARK, [0, 1])
+        potion_case(f"lunar-share-{spell}-vial", spell, 229, [0, 1])
+        potion_case(f"lunar-share-{spell}-level", spell, first, [0, 1], levels={"6": 80})
+        potion_case(f"lunar-share-{spell}-untradeable", spell, first, [0, 1],
+                    defs=dict(world["defs"], **{str(first): dict(tradeable=False, alchemizable=False, low=0, high=0)}))
+        for other_potion in ["RESTORE", "ZAMORAK", "SARADOMIN", "ENERGY", "STRENGTH"]:
+            potion_case(f"lunar-share-{spell}-{other_potion.lower()}", spell, POTIONS[other_potion][1], [0, 1, 4])
+        st = dict(world, players=share, local=[0, 1], inv=inv((first, 1), (ASTRAL, 3), (EARTH, 12), (WATER, 9)))
+        cases.append(dict(id=f"lunar-share-{spell}-runes", state=plugin_state(**st), ops=[lcast(spell, item(0))]))
+        cases.append(dict(id=f"lunar-share-{spell}-self", state=plugin_state(**dict(world, players=share, local=[0, 1])), ops=[lcast(spell)]))
+    cases.append(dict(id="lunar-plugins-spells", state=plugin_state(), ops=[dict(op="spells")]))
+    return cases
+
+
+PIES = {2321: "Uncooked berry pie", 2319: "Uncooked meat pie", 7168: "Raw mud pie", 2317: "Uncooked apple pie",
+        7186: "Raw fish pie", 7216: "Raw summer pie", 2325: "Redberry pie"}
+INVENTORY_NAMES = dict(LUNAR_NAMES, **{str(k): v for k, v in PIES.items()}, **{
+    "2327": "Meat pie", "7170": "Mud pie", "2323": "Apple pie", "7188": "Fish pie", "7218": "Summer pie",
+    "385": "Shark", "229": "Vial", "227": "Vial of water", "1925": "Bucket", "1929": "Bucket of water", "1935": "Jug",
+    "1937": "Jug of water", "1831": "Waterskin(0)", "1823": "Waterskin(4)", "1980": "Empty cup", "4458": "Cup of water",
+    "5331": "Watering can", "5340": "Watering can(8)", "1783": "Bucket of sand", "1781": "Soda ash", "401": "Seaweed",
+    "10978": "Swamp weed", "1775": "Molten glass", "1673": "Gold amulet", "1692": "Gold amulet", "1675": "Sapphire amulet",
+    "1694": "Sapphire amulet", "4082": "Salve shard", "4081": "Salve amulet", "1714": "Unstrung symbol",
+    "1716": "Unblessed symbol", "1511": "Logs", "960": "Plank", "1521": "Oak logs", "8778": "Oak plank",
+    "6333": "Teak logs", "8780": "Teak plank", "6332": "Mahogany logs", "8782": "Mahogany plank", "995": "Coins",
+    "11159": "Hunter kit"})
+
+
+def istate(**changes):
+    base = dict(names=INVENTORY_NAMES, levels={"6": 99, "7": 30, "12": 99}, freeSlots=10)
+    base.update(changes)
+    return plugin_state(**base)
+
+
+def lunar_inventory_cases():
+    cases = []
+    runes = LUNAR_RUNES
+    # Bake Pie: the pies the cooking level allows, a pulse per pie, the runes at each.
+    pies = inv((2321, 1), (SHARK, 1), (2319, 1), (7216, 1), (2317, 1), *runes)
+    cases.append(dict(id="lunar-pie", state=istate(inv=pies, durations={"4413": 3}),
+                      ops=[lrun(15), PULSE, PULSE, PULSE, PULSE, PULSE]))
+    cases.append(dict(id="lunar-pie-one", state=istate(inv=inv((7168, 1), *runes)), ops=[lrun(15), PULSE, PULSE]))
+    cases.append(dict(id="lunar-pie-none", state=istate(inv=inv((SHARK, 1), (2325, 1), *runes)), ops=[lrun(15)]))
+    cases.append(dict(id="lunar-pie-level", state=istate(inv=inv((7186, 1), *runes), levels={"6": 99, "7": 46}), ops=[lrun(15)]))
+    cases.append(dict(id="lunar-pie-magic", state=istate(inv=inv((2321, 1), *runes), levels={"6": 64, "7": 30}), ops=[lrun(15)]))
+    cases.append(dict(id="lunar-pie-runes", state=istate(inv=inv((2321, 1), (ASTRAL, 1), (FIRE, 5), (WATER, 3))), ops=[lrun(15)]))
+    cases.append(dict(id="lunar-pie-runes-out", state=istate(inv=inv((2321, 1), (2319, 1), (ASTRAL, 1), (FIRE, 5), (WATER, 4))),
+                      ops=[lrun(15), PULSE, PULSE, PULSE]))
+    # Humidify: every empty in the inventory, then none.
+    empties = inv((229, 1), (1925, 1), (SHARK, 1), (1935, 1), (1831, 1), (1980, 1), (5331, 1), (229, 1), *runes)
+    cases.append(dict(id="lunar-humidify", state=istate(inv=empties, durations={"6294": 4}), ops=[lrun(7), lrun(7)]))
+    cases.append(dict(id="lunar-humidify-none", state=istate(inv=inv((SHARK, 1), (227, 1), *runes)), ops=[lrun(7)]))
+    cases.append(dict(id="lunar-humidify-runes", state=istate(inv=inv((229, 1), (ASTRAL, 1), (WATER, 2), (FIRE, 1))), ops=[lrun(7)]))
+    # Superglass Make: the weeds and sand, the 30% draws, missing ingredients.
+    glass = inv((1783, 1), (1781, 1), (1783, 1), (401, 1), (1783, 1), (10978, 1), (1783, 1), *runes)
+    cases.append(dict(id="lunar-glass", state=istate(inv=glass, doubles=[0.1, 0.3, 0.29999]), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-weed", state=istate(inv=inv((1781, 1), (1781, 1), (1783, 1), *runes), doubles=[0.9]), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-nosand", state=istate(inv=inv((1781, 1), *runes)), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-noweed", state=istate(inv=inv((1783, 1), *runes)), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-nothing", state=istate(inv=inv(*runes)), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-full", state=istate(inv=inv((1783, 1), (401, 1), *runes), space=False, doubles=[0.5]), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-runes", state=istate(inv=inv((1783, 1), (401, 1), (ASTRAL, 2), (FIRE, 6), (AIR, 9))), ops=[lrun(25)]))
+    # String Jewellery: a pulse per amulet, the requirements again in each.
+    amulets = inv((1673, 1), (SHARK, 1), (1675, 1), (4082, 1), (1714, 1), *runes)
+    cases.append(dict(id="lunar-string", state=istate(inv=amulets, durations={"4412": 2}),
+                      ops=[lrun(22), PULSE, PULSE, PULSE, PULSE, PULSE]))
+    cases.append(dict(id="lunar-string-none", state=istate(inv=inv((SHARK, 1), *runes)), ops=[lrun(22), PULSE]))
+    cases.append(dict(id="lunar-string-runes-out", state=istate(inv=inv((1673, 1), (1675, 1), (ASTRAL, 2), (EARTH, 10), (WATER, 5))),
+                      ops=[lrun(22), PULSE, PULSE]))
+    cases.append(dict(id="lunar-string-level", state=istate(inv=inv((1673, 1), *runes), levels={"6": 79}), ops=[lrun(22)]))
+    # The pulse's requires meets the magic delay its own cast set until the ticks pass it.
+    cases.append(dict(id="lunar-string-ticks", state=istate(inv=amulets, durations={"4412": 2}),
+                      ops=[lrun(22), PULSE, setop(ticks=104), PULSE, PULSE, setop(ticks=108), PULSE, setop(ticks=112), PULSE,
+                           setop(ticks=116), PULSE]))
+    # Plank Make: each log, the price, the coins, a log of no plank.
+    for log, price in [(1511, 70), (1521, 175), (6333, 350), (6332, 1050)]:
+        for coins in [price - 1, price, 2000]:
+            cases.append(dict(id=f"lunar-plank-{log}-{coins}", state=istate(inv=inv((log, 1), (995, coins), *runes)),
+                              ops=[lrun(11, ITEM, item(0))]))
+    cases.append(dict(id="lunar-plank-shark", state=istate(inv=inv((SHARK, 1), (995, 2000), *runes)), ops=[lrun(11, ITEM, item(0))]))
+    cases.append(dict(id="lunar-plank-runes", state=istate(inv=inv((1511, 1), (995, 2000), (ASTRAL, 2), (NATURE, 1), (EARTH, 14))),
+                      ops=[lrun(11, ITEM, item(0))]))
+    cases.append(dict(id="lunar-plank-none", state=istate(inv=inv((1511, 1), (995, 2000), *runes)), ops=[lrun(11)]))
+    # Hunter Kit: the free slots, the kit added or not.
+    for free in [0, 1, 5]:
+        cases.append(dict(id=f"lunar-kit-{free}", state=istate(inv=inv(*runes), freeSlots=free), ops=[lrun(8)]))
+    cases.append(dict(id="lunar-kit-nospace", state=istate(inv=inv(*runes), space=False), ops=[lrun(8)]))
+    cases.append(dict(id="lunar-kit-runes", state=istate(inv=inv((ASTRAL, 2), (EARTH, 1))), ops=[lrun(8)]))
+    return cases
+
+
+PLAYER_KIND = -4
+NEAR = dict(center=[3223, 3218, 0], face=[3223, 3218, 0])
+
+
+def player_state(**changes):
+    """A lunar caster beside other players: energies, hitpoints and levels."""
+    base = dict(run=80.0, spec=100, poisoned=False, players={}, target=NEAR, levels={"6": 99, "3": 99},
+                static={"3": 99})
+    base.update(changes)
+    return plugin_state(**base)
+
+
+def person(id, **changes):
+    base = dict(run=30.0, spec=40, poisoned=True, levels={str(k): k + 10 for k in range(25)},
+                static={str(k): k + 20 for k in range(25)})
+    base.update(changes)
+    return friend(id, **base)
+
+
+def at_player(button, id):
+    return [lrun(button, PLAYER_KIND, player(id)), UPDATE]
+
+
+def lunar_player_cases():
+    cases = []
+    runes = LUNAR_RUNES
+    people = {"1": person(1), "2": person(2, active=False), "3": person(3, interactionLocked=True),
+              "4": person(4, acceptAid=False), "5": person(5, poisoned=False), "6": person(6, run=95.5, spec=90),
+              "7": person(7, run=100.0, spec=100)}
+    # Cure Other.
+    for target in range(1, 6):
+        cases.append(dict(id=f"lunar-cure-other-{target}", state=player_state(players=people), ops=at_player(1, target)))
+    cases.append(dict(id="lunar-cure-other-npc", state=player_state(npc=dict(at=[3223, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1,
+                                                                             poisonImmune=False)),
+                      ops=[lrun(1, NPC, dict(kind="npc", id=1))]))
+    cases.append(dict(id="lunar-cure-other-runes", state=player_state(players=people, inv=inv((ASTRAL, 1), (LAW, 1), (EARTH, 9))),
+                      ops=at_player(1, 1)))
+    cases.append(dict(id="lunar-cure-other-far", state=player_state(players=people, target=dict(center=[3240, 3218, 0], face=[3240, 3218, 0])),
+                      ops=at_player(1, 1)))
+    # Cure Me and Cure Group.
+    for poisoned in [False, True]:
+        cases.append(dict(id=f"lunar-cure-me-{poisoned}", state=player_state(poisoned=poisoned), ops=[lrun(23)]))
+        cases.append(dict(id=f"lunar-cure-group-{poisoned}", state=player_state(poisoned=poisoned, players=people, local=[1, 0, 2, 3, 4, 5]),
+                          ops=[lrun(3)]))
+    cases.append(dict(id="lunar-cure-me-runes", state=player_state(poisoned=True, inv=inv((ASTRAL, 2), (LAW, 1), (COSMIC, 1))), ops=[lrun(23)]))
+    cases.append(dict(id="lunar-cure-group-alone", state=player_state(local=[0]), ops=[lrun(3)]))
+    # Energy Transfer: each refusal, the hitpoints, the energies capped either way.
+    for target in [1, 2, 3, 4, 6, 7]:
+        cases.append(dict(id=f"lunar-energy-{target}", state=player_state(players=people, lifepoints=73), ops=at_player(5, target)))
+    for lifepoints, run, spec in [(10, 80.0, 100), (11, 80.0, 100), (99, 5.0, 30), (99, 100.0, 0), (55, 61.25, 75)]:
+        cases.append(dict(id=f"lunar-energy-hp-{lifepoints}-{run}-{spec}", state=player_state(players=people, lifepoints=lifepoints, run=run, spec=spec),
+                          ops=at_player(5, 1)))
+    cases.append(dict(id="lunar-energy-npc", state=player_state(npc=dict(at=[3223, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1,
+                                                                         poisonImmune=False)),
+                      ops=[lrun(5, NPC, dict(kind="npc", id=1))]))
+    # Stat Spy.
+    cases.append(dict(id="lunar-spy", state=player_state(players=people), ops=at_player(9, 1)))
+    cases.append(dict(id="lunar-spy-zezima", state=player_state(players={"1": person(1, username="Zezima")}), ops=at_player(9, 1)))
+    cases.append(dict(id="lunar-spy-runes", state=player_state(players=people, inv=inv((COSMIC, 2), (ASTRAL, 2), (BODY, 4))), ops=at_player(9, 1)))
+    # Monster Examine: the distance, the definitions, the poison immunity.
+    for name, npc in [("man", dict(at=[3223, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1, poisonImmune=False)),
+                      ("dragon", dict(at=[3225, 3220, 0], name="Green dragon", level=79, lifepoints=None, maxHit=8, poisonImmune=True)),
+                      ("far", dict(at=[3240, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1, poisonImmune=False))]:
+        cases.append(dict(id=f"lunar-examine-{name}", state=player_state(npc=npc), ops=[lrun(6, NPC, dict(kind="npc", id=1)), UPDATE]))
+    cases.append(dict(id="lunar-examine-runes", state=player_state(npc=dict(at=[3223, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1,
+                                                                             poisonImmune=False), inv=inv((ASTRAL, 1), (MIND, 1))),
+                      ops=[lrun(6, NPC, dict(kind="npc", id=1)), UPDATE]))
+    # NPC Contact: the interface, then the contact's lambda.
+    cases.append(dict(id="lunar-contact", state=player_state(), ops=[lrun(4), dict(op="contact"), setop(ticks=110), dict(op="contact")]))
+    cases.append(dict(id="lunar-contact-runes", state=player_state(inv=inv((ASTRAL, 1), (COSMIC, 1), (AIR, 1))), ops=[lrun(4)]))
+    # Dream: full hitpoints, then the script's stages over the heal and the hard reset.
+    cases.append(dict(id="lunar-dream-full", state=player_state(lifepoints=99), ops=[lrun(10)]))
+    dream = [lrun(10), script(0)]
+    for t in [109, 114, 154, 155, 160, 199, 200, 204, 205, 210, 255, 260]:
+        dream += [setop(ticks=t), script(1)]
+    cases.append(dict(id="lunar-dream", state=player_state(lifepoints=50, healAmount=1, durations={"6295": 4}), ops=dream))
+    cases.append(dict(id="lunar-dream-heal-full", state=player_state(lifepoints=98, healAmount=1, durations={"6295": 4}),
+                      ops=[lrun(10), script(0), setop(ticks=154, lifepoints=99), script(1), script(1)]))
+    cases.append(dict(id="lunar-dream-runes", state=player_state(lifepoints=50, inv=inv((ASTRAL, 2), (BODY, 4), (COSMIC, 1))), ops=[lrun(10)]))
+    # Spellbook Swap.
+    cases.append(dict(id="lunar-swap", state=player_state(), ops=[lrun(12)]))
+    cases.append(dict(id="lunar-swap-level", state=player_state(levels={"6": 95}), ops=[lrun(12)]))
+    # Cure Plant and Fertile Soil over the farming stand-ins.
+    patch_at = dict(center=[2809, 3463, 0], face=[2809, 3463, 0])
+    for name, extra in [("bin", dict(compostBin=True)), ("none", dict(farmingPatch=False)), ("weedy", dict(patch=["isWeedy"])),
+                        ("empty", dict(patch=["isEmptyAndWeeded"])), ("grown", dict(patch=["isGrown"])), ("dead", dict(patch=["isDead"])),
+                        ("healthy", dict(patch=[])), ("diseased", dict(patch=["isDiseased"])), ("fertilized", dict(patch=["isFertilized"]))]:
+        st = dict(compostBin=False, farmingPatch=True, patch=[], target=patch_at, loc=[2810, 3463, 0])
+        st.update(extra)
+        for button in [32, 2]:
+            cases.append(dict(id=f"lunar-farm-{button}-{name}", state=player_state(**st),
+                              ops=[lrun(button, OBJECT, scenery(8151, (2809, 3463, 0))), UPDATE]))
+    return cases
+
+
+ANCIENT_ALTAR, LUNAR_ALTAR = 6552, 17010
+BOTH_QUESTS = ["Desert Treasure", "Lunar Diplomacy"]
+
+
+def altar_state(**changes):
+    """A player at an altar: both quests, magic 99, prayer 52 with 43.5 points, the standard book."""
+    base = dict(quests=BOTH_QUESTS, static={"6": 99, "5": 52}, prayer=43.5, book=192, weaponInterface=False)
+    base.update(changes)
+    return state(**base)
+
+
+def altar_cases():
+    cases = [dict(id="altar-registration", state=altar_state(), ops=[dict(op="altars")])]
+    pray = lambda altar: dict(op="altar", node=scenery(altar, (2100, 3863, 0) if altar == LUNAR_ALTAR else (3233, 9311, 0)))
+    for altar in [ANCIENT_ALTAR, LUNAR_ALTAR]:
+        # The quest gate (hasRequirement's own message), each quest alone.
+        for quests in [[], ["Desert Treasure"], ["Lunar Diplomacy"]]:
+            cases.append(dict(id=f"altar-{altar}-quests-{len(quests)}-{'-'.join(q[0] for q in quests)}",
+                              state=altar_state(quests=quests), ops=[pray(altar)]))
+        # The magic level, at and below each altar's.
+        for level in [49, 50, 64, 65]:
+            cases.append(dict(id=f"altar-{altar}-level-{level}", state=altar_state(static={"6": level, "5": 52}), ops=[pray(altar)]))
+        # The book it swaps from and back to.
+        for book in [192, 193, 430]:
+            cases.append(dict(id=f"altar-{altar}-book-{book}", state=altar_state(book=book), ops=[pray(altar)]))
+        # The weapon interface's autocast.
+        for weapon, autocast in [(False, 8), (True, None), (True, 8)]:
+            st = altar_state(weaponInterface=weapon)
+            if autocast is not None:
+                st["autocast"] = autocast
+            cases.append(dict(id=f"altar-{altar}-autocast-{weapon}-{autocast}", state=st, ops=[pray(altar)]))
+        # Praying twice: there and back.
+        cases.append(dict(id=f"altar-{altar}-twice", state=altar_state(), ops=[pray(altar), pray(altar)]))
+    for points in [0.0, 1.25]:
+        cases.append(dict(id=f"altar-prayer-{points}", state=altar_state(prayer=points), ops=[pray(ANCIENT_ALTAR)]))
+    return cases
+
+
+def hunter_kit_cases():
+    cases = [dict(id="kit-registration", state=lstate(), ops=[dict(op="kits")])]
+    kit = (11159, 1)
+    # freeSlots below, at and above six; the kit missing; opened twice.
+    for free in [0, 5, 6, 7, 27]:
+        cases.append(dict(id=f"kit-free-{free}", state=lstate(inv=inv(kit), freeSlots=free), ops=[dict(op="kit", node=item(0))]))
+    cases.append(dict(id="kit-missing", state=lstate(inv=inv((995, 1), kit), freeSlots=26), ops=[dict(op="kit", node=item(1)), setop(inv=inv((995, 1))), dict(op="kit", node=item(0))]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
-            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases())
+            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
+            + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases()
+            + altar_cases() + hunter_kit_cases())
 
 
 def census(out):

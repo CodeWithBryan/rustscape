@@ -22,6 +22,11 @@ pub enum Class {
     Charge,
     TelekineticGrab,
     BountyLocate,
+    MagicImbue,
+    Vengeance,
+    Heal,
+    StatBoost,
+    StatRestore,
 }
 
 impl Class {
@@ -33,6 +38,11 @@ impl Class {
             Self::Charge => "ChargeSpell",
             Self::TelekineticGrab => "TelekineticGrabSpell",
             Self::BountyLocate => "BountyLocateSpell",
+            Self::MagicImbue => "MagicImbueSpell",
+            Self::Vengeance => "VengeanceSpell",
+            Self::Heal => "HealSpell",
+            Self::StatBoost => "StatBoostSpell",
+            Self::StatRestore => "StatRestoreSpell",
         }
     }
 }
@@ -144,6 +154,9 @@ const BOUNTY_RUNES: &[(i32, i32)] = &[(AIR, 1), (FIRE, 1), (LAW, 1)];
 /// `book.getSpell(button)` for the plugins the original registers in the
 /// standard book (by their `newInstance`).
 pub fn registered(book: SpellBook, button: i32) -> Option<Spell> {
+    if book == SpellBook::Lunar {
+        return super::lunar::registered_plugin(button);
+    }
     if book != SpellBook::Modern {
         return None;
     }
@@ -204,8 +217,9 @@ pub fn registered(book: SpellBook, button: i32) -> Option<Spell> {
 
 /// Every registration, by book and button.
 pub fn registrations() -> Vec<Spell> {
-    (0..64)
-        .filter_map(|b| registered(SpellBook::Modern, b))
+    [SpellBook::Modern, SpellBook::Lunar]
+        .into_iter()
+        .flat_map(|book| (0..64).filter_map(move |b| registered(book, b)))
         .collect()
 }
 
@@ -253,6 +267,11 @@ pub enum Pulse<G> {
     Bolts { row: usize, amount: i32 },
     /// `TelekineticGrabSpell.getGrabPulse`: the target and the delay.
     Grab { ground: G, delay: i32 },
+    /// `LunarListeners.bakePie`'s pulse: the pies left and its counter.
+    BakePie { pies: Vec<ItemNode>, counter: i32 },
+    /// `LunarListeners.stringJewellery`'s pulse: the jewellery left and its
+    /// counter.
+    StringJewellery { items: Vec<ItemNode>, counter: i32 },
 }
 
 impl<G> Pulse<G> {
@@ -264,6 +283,12 @@ impl<G> Pulse<G> {
             }
             Self::Grab { delay, .. } => {
                 format!("content.minigame.mta.TelekineticGrabSpell$1 {delay}")
+            }
+            Self::BakePie { .. } => {
+                "content.global.skill.magic.lunar.LunarListeners$bakePie$1 1".into()
+            }
+            Self::StringJewellery { .. } => {
+                "content.global.skill.magic.lunar.LunarListeners$stringJewellery$1 1".into()
             }
         }
     }
@@ -473,7 +498,12 @@ pub fn meets_requirements<H: Host>(
             return Ok(false);
         }
     }
-    // The binding spells' delay (12, 30, 56) is not one of these.
+    // The binding spells' delay reads the spell id whatever the book: Heal
+    // Group is the lunar book's 30.
+    if matches!(spell.spell_id, 12 | 30 | 56) && m::attr_int(h, "entangleDelay", 0)? > h.ticks()? {
+        h.message("You have recently cast a binding spell.")?;
+        return Ok(false);
+    }
     if h.equipment(3)?.is_some() && h.equipment(3)? == Some(STAFF_OF_LIGHT) && h.random(100)? < 13 {
         h.message("Your staff negates the rune requirement of the spell.")?;
         return Ok(true);
@@ -537,7 +567,7 @@ fn within_distance(this: [i32; 3], other: [i32; 3], dist: i32) -> bool {
 
 /// `MagicSpell.castSpell(p, book, spellId, target)` for these plugins: the
 /// cast of a spell no plugin registers is `false` after the delay check.
-pub fn cast_spell<H: Host>(
+pub fn cast_spell<H: super::lunar::Host>(
     h: &mut H,
     book: SpellBook,
     spell_id: i32,
@@ -587,7 +617,7 @@ pub fn cast_spell<H: Host>(
 }
 
 /// The spell class's `cast(entity, target)`.
-fn cast<H: Host>(
+fn cast<H: super::lunar::Host>(
     h: &mut H,
     spell: &Spell,
     target: &CastTarget<H::Node, H::Ground>,
@@ -607,6 +637,11 @@ fn cast<H: Host>(
             _ => Ok(false),
         },
         Class::BountyLocate => bounty(h, spell),
+        Class::MagicImbue
+        | Class::Vengeance
+        | Class::Heal
+        | Class::StatBoost
+        | Class::StatRestore => super::lunar::cast(h, spell, target),
     }
 }
 
@@ -874,10 +909,14 @@ fn bolt_pulse<H: Host>(h: &mut H, row: usize, amount: i32) -> Result<bool> {
 }
 
 /// A pulse's `pulse()`.
-pub fn pulse<H: Host>(h: &mut H, pulse: &Pulse<H::Ground>) -> Result<bool> {
+pub fn pulse<H: super::lunar::Host>(h: &mut H, pulse: &mut Pulse<H::Ground>) -> Result<bool> {
     match pulse {
         Pulse::Bolts { row, amount } => bolt_pulse(h, *row, *amount),
         Pulse::Grab { ground, delay } => grab_pulse(h, ground, *delay),
+        Pulse::BakePie { pies, counter } => super::lunar::bake_pie_pulse(h, pies, *counter),
+        Pulse::StringJewellery { items, counter } => {
+            super::lunar::string_jewellery_pulse(h, items, counter)
+        }
     }
 }
 

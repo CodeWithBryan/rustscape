@@ -4,6 +4,8 @@
 //! recording world does (oracle/modern-spells/adapters), and every recorded
 //! call is logged in the same form; each operation's result, log,
 //! inventory and attributes must equal the original's.
+use rs09_server::world::spells::book::{SpellBook, SpellbookChangeSource};
+use rs09_server::world::spells::lunar::{self as l, Consumable, Local, Who};
 use rs09_server::world::spells::modern::{
     self as m, Attr, Error, Event, Host, ItemNode, MovementPulse, Result, Script, Strength, Target,
 };
@@ -14,9 +16,10 @@ fn bits(v: f64) -> String {
     format!("d:{:016x}", v.to_bits())
 }
 
-/// A scenery target: its id and tile.
+/// A target node: its kind ("scenery", "npc", "player"), id and tile.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scenery {
+    pub kind: &'static str,
     pub id: i32,
     pub at: [i32; 3],
 }
@@ -141,10 +144,30 @@ impl World {
             Attr::Bool(v) => json!(v),
             Attr::Str(v) => json!(v),
             Attr::Items(items) => Value::Array(items.iter().map(|(i, a)| json!([i, a])).collect()),
+            Attr::Location(at) => json!(at),
         }
     }
     fn target(&self) -> &Value {
         &self.state["target"]
+    }
+}
+
+/// A stored attribute value: an array of pairs is an item list, an array of
+/// numbers a location.
+fn attr_of(v: &Value) -> Attr {
+    match v {
+        Value::Number(n) => Attr::Int(n.as_i64().unwrap() as i32),
+        Value::Bool(b) => Attr::Bool(*b),
+        Value::String(s) => Attr::Str(s.clone()),
+        Value::Array(a) if a.first().is_some_and(|x| x.is_number()) => {
+            Attr::Location(loc(v).unwrap())
+        }
+        Value::Array(a) => Attr::Items(
+            a.iter()
+                .map(|p| (p[0].as_i64().unwrap() as i32, p[1].as_i64().unwrap() as i32))
+                .collect(),
+        ),
+        other => panic!("attribute {other}"),
     }
 }
 
@@ -203,17 +226,7 @@ impl Host for World {
     }
     fn attribute(&mut self, key: &str) -> Result<Option<Attr>> {
         self.emit(json!(["getAttribute", key]));
-        Ok(self.state["attr"].get(key).map(|v| match v {
-            Value::Number(n) => Attr::Int(n.as_i64().unwrap() as i32),
-            Value::Bool(b) => Attr::Bool(*b),
-            Value::String(s) => Attr::Str(s.clone()),
-            Value::Array(a) => Attr::Items(
-                a.iter()
-                    .map(|p| (p[0].as_i64().unwrap() as i32, p[1].as_i64().unwrap() as i32))
-                    .collect(),
-            ),
-            other => panic!("attribute {other}"),
-        }))
+        Ok(self.state["attr"].get(key).map(attr_of))
     }
     fn set_attribute(&mut self, key: &str, value: Attr) -> Result<()> {
         let v = Self::attr_json(&value);
@@ -785,7 +798,8 @@ fn cast_target(world: &World, spec: &Value) -> CastTarget<Scenery, Ground> {
         "ground" => CastTarget::Ground(ground_of(spec)),
         _ => match node(world, spec) {
             Target::Item(item) => CastTarget::Item(item),
-            Target::Node(n, id) => CastTarget::Scenery(n, id),
+            Target::Node(n, id) if n.kind == "scenery" => CastTarget::Scenery(n, id),
+            Target::Node(n, id) => CastTarget::Entity(n, id),
             Target::None => panic!("cast without a node"),
         },
     }
@@ -809,8 +823,33 @@ fn node(world: &World, spec: &Value) -> Target<Scenery> {
             let id = spec["id"].as_i64().unwrap() as i32;
             Target::Node(
                 Scenery {
+                    kind: "scenery",
                     id,
                     at: loc(&spec["at"]).unwrap(),
+                },
+                id,
+            )
+        }
+        "npc" => {
+            let id = spec["id"].as_i64().unwrap() as i32;
+            let at = loc(&world.state["npc"]["at"]).unwrap();
+            Target::Node(
+                Scenery {
+                    kind: "npc",
+                    id,
+                    at,
+                },
+                id,
+            )
+        }
+        "player" => {
+            let id = spec["id"].as_i64().unwrap() as i32;
+            let at = loc(&world.state["players"][id.to_string()]["loc"]).unwrap_or([0, 0, 0]);
+            Target::Node(
+                Scenery {
+                    kind: "player",
+                    id,
+                    at,
                 },
                 id,
             )
@@ -822,7 +861,12 @@ fn node(world: &World, spec: &Value) -> Target<Scenery> {
 fn step(world: &mut World, op: &Value) -> Result<Value> {
     let int = |k: &str| op[k].as_i64().unwrap() as i32;
     match op["op"].as_str().unwrap() {
-        "listeners" => Ok(json!(m::registrations())),
+        "listeners" => {
+            let mut keys = m::registrations();
+            keys.extend(l::registrations());
+            keys.sort();
+            Ok(json!(keys))
+        }
         "set" => {
             for (k, v) in op["state"].as_object().unwrap() {
                 world.state.insert(k.clone(), v.clone());
@@ -837,6 +881,17 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 m::run(world, found, button, kind, book, target)?;
             }
             Ok(Value::Null)
+        }
+        "altars" => Ok(json!([
+            [l::ANCIENT_ALTAR, l::LUNAR_ALTAR],
+            "SCENERY",
+            l::ALTAR_OPTIONS
+        ])),
+        "kits" => Ok(json!([[l::HUNTER_KIT], "ITEM", [l::HUNTER_KIT_OPTION]])),
+        "kit" => Ok(json!(l::hunter_kit_open(world)?)),
+        "altar" => {
+            let target = node(world, &op["node"]);
+            Ok(json!(l::pray_at_altar(world, target.id())?))
         }
         "update" => {
             // The oracle calls update on a null pulse when none was run.
@@ -884,8 +939,17 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             Ok(json!(p::cast_spell(world, book, int("spell"), &target)?))
         }
         "pulse" => {
-            let pulse = world.pulse.clone().ok_or(Error::Null)?;
-            Ok(json!(p::pulse(world, &pulse)?))
+            let mut pulse = world.pulse.clone().ok_or(Error::Null)?;
+            let result = p::pulse(world, &mut pulse);
+            world.pulse = Some(pulse);
+            Ok(json!(result?))
+        }
+        "contact" => {
+            if world.state["attr"].get("contact-caller") != Some(&json!(l::CONTACT_LAMBDA)) {
+                return Err(Error::Null);
+            }
+            l::contact_caller(world)?;
+            Ok(Value::Null)
         }
         "bolt" => Ok(json!(p::bolt_interface(world, int("button"))?)),
         "timer" => {
@@ -923,4 +987,392 @@ pub fn replay(case: &Value) -> Value {
         results.push(Value::Object(result));
     }
     Value::Array(results)
+}
+
+impl World {
+    /// The id of the entity a service acts on (0: the caster).
+    fn who_id(who: Who<'_, Scenery>) -> i64 {
+        match who {
+            Who::Caster => 0,
+            Who::Other(n) => n.id as i64,
+        }
+    }
+    /// A call on an entity: the caster's rows as they are, another
+    /// player's prefixed with "other" and its id.
+    fn emit_as(&mut self, who: Who<'_, Scenery>, row: Value) {
+        match who {
+            Who::Caster => self.emit(row),
+            Who::Other(n) => {
+                let mut full = vec![json!("other"), json!(n.id)];
+                full.extend(row.as_array().unwrap().iter().cloned());
+                self.emit(Value::Array(full));
+            }
+        }
+    }
+    fn st(&mut self, who: Who<'_, Scenery>) -> &mut Map<String, Value> {
+        match who {
+            Who::Caster => &mut self.state,
+            Who::Other(n) => self.state["players"][n.id.to_string()]
+                .as_object_mut()
+                .unwrap(),
+        }
+    }
+    fn flag_of(&mut self, who: Who<'_, Scenery>, key: &str) -> bool {
+        self.st(who).get(key) == Some(&Value::Bool(true))
+    }
+    fn num_of(&mut self, who: Who<'_, Scenery>, key: &str) -> i32 {
+        self.st(who)[key].as_i64().unwrap() as i32
+    }
+    fn declared_of(&mut self, who: Who<'_, Scenery>, key: &str, skill: i32) -> i32 {
+        self.st(who)[key]
+            .get(skill.to_string())
+            .map_or(1, |v| v.as_i64().unwrap() as i32)
+    }
+}
+
+impl l::Host for World {
+    fn is_player_node(&mut self, node: &Scenery) -> bool {
+        node.kind == "player"
+    }
+    fn username(&mut self, who: Who<'_, Scenery>) -> Result<String> {
+        let id = Self::who_id(who);
+        Ok(self
+            .st(who)
+            .get("username")
+            .and_then(|v| v.as_str())
+            .map_or_else(|| format!("player{id}"), str::to_string))
+    }
+    fn location_of(&mut self, who: Who<'_, Scenery>) -> Result<[i32; 3]> {
+        loc(&self.st(who)["loc"]).ok_or(Error::Null)
+    }
+    fn local_players(&mut self, at: [i32; 3], distance: i32) -> Result<Vec<Local<Scenery>>> {
+        self.emit(json!(["localPlayers", at, distance]));
+        let ids: Vec<i32> = self.state["local"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_i64().unwrap() as i32)
+            .collect();
+        Ok(ids
+            .into_iter()
+            .map(|id| {
+                if id == 0 {
+                    Local::Caster
+                } else {
+                    let at =
+                        loc(&self.state["players"][id.to_string()]["loc"]).unwrap_or([0, 0, 0]);
+                    Local::Other(Scenery {
+                        kind: "player",
+                        id,
+                        at,
+                    })
+                }
+            })
+            .collect())
+    }
+    fn active(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
+        self.emit_as(who, json!(["active"]));
+        Ok(self.flag_of(who, "active"))
+    }
+    fn interaction_locked_of(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
+        self.emit_as(who, json!(["interactionLocked"]));
+        Ok(self.flag_of(who, "interactionLocked"))
+    }
+    fn accept_aid(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
+        self.emit_as(who, json!(["acceptAid"]));
+        Ok(self.flag_of(who, "acceptAid"))
+    }
+    fn tele_blocked_of(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
+        self.emit_as(who, json!(["teleBlocked"]));
+        Ok(self.flag_of(who, "teleBlocked"))
+    }
+    fn ironman(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
+        self.emit_as(who, json!(["ironman"]));
+        Ok(self.flag_of(who, "ironman"))
+    }
+    fn attribute_of(&mut self, who: Who<'_, Scenery>, key: &str) -> Result<Option<Attr>> {
+        self.emit_as(who, json!(["getAttribute", key]));
+        Ok(self.st(who)["attr"].get(key).map(attr_of))
+    }
+    fn set_attribute_of(&mut self, who: Who<'_, Scenery>, key: &str, value: Attr) -> Result<()> {
+        let v = Self::attr_json(&value);
+        self.emit_as(who, json!(["setAttribute", key, v]));
+        self.st(who)["attr"]
+            .as_object_mut()
+            .unwrap()
+            .insert(key.into(), v);
+        Ok(())
+    }
+    fn open_interface_of(&mut self, who: Who<'_, Scenery>, id: i32) -> Result<()> {
+        self.emit_as(who, json!(["openInterface", id]));
+        Ok(())
+    }
+    fn interface_text(
+        &mut self,
+        who: Who<'_, Scenery>,
+        text: &str,
+        iface: i32,
+        child: i32,
+    ) -> Result<()> {
+        self.emit_as(who, json!(["interfaceText", text, iface, child]));
+        Ok(())
+    }
+    fn open_single_tab(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["openSingleTab", id]));
+        Ok(())
+    }
+    fn poisoned(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
+        self.emit_as(who, json!(["isPoisoned"]));
+        Ok(self.flag_of(who, "poisoned"))
+    }
+    fn cure_poison(&mut self, who: Who<'_, Scenery>) -> Result<()> {
+        self.emit_as(who, json!(["curePoison"]));
+        Ok(())
+    }
+    fn api_message_of(&mut self, who: Who<'_, Scenery>, text: &str) -> Result<()> {
+        self.emit_as(who, json!(["sendMessage", text]));
+        Ok(())
+    }
+    fn visualize_of(
+        &mut self,
+        who: Who<'_, Scenery>,
+        a: m::Animation,
+        g: m::Graphics,
+    ) -> Result<()> {
+        self.emit_as(
+            who,
+            json!(["visualize", a.id, a.priority, g.id, g.height, g.delay]),
+        );
+        Ok(())
+    }
+    fn graphics_of(&mut self, who: Who<'_, Scenery>, g: m::Graphics) -> Result<()> {
+        self.emit_as(who, json!(["graphics", [g.id, g.height, g.delay]]));
+        Ok(())
+    }
+    fn face_entity(&mut self, _: Who<'_, Scenery>, id: i32) -> Result<()> {
+        self.emit(json!(["faceEntity", id]));
+        Ok(())
+    }
+    fn lifepoints(&mut self, who: Who<'_, Scenery>) -> Result<i32> {
+        self.emit_as(who, json!(["lifepoints"]));
+        Ok(self.num_of(who, "lifepoints"))
+    }
+    fn maximum_lifepoints(&mut self, who: Who<'_, Scenery>) -> Result<i32> {
+        self.emit_as(who, json!(["maxLifepoints"]));
+        Ok(self.num_of(who, "maxLifepoints"))
+    }
+    fn level_of(&mut self, who: Who<'_, Scenery>, skill: i32) -> Result<i32> {
+        self.emit_as(who, json!(["level", skill]));
+        Ok(self.declared_of(who, "levels", skill))
+    }
+    fn static_level(&mut self, who: Who<'_, Scenery>, skill: i32) -> Result<i32> {
+        self.emit_as(who, json!(["staticLevel", skill]));
+        Ok(self.declared_of(who, "static", skill))
+    }
+    fn heal(&mut self, who: Who<'_, Scenery>, amount: i32) -> Result<()> {
+        self.emit_as(who, json!(["heal", amount]));
+        Ok(())
+    }
+    fn impact(&mut self, amount: i32) -> Result<()> {
+        self.emit(json!(["impact", amount]));
+        Ok(())
+    }
+    fn manual_hit(&mut self, amount: i32, kind: Option<&str>) -> Result<()> {
+        self.emit(json!(["manualHit", amount, kind]));
+        Ok(())
+    }
+    fn run_energy(&mut self, who: Who<'_, Scenery>) -> Result<f64> {
+        self.emit_as(who, json!(["runEnergy"]));
+        Ok(self.st(who)["run"].as_f64().unwrap())
+    }
+    fn set_run_energy(&mut self, who: Who<'_, Scenery>, value: f64) -> Result<()> {
+        self.emit_as(who, json!(["setRunEnergy", bits(value)]));
+        self.st(who).insert("run".into(), json!(value));
+        Ok(())
+    }
+    fn special_energy(&mut self, who: Who<'_, Scenery>) -> Result<i32> {
+        self.emit_as(who, json!(["specialEnergy"]));
+        Ok(self.num_of(who, "spec"))
+    }
+    fn set_special_energy(&mut self, who: Who<'_, Scenery>, value: i32) -> Result<()> {
+        self.emit_as(who, json!(["setSpecialEnergy", value]));
+        self.st(who).insert("spec".into(), json!(value));
+        Ok(())
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        self.emit(json!(["freeSlots"]));
+        Ok(self.number("freeSlots"))
+    }
+    fn remove_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["removeItem", id, amount, "INVENTORY"]));
+        Ok(self.take(id, amount))
+    }
+    fn random_double(&mut self, max: f64) -> Result<f64> {
+        self.emit(json!(["randomDouble", bits(max)]));
+        let doubles = self
+            .state
+            .get_mut("doubles")
+            .unwrap()
+            .as_array_mut()
+            .unwrap();
+        Ok(doubles.remove(0).as_f64().unwrap())
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["animationDuration", id]));
+        Ok(self.state["durations"]
+            .get(id.to_string())
+            .map_or(1, |v| v.as_i64().unwrap() as i32))
+    }
+    fn delay_entity(&mut self, ticks: i32) -> Result<()> {
+        self.emit(json!(["delayEntity", ticks]));
+        Ok(())
+    }
+    fn send_graphics(&mut self, id: i32, at: [i32; 3]) -> Result<()> {
+        self.emit(json!(["sendGraphics", id, at]));
+        Ok(())
+    }
+    fn reset_animator(&mut self) -> Result<()> {
+        self.emit(json!(["resetAnimator"]));
+        Ok(())
+    }
+    fn get_or_start_timer(&mut self, identifier: &str) -> Result<()> {
+        self.emit(json!(["getOrStartTimer", identifier]));
+        Ok(())
+    }
+    fn heal_amount(&mut self) -> Result<i32> {
+        self.emit(json!(["healAmount"]));
+        Ok(self.number("healAmount"))
+    }
+    fn teleport_as(&mut self, at: [i32; 3], kind: &str) -> Result<bool> {
+        self.emit(json!(["teleport", at, kind]));
+        Ok(self.flag("teleportSent"))
+    }
+    fn pulse_delay(&mut self, ticks: i32) -> Result<()> {
+        self.emit(json!(["pulseDelay", ticks]));
+        Ok(())
+    }
+    fn compost_bin(&mut self, _: &Scenery) -> Result<bool> {
+        self.emit(json!(["compostBin"]));
+        Ok(self.flag("compostBin"))
+    }
+    fn compost_bin_id(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["compostBinId", id]));
+        Ok(self.flag("compostBin"))
+    }
+    fn farming_patch(&mut self, _: &Scenery) -> Result<bool> {
+        self.emit(json!(["farmingPatch"]));
+        Ok(self.flag("farmingPatch"))
+    }
+    fn patch_for(&mut self) -> Result<()> {
+        self.emit(json!(["patchFor"]));
+        Ok(())
+    }
+    fn patch(&mut self, query: &str) -> Result<bool> {
+        self.emit(json!(["patch", query]));
+        Ok(self.listed("patch", query))
+    }
+    fn cure_disease(&mut self) -> Result<()> {
+        self.emit(json!(["cureDisease"]));
+        Ok(())
+    }
+    fn supercompost(&mut self) -> Result<()> {
+        self.emit(json!(["compost", "SUPERCOMPOST"]));
+        Ok(())
+    }
+    fn npc_name(&mut self, _: &Scenery) -> Result<String> {
+        self.emit(json!(["npcName"]));
+        Ok(self.state["npc"]["name"].as_str().unwrap().to_string())
+    }
+    fn npc_combat_level(&mut self, _: &Scenery) -> Result<i32> {
+        self.emit(json!(["npcCombatLevel"]));
+        Ok(self.state["npc"]["level"].as_i64().unwrap() as i32)
+    }
+    fn npc_lifepoints(&mut self, _: &Scenery) -> Result<Option<String>> {
+        self.emit(json!(["npcLifepoints"]));
+        Ok(match &self.state["npc"]["lifepoints"] {
+            Value::Null => None,
+            Value::String(s) => Some(s.clone()),
+            other => Some(other.to_string()),
+        })
+    }
+    fn npc_max_hit(&mut self, _: &Scenery) -> Result<i32> {
+        self.emit(json!(["npcMaxHit"]));
+        Ok(self.state["npc"]["maxHit"].as_i64().unwrap() as i32)
+    }
+    fn npc_poison_immune(&mut self, _: &Scenery) -> Result<bool> {
+        self.emit(json!(["poisonImmune"]));
+        Ok(self.state["npc"]["poisonImmune"] == Value::Bool(true))
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["addItemOrDrop", id, amount]));
+        self.put(id, amount);
+        Ok(())
+    }
+    fn prayer_points(&mut self) -> Result<f64> {
+        self.emit(json!(["prayerPoints"]));
+        Ok(self.state["prayer"].as_f64().unwrap())
+    }
+    fn decrement_prayer_points(&mut self, amount: f64) -> Result<()> {
+        self.emit(json!(["decrementPrayer", bits(amount)]));
+        Ok(())
+    }
+    fn weapon_interface(&mut self) -> Result<bool> {
+        self.emit(json!(["extension", "WeaponInterface"]));
+        Ok(self.flag("weaponInterface"))
+    }
+    fn select_auto_spell(&mut self, button: i32, adjust: bool, forced: bool) -> Result<()> {
+        self.emit(json!(["selectAutoSpell", button, adjust, forced]));
+        Ok(())
+    }
+    fn spellbook_change(
+        &mut self,
+        old: SpellBook,
+        new: SpellBook,
+        source: SpellbookChangeSource,
+    ) -> Result<()> {
+        let source = match source {
+            SpellbookChangeSource::Altar => "ALTAR",
+            SpellbookChangeSource::MagicCapePerk => "MAGIC_CAPE_PERK",
+            SpellbookChangeSource::SpellbookSwapCast => "SPELLBOOK_SWAP_CAST",
+            SpellbookChangeSource::SpellbookSwapRestore => "SPELLBOOK_SWAP_RESTORE",
+        };
+        self.emit(json!([
+            "dispatch",
+            ["SpellbookChangeEvent", old.name(), new.name(), source]
+        ]));
+        Ok(())
+    }
+    fn set_spell_book(&mut self, book: SpellBook) -> Result<()> {
+        self.emit(json!(["setSpellBook", book.interface_id()]));
+        self.state.insert("book".into(), json!(book.interface_id()));
+        Ok(())
+    }
+    fn update_spell_book(&mut self) -> Result<()> {
+        self.emit(json!(["updateSpellBook"]));
+        Ok(())
+    }
+    fn consumable(&mut self, id: i32) -> Result<Option<Consumable>> {
+        self.emit(json!(["consumable", id]));
+        let Some(name) = self.state["consumables"]
+            .get(id.to_string())
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+        else {
+            return Ok(None);
+        };
+        if name == "FOOD" {
+            return Ok(Some(Consumable::Other));
+        }
+        let ids = self.state["potions"][&name]["ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_i64().unwrap() as i32)
+            .collect();
+        Ok(Some(Consumable::Potion { name, ids }))
+    }
+    fn potion_effect(&mut self, who: Who<'_, Scenery>, potion: &str) -> Result<()> {
+        self.emit_as(who, json!(["potionEffect", potion]));
+        Ok(())
+    }
 }

@@ -12,9 +12,9 @@ import java.util.ArrayList;
 import oracle.W;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
-/** Adapter: the entity members the sources call, recorded; attribute values live in the case's "attr". */
+/** Adapter: the entity members the sources call, recorded; attribute values live in the entity's "attr" (the case's, or another player's). */
 public abstract class Entity extends Node {
-    /** A stored value as the case holds it: an item list becomes [[id, amount], ...]. */
+    /** A stored value as the case holds it: an item list becomes [[id, amount], ...], a location [x, y, z], a lambda its class name. */
     @SuppressWarnings("unchecked")
     public static Object json(Object value) {
         if (value instanceof ArrayList) {
@@ -22,17 +22,21 @@ public abstract class Entity extends Node {
             for (Object o : (ArrayList<?>) value) a.add(((Item) o).json());
             return a;
         }
+        if (value instanceof core.game.world.map.Location) return ((core.game.world.map.Location) value).json();
+        if (value instanceof kotlin.Function) return value.getClass().getName();
         return value;
     }
+    private JSONObject attrs() { return (JSONObject) W.stateOf(this).get("attr"); }
     @SuppressWarnings("unchecked")
     public void setAttribute(String key, Object value) {
-        W.emit("setAttribute", key, json(value));
-        W.object("attr").put(key, json(value));
+        W.emitAs(this, "setAttribute", key, json(value));
+        if (value instanceof kotlin.Function) W.lambdas.put(key, value);
+        attrs().put(key, json(value));
     }
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key, T fallback) {
-        W.emit("getAttribute", key);
-        Object value = W.object("attr").get(key);
+        W.emitAs(this, "getAttribute", key);
+        Object value = attrs().get(key);
         if (value == null) return fallback;
         if (value instanceof Number) return (T) (Object) ((Number) value).intValue();
         if (value instanceof JSONArray) {
@@ -45,37 +49,39 @@ public abstract class Entity extends Node {
         }
         return (T) value;
     }
-    public void removeAttribute(String key) { W.emit("removeAttribute", key); W.object("attr").remove(key); }
+    public void removeAttribute(String key) { W.emitAs(this, "removeAttribute", key); attrs().remove(key); }
     public boolean visualize(Animation animation, Graphics graphics) {
-        W.emit("visualize", animation.getId(), animation.getPriority().name(), graphics.getId(), graphics.getHeight(), graphics.getDelay());
+        W.emitAs(this, "visualize", animation.getId(), animation.getPriority().name(), graphics.getId(), graphics.getHeight(), graphics.getDelay());
         return true;
     }
-    public void lock(int ticks) { W.emit("lock", ticks); }
-    public void faceLocation(core.game.world.map.Location location) { W.emit("faceLocation", location == null ? null : location.json()); }
-    public void face(Entity entity) { W.emit("faceEntity", entity.getId()); }
+    public void lock(int ticks) { W.emitAs(this, "lock", ticks); }
+    public void faceLocation(core.game.world.map.Location location) { W.emitAs(this, "faceLocation", location == null ? null : location.json()); }
+    public void face(Entity entity) { W.emitAs(this, "faceEntity", entity.getId()); }
     /** faceTemporary(entity, ticks): the target's id. */
-    public boolean faceTemporary(Entity entity, int ticks) { W.emit("faceTemporary", entity.getId(), ticks); return true; }
+    public boolean faceTemporary(Entity entity, int ticks) { W.emitAs(this, "faceTemporary", entity.getId(), ticks); return true; }
     /** graphics(graphics): null is recorded as null. */
     public boolean graphics(Graphics graphics) {
-        W.emit("graphics", graphics == null ? null : row(graphics.getId(), graphics.getHeight(), graphics.getDelay()));
+        W.emitAs(this, "graphics", graphics == null ? null : row(graphics.getId(), graphics.getHeight(), graphics.getDelay()));
         return true;
     }
     /** animate(animation): null is recorded as null. */
     public boolean animate(Animation animation) {
-        W.emit("animate", animation == null ? null : row(animation.getId(), animation.getPriority().name()));
+        W.emitAs(this, "animate", animation == null ? null : row(animation.getId(), animation.getPriority().name()));
         return true;
     }
     @SuppressWarnings("unchecked")
     private static JSONArray row(Object... values) { JSONArray a = new JSONArray(); for (Object v : values) a.add(v); return a; }
-    public Skills getSkills() { return new Skills(); }
-    public ActionLocks getLocks() { return new ActionLocks(); }
+    public Skills getSkills() { return new Skills(this); }
+    public ActionLocks getLocks() { return new ActionLocks(this); }
     public TeleportManager getTeleporter() { return new TeleportManager(); }
     public Properties getProperties() { return new Properties(); }
-    public Player asPlayer() { return (Player) this; }
+    public core.game.node.entity.combat.ImpactHandler getImpactHandler() { return new core.game.node.entity.combat.ImpactHandler(this); }
     /** getExtension(clazz): the case's bounty hunter activity, the only extension the sources ask for. */
     @SuppressWarnings("unchecked")
     public <T> T getExtension(Class<T> clazz) {
         W.emit("extension", clazz.getSimpleName());
+        if (clazz == core.game.node.entity.combat.equipment.WeaponInterface.class)
+            return W.flag("weaponInterface") ? (T) new core.game.node.entity.combat.equipment.WeaponInterface() : null;
         if (!(W.state.get("bounty") instanceof JSONObject)) return null;
         return (T) new content.minigame.bountyhunter.BountyHunterActivity((JSONObject) W.state.get("bounty"));
     }

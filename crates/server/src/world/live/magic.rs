@@ -72,6 +72,12 @@ pub struct MagicWorld {
         P,
         crate::world::spells::plugins::Pulse<crate::world::ground_item::Handle>,
     )>,
+    /// The plugin pulse whose body is running (a lunar pulse's
+    /// `setDelay`).
+    pub current_plugin_pulse: Option<pulses::Handle>,
+    /// The `FarmingPatch.forObject` a lunar farming spell found
+    /// (`fPatch`), read by its `getPatchFor` and patch calls.
+    pub lunar_patch: Option<crate::world::farming::FarmingPatch>,
 }
 
 impl Default for MagicWorld {
@@ -84,6 +90,8 @@ impl Default for MagicWorld {
             teleporters: HashMap::new(),
             teleports: Vec::new(),
             plugin_pulses: Vec::new(),
+            current_plugin_pulse: None,
+            lunar_patch: None,
         }
     }
 }
@@ -1119,11 +1127,6 @@ pub fn refused_registration(book: SpellBook, button: i32) -> Option<&'static str
     Some(match (book, button) {
         (SpellBook::Modern, 54 | 59 | 62) => "TeleotherSpells",
         (SpellBook::Ancient, 20..=28) => "AncientTeleportPlugin (the ancient teleports)",
-        (SpellBook::Lunar, 13) => "MagicImbueSpell",
-        (SpellBook::Lunar, 14 | 19) => "VengeanceSpell",
-        (SpellBook::Lunar, 26) => "StatBoostSpell",
-        (SpellBook::Lunar, 27) => "StatRestoreSpell",
-        (SpellBook::Lunar, 29 | 30) => "HealSpell",
         _ => return None,
     })
 }
