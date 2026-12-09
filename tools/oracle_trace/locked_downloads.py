@@ -126,7 +126,9 @@ def download(entry):
             try:
                 data = read(url)
             except Exception as error:
-                if not transient(error):
+                # Any HTTP status is that source's answer (a mirror may lack
+                # a file): try the next one. Only other errors are fatal.
+                if not (transient(error) or isinstance(error, urllib.error.HTTPError)):
                     raise
                 failures.append((url, error))
                 continue
