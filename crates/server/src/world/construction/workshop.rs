@@ -111,6 +111,22 @@ pub enum Script {
     Upgrade { object: Scenery, decoration: usize },
     /// `unseat`'s SOFT script: the standing forceMove.
     Stand { direction: i32, standing: i32 },
+    /// StoveInteraction's SOFT script of `secondsToTicks(10)`: the stove
+    /// the kettle was put on and its index in `valid_stoves`.
+    Kettle { stove: Scenery, index: usize },
+    /// MountedGlory's SOFT script: the teleport of TELEPORTS' index.
+    Glory { index: usize },
+}
+
+impl Script {
+    /// The `queueScript` delay: StoveInteraction's `secondsToTicks(10)`,
+    /// the workshop's 0.
+    pub fn delay(&self) -> i32 {
+        match self {
+            Script::Kettle { .. } => super::kitchen::BOIL_TICKS,
+            _ => 0,
+        }
+    }
 }
 
 /// What a script's stage returns: `stopExecuting` or `delayScript(ticks)`.
@@ -166,6 +182,17 @@ pub trait Workshop: Furnish {
     fn current_animation(&mut self, player: &Self::P) -> Result<Option<i32>>;
     /// `animationFinished(player)`.
     fn animation_finished(&mut self, player: &Self::P) -> Result<bool>;
+    /// `visualize(player, Animation(anim), Graphics(id, height, delay))`.
+    fn visualize(
+        &mut self,
+        player: &Self::P,
+        anim: i32,
+        id: i32,
+        height: i32,
+        delay: i32,
+    ) -> Result<()>;
+    /// `playGlobalAudio(location, id)` (delay 0, one loop, radius 8).
+    fn global_audio(&mut self, location: &Location, id: i32) -> Result<()>;
 }
 
 /// `BuildHotspot.valueOf(name)`.
@@ -494,12 +521,16 @@ pub fn script<W: Workshop>(
             host.force_move(player, &start, &dest, *direction, *standing, Arrival::Stood)?;
             Ok(Next::Stop)
         }
+        Script::Kettle { stove, index } => {
+            super::kitchen::kettle_boils(host, player, stove, *index)
+        }
+        Script::Glory { index } => super::halls::glory_script(host, player, *index, stage),
     }
 }
 
 /// `replaceScenery(object, id, -1)`: SceneryBuilder.replace with the
 /// object's rotation, shape and location, then the object inactive.
-fn replace_scenery<W: Workshop>(host: &mut W, object: &Scenery, id: i32) -> Result<()> {
+pub(super) fn replace_scenery<W: Workshop>(host: &mut W, object: &Scenery, id: i32) -> Result<()> {
     let (_, location, rotation, shape) = object_parts(object);
     host.with_world(|world, _| {
         super::build::replace(world, object, id, rotation, shape, location)

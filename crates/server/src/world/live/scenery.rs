@@ -153,6 +153,10 @@ pub enum SceneryPlugin {
     /// ClockPlugin, ShavingStandHandler, WardrobeHandler and CombatRing
     /// (super::bedroom).
     HouseBedroom,
+    /// StorageOptionPlugin (super::storage).
+    HouseStorage,
+    /// ToolsPlugin and ClockmakersBenchPlugin (super::benches).
+    HouseBenches,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -185,6 +189,8 @@ impl SceneryPlugin {
             Self::HouseStairs => crate::world::construction::stairs::CLASS,
             Self::HouseSeats => crate::world::construction::seats::CHAIR_CLASS,
             Self::HouseBedroom => crate::world::construction::bedroom::CLOCK_CLASS,
+            Self::HouseStorage => crate::world::construction::storage::OPTION_CLASS,
+            Self::HouseBenches => crate::world::construction::benches::TOOLS_CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -215,7 +221,9 @@ impl SceneryPlugin {
             | Self::HousePortalChamber
             | Self::HouseStairs
             | Self::HouseSeats
-            | Self::HouseBedroom => true,
+            | Self::HouseBedroom
+            | Self::HouseStorage
+            | Self::HouseBenches => true,
             // HunterPlugin.isWalk(): false.
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
@@ -250,7 +258,9 @@ impl SceneryPlugin {
             | Self::HousePortalChamber
             | Self::HouseStairs
             | Self::HouseSeats
-            | Self::HouseBedroom => false,
+            | Self::HouseBedroom
+            | Self::HouseStorage
+            | Self::HouseBenches => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
@@ -286,7 +296,9 @@ impl SceneryPlugin {
             | Self::HousePortalChamber
             | Self::HouseStairs
             | Self::HouseSeats
-            | Self::HouseBedroom => true,
+            | Self::HouseBedroom
+            | Self::HouseStorage
+            | Self::HouseBenches => true,
             Self::Runecrafting => true,
         }
     }
@@ -429,6 +441,12 @@ impl WalkHost<'_> {
         }
         if handler.value::<super::bedroom::BedroomPlugin>().is_some() {
             return Ok(SceneryPlugin::HouseBedroom);
+        }
+        if handler.value::<super::storage::StoragePlugin>().is_some() {
+            return Ok(SceneryPlugin::HouseStorage);
+        }
+        if handler.value::<super::benches::BenchesPlugin>().is_some() {
+            return Ok(SceneryPlugin::HouseBenches);
         }
         if handler.value::<super::study::StudyPlugin>().is_some() {
             return Ok(if handler.label() == super::study::TELESCOPE_CLASS {

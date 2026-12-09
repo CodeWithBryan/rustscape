@@ -2204,6 +2204,20 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // ToolsPlugin.handle and ClockmakersBenchPlugin.handle.
+                super::scenery::SceneryPlugin::HouseBenches => match call.target.as_ref() {
+                    Some(object) => self
+                        .benches_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // StorageOptionPlugin.handle.
+                super::scenery::SceneryPlugin::HouseStorage => match call.target.as_ref() {
+                    Some(object) => self
+                        .storage_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // ChairBenchPlugin.handle and FireplacePlugin.handle.
                 super::scenery::SceneryPlugin::HouseSeats => match call.target.as_ref() {
                     Some(object) => self

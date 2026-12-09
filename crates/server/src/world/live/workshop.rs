@@ -44,6 +44,10 @@ const FLATPACK_LAMBDA: &str =
     "content.global.skill.construction.FlatpackListener$defineListeners$1";
 const SCRIPT_LAMBDA: &str =
     "content.global.skill.construction.decoration.workshop.WorkbenchListeners$defineListeners$1$1";
+const KETTLE_LAMBDA: &str =
+    "content.global.skill.construction.decoration.kitchen.StoveInteraction$defineListeners$1$1";
+const GLORY_LAMBDA: &str =
+    "content.global.skill.construction.decoration.questhall.MountedGlory$mountedGloryAction$1";
 const SEATED_PULSE: &str = "content.global.skill.construction.decoration.StaySeated";
 
 /// WorkbenchListeners' two `on` lambdas.
@@ -135,9 +139,15 @@ impl Workshop for Visitor<'_> {
             Script::OpenWorkbench => crate::scripts::Strength::Weak,
             _ => crate::scripts::Strength::Soft,
         };
-        let function = Function::new(FunctionKind::Void, SCRIPT_LAMBDA, Queued::Workshop(script));
+        let delay = script.delay();
+        let lambda = match script {
+            Script::Kettle { .. } => KETTLE_LAMBDA,
+            Script::Glory { .. } => GLORY_LAMBDA,
+            _ => SCRIPT_LAMBDA,
+        };
+        let function = Function::new(FunctionKind::Void, lambda, Queued::Workshop(script));
         self.live
-            .script_call(player, ScriptCall::Queue(function, 0, strength, false))
+            .script_call(player, ScriptCall::Queue(function, delay, strength, false))
             .map(|_| ())
             .map_err(fail)
     }
@@ -249,6 +259,17 @@ impl Workshop for Visitor<'_> {
         // clocks[ANIMATION_END] < GameWorld.ticks.
         let end = self.live.script_clock(player, 1).map_err(fail)?;
         Ok(end < self.live.inner.ticks)
+    }
+    fn visualize(&mut self, player: &P, anim: i32, id: i32, height: i32, delay: i32) -> Result<()> {
+        let graphics = crate::world::animation::Graphics::new(id, height, delay);
+        self.live
+            .entity_visualize(player, Some(Animation::new(anim)), Some(graphics))
+            .map_err(fail)
+    }
+    fn global_audio(&mut self, location: &Location, id: i32) -> Result<()> {
+        self.live
+            .global_audio_full(location.clone(), id, 0, 1, 8)
+            .map_err(fail)
     }
 }
 
