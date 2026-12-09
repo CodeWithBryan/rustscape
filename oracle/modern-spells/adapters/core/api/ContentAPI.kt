@@ -20,9 +20,14 @@ fun setAttribute(entity: Entity, attribute: String, value: Any) { entity.setAttr
 fun removeAttribute(entity: Entity, attribute: String) { entity.removeAttribute(attribute) }
 fun sendDialogue(player: Player, message: String) { W.emit("dialogue", message) }
 fun sendMessage(player: Player, message: String) { W.emitAs(player, "sendMessage", message) }
+@JvmOverloads
 fun hasRequirement(player: Player, quest: Quests, message: Boolean = true): Boolean {
     W.emit("hasRequirement", quest.questName, message)
     return W.listed("quests", quest.questName)
+}
+fun isQuestComplete(player: Player, quest: Quests): Boolean {
+    W.emit("isQuestComplete", quest.questName)
+    return W.listed("completed", quest.questName)
 }
 fun getItemFromEquipment(player: Player, slot: EquipmentSlot): Item? = player.equipment.get(slot.ordinal)
 fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean { W.emit("inInventory", id, amount); return W.amountOf(id) >= amount }
