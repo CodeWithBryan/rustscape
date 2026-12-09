@@ -501,6 +501,9 @@ impl l::Host for ModernHost<'_> {
             .npc_poison_immune(&P(npc.clone()))
             .map_err(Error::Binding)
     }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.api(|h, n| api::items::add_item_or_drop(h, n, id, amount))
+    }
     fn prayer_points(&mut self) -> Result<f64> {
         let p = self.p.clone();
         self.live
@@ -651,5 +654,50 @@ impl super::host::Live {
         let result = l::pray_at_altar(&mut host, id);
         self.inner.drain(&p);
         result.map_err(|e| format!("MagicAltarListener: {e:?}"))
+    }
+}
+
+/// `HunterKitInteraction`'s `on(Items.HUNTER_KIT_11159, ITEM, "open")` lambda.
+pub struct HunterKitOpen;
+impl crate::world::component_objects::NativeObject for HunterKitOpen {}
+
+/// HunterKitInteraction's class (LunarData.kt).
+pub const HUNTER_KIT_LISTENER: &str = "content.global.skill.magic.lunar.HunterKitInteraction";
+
+impl super::host::Live {
+    /// `HunterKitInteraction.defineListeners`: its one registration.
+    pub fn define_hunter_kit_listener(&mut self) -> std::result::Result<(), String> {
+        use crate::world::interaction_listeners::{self as listeners, Function, FunctionKind};
+        let option: Vec<u16> = l::HUNTER_KIT_OPTION.encode_utf16().collect();
+        self.item_actions
+            .listeners
+            .clone()
+            .add_ids(
+                &super::global::RootCasing,
+                &[l::HUNTER_KIT],
+                listeners::Kind::Item.ordinal(),
+                &[option],
+                Function::new(
+                    FunctionKind::On,
+                    format!("{HUNTER_KIT_LISTENER}$defineListeners$1"),
+                    HunterKitOpen,
+                ),
+            )
+            .map_err(|e| format!("{HUNTER_KIT_LISTENER}: {e:?}"))
+    }
+
+    /// The kit's "open" on a player.
+    pub fn hunter_kit_open(&mut self, player: &Node) -> std::result::Result<bool, String> {
+        let Node::Player(player) = player else {
+            return Err("HunterKitInteraction's option of a node that is not a player".into());
+        };
+        let p = P(player.clone());
+        let mut host = ModernHost {
+            live: self,
+            p: p.clone(),
+        };
+        let result = l::hunter_kit_open(&mut host);
+        self.inner.drain(&p);
+        result.map_err(|e| format!("HunterKitInteraction: {e:?}"))
     }
 }

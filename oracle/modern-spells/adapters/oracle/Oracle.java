@@ -136,8 +136,15 @@ public final class Oracle {
                 // MagicAltarListener.defineListeners: its one registration.
                 new content.global.skill.magic.MagicAltarListener().defineListeners();
                 return W.registration;
+            case "kits":
+                // HunterKitInteraction.defineListeners: its one registration.
+                new content.global.skill.magic.lunar.HunterKitInteraction().defineListeners();
+                return W.registration;
+            case "kit":
+                new content.global.skill.magic.lunar.HunterKitInteraction().defineListeners();
+                return W.interaction.invoke(PLAYER, node(op.get("node")));
             case "altar":
-                if (W.interaction == null) new content.global.skill.magic.MagicAltarListener().defineListeners();
+                new content.global.skill.magic.MagicAltarListener().defineListeners();
                 return W.interaction.invoke(PLAYER, node(op.get("node")));
             case "run":
                 SpellListeners.run(((Number) op.get("button")).intValue(), ((Number) op.get("type")).intValue(), (String) op.get("book"), PLAYER, node(op.get("node")));

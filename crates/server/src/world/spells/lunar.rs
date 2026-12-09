@@ -186,6 +186,8 @@ pub trait Host: p::Host {
     /// `npc.isPoisonImmune` ("poisonImmune").
     fn npc_poison_immune(&mut self, node: &Self::Node) -> Result<bool>;
 
+    /// ContentAPI `addItemOrDrop(player, id, amount)` ("addItemOrDrop").
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()>;
     /// `player.skills.prayerPoints` ("prayerPoints").
     fn prayer_points(&mut self) -> Result<f64>;
     /// `player.skills.decrementPrayerPoints(amount)` ("decrementPrayer").
@@ -1859,4 +1861,24 @@ fn swap_spell_book<H: Host>(h: &mut H, altar: i32) -> Result<()> {
     h.api_message(text)?;
     h.set_spell_book(new)?;
     h.update_spell_book()
+}
+
+// ------------------------------------------------------------ hunter kit
+
+/// `HunterKitInteraction`'s option: `on(Items.HUNTER_KIT_11159, ITEM, "open")`.
+pub const HUNTER_KIT_OPTION: &str = "open";
+
+/// `HunterKitInteraction`'s "open": six free slots, then the kit's removal
+/// and each of its contents added or dropped.
+pub fn hunter_kit_open<H: Host>(h: &mut H) -> Result<bool> {
+    if h.free_slots()? < 6 {
+        h.api_message("You don't have enough inventory space.")?;
+        return Ok(false);
+    }
+    if h.remove_item(HUNTER_KIT, 1)? {
+        for item in HUNTER_KIT_CONTENTS {
+            h.add_item_or_drop(item, 1)?;
+        }
+    }
+    Ok(true)
 }

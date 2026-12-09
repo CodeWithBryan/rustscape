@@ -1114,6 +1114,7 @@ impl super::super::host::Live {
         let mut burner = false;
         let mut altar = false;
         let mut magic_altar = false;
+        let mut hunter_kit = false;
         let mut ruins = false;
         let mut abyss = false;
         let mut enchanting = false;
@@ -1217,6 +1218,9 @@ impl super::super::host::Live {
             }
             if name == super::super::lunar_spells::MAGIC_ALTAR_LISTENER {
                 magic_altar = true;
+            }
+            if name == super::super::lunar_spells::HUNTER_KIT_LISTENER {
+                hunter_kit = true;
             }
             if name == crate::world::runecrafting::enchant::LISTENER_CLASS {
                 enchanting = true;
@@ -1501,6 +1505,11 @@ impl super::super::host::Live {
             // MagicAltarListener.defineListeners (super::super::lunar_spells):
             // its two altars are no other listener's.
             self.define_magic_altar_listener()?;
+        }
+        if hunter_kit {
+            // HunterKitInteraction.defineListeners (super::super::lunar_spells):
+            // the kit's "open" is no other listener's.
+            self.define_hunter_kit_listener()?;
         }
         if ruins {
             // MysteriousRuinListener.defineListeners (super::runecrafting).

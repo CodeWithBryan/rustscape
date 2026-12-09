@@ -129,7 +129,12 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   Jewellery's `requires` inside each pulse (its own magic delay can throw
   there), Superglass Make's weed walk in slot order with its 0.3 draw per
   glass, Humidify's runes before `delayEntity`, and Plank Make's coins read
-  before their removal. Run the live_world `lunarteleports`,
+  before their removal. For MagicAltarListener keep `hasRequirement` (with
+  its message) before the static magic level, the prayer drain at the
+  ancient altar only, the autocast reset only with both the weapon
+  interface and an autocast spell, and both `spellBook` reads before the
+  event; for HunterKitInteraction the six free slots before the kit's
+  removal. Run the live_world `lunarteleports`,
   `lunarplugins`, `lunarinventory`, `lunarplayers`, `lunarnodes` and `lunaraltar` scenarios after changing any of
   these.
 
@@ -450,7 +455,11 @@ recharge sound, animation 645, the ancient altar's prayer drain, the
 weapon interface's autocast reset, `SpellbookChangeEvent` (source ALTAR),
 the message, `setSpellBook` and `SpellBookManager.update` (the book's tab
 and varbit 357); praying at the altar of the current book swaps back to
-the standard book. Its `altar-` cases run the original listener unchanged
+the standard book. `HunterKitInteraction` (LunarData's "open" on the hunter kit) is
+`lunar::hunter_kit_open`: six free slots, the kit's removal, each tool
+added or dropped (`addItemOrDrop`); its `kit-` cases run it unchanged over
+its registration, the free slots around six and a missing kit. Its
+`altar-` cases run the original listener unchanged
 over its registration, the quest gate (each quest alone), the levels at
 and below each altar's, each current book, the weapon interface and
 autocast combinations, praying twice and the prayer points.
@@ -525,7 +534,8 @@ The `lunarinventory` scenario casts, from one save, Plank Make on logs (70
 coins, a plank, 90 experience), Humidify (two vials and a jug filled),
 Superglass Make (molten glass), Hunter Kit (the kit), String Jewellery
 (its pulse strings a gold amulet, 4 crafting experience) and Bake Pie (its
-pulse bakes two redberry pies, 78 cooking experience each).
+pulse bakes two redberry pies, 78 cooking experience each), then opens
+the kit (`HunterKitInteraction`'s "open": the kit for its seven tools).
 
 The `lunarplayers` scenario logs in a lunar caster and a pal who accepts
 aid, both poisoned (a saved poison timer): Cure Me cures the caster (69
@@ -700,7 +710,7 @@ order, not `Container.remove` itself, which the inventory port covers.
 prerequisites, the accept interface and the target's teleport, are not
 ported); the lunar book's listeners in the live world other than its
 NPC Contact and Spellbook Swap (each refused by name: NPCContactInterface
-with its contacts' dialogues, and SpellbookSwapDialogue, are not ported); `HunterKitInteraction` (LunarData's "open" option on the kit); the house teleport's player-owned house
+with its contacts' dialogues, and SpellbookSwapDialogue, are not ported); the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery, a player or an NPC (none
 registers one); the Mage Training Arena's parts of the plugins

@@ -35,7 +35,9 @@ SCOPE = (
     "the farming patch and compost bin answered from the case. MagicAltarListener runs unchanged (altar- cases: its "
     "registration, then its handler on the ancient and Lunar Isle altars over the quest gate, the magic level, the "
     "current book, the weapon interface's autocast and the prayer points) with hasRequirement, the static levels, the "
-    "prayer points, the WeaponInterface extension, the spell book and SpellbookChangeEvent recorded from the case."
+    "prayer points, the WeaponInterface extension, the spell book and SpellbookChangeEvent recorded from the case. "
+    "LunarData's HunterKitInteraction runs unchanged (kit- cases: its registration and its \"open\" over freeSlots and "
+    "the kit's removal) with addItemOrDrop recorded."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -890,11 +892,21 @@ def altar_cases():
     return cases
 
 
+def hunter_kit_cases():
+    cases = [dict(id="kit-registration", state=lstate(), ops=[dict(op="kits")])]
+    kit = (11159, 1)
+    # freeSlots below, at and above six; the kit missing; opened twice.
+    for free in [0, 5, 6, 7, 27]:
+        cases.append(dict(id=f"kit-free-{free}", state=lstate(inv=inv(kit), freeSlots=free), ops=[dict(op="kit", node=item(0))]))
+    cases.append(dict(id="kit-missing", state=lstate(inv=inv((995, 1), kit), freeSlots=26), ops=[dict(op="kit", node=item(1)), setop(inv=inv((995, 1))), dict(op="kit", node=item(0))]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
             + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
             + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases()
-            + altar_cases())
+            + altar_cases() + hunter_kit_cases())
 
 
 def census(out):

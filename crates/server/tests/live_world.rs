@@ -3622,7 +3622,8 @@ async fn lunar_plugins_scenario(address: std::net::SocketAddr, saves: &std::path
 /// Humidify (both vials and the jug filled), Superglass Make (the sand and
 /// seaweed become molten glass), Hunter Kit (the kit), String Jewellery (the
 /// pulse strings the gold amulet, 4 crafting experience) and Bake Pie (the
-/// pulse bakes both redberry pies, 78 cooking experience each).
+/// pulse bakes both redberry pies, 78 cooking experience each), then opens
+/// the kit (HunterKitInteraction: its seven tools).
 async fn lunar_inventory_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
@@ -3705,6 +3706,25 @@ async fn lunar_inventory_scenario(address: std::net::SocketAddr, saves: &std::pa
     })
     .await;
     assert_eq!(inventory_amount(&one, 9075), 0, "every astral rune used");
+    // HunterKitInteraction's "open" on the kit Hunter Kit made.
+    let kit = one
+        .containers
+        .get(&93)
+        .and_then(|slots| {
+            slots
+                .iter()
+                .find(|(_, (id, _))| *id == 11159)
+                .map(|(slot, _)| *slot)
+        })
+        .expect("linvent's hunter kit");
+    one.send(item_option1(11159, kit)).await;
+    one.until(Duration::from_secs(5), "the hunter kit opened", |c| {
+        inventory_amount(c, 11159) == 0
+            && [10150, 10010, 10006, 10031, 10029, 596, 10008]
+                .iter()
+                .all(|id| inventory_amount(c, *id) == 1)
+    })
+    .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

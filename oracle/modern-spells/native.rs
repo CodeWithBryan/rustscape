@@ -887,6 +887,8 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             "SCENERY",
             l::ALTAR_OPTIONS
         ])),
+        "kits" => Ok(json!([[l::HUNTER_KIT], "ITEM", [l::HUNTER_KIT_OPTION]])),
+        "kit" => Ok(json!(l::hunter_kit_open(world)?)),
         "altar" => {
             let target = node(world, &op["node"]);
             Ok(json!(l::pray_at_altar(world, target.id())?))
@@ -1300,6 +1302,11 @@ impl l::Host for World {
     fn npc_poison_immune(&mut self, _: &Scenery) -> Result<bool> {
         self.emit(json!(["poisonImmune"]));
         Ok(self.state["npc"]["poisonImmune"] == Value::Bool(true))
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["addItemOrDrop", id, amount]));
+        self.put(id, amount);
+        Ok(())
     }
     fn prayer_points(&mut self) -> Result<f64> {
         self.emit(json!(["prayerPoints"]));
