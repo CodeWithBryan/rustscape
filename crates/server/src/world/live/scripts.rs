@@ -116,6 +116,8 @@ pub enum Queued {
     /// MysteriousRuinListener's scripts (the teleport into the altar, the
     /// equipment's varbits).
     Ruin(crate::world::runecrafting::ruins::Script),
+    /// WorkbenchListeners' and StaySeated's scripts (super::workshop).
+    Workshop(crate::world::construction::workshop::Script),
 }
 impl NativeObject for Queued {}
 
@@ -494,6 +496,7 @@ impl Live {
                 }
                 Some(Queued::Ruin(script)) => self.ruin_script(&p, *script, stage),
                 Some(Queued::Brewing(script)) => self.brewing_queued(&p, *script, stage),
+                Some(Queued::Workshop(script)) => self.workshop_queued(&p, script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

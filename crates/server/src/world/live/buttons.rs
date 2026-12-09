@@ -100,6 +100,13 @@ impl interface_listeners::Context for Buttons<'_> {
                 .house_build_button(&P(player.clone()), button)
                 .map_err(ui);
         }
+        // WorkbenchListeners' on(397) (super::workshop).
+        if super::workshop::is_workbench_interface(&callback) {
+            return self
+                .live
+                .workbench_button(&P(player.clone()), button)
+                .map_err(ui);
+        }
         // TeleTabInterface's on(400) (super::study).
         if super::study::is_tablet_interface(&callback) {
             return self

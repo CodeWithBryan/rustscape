@@ -46,6 +46,18 @@ pub struct HouseWorld {
     /// LecternPlugin's, TeleTabInterface's and TelescopePlugin's running
     /// pulses (super::study).
     pub study: Vec<(crate::pulses::Handle, super::P, super::study::StudyTask)>,
+    /// StaySeated's timers, as world pulses (super::workshop).
+    pub seated: Vec<(crate::pulses::Handle, super::P)>,
+    /// ClimbPohLadder's 1-tick climbs, as world pulses (super::stairs).
+    /// ChairBenchPlugin's and FireplacePlugin's running pulses
+    /// (super::seats).
+    pub seats: Vec<(crate::pulses::Handle, super::P, super::seats::SeatTask)>,
+    pub climbs: Vec<(
+        crate::pulses::Handle,
+        super::P,
+        i32,
+        crate::world::doors::Handle,
+    )>,
 }
 
 /// The parse's host inside a load: the regions are kept for the world.

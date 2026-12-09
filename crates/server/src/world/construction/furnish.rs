@@ -261,6 +261,10 @@ pub fn spot_of(m: &Manager, regions: &Regions, object: &Scenery) -> Result<Optio
 }
 
 impl Manager {
+    /// The BuildHotspot of a spot (`hotspot.getHotspot()`).
+    pub fn hotspot(&self, s: Spot) -> Result<usize> {
+        Ok(self.spot(s)?.hotspot)
+    }
     fn spot(&self, s: Spot) -> Result<&super::Hotspot> {
         self.rooms[s.z][s.x][s.y]
             .as_ref()
@@ -537,12 +541,13 @@ pub fn open_build_interface<F: Furnish>(host: &mut F, player: &F::P, hotspot: us
 }
 
 /// ConstructionInterface's on(396): the build button of a slot.
-pub fn build_button<F: Furnish>(
-    host: &mut F,
-    player: &F::P,
+pub fn build_button<W: super::workshop::Workshop>(
+    host: &mut W,
+    player: &W::P,
     button: i32,
     slot: i32,
 ) -> Result<bool> {
+    use super::workshop;
     if button != BUILD_BUTTON {
         return Ok(false);
     }
@@ -552,29 +557,26 @@ pub fn build_button<F: Furnish>(
     if !flatpack {
         host.close_interface(player)?;
     }
-    let (Some(spot), Some(object)) = (spot, object.clone()) else {
-        if !flatpack {
-            let text = format!(
-                "Failed building decoration {} : {}",
-                hotspot_text(spot.is_some()),
-                scenery_text(object.as_ref()),
-            );
-            host.log("ConstructionInterface", "ERR", &text);
-            return Ok(false);
-        }
-        return Err(Error::Service(
-            "not ported: WorkbenchListeners' flatpack mode (the workshop)".into(),
-        ));
-    };
-    if flatpack {
-        return Err(Error::Service(
-            "not ported: WorkbenchListeners' flatpack mode (the workshop)".into(),
-        ));
+    if (spot.is_none() || object.is_none()) && !flatpack {
+        let text = format!(
+            "Failed building decoration {} : {}",
+            hotspot_text(spot.is_some()),
+            scenery_text(object.as_ref()),
+        );
+        host.log("ConstructionInterface", "ERR", &text);
+        return Ok(false);
     }
     // Slots are not in level order in the interface.
     let index = (if slot % 2 != 0 { 4 } else { 0 }) + (slot >> 1);
-    let house = host.own_house(player)?;
-    let build = house.manager.read().spot(spot)?.hotspot;
+    let build = if flatpack {
+        match host.selection(player)? {
+            Some(build) => build,
+            None => return Ok(false),
+        }
+    } else {
+        let house = host.own_house(player)?;
+        house.manager.read().hotspot(spot.ok_or(Error::Null)?)?
+    };
     let decorations = tables::HOTSPOTS[build].decorations;
     if index >= decorations.len() as i32 {
         return Ok(false);
@@ -630,8 +632,25 @@ pub fn build_button<F: Furnish>(
                 return Ok(true);
             }
         }
+        if flatpack {
+            let bench = host
+                .int_attribute(player, workshop::ATTRIBUTE_WORKBENCH_ID)?
+                .unwrap_or(workshop::WORKBENCHES[0]);
+            if workshop::bench_level(bench) < decoration.level {
+                host.close_interface(player)?;
+                host.message(player, "You cannot make this with this workbench.")?;
+                return Ok(true);
+            }
+        }
     }
-    build_decoration(host, player, spot, d, &object, false, false)?;
+    if flatpack {
+        workshop::produce_flatpack(host, player, d)?;
+    } else {
+        let (Some(spot), Some(object)) = (spot, object) else {
+            return Err(Error::Null);
+        };
+        build_decoration(host, player, spot, d, &object, false, false)?;
+    }
     Ok(true)
 }
 
@@ -681,7 +700,11 @@ fn can_build<F: Furnish>(
 /// BuildingUtils.buildDecoration's pulse.
 #[derive(Clone)]
 pub struct BuildPulse {
-    pub spot: Spot,
+    /// The hotspot of the room built in; `None` for a hotspot of no room
+    /// (WorkbenchListeners' upgrade: `Hotspot(WORKBENCH, 3, 4, 4, 4)`).
+    pub spot: Option<Spot>,
+    /// The hotspot's BuildHotspot (an index of `HOTSPOTS`).
+    pub hotspot: usize,
     /// The decoration (an index of `DECORATIONS`).
     pub decoration: usize,
     /// The hotspot's object.
@@ -703,6 +726,42 @@ pub fn build_decoration<F: Furnish>(
     host: &mut F,
     player: &F::P,
     spot: Spot,
+    decoration: usize,
+    object: &Scenery,
+    bypass_cost: bool,
+    bypass_xp: bool,
+) -> Result<()> {
+    let build = host.own_house(player)?.manager.read().spot(spot)?.hotspot;
+    build_at(
+        host,
+        player,
+        Some(spot),
+        build,
+        decoration,
+        object,
+        bypass_cost,
+        bypass_xp,
+    )
+}
+
+/// `buildDecoration(player, hotspot, deco, object, true, false)` for a
+/// hotspot of no room: WorkbenchListeners' upgrade.
+pub fn build_detached<F: Furnish>(
+    host: &mut F,
+    player: &F::P,
+    hotspot: usize,
+    decoration: usize,
+    object: &Scenery,
+) -> Result<()> {
+    build_at(host, player, None, hotspot, decoration, object, true, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_at<F: Furnish>(
+    host: &mut F,
+    player: &F::P,
+    spot: Option<Spot>,
+    build: usize,
     decoration: usize,
     object: &Scenery,
     bypass_cost: bool,
@@ -733,7 +792,6 @@ pub fn build_decoration<F: Furnish>(
         return Ok(());
     }
     host.lock(player, 3)?;
-    let build = house.manager.read().spot(spot)?.hotspot;
     if let Some(animation) = tables::HOTSPOTS[build].animation {
         host.animate(player, animation)?;
     }
@@ -741,6 +799,7 @@ pub fn build_decoration<F: Furnish>(
         player,
         BuildPulse {
             spot,
+            hotspot: build,
             decoration,
             object: object.clone(),
             room: (idx(z)?, idx(cx)?, idx(cy)?),
@@ -757,7 +816,7 @@ impl BuildPulse {
     /// One run of `pulse()`: true when it ends.
     pub fn pulse<F: Furnish>(&mut self, host: &mut F, player: &F::P) -> Result<bool> {
         let house = host.own_house(player)?;
-        let build = house.manager.read().spot(self.spot)?.hotspot;
+        let build = self.hotspot;
         let animation = tables::HOTSPOTS[build].animation;
         let decoration = &tables::DECORATIONS[self.decoration];
         if self.nails > 0 && !self.bypass_cost {
@@ -869,7 +928,7 @@ fn set_decoration<F: Furnish>(
     let style = m.style;
     let crest = m.crest;
     let spot = pulse.spot;
-    let build = m.spot(spot)?.hotspot;
+    let build = pulse.hotspot;
     let b = &tables::HOTSPOTS[build];
     let dec_index = b
         .decorations
@@ -938,7 +997,10 @@ fn set_decoration<F: Furnish>(
             HotspotType::Individual => {
                 let id = decoration_object(&tables::DECORATIONS[pulse.decoration], style);
                 replace_with(world, &object, id)?;
-                m.spot_mut(spot)?.decoration_index = dec_index;
+                // A hotspot of no room keeps its index to itself.
+                if let Some(spot) = spot {
+                    m.spot_mut(spot)?.decoration_index = dec_index;
+                }
             }
             HotspotType::Crest | HotspotType::Recursive => {
                 let region = region.clone().ok_or(Error::Null)?;

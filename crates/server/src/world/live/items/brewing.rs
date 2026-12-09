@@ -320,7 +320,7 @@ impl Actions for Brewer<'_> {
         let p = self.farm.p.clone();
         self.farm
             .live
-            .content_force_move(&p, start, dest, sa, da, anim)
+            .content_force_move_plain(&p, start, dest, sa, da, anim)
             .map_err(binding)
     }
     fn send_graphics(&mut self, id: i32, at: Loc) -> Result<()> {

@@ -646,5 +646,161 @@ class ShootingStarPlugin {
 }
 '''
 
+# ------------------------------------------------------------------ the portal chamber
+# The unchanged PortalChamberPlugin (with DirectPortalDialogue) and PortalChamberDialogue over these: Rune holds only
+# the six runes' item ids; Quests gains DESERT_TREASURE, whose completion the case answers ("desertTreasure",
+# recorded "questComplete"); InterfaceManager.closeSingleTab records "closeSingleTab"; Entity.teleport(location) is
+# the original's setTeleportLocation; Node.getId() throws (Scenery overrides it).
+OWN['content/global/skill/runecrafting/Rune.java'] = """package content.global.skill.runecrafting;
+public enum Rune{FIRE(554),AIR(556),LAW(563),EARTH(557),WATER(555),BLOOD(565);
+ private final int runeId;Rune(int id){runeId=id;}
+ public core.game.node.item.Item getRune(){return new core.game.node.item.Item(runeId);}}"""
+OWN['content/data/Quests.java'] = 'package content.data;public enum Quests{SHIELD_OF_ARRAV,THE_LOST_TRIBE,DRAGON_SLAYER,LOST_CITY,DESERT_TREASURE}'
+OWN['core/api/ContentAPI.kt'] = OWN['core/api/ContentAPI.kt'].replace(
+    'fun isQuestComplete(player: Player, quest: Quests): Boolean = throw UnsupportedOperationException()',
+    'fun isQuestComplete(player: Player, quest: Quests): Boolean { val done = oracle.Support.answer("desertTreasure", false); oracle.Support.emit("questComplete", player.name, quest.name, done); return done }')
+OWN['core/game/node/entity/player/Player.java'] = OWN['core/game/node/entity/player/Player.java'].replace(
+    '  public boolean close(){oracle.Support.emit("closeInterface",owner.getName());return true;}',
+    '  public boolean close(){oracle.Support.emit("closeInterface",owner.getName());return true;}\n  public void closeSingleTab(){oracle.Support.emit("closeSingleTab",owner.getName());}')
+
+OWN['core/game/node/Node.java'] = OWN['core/game/node/Node.java'].replace(
+    ' public String getName(){return name;}',
+    ' public String getName(){return name;}\n public int getId(){throw new UnsupportedOperationException();}')
+OWN['core/game/node/entity/Entity.java'] = OWN['core/game/node/entity/Entity.java'].replace(
+    ' public void lock(){', ' public void teleport(Location l){propertiesObject.setTeleportLocation(l);}\n public void lock(){')
+
+# ------------------------------------------------------------------ the workshop
+# The unchanged WorkbenchListeners, FlatpackListener and StaySeated (replacing their stand-ins) over these: ContentAPI
+# removeAttributes/getScenery/openInterface/lock/getAnimation/rewardXP as the original, removeItemsIfPlayerHasEnough
+# and replaceScenery inserted; animate records "animate"; resetAnimator records "resetAnimator"; amountInInventory and
+# removeItem over the inventory model; the scripts (queueScript, delayScript, stopExecuting), forceMove (recorded
+# "forceMove", its callback run with the player placed at the destination) and registerTimer/removeTimer (recorded
+# "registerTimer"/"removeTimer"/"removeTimerOf", the timer's onRemoval run) are Support's tick model;
+# Animation.getDuration is answered by the case ("duration<id>", 1); Animator.getAnimation ("animation") and
+# animationFinished ("animationFinished") are answered; findLocalNPCs (recorded) answers one NPC fighting the player
+# when the case answers "hostile". InteractionListener.onUseWith and InterfaceListener.onClose keep their handlers for
+# Support "use" and "close".
+OWN['core/api/ContentAPI.kt'] = OWN['core/api/ContentAPI.kt'].replace(
+    'import core.tools.Log\n', 'import core.tools.Log\nimport core.game.node.scenery.Scenery\nimport core.game.node.scenery.SceneryBuilder\nimport core.game.node.item.Item\n', 1)
+for _name in ['content/global/skill/construction/decoration/workshop/WorkbenchListeners.kt',
+              'content/global/skill/construction/decoration/StaySeated.kt']:
+    OWN.pop(_name)
+_QUEUE = '''    oracle.Support.emit("queueScript", entity.name, delay, strength.name, persist)
+}'''
+assert _QUEUE in OWN['core/api/ContentAPI.kt']
+OWN['core/api/ContentAPI.kt'] = OWN['core/api/ContentAPI.kt'].replace(
+    'fun stopExecuting(entity: Entity): Boolean = throw UnsupportedOperationException()\n',
+    'fun stopExecuting(entity: Entity): Boolean = true\n').replace(
+    _QUEUE, _QUEUE[:-1] + '    oracle.Support.queueScript(entity, delay, script)\n}').replace(
+    'fun removeTimer(entity: Entity, identifier: String) = oracle.Support.emit("removeTimer", entity.name, identifier)',
+    'fun removeTimer(entity: Entity, identifier: String) = oracle.Support.removeTimer(entity, identifier)') + '''fun removeAttributes(entity: Entity, vararg attributes: String) { for (attribute in attributes) removeAttribute(entity, attribute) }
+fun getScenery(loc: Location): core.game.node.scenery.Scenery? = core.game.world.map.RegionManager.getObject(loc)
+fun openInterface(player: Player, id: Int) { player.interfaceManager.open(core.game.component.Component(id)) }
+fun lock(entity: Entity, duration: Int) { entity.lock(duration) }
+fun getAnimation(id: Int): core.game.world.update.flag.context.Animation = core.game.world.update.flag.context.Animation(id)
+fun rewardXP(player: Player, skill: Int, amount: Double) { player.skills.addExperience(skill, amount) }
+fun amountInInventory(player: Player, id: Int): Int = player.inventory.getAmount(id)
+@JvmOverloads fun <T> removeItem(player: Player, item: T, container: Container = Container.INVENTORY): Boolean {
+    val it = when (item) { is core.game.node.item.Item -> item; is Int -> core.game.node.item.Item(item); else -> throw IllegalStateException() }
+    return player.inventory.remove(it)
+}
+/* ORIGINAL_REMOVE_ITEMS_IF_ENOUGH */
+/* ORIGINAL_REPLACE_SCENERY */
+fun <T> animate(entity: Entity, anim: T, forced: Boolean = false) { entity.animate(core.game.world.update.flag.context.Animation(anim as Int)) }
+fun resetAnimator(player: Player) = oracle.Support.emit("resetAnimator", player.name)
+fun delayScript(entity: Entity, ticks: Int): Boolean { oracle.Support.delayScript(ticks); return false }
+fun animationFinished(entity: Entity): Boolean = oracle.Support.answer("animationFinished", true)
+fun findLocalNPCs(location: Location, distance: Int): List<core.game.node.entity.npc.NPC> = oracle.Support.localNpcs(location, distance)
+fun forceMove(player: Player, start: Location, dest: Location, startArrive: Int, destArrive: Int, dir: core.game.world.map.Direction? = null, anim: Int = 819, callback: (() -> Unit)? = null) {
+    oracle.Support.emit("forceMove", player.name, oracle.Support.coords(start), oracle.Support.coords(dest), startArrive, destArrive, dir?.name, anim)
+    oracle.Support.forceMove(player, dest, callback)
+}
+fun registerTimer(entity: Entity, timer: core.game.system.timer.RSTimer?) {
+    if (timer == null) return
+    oracle.Support.emit("registerTimer", entity.name, timer.identifier)
+    oracle.Support.registerTimer(entity, timer)
+}
+inline fun <reified T : core.game.system.timer.RSTimer> removeTimer(entity: Entity) = oracle.Support.removeTimerOf(entity, T::class.java)
+'''
+OWN['core/game/system/timer/RSTimer.kt'] = '''package core.game.system.timer
+import core.game.node.entity.Entity
+abstract class RSTimer(var runInterval: Int, val identifier: String = "generictimer", val isSoft: Boolean = false, val isAuto: Boolean = false) {
+    abstract fun run(entity: Entity): Boolean
+    open fun onRemoval(entity: Entity) {}
+    open fun getTimer(vararg args: Any): RSTimer = this
+}
+abstract class PersistTimer(runInterval: Int, identifier: String, isSoft: Boolean = false, isAuto: Boolean = false) : RSTimer(runInterval, identifier, isSoft, isAuto)
+'''
+OWN['core/tools/TickUtils.kt'] = 'package core.tools\nfun ticksToCycles(ticks: Int): Int = ticks * (600 / 20)\n'
+OWN['core/game/world/update/flag/context/Animation.java'] = OWN['core/game/world/update/flag/context/Animation.java'].replace(
+    ' public int getId(){return animationId;}',
+    ' public int getId(){return animationId;}\n public int getDuration(){return oracle.Support.answer("duration"+animationId,1);}')
+_ANIMATOR = 'public static class Animator{private final Entity owner;Animator(Entity e){owner=e;}public boolean animate(Animation a){return owner.animate(a);}}'
+assert _ANIMATOR in OWN['core/game/node/entity/Entity.java']
+OWN['core/game/node/entity/Entity.java'] = OWN['core/game/node/entity/Entity.java'].replace(
+    _ANIMATOR, _ANIMATOR[:-1] + '\n  public Animation getAnimation(){Integer id=oracle.Support.answer("animation",null);return id==null?null:new Animation(id);}}').replace(
+    '  public boolean isMultiZone(){throw new UnsupportedOperationException();}',
+    '  public boolean isMultiZone(){throw new UnsupportedOperationException();}\n  public Entity victim;public Properties getCombatPulse(){return this;}public Entity getVictim(){return victim;}')
+OWN['core/game/interaction/InteractionListener.kt'] = OWN['core/game/interaction/InteractionListener.kt'].replace(
+    '    fun defineListeners()', '''    fun onUseWith(type: IntType, used: IntArray, vararg with: Int, handler: (player: Player, used: Node, with: Node) -> Boolean) {
+        for (w in with) oracle.Support.listeners["USE|" + type.name + "|" + w] = arrayOf(used, handler)
+    }
+    fun defineListeners()''')
+_ON = '''        oracle.Support.onInterface(componentID, handler)
+    }'''
+assert _ON in OWN['core/game/interaction/InterfaceListener.kt']
+OWN['core/game/interaction/InterfaceListener.kt'] = OWN['core/game/interaction/InterfaceListener.kt'].replace(_ON, _ON + '''
+    fun onClose(componentID: Int, handler: (player: Player, component: Component) -> Boolean) {
+        oracle.Support.onClose(componentID, handler)
+    }''')
+
+OWN['core/game/node/Node.java'] = OWN['core/game/node/Node.java'].replace(
+    ' public core.game.node.scenery.Scenery asScenery(){',
+    ' public core.game.node.item.Item asItem(){return(core.game.node.item.Item)this;}\n public core.game.node.scenery.Scenery asScenery(){')
+# ------------------------------------------------------------------ the staircases
+# The unchanged StaircasePlugin (with ClimbPohLadder and BuildDialogue) over these: DialogueInterpreter gains addAction,
+# whose actions the case's "action" op runs as the PacketProcessor's ContinueOption with no open dialogue does (the first
+# one removed, then handled with the child id).
+OWN['core/game/dialogue/DialogueAction.java'] = 'package core.game.dialogue;public interface DialogueAction{void handle(core.game.node.entity.player.Player player,int buttonId);}'
+OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/DialogueInterpreter.java'].replace(
+    ' private final Player owner;public DialogueInterpreter(Player p){owner=p;}',
+    ' private final Player owner;public DialogueInterpreter(Player p){owner=p;}\n public final java.util.List<DialogueAction> actions=new java.util.ArrayList<>();\n public void addAction(DialogueAction a){oracle.Support.emit("addAction",owner.getName());actions.add(a);}')
+
+# ------------------------------------------------------------------ the seats and the fireplaces
+# The unchanged ChairBenchPlugin and FireplacePlugin over these: ForceMovement.run records "forceMovement" (the
+# movement itself is agility's, checked by its own corpus); the locks record lockInteractions and
+# unlockInteraction; the seat's Pulse(2) is the pulse manager's (ticked by the fixed-order pulser, its stop() run by
+# the case's "stopPulses" op, as PulseManager.clear stops the current pulse); the fireplace's Pulse(2, player) is the
+# world pulser's.
+OWN['core/game/node/entity/impl/ForceMovement.java'] = '''package core.game.node.entity.impl;
+import core.game.node.entity.Entity;import core.game.world.map.*;import core.game.world.update.flag.context.Animation;
+public class ForceMovement{
+ public static final int WALKING_SPEED=10;
+ public static final Animation WALK_ANIMATION=Animation.create(819);
+ public static ForceMovement run(Entity e,Location start,Location destination,Animation startAnim,Animation animation,Direction direction,int commenceSpeed,int pathSpeed){
+  oracle.Support.emit("forceMovement",e.getName(),oracle.Support.coords(start),oracle.Support.coords(destination),startAnim==null?null:startAnim.getId(),animation==null?null:animation.getId(),direction==null?null:direction.name(),commenceSpeed,pathSpeed);
+  return null;
+ }
+}'''
+OWN['core/game/node/entity/Entity.java'] = OWN['core/game/node/entity/Entity.java'].replace(
+    '  public void unlockMovement(){oracle.Support.emit("unlockMovement",owner.getName());}',
+    '''  public void unlockMovement(){oracle.Support.emit("unlockMovement",owner.getName());}
+  public void lockInteractions(int ticks){oracle.Support.emit("lockInteractions",owner.getName(),ticks);}
+  public void unlockInteraction(){oracle.Support.emit("unlockInteraction",owner.getName());}''')
+assert 'lockInteractions' in OWN['core/game/node/entity/Entity.java']
+OWN['core/game/node/entity/skill/Skills.java'] = OWN['core/game/node/entity/skill/Skills.java'].replace(
+    'public static final int PRAYER=5,', 'public static final int PRAYER=5,FIREMAKING=11,')
+assert 'FIREMAKING' in OWN['core/game/node/entity/skill/Skills.java']
+
+# ------------------------------------------------------------------ the bedroom and the combat rings
+# The unchanged ShavingStandHandler, WardrobeHandler and CombatRing, and ClockPlugin with its one
+# Calendar.getInstance().getTime() redirected to oracle.Support.clock() (the minute the case's "minute" op sets, in the
+# default time zone; generate.py inserts the substituted source): sendItemMessage records "itemMessage".
+OWN['content/global/skill/construction/decoration/bedroom/ClockPlugin.java'] = '/* ORIGINAL_CLOCK_PLUGIN */'
+OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/DialogueInterpreter.java'].replace(
+    ' public static int getDialogueKey(String name){',
+    ' public core.game.component.Component sendItemMessage(int id,String... messages){oracle.Support.emit("itemMessage",owner.getName(),id,java.util.Arrays.asList(messages));return null;}\n public static int getDialogueKey(String name){')
+assert 'itemMessage' in OWN['core/game/dialogue/DialogueInterpreter.java']
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)
