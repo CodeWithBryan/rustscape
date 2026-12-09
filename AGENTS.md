@@ -231,6 +231,7 @@ list of what else to run.
 | Scene, scenery nodes, Region.load | `world/scene.rs`, `world/scenery_node.rs`, `world/region.rs` | [docs/scene.md](docs/scene.md) | `suite::scene::`, `suite::scenery_node::`, `suite::region_load::`, `scene-oracle` |
 | Region queries | `world/region_queries.rs` | [docs/region-queries.md](docs/region-queries.md) | `suite::region_queries::`, `region-queries-oracle` |
 | Doors | `world/doors.rs` | [docs/doors.md](docs/doors.md) | `suite::doors::`, `doors-oracle` |
+| Guild doors (Mining, Fishing, Cooking, Ranging, Wizards', Warriors', Heroes' and Champions' guilds) | `world/guild_doors.rs`, `world/live/items/guild_doors.rs` | [docs/guild-doors.md](docs/guild-doors.md) | `suite::guild_doors::`, `guild-doors-oracle` |
 | Scenery click dispatch and approach | `world/scenery_action.rs`, `world/scenery_options.rs` | [docs/scenery-actions.md](docs/scenery-actions.md) | `suite::scenery_action::`, `suite::scenery_options::`, `scenery-action-oracle` |
 | Entity regions | `world/entity_regions.rs` | [docs/entity-regions.md](docs/entity-regions.md) | `suite::entity_regions::`, `entity-regions-oracle` |
 | Zones and region activity | `world/zones.rs`, `world/region_activity.rs` | [docs/zones.md](docs/zones.md) | `suite::zones::`, `zones-oracle` |

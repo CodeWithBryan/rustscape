@@ -1180,6 +1180,18 @@ impl player_walk::Services for WalkHost<'_> {
                         .map(Some)
                         .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
+                // The guild classes' getDestination: ChefGuildDoorPlugin's
+                // and RangingGuildPlugin's overrides, OptionHandler's null
+                // for the others (world::guild_doors::destination).
+                super::scenery::SceneryPlugin::GuildDoor(guild) => {
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "a guild door's getDestination without a player".into(),
+                        ));
+                    };
+                    let side = super::items::doors::Side { state, host: self };
+                    return super::items::guild_doors::destination(side, guild, mover, &object);
+                }
                 // DoorManagingPlugin.getDestination: DoorActionHandler's
                 // side of a wall-shaped scenery, null for any other.
                 super::scenery::SceneryPlugin::Door => {

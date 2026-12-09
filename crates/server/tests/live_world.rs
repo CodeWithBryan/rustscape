@@ -1970,6 +1970,7 @@ async fn drive(
                 "tanning" => tanning_scenario(address, saves).await,
                 "yakarmour" => yak_armour_scenario(address, saves).await,
                 "craftingguild" => crafting_guild_scenario(address, saves).await,
+                "guilddoors" => guild_doors_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -27228,6 +27229,285 @@ async fn crafting_guild_scenario(address: std::net::SocketAddr, saves: &std::pat
     eprintln!("guildtrade: the tanner's trade opened the tanning interface");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// One guild door attempt for [`guild_doors_scenario`]: a character at
+/// `at` (its save edited by `edit`) clicks option `option` of scenery `id`
+/// at `door`, then must see `line` (a dialogue text or a game message).
+/// A refused character (`through` false) is still on its side of the door
+/// (`side` holds) after two seconds; one let through arrives where `side`
+/// holds.
+#[allow(clippy::too_many_arguments)]
+async fn guild_attempt(
+    address: std::net::SocketAddr,
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    edit: impl FnOnce(&mut Value),
+    (option, id, door): (i32, i32, [i32; 2]),
+    line: Option<&str>,
+    through: bool,
+    side: &dyn Fn([i32; 3]) -> bool,
+) {
+    write_save_with(players, "traceone", name, at, &[], edit);
+    let mut one = enter(address, name).await;
+    let mut ping = Instant::now();
+    for _ in 0..5 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let (texts, messages) = (one.texts.len(), one.messages.len());
+    one.send(scenery_option(option, id, door[0], door[1])).await;
+    if let Some(line) = line {
+        one.until_pinging(Duration::from_secs(15), line, |c| {
+            c.texts[texts..].iter().any(|(_, _, t)| t.contains(line))
+                || c.messages[messages..].iter().any(|(_, m)| m.contains(line))
+        })
+        .await;
+    }
+    if through {
+        one.until_pinging(Duration::from_secs(15), "the other side", |c| {
+            side(c.position())
+        })
+        .await;
+    } else {
+        for _ in 0..10 {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        assert!(
+            side(one.position()),
+            "{name} stays on its side ({:?})",
+            one.position()
+        );
+    }
+    eprintln!("{name}: {line:?} ({:?})", one.position());
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The guild doors (world::guild_doors, docs/guild-doors.md): for each
+/// guild a character below its requirement is turned away with the
+/// original's line and stays outside, and one that meets it walks (or
+/// climbs) in.
+async fn guild_doors_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let players = players.as_path();
+    let level = |skill: usize, value: i32| {
+        move |save: &mut Value| {
+            save["skills"][skill]["static"] = Value::String(value.to_string());
+            save["skills"][skill]["dynamic"] = Value::String(value.to_string());
+        }
+    };
+    let none = |_: &mut Value| {};
+
+    // The Mining Guild's ladder in Falador: below Mining 60 the dwarf's
+    // MiningGuildDwarf (opened with two arguments) says so; at 60 the climb
+    // goes down to the guild.
+    let ladder = (1, 2113, [3020, 3339]);
+    let above = |at: [i32; 3]| at[1] < 4000;
+    guild_attempt(
+        address,
+        players,
+        "minelow",
+        [3019, 3338, 0],
+        none,
+        ladder,
+        Some("Sorry, but you need level 60 Mining to go in there."),
+        false,
+        &above,
+    )
+    .await;
+    guild_attempt(
+        address,
+        players,
+        "minehigh",
+        [3019, 3338, 0],
+        level(14, 60),
+        ladder,
+        None,
+        true,
+        &|at| at == [3021, 9739, 0],
+    )
+    .await;
+    // The Cooking Guild (its door is on the north edge of 3143, 3443):
+    // Cooking below 32,
+    // then 32 with a chef's hat.
+    let door = (1, 2712, [3143, 3443]);
+    guild_attempt(
+        address,
+        players,
+        "cooklow",
+        [3143, 3442, 0],
+        none,
+        door,
+        Some("Sorry. Only the finest chefs are allowed in here."),
+        false,
+        &|at| at[1] <= 3443,
+    )
+    .await;
+    guild_attempt(
+        address,
+        players,
+        "cookhat",
+        [3143, 3442, 0],
+        |save: &mut Value| {
+            level(7, 32)(save);
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "0", "id": "1949", "amount": "1", "charge": "1000"}
+            ]);
+        },
+        door,
+        None,
+        true,
+        &|at| at[1] > 3443,
+    )
+    .await;
+    // The Fishing Guild: Fishing below 68, then 68.
+    let door = (1, 2025, [2611, 3394]);
+    guild_attempt(
+        address,
+        players,
+        "fishlow",
+        [2611, 3393, 0],
+        none,
+        door,
+        Some("Hello, I'm afraid only the top fishers are allowed to"),
+        false,
+        &|at| at[1] < 3394,
+    )
+    .await;
+    guild_attempt(
+        address,
+        players,
+        "fishhigh",
+        [2611, 3393, 0],
+        level(10, 68),
+        door,
+        None,
+        true,
+        &|at| at[1] >= 3394,
+    )
+    .await;
+    // The Ranging Guild: from outside, Ranged below 40, then 40 (the walk
+    // to the tile the handler names).
+    let door = (1, 2514, [2658, 3438]);
+    guild_attempt(
+        address,
+        players,
+        "rangelow",
+        [2658, 3439, 0],
+        none,
+        door,
+        Some("You need a Ranging level of 40 to enter here."),
+        false,
+        &|at| at[1] >= 3438,
+    )
+    .await;
+    guild_attempt(
+        address,
+        players,
+        "rangehigh",
+        [2658, 3439, 0],
+        level(4, 40),
+        door,
+        None,
+        true,
+        &|at| at == [2659, 3437, 0],
+    )
+    .await;
+    // The Wizards' Guild's east door: Magic below 66, then 66.
+    let door = (1, 1600, [2597, 3087]);
+    guild_attempt(
+        address,
+        players,
+        "wizlow",
+        [2598, 3087, 0],
+        none,
+        door,
+        Some("You need a Magic level of at least 66 to enter."),
+        false,
+        &|at| at[0] >= 2597,
+    )
+    .await;
+    guild_attempt(
+        address,
+        players,
+        "wizhigh",
+        [2598, 3087, 0],
+        level(6, 66),
+        door,
+        None,
+        true,
+        &|at| at[0] <= 2596,
+    )
+    .await;
+    // The Warriors' Guild: Attack and Strength below 130, then Attack 99.
+    let door = (1, 15653, [2877, 3546]);
+    guild_attempt(
+        address,
+        players,
+        "warlow",
+        [2878, 3546, 0],
+        none,
+        door,
+        Some("You not pass. You too weedy."),
+        false,
+        &|at| at[0] >= 2877,
+    )
+    .await;
+    guild_attempt(
+        address,
+        players,
+        "warhigh",
+        [2878, 3546, 0],
+        level(0, 99),
+        door,
+        None,
+        true,
+        &|at| at[0] <= 2876,
+    )
+    .await;
+    // The Heroes' Guild without Heroes' Quest: hasRequirement's message.
+    guild_attempt(
+        address,
+        players,
+        "herolow",
+        [2903, 3510, 0],
+        none,
+        (1, 2624, [2902, 3510]),
+        Some("Heroes"),
+        false,
+        &|at| at[0] >= 2902,
+    )
+    .await;
+    // The Champions' Guild: from outside with no Quest Points the
+    // SimpleDialoguePlugin line and the message; from inside the walk out.
+    let door = (1, 1805, [3191, 3363]);
+    guild_attempt(
+        address,
+        players,
+        "champout",
+        [3191, 3364, 0],
+        none,
+        door,
+        Some("The door won't open - you need at least 32 Quest Points."),
+        false,
+        &|at| at[1] >= 3363,
+    )
+    .await;
+    guild_attempt(
+        address,
+        players,
+        "champin",
+        [3191, 3362, 0],
+        none,
+        door,
+        None,
+        true,
+        &|at| at[1] >= 3363,
+    )
+    .await;
 }
 
 /// The Werewolf agility course (AgilityCourse). `wolfguest` (no ring of

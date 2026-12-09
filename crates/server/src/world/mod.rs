@@ -79,6 +79,7 @@ pub mod ground_runtime;
 pub mod ground_spawn;
 pub mod ground_spawn_loader;
 pub mod ground_world;
+pub mod guild_doors;
 pub mod helpers;
 pub mod herblore;
 pub mod herblore_tools;

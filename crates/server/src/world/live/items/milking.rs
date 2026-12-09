@@ -16,7 +16,7 @@
 //! Of the two dialogues the plugin opens, 3807 (a cow milked without a
 //! bucket or a pail) is the ported GillieGroatsDialogue, opened through the
 //! player's interpreter as the original does; 70099 ("steal-cowbell", Cold
-//! War) has no port: refused by name.
+//! War) is the core's SimpleDialoguePlugin, registered live.
 use super::{super::host::Live, Ctx, Node, P};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -522,9 +522,10 @@ impl cr::Host for Live {
     fn open_dialogue(&mut self, player: &P, id: i32, args: &[cr::DialogueArg]) -> Result<()> {
         // player.getDialogueInterpreter().open(id, args...): 3807 is the
         // ported GillieGroatsDialogue (world/content/lumbridge), which
-        // takes her milking lesson on two arguments. A key with no ported
-        // plugin (70099, the Cold War "steal-cowbell" dialogue) opens
-        // nothing here, where the original would open it: refused by name.
+        // takes her milking lesson on two arguments; 70099 (the Cold War
+        // "steal-cowbell" message) is the core's SimpleDialoguePlugin. A
+        // key with no ported plugin opens nothing here, where the original
+        // would open it: refused by name.
         use crate::world::dialogue::Arg as D;
         let args: Vec<D<Live>> = args
             .iter()

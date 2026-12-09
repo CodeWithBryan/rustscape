@@ -1398,3 +1398,15 @@ inputs = [
   "tools/port_construction_tables.py",
   "crates/server/src/world/construction/tables.rs",
 ]
+
+[[check]]
+name = "Reproduce original guild doors: the Mining, Fishing, Cooking, Ranging, Wizards', Warriors', Heroes' and Champions' guild handlers (guild-doors)"
+xtask = ["guild-doors-oracle", "--check"]
+inputs = [
+  "oracle/guild-doors/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/guild-doors/**",
+]

@@ -112,6 +112,8 @@ pub enum SceneryPlugin {
     Door,
     /// PickableDoorHandler (super::items::pick_doors).
     PickDoor,
+    /// The guild classes' scenery handlers (super::items::guild_doors).
+    GuildDoor(crate::world::guild_doors::Guild),
     /// SpinSpinningWheelPlugin (super::items::crafting_stations).
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
@@ -165,6 +167,7 @@ impl SceneryPlugin {
             Self::Chest => crate::world::thieving_chest::CLASS,
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
+            Self::GuildDoor(guild) => guild.class(),
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
@@ -198,6 +201,7 @@ impl SceneryPlugin {
             | Self::Chest
             | Self::Door
             | Self::PickDoor
+            | Self::GuildDoor(_)
             | Self::Wheel
             | Self::Oven
             | Self::Churn
@@ -233,6 +237,7 @@ impl SceneryPlugin {
             | Self::Chest
             | Self::Door
             | Self::PickDoor
+            | Self::GuildDoor(_)
             | Self::Wheel
             | Self::Oven
             | Self::Churn
@@ -268,6 +273,7 @@ impl SceneryPlugin {
             | Self::Chest
             | Self::Door
             | Self::PickDoor
+            | Self::GuildDoor(_)
             | Self::Wheel
             | Self::Oven
             | Self::Churn
@@ -348,6 +354,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::PickDoor);
+        }
+        if let Some(plugin) = handler.value::<super::items::guild_doors::GuildDoorPlugin>() {
+            return Ok(SceneryPlugin::GuildDoor(plugin.0));
         }
         if handler
             .value::<super::items::crafting_stations::WheelPlugin>()

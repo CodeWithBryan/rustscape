@@ -247,6 +247,9 @@ pub mod ground_spawn_loader;
 #[path = "../ground_target.rs"]
 pub mod ground_target;
 
+#[path = "../guild_doors.rs"]
+pub mod guild_doors;
+
 #[path = "../helpers.rs"]
 pub mod helpers;
 

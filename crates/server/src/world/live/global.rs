@@ -2137,6 +2137,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // The guild classes' handle(player, node, option).
+                super::scenery::SceneryPlugin::GuildDoor(guild) => match call.target.as_ref() {
+                    Some(door) => self
+                        .guild_door_handle(&p, guild, door, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // DoorManagingPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Door => match call.target.as_ref() {
                     Some(door) => self

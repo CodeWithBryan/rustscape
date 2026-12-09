@@ -73,6 +73,7 @@ pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod fletching_zogre;
+pub mod guild_doors;
 pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
@@ -1771,6 +1772,14 @@ impl listeners::Context for Ctx<'_> {
                 None,
             )
             .map_err(lerr);
+        }
+        // ChampionsGuildDoor's "open" (super::guild_doors).
+        if f.value::<guild_doors::ChampionsDoor>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(door) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self.0.champions_guild_door(&player, door).map_err(lerr);
         }
         // ZogreFletchingListeners' comp ogre bow gate
         // (super::fletching_zogre).
