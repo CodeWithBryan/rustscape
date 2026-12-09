@@ -142,7 +142,7 @@ public class Support {
     static int delay;
     static core.game.node.entity.Entity timerEntity;
     public static void queueScript(core.game.node.entity.Entity e, int d, kotlin.jvm.functions.Function1 script) {
-        if (!b(input, "workshop")) return;
+        if (!b(input, "workshop") && !b(input, "kitchen")) return;
         scripts.add(new Object[] { e, script, 0, Math.max(0, d - 1) });
     }
     public static void delayScript(int ticks) { delay = ticks; }
@@ -497,6 +497,12 @@ public class Support {
                 Object handler = core.cache.def.impl.SceneryDefinition.forId(o.getId()).getHandlers().get("option:" + option);
                 return handler == null ? null : ((core.game.interaction.OptionHandler) handler).handle(p, o, option);
             }
+            case "file": {
+                // PacketProcessor's ContinueOption into the interpreter's handle (the open DialogueFile's).
+                if (p.getDialogueInterpreter().file == null) return null;
+                p.getDialogueInterpreter().handle(0, n(a.get("button")));
+                return true;
+            }
             case "minute": minute = n(a.get("value")); return null;
             case "stopPulses": {
                 // PulseManager.clear: the player's running pulses (here: those of the named class) stopped.
@@ -526,7 +532,7 @@ public class Support {
             case "level": p.getSkills().level = n(a.get("level")); return null;
             case "objectAt": { Scenery o = object(a); return o == null ? null : value(o); }
             case "decorationOf": { Decoration d = Decoration.getDecoration(p, object(a)); return d == null ? null : d.name(); }
-            case "tick": for (int i = 0; i < n(a.get("count")); i++) { tick(); if (b(input, "workshop")) workshopTick(); } return queue.size();
+            case "tick": for (int i = 0; i < n(a.get("count")); i++) { tick(); if (b(input, "workshop") || b(input, "kitchen")) workshopTick(); } return queue.size();
             case "use": {
                 // InteractionListeners.run of an onUseWith(SCENERY) handler: the object's, if it allows the item.
                 Scenery o = object(a);
@@ -645,6 +651,12 @@ public class Support {
                 new content.global.skill.construction.decoration.bedroom.WardrobeHandler().newInstance(null);
                 new content.global.skill.construction.decoration.combatroom.CombatRing().newInstance(null);
             } catch (Throwable t) { throw new RuntimeException(t); }
+        }
+        if (b(c, "kitchen")) {
+            new content.global.skill.construction.decoration.kitchen.BeerBarrelInteraction().defineListeners();
+            new content.global.skill.construction.decoration.kitchen.LarderListener().defineListeners();
+            new content.global.skill.construction.decoration.kitchen.ShelfListener().defineListeners();
+            new content.global.skill.construction.decoration.kitchen.StoveInteraction().defineListeners();
         }
         if (b(c, "doors")) {
             try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

@@ -1895,6 +1895,10 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<bones::Bury>().is_some() {
             return self.0.bone_bury(p, n).map_err(lerr);
         }
+        // The kitchen's "Search" and "take-kettle" (super::kitchen).
+        if let Some(which) = f.value::<super::kitchen::KitchenListener>() {
+            return self.0.kitchen_on(*which, p, n).map_err(lerr);
+        }
         // WorkbenchListeners' "work-at" and "upgrade" (super::workshop).
         if let Some(which) = f.value::<super::workshop::WorkbenchOption>() {
             return self.0.workbench_on(*which, p, n).map_err(lerr);

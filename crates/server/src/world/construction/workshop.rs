@@ -111,6 +111,20 @@ pub enum Script {
     Upgrade { object: Scenery, decoration: usize },
     /// `unseat`'s SOFT script: the standing forceMove.
     Stand { direction: i32, standing: i32 },
+    /// StoveInteraction's SOFT script of `secondsToTicks(10)`: the stove
+    /// the kettle was put on and its index in `valid_stoves`.
+    Kettle { stove: Scenery, index: usize },
+}
+
+impl Script {
+    /// The `queueScript` delay: StoveInteraction's `secondsToTicks(10)`,
+    /// the workshop's 0.
+    pub fn delay(&self) -> i32 {
+        match self {
+            Script::Kettle { .. } => super::kitchen::BOIL_TICKS,
+            _ => 0,
+        }
+    }
 }
 
 /// What a script's stage returns: `stopExecuting` or `delayScript(ticks)`.
@@ -494,12 +508,15 @@ pub fn script<W: Workshop>(
             host.force_move(player, &start, &dest, *direction, *standing, Arrival::Stood)?;
             Ok(Next::Stop)
         }
+        Script::Kettle { stove, index } => {
+            super::kitchen::kettle_boils(host, player, stove, *index)
+        }
     }
 }
 
 /// `replaceScenery(object, id, -1)`: SceneryBuilder.replace with the
 /// object's rotation, shape and location, then the object inactive.
-fn replace_scenery<W: Workshop>(host: &mut W, object: &Scenery, id: i32) -> Result<()> {
+pub(super) fn replace_scenery<W: Workshop>(host: &mut W, object: &Scenery, id: i32) -> Result<()> {
     let (_, location, rotation, shape) = object_parts(object);
     host.with_world(|world, _| {
         super::build::replace(world, object, id, rotation, shape, location)

@@ -24444,6 +24444,147 @@ async fn house_bedroom_part(
             .is_some_and(|rooms| rooms.iter().any(|r| r["properties"] == "5"))
     })
     .await;
+    house_kitchen_part(address, saves, name, exit).await;
+}
+
+/// LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction:
+/// with a kitchen east of the garden (a wooden larder, wooden shelves 2, a
+/// beer barrel and a small oven), the character enters in building mode,
+/// searches the larder and takes tea leaves, searches the shelves and takes
+/// a beer glass, fills it at the barrel ("You fill up your glass with
+/// beer."), puts a full kettle on the oven, waits for "The kettle boils."
+/// and takes the hot kettle back. Leaving the house takes the kitchen's
+/// items again (HouseZone.leave's remove_items).
+async fn house_kitchen_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    let holds = |c: &Client, item: i32| {
+        c.containers
+            .get(&93)
+            .is_some_and(|inventory| inventory.values().any(|(id, _)| *id == item))
+    };
+    let slot_of = |c: &Client, item: i32| {
+        c.containers.get(&93).and_then(|inventory| {
+            inventory
+                .iter()
+                .find(|(_, (id, _))| *id == item)
+                .map(|(slot, _)| *slot)
+        })
+    };
+    write_save_with(&players, name, name, exit, &[(0, 7690, 1)], |save| {
+        let spot = |index: &str, decoration: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": decoration});
+        let kitchen = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "2",
+            "rotation": "0", "hotspots": [spot("9", "0"), spot("11", "3"), spot("12", "0"),
+            spot("14", "1")]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(kitchen);
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        pick(c, from, "Go to your house (building mode)").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Go to your house (building mode)").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The kitchen is the region's chunk (5, 3): the barrel at (0, 6), the
+    // oven at (3, 7), the larder at (6, 0), the shelves at (1, 7).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    for (id, x, y, item, text) in [
+        (13565, 46, 24, 7738, "Tea Leaves"),
+        (13546, 41, 31, 7742, "Beer glass"),
+    ] {
+        let from = one.texts.len();
+        one.send(scenery_option(1, id, bx + x, by + y)).await;
+        one.until_pinging(Duration::from_secs(20), "the container's topics", |c| {
+            pick(c, from, text).is_some()
+        })
+        .await;
+        one.pump(Duration::from_millis(600)).await;
+        let at = pick(&one, from, text).unwrap();
+        one.send(continue_option(at >> 16, at & 0xffff)).await;
+        one.until_pinging(Duration::from_secs(10), "the item taken", |c| {
+            holds(c, item)
+        })
+        .await;
+        eprintln!("{name}: took {text} from {id}");
+        one.pump(Duration::from_millis(1200)).await;
+    }
+    let glass = slot_of(&one, 7742).unwrap();
+    let from = one.messages.len();
+    one.send(use_with_scenery(7742, glass, 13568, bx + 40, by + 30))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the glass of beer", |c| {
+        holds(c, 7740)
+            && c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "You fill up your glass with beer.")
+    })
+    .await;
+    eprintln!("{name}: filled the beer glass");
+    one.pump(Duration::from_millis(1200)).await;
+    let kettle = slot_of(&one, 7690).unwrap();
+    let from = one.messages.len();
+    one.send(use_with_scenery(7690, kettle, 13533, bx + 43, by + 31))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "the kettle boiled", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "The kettle boils.")
+    })
+    .await;
+    assert!(
+        one.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You place the kettle over the fire."),
+        "the kettle was put over the fire"
+    );
+    eprintln!("{name}: boiled the kettle");
+    one.pump(Duration::from_millis(1200)).await;
+    one.send(scenery_option(1, 13535, bx + 43, by + 31)).await;
+    one.until_pinging(Duration::from_secs(20), "the hot kettle", |c| {
+        holds(c, 7691)
+    })
+    .await;
+    eprintln!("{name}: took the hot kettle");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the kitchen visit", None, |s| {
+        // HouseZone.leave's remove_items: every item from the kettle 7688 to
+        // the chef's delight 7755 goes when the player leaves the house.
+        s["core_data"]["inventory"].as_array().is_some_and(|items| {
+            !items.iter().any(|i| {
+                i["id"]
+                    .as_str()
+                    .and_then(|id| id.parse::<i32>().ok())
+                    .is_some_and(|id| (7688..=7755).contains(&id))
+            })
+        })
+    })
+    .await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`

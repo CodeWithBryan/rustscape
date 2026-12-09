@@ -66,6 +66,7 @@ pub mod house_tablet;
 pub mod inner;
 pub mod interface_container;
 pub mod items;
+pub mod kitchen;
 pub mod log_tap;
 pub mod magic;
 pub mod magic_plugins;

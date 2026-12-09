@@ -44,6 +44,8 @@ const FLATPACK_LAMBDA: &str =
     "content.global.skill.construction.FlatpackListener$defineListeners$1";
 const SCRIPT_LAMBDA: &str =
     "content.global.skill.construction.decoration.workshop.WorkbenchListeners$defineListeners$1$1";
+const KETTLE_LAMBDA: &str =
+    "content.global.skill.construction.decoration.kitchen.StoveInteraction$defineListeners$1$1";
 const SEATED_PULSE: &str = "content.global.skill.construction.decoration.StaySeated";
 
 /// WorkbenchListeners' two `on` lambdas.
@@ -135,9 +137,14 @@ impl Workshop for Visitor<'_> {
             Script::OpenWorkbench => crate::scripts::Strength::Weak,
             _ => crate::scripts::Strength::Soft,
         };
-        let function = Function::new(FunctionKind::Void, SCRIPT_LAMBDA, Queued::Workshop(script));
+        let delay = script.delay();
+        let lambda = match script {
+            Script::Kettle { .. } => KETTLE_LAMBDA,
+            _ => SCRIPT_LAMBDA,
+        };
+        let function = Function::new(FunctionKind::Void, lambda, Queued::Workshop(script));
         self.live
-            .script_call(player, ScriptCall::Queue(function, 0, strength, false))
+            .script_call(player, ScriptCall::Queue(function, delay, strength, false))
             .map(|_| ())
             .map_err(fail)
     }

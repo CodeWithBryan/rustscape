@@ -12,6 +12,7 @@ pub mod chapel;
 pub mod door;
 pub mod furnish;
 pub mod house;
+pub mod kitchen;
 pub mod portal;
 pub mod rooms;
 pub mod seats;
@@ -30,6 +31,8 @@ use types::{BuildHotspot, Decoration, HousingStyle};
 
 /// Skills.CONSTRUCTION.
 pub const CONSTRUCTION: i32 = 22;
+/// core.tools.END_DIALOGUE.
+pub const END_DIALOGUE: i32 = 1_000_000;
 /// Skills.FARMING.
 pub const FARMING: i32 = 19;
 /// Items.PLANK_960: the nails' plank.

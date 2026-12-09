@@ -4,7 +4,7 @@ Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, B
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
 BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
-PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, RegionSpecification and the regionspec contracts,
+PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, the kitchen\'s AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -93,6 +93,14 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/bedroom/ShavingStandHandler.kt',
     CONSTRUCTION + 'decoration/bedroom/WardrobeHandler.kt',
     CONSTRUCTION + 'decoration/combatroom/CombatRing.java',
+    CONSTRUCTION + 'decoration/kitchen/AbstractContainer.kt',
+    CONSTRUCTION + 'decoration/kitchen/LarderListener.kt',
+    CONSTRUCTION + 'decoration/kitchen/ShelfListener.kt',
+    CONSTRUCTION + 'decoration/kitchen/BeerBarrelInteraction.kt',
+    CONSTRUCTION + 'decoration/kitchen/StoveInteraction.kt',
+    'core/api/DialUtils.kt',
+    'core/game/dialogue/DialogueTopic.kt',
+    'core/tools/DialogueConst.kt',
     'core/game/node/entity/combat/spell/MagicStaff.java',
     'content/global/skill/prayer/Bones.kt',
     'core/game/interaction/IntType.kt',
@@ -113,7 +121,7 @@ SCOPE = (
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
     'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
-    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
+    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction, StoveInteraction, DialUtils, DialogueTopic, DialogueConst, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
@@ -128,7 +136,7 @@ SCOPE = (
     'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), Rune (item ids), Quests.DESERT_TREASURE (scripted completion), closeSingleTab, NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
-    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), ForceMovement.run and the interaction locks (recorded), a pulse\'s stop() as PulseManager.clear runs it (the case\'s "stopPulses" op), GameWorld (a fixed-order pulser), the session '
+    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, the kitchen\'s ContentAPI addItem/freeSlots/sendDialogue/openDialogue, secondsToTicks, DialogueFile (showTopics inserted) and the DialogueInterpreter\'s DialogueFile open/handle/close, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), ForceMovement.run and the interaction locks (recorded), a pulse\'s stop() as PulseManager.clear runs it (the case\'s "stopPulses" op), GameWorld (a fixed-order pulser), the session '
     'and the zone monitor. Players are placed into chunk player lists directly (RegionManager.move is not run).'
 )
 
@@ -157,6 +165,7 @@ def markers():
         'ORIGINAL_REPLACE_SCENERY': c.method(api, 'fun replaceScenery(toReplace: Scenery, with: Int, forTicks: Int, loc: Location? = null) {'),
         'ORIGINAL_ZONE_BUILDER_CONFIGURE': c.method(read('core/game/world/map/zone/ZoneBuilder.java'), 'public static void configure(MapZone zone) {'),
     })
+    inserted['ORIGINAL_SHOW_TOPICS'] = c.method(read('core/game/dialogue/DialogueFile.kt'), 'fun showTopics(vararg topics: Topic<*>, title: String = "Select an Option"): Boolean {')
     clock = read(CONSTRUCTION + 'decoration/bedroom/ClockPlugin.java')
     if clock.count('Calendar.getInstance().getTime()') != 1:
         raise RuntimeError('ClockPlugin: expected one Calendar.getInstance().getTime()')

@@ -213,6 +213,19 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   default time zone: the same in every whole-hour zone). The hairdresser and clothes interfaces open as components
   but their ComponentPlugins (HairDresserInterface, ThessaliaInterface: the set-up and buttons) are not ported;
   each open is logged as skipped by name.
+- The kitchen (`world/construction/kitchen.rs`): LarderListener and ShelfListener ("Search" on the larders
+  13565-13567 and shelves 13545-13551: AbstractContainer, a DialogueFile whose topics page the container's items four
+  at a time with "More", each topic skipping the player's line; the item picked is given and the dialogue ended, and
+  "You need at least one free inventory space to take from the larder." (or "shelf") with END_DIALOGUE when the
+  inventory is full at any handle), BeerBarrelInteraction (the beer glass 7742 on 13568-13573: "You fill up your
+  glass with <name without "barrel">." and the drink) and StoveInteraction (the full kettle 7690 on the six stoves:
+  the boiling form, "You place the kettle over the fire.", `kettle_boiled` 1 and a SOFT script of
+  `secondsToTicks(10)` = 16 ticks: "The kettle boils.", `kettle_boiled` 2 and, except on the two fire pits, the kettle
+  form at the stove's location; "take-kettle": "This is not your kettle." at 0, "The kettle has not boiled yet." at 1,
+  else the hot kettle 7691, the empty stove and 0, or "You do not have space to do that.").
+- Live (`world/live/kitchen.rs`): the four listeners' `defineListeners` when the class scan names them;
+  AbstractContainer is a native DialogueFile opened by ContentAPI openDialogue; the kettle's script is the workshop's
+  queued script (`workshop::Script::Kettle`, delay 16, SOFT).
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -302,7 +315,13 @@ ShavingStandHandler, WardrobeHandler, CombatRing and ClockPlugin compiled too (c
 one `Calendar.getInstance().getTime()` is redirected to `oracle.Support.clock()`, the minute the case's "minute" op
 sets, as bank-pin redirects its clock; the export adds 13155-13171 and 13129-13137), three cases: an oak clock read
 at minutes 0, 15, 7, 29, 30, 45 and 59 with a shaving stand and a shoe box for a man; a gilded clock, dresser and
-wardrobe for a woman; the boxing and combat rings climbed over. After each action the snapshot holds the houses, every dynamic region with hashes
+wardrobe for a woman; the boxing and combat rings climbed over; with the kitchen's AbstractContainer,
+LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction compiled too (cases flagged `kitchen`, over
+DialUtils, DialogueTopic, DialogueConst, the original showTopics and an adapter interpreter whose DialogueFile part
+is the original's open/handle/close; the export adds 13528-13573), four cases: the teak larder and the teak shelves
+paged forwards and back (a third page of one item and "More") and items taken, the wooden shelves' one page, a full
+inventory refused at the open and at a pick, a cider barrel and a kettle on a small oven (the boiling and kettle
+forms, taken back), a kettle on a fire pit (not yet boiled, boiled, taken; no room; someone else's kettle). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -349,7 +368,11 @@ tinderbox, it sits on the chair (the ForceMovement takes it onto the chair's til
 lifts the interaction lock), lights the fireplace (the lit form 13610 shown) and the save holds 80 Firemaking
 experience without the logs. Last, with a bedroom there instead (an oak clock, a shaving stand and a shoe box), it
 reads the clock ("It's ... Rune." in an item message), preens (the hairdresser interface opens) and changes clothes
-(the clothes interface opens). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+(the clothes interface opens). Last, with a kitchen there instead (a wooden larder, wooden shelves, a beer barrel
+and a small oven) and a full kettle, it takes tea leaves from the larder and a beer glass from the shelves (picking
+their topics), fills the glass at the barrel, boils the kettle on the oven ("The kettle boils." after 16 ticks) and
+takes the hot kettle; the logout save holds none of them (HouseZone.leave's `remove_items` takes every item from
+7688 to 7755 from a player leaving the house). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -363,7 +386,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 101 cases and 2150 actions.
+  scenario. Preserve the 105 cases and 2234 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -428,6 +451,13 @@ cases.
   tick until stopped and never ends on its own; the fireplace's pulse removes by a type-10, rotation-0 scenery at
   the fireplace's location and does nothing (no log taken) if the fireplace was already replaced. No case sits on
   a type-11 seat (the loop's +1): the table's seats in these rooms are all type 10.
+- The kitchen corpus pins (cases flagged `kitchen`): AbstractContainer checks the free slots before every handle,
+  even the opening one, and a refusal sets END_DIALOGUE, which the next continue closes; "More" leads to the index
+  after the page, so the last page's "More" is `size + 1` and back to the first page; the kettle's attribute is the
+  player's, not the stove's (any stove with a kettle answers to it); the fire pits' boiling form is already their
+  kettle form, so the script replaces nothing there; the boiled oven's kettle form replaces whatever object stands at
+  the stove's location then. The kitchen's dialogue opens from scenery, so, as for the portal chamber, there is no
+  explorer topic for it.
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -451,8 +481,8 @@ Everything of the skill outside the data, the estate agent, the house region, th
 BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 StaySeated for benches and chairs (the original's TODOs: a seated player there stays seated), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats, the fireplaces, the bedroom and the combat rings (decoration/*:
-the combat room's other pieces, the kitchen, the costume room, the quest and skill
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats, the fireplaces, the bedroom, the combat rings and the kitchen (decoration/*:
+the combat room's other pieces, the costume room, the quest and skill
 halls, the workshop's other benches, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known

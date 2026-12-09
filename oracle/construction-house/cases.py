@@ -31,7 +31,9 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The seats and the fireplaces.
                  'forceMovement', 'lockInteractions', 'unlockInteraction', 'experience',
                  # The bedroom.
-                 'itemMessage']
+                 'itemMessage',
+                 # The kitchen.
+                 'openFile', 'fileClose', 'closeChatbox']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -190,6 +192,7 @@ def cases():
     out += staircases()
     out += seats()
     out += bedroom()
+    out += kitchen()
     out += workshop()
     return out
 
@@ -1023,6 +1026,63 @@ def bedroom():
         {'op': 'objectAt', 'location': at(5, 3, 2, 1)}, {'op': 'objectAt', 'location': at(5, 3, 3, 1)},
         obj(at(5, 3, 2, 1), 13129, 'climb-over'), obj(at(5, 3, 3, 1), 13137, 'climb-over'),
     ]))
+    return out
+
+
+# ------------------------------------------------------------------ the kitchen (LarderListener, ShelfListener, AbstractContainer, BeerBarrelInteraction, StoveInteraction)
+def kitchen_case(name, ops, player):
+    return {'name': name, 'players': [player], 'ops': ops, 'furnish': True, 'kitchen': True}
+
+
+# Twenty-eight distinct items that are none of the kitchen's.
+JUNK = [(1000 + i, 1) for i in range(28)]
+
+
+def kitchen():
+    out = []
+    search = lambda location, oid, option='Search': {'op': 'interact', 'location': location, 'id': oid, 'option': option}
+    pick = lambda b: {'op': 'file', 'button': b}
+    use = lambda location, oid, item: {'op': 'use', 'location': location, 'id': oid, 'item': item}
+    tick = lambda n=1: {'op': 'tick', 'count': n}
+    look = lambda location, oid: {'op': 'objectAt', 'location': location, 'id': oid}
+    larder, shelf, shelf2, barrel, stove = at(5, 3, 6, 0), at(5, 3, 1, 7), at(5, 3, 6, 7), at(5, 3, 0, 6), at(5, 3, 3, 7)
+    def shop(spots):
+        return [room(0, 5, 3, KITCHEN, 0, spots), {'op': 'enter', 'build': False}, {'op': 'arrive'},
+                {'op': 'place', 'location': at(5, 3, 4, 2)}]
+    # The teak larder paged forwards and back and garlic taken; the teak shelves' third page (one item and "More")
+    # and the chef's hat, the upgraded teapot; the wooden shelves' one page; a pick with nothing open.
+    out.append(kitchen_case('larders and shelves searched', STARTER + shop([(12, 2), (14, 6), (15, 0)]) + [
+        look(larder, 13567), look(shelf, 13551), look(shelf2, 13545),
+        search(larder, 13567), pick(6), pick(6), pick(6), pick(3),
+        search(shelf, 13551), pick(6), pick(6), pick(2),
+        search(shelf, 13551), pick(3), search(shelf, 13551), pick(6), pick(6), pick(3), pick(2),
+        search(shelf2, 13545), pick(4), pick(2),
+    ], master(50)))
+    # A full inventory: refused at the open and closed at the next continue; a last slot filled while the topics
+    # show: refused at the pick.
+    out.append(kitchen_case('containers searched with no room', STARTER + shop([(12, 0), (14, 1)]) + [
+        search(larder, 13565), pick(2), pick(2),
+        {'op': 'take', 'id': 1000}, search(shelf, 13546), {'op': 'give', 'id': 2000}, pick(5), pick(2),
+    ], master(50, JUNK)))
+    # Beer glasses filled at a cider barrel (the second glass missing); a kettle boiled on a small oven (the boiling
+    # form, then the kettle form after sixteen ticks) and taken.
+    out.append(kitchen_case('a glass filled and a kettle boiled in an oven', STARTER + shop([(9, 1), (11, 3)]) + [
+        look(barrel, 13569), use(barrel, 13569, 7742), use(barrel, 13569, 7742),
+        look(stove, 13533), search(stove, 13533, 'take-kettle'), use(stove, 13533, 7690),
+        look(stove, 13534), search(stove, 13534, 'take-kettle'), tick(15),
+        look(stove, 13534), tick(), look(stove, 13535),
+        search(stove, 13535, 'take-kettle'), look(stove, 13533),
+    ], master(50, [(7742, 1), (7690, 1)])))
+    # A fire pit with a hook: the kettle not yet boiled, boiled (no replacement), taken; then no room for it, and
+    # someone else's kettle.
+    out.append(kitchen_case('a kettle boiled on a fire pit', STARTER + shop([(11, 1)]) + [
+        use(stove, 13529, 7690), look(stove, 13530), search(stove, 13530, 'take-kettle'), tick(16),
+        look(stove, 13530), search(stove, 13530, 'take-kettle'), look(stove, 13529),
+        {'op': 'take', 'id': 7691}, {'op': 'give', 'id': 7690}, use(stove, 13529, 7690), tick(16),
+        {'op': 'give', 'id': 2000}, {'op': 'give', 'id': 2001}, search(stove, 13530, 'take-kettle'), {'op': 'take', 'id': 2000}, {'op': 'attr', 'key': 'kettle_boiled', 'value': 0},
+        search(stove, 13530, 'take-kettle'), {'op': 'attr', 'key': 'kettle_boiled', 'value': 2},
+        search(stove, 13530, 'take-kettle'), look(stove, 13529),
+    ], master(50, [(7690, 1)] + JUNK[:26])))
     return out
 
 

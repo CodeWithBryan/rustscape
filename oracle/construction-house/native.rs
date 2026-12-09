@@ -19,6 +19,7 @@ use rs09_server::{
             build::{Builder, Regions, dynamic_error},
             chapel::{self, Chapel, Offering},
             furnish::{self, BuildPulse, Furnish, Spot},
+            kitchen::{self, ContainerFile, Kitchen},
             portal::{self, Portals},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
             seats::{self, SeatPulse, Seats},
@@ -292,12 +293,24 @@ pub struct Model {
     /// registered; the minute the case's "minute" op set.
     bedroom: bool,
     minute: i32,
+    /// The kitchen's four listeners registered; the open AbstractContainer.
+    kitchen: bool,
+    file: Option<OpenFile>,
     actions: Vec<(String, [i32; 2], i32)>,
     answers: Value,
     scripts: Vec<(String, Script, i32, i32)>,
     moves: Vec<(String, Location, Arrival)>,
     timers: std::collections::BTreeSet<String>,
     close_listeners: bool,
+}
+
+/// The open DialogueFile (an AbstractContainer): its player, container,
+/// stage and the interpreter's active topics.
+struct OpenFile {
+    player: String,
+    id: i32,
+    stage: i32,
+    topics: Vec<(String, i32)>,
 }
 
 /// The open dialogue plugin.
@@ -676,7 +689,7 @@ impl Model {
                             }
                         }
                     }
-                    if self.workshop {
+                    if self.workshop || self.kitchen {
                         self.workshop_tick()?;
                     }
                 }
@@ -688,6 +701,23 @@ impl Model {
                 let object = self.object_arg(a)?.ok_or(Error::Null)?;
                 let id = object.read().id;
                 let item = num(&a["item"]);
+                if self.kitchen {
+                    // BeerBarrelInteraction's and StoveInteraction's onUseWith.
+                    if kitchen::BARRELS.iter().any(|(b, _)| *b == id) {
+                        return Ok(if item == kitchen::BEER_GLASS {
+                            json!(kitchen::fill_glass(self, &p, item, &object)?)
+                        } else {
+                            Value::Null
+                        });
+                    }
+                    if kitchen::VALID_STOVES.contains(&id) {
+                        return Ok(if item == kitchen::FULL_KETTLE {
+                            json!(kitchen::place_kettle(self, &p, item, &object)?)
+                        } else {
+                            Value::Null
+                        });
+                    }
+                }
                 if !self.workshop
                     || !workshop::hotspot_objects().contains(&id)
                     || !workshop::flatpacks().contains(&item)
@@ -901,8 +931,19 @@ impl Model {
             "interact" => {
                 let object = self.object_arg(a)?.ok_or(Error::Null)?;
                 let id = object.read().id;
+                let option = a["option"].as_str().unwrap_or_default();
                 if chapel::BURNERS.contains(&id) && a["option"] == "light" {
                     json!(chapel::light(self, &p, &object)?)
+                } else if self.kitchen
+                    && kitchen::registrations()
+                        .iter()
+                        .any(|(_, i, o)| *i == id && *o == option)
+                {
+                    json!(if option == "take-kettle" {
+                        kitchen::take_kettle(self, &p, &object)?
+                    } else {
+                        kitchen::search(self, &p, &object)?
+                    })
                 } else if self.workshop
                     && workshop::WORKBENCHES.contains(&id)
                     && a["option"] == "work-at"
@@ -977,6 +1018,14 @@ impl Model {
                 };
                 let (_, pos, z) = self.actions.remove(at);
                 stairs::removal_action(self, &p, pos, z, num(&a["button"]))?;
+                json!(true)
+            }
+            "file" => {
+                // ContinueOption into the interpreter's handle.
+                if self.file.is_none() {
+                    return Ok(Value::Null);
+                }
+                self.file_handle(num(&a["button"]))?;
                 json!(true)
             }
             "minute" => {
@@ -2362,6 +2411,8 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         seats: input["seats"] == json!(true),
         bedroom: input["bedroom"] == json!(true),
         minute: 0,
+        kitchen: input["kitchen"] == json!(true),
+        file: None,
         actions: Vec::new(),
         answers: input["answers"].clone(),
         scripts: vec![],
@@ -3055,12 +3106,14 @@ impl Workshop for Model {
             Script::OpenWorkbench => "WEAK",
             _ => "SOFT",
         };
+        let delay = script.delay();
         self.emit(
             "queueScript",
-            vec![json!(player), json!(0), json!(strength), json!(false)],
+            vec![json!(player), json!(delay), json!(strength), json!(false)],
         );
-        if self.workshop {
-            self.scripts.push((player.clone(), script, 0, 0));
+        if self.workshop || self.kitchen {
+            self.scripts
+                .push((player.clone(), script, 0, (delay - 1).max(0)));
         }
         Ok(())
     }
@@ -3218,5 +3271,108 @@ impl Bedroom for Model {
     }
     fn appearance_male(&mut self, player: &String) -> Result<bool> {
         Ok(self.players[player].male)
+    }
+}
+
+impl Kitchen for Model {
+    fn scenery_name(&mut self, id: i32) -> Result<String> {
+        let definition = self.scene.definitions.for_id(id);
+        let name = definition.read().name.clone();
+        Ok(name.unwrap_or_else(|| "null".into()))
+    }
+    fn open_container(&mut self, player: &String, id: i32) -> Result<()> {
+        // openDialogue: the interpreter closed, then open(file).
+        self.file_close();
+        self.emit(
+            "openFile",
+            vec![json!(player), json!(kitchen::dialogue_class(id))],
+        );
+        self.file = Some(OpenFile {
+            player: player.clone(),
+            id,
+            stage: 0,
+            topics: vec![],
+        });
+        self.file_handle(0)
+    }
+}
+
+/// The open AbstractContainer over the model.
+struct Shelf<'a>(&'a mut Model);
+
+impl ContainerFile for Shelf<'_> {
+    type P = String;
+    fn free_slots(&mut self, player: &String) -> Result<i32> {
+        Servants::free_slots(self.0, player)
+    }
+    fn add_item(&mut self, player: &String, id: i32) -> Result<bool> {
+        Chapel::add_item(self.0, player, id)
+    }
+    fn send_dialogue(&mut self, player: &String, text: &str) -> Result<()> {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let lines: Vec<String> = rs09_server::world::plain_dialogue::split_lines(&units, 54)
+            .map_err(|e| Error::Service(format!("{e:?}")))?
+            .into_iter()
+            .map(|l| String::from_utf16_lossy(&l))
+            .collect();
+        self.0.emit("dialogue", vec![json!(player), json!(lines)]);
+        Ok(())
+    }
+    fn stage(&mut self) -> Result<i32> {
+        Ok(self.0.file.as_ref().ok_or(Error::Null)?.stage)
+    }
+    fn set_stage(&mut self, stage: i32) -> Result<()> {
+        self.0.file.as_mut().ok_or(Error::Null)?.stage = stage;
+        Ok(())
+    }
+    fn show_topics(&mut self, topics: &[(&str, i32)]) -> Result<()> {
+        let file = self.0.file.as_mut().ok_or(Error::Null)?;
+        let player = file.player.clone();
+        file.topics
+            .extend(topics.iter().map(|(t, s)| (t.to_string(), *s)));
+        let texts: Vec<&str> = topics.iter().map(|(t, _)| *t).collect();
+        // AbstractContainer's pages always hold two topics or more.
+        self.0.emit(
+            "options",
+            vec![json!(player), json!("Select an Option"), json!(texts)],
+        );
+        Ok(())
+    }
+    fn end(&mut self) -> Result<()> {
+        self.0.file_close();
+        Ok(())
+    }
+}
+
+impl Model {
+    /// The adapter interpreter's close(): the file dropped, the topics cleared.
+    fn file_close(&mut self) {
+        if let Some(file) = self.file.take() {
+            self.emit("fileClose", vec![json!(file.player)]);
+        }
+    }
+    /// The adapter interpreter's handle(0, button) of the open file.
+    fn file_handle(&mut self, button: i32) -> Result<()> {
+        let Some(file) = self.file.as_mut() else {
+            return Ok(());
+        };
+        let player = file.player.clone();
+        if file.stage == construction::END_DIALOGUE {
+            self.emit("closeChatbox", vec![json!(player)]);
+            self.file_close();
+            return Ok(());
+        }
+        if !file.topics.is_empty() && button >= 2 {
+            let topic = file
+                .topics
+                .get((button - 2) as usize)
+                .cloned()
+                .ok_or(Error::Index)?;
+            file.stage = topic.1;
+            file.topics.clear();
+            return self.file_handle(button);
+        }
+        let id = file.id;
+        kitchen::container_handle(&mut Shelf(self), &player, id, button - 1)
     }
 }

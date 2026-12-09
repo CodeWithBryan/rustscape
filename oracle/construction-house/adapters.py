@@ -802,5 +802,75 @@ OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/Dia
     ' public core.game.component.Component sendItemMessage(int id,String... messages){oracle.Support.emit("itemMessage",owner.getName(),id,java.util.Arrays.asList(messages));return null;}\n public static int getDialogueKey(String name){')
 assert 'itemMessage' in OWN['core/game/dialogue/DialogueInterpreter.java']
 
+# ------------------------------------------------------------------ the kitchen
+# The unchanged AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction (with
+# DialUtils, DialogueTopic and DialogueConst) over these: ContentAPI addItem (the inventory only), freeSlots,
+# sendDialogue (splitLines, then the interpreter's sendDialogue, recorded "dialogue") and openDialogue of a
+# DialogueFile; secondsToTicks; DialogueFile (player, interpreter, stage, end(), options(); showTopics inserted from
+# the original); the DialogueInterpreter's DialogueFile part as the original: open(file) (recorded "openFile", the
+# file loaded at START_DIALOGUE, then handle(0, 0)), handle(componentId, buttonId) (END_DIALOGUE closes, recorded
+# "closeChatbox"; an active topic sets the stage and, skipping the player, handles again; else the file's
+# handle(buttonId - 1)) and close() (recorded "fileClose"); InteractionListener's SCENERY and onUseWith of one item.
+OWN['core/api/ContentAPI.kt'] += (
+    '@JvmOverloads fun addItem(player: Player, id: Int, amount: Int = 1, container: Container = Container.INVENTORY): Boolean = player.inventory.add(core.game.node.item.Item(id, amount))\n'
+    'fun freeSlots(player: Player): Int = player.inventory.freeSlots()\n'
+    'fun sendDialogue(player: Player, message: String) { player.dialogueInterpreter.sendDialogue(*splitLines(message)) }\n'
+    'fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {\n'
+    '    player.dialogueInterpreter.close()\n'
+    '    player.dialogueInterpreter.open(dialogue as core.game.dialogue.DialogueFile, *args)\n'
+    '}\n')
+OWN['core/tools/TickUtils.kt'] += 'fun secondsToTicks(seconds: Int): Int = seconds * 1000 / 600\n'
+OWN['core/game/dialogue/DialogueFile.kt'] = '''package core.game.dialogue
+import core.game.node.entity.player.Player
+import core.tools.START_DIALOGUE
+abstract class DialogueFile {
+    var player: Player? = null
+    var interpreter: DialogueInterpreter? = null
+    open var stage = START_DIALOGUE
+    abstract fun handle(componentID: Int, buttonID: Int)
+    fun load(player: Player, interpreter: DialogueInterpreter): DialogueFile {
+        this.player = player
+        this.interpreter = interpreter
+        interpreter.activeTopics.clear()
+        return this
+    }
+    open fun player(vararg messages: String?): core.game.component.Component? = throw UnsupportedOperationException()
+    open fun end() { if (interpreter != null) interpreter!!.close() }
+    open fun options(vararg options: String?, title: String = "Select an Option") { interpreter!!.sendOptions(title, *options) }
+    open fun getCurrentStage(): Int = stage
+    /* ORIGINAL_SHOW_TOPICS */
+}
+'''
+_INTERP = ' public static int getDialogueKey(String name){'
+assert _INTERP in OWN['core/game/dialogue/DialogueInterpreter.java']
+OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/DialogueInterpreter.java'].replace(_INTERP, ''' public java.util.ArrayList<Topic<?>> activeTopics=new java.util.ArrayList<>();
+ public DialogueFile file;
+ public void open(DialogueFile f,Object... args){oracle.Support.emit("openFile",owner.getName(),f.getClass().getName());file=f.load(owner,this);f.setStage(core.tools.DialogueConstKt.START_DIALOGUE);handle(0,0);}
+ public void handle(int componentId,int buttonId){
+  if(file==null)return;
+  if(file.getCurrentStage()==core.tools.DialogueConstKt.END_DIALOGUE){oracle.Support.emit("closeChatbox",owner.getName());close();return;}
+  if(!activeTopics.isEmpty()&&buttonId>=2){
+   Topic<?> topic=activeTopics.get(buttonId-2);
+   if(!topic.getSkipPlayer())throw new UnsupportedOperationException();
+   if(topic.getToStage() instanceof Integer)file.setStage((Integer)topic.getToStage());
+   activeTopics.clear();
+   if(topic.getSkipPlayer())handle(componentId,buttonId);
+   return;
+  }
+  file.handle(componentId,buttonId-1);
+ }
+ public boolean close(){if(file!=null){file=null;oracle.Support.emit("fileClose",owner.getName());}activeTopics.clear();return true;}
+ /** The EmptyPlugin of a DialogueFile topic's loadFile: no case's topic leads to a file. */
+ public static class FilePlugin{public void loadFile(DialogueFile f){throw new UnsupportedOperationException();}}
+ public FilePlugin getDialogue(){return new FilePlugin();}
+''' + _INTERP)
+OWN['core/game/interaction/InteractionListener.kt'] = OWN['core/game/interaction/InteractionListener.kt'].replace(
+    '    fun defineListeners()', '''    val SCENERY: IntType get() = IntType.SCENERY
+    fun onUseWith(type: IntType, used: Int, vararg with: Int, handler: (player: Player, used: Node, with: Node) -> Boolean) {
+        onUseWith(type, intArrayOf(used), *with, handler = handler)
+    }
+    fun defineListeners()''', 1)
+assert 'val SCENERY' in OWN['core/game/interaction/InteractionListener.kt']
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)
