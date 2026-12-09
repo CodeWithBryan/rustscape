@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests()
+    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests() + option_requests() + firemake_requests() + handler_requests()
 
 
 SKILLING = [
@@ -338,6 +338,257 @@ def drop_requests():
                         if attribute is not None:
                             state["fruitBat"] = attribute
                         out.append(skilling(name, ident, state, ["special", "pulse", "special"]))
+    return out
+
+
+ITEM_CLASSES = [("SpiritCobraNPC", [6802, 6803]), ("PackYakNPC", [6873, 6874]), ("BunyipNPC", [6813, 6814]),
+                ("PyreLordNPC", [7377, 7378])]
+COBRA_EGGS = [1944, 5077, 5076, 5078, 11964, 12483, 11965]
+
+
+def item_special(item, amount=1, slot=0):
+    return dict(op="itemspecial", item=[item, amount, slot])
+
+
+def item_requests():
+    out = []
+    for name, ids in ITEM_CLASSES:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(ticks=9), []))
+        out.append(skilling(name, ident, base(), ["text", "visualize"]))
+        # The tab's special button (the owner as the node), an NPC node and null.
+        for target in ["player", "npc", None]:
+            out.append(skilling(name, ident, base(target=target), ["special"]))
+        if name == "SpiritCobraNPC":
+            for egg in COBRA_EGGS + [1945, 12109, -1]:
+                for slot in [0, 13, 27]:
+                    out.append(skilling(name, ident, base(), [item_special(egg, 1, slot), item_special(egg, 3, slot)]))
+        if name == "PackYakNPC":
+            for item in [1511, 12435, 995, 1512]:
+                for state in [{}, dict(unbankable=[item]), dict(noted={"1512": 1511}), dict(bankAddFails=True),
+                              dict(apiRemoveFails=["INVENTORY"]), dict(apiRemoveFails=["INVENTORY", "BANK"]),
+                              dict(noted={"1512": 1511}, apiRemoveFails=["INVENTORY"])]:
+                    out.append(skilling(name, ident, base(**state), [item_special(item, 5, 4)]))
+        if name == "BunyipNPC":
+            for item in [317, 335, 383, 1511, 2132]:
+                for state in [dict(consumables=[item + 2], cookLevels={str(item): 15}, level=40, health=3),
+                              dict(consumables=[item + 2], cookLevels={str(item): 15}, level=14, health=3),
+                              dict(consumables=[item + 2], cookLevels={str(item): 15}, level=15, health=0),
+                              dict(consumables=[item + 2], cookLevels={str(item): 15}, level=99, health=-2),
+                              dict(consumables=[item + 2], cookLevels={str(item): 15}, level=99, health=5, removeFails=True),
+                              dict(consumables=[item + 2], nullConsumable=True, cookLevels={str(item): 15}),
+                              dict(consumables=[], cookLevels={str(item): 15}),
+                              dict(consumables=[item + 2], cookLevels={}, level=40)]:
+                    out.append(skilling(name, ident, base(**state), [item_special(item, 1, 2)]))
+            for start in [0, 100]:
+                ops = []
+                for at in [start, start + 24, start + 25, start + 26, start + 26, start + 50, start + 52]:
+                    ops += [dict(op="ticks", ticks=at), "npctick"]
+                out.append(skilling(name, ident, base(ticks=start), ops))
+        if name == "PyreLordNPC":
+            for item in [2357, 2358, 2359, 1511]:
+                for slot in [0, 27]:
+                    out.append(skilling(name, ident, base(), [item_special(item, 1, slot)]))
+    return out
+
+
+KOTLIN = [("AbyssalTitanNPC", [7349, 7350]), ("SpiritGraahkNPC", [7363, 7364])]
+# (inventory rune, inventory pure, beast rune, beast pure) essence amounts for the titan's Essence Shipment.
+ESSENCE = [(0, 0, 0, 0), (5, 0, 0, 0), (0, 7, 0, 0), (0, 0, 3, 0), (0, 0, 0, 2), (5, 7, 3, 2), (28, 0, 0, 7), (1, 1, 1, 1)]
+
+
+def essence(amounts, **changes):
+    rune, pure, beast_rune, beast_pure = amounts
+    state = base(amounts=dict(inventory={"1436": rune, "7936": pure}, burden={"1436": beast_rune, "7936": beast_pure}))
+    state.update(changes)
+    return state
+
+
+def kotlin_requests():
+    out = []
+    for name, ids in KOTLIN:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(), []))
+        out.append(skilling(name, ident, base(), ["visualize"]))
+        if name == "AbyssalTitanNPC":
+            for item in [1436, 7936, 1437, 7937, 995]:
+                for allowed in [True, False]:
+                    out.append(skilling(name, ident, base(allowed=allowed), [dict(op="allowed", item=item)]))
+            for amounts in ESSENCE:
+                for state in [{}, dict(noSpace=True), dict(apiRemoveFails=["INVENTORY"]), dict(removeFails=True),
+                              dict(bankAddFails=True)]:
+                    out.append(skilling(name, ident, essence(amounts, **state), ["special"]))
+            for kind in ["player", "other", None]:
+                out.append(skilling(name, ident, essence(ESSENCE[5], target=kind), ["special"]))
+            out.append(skilling(name, ident, essence(ESSENCE[5]), [item_special(1436, 1, 0)]))
+        if name == "SpiritGraahkNPC":
+            for draws in [[0, 1, 0], [1, 0, 1], [2, 0, 0]]:
+                out.append(skilling(name, ident, base(draws=draws), ["text", "text"]))
+            for kind in ["npc", "player", "other", None]:
+                for combat in [True, False]:
+                    out.append(skilling(name, ident, base(target=kind, canCombatSpecial=combat), ["special"]))
+            out.append(skilling(name, ident, base(), [item_special(1436, 1, 0)]))
+            out.append(skilling(name, ident, base(), ["special", "special", "visualize"]))
+    return out
+
+
+RUNE_NAMES = {"557": "Earth rune", "561": "Nature rune", "555": "Water rune"}
+BUNYIP_FISH = [317, 327, 3150, 345, 321, 353, 335, 341, 349, 3379, 331, 5004, 359, 10138, 5001, 377, 363, 371, 2148, 7944,
+               3142, 383, 395, 389, 401, 405, 407]
+
+
+def use_with(item, amount=1, slot=0):
+    return dict(op="usewith", item=[item, amount, slot])
+
+
+def use_requests():
+    """The configureFamiliar use-with handlers: the giant ent's pure essence and the bunyip's raw fish."""
+    out = []
+    ent, bunyip = ("GiantEntNPC", 6800), ("BunyipNPC", 6813)
+    out.append(skilling(ent[0], ent[1], base(), ["configure"]))
+    for draws in [[0], [3], [4], [8], [9]]:
+        for state in [{}, dict(removeFails=True)]:
+            for slot in [0, 27]:
+                out.append(skilling(ent[0], ent[1], base(draws=list(draws), names=RUNE_NAMES, **state),
+                                    ["configure", use_with(7936, 1, slot)]))
+    out.append(skilling(ent[0], ent[1], base(draws=[0]), ["configure", use_with(7936, 1, 3)]))
+    out.append(skilling(bunyip[0], bunyip[1], base(), ["configure"]))
+    for fish in BUNYIP_FISH + [1511]:
+        out.append(skilling(bunyip[0], bunyip[1], base(consumables=[fish + 2], health=7, draws=[4], names=RUNE_NAMES),
+                            ["configure", use_with(fish, 1, 5)]))
+    for state in [dict(consumables=[], health=7), dict(consumables=[319], nullConsumable=True, health=7),
+                  dict(consumables=[319], health=7, removeFails=True), dict(consumables=[319], health=1),
+                  dict(consumables=[319], health=0), dict(consumables=[319], health=-3), dict(consumables=[319], health=12)]:
+        out.append(skilling(bunyip[0], bunyip[1], base(draws=[1, 2], names=RUNE_NAMES, **state),
+                            ["configure", use_with(317, 1, 0)]))
+    return out
+
+
+def option(name, player="p"):
+    return dict(op="option", option=name, player=player)
+
+
+# Rocks around the owner (3201, 3200): (dx, dy, id, name). 2090 is COPPER_ORE_0 (ordinal 0, never picked), 2091
+# COPPER_ORE_1, 2094 TIN_ORE_0, 2109 CLAY_0, 2092 IRON_ORE_0, 2101 SILVER_ORE_0, 2097 COAL_0, 1511 no mining node.
+ROCKS = [
+    [],
+    [(0, 0, 2094, "Rocks")],
+    [(0, 3, 2092, "Rocks")],
+    [(6, 0, 2109, "Rocks"), (0, -6, 2091, "Rocks")],
+    [(7, 0, 2092, "Rocks"), (0, 7, 2092, "Rocks"), (1, 1, 2092, "Rocks")],
+    [(2, 0, 2090, "Rocks")],
+    [(0, -2, 2101, "Rocks"), (-3, 0, 2097, "Rocks")],
+    [(0, 2, 2092, "Rock"), (0, 4, 2094, "rocks")],
+    [(0, 1, 1511, "Rocks")],
+    [(-1, 0, 2094, "Rocks"), (1, 0, 2094, "Rocks"), (0, 5, 2109, "Rocks"), (0, -5, 2092, "Rocks")],
+    [(3, 0, 2092, "Rocks"), (-3, 0, 2092, "Rocks")],
+]
+
+
+def rocks(placed, **changes):
+    state = base(objects=[[3201 + dx, 3200 + dy, 0, ident, name] for dx, dy, ident, name in placed])
+    state["locations"] = dict(state["locations"], q=[3190, 3190, 0])
+    state.update(changes)
+    return state
+
+
+def option_requests():
+    """The configureFamiliar option handlers: the desert wyrm's burrow, the unicorn's cure, the smoke devil's flames and
+    the void torcher's strike."""
+    out = []
+    wyrm = ("DesertWyrmNPC", 6831)
+    out.append(skilling(wyrm[0], wyrm[1], base(), ["configure"]))
+    out.append(skilling(wyrm[0], 6832, base(), ["configure"]))
+    for placed in ROCKS:
+        out.append(skilling(wyrm[0], wyrm[1], rocks(placed), ["configure", option("burrow")] + ["pulse"] + ["again"] * 8))
+    for state in [dict(notOwner=True), dict(movementLocked=True)]:
+        out.append(skilling(wyrm[0], wyrm[1], rocks(ROCKS[2], **state), ["configure", option("burrow")]))
+    out.append(skilling(wyrm[0], wyrm[1], rocks(ROCKS[2]), ["configure", option("burrow", "q")]))
+    out.append(skilling(wyrm[0], wyrm[1], rocks(ROCKS[0], movementLocked=True), ["configure", option("burrow")]))
+    unicorn = ("UnicornStallionNPC", 6822)
+    out.append(skilling(unicorn[0], unicorn[1], base(), ["configure"]))
+    for level in [0, 1, 2, 99]:
+        for poisoned in [True, False]:
+            out.append(skilling(unicorn[0], unicorn[1], rocks([], level=level, poisoned=poisoned), ["configure", option("cure")]))
+    for state in [dict(notOwner=True, poisoned=True), dict(poisoned=True)]:
+        out.append(skilling(unicorn[0], 6823, rocks([], **state), ["configure", option("cure"), option("cure", "q")]))
+    for name, ident, key in [("SmokeDevilNPC", 6865, "flames"), ("VoidTorcherNPC", 7351, "strike")]:
+        out.append(skilling(name, ident, base(), ["configure"]))
+        for state in [{}, dict(notOwner=True)]:
+            out.append(skilling(name, ident, rocks([], **state), ["configure", option(key), option(key, "q")]))
+    return out
+
+
+LOGS = [1511, 2862, 1521, 1519, 6333, 10810, 1517, 6332, 12581, 1515, 1513, 13567, 10329, 10328, 7406, 7405, 7404]
+
+
+def firemake(state_changes, ops):
+    state = base(locations=dict(f=F, p=P, q=[3190, 3190, 0]), animTicks=2)
+    state.update(state_changes)
+    return state, ops
+
+
+def firemake_requests():
+    """ForgeRegentFiremake and PyreLordFiremake: logs used on the forge regent or the pyre lord."""
+    out = []
+    for name, ids in [("ForgeRegentNPC", [7335, 7336]), ("PyreLordNPC", [7377, 7378])]:
+        ident = ids[0]
+        out.append(skilling(name, ident, base(), ["configure"]))
+        out.append(skilling(name, ids[1], base(), ["configure"]))
+        for log in LOGS:
+            state, ops = firemake({}, ["configure", use_with(log, 1, 4), "pulse"])
+            out.append(skilling(name, ident, state, ops))
+        for changes in [dict(notOwner=True), dict(objects=[F]), dict(zones=["bank"]), dict(objects=[F], zones=["bank"]),
+                        dict(removeFails=True), dict(groundGone=True), dict(animTicks=5),
+                        dict(locations=dict(f=[2725, 3485, 0], p=[2726, 3485, 0])),
+                        dict(locations=dict(f=[2690, 3460, 1], p=[2690, 3459, 1]))]:
+            state, ops = firemake(changes, ["configure", use_with(1521, 1, 0), "pulse", "again"])
+            out.append(skilling(name, ident, state, ops))
+        state, ops = firemake({}, ["configure", dict(use_with(1519, 1, 2), player="q"), "pulse"])
+        out.append(skilling(name, ident, state, ops))
+    return out
+
+
+
+def handler_requests():
+    """DreadfowlNPC, IronTitanNPC and SteelTitanNPC: the special move and the familiar's own combat handler's canSwing
+    and swing."""
+    out = []
+    fowl = "DreadfowlNPC"
+    out.append(skilling(fowl, 6825, base(), []))
+    out.append(skilling(fowl, 6826, base(), []))
+    fight = dict(attacking=True)
+    for kind in ["npc", "player", "other", None]:
+        for state in [dict(canAttack=False), {}, fight, dict(inCombat=True), dict(fight, nextAttack=5, ticks=4),
+                      dict(fight, nextAttack=5, ticks=5), dict(fight, magicCanSwing="NO_INTERACT"),
+                      dict(fight, magicCanSwing="MOVE_INTERACT")]:
+            # The handler is never asked about a null victim (the combat pulse's victim): no canSwing or swing then.
+            ops = ["special", "pulse"] + (["canswing", "swing", "canswing", "pulse"] if kind else [])
+            out.append(skilling(fowl, 6825, base(target=kind, **state), ops))
+    for accurate in [True, False]:
+        for draws in [[0], [3], [2, 0]]:
+            for tile in TILES:
+                out.append(skilling(fowl, 6825, at(tile, accurate=accurate, draws=draws, **fight), ["special", "pulse"]))
+    for draws in [[0, 1], [1, 0], [10, 3], [5]]:
+        for state in [{}, fight, dict(fight, nextAttack=3)]:
+            out.append(skilling(fowl, 6825, base(draws=draws, superSwing=4, superCanSwing="NO_INTERACT", **state),
+                                ["canswing", "swing", "canswing", "swing", "pulse", "swing"]))
+    out.append(skilling(fowl, 6825, base(), [dict(op="itemspecial", item=[1511, 1, 0])]))
+    for name, ident in [("IronTitanNPC", 7375), ("SteelTitanNPC", 7343)]:
+        out.append(skilling(name, ident, base(), []))
+        out.append(skilling(name, ident + 1, base(), []))
+        out.append(skilling(name, ident, base(), ["swing", "special", "special", "swing", "swing", "special"]))
+        out.append(skilling(name, ident, base(), [dict(op="itemspecial", item=[1511, 1, 0]), "special"]))
+        for accurate in [True, False]:
+            for style in ["MELEE", "RANGE", "MAGIC", None]:
+                for max_hit, draws in [(5, [3, 0, 5, 1]), (0, [0, 0, 0]), (24, [24, 12, 7])]:
+                    state = base(accurate=accurate, maxHit=max_hit, draws=draws, superSwing=5)
+                    if style:
+                        state["currentStyle"] = style
+                    out.append(skilling(name, ident, state, ["special", "swing", "swing"]))
+        out.append(skilling(name, ident, base(target=None), ["special"]))
     return out
 
 

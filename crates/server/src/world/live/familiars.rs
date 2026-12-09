@@ -46,6 +46,7 @@
 //! the tab's "Dismiss now" works) and the incubator (obelisks and pouch
 //! creation are `world::summoning`, super::items::summoning; pet feeding and
 //! `FamiliarItemOptionPlugin` are [`pets`]).
+pub mod handlers;
 pub mod pets;
 pub mod pouches;
 pub mod specials;
@@ -317,6 +318,10 @@ pub struct FamiliarWorld {
     /// here: written back unchanged by every save while the player has no
     /// familiar, so the save does not lose it.
     pub held: BTreeMap<Node, ActiveFamiliar>,
+    /// The ground items a familiar pulse reads later (the firemake
+    /// handlers' log), by token; forgotten when destroyed.
+    pub kept_grounds: BTreeMap<usize, crate::world::ground_item::Handle>,
+    pub next_kept_ground: usize,
 }
 
 /// A copy of a saved familiar (`ActiveFamiliar` has no `Clone`).
@@ -477,8 +482,13 @@ fn construct_class(
         live: host,
         familiar: Some(familiar.clone()),
         removed: None,
+        handler: None,
     };
     sp::constructed(&mut special, content).map_err(specials::to_framework)?;
+    // The constructor's setCombatHandler (the dreadfowl's and the titans').
+    if let Some(handler) = handlers::combat_handler(host, content)? {
+        familiar.set_combat_handler(Some(handler));
+    }
     Ok(familiar)
 }
 
@@ -488,7 +498,7 @@ pub fn is_familiar_follow(follows: &[(OptionHandle, Node)], option: &OptionHandl
 }
 
 impl Live {
-    fn item_handle(&self, item: &Item) -> ItemHandle {
+    pub(in crate::world::live) fn item_handle(&self, item: &Item) -> ItemHandle {
         // `new Item(id, amount)`: the default charge.
         Shared::new(NativeItem::new(
             item.id,
@@ -516,6 +526,38 @@ impl Live {
         }
         let canonical = self.inner.canonical(p).player.clone();
         let mut target = canonical.equipment();
+        let inner = &mut self.inner;
+        let result = canonical
+            .apply(
+                &mut inner.state,
+                &mut inner.frames,
+                super::now_millis,
+                |_, defs, ctx| f(&mut target, defs, ctx),
+            )
+            .map_err(bind);
+        inner.drain(p);
+        result
+    }
+    /// An operation on a player's bank (`player.getBank()`, the bank in
+    /// use) through its canonical listeners.
+    pub(in crate::world::live) fn on_bank<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(
+            &mut NativeContainer,
+            &crate::definitions::item::Registry,
+            &mut crate::inventory::player_binding::Context<
+                '_,
+                '_,
+                crate::player::owned::Services<'_>,
+            >,
+        ) -> inventory::Result<T>,
+    ) -> Result<T> {
+        if !self.inner.players.contains_key(&p.node()) {
+            return Err(Error::Null);
+        }
+        let canonical = self.inner.canonical(p).player.clone();
+        let mut target = canonical.bank().container();
         let inner = &mut self.inner;
         let result = canonical
             .apply(
@@ -650,6 +692,7 @@ impl Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::on_attack(&mut host, class).map_err(specials::to_framework)
     }
@@ -944,6 +987,31 @@ impl Live {
     /// familiar.
     pub fn familiar_npc_tick(&mut self, npc: &P) -> Option<crate::world::npc::Result<()>> {
         let familiar = self.familiar_of_npc(npc.node())?;
+        let result = self.familiar_npc_super_tick(npc, &familiar);
+        // The class's tick() override after super.tick() (the bunyip's
+        // heal), whichever way the base returned.
+        if let (Ok(()), Class::Content(class)) = (&result, familiar.class()) {
+            let mut host = specials::SpecialHost {
+                live: self,
+                familiar: Some(familiar.clone()),
+                removed: None,
+                handler: None,
+            };
+            let ticked = sp::ticked(&mut host, class);
+            self.drain_all();
+            if let Err(e) = ticked {
+                return Some(Err(crate::world::npc::Error::Binding(format!("{e:?}"))));
+            }
+        }
+        Some(result)
+    }
+
+    /// `Familiar`'s `NPC.tick()` (`super.tick()` of a class overriding it).
+    fn familiar_npc_super_tick(
+        &mut self,
+        npc: &P,
+        familiar: &Familiar<Live>,
+    ) -> crate::world::npc::Result<()> {
         let fail = |e: Error| crate::world::npc::Error::Binding(format!("{e:?}"));
         // NPC.tick: an inactive region calls onRegionInactivity (the
         // familiar's call()) and nothing else.
@@ -955,12 +1023,12 @@ impl Live {
         if !active {
             let result = familiar.on_region_inactivity(self).map_err(fail);
             self.drain_all();
-            return Some(result);
+            return result;
         }
         let result = familiar.handle_tick_actions(self);
         self.drain_all();
         if let Err(e) = result {
-            return Some(Err(fail(e)));
+            return Err(fail(e));
         }
         // A dismissed familiar's NPC was cleared: no Entity.tick.
         let still = self
@@ -970,13 +1038,13 @@ impl Live {
             .get(&npc.node())
             .is_some_and(|row| row.active);
         if !still {
-            return Some(Ok(()));
+            return Ok(());
         }
         // Entity.tick (walking, timers, masks): the NPC kernel with the
         // familiar's NPC fields made inert (no random walk, no return to its
         // spawn, no aggression, no forced chat), so its handleTickActions,
         // which the familiar's replaced, changes nothing.
-        Some(self.npc_tick_of(npc))
+        self.npc_tick_of(npc)
     }
 
     /// `FamiliarManager.parse(familiarData)` of the save file just loaded.
@@ -2111,7 +2179,23 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
+        // An inventory item as the node (the 662 packet on an item) comes
+        // with no entity node and the item (with its slot).
+        if let (None, Some(item)) = (special.node.as_ref(), special.item) {
+            let node = sp::items::ItemNode {
+                id: item.id,
+                amount: item.amount,
+                slot: item.slot,
+            };
+            return match sp::special_move_on_item(&mut host, class, node) {
+                Some(result) => result.map_err(specials::to_framework),
+                None => refuse(
+                    "Familiar.executeSpecialMove with an item for a class whose special takes none",
+                ),
+            };
+        }
         sp::special_move(&mut host, class, special.node.as_ref()).map_err(specials::to_framework)
     }
     fn ids(&mut self, familiar: &Familiar<Self>) -> Result<Vec<i32>> {
@@ -2124,36 +2208,64 @@ impl fm::Host for Live {
         // Familiar.configureFamiliar(): the base's empty body, but for the
         // classes whose plugins are not ported (their option or use-with
         // handler is then not installed; named once at boot).
-        let what = match familiar.class() {
-            Class::Content(sp::Class::DesertWyrm) => {
-                "DesertWyrmNPC.configureFamiliar (the \"burrow\" option handler)"
+        if let Class::Content(class) = familiar.class()
+            && let Some(use_handler) = sp::plugins::use_handler(class)
+        {
+            // UseWithHandler.addHandler(id, NPC_TYPE, new UseWithHandler(items) {..}),
+            // or ClassScanner.definePlugin(handler) whose newInstance adds it
+            // to each key: one more handler object on each key each time
+            // (configureFamiliar runs for each of the class's ids).
+            let handler = crate::definitions::item::Shared::new(
+                crate::world::packet_handlers::use_with::HandlerData {
+                    name: use_handler.name.to_owned(),
+                    allowed_nodes: Some(use_handler.items.to_vec()),
+                    dynamic: false,
+                    handler: specials::USE_WITH_HANDLER,
+                },
+            );
+            for &(id, kind) in use_handler.keys {
+                self.item_actions
+                    .use_handlers
+                    .add_handler(id, kind, &handler);
             }
-            Class::Content(sp::Class::GiantEnt) => {
-                "GiantEntNPC.configureFamiliar (pure essence on the giant ent)"
+            return Ok(());
+        }
+        if let Class::Content(class) = familiar.class()
+            && let Some((name, option, key)) = sp::plugins::option_handler(class)
+        {
+            let key_name = format!("option:{option}");
+            match key {
+                // ClassScanner.definePlugin(handler): its newInstance puts
+                // the handler into the class's NPC definitions.
+                sp::plugins::OptionKey::Definitions(ids) => {
+                    for &id in ids {
+                        self.put_content_npc_handler(id, &key_name, name);
+                    }
+                }
+                // NPCDefinition.setOptionHandler(option, handler): a new
+                // handler object each time.
+                sp::plugins::OptionKey::Global => {
+                    self.set_content_npc_option_handler(option, name);
+                }
             }
-            Class::Content(sp::Class::UnicornStallion) => {
-                "UnicornStallionNPC.configureFamiliar (the \"cure\" option handler)"
-            }
-            Class::Content(sp::Class::SmokeDevil) => {
-                "SmokeDevilNPC.configureFamiliar (the \"flames\" option handler)"
-            }
-            Class::Content(sp::Class::ForgeRegent) => {
-                "ForgeRegentNPC.configureFamiliar (logs on the forge regent)"
-            }
-            Class::Content(sp::Class::Void(sp::Void::Torcher)) => {
-                "VoidTorcherNPC.configureFamiliar (the \"strike\" option handler)"
-            }
-            _ => return Ok(()),
-        };
-        self.inner.not_ported.default_answer(what);
+            return Ok(());
+        }
         Ok(())
     }
     fn text(&mut self, familiar: &Familiar<Self>) -> Result<String> {
         // Familiar.getText(): the class's override, or the base's "".
-        Ok(match familiar.class() {
-            Class::Content(class) => sp::text(class).to_owned(),
-            Class::Pet => String::new(),
-        })
+        match familiar.class() {
+            Class::Content(class) => {
+                let mut host = specials::SpecialHost {
+                    live: self,
+                    familiar: Some(familiar.clone()),
+                    removed: None,
+                    handler: None,
+                };
+                sp::text(&mut host, class).map_err(specials::to_framework)
+            }
+            Class::Pet => Ok(String::new()),
+        }
     }
     fn familiar_tick(&mut self, familiar: &Familiar<Self>) -> Result<()> {
         // handleFamiliarTick(): the class's body (the base's is empty; a
@@ -2165,6 +2277,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::familiar_tick(&mut host, class).map_err(specials::to_framework)
     }
@@ -2190,6 +2303,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::adjust_player_battle(&mut host, class, &battle).map_err(specials::to_framework)
     }
@@ -2207,6 +2321,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::produced(&mut host, class, *item).map_err(specials::to_framework)
     }
@@ -2223,6 +2338,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::allowed(&mut host, class, *item).map_err(specials::to_framework)
     }
@@ -2234,6 +2350,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::visualize_override(&mut host, class).map_err(specials::to_framework)
     }
