@@ -9,7 +9,7 @@ use super::{
 use crate::world::plain_dialogue as plain;
 use std::{
     any::Any,
-    sync::{Arc, RwLock},
+    sync::{Arc, RwLock, Weak},
 };
 
 /// The abstract and overridable methods of DialoguePlugin. `open` and `close`
@@ -61,6 +61,19 @@ pub struct Plugin<H: Host>(Arc<Object<H>>);
 impl<H: Host> Clone for Plugin<H> {
     fn clone(&self) -> Self {
         Self(self.0.clone())
+    }
+}
+/// A plugin reference that does not keep the plugin alive: a DialogueFile's
+/// `dialoguePlugin` back edge ([`super::File::dialogue_plugin`]).
+pub struct WeakPlugin<H: Host>(Weak<Object<H>>);
+impl<H: Host> Plugin<H> {
+    pub fn downgrade(&self) -> WeakPlugin<H> {
+        WeakPlugin(Arc::downgrade(&self.0))
+    }
+}
+impl<H: Host> WeakPlugin<H> {
+    pub fn upgrade(&self) -> Option<Plugin<H>> {
+        self.0.upgrade().map(Plugin)
     }
 }
 

@@ -18,7 +18,8 @@ and checked against their JVM corpus (`oracle/crafting-guild-listeners`, `fixtur
   definition, world/live/talk.rs). Only the dialogue's handles keep it: `dialogue_dsl::Host::new_npc` gives up the
   start-up's root and `Live::reclaim_dialogue_npcs` (every tick) removes the node, its rows and AI once no handle
   outside its own actor holds it (the page's next NPC replaced it, another dialogue replaced the file, or the player
-  logged out: `round_logout` drops the interpreter's dialogue, which a DialogueFile refers back to). The actor's own
+  logged out: `round_logout` drops the interpreter's dialogue, which a DialogueFile refers back to; a file's
+  `dialoguePlugin` back edge is weak, docs/dialogue.md, so a dropped plugin frees its file). The actor's own
   script processor holds a handle of it, so the count of those taken when it is made is what "no other handle" means.
 - The tanner's "trade" is `TanningProduct.open(player, node.id)` (the shared `tanners::Host`).
 
