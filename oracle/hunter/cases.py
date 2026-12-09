@@ -43,7 +43,14 @@ SCOPE = (
     "the original), and RegionManager.getClippingFlag, poofClear, sendChat, getWorldTicks and the NPC's transform, "
     "visibility, walking and respawn setters are recording adapters. The driver calls the controller's tick, "
     "clearSomeImplings, generateSpawnersAt and deregister and the behaviours' hooks; no NPC tick, walking, "
-    "respawn or death runs."
+    "respawn or death runs. "
+    "ImpBoxListener.kt (with ImpBoxRefusal and ImpBoxDialogueFile), Lamps, LightSource, IfaceSettingsBuilder, "
+    "FacialExpression and IronmanMode are compiled unchanged; InterfaceListener and onUseAnyWith keep the handlers, "
+    "DialogueLabeller records addConversation's calls and keeps the exec callbacks, PlayerMonitor.log, "
+    "ItemConfigParser.BANKABLE (pinned text), the item's examine and configuration, unnote, the bank add and removal, "
+    "the inventory slots, teleblock, combat, ironman mode and skull level are recording adapters answering the case's "
+    "state. The driver calls the listeners' handlers, setText, getRefusal and the conversation's execs; no dialogue "
+    "paging, interface packet or bank container is established."
 )
 
 ITEM_NAMES = {"10006": "Bird snare", "10008": "Box trap", "10025": "Magic box", "10031": "Rabbit snare"}
@@ -475,6 +482,7 @@ def requests():
     cases.extend(falconry_cases())
     cases.extend(impling_cases())
     cases.extend(puro_cases())
+    cases.extend(imp_box_cases())
     for i, c in enumerate(cases):
         c["id"] = i
     return cases
@@ -795,6 +803,83 @@ def puro_cases():
         cases.append(dict(state=puro(npcs=[defender()], draws=[1, 30, 1, 1, 40], near=True, inv=inv, tdoubles=[roll],
                                      levels={"21": 17, "17": thieving}, randomLoc=[2604, 4305, 0]), ops=[
             hook("tick"), upd, upd, upd, upd, ticks(1010), hook("tick"), ticks(1056), hook("tick")]))
+    return cases
+
+
+IMP_EXAMINES = {"1511": "A number of wooden logs.", "995": "Lovely money!", "1512": "A number of wooden logs."}
+
+
+def imp_box(**changes):
+    base = state(inv={"10027": 1}, examines=IMP_EXAMINES)
+    base.update(changes)
+    return base
+
+
+def imp_box_cases():
+    """Group 11: ImpBoxListener (with ImpBoxRefusal and ImpBoxDialogueFile's conversation)."""
+    cases = []
+    define = op("impDefine")
+    use = lambda item, amount=1, box=10027: op("impUse", item=item, amount=amount, **{"with": box})
+    # The registrations: onUseAnyWith on both boxes, "bank" and "talk-to", the interface's onOpen and on.
+    cases.append(dict(state=imp_box(), ops=[define]))
+    # Before defineListeners nothing is registered.
+    cases.append(dict(state=imp_box(), ops=[use(1511), op("impOption", item=10027, option="bank"), op("impOpen"),
+                                             op("impIface", opcode=155, button=14, slot=0)]))
+    # bank, talk-to and an unregistered option on each box; the interface's settings on open.
+    for box in [10027, 10028]:
+        cases.append(dict(state=imp_box(inv={str(box): 1}), ops=[
+            define, op("impOption", item=box, option="bank"), op("impOption", item=box, option="talk-to"),
+            op("impOption", item=box, option="drop"), op("impOpen")]))
+    # setText: each box, self-banking.
+    for box in [10027, 10028, 10025]:
+        for self_ in [False, True]:
+            cases.append(dict(state=imp_box(), ops=[op("impText", box=box, self=self_)]))
+    # A box used on a box; the banking: the two-charge box becomes the one-charge, the one-charge the magic box;
+    # a noted item is banked unnoted; a stack; no box left; the bank full; the removal refused (recovered from the
+    # bank, or not).
+    for box in [10027, 10028]:
+        cases.append(dict(state=imp_box(inv={str(box): 1}), ops=[define, use(10027, box=box), use(10028, box=box)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, draws=[0]), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10028": 1, "1511": 1}, draws=[0]), ops=[define, use(1511, box=10028)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1512": 5}, notes={"1512": 1511}, draws=[0]), ops=[define, use(1512, 5)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "10028": 1, "995": 100}, draws=[0, 0]), ops=[
+        define, use(995, 50), use(995, 50, box=10028)]))
+    cases.append(dict(state=imp_box(inv={"1511": 1}, draws=[0]), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, draws=[0], bankFull=True), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1}, draws=[0]), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1}, draws=[0], bankKeeps=True), ops=[define, use(1511)]))
+    # The checks in order: a refusal, unbankable, ultimate ironman (and the other modes), in combat, the roll and
+    # the Wilderness level.
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, unbankable=[1511]), ops=[define, use(1511)]))
+    for mode in ["ULTIMATE", "HARDCORE", "STANDARD"]:
+        cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, ironman=mode, draws=[0]), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, combat=True), ops=[define, use(1511)]))
+    for draw in [1, 9]:
+        cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, draws=[draw]), ops=[define, use(1511)]))
+    for wildy in [20, 21]:
+        cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, draws=[0], wildy=wildy), ops=[define, use(1511)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1}, teleblocked=True), ops=[define, use(1511)]))
+    # ImpBoxRefusal over the ids each entry names, their edges and an ordinary item; teleblocked first.
+    for item in [7687, 7688, 7720, 7755, 7756, 33, 32, 594, 4531, 4524, 4539, 4550, 4702, 9065, 5013, 36, 596, 5014,
+                 2875, 11640, 4075, 751, 431, 3187, 4179, 2528, 12627, 13227, 4447, 11137, 11753, 11185, 14580, 14574,
+                 14633, 14635, 4683, 1842, 1511]:
+        cases.append(dict(state=imp_box(), ops=[op("impRefusal", item=item)]))
+    cases.append(dict(state=imp_box(teleblocked=True), ops=[op("impRefusal", item=1511), op("impRefusal", item=2528)]))
+    cases.append(dict(state=imp_box(inv={"10027": 1, "4524": 1}), ops=[define, use(4524)]))
+    # The interface: deposit and examine on the clicked slot, an empty slot, another button and opcode; a deposit
+    # of the box itself.
+    slots = {"0": [1511, 1], "1": [10027, 1], "2": [995, 30]}
+    cases.append(dict(state=imp_box(inv={"10027": 1, "1511": 1, "995": 30}, invSlots=slots, draws=[0, 0]), ops=[
+        define, op("impIface", opcode=196, button=14, slot=0), op("impIface", opcode=155, button=14, slot=0),
+        op("impIface", opcode=155, button=14, slot=1), op("impIface", opcode=155, button=13, slot=2),
+        op("impIface", opcode=124, button=14, slot=2), op("impIface", opcode=155, button=14, slot=2),
+        op("impIface", opcode=155, button=14, slot=5), op("impIface", opcode=196, button=13, slot=5)]))
+    cases.append(dict(state=imp_box(invSlots={}), ops=[define, op("impIface", opcode=196, button=14, slot=3)]))
+    # ImpBoxDialogueFile's conversation (its labeller calls, in order) for each box.
+    # Its execs: the first picks the start label by the box; "ok2" and "ok1" open the interface with the text.
+    for box in [10027, 10028, 10025]:
+        cases.append(dict(state=imp_box(), ops=[op("impConversation", box=box), op("impExec", n=0), op("impExec", n=1),
+                                                op("impExec", n=2)]))
     return cases
 
 

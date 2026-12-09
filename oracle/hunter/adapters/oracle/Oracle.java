@@ -437,6 +437,40 @@ public final class Oracle {
                 try { puro.newInstance(null); } catch (RuntimeException e) { throw e; } catch (Throwable e) { throw new IllegalStateException(e); }
                 return new JSONArray() {{ addAll(W.registered); }};
             }
+            // ImpBoxListener (with ImpBoxDialogueFile and ImpBoxRefusal).
+            case "impDefine": {
+                content.global.skill.hunter.ImpBoxListener l = new content.global.skill.hunter.ImpBoxListener();
+                l.defineListeners();
+                l.defineInterfaceListeners();
+                return new JSONArray() {{ addAll(W.registered); }};
+            }
+            case "impUse": {
+                kotlin.jvm.functions.Function3<core.game.node.entity.player.Player, Node, Node, Boolean> h = W.useAny.get("ITEM|" + num(op, "with"));
+                if (h == null) return "none";
+                return h.invoke(W.player, new Item(num(op, "item"), num(op, "amount")), new Item(num(op, "with")));
+            }
+            case "impOption": {
+                kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, Node, Boolean> h = W.handlers.get("ITEM|" + num(op, "item") + "|" + op.get("option"));
+                if (h == null) return "none";
+                return h.invoke(W.player, new Item(num(op, "item")));
+            }
+            case "impOpen": {
+                kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.component.Component, Boolean> h = W.ifaceOpen.get(478);
+                if (h == null) return "none";
+                return h.invoke(W.player, new core.game.component.Component(478));
+            }
+            case "impIface": {
+                kotlin.jvm.functions.Function6<core.game.node.entity.player.Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean> h = W.ifaceOn.get(478);
+                if (h == null) return "none";
+                return h.invoke(W.player, new core.game.component.Component(478), num(op, "opcode"), num(op, "button"), num(op, "slot"), -1);
+            }
+            case "impConversation": new content.global.skill.hunter.ImpBoxDialogueFile(num(op, "box")).addConversation(); return null;
+            case "impExec": W.execs.get(num(op, "n")).invoke(W.player, new NPC(1531)); return null;
+            case "impRefusal": {
+                content.global.skill.hunter.ImpBoxRefusal r = content.global.skill.hunter.ImpBoxRefusal.Companion.getRefusal(W.player, new Item(num(op, "item")));
+                return r == null ? null : r.name();
+            }
+            case "impText": content.global.skill.hunter.ImpBoxListener.Companion.setText(W.player, num(op, "box"), Boolean.TRUE.equals(op.get("self"))); return null;
             case "puroNew": puro = new content.minigame.puropuro.PuroPuroPlugin(); return null;
             case "puroConfigure": puro.configure(); return null;
             case "puroWheat": return wheat();

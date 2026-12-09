@@ -80,6 +80,12 @@ UNMODIFIED = [
     "content/minigame/puropuro/PuroPuroPlugin.java",
     "content/minigame/puropuro/CropCircleController.kt",
     "content/minigame/puropuro/ImpDefenderBehavior.kt",
+    HUNTER + "ImpBoxListener.kt",
+    "content/data/Lamps.java",
+    "content/data/LightSource.java",
+    "core/api/IfaceSettingsBuilder.kt",
+    "core/game/dialogue/FacialExpression.java",
+    "core/game/node/entity/player/link/IronmanMode.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -247,6 +253,7 @@ def splices():
         "/* TILE_OBJECT */": line(flags, "public static final int TILE_OBJECT"),
         "/* SOLID_TILE */": line(flags, "public static final int SOLID_TILE"),
         "/* SPELL_BOOKS */": ", ".join(books),
+        "/* BANKABLE */": line(read(SERVER / "core/game/system/config/ItemConfigParser.kt"), 'const val BANKABLE = "bankable"'),
         "/* IS_PLUS_N */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static boolean isPlusN(String word)"),
     }
 

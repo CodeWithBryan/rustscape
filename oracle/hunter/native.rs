@@ -6,6 +6,7 @@
 //! log must equal the original's.
 use rs09_server::world::hunter::bnet::{self, BNetPulse};
 use rs09_server::world::hunter::falconry::{self, FalconCatch};
+use rs09_server::world::hunter::imp_box::{self, Exec, Step};
 use rs09_server::world::hunter::implings::{self, Controller, Impling, SpawnType, Spawner};
 use rs09_server::world::hunter::pitfall;
 use rs09_server::world::hunter::puro::{self, CropCircle, Puro, ReleasePulse, WheatPulse};
@@ -96,6 +97,11 @@ pub struct World {
     overlay: bool,
     puro_exit: Option<Loc>,
     captures: HashMap<usize, i32>,
+    /// ImpBoxListener: whether its listeners are defined, and the execs
+    /// the last conversation kept (with its box).
+    imp_defined: bool,
+    imp_execs: Vec<Exec>,
+    imp_box: i32,
 }
 impl World {
     fn emit(&mut self, row: Value) {
@@ -775,6 +781,9 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
     let num = |k: &str| op[k].as_i64().unwrap() as i32;
     let object = || op["object"].as_u64().unwrap() as usize;
     if let Some(result) = puro_step(world, op) {
+        return result;
+    }
+    if let Some(result) = imp_step(world, op) {
         return result;
     }
     match op["op"].as_str().unwrap() {
@@ -2292,6 +2301,9 @@ pub fn replay(case: &Value) -> Value {
         overlay: false,
         puro_exit: None,
         captures: HashMap::new(),
+        imp_defined: false,
+        imp_execs: Vec::new(),
+        imp_box: 0,
     };
     world.overlay = world.state.get("overlay") == Some(&Value::Bool(true));
     for o in world.state["objects"].as_array().unwrap().clone() {
@@ -2900,4 +2912,229 @@ fn puro_needs_plugin(world: &World, op: &Value) -> Result<()> {
         return Err(Error::Null);
     }
     Ok(())
+}
+
+impl imp_box::Host for World {
+    type Player = ();
+    fn message(&mut self, _: &(), text: &str) -> Result<()> {
+        self.emit(json!(["apiMessage", text]));
+        Ok(())
+    }
+    fn interface_text(&mut self, _: &(), text: &str, iface: i32, child: i32) -> Result<()> {
+        self.emit(json!(["interfaceText", text, iface, child]));
+        Ok(())
+    }
+    fn open_interface(&mut self, _: &(), id: i32) -> Result<()> {
+        self.emit(json!(["openInterface", id]));
+        Ok(())
+    }
+    fn close_interface(&mut self, _: &()) -> Result<()> {
+        self.emit(json!(["closeInterface"]));
+        Ok(())
+    }
+    fn open_box_dialogue(&mut self, _: &(), box_id: i32) -> Result<()> {
+        let npc = format!("npc:{}", imp_box::IMP);
+        self.emit(json!(["openDialogue", "ImpBoxDialogueFile", box_id, [npc]]));
+        Ok(())
+    }
+    fn iface_settings(
+        &mut self,
+        _: &(),
+        settings: i32,
+        child: i32,
+        iface: i32,
+        from: i32,
+        to: i32,
+    ) -> Result<()> {
+        self.emit(json!(["ifaceSettings", settings, child, iface, from, to]));
+        Ok(())
+    }
+    fn inventory_slot(&mut self, _: &(), slot: i32) -> Result<Option<imp_box::Item>> {
+        self.emit(json!(["invSlot", slot]));
+        Ok(self
+            .state
+            .get("invSlots")
+            .and_then(|s| s.get(slot.to_string()))
+            .map(|v| imp_box::Item {
+                id: v[0].as_i64().unwrap() as i32,
+                amount: v[1].as_i64().unwrap() as i32,
+            }))
+    }
+    fn examine(&mut self, id: i32) -> Result<String> {
+        self.emit(json!(["examine", id]));
+        Ok(self.state["examines"]
+            .get(id.to_string())
+            .and_then(Value::as_str)
+            .unwrap_or("null")
+            .to_owned())
+    }
+    fn teleblocked(&mut self, _: &()) -> Result<bool> {
+        self.emit(json!(["teleBlocked"]));
+        Ok(self.state.get("teleblocked") == Some(&Value::Bool(true)))
+    }
+    fn bankable(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["itemConfig", id, "bankable"]));
+        let un = self.state.get("unbankable").and_then(Value::as_array);
+        Ok(!un.is_some_and(|a| a.iter().any(|v| v.as_i64() == Some(id as i64))))
+    }
+    fn ironman_mode(&mut self, _: &()) -> Result<imp_box::IronmanMode> {
+        self.emit(json!(["ironmanMode"]));
+        Ok(match self.state.get("ironman").and_then(Value::as_str) {
+            Some("STANDARD") => imp_box::IronmanMode::Standard,
+            Some("HARDCORE") => imp_box::IronmanMode::Hardcore,
+            Some("ULTIMATE") => imp_box::IronmanMode::Ultimate,
+            _ => imp_box::IronmanMode::None,
+        })
+    }
+    fn in_combat(&mut self, _: &()) -> Result<bool> {
+        self.emit(json!(["inCombat"]));
+        Ok(self.state.get("combat") == Some(&Value::Bool(true)))
+    }
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        self.next_int(bound)
+    }
+    fn skull_level(&mut self, _: &()) -> Result<i32> {
+        self.emit(json!(["skullLevel"]));
+        Ok(self.state.get("wildy").and_then(Value::as_i64).unwrap_or(0) as i32)
+    }
+    fn npc_dialogue(&mut self, _: &(), npc: i32, message: &str) -> Result<()> {
+        self.emit(json!(["npcDialogue", npc, message, "OLD_DEFAULT", false]));
+        Ok(())
+    }
+    fn unnote(&mut self, id: i32) -> Result<i32> {
+        let unnoted = self
+            .state
+            .get("notes")
+            .and_then(|n| n.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map(|v| v as i32);
+        self.emit(json!(["unnote", id, unnoted]));
+        Ok(unnoted.unwrap_or(id))
+    }
+    fn bank_add(&mut self, _: &(), id: i32, amount: i32) -> Result<bool> {
+        let ok = self.state.get("bankFull") != Some(&Value::Bool(true));
+        self.emit(json!(["bankAdd", id, amount, ok]));
+        Ok(ok)
+    }
+    fn remove_item(&mut self, p: &(), item: imp_box::Item) -> Result<bool> {
+        self.emit(json!(["removeItem", "INVENTORY"]));
+        Host::remove_item(self, p, item.id, item.amount)
+    }
+    fn bank_remove(&mut self, _: &(), item: imp_box::Item) -> Result<bool> {
+        self.emit(json!(["removeItem", "BANK"]));
+        let ok = self.state.get("bankKeeps") != Some(&Value::Bool(true));
+        self.emit(json!(["bankRemove", item.id, item.amount, ok]));
+        Ok(ok)
+    }
+    fn dupe_alert(&mut self, _: &(), details: &str) -> Result<()> {
+        self.emit(json!(["monitorLog", "DUPE_ALERT", details]));
+        Ok(())
+    }
+    fn amount_in_inventory(&mut self, _: &(), id: i32) -> Result<i32> {
+        self.emit(json!(["amount", id]));
+        Ok(self.held(id))
+    }
+    fn add_item(&mut self, p: &(), id: i32) -> Result<()> {
+        Host::add_item(self, p, id, 1)
+    }
+}
+
+/// The ImpBoxListener operations (group 11); `None` for any other.
+fn imp_step(world: &mut World, op: &Value) -> Option<Result<Value>> {
+    let num = |k: &str| op[k].as_i64().unwrap() as i32;
+    let none = || Ok(json!("none"));
+    Some(match op["op"].as_str().unwrap() {
+        "impDefine" => {
+            for (kind, option, ids, lambda) in imp_box::REGISTRATIONS {
+                for id in ids {
+                    world
+                        .registered
+                        .insert(format!("{kind}|{option}|{id}|ImpBoxListener${lambda}"));
+                }
+            }
+            world.imp_defined = true;
+            Ok(json!(world.registered))
+        }
+        "impUse" => {
+            if !world.imp_defined || !imp_box::BOXES.contains(&num("with")) {
+                return Some(none());
+            }
+            let used = imp_box::Item {
+                id: num("item"),
+                amount: num("amount"),
+            };
+            imp_box::use_with(world, &(), used).map(|b| json!(b))
+        }
+        "impOption" => {
+            let (id, option) = (num("item"), op["option"].as_str().unwrap());
+            if !world.imp_defined || !imp_box::BOXES.contains(&id) {
+                return Some(none());
+            }
+            match option {
+                "bank" => imp_box::bank(world, &(), id).map(|b| json!(b)),
+                "talk-to" => imp_box::talk_to(world, &(), id).map(|b| json!(b)),
+                _ => none(),
+            }
+        }
+        "impOpen" => {
+            if !world.imp_defined {
+                return Some(none());
+            }
+            imp_box::on_open(world, &()).map(|b| json!(b))
+        }
+        "impIface" => {
+            if !world.imp_defined {
+                return Some(none());
+            }
+            imp_box::on_button(world, &(), num("opcode"), num("button"), num("slot"))
+                .map(|b| json!(b))
+        }
+        "impConversation" => {
+            world.imp_box = num("box");
+            world.imp_execs.clear();
+            for step in imp_box::CONVERSATION {
+                let row = match *step {
+                    Step::Exec(e) => {
+                        world.imp_execs.push(e);
+                        json!(["dl.exec", world.imp_execs.len() - 1])
+                    }
+                    Step::Label(l) => json!(["dl.label", l]),
+                    Step::Goto(l) => json!(["dl.goto", l]),
+                    Step::Player(m) => json!(["dl.player", "NEUTRAL", m, false]),
+                    Step::Npc(m) => json!(["dl.npc", "OLD_DEFAULT", m, false]),
+                    Step::Options(o) => {
+                        let all: Vec<Value> = o
+                            .iter()
+                            .map(|(g, t, s)| json!([g, t, s, "NEUTRAL", false, false]))
+                            .collect();
+                        json!(["dl.options", all, "Select an Option", false])
+                    }
+                };
+                world.emit(row);
+            }
+            Ok(Value::Null)
+        }
+        "impExec" => (|| {
+            let e = *world.imp_execs.get(num("n") as usize).ok_or(Error::Index)?;
+            match e {
+                Exec::Start => {
+                    let label = imp_box::start_label(world.imp_box);
+                    world.emit(json!(["dl.loadLabel", label]));
+                }
+                Exec::Open(b) => {
+                    imp_box::exec_open(world, &(), b)?;
+                    world.emit(json!(["dl.end"]));
+                }
+            }
+            Ok(Value::Null)
+        })(),
+        "impRefusal" => {
+            imp_box::refusal(world, &(), num("item")).map(|r| json!(r.map(|r| r.name())))
+        }
+        "impText" => {
+            let own = op.get("self") == Some(&Value::Bool(true));
+            imp_box::set_text(world, &(), num("box"), own).map(|()| Value::Null)
+        }
+        _ => return None,
+    })
 }

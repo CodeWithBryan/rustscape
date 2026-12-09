@@ -1892,7 +1892,9 @@ reach with `dev = false`.
   Puro Puro's classes (`items/puro.rs`: PuroPuroPlugin's zone, wheat and
   pushThrough, its PuroOptionHandler, CropCircleController and
   ImpDefenderBehavior; docs/hunter.md "Live world" lists the deviations)
-  are live; an NPC's `faceLocation`
+  and ImpBoxListener (`items/imp_box.rs`: the imp-in-a-box's banking, its
+  release interface 478 and ImpBoxDialogueFile over the dialogue_dsl
+  labeller) are live; an NPC's `faceLocation`
   (DeadfallSetting.canCatch) is its face mask; a ground trap's "lay" runs
   HunterPlugin from the ground items' option dispatch (deferred to the
   whole world); the magic box's positioned graphic is

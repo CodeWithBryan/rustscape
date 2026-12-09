@@ -58,6 +58,7 @@ fun <T> removeItem(player: Player, item: T, container: Container = Container.INV
         else -> throw IllegalStateException("Invalid value passed for item")
     }
     W.emit("removeItem", container.name)
+    if (container == Container.BANK) return W.bankRemove(it.id, it.amount)
     return W.remove(it)
 }
 
@@ -170,4 +171,42 @@ fun <T> animate(entity: Entity, anim: T, forced: Boolean = false) {
         else -> throw IllegalStateException("Invalid value passed for anim")
     }
     if (forced) entity.animator.forceAnimation(animation) else entity.animator.animate(animation)
+}
+
+/** Adapter: records the call (the original splits the message into lines). */
+@JvmOverloads
+fun sendNPCDialogue(player: Player, npc: Int, msg: String, expr: core.game.dialogue.FacialExpression = core.game.dialogue.FacialExpression.NEUTRAL, hide: Boolean = false) {
+    W.emit("npcDialogue", npc, msg, expr.name, hide)
+}
+
+/** Adapter: the case's "notes" map a noted id to its unnoted one; any other item is its own. */
+fun unnote(item: core.game.node.item.Item): core.game.node.item.Item {
+    val notes = W.state["notes"] as org.json.simple.JSONObject?
+    val unnoted = notes?.get(item.id.toString()) as Number?
+    W.emit("unnote", item.id, unnoted?.toInt())
+    return if (unnoted == null) item else core.game.node.item.Item(unnoted.toInt(), item.amount, item.charge)
+}
+
+/** Adapter: the inventory and the bank are the case's (the bank recorded, "bankFull" refusing). */
+@JvmOverloads
+fun addItem(player: Player, id: Int, amount: Int = 1, container: Container = Container.INVENTORY): Boolean {
+    return when (container) {
+        Container.BANK -> W.bankAdd(id, amount)
+        Container.INVENTORY -> { W.add(core.game.node.item.Item(id, amount)); true }
+        else -> throw IllegalStateException("container " + container.name)
+    }
+}
+
+/** Adapter: the declared inventory's amount, recorded. */
+fun amountInInventory(player: Player, id: Int): Int { W.emit("amount", id); return W.held(id) }
+
+/** Adapter: records the call. */
+fun closeInterface(player: Player) { W.emit("closeInterface") }
+
+/** Adapter: records the dialogue (its class, a labeller file's box) and the arguments (an NPC's id). */
+fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
+    val a = org.json.simple.JSONArray()
+    for (arg in args) a.add(if (arg is core.game.node.entity.npc.NPC) "npc:" + arg.id else W.json(arg))
+    val box = try { dialogue.javaClass.getMethod("getBox").invoke(dialogue) } catch (e: NoSuchMethodException) { null }
+    W.emit("openDialogue", dialogue.javaClass.simpleName, box, a)
 }

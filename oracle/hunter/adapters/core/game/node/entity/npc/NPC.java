@@ -6,6 +6,8 @@ import oracle.W;
 /** Adapter: an NPC of the case, with its declared visibility; the base movement destination and drops are recorded. */
 public class NPC extends Entity {
     protected int walkRadius = 11;
+    /** new NPC(id): ImpBoxListener's imp for openDialogue. */
+    public NPC(int id) { this(id, null); }
     public NPC(int id, Location location) { super(null, location); this.id = id; this.originalId = id; this.behavior = NPCBehavior.forId(id); }
     /** The NPC's behaviour (NPCBehavior.forId(id) at construction, as the original). */
     public NPCBehavior behavior;
