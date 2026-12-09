@@ -1103,6 +1103,7 @@ impl super::super::host::Live {
         let mut woodcutting = false;
         let (mut mining, mut prospect, mut fishing) = (false, false, false);
         let mut incubator = false;
+        let (mut brewing, mut apple_mush) = (false, false);
         let (mut barbarian_listeners, mut barbarian_knife, mut barbarian_manager) =
             (false, false, false);
         let mut otto = false;
@@ -1258,6 +1259,12 @@ impl super::super::host::Live {
             if name == crate::world::summoning::incubator::HANDLER_CLASS {
                 incubator = true;
             }
+            if name == crate::world::brewing::LISTENER_CLASS {
+                brewing = true;
+            }
+            if name == crate::world::brewing::MUSH_CLASS {
+                apple_mush = true;
+            }
             if name == barbarian::MANAGER_CLASS {
                 barbarian_manager = true;
             }
@@ -1411,6 +1418,14 @@ impl super::super::host::Live {
         // IncubatorHandler (super::incubator): its own keys too.
         if incubator {
             self.define_incubator_listeners()?;
+        }
+        // AppleMushListener and BrewingListener (super::brewing): their keys
+        // are their own, so their place among the others is not observable.
+        if apple_mush {
+            self.define_brewing_listeners(true)?;
+        }
+        if brewing {
+            self.define_brewing_listeners(false)?;
         }
         if barbarian_manager {
             // SpotManager.startup().
@@ -1713,6 +1728,12 @@ impl super::super::host::Live {
         }
         if f.value::<super::firemaking::BowOnLogs>().is_some() {
             return Some(self.firemaking_use(player, Some(used), with).map_err(bind));
+        }
+        if let Some(lambda) = f.value::<super::brewing::Lambda>() {
+            return Some(
+                self.brewing_handle(lambda.0, player, Some(used), with)
+                    .map_err(bind),
+            );
         }
         if f.value::<super::incubator::EggOnIncubator>().is_some() {
             return Some(self.incubator_use(player, used).map_err(bind));

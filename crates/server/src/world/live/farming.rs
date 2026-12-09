@@ -42,6 +42,7 @@ use crate::{
         variables,
     },
     timers::{self, Error, Handle, Manager, Result, Timer, content::Natives},
+    world::brewing::{self, Brewing},
     world::farming::{
         self, Crops, FarmingPatch, Level, PatchDefinition,
         compost::{self, Compost, CompostBins},
@@ -123,7 +124,10 @@ impl Live {
             .chain(CompostBins::ALL.iter().map(|b| b.varbit()))
             // The incubators' varbits (super::items::incubator), which
             // IncubatorTimer's onRegister sets while a save is parsed.
-            .chain([incubator::TAVERLEY_VARBIT, incubator::YANILLE_VARBIT]);
+            .chain([incubator::TAVERLEY_VARBIT, incubator::YANILLE_VARBIT])
+            // The brewing vats' and barrels' varbits (super::items::brewing),
+            // which BrewGrowth's parse sets while a save is parsed.
+            .chain(brewing::BrewingVat::VARBITS);
         for id in varbits {
             let definition = self
                 .inner
@@ -400,6 +404,51 @@ pub fn incubator_timer(content: Incubator) -> Handle {
     );
     timer.content = Some(Box::new(content));
     Handle::new(timer)
+}
+
+/// A new `BrewGrowth`: `PersistTimer(brewCycleTime, "cooking:brewing",
+/// isSoft = true)` holding `content`'s vats.
+pub fn growth_timer(content: Brewing) -> Handle {
+    let mut timer = Timer::new(
+        brewing::CYCLE,
+        brewing::GROWTH_IDENTIFIER.into(),
+        brewing::GROWTH_CLASS.into(),
+        true,
+    );
+    timer.is_soft = true;
+    timer.content = Some(Box::new(content));
+    Handle::new(timer)
+}
+
+/// A new `KeldaStoutGrowth`: `PersistTimer(500, "cooking:brewing-kelda",
+/// isSoft = true)` (its state is varbit 736).
+pub fn kelda_timer() -> Handle {
+    let mut timer = Timer::new(
+        brewing::KELDA_INTERVAL,
+        brewing::KELDA_IDENTIFIER.into(),
+        brewing::KELDA_CLASS.into(),
+        true,
+    );
+    timer.is_soft = true;
+    Handle::new(timer)
+}
+
+fn is_growth(timer: &Handle) -> bool {
+    timer.read().class_name == brewing::GROWTH_CLASS
+}
+fn is_kelda(timer: &Handle) -> bool {
+    timer.read().class_name == brewing::KELDA_CLASS
+}
+
+pub(in crate::world::live) fn brewing_error(e: brewing::Error) -> Error {
+    match e {
+        brewing::Error::Null => Error::Null,
+        brewing::Error::Cast => Error::Type,
+        brewing::Error::Number => Error::Number,
+        brewing::Error::Index => Error::Index,
+        brewing::Error::NoSuchElement => Error::Binding("java.util.NoSuchElementException".into()),
+        brewing::Error::Binding(m) => Error::Binding(m),
+    }
 }
 
 fn is_incubator(timer: &Handle) -> bool {
@@ -726,7 +775,7 @@ impl FarmState for CoreData {
 
 /// A timers context that can make the farming host of its player.
 pub trait FarmBinding {
-    type Farm<'a>: Garden + incubator::Host
+    type Farm<'a>: Garden + incubator::Host + brewing::Host
     where
         Self: 'a;
     /// The host, over `varps` when the callback's state projects them.
@@ -783,6 +832,23 @@ impl<C: FarmBinding> Farmed<'_, C> {
         };
         put_any(timer, eggs);
         result.map_err(incubator_error)
+    }
+
+    /// `f` over a BrewGrowth's vats with the farming host, which answers
+    /// the timer's services (super::items::brewing).
+    fn brewing<T>(
+        &mut self,
+        timer: &Handle,
+        varps: Option<&mut Varps>,
+        f: impl FnOnce(&mut Brewing, &mut C::Farm<'_>) -> brewing::Result<T>,
+    ) -> Result<T> {
+        let mut vats = take_any::<Brewing>(timer, brewing::GROWTH_CLASS)?;
+        let result = {
+            let mut farm = self.inner.farm(varps);
+            f(&mut vats, &mut farm)
+        };
+        put_any(timer, vats);
+        result.map_err(brewing_error)
     }
 
     fn crops<T>(
@@ -970,6 +1036,8 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
             || is_seedlings(timer)
             || is_stumps(timer)
             || is_incubator(timer)
+            || is_growth(timer)
+            || is_kelda(timer)
         {
             return Ok(());
         }
@@ -990,6 +1058,12 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
                 t.on_register(h, player)
             });
         }
+        if is_growth(timer) {
+            return self.brewing(timer, state.projected_varps(), |b, h| b.on_register(h));
+        }
+        if is_kelda(timer) {
+            return Ok(());
+        }
         self.inner.on_register(timer, manager, state)
     }
     fn on_removal(&mut self, timer: &Handle, manager: &mut Manager, state: &mut S) -> Result<()> {
@@ -998,6 +1072,8 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
             || is_seedlings(timer)
             || is_stumps(timer)
             || is_incubator(timer)
+            || is_growth(timer)
+            || is_kelda(timer)
         {
             return Ok(());
         }
@@ -1025,6 +1101,13 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
             let player = self.inner.is_player(state);
             return self.incubator(timer, state.projected_varps(), |t, h| t.run(h, player));
         }
+        if is_growth(timer) {
+            return self.brewing(timer, state.projected_varps(), |b, h| b.run(h));
+        }
+        if is_kelda(timer) {
+            let mut farm = self.inner.farm(state.projected_varps());
+            return brewing::kelda_run(&mut farm).map_err(brewing_error);
+        }
         self.inner.run(timer, manager, state)
     }
     fn initial_delay(
@@ -1047,6 +1130,12 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
         }
         if is_incubator(timer) {
             return Ok(incubator::INITIAL_DELAY);
+        }
+        if is_growth(timer) {
+            return Ok(brewing::CYCLE);
+        }
+        if is_kelda(timer) {
+            return Ok(brewing::KELDA_INTERVAL);
         }
         self.inner.initial_delay(timer, manager, state)
     }
@@ -1082,6 +1171,13 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
         if is_incubator(timer) {
             return self.incubator(timer, state.projected_varps(), |t, _| t.save(root));
         }
+        if is_growth(timer) {
+            return self.brewing(timer, state.projected_varps(), |b, _| b.save(root));
+        }
+        if is_kelda(timer) {
+            // PersistTimer's own save: nothing beyond the identifier.
+            return Ok(());
+        }
         self.inner.save(timer, root, manager, state)
     }
     fn parse(
@@ -1116,6 +1212,12 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
         if is_incubator(timer) {
             return self.incubator(timer, state.projected_varps(), |t, _| t.parse(data));
         }
+        if is_growth(timer) {
+            return self.brewing(timer, state.projected_varps(), |b, h| b.parse(h, data));
+        }
+        if is_kelda(timer) {
+            return Ok(());
+        }
         self.inner.parse(timer, data, manager, state)
     }
     fn resolve(
@@ -1142,6 +1244,12 @@ impl<S: FarmState, C: timers::Context<S> + FarmBinding> timers::Context<S> for F
         }
         if rs09_game_core::java_lower::lowercase_root(identifier) == incubator::IDENTIFIER {
             return Ok(Some(incubator_timer(Incubator::default())));
+        }
+        if rs09_game_core::java_lower::lowercase_root(identifier) == brewing::GROWTH_IDENTIFIER {
+            return Ok(Some(growth_timer(Brewing::default())));
+        }
+        if rs09_game_core::java_lower::lowercase_root(identifier) == brewing::KELDA_IDENTIFIER {
+            return Ok(Some(kelda_timer()));
         }
         self.inner.resolve(identifier, manager, state)
     }

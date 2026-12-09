@@ -46,6 +46,7 @@
 //! the tab's "Dismiss now" works) and the incubator (obelisks and pouch
 //! creation are `world::summoning`, super::items::summoning; pet feeding and
 //! `FamiliarItemOptionPlugin` are [`pets`]).
+pub mod compost;
 pub mod handlers;
 pub mod pets;
 pub mod pouches;
@@ -874,7 +875,26 @@ impl Live {
                 return refuse("FamiliarDialoguePlugin (dialogue 343823)");
             }
             "interact" => {
-                return refuse("a familiar's own dialogue (DialogueInterpreter.open(npc id))");
+                // player.getDialogueInterpreter().open(npc.getId(), npc):
+                // the dialogues this world registers (the compost mound's,
+                // super::compost); the other familiars' are not ported.
+                let id = self
+                    .inner
+                    .npcs
+                    .rows
+                    .get(&npc.node())
+                    .map(|r| r.id)
+                    .ok_or(Error::Null)?;
+                if !self.round.talk.registry.contains(id) {
+                    return refuse("a familiar's own dialogue (DialogueInterpreter.open(npc id))");
+                }
+                let interpreter = self.interpreter_of(p);
+                let opened = interpreter
+                    .open(self, id, &[crate::world::dialogue::Arg::Npc(npc.clone())])
+                    .map(|_| ())
+                    .map_err(bind);
+                self.inner.drain(p);
+                opened?;
             }
             "store" | "withdraw" => {
                 if !familiar.is_burden_beast() {
@@ -1294,6 +1314,8 @@ impl fm::Host for Live {
             NodeKind::Player
         } else if self.inner.npcs.rows.contains_key(&node.node()) {
             NodeKind::Npc
+        } else if self.inner.state.scenery(node.node()).is_ok() {
+            NodeKind::Scenery
         } else {
             NodeKind::Other
         })
@@ -2198,6 +2220,16 @@ impl fm::Host for Live {
         }
         sp::special_move(&mut host, class, special.node.as_ref()).map_err(specials::to_framework)
     }
+    fn start_following_override(&mut self, familiar: &Familiar<Self>) -> Result<bool> {
+        // BeaverNPC.startFollowing: nothing while it multi-chops.
+        let Class::Content(class) = familiar.class() else {
+            return Ok(false);
+        };
+        Ok(sp::scenery::start_following_override(
+            class,
+            familiar.class_field(sp::scenery::MULTI_CHOP),
+        ))
+    }
     fn ids(&mut self, familiar: &Familiar<Self>) -> Result<Vec<i32>> {
         match familiar.class() {
             Class::Content(class) => Ok(class.construction().ids.to_vec()),
@@ -2227,6 +2259,10 @@ impl fm::Host for Live {
                 self.item_actions
                     .use_handlers
                     .add_handler(id, kind, &handler);
+            }
+            if class == sp::Class::CompostMound {
+                // Then CompostMoundDialogue unless 6872 already has one.
+                self.configure_compost_dialogue().map_err(Error::Binding)?;
             }
             return Ok(());
         }

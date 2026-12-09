@@ -644,7 +644,9 @@ const COUNTER_OPCODES: [u8; 16] = [
 ];
 
 const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
-    ("CropCircleController.login", 1),
+    // CropCircleController.login is native (super::items::puro of the live
+    // world): its message is compared up to the circle's name, which each
+    // world draws at random (`possibleLocations.random()`).
     ("FriendsListInterface.open", 2),
     // FamiliarManager.login is native (super::familiars of the live world):
     // its three varbits are compared with the rest.
@@ -1618,7 +1620,23 @@ async fn drive(
     let mut content_varps: Vec<String> = Vec::new();
     // The login reply is the transport's (checked above by code and index).
     let mut kept: Vec<(String, Option<Vec<String>>)> = Vec::new();
+    let crop_message = hex(b"A crop circle is active near ");
     for (entry, stack) in original.iter().skip(1) {
+        let crop = stack.as_ref().is_some_and(|frames| {
+            frames
+                .iter()
+                .any(|f| f.contains("CropCircleController.login"))
+        });
+        if crop {
+            // The native message, where the original's is, naming its own circle.
+            let native = mine.get(kept.len()).cloned().unwrap_or_default();
+            assert!(
+                entry.contains(&crop_message) && native.contains(&crop_message),
+                "CropCircleController.login's message: native {native}, original {entry}"
+            );
+            kept.push((native, stack.clone()));
+            continue;
+        }
         match marker_of(stack) {
             Some((m, _)) if *m == "QuestRepository.syncronizeTab" => {
                 // Native when it is the next native entry, byte for byte.
@@ -2018,7 +2036,9 @@ async fn drive(
                 "familiaruse" => familiar_use_scenario(address, saves).await,
                 "familiaroptions" => familiar_options_scenario(address, saves).await,
                 "familiarhandlers" => familiar_handlers_scenario(address, saves).await,
+                "familiarscenery" => familiar_scenery_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
+                "brewing" => brewing_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
@@ -2036,6 +2056,7 @@ async fn drive(
                 "patchzone" => patch_zone_scenario(address, saves).await,
                 "hunter" => hunter_scenario(address, saves).await,
                 "puro" => puro_scenario(address, saves).await,
+                "elnock" => elnock_scenario(address, saves).await,
                 "impbox" => imp_box_scenario(address, saves).await,
                 "slayer" => slayer_scenario(address, saves).await,
                 "slayercombat" => slayer_combat_scenario(address, saves).await,
@@ -2158,7 +2179,9 @@ async fn drive(
     familiar_use_scenario(address, saves).await;
     familiar_options_scenario(address, saves).await;
     familiar_handlers_scenario(address, saves).await;
+    familiar_scenery_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
+    brewing_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
@@ -2175,6 +2198,7 @@ async fn drive(
     patch_zone_scenario(address, saves).await;
     hunter_scenario(address, saves).await;
     puro_scenario(address, saves).await;
+    elnock_scenario(address, saves).await;
     imp_box_scenario(address, saves).await;
     slayer_scenario(address, saves).await;
     slayer_combat_scenario(address, saves).await;
@@ -11614,6 +11638,88 @@ async fn puro_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     puro_part(address, &players).await;
 }
 
+/// Elnock's impling exchange (ElnockInquisitorDialogue's `openShop` and
+/// its ElnockExchangeInterfaceHandler on 540,
+/// docs/elnock-inquisitor-dialogue.md): `elnockman` logs in by Elnock
+/// (6070 at 2589,4313) with the scroll, the jars IMP_REPELLANT asks for
+/// (three baby, two young, a gourmet) and an earth impling jar. "Trade"
+/// (Elnock's third option) is taken by Shops' generic NPC "trade" listener,
+/// which has no shop for him: nothing opens, as in the original (where
+/// PuroOptionHandler's "option:trade" is never reached). The dialogue's
+/// "Can I trade some jarred implings please?" ends and opens 540; the
+/// repellent's button (23) sets varp 1018 to 444928 and the confirm (34)
+/// takes the six jars and gives the imp repellent (11262); through the
+/// dialogue again, the impling jar's button (32) and the confirm trade the
+/// earth impling jar for three impling jars (11260).
+async fn elnock_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let name = "elnockman";
+    let items: Vec<(i32, i32, i32)> = [11273, 11238, 11238, 11238, 11240, 11240, 11242, 11244]
+        .iter()
+        .enumerate()
+        .map(|(slot, id)| (slot as i32, *id, 1))
+        .collect();
+    let mut c = hunter_login(address, &players, name, [2590, 4313, 0], &items).await;
+    c.until_pinging(Duration::from_secs(20), "Elnock", |c| {
+        !nearest_npcs(c, &[6070]).is_empty()
+    })
+    .await;
+    let elnock = nearest_npcs(&c, &[6070])[0].0 as i32;
+    let opened = c.opened.len();
+    c.send(npc_option(3, elnock)).await;
+    c.pump(Duration::from_secs(6)).await;
+    assert!(
+        !c.opened[opened..].iter().any(|(_, id)| *id == 540),
+        "{name}: Trade opened the exchange"
+    );
+    eprintln!("{name}'s Trade on Elnock is Shops' listener's: nothing opens");
+    elnock_trade_talk(&mut c).await;
+    eprintln!("{name}'s trade through Elnock's dialogue opened the exchange (540)");
+    let from = c.frames.len();
+    c.send(button(540, 23)).await;
+    c.until_pinging(Duration::from_secs(5), "the repellent selected", |c| {
+        varps(c)
+            .iter()
+            .any(|(n, id, v)| *n >= from && *id == 1018 && *v == 444928)
+    })
+    .await;
+    c.send(button(540, 34)).await;
+    c.until_pinging(Duration::from_secs(5), "the repellent traded", |c| {
+        hunter_amount(c, 11262) == 1
+            && hunter_amount(c, 11238) == 0
+            && hunter_amount(c, 11240) == 0
+            && hunter_amount(c, 11242) == 0
+    })
+    .await;
+    eprintln!("{name} traded six jars for the imp repellent");
+    elnock_trade_talk(&mut c).await;
+    c.send(button(540, 32)).await;
+    c.pump(Duration::from_secs(1)).await;
+    c.send(button(540, 34)).await;
+    c.until_pinging(Duration::from_secs(5), "the impling jars", |c| {
+        hunter_amount(c, 11260) == 3 && hunter_amount(c, 11244) == 0
+    })
+    .await;
+    eprintln!("{name} traded an earth impling jar for three impling jars");
+    c.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Elnock's dialogue to its trade: the menu's second option, then the
+/// Continue that ends it and opens the exchange (540).
+async fn elnock_trade_talk(c: &mut Client) {
+    let ask = "Can I trade some jarred implings please?";
+    talk_to_any(c, &[6070], "Ah, good day, it's you again.", 241).await;
+    converse(c, 6070, Press::Next, ask, 230).await;
+    converse(c, 6070, Press::Pick(ask), ask, 64).await;
+    let opened = c.opened.len();
+    c.send(continue_option(64, 5)).await;
+    c.until_pinging(Duration::from_secs(10), "the exchange", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 540)
+    })
+    .await;
+}
+
 /// Puro Puro (PuroPuroPlugin, docs/hunter.md): `puroman` (Hunter 99, a jar
 /// generator at its full charge) logs in beside the maze's first wheat set
 /// (2606,4329 and 2606,4328), with the impling scroll. The "puro puro"
@@ -11624,7 +11730,8 @@ async fn puro_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
 /// wheat's "Push-through" (its fifth option in the cache) is taken by the
 /// zone's `interact` (pushThrough): a push message and the forced move past
 /// it, or the object in the way. The scroll's "Toggle-view" opens its
-/// overlay (169).
+/// overlay (169). CropCircleController's login listener has told it where
+/// the crop circle is.
 async fn puro_part(address: std::net::SocketAddr, players: &std::path::Path) {
     let name = "puroman";
     let mut puro = hunter_login(
@@ -11635,6 +11742,17 @@ async fn puro_part(address: std::net::SocketAddr, players: &std::path::Path) {
         &[(0, 11258, 1), (1, 11273, 1)],
     )
     .await;
+    // CropCircleController's login listener: where the circle is.
+    let circle = puro
+        .messages
+        .iter()
+        .find(|(_, m)| m.starts_with("A crop circle is active near "))
+        .map(|(_, m)| m.clone());
+    eprintln!("{name}'s login message: {circle:?}");
+    assert!(
+        circle.is_some_and(|m| m.len() > "A crop circle is active near .".len()),
+        "{name}: CropCircleController.login's message"
+    );
     puro.until_pinging(Duration::from_secs(10), "the wheat spawned", |c| {
         hunter_added(c, 0, [2606, 4329, 0], 25021) && hunter_added(c, 0, [2606, 4328, 0], 25021)
     })
@@ -19378,6 +19496,271 @@ async fn familiar_use_scenario(address: std::net::SocketAddr, saves: &std::path:
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// The familiars whose special is used on scenery
+/// (world::summoning::specials::scenery; docs/summoning.md, "Three scenery
+/// classes"), each a scroll used on a scene object (the 662 packet on an
+/// object), as a player plays them:
+/// - Hydra (12025) by the Lumbridge tree patch, saved as an oak stump:
+///   first a beaver's Multichop on the patch is refused ("This scroll only
+///   works on naturally growing, oak, willow, arctic pine" ...) and keeps
+///   its scroll; then Regrowth on the patch regrows the oak (its varbit
+///   back to 13) and uses a scroll; the save keeps the grown oak.
+/// - Beaver (12021) by the oak-free tree east of Lumbridge's castle (1278):
+///   Multichop takes a scroll and within the chop's eleven ticks a log (or
+///   plank) of BeaverNPC.ITEMS reaches the inventory.
+/// - Compost mound (12091) by the Falador compost bin (7836): Generate
+///   Compost is refused ("This scroll can only be used on an empty compost
+///   bin.", the scroll kept: the original compares the scenery's name with
+///   "Compost Bin", which the cache's bins are not named); an empty bucket used
+///   on the mound (CompostBucketPlugin) becomes a bucket of compost and the
+///   mound takes a 2 hit (its own impact handler's manualHit, the owner the
+///   source); "Interact" opens CompostMoundDialogue,
+///   whose "Farming boost" raises Farming 40 to 41 ("The Compost mound has
+///   boosted your Farming stat.").
+async fn familiar_scenery_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let summoner = |save: &mut Value| {
+        save["quests"]["questStages"]
+            .as_array_mut()
+            .expect("the save's quest stages")
+            .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+        save["skills"][23]["static"] = Value::String("99".into());
+        save["skills"][23]["dynamic"] = Value::String("99".into());
+    };
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) -> usize {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+        nearest_npcs(one, &[npc])[0].0
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // The hydra: Regrowth on the Lumbridge tree patch's oak stump.
+    let tree = cache_varbit(703);
+    let far = 4_000_000_000_000i64;
+    write_save_with(
+        &players,
+        "traceone",
+        "famhydra",
+        [LUMBRIDGE_TREE_PATCH_X + 2, LUMBRIDGE_TREE_PATCH_Y - 2, 0],
+        &[(0, 12021, 1), (1, 12429, 5), (2, 12025, 1), (3, 12442, 5)],
+        |save| {
+            summoner(save);
+            save["core_data"]["timers"] = serde_json::json!({
+                "farming:crops": {"patches": [{
+                    "patch-ordinal": 22, "patch-plantable-ordinal": 21, "patch-watered": false,
+                    "patch-diseased": false, "patch-dead": false, "patch-stage": 4, "patch-state": 14,
+                    "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+                    "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+    );
+    let mut one = enter(address, "famhydra").await;
+    one.until(Duration::from_secs(20), "the saved oak stump", |c| {
+        client_varbit(c, tree) == Some(14)
+    })
+    .await;
+    summon(&mut one, 12021, 6808, "the beaver summoned").await;
+    let from = one.messages.len();
+    one.send(spell_on_scenery(
+        662,
+        65,
+        LUMBRIDGE_TREE_PATCH,
+        LUMBRIDGE_TREE_PATCH_X,
+        LUMBRIDGE_TREE_PATCH_Y,
+    ))
+    .await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "Multichop refused on a patch",
+        |c| {
+            said(
+                c,
+                from,
+                "This scroll only works on naturally growing, oak, willow, arctic pine",
+            ) && said(c, from, "teak, mahogany, maple, yew, and magic trees.")
+        },
+    )
+    .await;
+    assert_eq!(
+        held(&one, 12429),
+        5,
+        "the refused Multichop keeps its scroll"
+    );
+    dismiss(&mut one, 6808, "the beaver dismissed").await;
+    summon(&mut one, 12025, 6811, "the hydra summoned").await;
+    one.send(spell_on_scenery(
+        662,
+        65,
+        LUMBRIDGE_TREE_PATCH,
+        LUMBRIDGE_TREE_PATCH_X,
+        LUMBRIDGE_TREE_PATCH_Y,
+    ))
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the stump regrown", |c| {
+        client_varbit(c, tree) == Some(13) && held(c, 12442) == 4
+    })
+    .await;
+    let before = save_stamp(&players, "famhydra");
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, "famhydra", before, "the regrown oak", None, |s| {
+        s["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-state"] == 13
+    })
+    .await;
+    eprintln!("famscenery: Multichop refused on the tree patch; Regrowth regrew the oak stump");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The beaver: Multichop on the tree east of Lumbridge's castle.
+    write_save_with(
+        &players,
+        "traceone",
+        "fambeaver",
+        [3224, 3230, 0],
+        &[(0, 12021, 1), (1, 12429, 5)],
+        summoner,
+    );
+    let mut one = enter(address, "fambeaver").await;
+    summon(&mut one, 12021, 6808, "the beaver summoned").await;
+    const BEAVER_ITEMS: [i32; 11] = [
+        1511, 2862, 1521, 1519, 6333, 10810, 1517, 6332, 12581, 960, 8778,
+    ];
+    one.send(spell_on_scenery(662, 65, 1278, 3225, 3232)).await;
+    one.until_pinging(Duration::from_secs(25), "Multichop's logs", |c| {
+        held(c, 12429) == 4 && BEAVER_ITEMS.iter().any(|&id| held(c, id) > 0)
+    })
+    .await;
+    one.pump(Duration::from_secs(6)).await;
+    let logs: Vec<(i32, i32)> = BEAVER_ITEMS
+        .iter()
+        .map(|&id| (id, held(&one, id)))
+        .filter(|(_, n)| *n > 0)
+        .collect();
+    eprintln!("famscenery: Multichop chopped {logs:?}");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The compost mound: Generate Compost on the Falador bin, the bucket,
+    // and its dialogue's Farming boost.
+    write_save_with(
+        &players,
+        "traceone",
+        "famcompost",
+        [FALADOR_BIN_X, FALADOR_BIN_Y - 2, 0],
+        &[(0, 12091, 1), (1, 12440, 5), (2, 1925, 1)],
+        |save| {
+            summoner(save);
+            save["skills"][19]["static"] = Value::String("40".into());
+            save["skills"][19]["dynamic"] = Value::String("40".into());
+        },
+    );
+    let mut one = enter(address, "famcompost").await;
+    let mound = summon(&mut one, 12091, 6871, "the compost mound summoned").await;
+    // The original's `object.getName().equals("Compost Bin")`: the cache's
+    // compost bins are not named so, so Generate Compost is refused there
+    // (as in the original) and keeps its scroll.
+    let from = one.messages.len();
+    one.send(spell_on_scenery(
+        662,
+        65,
+        7836,
+        FALADOR_BIN_X,
+        FALADOR_BIN_Y,
+    ))
+    .await;
+    one.until_pinging(Duration::from_secs(10), "Generate Compost refused", |c| {
+        said(
+            c,
+            from,
+            "This scroll can only be used on an empty compost bin.",
+        )
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        held(&one, 12440),
+        5,
+        "the refused Generate Compost keeps its scroll"
+    );
+    eprintln!("famscenery: Generate Compost refused on the Falador bin");
+    let masks = one.npc_masks.len();
+    let slot = one.slot_of(93, 1925).expect("the bucket");
+    one.send(use_with_npc(1925, slot as i32, mound as i32))
+        .await;
+    one.until_pinging(Duration::from_secs(15), "the bucket of compost", |c| {
+        held(c, 1925) == 0 && c.slot_of(93, 6032) == Some(slot)
+    })
+    .await;
+    // familiar.getImpactHandler().manualHit(player, 2, NORMAL): the
+    // mound takes the 2 hit, the player its source.
+    one.until_pinging(Duration::from_secs(10), "the mound's hit", |c| {
+        c.npc_masks[masks..]
+            .iter()
+            .any(|(index, m)| *index == mound && m.primary.as_ref().is_some_and(|h| h.damage == 2))
+    })
+    .await;
+    eprintln!("famscenery: the bucket became compost and the mound took a 2 hit");
+    let texts = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    let from = one.texts.len();
+    one.send(npc_option1(mound as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the mound's options", |c| {
+        texts(c, from, "Farming boost")
+    })
+    .await;
+    let from = one.texts.len();
+    one.send(continue_option(230, 4)).await;
+    one.until_pinging(Duration::from_secs(10), "the player asks", |c| {
+        texts(c, from, "Can you boost my Farming stat, please?")
+    })
+    .await;
+    let from = one.texts.len();
+    one.send(continue_option(64, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the mound answers", |c| {
+        texts(c, from, "(Oi do believe oi can!)")
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(continue_option(242, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the Farming boost", |c| {
+        said(c, from, "The Compost mound has boosted your Farming stat.")
+            && c.skills.get(&19).map(|s| s.0) == Some(41)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    eprintln!("famscenery: the compost mound's Farming boost raised Farming 40 to 41");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Lumbridge tree patch's scenery.
+const LUMBRIDGE_TREE_PATCH: i32 = 8391;
+const LUMBRIDGE_TREE_PATCH_X: i32 = 3192;
+const LUMBRIDGE_TREE_PATCH_Y: i32 = 3230;
+
 /// The familiars that set their own swing handler
 /// (world::summoning::specials::handlers, live/familiars/handlers.rs), in
 /// Al Kharid's palace (multiway, so a combat familiar assists its owner)
@@ -19864,6 +20247,215 @@ async fn incubator_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// Brewing (docs/cooking-recipes.md, "Brewing") at Port Phasmatys' brewery
+/// (region 14747: the vat 7495 at 3679, 9961 over varbit 737, the barrel
+/// 7432 at 3679, 9960 over varbit 739, the valve 7443 at 3680, 9960, the
+/// apple barrel 7403 at 3676, 9958):
+/// - water, barley malt, four Hammerstone hops and ale yeast in the vat,
+///   each through its queued script (varbit 1, 2, 4, 5); the valve refuses
+///   while it ferments; the logout save holds BrewGrowth's vat row;
+/// - a save whose vat is done: the parse shows it (varbit 7), the valve
+///   fills the barrel with 8 pints (varbit 15, Cooking xp), a beer glass
+///   on the barrel pours Dwarven Stout, "Level" with a calquat keg fills it;
+/// - four cooking apples on the apple barrel: the mushing script ends with
+///   a bucket of apple mush.
+async fn brewing_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const VAT: i32 = 7495;
+    const VAT_AT: [i32; 2] = [3679, 9961];
+    const BARREL: i32 = 7432;
+    const BARREL_AT: [i32; 2] = [3679, 9960];
+    const VALVE: i32 = 7443;
+    const VALVE_AT: [i32; 2] = [3680, 9960];
+    let players = saves.join("players");
+    let vat = cache_varbit(737);
+    let barrel = cache_varbit(739);
+    let held = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .map(|slots| slots.values().filter(|(item, _)| *item == id).count())
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let cook = |save: &mut Value| {
+        save["skills"][7]["static"] = Value::String("99".into());
+        save["skills"][7]["dynamic"] = Value::String("99".into());
+    };
+    let start = [3678, 9960, 0];
+
+    write_save_with(
+        &players,
+        "traceone",
+        "brewone",
+        start,
+        &[
+            (0, 1929, 1),
+            (1, 1929, 1),
+            (2, 6008, 1),
+            (3, 6008, 1),
+            (4, 5994, 1),
+            (5, 5994, 1),
+            (6, 5994, 1),
+            (7, 5994, 1),
+            (8, 5767, 1),
+        ],
+        cook,
+    );
+    let mut one = enter(address, "brewone").await;
+    let from = one.messages.len();
+    one.send(use_with_scenery(1929, 0, VAT, VAT_AT[0], VAT_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the water in the vat", |c| {
+        client_varbit(c, vat) == Some(1)
+            && held(c, 1929) == 0
+            && held(c, 1925) == 2
+            && said(c, from, "You add some water to the vat.")
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(use_with_scenery(6008, 2, VAT, VAT_AT[0], VAT_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the malt in the vat", |c| {
+        client_varbit(c, vat) == Some(2)
+            && held(c, 6008) == 0
+            && said(c, from, "You add some barley malt to the vat.")
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(use_with_scenery(5994, 4, VAT, VAT_AT[0], VAT_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "the hops in the vat", |c| {
+        client_varbit(c, vat) == Some(4)
+            && held(c, 5994) == 0
+            && said(c, from, "You add some Hammerstone hops to the vat.")
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(use_with_scenery(5767, 8, VAT, VAT_AT[0], VAT_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the yeast in the vat", |c| {
+        client_varbit(c, vat) == Some(5)
+            && held(c, 1931) == 1
+            && said(c, from, "The contents of the vat have begun to ferment.")
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(scenery_option(1, VALVE, VALVE_AT[0], VALVE_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the valve refused", |c| {
+        said(
+            c,
+            from,
+            "The contents of the vat haven't finished fermenting yet.",
+        )
+    })
+    .await;
+    let before = save_stamp(&players, "brewone");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(&players, "brewone", before, "the brewing vat", None, |s| {
+        s["core_data"]["timers"]["cooking:brewing"]["brewing"].is_array()
+    })
+    .await;
+    let row = &save["core_data"]["timers"]["cooking:brewing"]["brewing"][0];
+    assert_eq!(row["brew-ordinal"], 1, "Port Phasmatys' vat: {row}");
+    assert_eq!(row["brewing-stage"], 4, "BREWING1: {row}");
+    assert_eq!(row["brewing-item"], 0, "Dwarven Stout: {row}");
+    eprintln!("brewing: water, malt, hops and yeast in the vat, the valve refused, saved {row}");
+
+    let far = 4_000_000_000_000i64;
+    write_save_with(
+        &players,
+        "traceone",
+        "brewtwo",
+        start,
+        &[(0, 1919, 1), (1, 5769, 1)],
+        |save| {
+            cook(save);
+            save["core_data"]["timers"] = serde_json::json!({"cooking:brewing": {"brewing": [{
+                "brew-ordinal": 1, "brew-stuff": false, "brewing-nextBrew": far,
+                "brewing-stage": 6, "brewing-item": 0}]}});
+        },
+    );
+    let mut two = enter(address, "brewtwo").await;
+    two.until_pinging(Duration::from_secs(10), "the parsed vat", |c| {
+        client_varbit(c, vat) == Some(7)
+    })
+    .await;
+    let xp = |c: &Client| c.skills.get(&7).map_or(-1, |s| s.1);
+    let xp0 = xp(&two);
+    let from = two.messages.len();
+    two.send(scenery_option(1, VALVE, VALVE_AT[0], VALVE_AT[1]))
+        .await;
+    two.until_pinging(Duration::from_secs(20), "the barrel filled", |c| {
+        client_varbit(c, barrel) == Some(15)
+            && client_varbit(c, vat) == Some(0)
+            && said(c, from, "The barrel now contains 8 pints of Dwarven Stout.")
+    })
+    .await;
+    assert!(
+        xp(&two) > xp0,
+        "Cooking xp for the brew: {xp0} -> {}",
+        xp(&two)
+    );
+    two.pump(Duration::from_secs(4)).await;
+    two.send(use_with_scenery(
+        1919,
+        0,
+        BARREL,
+        BARREL_AT[0],
+        BARREL_AT[1],
+    ))
+    .await;
+    two.until_pinging(Duration::from_secs(20), "a glass poured", |c| {
+        held(c, 1913) == 1
+            && client_varbit(c, barrel) == Some(14)
+            && said(c, from, "You pour a glass of Dwarven Stout.")
+    })
+    .await;
+    two.pump(Duration::from_secs(4)).await;
+    two.send(scenery_option(1, BARREL, BARREL_AT[0], BARREL_AT[1]))
+        .await;
+    two.until_pinging(Duration::from_secs(20), "the keg filled", |c| {
+        held(c, 5777) == 1 && client_varbit(c, barrel) == Some(10)
+    })
+    .await;
+    eprintln!(
+        "brewing: the done vat parsed, the valve filled the barrel, a glass and a keg levelled it"
+    );
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save_with(
+        &players,
+        "traceone",
+        "brewthree",
+        start,
+        &[
+            (0, 1955, 1),
+            (1, 1955, 1),
+            (2, 1955, 1),
+            (3, 1955, 1),
+            (4, 1925, 1),
+        ],
+        cook,
+    );
+    let mut three = enter(address, "brewthree").await;
+    let from = three.messages.len();
+    three
+        .send(use_with_scenery(1955, 0, 7403, 3676, 9958))
+        .await;
+    three
+        .until_pinging(Duration::from_secs(40), "the apple mush", |c| {
+            held(c, 5992) == 1
+                && held(c, 1955) == 0
+                && said(c, from, "You fill a bucket with apple mush.")
+        })
+        .await;
+    eprintln!("brewing: four cooking apples mushed into a bucket of apple mush");
+    three.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// A familiar's skill boost and a forager's production (docs/summoning.md,
 /// "Skilling familiars"):
 /// - Hunter: the arctic bear (Hunter +7) and the spirit larupia (Hunter +5)
@@ -20221,7 +20813,7 @@ async fn familiar_classes_scenario(address: std::net::SocketAddr, saves: &std::p
 ///   "Nothing interesting happens.", raw shrimps are eaten ("Your pet
 ///   happily eats the Raw shrimps."), and "Pick-up" (NPC option 1) puts it
 ///   back.
-/// - A save naming a familiar whose class is not installed (6811, a hydra): the
+/// - A save naming a familiar whose class is not installed (8575, a phoenix): the
 ///   login succeeds, nothing is spawned, and the save writes it back.
 async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
@@ -20587,18 +21179,18 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.writer.close(1000, "logout").await.unwrap();
     two.writer.close(1000, "logout").await.unwrap();
 
-    // A save naming a familiar whose class is not installed (6811, a
-    // hydra): the login succeeds, the familiar is not spawned, and the next
+    // A save naming a familiar whose class is not installed (8575, a
+    // phoenix): the login succeeds, the familiar is not spawned, and the next
     // save writes it back unchanged.
-    let held = serde_json::json!({"originalId": "6811", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
+    let held = serde_json::json!({"originalId": "8575", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
     write_save_with(&players, "traceone", "famthree", start, &[], |save| {
         save["familiarManager"] = serde_json::json!({"petDetails": {}, "familiar": held.clone()});
     });
     let mut three = enter(address, "famthree").await;
     three.pump(Duration::from_secs(3)).await;
     assert!(
-        nearest_npcs(&three, &[6811, 6812]).is_empty(),
-        "no hydra is spawned"
+        nearest_npcs(&three, &[8575]).is_empty(),
+        "no phoenix is spawned"
     );
     let earlier = save_stamp(&players, "famthree");
     three.writer.close(1000, "logout").await.unwrap();

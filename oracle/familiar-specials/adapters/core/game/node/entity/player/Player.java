@@ -36,6 +36,7 @@ public class Player extends Entity {
         private final Player p;
         Dispatch(Player p) { this.p = p; }
         public void sendMessage(String text) { W.emit("message", p.key, text); }
+        public void sendMessages(String... messages) { for (String m : messages) sendMessage(m); }
         public void sendPositionedGraphic(int id, int height, int delay, core.game.world.map.Location l) {
             W.emit("positioned_graphic", id, height, delay, l.getX(), l.getY(), l.getZ());
         }

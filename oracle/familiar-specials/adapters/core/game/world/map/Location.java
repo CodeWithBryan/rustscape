@@ -9,6 +9,7 @@ public class Location {
     public int getY() { return y; }
     public int getZ() { return z; }
     public Location transform(Direction dir, int steps) { return new Location(x + dir.getStepX() * steps, y + dir.getStepY() * steps, z); }
+    public Location transform(Direction dir) { return transform(dir, 1); }
     public Location transform(int diffX, int diffY, int z) { return new Location(x + diffX, y + diffY, (this.z + z) % 4); }
     /* GET_DISTANCE */
     @Override public boolean equals(Object o) {

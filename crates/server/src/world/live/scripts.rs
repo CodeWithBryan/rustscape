@@ -110,6 +110,9 @@ pub enum Queued {
     ModernSpell(std::sync::Mutex<crate::world::spells::modern::Script>),
     /// MixScript's script (`world::cooking_recipes`): the mix and its sets.
     CookingMix(crate::world::cooking_recipes::Mix, i32),
+    /// A brewing script (`world::brewing`: the vats, Kelda Stout, apple
+    /// mush).
+    Brewing(crate::world::brewing::Script),
     /// MysteriousRuinListener's scripts (the teleport into the altar, the
     /// equipment's varbits).
     Ruin(crate::world::runecrafting::ruins::Script),
@@ -492,6 +495,7 @@ impl Live {
                     self.cooking_mix_queued(&p, mix, *sets, stage)
                 }
                 Some(Queued::Ruin(script)) => self.ruin_script(&p, *script, stage),
+                Some(Queued::Brewing(script)) => self.brewing_queued(&p, *script, stage),
                 Some(Queued::Workshop(script)) => self.workshop_queued(&p, script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },

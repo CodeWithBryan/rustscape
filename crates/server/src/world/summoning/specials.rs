@@ -24,6 +24,7 @@ pub mod items;
 pub mod kotlin;
 pub mod other;
 pub mod plugins;
+pub mod scenery;
 pub mod support;
 pub use combat::{Battle, Counter, Void};
 pub use other::{gaze_skill, is_charged, owner_special_graphics};
@@ -52,7 +53,9 @@ pub use crate::world::familiars::Item;
 pub enum NodeKind {
     Npc,
     Player,
-    /// A node that is not an entity.
+    /// A `Scenery` (`node instanceof Scenery`; not an entity).
+    Scenery,
+    /// A node that is neither an entity nor a scenery.
     Other,
 }
 
@@ -182,6 +185,17 @@ pub enum SpecialPulse<N> {
         owner: N,
         any_fruit: bool,
         other_fruit: i32,
+    },
+    /// `BeaverNPC`'s `Pulse(ticks, owner, this)`: the chop begins at the
+    /// tree's location.
+    Beaver { familiar: N, owner: N, object: Loc },
+    /// `BeaverNPC`'s `Pulse(1, owner, BeaverNPC.this)` with its counter and
+    /// `recieved` flag.
+    Multichop {
+        familiar: N,
+        owner: N,
+        counter: Counter,
+        received: Counter,
     },
 }
 
@@ -314,6 +328,10 @@ pub enum Class {
     Dreadfowl,
     IronTitan,
     SteelTitan,
+    // ---- the classes of `scenery` (see there)
+    Beaver,
+    CompostMound,
+    Hydra,
 }
 
 /// The three `ElementalTitanNPC` classes.
@@ -377,13 +395,14 @@ impl Class {
     /// Every class, in the class scan's order of the pinned build
     /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
     /// their `newInstance` order).
-    pub const ALL: [Class; 74] = [
+    pub const ALL: [Class; 77] = [
         Class::AbyssalLurker,
         Class::AbyssalParasite,
         Class::AbyssalTitan,
         Class::AlbinoRat,
         Class::ArcticBear,
         Class::BarkerToad,
+        Class::Beaver,
         Class::BloatedLeech,
         Class::BullAnt,
         Class::Bunyip,
@@ -394,6 +413,7 @@ impl Class {
         Class::Cockatrice(Gaze::Coraxatrice),
         Class::Cockatrice(Gaze::Vulatrice),
         Class::Cockatrice(Gaze::Saratrice),
+        Class::CompostMound,
         Class::DesertWyrm,
         Class::Dreadfowl,
         Class::EvilTurnip,
@@ -406,6 +426,7 @@ impl Class {
         Class::GraniteCrab,
         Class::GraniteLobster,
         Class::HoneyBadger,
+        Class::Hydra,
         Class::Ibis,
         Class::ElementalTitan(Element::Ice),
         Class::IronTitan,
@@ -535,6 +556,7 @@ impl Class {
             }
             Class::AbyssalTitan | Class::SpiritGraahk => kotlin::name(self),
             Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => handlers::name(self),
+            Class::Beaver | Class::CompostMound | Class::Hydra => scenery::name(self),
             Class::Cockatrice(gaze) => match gaze {
                 Gaze::Cockatrice => {
                     "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
@@ -711,6 +733,7 @@ impl Class {
             }
             Class::AbyssalTitan | Class::SpiritGraahk => kotlin::construction(self),
             Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => handlers::construction(self),
+            Class::Beaver | Class::CompostMound | Class::Hydra => scenery::construction(self),
             other => other::construction(other),
         }
     }
@@ -1060,14 +1083,44 @@ pub trait Host {
     /// `s.setTargets(states)` with `s` first.
     fn set_targets(&mut self, state: &mut Self::State, extra: Vec<Self::State>) -> Result<()>;
 
+    // ---- the classes of `scenery`
+    /// `Scenery.getName()` (unrecorded getter).
+    fn scenery_name(&mut self, scenery: &Self::Node) -> Result<String>;
+    /// `Pathfinder.find(start, destination).walk(entity)`.
+    fn walk_from(&mut self, entity: &Self::Node, start: Loc, destination: Loc) -> Result<()>;
+    /// `entity.getPulseManager().clear()`.
+    fn clear_pulses(&mut self, entity: &Self::Node) -> Result<()>;
+    /// `player.getInventory().add(item, player)`: added, or dropped on the
+    /// ground for the player.
+    fn inventory_add_or_drop(&mut self, player: &Self::Node, item: Item) -> Result<bool>;
+    /// `FarmingPatch.forObject(scenery) != null`.
+    fn farming_patch(&mut self, scenery: &Self::Node) -> Result<bool>;
+    /// `FarmingPatch.forObject(scenery).getPatchFor(owner, true)
+    /// .regrowIfTreeStump()`.
+    fn regrow_patch(&mut self, owner: &Self::Node, scenery: &Self::Node) -> Result<()>;
+    /// `CompostBins.forObject(scenery)`, then `getBinForPlayer(owner)` when
+    /// there is one: its getters.
+    fn compost_bin(
+        &mut self,
+        owner: &Self::Node,
+        scenery: &Self::Node,
+    ) -> Result<Option<scenery::Bin>>;
+    /// The bin's `addItem(item)`, then `close()`.
+    fn compost_bin_fill(
+        &mut self,
+        owner: &Self::Node,
+        scenery: &Self::Node,
+        item: Item,
+    ) -> Result<()>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
 
-/// `(Entity) special.getNode()`: a plain node throws.
+/// `(Entity) special.getNode()`: a plain node or a scenery throws.
 fn entity<H: Host>(h: &mut H, node: Option<&H::Node>) -> Result<Option<H::Node>> {
     match node {
-        Some(n) if h.kind(n) == NodeKind::Other => Err(Error::Cast),
+        Some(n) if matches!(h.kind(n), NodeKind::Other | NodeKind::Scenery) => Err(Error::Cast),
         other => Ok(other.cloned()),
     }
 }
@@ -1264,6 +1317,7 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
         Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => {
             handlers::special_move(h, class, node, false)
         }
+        Class::Beaver | Class::CompostMound | Class::Hydra => scenery::special_move(h, class, node),
         other => other::special_move(h, other, node),
     }
 }
@@ -1475,6 +1529,17 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
             other_fruit,
             ..
         } => drops::fruitfall_pulse(h, owner, *any_fruit, *other_fruit),
+        SpecialPulse::Beaver {
+            familiar,
+            owner,
+            object,
+        } => scenery::beaver_pulse(h, familiar, owner, *object),
+        SpecialPulse::Multichop {
+            owner,
+            counter,
+            received,
+            ..
+        } => scenery::multichop_pulse(h, owner, counter, received),
     }
 }
 

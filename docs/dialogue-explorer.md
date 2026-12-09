@@ -80,6 +80,8 @@ rights = 0                   # optional: the account's rights, stored before the
 reach = ["Sorry, I don't seem to have enough coins."]  # optional: texts some path must show (substrings)
 gains = [[33, 1], [995, -1000]]  # optional: [item, amount] inventory changes some path must make
 ironman = 2                  # optional: the save's ironManMode (0 none, 1 standard, 2 hardcore, 3 ultimate)
+familiar = true              # optional: the NPC is the character's familiar (the save's familiarManager names it,
+                             # so the login spawns it beside the player; give `at`)
 ```
 
 Add one target per state a branch depends on: with and without the coins a purchase needs, with the item a tutor
