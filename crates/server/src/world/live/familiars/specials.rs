@@ -967,6 +967,21 @@ impl sp::Host for SpecialHost<'_> {
         })
         .map_err(bind)?;
         self.live.drain_all();
+        // Tokens whose ground item is gone (picked up, expired, or its
+        // pulse stopped before it ran) are forgotten here, so none is kept
+        // past its item.
+        let kept = std::mem::take(&mut self.live.inner.familiars.kept_grounds);
+        let kept = super::super::ground_items::World::with(self.live, |w| {
+            let mut alive = std::collections::BTreeMap::new();
+            for (token, handle) in kept {
+                if crate::world::ground_item::is_active(w, &handle)? {
+                    alive.insert(token, handle);
+                }
+            }
+            Ok::<_, crate::world::ground_item::Error>(alive)
+        })
+        .map_err(bind)?;
+        self.live.inner.familiars.kept_grounds = kept;
         let world = &mut self.live.inner.familiars;
         let token = world.next_kept_ground;
         world.next_kept_ground = token.wrapping_add(1);
@@ -974,14 +989,10 @@ impl sp::Host for SpecialHost<'_> {
         Ok(token)
     }
     fn ground_active(&mut self, ground: usize) -> Result<bool> {
-        let ground = self
-            .live
-            .inner
-            .familiars
-            .kept_grounds
-            .get(&ground)
-            .cloned()
-            .ok_or(Error::Null)?;
+        // A forgotten token's item is no longer active.
+        let Some(ground) = self.live.inner.familiars.kept_grounds.get(&ground).cloned() else {
+            return Ok(false);
+        };
         super::super::ground_items::World::with(self.live, |w| {
             crate::world::ground_item::is_active(w, &ground)
         })
@@ -1196,7 +1207,15 @@ pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, 
                 removed: None,
                 handler: None,
             };
-            sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"))
+            let result = sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"));
+            // A finished firemake pulse releases its log's token (it is
+            // still kept when the log was picked up before the fire).
+            if let (SpecialPulse::Firemake { ground, .. }, false) =
+                (pulse, matches!(result, Ok(false)))
+            {
+                live.inner.familiars.kept_grounds.remove(ground);
+            }
+            result
         }
         FamiliarPulse::Hit(hit) => hit.pulse(live).map_err(|e| format!("{e:?}")),
         FamiliarPulse::Animate { entity, animation } => {

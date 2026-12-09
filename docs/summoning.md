@@ -845,9 +845,12 @@ original). The new `specials::Host` services are `animation_ticks`,
 `in_zone` (the zone monitor), `move_step` (`Live::entity_move_step`,
 shared with firemaking), `face_location`, `ground_item_kept`,
 `ground_active` and `ground_destroy` (the log's ground item, kept by token
-in `FamiliarWorld::kept_grounds` until the pulse destroys it; a pulse
-stopped before its run, its player or familiar gone, leaves its entry
-behind), `add_fire` (`Live::firemaking_add_fire`, shared with
+in `FamiliarWorld::kept_grounds`: a finished firemake pulse releases its
+token whether or not it destroyed the log, so a log picked up before the
+fire is not kept; a pulse stopped before its run, its player or familiar
+gone, leaves its entry until the next `ground_item_kept`, which forgets
+every token whose ground item is no longer active; a forgotten token
+answers `ground_active` false), `add_fire` (`Live::firemaking_add_fire`, shared with
 firemaking: the fire and its ashes) and `finish_diary`. The live_world
 `familiaroptions` scenario: a log on the forge regent and oak logs on the
 pyre lord (summoned away from the first fire) are lit, a fire 2732
