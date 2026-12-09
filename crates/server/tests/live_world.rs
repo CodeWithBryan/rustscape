@@ -25395,9 +25395,9 @@ async fn house_bedroom_part(
     let from = one.texts.len();
     one.send(scenery_option(1, 13169, bx + 47, by + 24)).await;
     one.until_pinging(Duration::from_secs(20), "the clock's item message", |c| {
-        c.texts[from..]
-            .iter()
-            .any(|(_, _, t)| t.starts_with("It's ") && t.ends_with("Rune."))
+        c.texts[from..].iter().any(|(_, _, t)| {
+            (0..60).any(|m| *t == rs09_server::world::construction::bedroom::clock_text(m))
+        })
     })
     .await;
     eprintln!("{name}: read the oak clock");

@@ -348,7 +348,7 @@ hall with its staircase down. Last, with a parlour there instead (a crude chair 
 tinderbox, it sits on the chair (the ForceMovement takes it onto the chair's tile), walks off it (the pulse's stop
 lifts the interaction lock), lights the fireplace (the lit form 13610 shown) and the save holds 80 Firemaking
 experience without the logs. Last, with a bedroom there instead (an oak clock, a shaving stand and a shoe box), it
-reads the clock ("It's ... Rune." in an item message), preens (the hairdresser interface opens) and changes clothes
+reads the clock (one of `bedroom::clock_text`'s sixty messages in an item message, the exact hour included), preens (the hairdresser interface opens) and changes clothes
 (the clothes interface opens). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
