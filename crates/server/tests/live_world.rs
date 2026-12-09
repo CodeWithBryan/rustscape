@@ -1987,6 +1987,7 @@ async fn drive(
                 "familiarvoid" => familiar_void_scenario(address, saves).await,
                 "familiardrops" => familiar_drops_scenario(address, saves).await,
                 "familiaritems" => familiar_items_scenario(address, saves).await,
+                "familiarkotlin" => familiar_kotlin_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
@@ -2113,6 +2114,7 @@ async fn drive(
     familiar_void_scenario(address, saves).await;
     familiar_drops_scenario(address, saves).await;
     familiar_items_scenario(address, saves).await;
+    familiar_kotlin_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
@@ -18065,6 +18067,144 @@ async fn familiar_items_scenario(address: std::net::SocketAddr, saves: &std::pat
     })
     .await;
     eprintln!("famitems: Immense Heat opened the jewellery interface");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The two Kotlin familiar classes (docs/summoning.md, "Two Kotlin
+/// classes"), by Lumbridge's chickens:
+/// - Abyssal titan (12796): Essence Shipment (the tab's special button)
+///   sends the 5 rune and 3 pure essence held to the bank ("The titan
+///   sends 5 rune essence and 3 pure essence to your bank.") and uses a
+///   scroll; a second cast with none held is refused ("You have no essence
+///   to send to the bank.") and keeps its scroll.
+/// - Spirit graahk (12810): Goad from the tab's button (the owner as the
+///   target) is refused and keeps its scroll; Goad on a chicken the owner
+///   attacks uses a scroll.
+async fn familiar_kotlin_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let mut items = vec![(0, 12796, 1), (1, 12827, 5), (2, 12810, 1), (3, 12835, 5)];
+    for slot in 4..9 {
+        items.push((slot, 1436, 1));
+    }
+    for slot in 9..12 {
+        items.push((slot, 7936, 1));
+    }
+    write_save_with(
+        &players,
+        "traceone",
+        "famkotlin",
+        [3232, 3294, 0],
+        &items,
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "famkotlin").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+
+    // Abyssal titan: Essence Shipment.
+    summon(&mut one, 12796, 7349, "the abyssal titan summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the essence shipped", |c| {
+        said(
+            c,
+            from,
+            "The titan sends 5 rune essence and 3 pure essence to your bank.",
+        ) && held(c, 1436) == 0
+            && held(c, 7936) == 0
+            && held(c, 12827) == 4
+    })
+    .await;
+    eprintln!("famkotlin: Essence Shipment banked the essence");
+    one.pump(Duration::from_secs(4)).await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "no essence to ship", |c| {
+        said(c, from, "You have no essence to send to the bank.")
+    })
+    .await;
+    assert_eq!(
+        held(&one, 12827),
+        4,
+        "the refused shipment keeps its scroll"
+    );
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the abyssal titan dismissed",
+        |c| nearest_npcs(c, &[7349]).is_empty(),
+    )
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+
+    // Spirit graahk: Goad.
+    summon(&mut one, 12810, 7363, "the spirit graahk summoned").await;
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert_eq!(held(&one, 12835), 5, "Goad on the owner keeps its scroll");
+    let chickens = |c: &Client| -> Vec<usize> {
+        let base = c.base.unwrap();
+        let here = c.position();
+        let mut found: Vec<(usize, i32)> = c
+            .npcs
+            .actors
+            .iter()
+            .filter(|(_, n)| n.type_id == 41 || n.type_id == 1017)
+            .map(|(i, n)| {
+                let t = [base[0] + n.tile[0], base[1] + n.tile[1]];
+                (*i, (t[0] - here[0]).abs() + (t[1] - here[1]).abs())
+            })
+            .collect();
+        found.sort_by_key(|(_, d)| *d);
+        found.into_iter().map(|(i, _)| i).collect()
+    };
+    let mut goaded = false;
+    for index in chickens(&one).into_iter().take(4) {
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        one.pump(Duration::from_millis(1800)).await;
+        one.send(spell_on_npc(662, 65, index)).await;
+        let end = Instant::now() + Duration::from_secs(6);
+        let mut ping = Instant::now();
+        while Instant::now() < end && held(&one, 12835) == 5 {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if held(&one, 12835) == 4 {
+            eprintln!("famkotlin: Goad on chicken {index} used a scroll");
+            goaded = true;
+            break;
+        }
+    }
+    assert!(goaded, "Goad on an attacked chicken uses a scroll");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

@@ -211,6 +211,22 @@
   the ticks (live: after the familiar's NPC tick, whichever way it
   returned); the pyre lord's `lock(1)`, its animation 8081, the owner's
   1463 and `JewelleryCrafting.open`.
+  Then the 73 cases of `specials/kotlin.rs` (2,422 in all; live_world
+  `familiarkotlin`): the two Kotlin classes, compiled by the pinned Kotlin
+  1.8.20 compiler (the oracle's `core.api` adapter is Kotlin,
+  `ContentAPI.kt`, so the Java classes call it as `ContentAPIKt` and the
+  Kotlin classes as top-level functions). Keep the titan's `isAllowed`
+  refusal of anything but 1436 and 7936 before `BurdenBeast`'s; its four
+  amounts read in order (inventory rune, pure, beast rune, pure), the
+  "no essence" refusal on a zero total, one `bank.hasSpaceFor(rune,
+  pure)` of the totals, then each `removeItem` of the inventory amount
+  (even 0) followed by `addItem(BANK)` only when it answered true, then
+  the beast's `container.remove` likewise, and the message of the totals
+  whatever was banked (true); the titan's visualize (owner 7660/1316, then
+  itself 7694/1457). The graahk's `special.target` cast (a plain node or
+  an inventory item throws ClassCastException, null answers false) before
+  `canCombatSpecial`, then `combatPulse.attack`; its `getText` drawing
+  `random(2)` each time (the construct reads it once).
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -703,6 +719,29 @@ raw shrimps (a scroll used, lifepoints up) and then heals 2 from its
 tick; the pyre lord refuses a log and opens the jewellery interface
 (446) for a gold bar. Each special uses its scroll.
 
+## Two Kotlin classes
+
+`world/summoning/specials/kotlin.rs` ports `AbyssalTitanNPC` (a beast of
+burden of 7 holding unnoted essence only; Essence Shipment sends the
+rune and pure essence of the inventory and of the beast to the bank) and
+`SpiritGraahkNPC` (Hunter +5; Goad sets the graahk on the target;
+"Howl!" or "Rowr!"). The new `specials::Host` services are
+`inventory_amount` (ContentAPI's `amountInInventory`), `burden_amount`
+and `burden_remove` (the beast's container) and `bank_has_space`
+(`player.getBank().hasSpaceFor(items...)`, the bank in use);
+`container_remove` now removes any amount (`new Item(id, amount)`).
+`specials::text` takes the host (the graahk draws its text from the
+world's random) and `special_move_on_item` runs both classes (neither
+reads the item: the titan ships as from the tab's button, the graahk's
+cast fails). The graahk's "Interact" (`SpiritGraahkOptionPlugin` and
+`SpiritGraahkDialogue`) is refused with the other familiar dialogues.
+The live_world `familiarkotlin` scenario (by Lumbridge's chickens):
+Essence Shipment banks 5 rune and 3 pure essence with the original's
+message and uses a scroll, a second cast is refused ("You have no
+essence to send to the bank.") and keeps it; Goad from the tab's button
+(the owner as the target) keeps its scroll, Goad on a chicken the owner
+attacks uses one.
+
 ## Not ported
 
 Here: the pets'
@@ -710,9 +749,8 @@ dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the sixty-nine of `specials` (summoning
-one of their pouches answers `Invalid familiar`): `AbyssalTitanNPC` and
-`SpiritGraahkNPC` (Kotlin), `BeaverNPC`,
+listener, and every familiar class but the seventy-one of `specials` (summoning
+one of their pouches answers `Invalid familiar`): `BeaverNPC`,
 `CompostMoundNPC`, `DreadfowlNPC`, `HydraNPC`,
 `IronTitanNPC` and `SteelTitanNPC`; the
 `configureFamiliar` bodies of
@@ -722,7 +760,7 @@ one of their pouches answers `Invalid familiar`): `AbyssalTitanNPC` and
 the familiar) and `VoidTorcherNPC` (the "strike" option, whose handler does
 nothing), `BunyipNPC` (raw fish on the bunyip for water runes) and
 `PyreLordNPC` (`PyreLordFiremake`, logs on the pyre lord), and
-`GiantEntNPC.modifyFarmingReward`. Of the sixty-nine, the familiar dialogues
+`GiantEntNPC.modifyFarmingReward`. Of the seventy-one, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the

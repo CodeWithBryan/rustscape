@@ -95,6 +95,8 @@ public final class Oracle {
             case "PackYakNPC": return new PackYakNPC();
             case "BunyipNPC": return new BunyipNPC();
             case "PyreLordNPC": return new PyreLordNPC();
+            case "AbyssalTitanNPC": return new AbyssalTitanNPC();
+            case "SpiritGraahkNPC": return new SpiritGraahkNPC();
             case "VoidRavagerNPC": return voids.new VoidRavagerNPC();
             case "VoidShifterNPC": return voids.new VoidShifterNPC();
             case "VoidSpinnerNPC": return voids.new VoidSpinnerNPC();

@@ -743,12 +743,8 @@ impl sp::Host for SpecialHost<'_> {
             .map_err(bind)
     }
     fn container_remove(&mut self, player: &P, holder: sp::Holder, item: Item) -> Result<bool> {
-        // ContentAPI.removeItem(player, item, container): one of the id
-        // (every item this batch removes has amount 1).
+        // ContentAPI.removeItem(player, new Item(id, amount), container).
         use crate::world::content_api as api;
-        if item.amount != 1 {
-            return Err(Error::Binding("removeItem of more than one".into()));
-        }
         let container = match holder {
             sp::Holder::Inventory => api::Container::Inventory,
             sp::Holder::Bank => api::Container::Bank,
@@ -756,9 +752,40 @@ impl sp::Host for SpecialHost<'_> {
         let node = self.live.content_api_player(&player.0).map_err(bind)?;
         self.live
             .with_content_api(|h| {
-                api::items::remove_item(h, &node, &api::Value::Int(item.id), container)
+                let it = api::new_item(h, item.id, item.amount, 1000)?;
+                api::items::remove_item(h, &node, &api::Value::Node(it), container)
             })
             .map_err(bind)
+    }
+    fn inventory_amount(&mut self, player: &P, id: i32) -> Result<i32> {
+        // amountInInventory(player, id): player.inventory.getAmount(id).
+        use crate::world::content_api as api;
+        let node = self.live.content_api_player(&player.0).map_err(bind)?;
+        self.live
+            .with_content_api(|h| api::items::amount_in_inventory(h, &node, id))
+            .map_err(bind)
+    }
+    fn burden_amount(&mut self, id: i32) -> Result<i32> {
+        let container = self.familiar()?.container().map_err(framework)?;
+        fm::Host::get_amount(self.live, &container, &Item::one(id)).map_err(framework)
+    }
+    fn burden_remove(&mut self, item: Item) -> Result<bool> {
+        let container = self.familiar()?.container().map_err(framework)?;
+        fm::Host::remove(self.live, &container, &item, None).map_err(framework)
+    }
+    fn bank_has_space(&mut self, player: &P, items: &[Item]) -> Result<bool> {
+        // player.getBank().hasSpaceFor(items...): the items in a new
+        // container of 28, then each added to a copy of the bank.
+        let handles: Vec<_> = items
+            .iter()
+            .map(|i| Some(self.live.item_handle(i)))
+            .collect();
+        let handles = crate::definitions::item::Shared::new(handles);
+        self.live
+            .on_bank(player, |c, defs, ctx| {
+                c.has_space_for_many(&handles, defs, ctx)
+            })
+            .map_err(framework)
     }
     fn dupe_alert(&mut self, _player: &P, text: &str) -> Result<()> {
         // PlayerMonitor.log(player, DUPE_ALERT, text): the server log.

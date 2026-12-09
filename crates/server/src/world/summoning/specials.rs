@@ -20,10 +20,11 @@
 pub mod combat;
 pub mod drops;
 pub mod items;
+pub mod kotlin;
 pub mod other;
 pub mod support;
 pub use combat::{Battle, Counter, Void};
-pub use other::{allowed, gaze_skill, is_charged, owner_special_graphics, text};
+pub use other::{gaze_skill, is_charged, owner_special_graphics};
 
 /// A tile.
 pub type Loc = [i32; 3];
@@ -284,6 +285,9 @@ pub enum Class {
     PackYak,
     Bunyip,
     PyreLord,
+    // ---- the classes of `kotlin` (see there)
+    AbyssalTitan,
+    SpiritGraahk,
 }
 
 /// The three `ElementalTitanNPC` classes.
@@ -347,9 +351,10 @@ impl Class {
     /// Every class, in the class scan's order of the pinned build
     /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
     /// their `newInstance` order).
-    pub const ALL: [Class; 69] = [
+    pub const ALL: [Class; 71] = [
         Class::AbyssalLurker,
         Class::AbyssalParasite,
+        Class::AbyssalTitan,
         Class::AlbinoRat,
         Class::ArcticBear,
         Class::BarkerToad,
@@ -395,6 +400,7 @@ impl Class {
         Class::SmokeDevil,
         Class::SpiritCobra,
         Class::SpiritDagannoth,
+        Class::SpiritGraahk,
         Class::SpiritJelly,
         Class::SpiritKalphite,
         Class::SpiritKyatt,
@@ -498,6 +504,7 @@ impl Class {
             Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
                 items::name(self)
             }
+            Class::AbyssalTitan | Class::SpiritGraahk => kotlin::name(self),
             Class::Cockatrice(gaze) => match gaze {
                 Gaze::Cockatrice => {
                     "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
@@ -672,6 +679,7 @@ impl Class {
             Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
                 items::construction(self)
             }
+            Class::AbyssalTitan | Class::SpiritGraahk => kotlin::construction(self),
             other => other::construction(other),
         }
     }
@@ -934,6 +942,16 @@ pub trait Host {
     /// `JewelleryCrafting.open(player)`.
     fn open_jewellery(&mut self, player: &Self::Node) -> Result<()>;
 
+    // ---- the Kotlin classes (`kotlin`)
+    /// `amountInInventory(player, id)` (`player.inventory.getAmount(id)`).
+    fn inventory_amount(&mut self, player: &Self::Node, id: i32) -> Result<i32>;
+    /// The beast of burden's `container.getAmount(id)`.
+    fn burden_amount(&mut self, id: i32) -> Result<i32>;
+    /// The beast of burden's `container.remove(item)`.
+    fn burden_remove(&mut self, item: Item) -> Result<bool>;
+    /// `player.bank.hasSpaceFor(items...)`.
+    fn bank_has_space(&mut self, player: &Self::Node, items: &[Item]) -> Result<bool>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
@@ -1134,6 +1152,7 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
         Class::SpiritCobra | Class::PackYak | Class::Bunyip | Class::PyreLord => {
             items::special_move(h, class, items::Node::Entity(node))
         }
+        Class::AbyssalTitan | Class::SpiritGraahk => kotlin::special_move(h, class, node, false),
         other => other::special_move(h, other, node),
     }
 }
@@ -1409,7 +1428,7 @@ pub fn passive_action<H: Host>(h: &mut H, class: Class) -> Result<()> {
 /// The class's `visualizeSpecialMove()` override, if it has one (true when
 /// it ran in place of `Familiar`'s).
 pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
-    if items::visualize_override(h, class)? {
+    if items::visualize_override(h, class)? || kotlin::visualize_override(h, class)? {
         return Ok(true);
     }
     match class {
@@ -1435,6 +1454,24 @@ pub fn visualize_override<H: Host>(h: &mut H, class: Class) -> Result<bool> {
     }
 }
 
+/// The class's `getText()`: the graahk draws its text; every other class
+/// answers its constant (`Familiar`'s "" unless overridden).
+pub fn text<H: Host>(h: &mut H, class: Class) -> Result<String> {
+    match kotlin::text(h, class)? {
+        Some(text) => Ok(text),
+        None => Ok(other::text(class).to_owned()),
+    }
+}
+
+/// The class's `isAllowed(owner, item)` override before `super.isAllowed`:
+/// false (after the message) refuses, true goes on to `BurdenBeast`'s.
+pub fn allowed<H: Host>(h: &mut H, class: Class, item: Item) -> Result<bool> {
+    match kotlin::allowed(h, class, item)? {
+        Some(go) => Ok(go),
+        None => other::allowed(h, class, item),
+    }
+}
+
 /// The class's `handleFamiliarTick()` body (`Familiar`'s is empty).
 pub fn familiar_tick<H: Host>(h: &mut H, class: Class) -> Result<()> {
     combat::familiar_tick(h, class)?;
@@ -1457,6 +1494,9 @@ pub fn special_move_on_item<H: Host>(
     class: Class,
     item: items::ItemNode,
 ) -> Option<Result<bool>> {
+    if kotlin::is_kotlin_class(class) {
+        return Some(kotlin::special_move(h, class, None, true));
+    }
     items::is_item_class(class).then(|| items::special_move(h, class, items::Node::Item(item)))
 }
 

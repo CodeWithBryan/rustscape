@@ -488,7 +488,7 @@ pub fn is_familiar_follow(follows: &[(OptionHandle, Node)], option: &OptionHandl
 }
 
 impl Live {
-    fn item_handle(&self, item: &Item) -> ItemHandle {
+    pub(in crate::world::live) fn item_handle(&self, item: &Item) -> ItemHandle {
         // `new Item(id, amount)`: the default charge.
         Shared::new(NativeItem::new(
             item.id,
@@ -516,6 +516,38 @@ impl Live {
         }
         let canonical = self.inner.canonical(p).player.clone();
         let mut target = canonical.equipment();
+        let inner = &mut self.inner;
+        let result = canonical
+            .apply(
+                &mut inner.state,
+                &mut inner.frames,
+                super::now_millis,
+                |_, defs, ctx| f(&mut target, defs, ctx),
+            )
+            .map_err(bind);
+        inner.drain(p);
+        result
+    }
+    /// An operation on a player's bank (`player.getBank()`, the bank in
+    /// use) through its canonical listeners.
+    pub(in crate::world::live) fn on_bank<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(
+            &mut NativeContainer,
+            &crate::definitions::item::Registry,
+            &mut crate::inventory::player_binding::Context<
+                '_,
+                '_,
+                crate::player::owned::Services<'_>,
+            >,
+        ) -> inventory::Result<T>,
+    ) -> Result<T> {
+        if !self.inner.players.contains_key(&p.node()) {
+            return Err(Error::Null);
+        }
+        let canonical = self.inner.canonical(p).player.clone();
+        let mut target = canonical.bank().container();
         let inner = &mut self.inner;
         let result = canonical
             .apply(
@@ -2195,10 +2227,17 @@ impl fm::Host for Live {
     }
     fn text(&mut self, familiar: &Familiar<Self>) -> Result<String> {
         // Familiar.getText(): the class's override, or the base's "".
-        Ok(match familiar.class() {
-            Class::Content(class) => sp::text(class).to_owned(),
-            Class::Pet => String::new(),
-        })
+        match familiar.class() {
+            Class::Content(class) => {
+                let mut host = specials::SpecialHost {
+                    live: self,
+                    familiar: Some(familiar.clone()),
+                    removed: None,
+                };
+                sp::text(&mut host, class).map_err(specials::to_framework)
+            }
+            Class::Pet => Ok(String::new()),
+        }
     }
     fn familiar_tick(&mut self, familiar: &Familiar<Self>) -> Result<()> {
         // handleFamiliarTick(): the class's body (the base's is empty; a

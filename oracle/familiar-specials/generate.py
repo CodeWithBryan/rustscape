@@ -85,6 +85,8 @@ UNMODIFIED = [
     FAMILIAR + "PackYakNPC.java",
     FAMILIAR + "BunyipNPC.java",
     FAMILIAR + "PyreLordNPC.java",
+    FAMILIAR + "AbyssalTitanNPC.kt",
+    FAMILIAR + "SpiritGraahkNPC.kt",
     "core/game/node/item/WeightedChanceItem.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
@@ -166,7 +168,11 @@ SCOPE = (
     "the packet dispatch's sendPositionedGraphic, the owner's setAttribute, Entity.animate(animation, delay) and "
     "Location.equals are recording adapters, and java.util.Collections' shuffle source is replaced per case by "
     "new Random(the case's shuffleSeed) through reflection (--add-opens java.base/java.util). "
-    "SpiritCobraNPC, PackYakNPC, BunyipNPC and PyreLordNPC are driven with an inventory item as the special's node and item (the item adapter is a node with the case's slot; its definition's BANKABLE, isUnnoted and getNoteChange answer from the case), a player node and null; Container.replace, ContentAPI addItem and removeItem, PlayerMonitor.log, the dialogue interpreter's close, CookableItems.forId, Consumable.getHealthEffectValue, JewelleryCrafting.open and the familiar's NPC tick (before the bunyip's own tick body) are recording adapters; SummoningScroll's winter storage item id is spliced."
+    "SpiritCobraNPC, PackYakNPC, BunyipNPC and PyreLordNPC are driven with an inventory item as the special's node and item (the item adapter is a node with the case's slot; its definition's BANKABLE, isUnnoted and getNoteChange answer from the case), a player node and null; Container.replace, ContentAPI addItem and removeItem, PlayerMonitor.log, the dialogue interpreter's close, CookableItems.forId, Consumable.getHealthEffectValue, JewelleryCrafting.open and the familiar's NPC tick (before the bunyip's own tick body) are recording adapters; SummoningScroll's winter storage item id is spliced. "
+    "The Kotlin classes AbyssalTitanNPC and SpiritGraahkNPC are compiled unchanged with the pinned Kotlin 1.8.20 compiler (the "
+    "core.api ContentAPI adapter is Kotlin, so the Java classes reach it as ContentAPIKt) and driven the same way; ContentAPI's "
+    "amountInInventory keeps its body over the inventory adapter, whose getAmount (the case's amounts), the beast's container "
+    "(getAmount, remove) and the bank's hasSpaceFor are recording adapters."
 )
 
 
@@ -225,17 +231,19 @@ def generate(check):
                                 sorted((ROOT / "runs").glob("*-oracle/json-simple-1.1.1.jar")))
     constants = json.loads(read(ROOT / "oracle/bank/constants.lock.json"))
     consts = summoning.artifact(constants, "ConstLib-1.4.28.jar", sorted((ROOT / "runs").glob("*-oracle/ConstLib-1.4.28.jar")))
-    java = []
+    jars = c.artifacts()
+    std = next(p for p in jars if p.name.startswith("kotlin-stdlib-"))
+    java, kotlin = [], []
     for name in UNMODIFIED:
         read(SERVER / name)
-        java.append(SERVER / name)
+        (java if name.endswith(".java") else kotlin).append(SERVER / name)
     for name in OBSERVED:
         read(SERVER / name)
     spliced = splices()
     staged = RUN / "adapters"
     if staged.exists():
         shutil.rmtree(staged)
-    for source in sorted((HERE / "adapters").rglob("*.java")):
+    for source in sorted(p for p in (HERE / "adapters").rglob("*") if p.suffix in (".java", ".kt")):
         text = read(source)
         for token, value in spliced.items():
             text = text.replace(token, value)
@@ -244,8 +252,12 @@ def generate(check):
         target = staged / source.relative_to(HERE / "adapters")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8", newline="\n")
-        java.append(target)
-    cp = os.pathsep.join(map(str, [classes, simple, consts]))
+        (java if target.suffix == ".java" else kotlin).append(target)
+    cp = os.pathsep.join(map(str, [classes, std, simple, consts]))
+    # Kotlin first (it reads the Java sources for their symbols), then javac against its classes.
+    run(["java", "-Xmx1g", "-cp", os.pathsep.join(map(str, jars)), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler", "-no-stdlib",
+         "-no-reflect", "-nowarn", "-jvm-target", "11", "-classpath", os.pathsep.join(map(str, [std, simple, consts])), "-d", classes,
+         *kotlin, *java])
     run(["javac", "--release", "11", "-nowarn", "-encoding", "UTF-8", "-cp", cp, "-d", classes, *java])
     cases = corpus.requests()
     source = RUN / "input.jsonl"
@@ -263,7 +275,7 @@ def generate(check):
     read(ROOT / "oracle/login/generate.py")
     read(ROOT / "oracle/summoning/generate.py")
     provenance = dict(format=1, upstream=dict(server=lock["server"]), sources=dict(sorted(c.SOURCES.items())), caseCount=len(cases),
-                      fixtureSha256=hashlib.sha256(data).hexdigest(), sourceHashAlgorithm="sha256, CR removed", jvmFlags=JVM_FLAGS,
+                      fixtureSha256=hashlib.sha256(data).hexdigest(), sourceHashAlgorithm="sha256, CR removed", kotlinCompiler="1.8.20", jvmFlags=JVM_FLAGS,
                       constants=dict(version=constants["version"], sha256=constants["sha256"]), kinds=corpus.census(out), scope=SCOPE)
     folder = ROOT / "fixtures/familiar-specials"
     if check:

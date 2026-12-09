@@ -94,6 +94,8 @@ fn class(name: &str) -> Class {
         "PackYakNPC" => Class::PackYak,
         "BunyipNPC" => Class::Bunyip,
         "PyreLordNPC" => Class::PyreLord,
+        "AbyssalTitanNPC" => Class::AbyssalTitan,
+        "SpiritGraahkNPC" => Class::SpiritGraahk,
         other => panic!("{other}"),
     }
 }
@@ -136,6 +138,15 @@ impl World {
             .get(name)
             .and_then(Value::as_i64)
             .unwrap_or(fallback) as i32
+    }
+    /// The case's `"amounts"` of a container kind (0 when undeclared).
+    fn amount(&self, kind: &str, id: i32) -> i32 {
+        self.state
+            .get("amounts")
+            .and_then(|a| a.get(kind))
+            .and_then(|a| a.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32
     }
     fn level(&self) -> i32 {
         self.state["level"].as_i64().unwrap() as i32
@@ -724,6 +735,23 @@ impl Host for World {
         self.emit(json!(["open_jewellery", player]));
         Ok(())
     }
+    fn inventory_amount(&mut self, player: &String, id: i32) -> Result<i32> {
+        self.emit(json!(["inventory_amount", player, id]));
+        Ok(self.amount("inventory", id))
+    }
+    fn burden_amount(&mut self, id: i32) -> Result<i32> {
+        self.emit(json!(["burden_amount", "f", id]));
+        Ok(self.amount("burden", id))
+    }
+    fn burden_remove(&mut self, item: Item) -> Result<bool> {
+        self.emit(json!(["burden_remove", "f", item.id, item.amount]));
+        Ok(!self.flag("removeFails"))
+    }
+    fn bank_has_space(&mut self, player: &String, items: &[Item]) -> Result<bool> {
+        let row: Vec<Value> = items.iter().map(|i| json!([i.id, i.amount])).collect();
+        self.emit(json!(["bank_has_space", player, row]));
+        Ok(!self.flag("noSpace"))
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
@@ -818,9 +846,13 @@ pub fn replay(case: &Value) -> Value {
                 }
                 let boosts: Vec<Value> =
                     c.boosts.iter().map(|(s, b)| json!([s, bits(*b)])).collect();
+                let text = match specials::text(&mut w, class) {
+                    Ok(text) => text,
+                    Err(e) => break 'construct Err(e),
+                };
                 Ok(json!([
                     c.ids,
-                    specials::text(class),
+                    text,
                     c.poison_immune,
                     style(c.style),
                     boosts
@@ -851,7 +883,7 @@ pub fn replay(case: &Value) -> Value {
             // ((Forager) familiar).getRandom(): a cast for any other class.
             "random" if !class.is_forager() => Err(Error::Cast),
             "random" => Ok(json!(class.forager_random())),
-            "text" => Ok(json!(specials::text(class))),
+            "text" => specials::text(&mut w, class).map(Value::from),
             "charged" => specials::is_charged(&mut w, class).map(Value::from),
             "allowed" => {
                 let item = Item::one(op["item"].as_i64().unwrap() as i32);
