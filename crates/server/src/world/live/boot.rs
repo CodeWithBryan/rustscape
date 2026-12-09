@@ -595,6 +595,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_bolt_interface();
     live.install_smithing()?;
     live.install_crafting_tools()?;
+    live.install_skill_items()?;
     live.install_crafting_wares()?;
     live.install_crafting_stations()?;
     live.install_crafting_jewellery()?;

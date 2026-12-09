@@ -487,6 +487,9 @@ pub mod shared_ownership;
 #[path = "../shops.rs"]
 pub mod shops;
 
+#[path = "../skill_items.rs"]
+pub mod skill_items;
+
 #[path = "../skills.rs"]
 pub mod skills;
 

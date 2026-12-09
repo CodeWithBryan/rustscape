@@ -1145,7 +1145,7 @@ functions other than DropListener, EquipHandler, AttackListener,
 GraveController's, ConsumableListener, NPCTalkListener's, BankerNPC's,
 Shops', the global handlers' RequestOption listeners and the content
 use-with listeners, EnchantedGemListener and BirdNestScript of
-`items/everyday.rs`;
+`items/everyday.rs`, and the skill item handlers of `items/skill_items.rs`;
 wildcard use-with predicates; every `global_items2::Host` service the
 installed lambdas do not reach ("everyday item handler service NAME": the
 quest and POH tables, the dig registries, interfaces, teleports, impacts, skills,
@@ -2109,7 +2109,8 @@ reach with `dev = false`.
   is the familiar manager's (no installed class adds one) and skillcape perks are inactive; the shooting star's bonus timer is read from the player's
   timers, which nothing here starts (shooting stars are not ported), and
   the Varrock armour's extra ore needs a diary no content here completes.
-  `MiningSkillPulse` and `PickaxeRepairPlugin` are not installed. In both woodcutting
+  `MiningSkillPulse` is not installed (dead code in the original);
+  `PickaxeRepairPlugin` is docs/skill-items.md's. In both woodcutting
   bodies a bird nest falls through `BirdNest.drop`
   (`global_items2::everyday::drop_nest` over the live Everyday host), the
   inferno adze's projectile is skipped and a farmed tree finds no patch; the undercover tree 10041's

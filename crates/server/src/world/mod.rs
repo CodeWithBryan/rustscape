@@ -147,6 +147,7 @@ pub mod scenery_runtime;
 pub mod script_runtime;
 pub mod session;
 pub mod shops;
+pub mod skill_items;
 pub mod slayer;
 pub mod slayer_tasks;
 pub mod smelting;

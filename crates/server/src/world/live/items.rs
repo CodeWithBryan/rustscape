@@ -91,6 +91,7 @@ pub mod puro;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod skill_items;
 mod slots;
 pub mod smelting;
 pub mod smithing;

@@ -1,0 +1,67 @@
+{
+  "caseCount": 362,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "b0f0395c73911546ae3feffe4c20037bb553875ada1ebd6c2763fed3640954b6",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "handle:granite": 540,
+    "handle:pickaxe": 182,
+    "registrations": 1
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Complete unchanged PickaxeRepairPlugin and GraniteSplittingPlugin with NodeUsageEvent, Plugin and Initializable, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. Player, Item, the inventory (a map of amounts: a removal succeeds when at least the amount is held, an addition succeeds while the case's declared room lasts, freeSlots is the case's declared answer), the packet dispatch's sendMessage and playAudio are recording adapters whose results come from declared case state; they are service inputs, not ports. UseWithHandler is an adapter with the type constants, the allowed nodes and a recorded addHandler: its run (the lookup by either item, the allowed-node test, the one-tick pulse) is not covered. The driver calls a plugin's handle with an event of two items it names. No live world, original Container arithmetic or item definition behaviour is established by this corpus.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/skill-items/adapters/core/api/ContentAPI.kt": "18fc12d9490e673e8ad7b0176ef036ae28fb27f5824ed9ca6fc7deeb08fd2740",
+    "oracle/skill-items/adapters/core/game/interaction/UseWithHandler.java": "b70f716221c71abfa6e537e5ca2f367be15346c63da31925514685886357ddcc",
+    "oracle/skill-items/adapters/core/game/node/Node.java": "c9fb9b820e2d219b8677896f61e254514c0155ef437d69a51288e6c744c31e83",
+    "oracle/skill-items/adapters/core/game/node/entity/Entity.java": "d229b8ba605be5181fd6eb967cb5679c26676408fa46280a32164031eb09a2a6",
+    "oracle/skill-items/adapters/core/game/node/entity/player/Player.java": "0da50b67dba366f16ba8be52927a4e77be515daf1a038a8df9a9f40ae90e2a54",
+    "oracle/skill-items/adapters/core/game/node/item/Item.java": "49ca74d1abc826a5974ecec975d007b5d45ea78df4a711f50e79174f241fa770",
+    "oracle/skill-items/adapters/oracle/Oracle.java": "3d841181578215bea08e52a8ccc15ff65feec710806bcdc7beadce9c80df03ba",
+    "oracle/skill-items/adapters/oracle/W.java": "25a9e49f794f33232de9a0a4e33a4312dcff20c5710db49ca8803cd42ff3f9c2",
+    "oracle/skill-items/cases.py": "41727554ee6363e2c8f85a78e1a10705f95641a9050340a598d1dffd32064c80",
+    "oracle/skill-items/generate.py": "4c0b13a0347fec194efb2b12fe0fd1e4684b290b69f46e8b0e7e610298b48c78",
+    "reference/server/Server/src/main/content/global/handlers/item/withitem/GraniteSplittingPlugin.java": "7eb3fe6c335138de45df0ce81a28480ed435993add870597e37b2197a75baca4",
+    "reference/server/Server/src/main/content/global/skill/gather/PickaxeRepairPlugin.kt": "689833ec741dabcfe13eef9731fa9ccfc186764279895c1c23b32e90f5606d54",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/game/container/Container.java": "8b167878e7dd251d2b61c341837cb735c965c4f29ab7dfaebde073998bb96153",
+    "reference/server/Server/src/main/core/game/interaction/NodeUsageEvent.java": "f9cd821a592a4339c381e862c3aaa9e9ad0bc7e068940dd43d25b58d9c21f5a7",
+    "reference/server/Server/src/main/core/game/interaction/UseWithHandler.java": "43fa9beb27b2fb20362c5aaf7967a3a2abf1d4e84c6283cda5bc15798601169d",
+    "reference/server/Server/src/main/core/game/node/entity/player/Player.java": "d3d00ccf27c0e914ae240e25bd836e7824eaa0939844a45e79aa03e7050bb8ed",
+    "reference/server/Server/src/main/core/plugin/Initializable.java": "46ae44725f9a53d802cc6d9d083c1657ae2186c88cb9938e72a199658b8dde5c",
+    "reference/server/Server/src/main/core/plugin/Plugin.java": "642ad4f3a2999d3d1194916fd323c7e7c508e20aaa308d024822694ab4a1f764",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

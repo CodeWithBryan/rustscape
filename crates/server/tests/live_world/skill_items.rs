@@ -5,6 +5,7 @@ use super::*;
 /// Every part, in order (`RS09_LIVE_SCENARIOS=skillitems`).
 pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     bird_nest_part(address, saves).await;
+    pickaxe_granite_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -86,3 +87,77 @@ async fn bird_nest_part(address: std::net::SocketAddr, saves: &std::path::Path) 
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// PickaxeRepairPlugin (a bronze pickaxe head used on a pickaxe handle) and
+/// GraniteSplittingPlugin (a chisel used on 5kg, then on 2kg granite),
+/// through `UseWithHandler.run`'s item-on-item pulse
+/// (world::skill_items over the live world).
+async fn pickaxe_granite_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "pickfix",
+        [3222, 3218, 0],
+        &[(0, 466, 1), (1, 480, 1), (2, 1755, 1), (3, 6983, 1)],
+    );
+    let mut one = enter(address, "pickfix").await;
+    let from = one.messages.len();
+    one.send(use_item_on_item(480, 1, 466, 0)).await;
+    one.until_pinging(Duration::from_secs(15), "the bronze pickaxe", |c| {
+        count(c, 1265) == 1 && count(c, 466) == 0 && count(c, 480) == 0
+    })
+    .await;
+    assert!(
+        said(&one, from, "You carefully reattach the head to the handle."),
+        "pickfix: {:?}",
+        &one.messages[from..]
+    );
+    let from = one.messages.len();
+    one.send(use_item_on_item(1755, 2, 6983, 3)).await;
+    one.until_pinging(Duration::from_secs(15), "the 5kg granite split", |c| {
+        count(c, 6983) == 0 && count(c, 6981) == 2 && count(c, 6979) == 2
+    })
+    .await;
+    assert!(
+        said(
+            &one,
+            from,
+            "You chisel the 5kg granite into four smaller pieces."
+        ),
+        "pickfix: {:?}",
+        &one.messages[from..]
+    );
+    let slot = one.slot_of(93, 6981).unwrap();
+    let from = one.messages.len();
+    one.send(use_item_on_item(6981, slot, 1755, 2)).await;
+    one.until_pinging(Duration::from_secs(15), "the 2kg granite split", |c| {
+        count(c, 6981) == 1 && count(c, 6979) == 6
+    })
+    .await;
+    assert!(
+        said(
+            &one,
+            from,
+            "You chisel the 2kg granite into four smaller pieces."
+        ),
+        "pickfix: {:?}",
+        &one.messages[from..]
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Three free slots: the granite is kept.
+    let mut full = vec![(0, 1755, 1), (1, 6981, 1)];
+    full.extend((2..25).map(|slot| (slot, 1511, 1)));
+    write_save(&players, "traceone", "granitefull", [3222, 3218, 0], &full);
+    let mut two = enter(address, "granitefull").await;
+    let from = two.messages.len();
+    two.send(use_item_on_item(1755, 0, 6981, 1)).await;
+    two.until_pinging(Duration::from_secs(15), "the refusal", |c| {
+        said(c, from, "You need four inventory slots to split this.")
+    })
+    .await;
+    assert_eq!(count(&two, 6981), 1, "granitefull keeps the granite");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
