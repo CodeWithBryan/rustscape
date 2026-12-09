@@ -43,6 +43,9 @@ pub mod bank_interface;
 #[path = "../bank_pin.rs"]
 pub mod bank_pin;
 
+#[path = "../barcrawl.rs"]
+pub mod barcrawl;
+
 #[path = "../books.rs"]
 pub mod books;
 
