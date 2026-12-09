@@ -114,6 +114,8 @@ pub enum Script {
     /// StoveInteraction's SOFT script of `secondsToTicks(10)`: the stove
     /// the kettle was put on and its index in `valid_stoves`.
     Kettle { stove: Scenery, index: usize },
+    /// MountedGlory's SOFT script: the teleport of TELEPORTS' index.
+    Glory { index: usize },
 }
 
 impl Script {
@@ -180,6 +182,17 @@ pub trait Workshop: Furnish {
     fn current_animation(&mut self, player: &Self::P) -> Result<Option<i32>>;
     /// `animationFinished(player)`.
     fn animation_finished(&mut self, player: &Self::P) -> Result<bool>;
+    /// `visualize(player, Animation(anim), Graphics(id, height, delay))`.
+    fn visualize(
+        &mut self,
+        player: &Self::P,
+        anim: i32,
+        id: i32,
+        height: i32,
+        delay: i32,
+    ) -> Result<()>;
+    /// `playGlobalAudio(location, id)` (delay 0, one loop, radius 8).
+    fn global_audio(&mut self, location: &Location, id: i32) -> Result<()>;
 }
 
 /// `BuildHotspot.valueOf(name)`.
@@ -511,6 +524,7 @@ pub fn script<W: Workshop>(
         Script::Kettle { stove, index } => {
             super::kitchen::kettle_boils(host, player, stove, *index)
         }
+        Script::Glory { index } => super::halls::glory_script(host, player, *index, stage),
     }
 }
 

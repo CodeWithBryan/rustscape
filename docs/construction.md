@@ -226,6 +226,35 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 - Live (`world/live/kitchen.rs`): the four listeners' `defineListeners` when the class scan names them;
   AbstractContainer is a native DialogueFile opened by ContentAPI openDialogue; the kettle's script is the workshop's
   queued script (`workshop::Script::Kettle`, delay 16, SOFT).
+- The costume room and the bookcases (`world/construction/storage.rs`): StorageOptionPlugin ("search" on the
+  bookcases 13597-13599, the cape racks 18766-18771 and the closed-off boxes' open forms; "open" on the boxes'
+  closed forms, "close" on their open forms where the StorageBox is closable: the chest sound 52 or 51, the
+  animation 536 or 538 and the form id plus or minus one; the teak and mahogany treasure chests first ask "What sort of
+  Treasure Trail items do you want to see?" and a DialogueAction opens the family of button 2, 3 or (mahogany) 4; a
+  bookcase first puts the game book 7681 back through `storeBookInHouse`), StorageInterface (interface 467: title at
+  225, the page's display items in container 164 (key 30, without the empty slots), each slot's name at 55 + 2i and
+  its stored or not-stored icon at 165 + 2i and 166 + 2i; 29 storables a page with "More..." and "Back..."; a click at
+  56 + 2i or 165 + 2i takes the stored pieces of a set ("You don't have enough inventory space." without room) or puts
+  the carried ones in ("You don't have that item in your inventory.", and the box's capacity in sets of the clicked
+  family: "You cannot store any more skillcapes in this container." or "...items..."); a cape rack that holds
+  skillcapes shows the normal capes too; a bookcase shows the books read (the two long bitfields
+  `/save:bookcase_bitfield_low` and `_high`) whose quest is complete), Storable (the 300 storables, generated from
+  Storable.kt) and ContentAPI `storeBookInHouse` (the game book always put back; another book only when first read).
+- Live (`world/live/storage.rs`): StorageOptionPlugin's options on the definitions and StorageInterface's on(467)
+  when the class scan names them (`SceneryPlugin::HouseStorage`, no destination override); the containers are the
+  profile's `pohstorage` state, which the logout save writes; the open box is kept as its constant's name in
+  `con:storage:box`; the chests' choice is a native DialogueAction.
+- The quest and skill halls (`world/construction/halls.rs`): MountedGlory (13523: "Edgeville", "Karamja", "Draynor
+  Village" and "Al Kharid": building mode's removal dialogue in the owner's building mode, else the zone's teleport
+  check of type 1 with an amulet of glory and a SOFT script: lock 4, animation 714 with graphics 308 (height 100,
+  delay 50) and the global sound 200, then three ticks later the animator reset and the teleport to
+  EnchantedJewellery's glory location; "Rub", EnchantedJewelleryDialogueFile over a charged glory) and
+  MountedCockatriceHead (13482 "talk-to": in the player's own house MountedCockatriceHeadOwnerDialogue, its three
+  answers and their lines; elsewhere MountedCockatriceHeadGuestDialogue naming the house owner, capitalised, found
+  among the logged-in players).
+- Live (`world/live/halls.rs`): the two listeners' `on` when the class scan names them; the teleport's script is the
+  workshop's queued script (`workshop::Script::Glory`); the cockatrice's dialogues are native DialogueFiles; "Rub" is
+  refused by name (EnchantedJewelleryDialogueFile is `world::global_items`', not installed live).
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -322,7 +351,20 @@ DialUtils, DialogueTopic, DialogueConst, the original showTopics and an adapter 
 is the original's open/handle/close; the export adds 13528-13573), four cases: the teak larder and the teak shelves
 paged forwards and back (a third page of one item and "More") and items taken, the wooden shelves' one page, a full
 inventory refused at the open and at a pick, a cider barrel and a kettle on a small oven (the boiling and kettle
-forms, taken back), a kettle on a fire pit (not yet boiled, boiled, taken; no room; someone else's kettle). After each action the snapshot holds the houses, every dynamic region with hashes
+forms, taken back), a kettle on a fire pit (not yet boiled, boiled, taken; no room; someone else's kettle); with
+StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer and StorageState compiled too (cases
+flagged `storage`; ContentAPI storeBookInHouse, setInterfaceText, setComponentVisibility, sendDialogueOptions and
+addDialogueAction inserted; the export adds 13597-13599 and 18766-18809), three cases: a costume room's teak chest
+(its choice, a medium set put in by its carried pieces and taken out), oak costume box (two sets, the third refused),
+teak cape rack (one skillcape, a second refused, a normal cape beside it, both pages), oak toy box (paged forwards and
+back), carved oak wardrobe and oak armour case opened, searched and closed; a wooden bookcase (the game book put back
+on every search and taken, books read by both bitfields shown once their quest is complete, no room to take one);
+a mahogany chest's high-level rewards and a two-set wardrobe's capacity; with MountedGlory and
+MountedCockatriceHead compiled too (cases flagged `halls`; ZoneMonitor.teleport, ContentAPI visualize and
+playGlobalAudio, EnchantedJewellery and a stand-in EnchantedJewelleryDialogueFile with the original's handle inserted;
+the export adds 13482 and 13523), three cases: a mounted glory's four teleports and "Rub" (a place picked), the zone
+refusing the teleport and building mode's removal dialogue, and the cockatrice head's three owner answers (and a
+button outside them) and a guest's lines naming the owner. After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -373,7 +415,12 @@ reads the clock (one of `bedroom::clock_text`'s sixty messages in an item messag
 and a small oven) and a full kettle, it takes tea leaves from the larder and a beer glass from the shelves (picking
 their topics), fills the glass at the barrel, boils the kettle on the oven ("The kettle boils." after 16 ticks) and
 takes the hot kettle; the logout save holds none of them (HouseZone.leave's `remove_items` takes every item from
-7688 to 7755 from a player leaving the house). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+7688 to 7755 from a player leaving the house). Last, with a costume room there instead (an oak fancy dress box and a
+teak treasure chest) and two pieces of the mime costume, it opens and searches the box (interface 467), puts the set
+in, takes it out and puts it back, closes the box, opens the chest, picks "Medium-level rewards" and clicks a set it
+does not carry; the logout save's `pohstorage` holds both pieces in `fancy_dress`. Last, with a skill hall there
+(a cockatrice head) it talks to the head through "A Slayer Master told me to." to the cockatrice's answer, and with
+a quest hall there instead (a mounted amulet of glory) it picks "Edgeville" and arrives there. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -387,7 +434,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 106 cases and 2250 actions.
+  scenario. Preserve the 112 cases and 2477 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -459,6 +506,17 @@ cases.
   kettle form, so the script replaces nothing there; the boiled oven's kettle form replaces whatever object stands at
   the stove's location then. The kitchen's dialogue opens from scenery, so, as for the portal chamber, there is no
   explorer topic for it.
+- The storage corpus pins (cases flagged `storage`): `getFilteredItems` asks the quest of every book that has one,
+  read or not, on every open and click; the capacity counts the sets of the clicked box's family only (a normal cape
+  on a skillcape rack is never refused); a click on a set some of whose pieces are stored takes only those; the
+  container packet leaves the empty slots out; the game book goes back into the bookcase on every search, so taking
+  it twice gives two; `con:storage:box` holds the StorageBox (recorded by its class). Storable's set names other
+  than the given ones are `getItemName` (an item definition's name live, "item <id>" in the oracle). The chests'
+  choice opens from scenery, so, as for the portal chamber, there is no explorer topic for it.
+- The halls corpus pins (cases flagged `halls`): the glory checks building mode before the zone, and a refused zone
+  queues nothing; the guest's dialogue names the owner as Kotlin's `capitalize()`; an owner's button outside the
+  three answers leaves the dialogue on its options. The cockatrice's dialogues open from scenery, so, as for the
+  portal chamber, there is no explorer topic for them.
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -482,9 +540,11 @@ Everything of the skill outside the data, the estate agent, the house region, th
 BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 StaySeated for benches and chairs (the original's TODOs: a seated player there stays seated), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats, the fireplaces, the bedroom, the combat rings and the kitchen (decoration/*:
-the combat room's other pieces, the costume room, the quest and skill
-halls, the workshop's other benches, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats, the fireplaces, the bedroom, the combat rings, the kitchen, the costume room and the quest and skill halls (decoration/*:
+the combat room's other pieces, the workshop's other benches, the games room and the dungeon's content) and the other construction NPCs. Outside the skill, the books' own `storeBookInHouse` calls (each book's
+reading listener), Diango's reclaim check of the toy box and Skillcape's check of the cape rack are not ported;
+Storable's companion lookups (hasStorable and the like) are unused. The live mounted glory's "Rub" is refused by
+name (EnchantedJewelleryDialogueFile is not installed live). Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known
 differences of the live servant: a return pulse for a player who has left the world ends without opening

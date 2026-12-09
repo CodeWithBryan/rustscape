@@ -221,6 +221,11 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
             // larders and barrels (StoveInteraction, ShelfListener,
             // LarderListener, BeerBarrelInteraction).
             objects.extend(13528..=13573);
+            // The bookcases and the costume room's boxes with their open and
+            // closed forms (StorageOptionPlugin).
+            objects.extend([13482, 13523]);
+            objects.extend(13597..=13599);
+            objects.extend(18766..=18809);
         }
         let mut exported = BTreeMap::new();
         for id in regions {

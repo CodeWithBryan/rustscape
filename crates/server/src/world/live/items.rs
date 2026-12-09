@@ -1927,6 +1927,11 @@ impl listeners::Context for Ctx<'_> {
         if let Some(which) = f.value::<super::kitchen::KitchenListener>() {
             return self.0.kitchen_on(*which, p, n).map_err(lerr);
         }
+        // MountedGlory's options and MountedCockatriceHead's "talk-to"
+        // (super::halls).
+        if let Some(which) = f.value::<super::halls::HallsListener>() {
+            return self.0.halls_on(*which, p, n).map_err(lerr);
+        }
         // WorkbenchListeners' "work-at" and "upgrade" (super::workshop).
         if let Some(which) = f.value::<super::workshop::WorkbenchOption>() {
             return self.0.workbench_on(*which, p, n).map_err(lerr);

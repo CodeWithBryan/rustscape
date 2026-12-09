@@ -40,6 +40,11 @@ public class Support {
     static Map cache;
     public static List<Pulse> queue;
     static Map<String, Player> players;
+    /** Repository.players: the case's players in name order, read through on every access. */
+    public static final List<Player> PLAYER_LIST = new AbstractList<Player>() {
+        public Player get(int i) { return new ArrayList<>(players.values()).get(i); }
+        public int size() { return players.size(); }
+    };
     static IdentityHashMap<Object, String> labels;
     public static core.net.IoSession session;
     static int copies;
@@ -142,7 +147,7 @@ public class Support {
     static int delay;
     static core.game.node.entity.Entity timerEntity;
     public static void queueScript(core.game.node.entity.Entity e, int d, kotlin.jvm.functions.Function1 script) {
-        if (!b(input, "workshop") && !b(input, "kitchen")) return;
+        if (!b(input, "workshop") && !b(input, "kitchen") && !b(input, "halls")) return;
         scripts.add(new Object[] { e, script, 0, Math.max(0, d - 1) });
     }
     public static void delayScript(int ticks) { delay = ticks; }
@@ -246,6 +251,7 @@ public class Support {
     public static Object key(Object node) { return node instanceof Node ? ((Node) node).getName() : null; }
     public static Object value(Object v) {
         if (v == null || v instanceof String || v instanceof Boolean || v instanceof Integer) return v;
+        if (v instanceof Long) return map("long", v);
         if (v instanceof Location) return map("location", coords((Location) v));
         if (v instanceof Scenery) { Scenery o = (Scenery) v; return map("scenery", Arrays.asList(o.getId(), o.getLocation().getX(), o.getLocation().getY(), o.getLocation().getZ())); }
         if (v instanceof RoomProperties) return map("room", ((RoomProperties) v).name());
@@ -451,6 +457,7 @@ public class Support {
             case "attr": {
                 Object v = a.get("value");
                 if (v instanceof Long) v = ((Long) v).intValue();
+                if (v instanceof Map && ((Map) v).containsKey("long")) v = ((Number) ((Map) v).get("long")).longValue();
                 if (v instanceof Map && ((Map) v).containsKey("house")) v = players.get(((Map) v).get("house")).getHouseManager();
                 if (v == null) p.attributeMap.remove(a.get("key")); else p.attributeMap.put((String) a.get("key"), v);
                 return null;
@@ -503,6 +510,15 @@ public class Support {
                 p.getDialogueInterpreter().handle(0, n(a.get("button")));
                 return true;
             }
+            case "storage": {
+                // The player's POH storage state: each family's stored ids, the non-empty families.
+                Map<String, Object> out = new TreeMap<>();
+                for (content.global.skill.construction.decoration.pohstorage.StorableFamily f : content.global.skill.construction.decoration.pohstorage.StorableFamily.values()) {
+                    List<Integer> ids = p.getPOHStorageState().getContainer(f).getItems();
+                    if (!ids.isEmpty()) out.put(f.name(), new ArrayList<Object>(ids));
+                }
+                return out;
+            }
             case "minute": minute = n(a.get("value")); return null;
             case "stopPulses": {
                 // PulseManager.clear: the player's running pulses (here: those of the named class) stopped.
@@ -532,7 +548,7 @@ public class Support {
             case "level": p.getSkills().level = n(a.get("level")); return null;
             case "objectAt": { Scenery o = object(a); return o == null ? null : value(o); }
             case "decorationOf": { Decoration d = Decoration.getDecoration(p, object(a)); return d == null ? null : d.name(); }
-            case "tick": for (int i = 0; i < n(a.get("count")); i++) { tick(); if (b(input, "workshop") || b(input, "kitchen")) workshopTick(); } return queue.size();
+            case "tick": for (int i = 0; i < n(a.get("count")); i++) { tick(); if (b(input, "workshop") || b(input, "kitchen") || b(input, "halls")) workshopTick(); } return queue.size();
             case "use": {
                 // InteractionListeners.run of an onUseWith(SCENERY) handler: the object's, if it allows the item.
                 Scenery o = object(a);
@@ -657,6 +673,15 @@ public class Support {
             new content.global.skill.construction.decoration.kitchen.LarderListener().defineListeners();
             new content.global.skill.construction.decoration.kitchen.ShelfListener().defineListeners();
             new content.global.skill.construction.decoration.kitchen.StoveInteraction().defineListeners();
+        }
+        if (b(c, "storage")) {
+            if (core.game.world.GameWorld.getSettings() == null) core.game.world.GameWorld.setSettings(new core.game.world.GameSettings("2009Scape", false));
+            try { new content.global.skill.construction.decoration.pohstorage.StorageOptionPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
+            new content.global.skill.construction.decoration.pohstorage.StorageInterface().defineInterfaceListeners();
+        }
+        if (b(c, "halls")) {
+            new content.global.skill.construction.decoration.questhall.MountedGlory().defineListeners();
+            new content.global.skill.construction.decoration.skillhall.MountedCockatriceHead().defineListeners();
         }
         if (b(c, "doors")) {
             try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

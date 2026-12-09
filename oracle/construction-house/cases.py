@@ -33,7 +33,11 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The bedroom.
                  'itemMessage',
                  # The kitchen.
-                 'openFile', 'fileClose', 'closeChatbox']
+                 'openFile', 'fileClose', 'closeChatbox',
+                 # The costume room and the bookcases.
+                 'interfaceConfig',
+                 # The quest and skill halls.
+                 'zoneTeleport', 'visualize', 'globalAudio', 'jewelleryFile', 'jewelleryUse', 'npcDialogue']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -193,6 +197,8 @@ def cases():
     out += seats()
     out += bedroom()
     out += kitchen()
+    out += storage()
+    out += halls()
     out += workshop()
     return out
 
@@ -1092,6 +1098,112 @@ def kitchen():
         search(stove, 13530, 'take-kettle'), {'op': 'attr', 'key': 'kettle_boiled', 'value': 2},
         search(stove, 13530, 'take-kettle'), look(stove, 13529),
     ], master(50, [(7690, 1)] + JUNK[:26])))
+    return out
+
+
+def storage_case(name, ops, player, answers=None):
+    c = {'name': name, 'players': [player], 'ops': ops, 'furnish': True, 'storage': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def storage():
+    out = []
+    door = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    look = lambda location, oid: {'op': 'objectAt', 'location': location, 'id': oid}
+    click = lambda b: {'op': 'button', 'interface': 467, 'button': b}
+    action = lambda b: {'op': 'action', 'button': b}
+    give = lambda i: {'op': 'give', 'id': i}
+    stored = {'op': 'storage'}
+    def shop(properties, spots):
+        return [room(0, 5, 3, properties, 0, spots), {'op': 'enter', 'build': False}, {'op': 'arrive'},
+                {'op': 'place', 'location': at(5, 3, 4, 2)}]
+    chest, case_, wardrobe, rack, toys, costume = (at(5, 3, 0, 3), at(5, 3, 2, 7), at(5, 3, 3, 7), at(5, 3, 6, 6),
+                                                   at(5, 3, 7, 3), at(5, 3, 3, 3))
+    # A teak treasure chest opened and its choice made (no high-level rewards in it), a medium set missing, put in by
+    # its pieces carried and taken out; an oak costume box of two sets (the third refused) opened and closed; a teak
+    # cape rack (one skillcape: a second refused, a normal cape beside it) paged; an oak toy box paged forwards and
+    # back.
+    out.append(storage_case('costume room boxes searched', STARTER + shop(COSTUME, [(6, 1), (7, 0), (8, 1), (9, 1), (10, 0), (11, 0)]) + [
+        look(chest, 18806), door(chest, 18806, 'search'), door(chest, 18806, 'open'), look(chest, 18807),
+        door(chest, 18807, 'search'), action(4), door(chest, 18807, 'search'), action(3),
+        click(56), give(2605), give(2599), click(165), stored, click(56), click(55), click(225), stored,
+        look(costume, 18772), door(costume, 18772, 'search'), door(costume, 18772, 'open'), door(costume, 18773, 'search'),
+        give(3057), give(3058), click(56), give(6184), click(58), give(6188), click(60), stored,
+        door(costume, 18773, 'close'), look(costume, 18772), door(costume, 18772, 'close'),
+        look(rack, 18767), door(rack, 18767, 'search'), give(9747), click(66), give(9753), click(68), give(1052), click(56),
+        click(114), click(56), click(58), stored,
+        look(toys, 18798), door(toys, 18798, 'open'), door(toys, 18799, 'search'), click(223), give(14076), click(74),
+        click(76), door(toys, 18799, 'close'), look(toys, 18798),
+        look(wardrobe, 18786), door(wardrobe, 18786, 'open'), door(wardrobe, 18787, 'search'), give(4089), click(56),
+        door(wardrobe, 18787, 'close'), look(case_, 18778), door(case_, 18778, 'open'), door(case_, 18779, 'search'),
+        give(8839), click(58), door(case_, 18779, 'close'), stored,
+    ], master(99)))
+    # A wooden bookcase: the game book put in on every search and shown; taken twice; books read by the bits shown once
+    # their quest is complete (the high long's bit 70 too); no room to take one; the guide book put back.
+    bookcase = at(5, 3, 0, 1)
+    out.append(storage_case('a bookcase searched', STARTER + shop(PARLOUR, [(0, 0)]) + [
+        look(bookcase, 13597), door(bookcase, 13597, 'search'), stored, click(56), stored,
+        door(bookcase, 13597, 'search'), click(56), stored,
+        {'op': 'attr', 'key': '/save:bookcase_bitfield_low', 'value': {'long': (1 << 34) | (1 << 2) | (1 << 41)}},
+        {'op': 'attr', 'key': '/save:bookcase_bitfield_high', 'value': {'long': 1 << 6}},
+        door(bookcase, 13597, 'search'), click(58), give(1856), click(58), stored,
+    ] + [give(1000 + i) for i in range(26)] + [click(58), click(60), click(62), stored], master(1),
+        answers={'questHORROR_FROM_THE_DEEP': True}))
+    # A mahogany chest (high-level rewards) and an open-chest's choice closed; an unknown option, a capacity of one
+    # wardrobe set.
+    out.append(storage_case('a mahogany chest and a carved oak wardrobe', STARTER + shop(COSTUME, [(6, 2), (8, 0)]) + [
+        door(chest, 18808, 'open'), door(chest, 18809, 'search'), action(4), click(56), give(2627), click(56),
+        door(chest, 18809, 'search'), action(1), door(chest, 18809, 'search'), action(2), click(165),
+        door(wardrobe, 18784, 'open'), door(wardrobe, 18785, 'search'), give(4089), click(56), give(4099), click(58),
+        click(56), click(58), door(wardrobe, 18785, 'push'), stored,
+    ], master(99)))
+    return out
+
+
+def halls_case(name, ops, players, answers=None):
+    c = {'name': name, 'players': players, 'ops': ops, 'furnish': True, 'halls': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def halls():
+    out = []
+    interact = lambda location, oid, option, player='owner': {'op': 'interact', 'location': location, 'id': oid, 'option': option, 'player': player}
+    look = lambda location, oid: {'op': 'objectAt', 'location': location, 'id': oid}
+    pick = lambda b, player='owner': {'op': 'file', 'button': b, 'player': player}
+    tick = lambda n=1: {'op': 'tick', 'count': n}
+    def shop(properties, spots, build=False):
+        return [room(0, 5, 3, properties, 0, spots), {'op': 'enter', 'build': build}, {'op': 'arrive'},
+                {'op': 'place', 'location': at(5, 3, 4, 2)}]
+    glory, head = at(5, 3, 0, 6), at(5, 3, 6, 7)
+    # The mounted glory: each place's teleport (the zone asked, the SOFT script's lock, graphics and sound, then the
+    # teleport three ticks later); "Rub" (the jewellery's dialogue file over a charged glory, a place picked).
+    out.append(halls_case('a mounted glory', STARTER + shop(QUEST_HALL, [(5, 1)]) + [
+        look(glory, 13523), interact(glory, 13523, 'Edgeville'), tick(), tick(), tick(), tick(), tick(),
+        interact(glory, 13523, 'Karamja'), tick(4), interact(glory, 13523, 'Draynor Village'), tick(4),
+        interact(glory, 13523, 'Al Kharid'), tick(4),
+        interact(glory, 13523, 'Rub'), pick(3), pick(2),
+    ], [master(50)]))
+    # A zone refusing the teleport; building mode's removal dialogue instead.
+    out.append(halls_case('a mounted glory refused and in building mode', STARTER + shop(QUEST_HALL, [(5, 1)]) + [
+        interact(glory, 13523, 'Edgeville'), tick(4),
+        {'op': 'toggle', 'enable': True}, {'op': 'arrive'}, {'op': 'place', 'location': at(5, 3, 4, 2)},
+        interact(glory, 13523, 'Karamja'), tick(4),
+    ], [master(50)], answers={'teleport': False}))
+    # The cockatrice head: the owner's three answers (and a button outside them), a guest's line with the owner's name
+    # capitalised.
+    owner_talk = [interact(head, 13482, 'talk-to'), pick(1), pick(1), pick(1)]
+    out.append(halls_case('a mounted cockatrice head', STARTER + shop(SKILL_HALL, [(3, 1)]) + [
+        look(head, 13482),
+    ] + owner_talk + [pick(2), pick(1), pick(1), pick(1), pick(1), pick(1)]
+      + owner_talk + [pick(5), pick(3), pick(1), pick(1), pick(1), pick(1)]
+      + owner_talk + [pick(4)] + [pick(1)] * 10 + [
+        {'op': 'enter', 'player': 'guest', 'build': False}, {'op': 'arrive', 'player': 'guest'},
+        interact(head, 13482, 'talk-to', 'guest'), pick(1, 'guest'), pick(1, 'guest'), pick(1, 'guest'),
+    ], [master(50), {'name': 'guest', 'location': RIMMINGTON_EXIT, 'level': 50}]))
     return out
 
 

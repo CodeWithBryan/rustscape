@@ -563,7 +563,7 @@ impl Live {
             .clone()
     }
     /// The owner of a house of this world.
-    fn house_owner(&self, house: &House) -> Option<Node> {
+    pub(super) fn house_owner(&self, house: &House) -> Option<Node> {
         self.inner
             .houses
             .managers

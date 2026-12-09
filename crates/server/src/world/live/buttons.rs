@@ -100,6 +100,13 @@ impl interface_listeners::Context for Buttons<'_> {
                 .house_build_button(&P(player.clone()), button)
                 .map_err(ui);
         }
+        // StorageInterface's on(467) (super::storage).
+        if super::storage::is_storage_interface(&callback) {
+            return self
+                .live
+                .storage_button(&P(player.clone()), button)
+                .map_err(ui);
+        }
         // WorkbenchListeners' on(397) (super::workshop).
         if super::workshop::is_workbench_interface(&callback) {
             return self

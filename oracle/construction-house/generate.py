@@ -4,14 +4,14 @@ Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, B
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
 BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
-PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, the kitchen\'s AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction, RegionSpecification and the regionspec contracts,
+PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, the kitchen\'s AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction, the costume room\'s StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer and StorageState, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
 at generation time: the dynamic-regions markers, ContentAPI getAttribute, setAttribute, removeAttribute,
 registerLogoutListener, clearLogoutListener, ZoneBuilder.configure, BuildingUtils.isDoorHotspot and its animations,
 IronmanManager.checkRestriction and isIronman, SawmillPlankInterface.Plank, DoorActionHandler's open, openFence,
-getRotationPoint, getAdjacentDoor and getSecondDoor. Everything else is a recording adapter
+getRotationPoint, getAdjacentDoor and getSecondDoor, ContentAPI storeBookInHouse. Everything else is a recording adapter
 (adapters.py).
 
 The cache input (map and landscape bytes, scenery definitions and XTEA keys of every region the corpus reaches:
@@ -98,6 +98,14 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/kitchen/ShelfListener.kt',
     CONSTRUCTION + 'decoration/kitchen/BeerBarrelInteraction.kt',
     CONSTRUCTION + 'decoration/kitchen/StoveInteraction.kt',
+    CONSTRUCTION + 'decoration/pohstorage/StorageOptionPlugin.kt',
+    CONSTRUCTION + 'decoration/pohstorage/StorageInterface.kt',
+    CONSTRUCTION + 'decoration/pohstorage/Storable.kt',
+    CONSTRUCTION + 'decoration/pohstorage/StorableFamily.kt',
+    CONSTRUCTION + 'decoration/pohstorage/StorageContainer.kt',
+    CONSTRUCTION + 'decoration/pohstorage/StorageState.kt',
+    CONSTRUCTION + 'decoration/questhall/MountedGlory.kt',
+    CONSTRUCTION + 'decoration/skillhall/MountedCockatriceHead.kt',
     'core/api/DialUtils.kt',
     'core/game/dialogue/DialogueTopic.kt',
     'core/tools/DialogueConst.kt',
@@ -121,13 +129,13 @@ SCOPE = (
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
     'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
-    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction, StoveInteraction, DialUtils, DialogueTopic, DialogueConst, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
+    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction, StoveInteraction, StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer, StorageState, MountedGlory, MountedCockatriceHead, DialUtils, DialogueTopic, DialogueConst, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
     'dynamic-regions markers, ContentAPI getAttribute/setAttribute/removeAttribute/registerLogoutListener/'
     'clearLogoutListener, ZoneBuilder.configure, IronmanManager.checkRestriction/isIronman, SawmillPlankInterface.Plank and '
-    'DoorActionHandler open/openFence/getRotationPoint/getAdjacentDoor/getSecondDoor, ContentAPI removeItemsIfPlayerHasEnough/replaceScenery. Recording adapters: Player and Entity members (house manager, '
+    'DoorActionHandler open/openFence/getRotationPoint/getAdjacentDoor/getSecondDoor, ContentAPI removeItemsIfPlayerHasEnough/replaceScenery/storeBookInHouse/setInterfaceText/setComponentVisibility/sendDialogueOptions/addDialogueAction. Recording adapters: Player and Entity members (house manager, '
     'attributes, properties, locks, animation, walking queue, pulse manager, interface manager, packet dispatch, dialogue '
     'interpreter, music player, skills, logout listeners, a 28-slot inventory model, rights, gender, ironman mode), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
     'closeInterface/getDynLevel/inInventory/sendDialogueLines/addItemOrDrop (identity hashes in logged text written @hash)/'
@@ -136,7 +144,7 @@ SCOPE = (
     'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), Rune (item ids), Quests.DESERT_TREASURE (scripted completion), closeSingleTab, NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
-    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, the kitchen\'s ContentAPI addItem/freeSlots/sendDialogue/openDialogue, secondsToTicks, DialogueFile (showTopics inserted) and the DialogueInterpreter\'s DialogueFile open/handle/close, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), ForceMovement.run and the interaction locks (recorded), a pulse\'s stop() as PulseManager.clear runs it (the case\'s "stopPulses" op), GameWorld (a fixed-order pulser), the session '
+    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, the kitchen\'s ContentAPI addItem/freeSlots/sendDialogue/openDialogue, the costume room\'s packetDispatch.sendInterfaceConfig (recorded "interfaceConfig"), getItemName ("item <id>", not recorded), the player\'s POH storage state, Quests (each completion answered "quest<NAME>", else "desertTreasure") and GameSettings ("2009Scape"), secondsToTicks, DialogueFile (showTopics inserted) and the DialogueInterpreter\'s DialogueFile open/handle/close, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), ForceMovement.run and the interaction locks (recorded), a pulse\'s stop() as PulseManager.clear runs it (the case\'s "stopPulses" op), GameWorld (a fixed-order pulser), the session '
     'and the zone monitor. Players are placed into chunk player lists directly (RegionManager.move is not run).'
 )
 
@@ -163,6 +171,12 @@ def markers():
         'ORIGINAL_DOOR_SECOND': c.method(doors, 'public static Scenery getSecondDoor(Scenery object, Entity entity) {'),
         'ORIGINAL_REMOVE_ITEMS_IF_ENOUGH': c.method(api, 'fun removeItemsIfPlayerHasEnough(player: Player, vararg items: Item): Boolean {'),
         'ORIGINAL_REPLACE_SCENERY': c.method(api, 'fun replaceScenery(toReplace: Scenery, with: Int, forTicks: Int, loc: Location? = null) {'),
+        'ORIGINAL_STORE_BOOK': c.method(api, 'fun storeBookInHouse(player: Player, itemId: Int): Boolean {'),
+        'ORIGINAL_STORE_BOOK_NODE': c.method(api, 'fun storeBookInHouse(player: Player, node: Node): Boolean {'),
+        'ORIGINAL_SET_INTERFACE_TEXT': c.method(api, 'fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) {'),
+        'ORIGINAL_SEND_DIALOGUE_OPTIONS': c.method(api, 'fun sendDialogueOptions(player: Player, title: String, vararg options: String) {'),
+        'ORIGINAL_ADD_DIALOGUE_ACTION': c.method(api, 'fun addDialogueAction(player: Player, action: core.game.dialogue.DialogueAction) {'),
+        'ORIGINAL_SET_COMPONENT_VISIBILITY': c.method(api, 'fun setComponentVisibility(player: Player, iface: Int, child: Int, hide: Boolean) {'),
         'ORIGINAL_ZONE_BUILDER_CONFIGURE': c.method(read('core/game/world/map/zone/ZoneBuilder.java'), 'public static void configure(MapZone zone) {'),
     })
     inserted['ORIGINAL_SHOW_TOPICS'] = c.method(read('core/game/dialogue/DialogueFile.kt'), 'fun showTopics(vararg topics: Topic<*>, title: String = "Select an Option"): Boolean {')
