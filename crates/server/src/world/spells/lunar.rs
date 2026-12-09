@@ -210,6 +210,14 @@ pub trait Host: p::Host {
     /// `player.spellBookManager.update(player)`: the book's tab and varbit
     /// 357 ("updateSpellBook").
     fn update_spell_book(&mut self) -> Result<()>;
+    /// SpellbookSwapDialogue's `interpreter.sendOptions(title, options)`
+    /// ("options").
+    fn swap_options(&mut self, title: &str, options: &[&str]) -> Result<()>;
+    /// `player.interfaceManager.openTab(Component(id))` ("openTab").
+    fn open_tab(&mut self, id: i32) -> Result<()>;
+    /// SpellbookSwapDialogue's `end()`: the interpreter closes it
+    /// ("endDialogue").
+    fn end_dialogue(&mut self) -> Result<()>;
 
     /// `Consumables.getConsumableById(id)?.consumable` ("consumable").
     fn consumable(&mut self, id: i32) -> Result<Option<Consumable>>;
@@ -852,6 +860,72 @@ fn send_group_teleport<H: Host>(
         h.interface_text(it, name, TELEPORT_OTHER, 3)?;
     }
     send_teleport(h, experience, at)
+}
+
+/// SpellbookSwapDialogue's title.
+pub const SWAP_TITLE: &str = "Select a Spellbook";
+
+/// `SpellbookSwapDialogue.open(args)`: the perk (more than one argument)
+/// offers all three books, the spell the other two.
+pub fn swap_open<H: Host>(h: &mut H, perk: bool) -> Result<bool> {
+    if perk {
+        h.swap_options(SWAP_TITLE, &["Modern", "Ancient", "Lunar"])?;
+    } else {
+        h.swap_options(SWAP_TITLE, &["Ancient", "Modern"])?;
+    }
+    Ok(true)
+}
+
+/// `SpellbookSwapDialogue.handle(interfaceId, buttonId)` at `stage` (the
+/// stage never moves from 0: every answer ends the dialogue).
+pub fn swap_handle<H: Host>(h: &mut H, perk: bool, stage: i32, button: i32) -> Result<bool> {
+    if stage != 0 {
+        return Ok(true);
+    }
+    if perk {
+        // SpellBook.values()[buttonId - 1].
+        let book = usize::try_from(button.wrapping_sub(1))
+            .ok()
+            .and_then(|i| SpellBook::ALL.get(i).copied())
+            .ok_or(Error::Index)?;
+        h.set_spell_book(book)?;
+        h.open_tab(book.interface_id())?;
+        h.end_dialogue()?;
+        return Ok(true);
+    }
+    let book = if button == 1 {
+        SpellBook::Ancient
+    } else {
+        SpellBook::Modern
+    };
+    if book == SpellBook::Ancient && !h.has_requirement("Desert Treasure", true)? {
+        h.packet_message("You need to complete Desert Treasure to use Ancient Magicks.")?;
+        h.end_dialogue()?;
+        return Ok(true);
+    }
+    // player.getAttribute("spell:runes", new ArrayList<>()).
+    let runes = match h.attribute("spell:runes")? {
+        None => Vec::new(),
+        Some(Attr::Items(items)) => items,
+        Some(_) => return Err(Error::Cast),
+    };
+    if !runes.is_empty() && h.inventory_remove(&runes)? {
+        h.remove_attribute("spell:runes")?;
+        h.remove_attribute("tablet-spell")?;
+    }
+    h.add_experience(m::MAGIC, 130.0)?;
+    h.spellbook_change(
+        SpellBook::Lunar,
+        book,
+        SpellbookChangeSource::SpellbookSwapCast,
+    )?;
+    h.set_spell_book(book)?;
+    h.open_tab(book.interface_id())?;
+    h.packet_message(
+        "You have 2 minutes before your spellbook changes back to the Lunar Spellbook!",
+    )?;
+    h.end_dialogue()?;
+    Ok(true)
 }
 
 /// The `contact-caller` lambda NPCContactInterface invokes.

@@ -2011,6 +2011,8 @@ async fn drive(
                 "lunarplayers" => lunar_players_scenario(address, saves).await,
                 "lunarnodes" => lunar_nodes_scenario(address, saves).await,
                 "lunaraltar" => lunar_altar_scenario(address, saves).await,
+                "lunarcontact" => lunar_contact_scenario(address, saves).await,
+                "lunarswap" => lunar_swap_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2154,6 +2156,8 @@ async fn drive(
     lunar_players_scenario(address, saves).await;
     lunar_nodes_scenario(address, saves).await;
     lunar_altar_scenario(address, saves).await;
+    lunar_contact_scenario(address, saves).await;
+    lunar_swap_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -4037,6 +4041,272 @@ async fn lunar_altar_scenario(address: std::net::SocketAddr, saves: &std::path::
     })
     .await;
     one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The last `sendInterfaceConfig` of a component since frame `from`:
+/// whether it hid the component.
+fn interface_hidden_since(c: &Client, from: usize, pointer: i32) -> Option<bool> {
+    let shown = updates::interface_hidden(false, 0, pointer);
+    let hidden = updates::interface_hidden(true, 0, pointer);
+    c.frames[from..]
+        .iter()
+        .rev()
+        .find(|f| f.opcode == shown.opcode && f.payload.get(3..) == shown.payload.get(3..))
+        .map(|f| f.payload[0] == hidden.payload[0])
+}
+
+/// NPC Contact through `NPCContactInterface` (world/live/npc_contact.rs):
+/// `lcontact` (magic 67, the lunar book, Lunar Diplomacy's quests, Lost City
+/// among them) casts it from the lunar tab: interface 429 opens with Honest
+/// Jimmy and Bert hidden and Chaeldar shown (onOpen), the runes still held.
+/// Larry's head is refused by name (Penguin Hide and Seek is not ported):
+/// the runes stay and nothing opens. Turael's head runs the spell's lambda
+/// (the astral, cosmic and two air runes, 63 experience), closes the
+/// interface and opens Turael's ported SlayerMasterDialogue, which goes on
+/// to its options and "Who are you?".
+async fn lunar_contact_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 67);
+    write_spell_save(
+        &players,
+        "lcontact",
+        lumbridge,
+        &[(0, 9075, 2), (1, 564, 2), (2, 556, 4)],
+        &levels,
+        lunar_book,
+    );
+    let mut one = enter_welcomed(address, "lcontact", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let opened = one.opened.len();
+    let frames = one.frames.len();
+    one.send(button(430, 4)).await;
+    one.until(Duration::from_secs(5), "the contact interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 429)
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        interface_hidden_since(&one, frames, 429 << 16 | 10),
+        Some(true),
+        "Honest Jimmy hidden"
+    );
+    assert_eq!(
+        interface_hidden_since(&one, frames, 429 << 16 | 11),
+        Some(true),
+        "Bert hidden without The Hand in the Sand"
+    );
+    assert_eq!(
+        interface_hidden_since(&one, frames, 429 << 16 | 29),
+        Some(false),
+        "Chaeldar shown after Lost City"
+    );
+    assert_eq!(inventory_amount(&one, 9075), 2, "no runes taken on open");
+    // Larry: refused by name, the runes kept.
+    let texts = one.texts.len();
+    one.send(button(429, 34)).await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(inventory_amount(&one, 9075), 2, "Larry refused: runes kept");
+    assert!(
+        !one.texts[texts..]
+            .iter()
+            .any(|(_, ptr, _)| (64..=244).contains(&(ptr >> 16))),
+        "no dialogue for Larry"
+    );
+    // Turael: the lambda, the close, his dialogue.
+    let from = one.texts.len();
+    one.send(button(429, 13)).await;
+    one.until(Duration::from_secs(5), "Turael on NPC Contact", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "'Ello, and what are you after, then?")
+    })
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "the spell's runes and experience",
+        |c| {
+            inventory_amount(c, 9075) == 1
+                && inventory_amount(c, 564) == 1
+                && inventory_amount(c, 556) == 2
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 63)
+        },
+    )
+    .await;
+    let options = tutor_continue(&mut one, "Who are you?").await;
+    assert_eq!(options, 230, "Turael's options");
+    let asked = tutor_choose(&mut one, "Who are you?", "Who are you?").await;
+    assert_eq!(asked, 64, "the player asks");
+    let said = tutor_continue(&mut one, "I'm the lowest level Slayer Master").await;
+    assert_eq!(said, 242, "Turael answers");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Chooses the option whose text is `option` on the open options chatbox.
+async fn choose_option(one: &mut Client, option: &str) {
+    let pointer = one
+        .texts
+        .iter()
+        .rev()
+        .find(|(_, _, t)| t == option)
+        .map(|(_, p, _)| *p)
+        .unwrap_or_else(|| panic!("no option {option:?}"));
+    one.send(continue_option(pointer >> 16, pointer & 0xffff))
+        .await;
+}
+
+/// Spellbook Swap through `SpellbookSwapDialogue` (world/live/spellbook_swap.rs)
+/// and the `SpellbookSwap` timer (world/live/timers.rs). `lswap` (magic 96,
+/// the lunar book) casts it: "Ancient" and "Modern" on the options chatbox
+/// (228). Modern takes the runes and 130 experience, opens the standard tab
+/// with the two-minute message; a Camelot teleport from the standard book
+/// is a SpellCastEvent: the timer's hook reverts to the lunar tab (430).
+/// Swapped again, the logout's listener reverts the book before the save
+/// ("spellbook": "430"). `lswapno` (no Desert Treasure) closes the choice
+/// unanswered (the timer's DialogueCloseEvent hook: the runes kept), then
+/// asks for Ancient: the original's refusal, the runes kept.
+async fn lunar_swap_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 96);
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    write_spell_save(
+        &players,
+        "lswap",
+        lumbridge,
+        &[(0, 9075, 6), (1, 564, 4), (2, 563, 3), (3, 556, 5)],
+        &levels,
+        lunar_book,
+    );
+    let mut one = enter_welcomed(address, "lswap", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let texts = one.texts.len();
+    one.send(button(430, 12)).await;
+    one.until(Duration::from_secs(5), "the book choice", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, p, t)| *p >> 16 == 228 && t == "Ancient")
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, p, t)| *p >> 16 == 228 && t == "Modern")
+    })
+    .await;
+    assert_eq!(
+        inventory_amount(&one, 9075),
+        6,
+        "no runes taken before the choice"
+    );
+    let from = one.messages.len();
+    let opened = one.opened.len();
+    choose_option(&mut one, "Modern").await;
+    one.until(
+        Duration::from_secs(5),
+        "the swap to the standard book",
+        |c| {
+            said(
+                c,
+                from,
+                "You have 2 minutes before your spellbook changes back to the Lunar Spellbook!",
+            ) && inventory_amount(c, 9075) == 3
+                && inventory_amount(c, 564) == 2
+                && inventory_amount(c, 563) == 2
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 130)
+                && c.opened[opened..].iter().any(|(_, id)| *id == 192)
+        },
+    )
+    .await;
+    // Past the swap's lock and magic delay, the Camelot teleport.
+    one.pump(Duration::from_secs(4)).await;
+    let opened = one.opened.len();
+    one.send(button(192, 26)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the revert on a standard spell",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 430) && c.position() == [2758, 3478, 0],
+    )
+    .await;
+    // Swapped again, then logged out: the listener reverts the book.
+    one.pump(Duration::from_secs(4)).await;
+    let texts = one.texts.len();
+    one.send(button(430, 12)).await;
+    one.until(Duration::from_secs(5), "the second choice", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, p, t)| *p >> 16 == 228 && t == "Modern")
+    })
+    .await;
+    let from = one.messages.len();
+    choose_option(&mut one, "Modern").await;
+    one.until(Duration::from_secs(5), "the second swap", |c| {
+        said(
+            c,
+            from,
+            "You have 2 minutes before your spellbook changes back to the Lunar Spellbook!",
+        )
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    let before = save_stamp(&players, "lswap");
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, "lswap", before, "the lunar book", None, |save| {
+        save["spellbook"] == Value::String("430".into())
+    })
+    .await;
+
+    write_spell_save(
+        &players,
+        "lswapno",
+        lumbridge,
+        &[(0, 9075, 3), (1, 564, 2), (2, 563, 1)],
+        &levels,
+        lunar_book,
+    );
+    let mut two = enter_welcomed(address, "lswapno", 3).await;
+    let texts = two.texts.len();
+    two.send(button(430, 12)).await;
+    two.until(Duration::from_secs(5), "lswapno's choice", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, p, t)| *p >> 16 == 228 && t == "Ancient")
+    })
+    .await;
+    two.send(close_interface()).await;
+    two.pump(Duration::from_secs(4)).await;
+    assert_eq!(
+        inventory_amount(&two, 9075),
+        3,
+        "closed unanswered: the runes kept"
+    );
+    let texts = two.texts.len();
+    two.send(button(430, 12)).await;
+    two.until(Duration::from_secs(5), "lswapno's second choice", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, p, t)| *p >> 16 == 228 && t == "Ancient")
+    })
+    .await;
+    let from = two.messages.len();
+    choose_option(&mut two, "Ancient").await;
+    two.until(Duration::from_secs(5), "the Desert Treasure refusal", |c| {
+        said(
+            c,
+            from,
+            "You need to complete Desert Treasure to use Ancient Magicks.",
+        )
+    })
+    .await;
+    two.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        inventory_amount(&two, 9075),
+        3,
+        "Ancient refused: the runes kept"
+    );
+    two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

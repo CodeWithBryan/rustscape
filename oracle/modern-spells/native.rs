@@ -9,6 +9,7 @@ use rs09_server::world::spells::lunar::{self as l, Consumable, Local, Who};
 use rs09_server::world::spells::modern::{
     self as m, Attr, Error, Event, Host, ItemNode, MovementPulse, Result, Script, Strength, Target,
 };
+use rs09_server::world::spells::npc_contact as nc;
 use rs09_server::world::spells::plugins::{self as p, CastTarget, GroundInfo};
 use serde_json::{Map, Value, json};
 
@@ -32,6 +33,8 @@ pub struct World {
     orb: Option<m::SkillDialogue>,
     pulse: Option<p::Pulse<Ground>>,
     timer: bool,
+    /// The open SpellbookSwapDialogue: whether it is the perk's.
+    swap: Option<bool>,
 }
 
 /// A ground item of a case (the target, or the manager's answer), with the
@@ -889,6 +892,24 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
         ])),
         "kits" => Ok(json!([[l::HUNTER_KIT], "ITEM", [l::HUNTER_KIT_OPTION]])),
         "kit" => Ok(json!(l::hunter_kit_open(world)?)),
+        "contactListeners" => Ok(json!([
+            ["onOpen", nc::INTERFACE],
+            ["onClose", nc::INTERFACE],
+            ["on", nc::INTERFACE]
+        ])),
+        "swapIds" => Ok(json!([l::SWAP_DIALOGUE])),
+        "swapOpen" => {
+            let perk = int("args") > 1;
+            world.swap = Some(perk);
+            Ok(json!(l::swap_open(world, perk)?))
+        }
+        "swapHandle" => {
+            let perk = world.swap.ok_or(Error::Null)?;
+            Ok(json!(l::swap_handle(world, perk, 0, int("button"))?))
+        }
+        "contactOpen" => Ok(json!(nc::on_open(world)?)),
+        "contactClose" => Ok(json!(nc::on_close(world)?)),
+        "contactButton" => Ok(json!(nc::on_button(world, int("button"))?)),
         "altar" => {
             let target = node(world, &op["node"]);
             Ok(json!(l::pray_at_altar(world, target.id())?))
@@ -971,6 +992,7 @@ pub fn replay(case: &Value) -> Value {
         orb: None,
         pulse: None,
         timer: false,
+        swap: None,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {
@@ -1027,6 +1049,40 @@ impl World {
         self.st(who)[key]
             .get(skill.to_string())
             .map_or(1, |v| v.as_i64().unwrap() as i32)
+    }
+}
+
+impl nc::Host for World {
+    fn contact_attribute(&mut self, key: &str) -> Result<Option<Attr>> {
+        m::Host::attribute(self, key)
+    }
+    fn contact_remove_attribute(&mut self, key: &str) -> Result<()> {
+        m::Host::remove_attribute(self, key)
+    }
+    fn interface_config(&mut self, iface: i32, child: i32, hidden: bool) -> Result<()> {
+        self.emit(json!(["interfaceConfig", iface, child, hidden]));
+        Ok(())
+    }
+    fn quest_complete(&mut self, quest: &str) -> Result<bool> {
+        self.emit(json!(["isQuestComplete", quest]));
+        Ok(self.listed("completed", quest))
+    }
+    fn invoke_contact_caller(&mut self) -> Result<()> {
+        l::contact_caller(self)
+    }
+    fn close_contact_interface(&mut self) -> Result<bool> {
+        p::Host::close_interface(self)
+    }
+    fn open_contact_file(&mut self, file: &str, npc: i32) -> Result<()> {
+        self.emit(json!(["openDialogueFile", file, npc]));
+        Ok(())
+    }
+    fn open_contact_dialogue(&mut self, npc: i32) -> Result<()> {
+        self.emit(json!(["openDialogue", npc, npc, [0, 0, 0]]));
+        Ok(())
+    }
+    fn contact_ported(&mut self, _: i32) -> Result<()> {
+        Ok(())
     }
 }
 
@@ -1349,6 +1405,18 @@ impl l::Host for World {
     }
     fn update_spell_book(&mut self) -> Result<()> {
         self.emit(json!(["updateSpellBook"]));
+        Ok(())
+    }
+    fn swap_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        self.emit(json!(["options", title, options.join("|")]));
+        Ok(())
+    }
+    fn open_tab(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["openTab", id]));
+        Ok(())
+    }
+    fn end_dialogue(&mut self) -> Result<()> {
+        self.emit(json!(["endDialogue"]));
         Ok(())
     }
     fn consumable(&mut self, id: i32) -> Result<Option<Consumable>> {

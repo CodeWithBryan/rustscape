@@ -648,6 +648,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_chapel()?;
     live.install_house_doors()?;
     live.install_study()?;
+    live.install_npc_contact()?;
+    live.install_spellbook_swap()?;
     live.install_portal_chamber()?;
     live.install_stairs()?;
     live.install_seats()?;

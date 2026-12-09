@@ -49,6 +49,16 @@ public abstract class Entity extends Node {
         }
         return (T) value;
     }
+    /** getAttribute(key): null when absent; a lambda the content stored comes back as that object. */
+    public <T> T getAttribute(String key) {
+        W.emitAs(this, "getAttribute", key);
+        Object value = attrs().get(key);
+        if (value == null) return null;
+        Object lambda = W.lambdas.get(key);
+        if (lambda != null && value.equals(json(lambda))) return (T) lambda;
+        if (value instanceof Number) return (T) (Object) ((Number) value).intValue();
+        return (T) value;
+    }
     public void removeAttribute(String key) { W.emitAs(this, "removeAttribute", key); attrs().remove(key); }
     public boolean visualize(Animation animation, Graphics graphics) {
         W.emitAs(this, "visualize", animation.getId(), animation.getPriority().name(), graphics.getId(), graphics.getHeight(), graphics.getDelay());

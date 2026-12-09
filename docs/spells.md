@@ -44,7 +44,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
   suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
-  with Python/JDK 11, plus `suite::spells::`. Preserve the 927 cases. Keep
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 1,113 cases. Keep
   the id-specific key before the generic one (and the charge orbs' stray
   id 3 registration), removeWeakScripts before the dispatch, the movement
   pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
@@ -134,8 +134,22 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   ancient altar only, the autocast reset only with both the weapon
   interface and an autocast spell, and both `spellBook` reads before the
   event; for HunterKitInteraction the six free slots before the kit's
-  removal. Run the live_world `lunarteleports`,
-  `lunarplugins`, `lunarinventory`, `lunarplayers`, `lunarnodes` and `lunaraltar` scenarios after changing any of
+  removal. For NPCContactInterface (`spells::npc_contact`) keep onOpen's
+  config order with Bert's attribute read before Lost City, the lambda's
+  cast before its removal, the removal before the call, the close before
+  the dialogue, and the live `contact_ported` refusal before anything
+  else (Bert and Larry). For SpellbookSwapDialogue (`lunar::swap_open`,
+  `swap_handle`) keep the perk only for more than one open argument, the
+  perk's `values()[buttonId - 1]` (an index failure outside 1..3), every
+  other button but 1 meaning Modern, `hasRequirement(DESERT_TREASURE)`
+  with its message only for Ancient, the stored runes removed only when
+  non-empty and only then both attributes dropped, the 130 experience
+  without the player modifier, the event before `setSpellBook` and
+  `openTab` (no varbit 357), and `end()` last. Live, the SpellbookSwap
+  timer's logout listener, weapon tab, autocast, book tab and varbit are
+  answered by world/live/timers.rs (the parsed timer's hooks and listener
+  queued as `TimerCall`s); keep them. Run the live_world `lunarteleports`,
+  `lunarplugins`, `lunarinventory`, `lunarplayers`, `lunarnodes`, `lunaraltar`, `lunarcontact` and `lunarswap` scenarios after changing any of
   these.
 
 ## Overview
@@ -348,7 +362,7 @@ orbs are all here.
 `runes::rune_cost` is `hasRunes` without the attribute write (its
 `RuneServices` are the staff and the inventory), shared with `has_runes`.
 
-The corpus (`oracle/modern-spells`, 802 cases in `fixtures/modern-spells`)
+The corpus (`oracle/modern-spells`, 1,113 cases in `fixtures/modern-spells`)
 compiles the unchanged sources over recording stand-ins; its scope is in
 `fixtures/modern-spells/provenance.json`. Not established there: the
 teleport, smelting, script processor, movement, container, dialogue and
@@ -455,7 +469,42 @@ recharge sound, animation 645, the ancient altar's prayer drain, the
 weapon interface's autocast reset, `SpellbookChangeEvent` (source ALTAR),
 the message, `setSpellBook` and `SpellBookManager.update` (the book's tab
 and varbit 357); praying at the altar of the current book swaps back to
-the standard book. `HunterKitInteraction` (LunarData's "open" on the hunter kit) is
+the standard book. `NPCContactInterface` (interface 429) is `spells::npc_contact`, a library
+over its own `Host`: `onOpen` hides Honest Jimmy, Advisor Ghrim, Lanthus,
+Sumona and Murphy, shows Bert only with The Hand in the Sand's saved
+attribute, Chaeldar only after Lost City (`isQuestComplete`, stage 100) and
+never Cyrisus; `onClose` drops `contact-caller`; a head maps to its contact,
+reads and removes the stored lambda (a value of another type fails the
+cast first), runs it (`lunar::contact_caller`: the runes, 63 experience,
+the visuals), closes the interface and opens Bert's dialogue file or the
+contact's own dialogue key with `NPC(id, Location(0, 0))`. Its `contact-`
+cases (70) run the unchanged source over every button after the cast, the
+gates, onOpen over Bert's attribute (absent, false, true, an int) and Lost
+City, onClose, no lambda, a lambda of another type, a second click and short
+runes. Live (world/live/npc_contact.rs) the onOpen and onClose run inside
+the interface manager, the heads from the button packet; the slayer
+masters (Turael, Mazchna, Duradel, Vannaka, Chaeldar) open the ported
+`SlayerMasterDialogue` (docs/slayer-master-dialogue.md) with a transient
+NPC; Bert and Larry are refused by name (`contact_ported`, a live-only gate
+the recording world answers without a record) before the lambda; live_world
+`lunarcontact`.
+`SpellbookSwapDialogue` (dialogue 3264731, opened by the Spellbook Swap
+spell, which then registers the `SpellbookSwap` timer) is `lunar::swap_open` and `lunar::swap_handle`:
+"Ancient" and "Modern" (the magic cape perk's open with two arguments
+offers all three books and swaps without cost), Ancient refused without
+Desert Treasure, otherwise the stored `spell:runes` removed, 130 Magic
+experience, `SpellbookChangeEvent(LUNAR, book, SPELLBOOK_SWAP_CAST)`, the
+book set and its tab opened, the two-minute message and `end()`. Its
+`swap-` cases (19) run the unchanged source over a DialoguePlugin stand-in.
+Live it is a native dialogue plugin (world/live/spellbook_swap.rs,
+registered when the class scan names it) over the same `ModernHost`; its
+close reaches the timer's DialogueCloseEvent hook (an unanswered close
+drops the stored runes and the timer, the book still lunar). The timer
+(timers/content/swap.rs, docs/content-timers.md) reverts the book on a
+spell of another book (its SpellCastEvent hook), at its two minutes, and
+through its logout listener before the save; a book change of another
+source (the altars) removes it. live_world `lunarswap`.
+`HunterKitInteraction` (LunarData's "open" on the hunter kit) is
 `lunar::hunter_kit_open`: six free slots, the kit's removal, each tool
 added or dropped (`addItemOrDrop`); its `kit-` cases run it unchanged over
 its registration, the free slots around six and a missing kit. Its
@@ -708,14 +757,19 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 `TeleotherSpells` (refused by name in the live world: its PvP
 prerequisites, the accept interface and the target's teleport, are not
-ported); the lunar book's listeners in the live world other than its
-NPC Contact and Spellbook Swap (each refused by name: NPCContactInterface
-with its contacts' dialogues, and SpellbookSwapDialogue, are not ported); the house teleport's player-owned house
+ported); the SpellbookSwap timer's weapon tab after the autocast
+selection (`openAutocastSelect` is not ported; refused by name); the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery, a player or an NPC (none
 registers one); the Mage Training Arena's parts of the plugins
 (Enchantment Chamber shapes and points, the Telekinetic Theatre's statue)
-and Ahab's dialogue in the live world (refused by name);
+and Ahab's dialogue in the live world (refused by name); NPC Contact's
+Bert (`BertNPCContactDialogueFile`: The Hand in the Sand and `ServerStore`'s
+daily sand) and Larry (`LarryHandler`: Penguin Hide and Seek's
+`PenguinManager` and the experience lamp) in the live world, refused by name
+before the spell's lambda takes the runes (Honest Jimmy, Advisor Ghrim,
+Lanthus, Sumona, Murphy and Cyrisus are hidden and inert in the original,
+and "Random" does nothing);
 `BountyHunterActivity` (no player carries its extension, so the locate
 spell never gets past the craters message); MTAListeners' playground alchemy;
 `WeaponInterface` beyond the three autocast members (`openAutocastSelect`,
