@@ -524,3 +524,27 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
         _ => None,
     }
 }
+
+/// A ported ComponentPlugin a ported class defines (`ClassScanner.definePlugin`):
+/// its `newInstance(null)` (which sets it on its component definitions) and
+/// its `handle(player, component, opcode, button, slot, itemId)`.
+pub struct ComponentPluginPort<H: Host> {
+    pub new_instance: fn(&mut H) -> dialogue::Result<()>,
+    /// `handle(player, component, opcode, button, slot, itemId)`: the
+    /// component's id and the other arguments in order.
+    #[allow(clippy::type_complexity)]
+    pub handle: fn(&mut H, &dialogue::NodeHandle, [i32; 5]) -> dialogue::Result<bool>,
+}
+
+/// The native port of a ComponentPlugin class, by class name.
+pub fn component_plugin<H: Host>(class: &str) -> Option<ComponentPluginPort<H>> {
+    match class {
+        minigame::elnock_inquisitor_dialogue::HANDLER_CLASS => Some(ComponentPluginPort {
+            new_instance: minigame::elnock_inquisitor_dialogue::handler_new_instance::<H>,
+            handle: |h, p, [_, _, button, _, _]| {
+                minigame::elnock_inquisitor_dialogue::handler_handle(h, p, button)
+            },
+        }),
+        _ => None,
+    }
+}

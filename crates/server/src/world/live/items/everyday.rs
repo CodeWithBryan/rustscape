@@ -1103,6 +1103,7 @@ impl super::super::host::Live {
         let mut woodcutting = false;
         let (mut mining, mut prospect, mut fishing) = (false, false, false);
         let mut incubator = false;
+        let (mut brewing, mut apple_mush) = (false, false);
         let (mut barbarian_listeners, mut barbarian_knife, mut barbarian_manager) =
             (false, false, false);
         let mut otto = false;
@@ -1113,6 +1114,8 @@ impl super::super::host::Live {
         let mut house_tablet = false;
         let mut burner = false;
         let mut altar = false;
+        let mut magic_altar = false;
+        let mut hunter_kit = false;
         let mut ruins = false;
         let mut abyss = false;
         let mut enchanting = false;
@@ -1214,6 +1217,12 @@ impl super::super::host::Live {
             if name == crate::world::prayer_altar::LISTENER_CLASS {
                 altar = true;
             }
+            if name == super::super::lunar_spells::MAGIC_ALTAR_LISTENER {
+                magic_altar = true;
+            }
+            if name == super::super::lunar_spells::HUNTER_KIT_LISTENER {
+                hunter_kit = true;
+            }
             if name == crate::world::runecrafting::enchant::LISTENER_CLASS {
                 enchanting = true;
             }
@@ -1249,6 +1258,12 @@ impl super::super::host::Live {
             }
             if name == crate::world::summoning::incubator::HANDLER_CLASS {
                 incubator = true;
+            }
+            if name == crate::world::brewing::LISTENER_CLASS {
+                brewing = true;
+            }
+            if name == crate::world::brewing::MUSH_CLASS {
+                apple_mush = true;
             }
             if name == barbarian::MANAGER_CLASS {
                 barbarian_manager = true;
@@ -1404,6 +1419,14 @@ impl super::super::host::Live {
         if incubator {
             self.define_incubator_listeners()?;
         }
+        // AppleMushListener and BrewingListener (super::brewing): their keys
+        // are their own, so their place among the others is not observable.
+        if apple_mush {
+            self.define_brewing_listeners(true)?;
+        }
+        if brewing {
+            self.define_brewing_listeners(false)?;
+        }
         if barbarian_manager {
             // SpotManager.startup().
             self.barbarian_startup()?;
@@ -1492,6 +1515,16 @@ impl super::super::host::Live {
         if altar {
             // PrayerAltarListener.defineListeners (super::altar).
             self.define_prayer_altar_listener()?;
+        }
+        if magic_altar {
+            // MagicAltarListener.defineListeners (super::super::lunar_spells):
+            // its two altars are no other listener's.
+            self.define_magic_altar_listener()?;
+        }
+        if hunter_kit {
+            // HunterKitInteraction.defineListeners (super::super::lunar_spells):
+            // the kit's "open" is no other listener's.
+            self.define_hunter_kit_listener()?;
         }
         if ruins {
             // MysteriousRuinListener.defineListeners (super::runecrafting).
@@ -1705,6 +1738,12 @@ impl super::super::host::Live {
         }
         if f.value::<super::firemaking::BowOnLogs>().is_some() {
             return Some(self.firemaking_use(player, Some(used), with).map_err(bind));
+        }
+        if let Some(lambda) = f.value::<super::brewing::Lambda>() {
+            return Some(
+                self.brewing_handle(lambda.0, player, Some(used), with)
+                    .map_err(bind),
+            );
         }
         if f.value::<super::incubator::EggOnIncubator>().is_some() {
             return Some(self.incubator_use(player, used).map_err(bind));

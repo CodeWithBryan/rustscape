@@ -771,6 +771,12 @@ pub fn get_or_start<H: Host>(
     registry.get_or_start_where(|t| kind.matches(t), args, manager, &mut (), ctx)
 }
 
+/// `SkillRestore.getHealAmount(entity)`: 2 with a regen bracelet worn by a
+/// player, otherwise 1.
+pub fn skill_restore_heal_amount<H: Host>(ctx: &mut Natives<'_, H>) -> Result<i32> {
+    restore::heal_amount(ctx)
+}
+
 /// `applyPoison(entity, source, severity)`.
 pub fn apply_poison<H: Host>(
     ctx: &mut Natives<'_, H>,

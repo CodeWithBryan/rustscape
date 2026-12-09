@@ -15,6 +15,8 @@ use content_api::Node as ApiNode;
 
 pub mod content_api;
 mod dark_mage_dialogue;
+mod elnock_inquisitor_dialogue;
+pub use elnock_inquisitor_dialogue::ElnockExchangePlugin;
 mod estate_agent_dialogue;
 mod everyday;
 mod harlan_dialogue;

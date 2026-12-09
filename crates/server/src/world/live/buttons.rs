@@ -114,6 +114,13 @@ impl interface_listeners::Context for Buttons<'_> {
                 .workbench_button(&P(player.clone()), button)
                 .map_err(ui);
         }
+        // NPCContactInterface's on(429) (super::npc_contact).
+        if let Some(result) = self
+            .live
+            .npc_contact_button(&callback, &P(player.clone()), button)
+        {
+            return result.map_err(ui);
+        }
         // TeleTabInterface's on(400) (super::study).
         if super::study::is_tablet_interface(&callback) {
             return self
@@ -317,6 +324,16 @@ impl interface_packets::Context for Buttons<'_> {
                 .live
                 .agility_ticket_button(&Self::p(p), b.button)
                 .map_err(ui);
+        }
+        // ElnockExchangeInterfaceHandler on 540 (super::ported).
+        if plugin
+            .value::<super::ported::ElnockExchangePlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .elnock_exchange_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
         }
         let Some(plugin) = plugin.value::<registry::ComponentPlugin>().map(|p| *p) else {
             return Err(interfaces::Error::Binding(

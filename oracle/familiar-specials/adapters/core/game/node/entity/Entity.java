@@ -37,6 +37,7 @@ public abstract class Entity extends Node {
             return v != null && ((org.json.simple.JSONArray) v).contains(name);
         }
     }
+    public core.game.node.entity.impl.PulseManager getPulseManager() { return new core.game.node.entity.impl.PulseManager(key); }
     public void lock(int ticks) { W.emit("lock", key, ticks); }
     public boolean inCombat() { W.emit("in_combat", key); return W.flag("inCombat"); }
 }

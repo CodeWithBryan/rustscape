@@ -82,6 +82,9 @@ fn bind(e: impl std::fmt::Debug) -> Error {
 }
 
 /// A familiar framework failure as a special's.
+pub(crate) fn framework_error(e: fm::Error) -> Error {
+    framework(e)
+}
 fn framework(e: fm::Error) -> Error {
     match e {
         fm::Error::Null => Error::Null,
@@ -132,6 +135,20 @@ pub struct SpecialHost<'a> {
 }
 
 impl SpecialHost<'_> {
+    /// The scene object a scenery node stands for.
+    fn scenery(&self, node: &P) -> Result<crate::world::doors::Handle> {
+        self.live.inner.state.scenery(node.node()).map_err(bind)
+    }
+    fn scenery_id(&self, node: &P) -> Result<i32> {
+        Ok(self.scenery(node)?.read().id)
+    }
+    fn farming<T>(r: std::result::Result<T, crate::world::farming::Error>) -> Result<T> {
+        r.map_err(|e| match e {
+            crate::world::farming::Error::Null => Error::Null,
+            crate::world::farming::Error::Cast => Error::Cast,
+            other => bind(other),
+        })
+    }
     fn familiar(&self) -> Result<Familiar<Live>> {
         self.familiar.clone().ok_or(Error::Null)
     }
@@ -179,6 +196,7 @@ impl sp::Host for SpecialHost<'_> {
         match self.live.ckind(node) {
             Kind::Npc | Kind::Familiar => NodeKind::Npc,
             Kind::Player => NodeKind::Player,
+            Kind::Other if self.scenery(node).is_ok() => NodeKind::Scenery,
             Kind::Other => NodeKind::Other,
         }
     }
@@ -1136,6 +1154,55 @@ impl sp::Host for SpecialHost<'_> {
         state.targets = Some(targets);
         Ok(())
     }
+    fn scenery_name(&mut self, scenery: &P) -> Result<String> {
+        // Scenery.getName(): the definition's name.
+        let id = self.scenery_id(scenery)?;
+        let def = self.live.walk.scene.definitions.for_id(id);
+        let name = def.read().name.clone();
+        Ok(name.unwrap_or_else(|| "null".into()))
+    }
+    fn walk_from(&mut self, entity: &P, _start: Loc, destination: Loc) -> Result<()> {
+        // Pathfinder.find(getLocation(), destination).walk(this): the
+        // start is the entity's own location (SMART, near).
+        sp::Host::walk_to(self, entity, destination)
+    }
+    fn clear_pulses(&mut self, entity: &P) -> Result<()> {
+        fm::Host::pulse_clear(self.live, entity).map_err(framework)
+    }
+    fn inventory_add_or_drop(&mut self, player: &P, item: Item) -> Result<bool> {
+        // Container.add(item, player): add(item, true, -1), else
+        // GroundItemManager.create(item, player) at the player's location.
+        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+        if fm::Host::add(self.live, &store, &item, None).map_err(framework)? {
+            return Ok(true);
+        }
+        let at = self.live.cloc(player).ok_or(Error::Null)?.coordinates();
+        fm::Host::ground_item(self.live, &item, Some(at), 200, player).map_err(framework)?;
+        Ok(false)
+    }
+    fn farming_patch(&mut self, scenery: &P) -> Result<bool> {
+        let owner = sp::Host::owner(self)?;
+        let id = self.scenery_id(scenery)?;
+        Self::farming(self.live.familiar_patch(&owner, id)).map(|fp| fp.is_some())
+    }
+    fn regrow_patch(&mut self, owner: &P, scenery: &P) -> Result<()> {
+        let id = self.scenery_id(scenery)?;
+        let fp = Self::farming(self.live.familiar_patch(owner, id))?.ok_or(Error::Null)?;
+        Self::farming(self.live.familiar_regrow(owner, fp))
+    }
+    fn compost_bin(&mut self, owner: &P, scenery: &P) -> Result<Option<sp::scenery::Bin>> {
+        let id = self.scenery_id(scenery)?;
+        let bin = Self::farming(self.live.familiar_bin(owner, id))?;
+        Ok(bin.map(|(finished, full, closed)| sp::scenery::Bin {
+            finished,
+            full,
+            closed,
+        }))
+    }
+    fn compost_bin_fill(&mut self, owner: &P, scenery: &P, item: Item) -> Result<()> {
+        let id = self.scenery_id(scenery)?;
+        Self::farming(self.live.familiar_bin_fill(owner, id, item.id, item.amount))
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
             // Pulse(ticks, player, familiar).
@@ -1177,6 +1244,15 @@ impl sp::Host for SpecialHost<'_> {
             SpecialPulse::Macaw { owner, .. } => vec![Some(owner.node())],
             // Pulse(4, this).
             SpecialPulse::FruitBat { familiar, .. } => vec![Some(familiar.node())],
+            // Pulse(ticks, owner, this) and Pulse(1, owner, BeaverNPC.this).
+            SpecialPulse::Beaver {
+                familiar, owner, ..
+            }
+            | SpecialPulse::Multichop {
+                familiar, owner, ..
+            } => {
+                vec![Some(owner.node()), Some(familiar.node())]
+            }
         };
         self.live
             .submit_combat(
@@ -1198,7 +1274,8 @@ pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, 
             let familiar = match pulse {
                 SpecialPulse::Gaze { familiar, .. }
                 | SpecialPulse::Chinchompa { familiar, .. }
-                | SpecialPulse::Burrow { familiar, .. } => live.familiar_of_npc(familiar.node()),
+                | SpecialPulse::Burrow { familiar, .. }
+                | SpecialPulse::Multichop { familiar, .. } => live.familiar_of_npc(familiar.node()),
                 _ => None,
             };
             let mut host = SpecialHost {

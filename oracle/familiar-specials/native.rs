@@ -100,6 +100,9 @@ fn class(name: &str) -> Class {
         "PyreLordNPC" => Class::PyreLord,
         "AbyssalTitanNPC" => Class::AbyssalTitan,
         "SpiritGraahkNPC" => Class::SpiritGraahk,
+        "BeaverNPC" => Class::Beaver,
+        "CompostMoundNPC" => Class::CompostMound,
+        "HydraNPC" => Class::Hydra,
         other => panic!("{other}"),
     }
 }
@@ -187,6 +190,7 @@ impl Host for World {
             "t" => match self.state["target"].as_str() {
                 Some("npc") => NodeKind::Npc,
                 Some("player") => NodeKind::Player,
+                Some("scenery") => NodeKind::Scenery,
                 _ => NodeKind::Other,
             },
             "p" => NodeKind::Player,
@@ -821,6 +825,26 @@ impl Host for World {
         self.emit(json!(["move_step", entity]));
         Ok(())
     }
+    fn scenery_name(&mut self, _scenery: &String) -> Result<String> {
+        Ok(self.state["sceneryName"].as_str().unwrap_or("").to_owned())
+    }
+    fn walk_from(&mut self, entity: &String, a: Loc, d: Loc) -> Result<()> {
+        self.emit(json!([
+            "find_path_from",
+            a[0],
+            a[1],
+            a[2],
+            d[0],
+            d[1],
+            d[2]
+        ]));
+        self.emit(json!(["walk", entity, d[0], d[1], d[2]]));
+        Ok(())
+    }
+    fn clear_pulses(&mut self, entity: &String) -> Result<()> {
+        self.emit(json!(["clear_pulses", entity]));
+        Ok(())
+    }
     fn face_location(&mut self, entity: &String, l: Loc) -> Result<()> {
         self.emit(json!(["face_location", entity, l[0], l[1], l[2]]));
         Ok(())
@@ -917,6 +941,49 @@ impl Host for World {
         self.emit(json!(["set_targets", extra.len() + 1, true]));
         Ok(())
     }
+    fn inventory_add_or_drop(&mut self, player: &String, item: Item) -> Result<bool> {
+        self.emit(json!([
+            "inventory_add_or_drop",
+            player,
+            item.id,
+            item.amount
+        ]));
+        Ok(!self.flag("addFails"))
+    }
+    fn farming_patch(&mut self, scenery: &String) -> Result<bool> {
+        self.emit(json!(["farming_patch", scenery]));
+        Ok(self.flag("patch"))
+    }
+    fn regrow_patch(&mut self, owner: &String, _scenery: &String) -> Result<()> {
+        self.emit(json!(["patch_for", owner, true]));
+        self.emit(json!(["regrow_if_tree_stump"]));
+        Ok(())
+    }
+    fn compost_bin(
+        &mut self,
+        owner: &String,
+        scenery: &String,
+    ) -> Result<Option<specials::scenery::Bin>> {
+        self.emit(json!(["compost_bins", scenery]));
+        let Some(bin) = self.state.get("bin").filter(|b| !b.is_null()).cloned() else {
+            return Ok(None);
+        };
+        self.emit(json!(["bin_for", owner]));
+        let get = |name: &str| bin.get(name).and_then(Value::as_bool).unwrap_or(false);
+        Ok(Some(specials::scenery::Bin {
+            finished: get("finished"),
+            full: get("full"),
+            closed: get("closed"),
+        }))
+    }
+    fn compost_bin_fill(&mut self, owner: &String, scenery: &String, item: Item) -> Result<()> {
+        // CompostBins.forObject and getBinForPlayer again are this
+        // service's lookups; the original holds the bin.
+        let _ = (owner, scenery);
+        self.emit(json!(["bin_add", item.id, item.amount]));
+        self.emit(json!(["bin_close"]));
+        Ok(())
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
@@ -929,6 +996,50 @@ fn interaction_name(i: InteractionType) -> &'static str {
         InteractionType::StillInteract => "STILL_INTERACT",
         InteractionType::MoveInteract => "MOVE_INTERACT",
         InteractionType::NoInteract => "NO_INTERACT",
+    }
+}
+
+/// `CompostMoundDialogue`'s calls, recorded as the oracle's DialoguePlugin
+/// adapter records them.
+impl specials::scenery::Dialogue for World {
+    type Node = String;
+    fn player(&mut self) -> Result<String> {
+        Ok("p".into())
+    }
+    fn options(&mut self, options: &[&str]) -> Result<()> {
+        self.emit(json!(["options", options]));
+        Ok(())
+    }
+    fn npc(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["npc", specials::scenery::COMPOST_MOUND[0], lines]));
+        Ok(())
+    }
+    fn say(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["player", lines]));
+        Ok(())
+    }
+    fn end(&mut self) -> Result<()> {
+        self.emit(json!(["end"]));
+        Ok(())
+    }
+    fn open_forager_interface(&mut self) -> Result<()> {
+        if self.flag("noFamiliar") {
+            return Err(Error::Null);
+        }
+        self.emit(json!(["open_forager_interface"]));
+        Ok(())
+    }
+    fn level(&mut self, player: &String, skill: i32) -> Result<i32> {
+        Host::level(self, player, skill)
+    }
+    fn static_level(&mut self, player: &String, skill: i32) -> Result<i32> {
+        Host::static_level(self, player, skill)
+    }
+    fn update_level_by(&mut self, player: &String, skill: i32, amount: i32) -> Result<()> {
+        Host::update_level_by(self, player, skill, amount)
+    }
+    fn message(&mut self, player: &String, text: &str) -> Result<()> {
+        Host::message(self, player, text)
     }
 }
 
@@ -990,6 +1101,8 @@ pub fn replay(case: &Value) -> Value {
     let id = case["id"].as_i64().unwrap();
     let target: Option<String> = w.state["target"].as_str().map(|_| "t".to_owned());
     let mut out = Vec::new();
+    // The open CompostMoundDialogue's stage.
+    let mut dialogue: Option<i32> = None;
     for op in case["ops"].as_array().unwrap() {
         w.trace.clear();
         let result: Result<Value> = match op["op"].as_str().unwrap() {
@@ -1065,6 +1178,19 @@ pub fn replay(case: &Value) -> Value {
                     }
                     None => {}
                 }
+                if class == Class::CompostMound {
+                    // DialogueInterpreter.contains(getIds()[1]), then the dialogue's definePlugin.
+                    w.emit(json!([
+                        "dialogue_contains",
+                        specials::scenery::COMPOST_MOUND[1]
+                    ]));
+                    if !w.flag("dialogueRegistered") {
+                        w.emit(json!([
+                            "define_plugin",
+                            specials::scenery::COMPOST_DIALOGUE
+                        ]));
+                    }
+                }
                 Ok(Value::Null)
             }
             "option" => {
@@ -1090,6 +1216,8 @@ pub fn replay(case: &Value) -> Value {
                 w.emit(json!(["npc_tick"]));
                 specials::ticked(&mut w, class).map(|()| Value::Null)
             }
+            // ((Forager) familiar): a cast for any other class.
+            "passive" | "produce" if !class.is_forager() => Err(Error::Cast),
             "passive" => specials::passive_action(&mut w, class).map(|()| Value::Null),
             "produce" => specials::produce_random(&mut w, class).map(Value::from),
             // ((Forager) familiar).getRandom(): a cast for any other class.
@@ -1162,6 +1290,40 @@ pub fn replay(case: &Value) -> Value {
                 },
                 other => panic!("{other:?} swing"),
             },
+            "follow" => {
+                // startFollowing(): the class's override, else Familiar's.
+                let multi_chop = w
+                    .fields
+                    .get(specials::scenery::MULTI_CHOP)
+                    .copied()
+                    .unwrap_or(0);
+                if !specials::scenery::start_following_override(class, multi_chop) {
+                    w.emit(json!(["start_following"]));
+                }
+                Ok(Value::Null)
+            }
+            "bucket" => {
+                let slot = op["slot"].as_i64().unwrap() as i32;
+                // (Familiar) event.getUsedWith(): the target is a plain NPC.
+                if op["with"].as_str() == Some("t") {
+                    Err(Error::Cast)
+                } else {
+                    specials::scenery::compost_bucket(&mut w, &"p".to_owned(), slot)
+                        .map(Value::from)
+                }
+            }
+            "dopen" => {
+                dialogue = Some(0);
+                specials::scenery::compost_dialogue_open(&mut w).map(|open| json!([open, 0]))
+            }
+            "dhandle" => {
+                let button = op["button"].as_i64().unwrap() as i32;
+                let stage = dialogue.unwrap_or(0);
+                specials::scenery::compost_dialogue_handle(&mut w, stage, button).map(|next| {
+                    dialogue = Some(next);
+                    json!([true, next])
+                })
+            }
             other => panic!("{other}"),
         };
         let (value, error) = match result {

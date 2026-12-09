@@ -301,7 +301,12 @@ impl p::Host for ModernHost<'_> {
             1,
             Some(Shared::new(Vec::new())),
             pulses::Class::Other,
-            "content.global.handlers.iface.BoltEnchantingInterface$1".into(),
+            pulse
+                .describe()
+                .split(' ')
+                .next()
+                .unwrap_or_default()
+                .to_string(),
         ));
         let p = self.p.clone();
         let submitted = self
@@ -410,8 +415,24 @@ impl p::Host for ModernHost<'_> {
     fn interpreter_dialogue(&mut self, text: &str) -> Result<()> {
         m::Host::dialogue(self, text)
     }
-    fn open_dialogue(&mut self, _: i32) -> Result<()> {
-        refuse("Ahab's dialogue (DialogueInterpreter.open(2692)) from the telekinetic grab")
+    fn open_dialogue(&mut self, id: i32) -> Result<()> {
+        if id != crate::world::spells::lunar::SWAP_DIALOGUE {
+            return refuse(
+                "Ahab's dialogue (DialogueInterpreter.open(2692)) from the telekinetic grab",
+            );
+        }
+        // Spellbook Swap: dialogueInterpreter.open(3264731), the native
+        // SpellbookSwapDialogue (super::spellbook_swap).
+        let p = self.p.clone();
+        let interpreter = self.live.interpreter_of(&p);
+        let opened = interpreter.open(self.live, id, &[]);
+        self.live.inner.drain(&p);
+        match opened.map_err(bind)? {
+            true => Ok(()),
+            false => {
+                refuse("SpellbookSwapDialogue (not registered: the class scan does not name it)")
+            }
+        }
     }
     fn send_projectile(
         &mut self,
@@ -549,7 +570,7 @@ impl Live {
     ) -> Option<std::result::Result<bool, String>> {
         let pulses = &mut self.round.magic.plugin_pulses;
         let at = pulses.iter().position(|(h, _, _)| h.same(pulse))?;
-        let (handle, player, task) = pulses.remove(at);
+        let (handle, player, mut task) = pulses.remove(at);
         if !self.inner.players.contains_key(&player.node()) {
             // The player left: the pulse ends.
             return Some(Ok(true));
@@ -558,7 +579,9 @@ impl Live {
             live: self,
             p: player.clone(),
         };
-        let result = p::pulse(&mut h, &task);
+        h.live.round.magic.current_plugin_pulse = Some(handle.clone());
+        let result = p::pulse(&mut h, &mut task);
+        self.round.magic.current_plugin_pulse = None;
         self.drain_all();
         if matches!(result, Ok(false)) {
             self.round.magic.plugin_pulses.push((handle, player, task));

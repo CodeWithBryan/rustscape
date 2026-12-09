@@ -362,6 +362,15 @@ calls fail: for an action that repeats one call hundreds of times before the con
 class initialiser (a static constant) is not recorded: the JVM builds it once per process, before whichever case first
 touches the class; the native side builds such constants with `tutors::Host::constant_item`.
 
+A dialogue that defines a ComponentPlugin (ElnockInquisitorDialogue's exchange interface,
+docs/elnock-inquisitor-dialogue.md) uses two more actions: `defineComponent` (class: the plugin's no-argument
+constructor, then `newInstance(null)`; the kit's ComponentDefinition stand-in records `componentPlugin` and keeps the
+plugin per id for the case) and `component` (iface, opcode, button, slot, item: the plugin set on that definition, then
+its `handle(player, new Component(iface), ...)`; "none" when none is set). Natively a ported ComponentPlugin is an entry
+of `content::component_plugin` (its `newInstance` and `handle`), which the live world's `ClassScanner.definePlugin`
+answer and its button dispatch (world/live/buttons.rs) reach. A dialogue class that overrides `init()` overrides
+`PluginBody::init` (the base body is `Plugin::base_init`).
+
 The native side mirrors it: `oracle/content-kit/dialogue.rs` replays a corpus over the dialogue-dsl recording host
 (`oracle/dialogue-dsl/native.rs`, `evaluate_with`) and handles the kit's actions. The dialogue-dsl fixtures are not
 touched: the kit builds in `runs/<topic>-oracle`.

@@ -11,7 +11,8 @@
 //! it is. And `ForgeRegentNPC`'s and `PyreLordNPC`'s firemake handlers
 //! (`ForgeRegentFiremake`, `PyreLordFiremake`: a log on the familiar is
 //! lit under it), defined through `ClassScanner.definePlugin` on both of
-//! the class's NPC ids.
+//! the class's NPC ids, as is `CompostMoundNPC`'s `CompostBucketPlugin`
+//! (an empty bucket on the compost mound, `scenery::compost_bucket`).
 use super::items::FIREMAKING;
 use super::items::ItemNode;
 use super::other::SUMMONING;
@@ -84,6 +85,14 @@ pub fn use_handler(class: Class) -> Option<UseHandler> {
             keys: &[(7377, NPC_TYPE), (7378, NPC_TYPE)],
             items: &FIREMAKE_LOGS,
         }),
+        // CompostMoundNPC.CompostBucketPlugin: its newInstance adds it to
+        // 6871 and 6872.
+        Class::CompostMound => Some(UseHandler {
+            name: "content.global.skill.summoning.familiar.CompostMoundNPC$CompostBucketPlugin",
+            defined: true,
+            keys: &[(6871, NPC_TYPE), (6872, NPC_TYPE)],
+            items: &[super::scenery::BUCKET],
+        }),
         _ => None,
     }
 }
@@ -151,6 +160,7 @@ pub fn use_with<H: Host>(
             Ok(true)
         }
         Class::ForgeRegent | Class::PyreLord => firemake(h, &player, used),
+        Class::CompostMound => super::scenery::compost_bucket(h, &player, used.slot),
         other => unreachable!("{other:?} adds no use-with handler"),
     }
 }

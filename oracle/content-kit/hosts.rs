@@ -1602,4 +1602,69 @@ impl content::asgarnia::crafting_guild_listeners::Host for Model {
     }
 }
 
+/// ElnockInquisitorDialogue's overlay (oracle/elnock-inquisitor-dialogue/stand-ins)
+/// and the kit stand-ins it adds: ActivityData's elnockSupplies, ClassScanner's
+/// definePlugin, ComponentDefinition's setPlugin (kept for the "component"
+/// action), InterfaceManager's open(Component) and close(), and the
+/// "exchange" attribute holding an ElnockExchange (recorded by its name).
+impl content::minigame::elnock_inquisitor_dialogue::Host for Model {
+    fn elnock_supplies(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("isElnockSupplies", vec![json!(0)])?;
+        let key = "elnockSupplies";
+        Ok(match self.kit.get(key) {
+            Some(v) => v == &json!(true),
+            None => self.source[key] == json!(true),
+        })
+    }
+    fn set_elnock_supplies(&mut self, _: &NodeHandle, value: bool) -> Result<()> {
+        self.emit("setElnockSupplies", vec![json!(0), json!(value)])?;
+        self.kit.insert("elnockSupplies".into(), json!(value));
+        Ok(())
+    }
+    fn define_plugin(&mut self, class: &'static str) -> Result<()> {
+        self.emit("definePlugin", vec![json!(class)])
+    }
+    fn set_component_plugin(&mut self, id: i32) -> Result<()> {
+        let class = content::minigame::elnock_inquisitor_dialogue::HANDLER_CLASS;
+        self.emit("componentPlugin", vec![json!(id), json!(class)])?;
+        self.kit
+            .insert(format!("componentPlugin:{id}"), json!(class));
+        Ok(())
+    }
+    fn open_component(&mut self, player: &NodeHandle, id: i32) -> Result<()> {
+        d::Host::manager(self, player)?;
+        let component = self.new_component(id);
+        let args = vec![json!(0), json!(id), json!(component), json!(false)];
+        self.emit("openComponent", args)
+    }
+    fn close_interfaces(&mut self, player: &NodeHandle) -> Result<bool> {
+        d::Host::manager(self, player)?;
+        self.emit("close", vec![json!(0)])?;
+        Ok(true)
+    }
+    fn exchange_attribute(
+        &mut self,
+        _: &NodeHandle,
+    ) -> Result<Option<content::minigame::elnock_inquisitor_dialogue::Exchange>> {
+        use content::minigame::elnock_inquisitor_dialogue::Exchange;
+        self.emit("getAttribute", vec![json!(0), json!("exchange")])?;
+        match self.stored_attribute("exchange") {
+            None => Ok(None),
+            // An enum is described by its name (Describe.value).
+            Some(Some(J::String(name))) => Exchange::by_name(&name).map(Some).ok_or(d::Error::Cast),
+            Some(_) => Err(d::Error::Cast),
+        }
+    }
+    fn set_exchange_attribute(
+        &mut self,
+        _: &NodeHandle,
+        exchange: content::minigame::elnock_inquisitor_dialogue::Exchange,
+    ) -> Result<()> {
+        let args = vec![json!(0), json!("exchange"), json!(exchange.name())];
+        self.emit("setAttribute", args)?;
+        self.store_attribute("exchange", Some(json!(exchange.name())));
+        Ok(())
+    }
+}
+
 // content-scaffold: recording hosts

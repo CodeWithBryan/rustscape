@@ -603,16 +603,21 @@ impl repository::Host<P> for Live {
         Ok(())
     }
     fn player_logout_listeners(&mut self, p: &P) -> repository::Result<()> {
-        // The "autowalk" listener of a door (super::items::doors) and the
-        // "forcewalk" and "agility" listeners (super::items::agility); no
-        // other content of this world adds one.
+        // The "autowalk" listener of a door (super::items::doors), the
+        // "forcewalk" and "agility" listeners (super::items::agility) and
+        // SpellbookSwap's "spellbook:swap" (super::timers); no other content
+        // of this world adds one.
         self.door_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("autowalk logout listener: {e}")))?;
         // HouseZone's "houselogout" listener (super::house).
         self.house_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("houselogout listener: {e}")))?;
         self.agility_logout_listeners(p)
-            .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))
+            .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))?;
+        // SpellbookSwap's "spellbook:swap" listener (super::timers).
+        self.swap_logout_listener(p).map_err(|e| {
+            repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
+        })
     }
     fn has_familiar(&mut self, p: &P) -> repository::Result<bool> {
         // familiarManager.hasFamiliar() (super::familiars).
@@ -1139,6 +1144,12 @@ impl login::Host<P> for Live {
             return self.hunter_login(p).map_err(|e| match e {
                 crate::world::hunter::Error::Binding(m) => login::Error::Native(m),
                 e => login::Error::Exception(format!("HunterManager.login: {e:?}")),
+            });
+        }
+        if class == crate::world::hunter::puro::CROP_CLASS && self.walk.hunter.puro.installed {
+            // CropCircleController.login (super::items::puro).
+            return self.crop_login(p).map_err(|e| {
+                login::Error::Exception(format!("CropCircleController.login: {e:?}"))
             });
         }
         if class == super::slayer::CLASS {

@@ -8,5 +8,6 @@ public abstract class Pulse {
     public boolean update() { return pulse(); }
     public void stop() { oracle.W.emit("stopPulse"); }
     public int getDelay() { return delay; }
+    public void setDelay(int delay) { oracle.W.emit("pulseDelay", delay); this.delay = delay; }
     @Override public String toString() { return getClass().getName() + " " + delay; }
 }

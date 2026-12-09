@@ -45,6 +45,7 @@ pub mod agility;
 pub mod altar;
 pub mod barbarian;
 pub mod bones;
+pub mod brewing;
 pub mod chests;
 mod component_use;
 pub mod cooking;
@@ -1886,6 +1887,10 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // BrewingListener's "turn", "Drain" and "Level" (super::brewing).
+        if let Some(lambda) = f.value::<brewing::Lambda>() {
+            return self.0.brewing_handle(lambda.0, p, None, n).map_err(lerr);
+        }
         // IncubatorHandler's "inspect" and "take-egg" (super::incubator).
         if f.value::<incubator::Inspect>().is_some() {
             return self.0.incubator_option(false, p).map_err(lerr);
@@ -1911,6 +1916,14 @@ impl listeners::Context for Ctx<'_> {
         }
         if f.value::<runecrafting::RuinEquip>().is_some() {
             return self.0.ruin_equip(p).map_err(lerr);
+        }
+        // HunterKitInteraction's "open" (super::super::lunar_spells).
+        if f.value::<super::lunar_spells::HunterKitOpen>().is_some() {
+            return self.0.hunter_kit_open(p).map_err(lerr);
+        }
+        // MagicAltarListener's "pray-at" and "pray" (super::super::lunar_spells).
+        if f.value::<super::lunar_spells::MagicAltar>().is_some() {
+            return self.0.magic_altar_pray(p, n).map_err(lerr);
         }
         // PrayerAltarListener's "pray" and "pray-at" (super::altar).
         if f.value::<altar::Check>().is_some() {

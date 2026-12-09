@@ -4,6 +4,7 @@ import org.json.simple.JSONArray;
 public final class Location extends core.game.node.Node {
     private final int x, y, z;
     public Location(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+    public Location(int x, int y) { this(x, y, 0); }
     public static Location create(int x, int y, int z) { return new Location(x, y, z); }
     public static Location of(Object json) {
         if (json == null) return null;
@@ -24,6 +25,7 @@ public final class Location extends core.game.node.Node {
         return Math.sqrt((double) (xDiff * xDiff + yDiff * yDiff));
     }
     public double getDistance(Location other) { return getDistance(this, other); }
+    public boolean withinDistance(Location other) { return withinDistance(other, 15); }
     public boolean withinDistance(Location other, int dist) {
         if (other.z != z) return false;
         return getDistance(this, other) <= dist;

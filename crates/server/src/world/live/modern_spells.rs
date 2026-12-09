@@ -61,6 +61,7 @@ use std::sync::{Arc, Mutex};
 pub const HOME_LAMBDA: &str = "content.global.skill.magic.HomeTeleportHelperKt$homeTeleport$1";
 pub const CHARGE_ORB_LAMBDA: &str =
     "content.global.skill.magic.modern.ModernListeners$chargeOrb$1$3$1";
+pub const DREAM_LAMBDA: &str = "content.global.skill.magic.lunar.LunarListeners$dream$1";
 
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
@@ -115,15 +116,26 @@ impl m::Host for ModernHost<'_> {
         // player.pulseManager.run(MovementPulse(player, node,
         // Pathfinder.SMART)): its approach's option names it to the walk
         // services.
-        let Target::Node(Node::Scenery(object), _) = &pulse.node else {
-            return refuse("SpellListeners.run's MovementPulse to a node other than scenery");
+        let target = match &pulse.node {
+            Target::Node(Node::Scenery(object), _) => self
+                .live
+                .inner
+                .state
+                .scenery_target(object.clone())
+                .map_err(bind)?,
+            // The lunar book's spells on another player or an NPC.
+            Target::Node(Node::Player(other) | Node::Npc(other), _) => self
+                .live
+                .inner
+                .state
+                .retain_node(P(other.clone()).node())
+                .map_err(bind)?,
+            _ => {
+                return refuse(
+                    "SpellListeners.run's MovementPulse to a node other than scenery, a player or an NPC",
+                );
+            }
         };
-        let target = self
-            .live
-            .inner
-            .state
-            .scenery_target(object.clone())
-            .map_err(bind)?;
         let option = Shared::new(OptionData::new(None, -1));
         let approach = Approach {
             player: self.p.node(),
@@ -163,12 +175,48 @@ impl m::Host for ModernHost<'_> {
         from: [i32; 3],
     ) -> Result<Option<[i32; 3]>> {
         // node.getFaceLocation(player.location).
-        let Target::Node(Node::Scenery(object), _) = node else {
-            return refuse("Node.getFaceLocation of a node other than scenery");
-        };
-        let (location, size) = {
-            let object = object.read();
-            (object.location.clone(), object.node_size)
+        let (location, size) = match node {
+            Target::Node(Node::Scenery(object), _) => {
+                let object = object.read();
+                (object.location.clone(), object.node_size)
+            }
+            // A player: its location, size 1.
+            Target::Node(Node::Player(other), _) => {
+                let other = P(other.clone());
+                let location = self
+                    .live
+                    .inner
+                    .state
+                    .node_location(other.node())
+                    .map_err(bind)?
+                    .ok_or(Error::Null)?;
+                (location, 1)
+            }
+            // An NPC: its location, its definition's size.
+            Target::Node(Node::Npc(npc), _) => {
+                let npc = P(npc.clone());
+                let size = self
+                    .live
+                    .inner
+                    .npcs
+                    .rows
+                    .get(&npc.node())
+                    .map(|row| row.definition.read().size)
+                    .ok_or(Error::Null)?;
+                let location = self
+                    .live
+                    .inner
+                    .state
+                    .node_location(npc.node())
+                    .map_err(bind)?
+                    .ok_or(Error::Null)?;
+                (location, size)
+            }
+            _ => {
+                return refuse(
+                    "Node.getFaceLocation of a node other than scenery, a player or an NPC",
+                );
+            }
         };
         let [x, y, z] = from;
         Ok(Some(
@@ -209,6 +257,7 @@ impl m::Host for ModernHost<'_> {
             Some(AttributeValue::Int(v)) => Some(Attr::Int(v)),
             Some(AttributeValue::Bool(v)) => Some(Attr::Bool(v)),
             Some(AttributeValue::Text(v)) => Some(Attr::Str(v)),
+            Some(AttributeValue::Location(l)) => Some(Attr::Location(l.coordinates())),
             Some(AttributeValue::Object(o)) => {
                 match o.as_any().downcast_ref::<super::magic::RuneList>() {
                     Some(list) => Some(Attr::Items(list.0.clone())),
@@ -223,6 +272,9 @@ impl m::Host for ModernHost<'_> {
             Attr::Int(v) => AttributeValue::Int(v),
             Attr::Bool(v) => AttributeValue::Bool(v),
             Attr::Str(v) => AttributeValue::Text(v),
+            Attr::Location([x, y, z]) => {
+                AttributeValue::Location(crate::player::attributes::AttributeLocation::new(x, y, z))
+            }
             Attr::Items(items) => AttributeValue::Object(
                 Arc::new(super::magic::RuneList(items)) as Arc<dyn AttributeObject>
             ),
@@ -433,6 +485,7 @@ impl m::Host for ModernHost<'_> {
         let class = match script {
             Script::HomeTeleport(_) => HOME_LAMBDA,
             Script::ChargeOrb { .. } => CHARGE_ORB_LAMBDA,
+            Script::Dream { .. } => DREAM_LAMBDA,
         };
         let strength = match strength {
             Strength::Weak => ScriptStrength::Weak,
@@ -840,7 +893,8 @@ impl Live {
 }
 
 /// The listeners other classes register under the standard and lunar books
-/// (MTAListeners' playground alchemy, LunarListeners): not ported. The
+/// that the live world does not run: MTAListeners' playground alchemy and
+/// the `LunarListeners` bodies whose services are not bound yet. The
 /// id-specific keys are looked up before the generic ones, as
 /// `SpellListeners.run` does.
 pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option<&'static str> {
@@ -850,19 +904,28 @@ pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option
         "modern" => (kind == k::ITEM && (button == 13 || button == 34) && MTA_ALCH.contains(&id))
             .then_some("MTAListeners alchemy (Mage Training Arena)"),
         "lunar" => {
-            const NONE: [i32; 28] = [
-                16, 15, 4, 7, 20, 33, 31, 23, 8, 24, 34, 3, 0, 35, 25, 18, 36, 10, 22, 17, 37, 21,
-                38, 28, 39, 12, 2, 32,
-            ];
-            let registered = match kind {
-                k::NONE => NONE.contains(&button) && button != 2 && button != 32,
-                k::OBJECT => button == 32 || button == 2,
-                k::NPC => button == 6,
-                k::PLAYER => matches!(button, 1 | 9 | 5),
-                k::ITEM => button == 11,
-                _ => false,
-            };
-            registered.then_some("LunarListeners (the lunar book is not ported)")
+            use crate::world::spells::lunar::{self as l, Listener as L};
+            match l::registered(button, kind)? {
+                L::Home
+                | L::Teleport(_)
+                | L::BakePie
+                | L::Humidify
+                | L::SuperglassMake
+                | L::StringJewellery
+                | L::PlankMake
+                | L::HunterKit
+                | L::CureOther
+                | L::CureMe
+                | L::CureGroup
+                | L::StatSpy
+                | L::Dream
+                | L::EnergyTransfer
+                | L::MonsterExamine
+                | L::CurePlant
+                | L::FertileSoil
+                | L::NpcContact
+                | L::SpellbookSwap => None,
+            }
         }
         _ => None,
     }

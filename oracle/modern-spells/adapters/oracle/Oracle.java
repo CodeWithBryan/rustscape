@@ -27,6 +27,7 @@ public final class Oracle {
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
         new ModernListeners().defineListeners();
+        new content.global.skill.magic.lunar.LunarListeners().defineListeners();
         // The standard book's MagicSpell plugins register themselves (each class's newInstance), and
         // BoltEnchantingInterface its component (ComponentDefinition.put).
         new content.minigame.mta.EnchantSpell().newInstance(null);
@@ -35,6 +36,12 @@ public final class Oracle {
         new content.minigame.mta.TelekineticGrabSpell().newInstance(null);
         new content.minigame.bountyhunter.BountyLocateSpell().newInstance(null);
         new content.global.handlers.iface.BoltEnchantingInterface().newInstance(null);
+        // The lunar book's MagicSpell plugins (their newInstance).
+        new content.global.skill.magic.lunar.MagicImbueSpell().newInstance(null);
+        new content.global.skill.magic.lunar.VengeanceSpell().newInstance(null);
+        new content.global.skill.magic.lunar.HealSpell().newInstance(null);
+        new content.global.skill.magic.lunar.StatBoostSpell().newInstance(null);
+        new content.global.skill.magic.lunar.StatRestoreSpell().newInstance(null);
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
         for (String line; (line = in.readLine()) != null; ) {
@@ -56,6 +63,9 @@ public final class Oracle {
         W.pulse = null;
         W.timer = null;
         W.slots.clear();
+        W.others.clear();
+        W.lambdas.clear();
+        W.dialogue = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -100,6 +110,8 @@ public final class Oracle {
                         ((Number) n.get("charge")).intValue(), Location.of(n.get("at")));
             case "npc":
                 return new core.game.node.entity.npc.NPC(((Number) n.get("id")).intValue());
+            case "player":
+                return W.other(((Number) n.get("id")).intValue());
             default:
                 throw new IllegalArgumentException((String) n.get("kind"));
         }
@@ -121,6 +133,45 @@ public final class Oracle {
             case "set":
                 W.state.putAll((JSONObject) copy(op.get("state")));
                 return null;
+            case "altars":
+                // MagicAltarListener.defineListeners: its one registration.
+                new content.global.skill.magic.MagicAltarListener().defineListeners();
+                return W.registration;
+            case "kits":
+                // HunterKitInteraction.defineListeners: its one registration.
+                new content.global.skill.magic.lunar.HunterKitInteraction().defineListeners();
+                return W.registration;
+            case "kit":
+                new content.global.skill.magic.lunar.HunterKitInteraction().defineListeners();
+                return W.interaction.invoke(PLAYER, node(op.get("node")));
+            case "contactListeners":
+                // NPCContactInterface.defineInterfaceListeners: its three registrations.
+                W.ifaceRegistrations = new JSONArray();
+                new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
+                return W.ifaceRegistrations;
+            case "contactOpen":
+                new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
+                return W.ifaceOpen.invoke(PLAYER, new core.game.component.Component(429));
+            case "contactClose":
+                new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
+                return W.ifaceClose.invoke(PLAYER, new core.game.component.Component(429));
+            case "contactButton":
+                new content.global.handlers.iface.NPCContactInterface().defineInterfaceListeners();
+                return W.ifaceButton.invoke(PLAYER, new core.game.component.Component(429), 155,
+                        ((Number) op.get("button")).intValue(), -1, -1);
+            case "swapIds":
+                return new JSONArray() {{ for (int id : new content.global.skill.magic.SpellbookSwapDialogue().getIds()) add(id); }};
+            case "swapOpen": {
+                // newInstance(player), then open(args): the interpreter's key alone, or the perk's two.
+                W.dialogue = new content.global.skill.magic.SpellbookSwapDialogue().newInstance(PLAYER);
+                Object[] args = ((Number) op.get("args")).intValue() > 1 ? new Object[] {3264731, true} : new Object[] {3264731};
+                return W.dialogue.open(args);
+            }
+            case "swapHandle":
+                return W.dialogue.handle(((Number) op.get("iface")).intValue(), ((Number) op.get("button")).intValue());
+            case "altar":
+                new content.global.skill.magic.MagicAltarListener().defineListeners();
+                return W.interaction.invoke(PLAYER, node(op.get("node")));
             case "run":
                 SpellListeners.run(((Number) op.get("button")).intValue(), ((Number) op.get("type")).intValue(), (String) op.get("book"), PLAYER, node(op.get("node")));
                 return null;
@@ -154,6 +205,10 @@ public final class Oracle {
                 return W.timer.run(PLAYER);
             case "update":
                 return W.movement.update();
+            case "contact":
+                // NPCContactInterface's call of the stored "contact-caller" lambda.
+                ((kotlin.jvm.functions.Function0<?>) W.lambdas.get("contact-caller")).invoke();
+                return null;
             case "script":
                 return W.script.invoke(((Number) op.get("stage")).intValue());
             case "maxAmount":

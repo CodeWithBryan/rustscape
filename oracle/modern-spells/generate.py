@@ -49,6 +49,18 @@ UNMODIFIED = [
     "content/global/skill/magic/modern/SpellCharge.kt",
     "content/minigame/mta/TelekineticGrabSpell.java",
     "content/minigame/bountyhunter/BountyLocateSpell.java",
+    "content/global/skill/magic/lunar/LunarListeners.kt",
+    "content/global/skill/magic/lunar/LunarData.kt",
+    "content/global/skill/magic/spellconsts/Lunar.kt",
+    "content/global/skill/magic/lunar/MagicImbueSpell.java",
+    "content/global/skill/magic/lunar/VengeanceSpell.java",
+    "content/global/skill/magic/lunar/HealSpell.java",
+    "content/global/skill/magic/lunar/StatBoostSpell.java",
+    "content/global/skill/magic/lunar/StatRestoreSpell.java",
+    "content/global/skill/cooking/CookableItems.java",
+    "content/global/skill/magic/MagicAltarListener.kt",
+    "content/global/handlers/iface/NPCContactInterface.kt",
+    "content/global/skill/magic/SpellbookSwapDialogue.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -90,6 +102,21 @@ OBSERVED = [
     "content/minigame/mta/MageTrainingArenaPlugin.java",
     "content/minigame/bountyhunter/BountyHunterActivity.java",
     "content/minigame/bountyhunter/BountyEntry.java",
+    "content/global/skill/farming/Patch.kt",
+    "content/global/skill/farming/FarmingPatch.kt",
+    "content/global/skill/farming/CompostBins.kt",
+    "content/data/consumables/Consumables.java",
+    "core/game/consumable/Potion.java",
+    "core/game/system/timer/impl/SkillRestore.kt",
+    "core/game/system/timer/impl/SpellbookSwap.kt",
+    "core/game/world/map/RegionManager.kt",
+    "core/api/Commands.kt",
+    "content/global/handlers/iface/TeleotherInterface.kt",
+    "content/region/kandarin/yanille/quest/thehandinthesand/dialogue/BertDialogue.kt",
+    "content/region/kandarin/yanille/quest/thehandinthesand/quest/TheHandintheSand.kt",
+    "core/game/interaction/InterfaceListener.kt",
+    "core/game/dialogue/DialogueFile.kt",
+    "core/game/dialogue/DialoguePlugin.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = corpus.SCOPE
@@ -115,7 +142,12 @@ def artifact(lock, name, candidates):
 
 def splices():
     plague = read(SERVER / "content/region/kandarin/ardougne/quest/plaguecity/PlagueCityListeners.kt")
+    bert = read(SERVER / "content/region/kandarin/yanille/quest/thehandinthesand/dialogue/BertDialogue.kt")
+    sand = read(SERVER / "content/region/kandarin/yanille/quest/thehandinthesand/quest/TheHandintheSand.kt")
+    contact = bert[bert.index("class BertNPCContactDialogueFile"):]
     return {
+        "/* BERT_POST_QUEST */": re.search(r"const val ATTRIBUTE_BERT_POST_QUEST = \"[^\"]*\"", sand).group(),
+        "/* BERT_CAN_CONTACT */": re.search(r"fun canContact\(player: Player\): Boolean \{[^}]*\}", contact).group(),
         "/* SKILL_CONSTANTS */": re.search(r"public static final int ATTACK = 0,[^;]*;", read(SERVER / "core/game/node/entity/skill/Skills.java")).group(),
         "/* ARDOUGNE_TELE_ATTRIBUTE */": re.search(r"const val ARDOUGNE_TELE_ATTRIBUTE = \"[^\"]*\"", plague).group(),
     }

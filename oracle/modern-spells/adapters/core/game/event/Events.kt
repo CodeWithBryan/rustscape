@@ -18,6 +18,9 @@ data class TeleportEvent(val type: TeleportType, val method: TeleportMethod, val
 data class SpellCastEvent(val spellBook: SpellBook, val spellId: Int, val target: Node? = null) : Event {
     override fun describe() = row("SpellCastEvent", spellBook.name, spellId, target?.id)
 }
+data class SpellbookChangeEvent(val oldSpellBook: SpellBook, val newSpellBook: SpellBook, val source: core.game.node.entity.player.link.SpellBookManager.SpellbookChangeSource) : Event {
+    override fun describe() = row("SpellbookChangeEvent", oldSpellBook.name, newSpellBook.name, source.name)
+}
 data class ItemAlchemizationEvent(val itemId: Int, val isHigh: Boolean) : Event {
     override fun describe() = row("ItemAlchemizationEvent", itemId, isHigh)
 }
