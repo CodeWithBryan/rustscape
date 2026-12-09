@@ -35,6 +35,7 @@ public final class Oracle {
     private static Familiar prototype(String name) {
         MinotaurFamiliarNPC minotaurs = new MinotaurFamiliarNPC();
         CockatriceFamiliarNPC cockatrices = new CockatriceFamiliarNPC();
+        VoidFamiliarNPC voids = new VoidFamiliarNPC();
         switch (name) {
             case "SpiritWolfNPC": return new SpiritWolfNPC();
             case "ThornySnailNPC": return new ThornySnailNPC();
@@ -83,6 +84,17 @@ public final class Oracle {
             case "UnicornStallionNPC": return new UnicornStallionNPC();
             case "SpiritTzKihNPC": return new SpiritTzKihNPC();
             case "SmokeDevilNPC": return new SmokeDevilNPC();
+            case "RavenousLocustNPC": return new RavenousLocustNPC();
+            case "SpiritScorpionNPC": return new SpiritScorpionNPC();
+            case "GiantChinchompaNPC": return new GiantChinchompaNPC();
+            case "ForgeRegentNPC": return new ForgeRegentNPC();
+            case "SpiritSpiderNPC": return new SpiritSpiderNPC();
+            case "MacawNPC": return new MacawNPC();
+            case "FruitBatNPC": return new FruitBatNPC();
+            case "VoidRavagerNPC": return voids.new VoidRavagerNPC();
+            case "VoidShifterNPC": return voids.new VoidShifterNPC();
+            case "VoidSpinnerNPC": return voids.new VoidSpinnerNPC();
+            case "VoidTorcherNPC": return voids.new VoidTorcherNPC();
             case "SpiritCockatrice": return cockatrices.new SpiritCockatrice();
             case "SpiritGuthatrice": return cockatrices.new SpiritGuthatrice();
             case "SpiritZamatrice": return cockatrices.new SpiritZamatrice();
@@ -133,10 +145,15 @@ public final class Oracle {
             npc.key = extra;
             W.nodes.put(extra, npc);
         }
+        java.lang.reflect.Field shuffle = java.util.Collections.class.getDeclaredField("r");
+        shuffle.setAccessible(true);
+        shuffle.set(null, new java.util.Random(W.number("shuffleSeed", 0)));
+        if (W.state.get("fruitBat") != null) owner.attributes.put("fruit-bat", W.number("fruitBat", 0));
         if (W.flag("cutscene")) owner.attributes.put("in-cutscene", new CutscenePlugin());
         if (W.flag("wolfDial")) owner.attributes.put("wolf-dial", new DialoguePlugin());
         Familiar familiar = null;
         Node target = null;
+        Pulse last = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -184,10 +201,22 @@ public final class Oracle {
                         familiar.visualizeSpecialMove();
                         break;
                     case "pulse": {
-                        Pulse pulse = W.pulses.remove(0);
-                        value = pulse.pulse();
+                        last = W.pulses.remove(0);
+                        value = last.pulse();
                         break;
                     }
+                    case "again":
+                        value = last.pulse();
+                        break;
+                    case "adjust":
+                        familiar.adjustPlayerBattle(core.game.node.entity.combat.BattleState.declared());
+                        break;
+                    case "tick":
+                        familiar.familiarTick();
+                        break;
+                    case "attack":
+                        familiar.onAttack((core.game.node.entity.Entity) target);
+                        break;
                     default:
                         throw new IllegalArgumentException(String.valueOf(op.get("op")));
                 }

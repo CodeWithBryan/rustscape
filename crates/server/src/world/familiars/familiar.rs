@@ -98,6 +98,9 @@ pub struct State<H: Host> {
     pub combat_style: CombatStyle,
     /// A content class's `isPoisonImmune()` override returning true.
     pub poison_immune: bool,
+    /// The int fields a content class declares (`healDelay`, ...), by name;
+    /// an unset field is 0.
+    pub class_fields: std::collections::HashMap<&'static str, i32>,
 }
 
 /// One familiar object.
@@ -334,6 +337,7 @@ impl<H: Host> Familiar<H> {
             kind,
             combat_style: CombatStyle::Magic,
             poison_immune: false,
+            class_fields: std::collections::HashMap::new(),
         })))
     }
 
@@ -396,6 +400,13 @@ impl<H: Host> Familiar<H> {
     /// `setCharged(charged)`.
     pub fn set_charged(&self, charged: bool) {
         self.lock().charged = charged;
+    }
+    /// A content class's int field (0 until set).
+    pub fn class_field(&self, name: &'static str) -> i32 {
+        self.lock().class_fields.get(name).copied().unwrap_or(0)
+    }
+    pub fn set_class_field(&self, name: &'static str, value: i32) {
+        self.lock().class_fields.insert(name, value);
     }
     /// `charge()`.
     pub fn charge(&self) {

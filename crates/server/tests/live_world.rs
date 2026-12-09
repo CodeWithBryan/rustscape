@@ -1986,6 +1986,8 @@ async fn drive(
                 "familiarclasses" => familiar_classes_scenario(address, saves).await,
                 "familiarboosts" => familiar_boosts_scenario(address, saves).await,
                 "familiarsupport" => familiar_support_scenario(address, saves).await,
+                "familiarvoid" => familiar_void_scenario(address, saves).await,
+                "familiardrops" => familiar_drops_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
@@ -2111,6 +2113,8 @@ async fn drive(
     familiar_classes_scenario(address, saves).await;
     familiar_boosts_scenario(address, saves).await;
     familiar_support_scenario(address, saves).await;
+    familiar_void_scenario(address, saves).await;
+    familiar_drops_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
@@ -17711,6 +17715,282 @@ async fn familiar_support_scenario(address: std::net::SocketAddr, saves: &std::p
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// The combat classes of `specials/combat.rs` (docs/summoning.md): the
+/// spirit scorpion's Venom Shot charges it and answers false (the scroll is
+/// kept), a second cast says it is already charging; the giant chinchompa's
+/// Explode refuses outside combat; the void spinner's Call to Arms locks the
+/// owner and teleports them to the Void Knights' Outpost (2659, 2658) on
+/// the pulse's third run, using the scroll.
+async fn familiar_void_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famvoid",
+        [3088, 3228, 0],
+        &[
+            (0, 12055, 1),
+            (1, 12432, 5),
+            (2, 12800, 1),
+            (3, 12834, 5),
+            (4, 12780, 1),
+            (5, 12443, 5),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "famvoid").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // Spirit scorpion: Venom Shot charges it and answers false.
+    summon(&mut one, 12055, 6837, "the spirit scorpion summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        held(&one, 12432),
+        5,
+        "Venom Shot answers false: the scroll is kept ({:?})",
+        &one.messages[from..]
+    );
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "already charging", |c| {
+        said(c, from, "Your familiar is already charging its attack!")
+    })
+    .await;
+    eprintln!("famvoid: Venom Shot charged the scorpion");
+    dismiss(&mut one, 6837, "the spirit scorpion dismissed").await;
+
+    // Giant chinchompa: Explode outside combat.
+    summon(&mut one, 12800, 7353, "the giant chinchompa summoned").await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Explode refused", |c| {
+        said(
+            c,
+            from,
+            "Your familiar cannot fight whilst you are not in combat.",
+        )
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(held(&one, 12834), 5, "the explode scroll is kept");
+    eprintln!("famvoid: Explode refused out of combat");
+    dismiss(&mut one, 7353, "the giant chinchompa dismissed").await;
+
+    // Void spinner: Call to Arms.
+    summon(&mut one, 12780, 7333, "the void spinner summoned").await;
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the call to arms scroll used",
+        |c| held(c, 12443) == 4,
+    )
+    .await;
+    one.until_pinging(Duration::from_secs(15), "Call to Arms", |c| {
+        c.position() == [2659, 2658, 0]
+    })
+    .await;
+    assert_eq!(held(&one, 12443), 4, "the call to arms scroll is used");
+    eprintln!("famvoid: Call to Arms teleported to {:?}", one.position());
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The three dropping familiars (docs/summoning.md, "Three dropping
+/// classes"):
+/// - Macaw (12071): Herbcall uses a scroll and drops one grimy herb under
+///   the macaw five ticks later; a second cast within a minute is refused
+///   with the original's message and keeps the scroll.
+/// - Fruit bat (12033): Fruitfall uses a scroll (nine draws in ten drop a
+///   papaya around the owner four ticks later); a second cast before the
+///   owner's "fruit-bat" attribute passes answers false and keeps the
+///   scroll.
+/// - Spirit spider (12059): Egg Spawn uses a scroll (`random(8)` tries at
+///   red spiders' eggs around the owner).
+async fn familiar_drops_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famdrops",
+        [3088, 3228, 0],
+        &[
+            (0, 12071, 1),
+            (1, 12422, 5),
+            (2, 12033, 1),
+            (3, 12423, 5),
+            (4, 12059, 1),
+            (5, 12428, 5),
+        ],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "famdrops").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    // The ground items of the given ids within 3 tiles of the player.
+    let around = |c: &Client, ids: &[i32]| -> Vec<i32> {
+        let here = c.position();
+        let mut found = Vec::new();
+        for dx in -3..=3 {
+            for dy in -3..=3 {
+                found.extend(
+                    c.ground_ids([here[0] + dx, here[1] + dy, here[2]])
+                        .into_iter()
+                        .filter(|id| ids.contains(id)),
+                );
+            }
+        }
+        found
+    };
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+    const HERBS: [i32; 15] = [
+        249, 251, 253, 255, 257, 2998, 12172, 259, 261, 263, 3000, 265, 2481, 267, 269,
+    ];
+
+    // Macaw: Herbcall, then the one-minute refusal.
+    summon(&mut one, 12071, 6851, "the macaw summoned").await;
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Herbcall", |c| {
+        held(c, 12422) == 4 && !around(c, &HERBS).is_empty()
+    })
+    .await;
+    eprintln!("famdrops: Herbcall dropped {:?}", around(&one, &HERBS));
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Herbcall refused", |c| {
+        said(
+            c,
+            from,
+            "You must wait one minute until using the macaws special again.",
+        )
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        held(&one, 12422),
+        4,
+        "the refused Herbcall keeps its scroll"
+    );
+    dismiss(&mut one, 6851, "the macaw dismissed").await;
+
+    // Fruit bat: Fruitfall, and a second cast before the attribute passes.
+    summon(&mut one, 12033, 6817, "the fruit bat summoned").await;
+    let masks = one.npc_masks.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Fruitfall", |c| {
+        held(c, 12423) == 4
+    })
+    .await;
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.pump(Duration::from_secs(4)).await;
+    assert_eq!(
+        held(&one, 12423),
+        4,
+        "Fruitfall within five ticks answers false and keeps its scroll"
+    );
+    // animate(8320), then animate(8321, 3): a world pulse three ticks
+    // later, so both animations reach the client, each with delay 0.
+    let anims: Vec<[i32; 2]> = one.npc_masks[masks..]
+        .iter()
+        .filter_map(|(_, m)| m.animation)
+        .filter(|[a, _]| *a == 8320 || *a == 8321)
+        .collect();
+    assert_eq!(
+        anims,
+        vec![[8320, 0], [8321, 0]],
+        "Fruitfall's animation, then the delayed splatter"
+    );
+    eprintln!(
+        "famdrops: Fruitfall dropped {:?}",
+        around(&one, &[5972, 2108, 2114, 2102, 2120, 1963])
+    );
+    dismiss(&mut one, 6817, "the fruit bat dismissed").await;
+
+    // Spirit spider: Egg Spawn.
+    summon(&mut one, 12059, 6841, "the spirit spider summoned").await;
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Egg Spawn", |c| {
+        held(c, 12428) == 4
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    eprintln!("famdrops: Egg Spawn dropped {:?}", around(&one, &[223]));
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// The incubator (docs/summoning.md, "The incubator"): Yanille's incubator
 /// (28352 at 2581, 3079, the one the cache's map places; varbit 4221 shows
 /// the "Take-egg"/"Inspect" incubator 28359 when it is 1).
@@ -23394,6 +23674,203 @@ async fn house_chapel_part(
         "the offerings' experience",
         None,
         |s| s["skills"][5]["experience"] == "27.0",
+    )
+    .await;
+    house_door_part(address, saves, name, exit).await;
+}
+
+/// ConstructionDoorPlugin: with a parlour east of the garden, the character
+/// enters the house outside building mode, so the parlour's west door space
+/// is the basic wood style's pair of doors (13101 and 13100). "Open" on the
+/// first swings both open (13103 and 13102, `DoorActionHandler.open` with
+/// the plugin's replacement ids) and the character walks from the garden
+/// into the parlour through the doorway.
+async fn house_door_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    write_save_with(&players, name, name, exit, &[], |save| {
+        let parlour = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "0",
+            "rotation": "0", "hotspots": []});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(parlour);
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house")
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The garden is the region's chunk (4, 3); the parlour is (5, 3).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let from = one.loc_changes.len();
+    one.send(scenery_option(1, 13101, bx + 40, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the parlour's doors open", |c| {
+        let seen = |id: i32| c.loc_changes[from..].iter().any(|(_, _, i)| *i == Some(id));
+        seen(13102) && seen(13103)
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    eprintln!(
+        "{name}: the parlour's doors opened: {:?}",
+        &one.loc_changes[from..]
+    );
+    let inside = [bx + 42, by + 27, at[2]];
+    one.send(actions::worldspace_walk(inside[0], inside[1], false))
+        .await;
+    let steps = track_walk(&mut one, Duration::from_secs(15), inside).await;
+    assert_eq!(
+        steps.last(),
+        Some(&inside),
+        "{name}: walks from the garden into the parlour: {steps:?}"
+    );
+    eprintln!("{name}: walked into the parlour: {steps:?}");
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the logout after the doors",
+        None,
+        |_| true,
+    )
+    .await;
+    house_study_part(address, saves, name, exit).await;
+}
+
+/// LecternPlugin and TeleTabInterface: with a study east of the garden (a
+/// mahogany eagle lectern), Magic 70 and the materials of one Varrock
+/// tablet, the character opens the study's doors, studies the lectern (the
+/// tablet interface 400 opens two ticks later) and presses the Varrock tablet (button 15): the
+/// soft clay and runes are taken, the tablet (8007) made and the save holds
+/// 35 Magic experience.
+async fn house_study_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let items = [(0, 1761, 1), (1, 563, 1), (2, 554, 1), (3, 556, 3)];
+    write_save_with(&players, name, name, exit, &items, |save| {
+        let study = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "10",
+            "rotation": "0", "hotspots": [{"hotspotIndex": "1", "decorationIndex": "5"}]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(study);
+        save["skills"][6]["static"] = Value::String("70".into());
+        save["skills"][6]["dynamic"] = Value::String("70".into());
+        save["skills"][6]["experience"] = Value::String("0.0".into());
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t == "Go to your house")
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The study is the region's chunk (5, 3); its lectern hotspot is (2, 2),
+    // behind the study's closed west doors.
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let from = one.loc_changes.len();
+    one.send(scenery_option(1, 13101, bx + 40, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the study's doors open", |c| {
+        c.loc_changes[from..]
+            .iter()
+            .any(|(_, _, i)| *i == Some(13103))
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    let frames = one.frames.len();
+    one.send(scenery_option(1, 13647, bx + 42, by + 26)).await;
+    one.until_pinging(Duration::from_secs(20), "the tablet interface", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 400)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    eprintln!("{name}: studied the mahogany eagle lectern");
+    one.send(button(400, 15)).await;
+    one.until_pinging(Duration::from_secs(20), "the Varrock tablet", |c| {
+        let inventory = c.containers.get(&93).cloned().unwrap_or_default();
+        inventory.values().any(|(id, _)| *id == 8007)
+            && !inventory.values().any(|(id, _)| *id == 1761)
+    })
+    .await;
+    eprintln!("{name}: made a Varrock tablet");
+    one.pump(Duration::from_millis(1200)).await;
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the tablet's experience",
+        None,
+        |s| s["skills"][6]["experience"] == "35.0",
     )
     .await;
 }
