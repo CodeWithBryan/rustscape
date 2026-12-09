@@ -2005,6 +2005,7 @@ async fn drive(
                 "farming" => farming_scenario(address, saves).await,
                 "patchzone" => patch_zone_scenario(address, saves).await,
                 "hunter" => hunter_scenario(address, saves).await,
+                "puro" => puro_scenario(address, saves).await,
                 "slayer" => slayer_scenario(address, saves).await,
                 "slayercombat" => slayer_combat_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
@@ -2131,6 +2132,7 @@ async fn drive(
     farming_scenario(address, saves).await;
     patch_zone_scenario(address, saves).await;
     hunter_scenario(address, saves).await;
+    puro_scenario(address, saves).await;
     slayer_scenario(address, saves).await;
     slayer_combat_scenario(address, saves).await;
     for name in dialogue_scenarios() {
@@ -10827,6 +10829,101 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     falconry_part(address, &players).await;
     matthias_part(address, saves).await;
     impling_spawn_part(address, &players).await;
+}
+
+/// Puro Puro (docs/hunter.md): [`puro_part`].
+async fn puro_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    puro_part(address, &players).await;
+}
+
+/// Puro Puro (PuroPuroPlugin, docs/hunter.md): `puroman` (Hunter 99, a jar
+/// generator at its full charge) logs in beside the maze's first wheat set
+/// (2606,4329 and 2606,4328), with the impling scroll. The "puro puro"
+/// zone's `enter` spawns the 35
+/// wheat sets (wheat 25021 added at the first set's tiles). The jar
+/// generator's options run PuroOptionHandler ("Butterfly-jar" makes a
+/// butterfly jar, 10012, and "Impling-jar" an impling jar, 11260). The
+/// wheat's "Push-through" (its fifth option in the cache) is taken by the
+/// zone's `interact` (pushThrough): a push message and the forced move past
+/// it, or the object in the way. The scroll's "Toggle-view" opens its
+/// overlay (169).
+async fn puro_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let name = "puroman";
+    let mut puro = hunter_login(
+        address,
+        players,
+        name,
+        [2605, 4329, 0],
+        &[(0, 11258, 1), (1, 11273, 1)],
+    )
+    .await;
+    puro.until_pinging(Duration::from_secs(10), "the wheat spawned", |c| {
+        hunter_added(c, 0, [2606, 4329, 0], 25021) && hunter_added(c, 0, [2606, 4328, 0], 25021)
+    })
+    .await;
+    eprintln!("{name} sees the wheat spawned by the zone's enter");
+    // The cache's first option is "Butterfly-jar", the third "Impling-jar".
+    for (option, jar, made) in [
+        (1, 10012, "Your jar generator generates a butterfly jar."),
+        (3, 11260, "Your jar generator generates a impling jar."),
+    ] {
+        let from = puro.messages.len();
+        let frame = if option == 1 {
+            item_option1(11258, 0)
+        } else {
+            item_option3(11258, 0)
+        };
+        puro.send(frame).await;
+        puro.until_pinging(Duration::from_secs(5), "a generated jar", |c| {
+            hunter_said(c, from, made) && hunter_amount(c, jar) == 1
+        })
+        .await;
+        // The generator's lock (5 ticks).
+        puro.pump(Duration::from_secs(4)).await;
+    }
+    eprintln!("{name}'s jar generator made a butterfly jar and an impling jar");
+    // The impling scroll's "Toggle-view" (its first option) inside the zone
+    // opens the overlay 169.
+    let opened = puro.opened.len();
+    puro.send(item_option1(11273, 1)).await;
+    puro.until_pinging(Duration::from_secs(5), "the scroll's overlay", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 169)
+    })
+    .await;
+    eprintln!("{name}'s impling scroll opened its overlay");
+    let pushed = [
+        "You use your strength to push through the wheat.",
+        "You use your strength to push through the wheat. It's hard work though.",
+        "An object on the other side is in your way.",
+    ];
+    let from = puro.messages.len();
+    for attempt in 0..3 {
+        puro.send(scenery_option(5, 25021, 2606, 4329)).await;
+        puro.pump_pinging(&mut Instant::now(), Duration::from_secs(4))
+            .await;
+        let said: Vec<&String> = puro.messages[from..].iter().map(|(_, m)| m).collect();
+        eprintln!("{name}'s push attempt {attempt}: {said:?}");
+        if pushed.iter().any(|line| hunter_said(&puro, from, line)) {
+            break;
+        }
+    }
+    assert!(
+        pushed.iter().any(|line| hunter_said(&puro, from, line)),
+        "{name}'s pushThrough"
+    );
+    let said: Vec<&String> = puro.messages[from..].iter().map(|(_, m)| m).collect();
+    eprintln!("{name} pushed at the wheat: {said:?}");
+    if !hunter_said(&puro, from, pushed[2]) {
+        // forceMove to the tile past the wheat (east of 2606,4329).
+        puro.until_pinging(Duration::from_secs(10), "through the wheat", |c| {
+            c.position() == [2607, 4329, 0]
+        })
+        .await;
+        eprintln!("{name} is through the wheat at 2607,4329");
+    }
+    puro.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// ImplingController (docs/hunter.md): its first tick made one low-tier

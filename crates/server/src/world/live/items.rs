@@ -85,6 +85,7 @@ pub mod patch_zone;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
+pub mod puro;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
@@ -1107,6 +1108,15 @@ impl item_option::Context for Ctx<'_> {
                 .hunter_item_option(&p, target, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_puro_option(&h) {
+            // PuroOptionHandler.handle(player, item, option) (super::items::puro).
+            let p = self.player_of(player)?;
+            let item = Self::item(node)?;
+            return self
+                .0
+                .puro_item_option(&p, item, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_hunter_item_plugin(&h) {
             // HunterItemPlugin.handle(player, item, option) (super::items::hunter).
             let p = self.player_of(player)?;
@@ -1829,6 +1839,14 @@ impl listeners::Context for Ctx<'_> {
                 return Err(listeners::Error::Type);
             };
             return self.0.werewolf_on(&listener, &player, object).map_err(lerr);
+        }
+        // CropCircleController's listeners (super::puro).
+        if let Some(listener) = f.value::<puro::CropListener>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self
+                .0
+                .crop_listener_on(*listener, &player)
+                .map_err(|e| listeners::Error::Binding(format!("{e:?}")));
         }
         // BrimhavenListeners' handlers (super::agility).
         if let Some(listener) = f.value::<agility::BrimListener>() {

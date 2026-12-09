@@ -381,9 +381,34 @@ Deviations, by name:
   state (as the `hunter` attribute is), not the NPC's attribute map.
 - ImplingLoot's tables (with their random insert positions) are made at
   the first jar looted, not at the class scan.
-- The "puro puro" zone (PuroPuroPlugin) is not registered: an impling
-  caught inside Puro Puro's region (10307) is refused by name where its
-  experience asks the zone.
+- Puro Puro (`world/live/items/puro.rs`, live_world `puro`): PuroPuroPlugin
+  is installed after HunterPlugin when the class scan names it (the "puro
+  puro" zone, SAFE, on region 10307 with its uid; the option handler's five
+  keys; CropCircleController's three scenery listeners). The zone's `enter`
+  and `leave` come from the zone monitors (an impling's experience now asks
+  the real zone); its `interact` on the six wheat ids is
+  `content_zones::Decision::Puro`, run with the whole world right after the
+  scenery option (as BrimhavenArena's), and refused from an
+  InteractionListeners arrival. Deviations, by name: PULSE, the wheat
+  pulses and ImpDefenderBehavior's TryReleasePulse run on the content tick
+  at CropCircleController's place among the tick listeners (after
+  ImplingController), not on the world pulser or the NPC's pulse manager;
+  the spawned imp defenders' onCreation runs once at the first such call
+  (the zone is configured after the NPC spawn, so the start-up NPCs enter
+  it when they first move, not during NPCSpawner); ImpDefenderBehavior's
+  tick runs before the NPC kernel (as the impling behaviours');
+  `RegionManager.getLocalPlayers(location, 2)` is the players within two
+  tiles in node order; Kotlin's `Array.random()` and `randomDouble` draw the
+  world thread's ThreadLocalRandom, `ZoneBorders.getRandomLoc` the
+  start-up generators' unseeded constructions. Refused by name:
+  ElnockInquisitorDialogue's `openShop` (Elnock's "trade"). Not run:
+  CropCircleController's login listener stays the login's named skip
+  (`GameWorld.loginListeners`), since world_login pins the original's
+  stand-in packet for it; the live scenario covers the zone's `enter`
+  (the wheat spawned), the jar generator's "Butterfly-jar" and
+  "Impling-jar", the impling scroll's "Toggle-view" (overlay 169) and the
+  wheat's "Push-through" (the message and the forced move past it), not
+  the crop circle's listeners or the defenders.
 - The magic box's positioned graphic is
   `Live::send_positioned_graphic` (`live/graphics.rs`, the telekinetic
   grab's packet). HunterNPC's `tick` (after the NPC's own tick, in
@@ -468,13 +493,10 @@ tick before the kernel, onRespawn right after the walking call), and the
 ## Not ported
 
 `CommonKebbitWest` (an empty class in the original),
-`ImpBoxListener` (the imp-in-a-box's banking), and Puro Puro
-(`content/minigame/puropuro`: PuroPuroPlugin's zone, the wheat walls and
-the impling's teleport in and out, CropCircleController, ImpDefenderBehavior,
-ElnockInquisitorDialogue's exchange, FairyAerykaDialogue and
-WanderingImplingDialogue), so the "puro puro" zone is still refused by
-name where an impling catch asks it; Puro Puro's spawned implings and
-spawners do run the impling behaviours live. Rabbit snares catch nothing in the original
+`ImpBoxListener` (the imp-in-a-box's banking), and Puro Puro's
+ElnockInquisitorDialogue (the dialogue and its exchange interface, so
+Elnock's "trade" is refused by name) and CropCircleController's login
+message (see "Live world"). Rabbit snares catch nothing in the original
 (`Traps.RABBIT_SNARE` lists no NPC node). A successful bait or smoke (`TrapWrapper.bait`,
 `smoke`) is not reachable through HuntingItemUseWithHandler in the
 original (the owner is refused, anyone else fails), so only the corpus

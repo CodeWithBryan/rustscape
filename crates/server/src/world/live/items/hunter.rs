@@ -22,8 +22,7 @@
 //! a global item option, and "loot" on the butterfly and impling jars) is an
 //! item option handler; ImplingJarListener's "loot" is an InteractionListener
 //! on the impling jars (it comes before HunterItemPlugin's "loot").
-//! Not ported, refused by name: FalconryActivityPlugin, the magic box's
-//! positioned graphic, the Puro Puro zone (PuroPuroPlugin).
+//! The Puro Puro zone (PuroPuroPlugin) is `items::puro`.
 use super::{
     super::{ground_items::World, host::Live},
     Ctx, Node, P,
@@ -100,6 +99,8 @@ pub struct HunterState {
     pub falconry: super::falconry::FalconryState,
     /// The impling classes (`items::implings`).
     pub implings: super::implings::ImplingState,
+    /// Puro Puro (`items::puro`).
+    pub puro: super::puro::PuroState,
 }
 
 /// A trap owner's static Hunter and Summoning levels and which of the
@@ -1226,8 +1227,6 @@ impl Net<'_> {
         self.live.inner.state.retain_node(node).map(P).map_err(fail)
     }
 }
-/// Puro Puro's region (`PuroPuroPlugin`'s zone covers it).
-const PURO_PURO_REGION: i32 = 10307;
 
 impl bnet::Host for Net<'_> {
     type Player = usize;
@@ -1335,18 +1334,10 @@ impl bnet::Host for Net<'_> {
     }
     fn in_zone(&mut self, p: &usize, name: &str) -> Result<bool> {
         let player = self.p(*p)?;
-        let inside = self
-            .live
+        self.live
             .monitor(&player.0)
             .is_in_zone(Some(name))
-            .map_err(fail)?;
-        if !inside && name == bnet::PURO_PURO {
-            let [x, y, _] = Host::player_location(&mut self.hunt(), p)?;
-            if crate::world::zone_claims::region_id(x, y) == PURO_PURO_REGION {
-                return refuse("PuroPuroPlugin (the \"puro puro\" zone)");
-            }
-        }
-        Ok(inside)
+            .map_err(fail)
     }
     fn animation_duration(&mut self, id: i32) -> Result<i32> {
         Host::animation_duration(&mut self.hunt(), id)

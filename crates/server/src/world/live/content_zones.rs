@@ -358,6 +358,10 @@ pub enum Decision {
     /// and answers true: its `interact` runs with the whole world
     /// (super::items::agility), right after the caller.
     Arena,
+    /// PuroPuroPlugin takes the wheat (its six ids, every option, by
+    /// `getId()`): `pushThrough` runs with the whole world
+    /// (super::items::puro), right after the caller.
+    Puro,
 }
 
 /// VarrockGuardSignpost's zone's effect, a named skip.
@@ -439,6 +443,14 @@ pub fn decide_for(
                 .any(|&id| id == target.id || target.wrapper == Some(id))
         {
             return Decision::Arena;
+        }
+        // PuroPuroPlugin is ported (super::items::puro): a player's option
+        // on the wheat pushes through it and answers true.
+        if scenery
+            && row.interact == crate::world::hunter::puro::PLUGIN_CLASS
+            && crate::world::hunter::puro::PUSH_IDS.contains(&target.id)
+        {
+            return Decision::Puro;
         }
         let Some(rule) = rule(row.interact) else {
             return Decision::Refused(format!(
@@ -623,6 +635,16 @@ pub fn scenery_interact(
             not_ported.skip(what);
             Ok(false)
         }
+        Decision::Puro => match arena {
+            Some((deferred, player)) => {
+                deferred.push(super::walk::Deferred::PuroPush(player, object.clone()));
+                Ok(true)
+            }
+            None => Err(
+                "not ported in the live world: PuroPuroPlugin.interact from an InteractionListeners arrival"
+                    .into(),
+            ),
+        },
         Decision::Arena => match arena {
             Some((deferred, player)) => {
                 deferred.push(super::walk::Deferred::BrimInteract(player, object.clone()));
@@ -683,6 +705,9 @@ pub fn entity_interact(
         Decision::Swap(_) => Err(format!("unexpected trapdoor swap for a {kind:?} target")),
         Decision::Arena => Err(format!(
             "unexpected BrimhavenArena take of a {kind:?} target"
+        )),
+        Decision::Puro => Err(format!(
+            "unexpected PuroPuroPlugin take of a {kind:?} target"
         )),
     }
 }
