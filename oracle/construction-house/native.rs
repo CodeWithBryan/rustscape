@@ -15,13 +15,18 @@ use rs09_server::{
         chunk::HandleChunk,
         construction::{
             self, Error, Manager, Result,
+            bedroom::{self, Bedroom},
             build::{Builder, Regions, dynamic_error},
             chapel::{self, Chapel, Offering},
             furnish::{self, BuildPulse, Furnish, Spot},
+            portal::{self, Portals},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
+            seats::{self, SeatPulse, Seats},
             servant::{self, Expression, Fetch, Return, Servants, Speaker, Talk},
+            stairs::{self, Nfroom, Stairs},
             study::{self, Study, StudyPulse, TabletPulse, TelescopePulse},
             visit::{self, House, Visit},
+            workshop::{self, Arrival, Script, Workshop},
         },
         doors::{self, Location},
         dynamic_region as dynamic, dynamic_scene, ground_item,
@@ -187,6 +192,14 @@ enum Pending {
     Tablets(String, TabletPulse),
     /// TelescopePlugin's Pulse(2, player), with the ticks passed.
     Telescope(String, TelescopePulse, i32),
+    /// ClimbPohLadder's Pulse(1) on the world pulser: the climb's plane
+    /// difference and the ladder.
+    Climb(String, i32, doors::Handle),
+    /// ChairBenchPlugin$1 on the player's pulse manager, with the ticks
+    /// passed.
+    Seat(String, SeatPulse, i32),
+    /// FireplacePlugin$1 on the world pulser, with the ticks passed.
+    Fire(String, doors::Handle, i32),
 }
 
 /// A servant NPC (the Servant object of a house's manager).
@@ -261,7 +274,30 @@ pub struct Model {
     chapel: bool,
     random_between: Option<i32>,
     study: bool,
+    /// PortalChamberPlugin and its dialogues registered.
+    portal: bool,
     star_ticks: i32,
+    /// The "desertTreasure" answer.
+    desert_treasure: bool,
+    /// WorkbenchListeners, FlatpackListener and StaySeated registered, the
+    /// case's answers and Support's tick model: the queued scripts (player,
+    /// script, stage, wait), the forceMoves and the seated timers.
+    workshop: bool,
+    /// StaircasePlugin (with its dialogues) registered; the interpreters'
+    /// actions (player, position, plane).
+    stairs: bool,
+    /// ChairBenchPlugin and FireplacePlugin registered.
+    seats: bool,
+    /// ClockPlugin, ShavingStandHandler, WardrobeHandler and CombatRing
+    /// registered; the minute the case's "minute" op set.
+    bedroom: bool,
+    minute: i32,
+    actions: Vec<(String, [i32; 2], i32)>,
+    answers: Value,
+    scripts: Vec<(String, Script, i32, i32)>,
+    moves: Vec<(String, Location, Arrival)>,
+    timers: std::collections::BTreeSet<String>,
+    close_listeners: bool,
 }
 
 /// The open dialogue plugin.
@@ -271,6 +307,14 @@ enum Dialogue {
     Room(Box<RoomBuild>),
     Removal(Removal),
     Servant(Talk<String>),
+    /// DirectPortalDialogue.
+    Direct,
+    /// PortalChamberDialogue at its stage.
+    Chamber(i32),
+    /// ClimbPohLadder with its ladder.
+    Climb(doors::Handle),
+    /// StaircasePlugin's BuildDialogue.
+    Nfroom(Box<Nfroom>),
 }
 macro_rules! world {
     ($m:expr) => {
@@ -547,6 +591,31 @@ impl Model {
                                 Ok(false) => self.queue.push(Pending::Tablets(name, pulse)),
                                 Err(_) => self.rest.events.push(json!(["stackTrace"])),
                             },
+                            Pending::Seat(name, pulse, passed) => {
+                                if passed + 1 < 2 {
+                                    self.queue.push(Pending::Seat(name, pulse, passed + 1));
+                                    continue;
+                                }
+                                match pulse.pulse(self, &name) {
+                                    Ok(false) => self.queue.push(Pending::Seat(name, pulse, 0)),
+                                    Ok(true) => {}
+                                    Err(_) => self.rest.events.push(json!(["stackTrace"])),
+                                }
+                            }
+                            Pending::Fire(name, object, passed) => {
+                                if passed + 1 < 2 {
+                                    self.queue.push(Pending::Fire(name, object, passed + 1));
+                                    continue;
+                                }
+                                if seats::fire_pulse(self, &name, &object).is_err() {
+                                    self.rest.events.push(json!(["stackTrace"]));
+                                }
+                            }
+                            Pending::Climb(name, dz, object) => {
+                                if stairs::climb(self, &name, dz, &object).is_err() {
+                                    self.rest.events.push(json!(["stackTrace"]));
+                                }
+                            }
                             Pending::Telescope(name, pulse, passed) => {
                                 if passed + 1 < 2 {
                                     self.queue.push(Pending::Telescope(name, pulse, passed + 1));
@@ -607,8 +676,36 @@ impl Model {
                             }
                         }
                     }
+                    if self.workshop {
+                        self.workshop_tick()?;
+                    }
                 }
                 json!(self.queue.len())
+            }
+            "use" => {
+                // FlatpackListener's onUseWith(SCENERY) on every hotspot
+                // object, if the item is a flatpack.
+                let object = self.object_arg(a)?.ok_or(Error::Null)?;
+                let id = object.read().id;
+                let item = num(&a["item"]);
+                if !self.workshop
+                    || !workshop::hotspot_objects().contains(&id)
+                    || !workshop::flatpacks().contains(&item)
+                {
+                    return Ok(Value::Null);
+                }
+                json!(workshop::use_flatpack(self, &p, item, &object)?)
+            }
+            "close" => {
+                let interface = num(&a["interface"]);
+                if !self.close_listeners {
+                    return Ok(Value::Null);
+                }
+                match interface {
+                    workshop::WORKBENCH_INTERFACE => json!(workshop::workbench_closed(self, &p)?),
+                    furnish::BUILD_INTERFACE => json!(workshop::build_closed(self, &p)?),
+                    _ => Value::Null,
+                }
             }
             "option" => {
                 let object = self.object_arg(a)?;
@@ -622,6 +719,13 @@ impl Model {
                 }
                 if interface == study::TABLET_INTERFACE {
                     return Ok(json!(study::button(self, &p, num(&a["button"]))?));
+                }
+                if interface == workshop::WORKBENCH_INTERFACE {
+                    return Ok(json!(workshop::category_button(
+                        self,
+                        &p,
+                        num(&a["button"])
+                    )?));
                 }
                 assert_eq!(
                     interface, 396,
@@ -642,6 +746,55 @@ impl Model {
                 // Without the room dialogues the open dialogue is dropped
                 // before `handle`; with them it stays open unless `end()`
                 // closes it (also when `handle` throws).
+                if let Dialogue::Direct | Dialogue::Chamber(_) = dialogue {
+                    // Kept open unless `end()` closes it or another opens.
+                    self.ended = false;
+                    let stage = match dialogue {
+                        Dialogue::Chamber(stage) => Some(stage),
+                        _ => None,
+                    };
+                    let handled = match stage {
+                        Some(stage) => portal::chamber_handle(self, &name, stage, button).map(Some),
+                        None => portal::direct_handle(self, &name, button).map(|()| None),
+                    };
+                    if !self.ended && self.dialogue.is_none() {
+                        let next = match &handled {
+                            Ok(next) => *next,
+                            Err(_) => stage,
+                        };
+                        self.dialogue =
+                            Some((name, next.map_or(Dialogue::Direct, Dialogue::Chamber)));
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
+                if let Dialogue::Climb(ladder) = &dialogue {
+                    // Kept open unless `end()` closes it.
+                    self.ended = false;
+                    let ladder = ladder.clone();
+                    let handled = stairs::climb_handle(self, &name, &ladder, button);
+                    if !self.ended && self.dialogue.is_none() {
+                        self.dialogue = Some((name, dialogue));
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
+                if let Dialogue::Nfroom(build) = &mut dialogue {
+                    self.ended = false;
+                    let handled = build.handle(self, &name, button);
+                    match handled {
+                        Ok(Next::End) => {
+                            self.emit("dialogueEnd", vec![json!(name)]);
+                        }
+                        _ => {
+                            if self.dialogue.is_none() {
+                                self.dialogue = Some((name, dialogue));
+                            }
+                        }
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
                 if let Dialogue::Servant(talk) = &mut dialogue {
                     self.ended = false;
                     let handled = talk.handle(self, &name, button);
@@ -658,9 +811,15 @@ impl Model {
                     }
                     Dialogue::Room(build) => build.handle(self, &name, button),
                     Dialogue::Removal(removal) => removal.handle(self, &name, button),
-                    Dialogue::Servant(_) => unreachable!(),
+                    Dialogue::Servant(_)
+                    | Dialogue::Direct
+                    | Dialogue::Chamber(_)
+                    | Dialogue::Climb(_)
+                    | Dialogue::Nfroom(_) => {
+                        unreachable!()
+                    }
                 };
-                let keep = self.rooms && self.dialogue.is_none();
+                let keep = (self.rooms || self.stairs) && self.dialogue.is_none();
                 match next {
                     Err(e) => {
                         if keep {
@@ -744,6 +903,16 @@ impl Model {
                 let id = object.read().id;
                 if chapel::BURNERS.contains(&id) && a["option"] == "light" {
                     json!(chapel::light(self, &p, &object)?)
+                } else if self.workshop
+                    && workshop::WORKBENCHES.contains(&id)
+                    && a["option"] == "work-at"
+                {
+                    json!(workshop::work_at(self, &p, &object)?)
+                } else if self.workshop
+                    && workshop::WORKBENCHES.contains(&id)
+                    && a["option"] == "upgrade"
+                {
+                    json!(workshop::upgrade(self, &p, &object)?)
                 } else {
                     Value::Null
                 }
@@ -759,6 +928,26 @@ impl Model {
                 }
                 if self.study && study::TELESCOPES.contains(&id) && option == "observe" {
                     return Ok(json!(study::observe(self, &p, &object)?));
+                }
+                if self.bedroom && bedroom::registered(id, option) {
+                    return Ok(json!(bedroom::handle(self, &p, &object, option)?));
+                }
+                if self.seats && seats::registrations().contains(&(id, option)) {
+                    return Ok(json!(if option == "light" {
+                        seats::light(self, &p, &object)?
+                    } else {
+                        seats::sit(self, &p, &object)?
+                    }));
+                }
+                if self.stairs && stairs::registered(id, option) {
+                    return Ok(json!(stairs::handle(self, &p, &object, option)?));
+                }
+                if self.portal {
+                    return Ok(if portal::registered(id, option) {
+                        json!(portal::handle(self, &p, &object, option)?)
+                    } else {
+                        Value::Null
+                    });
                 }
                 let registered = !self.study
                     && construction::door::registrations()
@@ -776,6 +965,39 @@ impl Model {
                 } else {
                     Value::Null
                 }
+            }
+            "action" => {
+                // PacketProcessor's ContinueOption with no open dialogue:
+                // the player's first action, with the child id.
+                if self.dialogue.is_some() {
+                    return Ok(Value::Null);
+                }
+                let Some(at) = self.actions.iter().position(|(n, ..)| *n == p) else {
+                    return Ok(json!(false));
+                };
+                let (_, pos, z) = self.actions.remove(at);
+                stairs::removal_action(self, &p, pos, z, num(&a["button"]))?;
+                json!(true)
+            }
+            "minute" => {
+                self.minute = num(&a["value"]);
+                Value::Null
+            }
+            "stopPulses" => {
+                // PulseManager.clear: the named pulse class stopped.
+                let mut stopped = 0;
+                for pending in std::mem::take(&mut self.queue) {
+                    match pending {
+                        Pending::Seat(name, pulse, _)
+                            if a["class"] == json!(seats::SEAT_PULSE_CLASS) =>
+                        {
+                            stopped += 1;
+                            pulse.stop(self, &name)?;
+                        }
+                        other => self.queue.push(other),
+                    }
+                }
+                json!(stopped)
             }
             "face" => {
                 self.player(&p).direction = num(&a["direction"]);
@@ -1029,7 +1251,7 @@ impl Model {
                             .collect::<Vec<_>>()
                     );
                 }
-                if self.furnish || self.servants || self.chapel || self.study {
+                if self.furnish || self.servants || self.chapel || self.study || self.portal {
                     let items: Vec<_> = p
                         .inventory
                         .iter()
@@ -1435,8 +1657,7 @@ impl Visit for Model {
         Ok(())
     }
     fn unseat(&mut self, player: &String, forced: bool) -> Result<()> {
-        self.emit("unseat", vec![json!(player), json!(forced)]);
-        Ok(())
+        workshop::unseat(self, player, forced)
     }
     fn players_on(&mut self, region: &region::Handle, z: usize) -> Result<Vec<String>> {
         dynamic::assemble_player_list(region, z)
@@ -1477,6 +1698,9 @@ impl Visit for Model {
     }
     fn remove_timer(&mut self, player: &String, identifier: &str) -> Result<()> {
         self.emit("removeTimer", vec![json!(player), json!(identifier)]);
+        if identifier == visit::STAY_SEATED && self.timers.remove(player) {
+            workshop::removed(self, player)?;
+        }
         Ok(())
     }
     fn remove_all(&mut self, player: &String, item: i32, beast_of_burden: bool) -> Result<()> {
@@ -2127,10 +2351,23 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         ended: false,
         chapel: input["chapel"] == json!(true),
         study: input["study"] == json!(true),
+        portal: input["portal"] == json!(true),
         random_between: input["answers"]["randomBetween"].as_i64().map(|v| v as i32),
         star_ticks: input["answers"]["starTicks"]
             .as_i64()
             .map_or(0, |v| v as i32),
+        desert_treasure: input["answers"]["desertTreasure"] == json!(true),
+        workshop: input["workshop"] == json!(true),
+        stairs: input["stairs"] == json!(true),
+        seats: input["seats"] == json!(true),
+        bedroom: input["bedroom"] == json!(true),
+        minute: 0,
+        actions: Vec::new(),
+        answers: input["answers"].clone(),
+        scripts: vec![],
+        moves: vec![],
+        timers: Default::default(),
+        close_listeners: input["workshop"] == json!(true),
     };
     for p in input["players"].as_array().unwrap() {
         let name = p["name"].as_str().unwrap().to_owned();
@@ -2214,6 +2451,206 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         steps.push(Value::Object(s));
     }
     Value::Array(steps)
+}
+
+/// `String.hashCode()`.
+fn java_hash(text: &str) -> i32 {
+    text.encode_utf16()
+        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)))
+}
+
+impl Stairs for Model {
+    fn replace_transformed(
+        &mut self,
+        object: &doors::Handle,
+        id: i32,
+        ticks: Option<i32>,
+    ) -> Result<()> {
+        use rs09_server::world::scenery::{self, ReplaceMode};
+        let (location, shape, rotation) = {
+            let o = object.read();
+            (o.location.clone(), o.shape, o.rotation)
+        };
+        let mut world = world!(self);
+        let construct =
+            scenery::Context::construct(&mut world, id, location.clone(), shape, rotation)
+                .map_err(dynamic_error)?;
+        let Some(ticks) = ticks else {
+            scenery::replace(
+                &mut world,
+                Some(object),
+                Some(&construct),
+                Default::default(),
+            )
+            .map_err(dynamic_error)?;
+            return Ok(());
+        };
+        scenery::replace(
+            &mut world,
+            Some(object),
+            Some(&construct),
+            ReplaceMode::Temporary {
+                clip: true,
+                ticks: -1,
+            },
+        )
+        .map_err(dynamic_error)?;
+        let constructed = world
+            .object(location, id, -1)
+            .map_err(dynamic_error)?
+            .ok_or(Error::Null)?;
+        self.emit(
+            "submit",
+            vec![
+                json!("core.game.node.scenery.SceneryBuilder$2"),
+                json!(ticks),
+            ],
+        );
+        self.queue.push(Pending::Restore(constructed, 0, ticks));
+        Ok(())
+    }
+    fn plain_lines(&mut self, player: &String, lines: &[&str]) -> Result<()> {
+        self.emit(
+            "plainMessage",
+            vec![json!(player), json!(false), json!(lines)],
+        );
+        Ok(())
+    }
+    fn open_removal_at(&mut self, player: &String, pos: [i32; 2], plane: i32) -> Result<()> {
+        self.emit(
+            "openDialogue",
+            vec![
+                json!(player),
+                json!(rooms::REMOVAL_DIALOGUE),
+                json!([null, { "ints": pos }, plane]),
+            ],
+        );
+        self.dialogue = None;
+        if let Some(removal) = Removal::open(self, player, pos, Some(plane))? {
+            self.dialogue = Some((player.clone(), Dialogue::Removal(removal)));
+        }
+        Ok(())
+    }
+    fn add_removal_action(&mut self, player: &String, pos: [i32; 2], z: i32) -> Result<()> {
+        self.emit("addAction", vec![json!(player)]);
+        self.actions.push((player.clone(), pos, z));
+        Ok(())
+    }
+    fn open_climb_dialogue(&mut self, player: &String, object: &doors::Handle) -> Result<()> {
+        let house = self.entry_house(player)?.ok_or(Error::Null)?;
+        let label = format!("house:{}", self.owner_of(&house));
+        self.emit(
+            "openDialogue",
+            vec![
+                json!(player),
+                json!(stairs::CLIMB_DIALOGUE),
+                json!([{ "object": label }, Self::scenery_value(object)]),
+            ],
+        );
+        self.dialogue = Some((player.clone(), Dialogue::Climb(object.clone())));
+        stairs::climb_open(self, player)
+    }
+    fn open_build_dialogue(
+        &mut self,
+        player: &String,
+        mut build: Nfroom,
+        object: &doors::Handle,
+    ) -> Result<()> {
+        let room = build
+            .room
+            .as_ref()
+            .map(|_| json!({ "class": "content.global.skill.construction.Room" }));
+        self.emit(
+            "openDialogue",
+            vec![
+                json!(player),
+                json!(stairs::BUILD_DIALOGUE),
+                json!([
+                    build.plane,
+                    build.x,
+                    build.y,
+                    room,
+                    Self::scenery_value(object)
+                ]),
+            ],
+        );
+        self.dialogue = None;
+        let opened = build.open(self, player);
+        self.dialogue = Some((player.clone(), Dialogue::Nfroom(Box::new(build))));
+        opened
+    }
+    fn submit_climb(&mut self, player: &String, dz: i32, object: &doors::Handle) -> Result<()> {
+        let class = if dz > 0 {
+            stairs::CLIMB_UP_PULSE
+        } else {
+            stairs::CLIMB_DOWN_PULSE
+        };
+        self.emit("submit", vec![json!(class), json!(1)]);
+        self.queue
+            .push(Pending::Climb(player.clone(), dz, object.clone()));
+        Ok(())
+    }
+    fn end_stairs_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit("dialogueEnd", vec![json!(player)]);
+        self.ended = true;
+        self.dialogue = None;
+        Ok(())
+    }
+}
+
+impl Portals for Model {
+    fn close_single_tab(&mut self, player: &String) -> Result<()> {
+        self.emit("closeSingleTab", vec![json!(player)]);
+        Ok(())
+    }
+    fn dp_id(&mut self, player: &String) -> Result<i32> {
+        match self.players[player].attributes.get(portal::DP_ID) {
+            None => Ok(1),
+            Some(v) => v.as_i64().map(|v| v as i32).ok_or(Error::Cast),
+        }
+    }
+    fn set_dp_id(&mut self, player: &String, id: i32) -> Result<()> {
+        self.emit(
+            "setAttribute",
+            vec![json!(player), json!(portal::DP_ID), json!(id)],
+        );
+        self.player(player)
+            .attributes
+            .insert(portal::DP_ID.into(), json!(id));
+        Ok(())
+    }
+    fn ardougne_teleport(&mut self, player: &String) -> Result<bool> {
+        Study::ardougne_unlocked(self, player)
+    }
+    fn desert_treasure(&mut self, player: &String) -> Result<bool> {
+        let done = self.desert_treasure;
+        self.emit(
+            "questComplete",
+            vec![json!(player), json!("DESERT_TREASURE"), json!(done)],
+        );
+        Ok(done)
+    }
+    fn end_portal_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit("dialogueEnd", vec![json!(player)]);
+        self.ended = true;
+        self.dialogue = None;
+        Ok(())
+    }
+    fn open_direct_dialogue(&mut self, player: &String) -> Result<()> {
+        let key = (1 << 16) | java_hash(portal::DIRECT_DIALOGUE);
+        self.emit("openDialogueId", vec![json!(player), json!(key), json!([])]);
+        self.dialogue = Some((player.clone(), Dialogue::Direct));
+        portal::direct_open(self, player)
+    }
+    fn open_chamber_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit(
+            "openDialogueId",
+            vec![json!(player), json!(portal::CHAMBER_DIALOGUE), json!([])],
+        );
+        let stage = portal::chamber_open(self, player)?;
+        self.dialogue = Some((player.clone(), Dialogue::Chamber(stage)));
+        Ok(())
+    }
 }
 
 impl Study for Model {
@@ -2498,5 +2935,288 @@ impl Chapel for Model {
         );
         self.queue.push(Pending::Offering(player.clone(), pulse));
         Ok(())
+    }
+}
+
+impl Model {
+    /// Support.workshopTick: the scripts, the forceMoves, the timers.
+    fn workshop_tick(&mut self) -> Result<()> {
+        let count = self.scripts.len();
+        for _ in 0..count {
+            let (name, script, stage, wait) = self.scripts.remove(0);
+            if wait > 0 {
+                self.scripts.push((name, script, stage, wait - 1));
+                continue;
+            }
+            match workshop::script(self, &name, &script, stage)? {
+                workshop::Next::Stop => {}
+                workshop::Next::Delay(ticks) => {
+                    self.scripts
+                        .push((name, script, stage + 1, (ticks - 1).max(0)))
+                }
+            }
+        }
+        while !self.moves.is_empty() {
+            let (name, dest, arrival) = self.moves.remove(0);
+            self.place(&name, Some(dest));
+            workshop::arrived(self, &name, arrival)?;
+        }
+        let names: Vec<String> = self.timers.iter().cloned().collect();
+        for name in names {
+            if !self.timers.contains(&name) {
+                continue;
+            }
+            if !workshop::seated_tick(self, &name)? && self.timers.remove(&name) {
+                workshop::removed(self, &name)?;
+            }
+        }
+        Ok(())
+    }
+    fn answer_i32(&self, key: &str) -> Option<i32> {
+        self.answers[key].as_i64().map(|v| v as i32)
+    }
+}
+
+impl Workshop for Model {
+    fn int_attribute(&mut self, player: &String, key: &str) -> Result<Option<i32>> {
+        Ok(self.players[player]
+            .attributes
+            .get(key)
+            .and_then(Value::as_i64)
+            .map(|v| v as i32))
+    }
+    fn set_int_attribute(&mut self, player: &String, key: &str, value: i32) -> Result<()> {
+        self.set_attribute(player, key, json!(value));
+        Ok(())
+    }
+    fn set_bool_attribute(&mut self, player: &String, key: &str, value: bool) -> Result<()> {
+        self.set_attribute(player, key, json!(value));
+        Ok(())
+    }
+    fn selection(&mut self, player: &String) -> Result<Option<usize>> {
+        let name = self.players[player]
+            .attributes
+            .get(workshop::ATTRIBUTE_WORKBENCH_SELECTION)
+            .and_then(|v| v["buildHotspot"].as_str().map(str::to_owned));
+        Ok(name.and_then(|n| {
+            construction::tables::HOTSPOTS
+                .iter()
+                .position(|h| h.name == n)
+        }))
+    }
+    fn set_selection(&mut self, player: &String, hotspot: usize) -> Result<()> {
+        let name = construction::tables::HOTSPOTS[hotspot].name;
+        let key = workshop::ATTRIBUTE_WORKBENCH_SELECTION;
+        self.emit(
+            "setAttribute",
+            vec![
+                json!(player),
+                json!(key),
+                json!(format!("{{buildHotspot={name}}}")),
+            ],
+        );
+        self.player(player)
+            .attributes
+            .insert(key.into(), json!({ "buildHotspot": name }));
+        Ok(())
+    }
+    fn remove_attribute(&mut self, player: &String, key: &str) -> Result<()> {
+        self.emit("removeAttribute", vec![json!(player), json!(key)]);
+        self.player(player).attributes.remove(key);
+        Ok(())
+    }
+    fn scenery_id_at(&mut self, location: &Location) -> Result<Option<i32>> {
+        Ok(world!(self)
+            .object(location.clone(), -1, -1)
+            .map_err(dynamic_error)?
+            .map(|o| o.read().id))
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(self.answer_i32(&format!("duration{id}")).unwrap_or(1))
+    }
+    fn reward_xp(&mut self, _: &String, skill: i32, xp: f64) -> Result<()> {
+        self.emit(
+            "experience",
+            vec![json!(skill), json!(format!("{xp:.1}")), json!(false)],
+        );
+        Ok(())
+    }
+    fn amount(&mut self, player: &String, id: i32) -> Result<i32> {
+        Ok(self.players[player]
+            .inventory
+            .iter()
+            .flatten()
+            .filter(|(i, _)| *i == id)
+            .map(|(_, a)| a)
+            .sum())
+    }
+    fn queue(&mut self, player: &String, script: Script) -> Result<()> {
+        let strength = match script {
+            Script::OpenWorkbench => "WEAK",
+            _ => "SOFT",
+        };
+        self.emit(
+            "queueScript",
+            vec![json!(player), json!(0), json!(strength), json!(false)],
+        );
+        if self.workshop {
+            self.scripts.push((player.clone(), script, 0, 0));
+        }
+        Ok(())
+    }
+    fn force_move(
+        &mut self,
+        player: &String,
+        start: &Location,
+        dest: &Location,
+        direction: i32,
+        anim: i32,
+        arrival: Arrival,
+    ) -> Result<()> {
+        self.emit(
+            "forceMove",
+            vec![
+                json!(player),
+                coords(Some(start)),
+                coords(Some(dest)),
+                json!(0),
+                json!(30),
+                json!(construction::direction_name(direction)),
+                json!(anim),
+            ],
+        );
+        self.moves.push((player.clone(), dest.clone(), arrival));
+        Ok(())
+    }
+    fn register_seated(&mut self, player: &String) -> Result<()> {
+        self.emit(
+            "registerTimer",
+            vec![json!(player), json!(visit::STAY_SEATED)],
+        );
+        self.timers.insert(player.clone());
+        Ok(())
+    }
+    fn remove_seated(&mut self, player: &String) -> Result<bool> {
+        self.emit("removeTimerOf", vec![json!(player), json!("StaySeated")]);
+        Ok(self.timers.remove(player))
+    }
+    fn reset_animator(&mut self, player: &String) -> Result<()> {
+        self.emit("resetAnimator", vec![json!(player)]);
+        Ok(())
+    }
+    fn hostile_near(&mut self, player: &String) -> Result<bool> {
+        let at = self.players[player].location.clone();
+        self.emit("findLocalNPCs", vec![coords(at.as_ref()), json!(5)]);
+        Ok(self.answers["hostile"] == json!(true))
+    }
+    fn current_animation(&mut self, _: &String) -> Result<Option<i32>> {
+        Ok(self.answer_i32("animation"))
+    }
+    fn animation_finished(&mut self, _: &String) -> Result<bool> {
+        Ok(self.answers["animationFinished"] != json!(false))
+    }
+}
+
+impl Seats for Model {
+    fn force_movement(
+        &mut self,
+        player: &String,
+        start: Location,
+        destination: Location,
+        animation: i32,
+        direction: rs09_server::world::force_movement::Direction,
+    ) -> Result<()> {
+        self.emit(
+            "forceMovement",
+            vec![
+                json!(player),
+                coords(Some(&start)),
+                coords(Some(&destination)),
+                json!(seats::WALK_ANIMATION),
+                json!(animation),
+                json!(direction.name()),
+                json!(seats::WALKING_SPEED),
+                json!(seats::WALKING_SPEED),
+            ],
+        );
+        Ok(())
+    }
+    fn lock_interactions(&mut self, player: &String, ticks: i32) -> Result<()> {
+        self.emit("lockInteractions", vec![json!(player), json!(ticks)]);
+        Ok(())
+    }
+    fn unlock_interaction(&mut self, player: &String) -> Result<()> {
+        self.emit("unlockInteraction", vec![json!(player)]);
+        Ok(())
+    }
+    fn run_seat_pulse(&mut self, player: &String, pulse: SeatPulse) -> Result<()> {
+        self.emit(
+            "runPulse",
+            vec![json!(player), json!(seats::SEAT_PULSE_CLASS), json!(2)],
+        );
+        self.queue.push(Pending::Seat(player.clone(), pulse, 0));
+        Ok(())
+    }
+    fn submit_fire_pulse(&mut self, player: &String, fireplace: &doors::Handle) -> Result<()> {
+        self.emit("submit", vec![json!(seats::FIRE_PULSE_CLASS), json!(2)]);
+        self.queue
+            .push(Pending::Fire(player.clone(), fireplace.clone(), 0));
+        Ok(())
+    }
+    fn replace_lit(&mut self, fireplace: &doors::Handle, ticks: i32) -> Result<()> {
+        use rs09_server::world::scenery::{self, ReplaceMode};
+        let (location, id, rotation) = {
+            let o = fireplace.read();
+            (o.location.clone(), o.id, o.rotation)
+        };
+        let mut world = world!(self);
+        // new Scenery(id, location): type 10, rotation 0.
+        let remove = scenery::Context::construct(&mut world, id, location.clone(), 10, 0)
+            .map_err(dynamic_error)?;
+        let construct =
+            scenery::Context::construct(&mut world, id + 1, location.clone(), 10, rotation)
+                .map_err(dynamic_error)?;
+        let done = scenery::replace(
+            &mut world,
+            Some(&remove),
+            Some(&construct),
+            ReplaceMode::Temporary {
+                clip: true,
+                ticks: -1,
+            },
+        )
+        .map_err(dynamic_error)?;
+        if !done {
+            return Ok(());
+        }
+        let constructed = world
+            .object(location, id + 1, 10)
+            .map_err(dynamic_error)?
+            .ok_or(Error::Null)?;
+        self.emit(
+            "submit",
+            vec![
+                json!("core.game.node.scenery.SceneryBuilder$2"),
+                json!(ticks),
+            ],
+        );
+        self.queue.push(Pending::Restore(constructed, 0, ticks));
+        Ok(())
+    }
+}
+
+impl Bedroom for Model {
+    fn minute(&mut self) -> Result<i32> {
+        Ok(self.minute)
+    }
+    fn item_message(&mut self, player: &String, item: i32, text: &str) -> Result<()> {
+        self.emit(
+            "itemMessage",
+            vec![json!(player), json!(item), json!([text])],
+        );
+        Ok(())
+    }
+    fn appearance_male(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].male)
     }
 }

@@ -13,7 +13,7 @@ OUBLIETTE, CORRIDOR, JUNCTION, DUNGEON_STAIRS, PIT, TREASURE = range(16, 22)
 ROOF2, ROOF3, ROOF4, SKILL_HALL_2, QUEST_HALL_2 = range(22, 27)
 THRONE = 15
 
-NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'musicUnlock', 'submit', 'message', 'unseat',
+NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'musicUnlock', 'submit', 'message', 'resetAnimator',
                  'animate', 'logoutListener', 'removeLogoutListener', 'removeAll', 'log', 'lock', 'debug', 'closeInterface',
                  # The servants.
                  'npcInit', 'npcWalkRadius', 'npcClear', 'bankRemove', 'dialogues', 'openDialogueId', 'setInvisible',
@@ -21,7 +21,17 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The chapel.
                  'positionedGraphics', 'randomBetween', 'dialogue',
                  # The study.
-                 'onOpen', 'diary']
+                 'onOpen', 'diary',
+                 # The portal chamber.
+                 'closeSingleTab', 'questComplete', 'options', 'openDialogueId', 'dialogueEnd', 'remove',
+                 # The workshop.
+                 'forceMove', 'registerTimer', 'removeTimerOf', 'findLocalNPCs', 'queueScript', 'addItemOrDrop', 'removeAttribute',
+                 # The staircases.
+                 'addAction', 'plainMessage',
+                 # The seats and the fireplaces.
+                 'forceMovement', 'lockInteractions', 'unlockInteraction', 'experience',
+                 # The bedroom.
+                 'itemMessage']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -176,6 +186,11 @@ def cases():
     out += chapel()
     out += doors()
     out += study()
+    out += portal()
+    out += staircases()
+    out += seats()
+    out += bedroom()
+    out += workshop()
     return out
 
 
@@ -710,6 +725,313 @@ def study():
             {'op': 'door', 'location': at(5, 3, 5, 7), 'id': oid, 'option': 'observe'},
             {'op': 'tick', 'count': 1}, {'op': 'tick', 'count': 1},
         ], master(50), answers={'starTicks': 1000 * (index + 1), 'randomBetween': index - 2}))
+    return out
+
+
+# ------------------------------------------------------------------ the portal chamber (PortalChamberPlugin, PortalChamberDialogue)
+def pcase(name, ops, player, answers=None):
+    c = {'name': name, 'players': [player], 'ops': ops, 'portal': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def portal():
+    out = []
+    FIRE, WATER, AIR, EARTH, LAW, BLOOD = 554, 555, 556, 557, 563, 565
+    FOCUS, PORTAL1, PORTAL2, PORTAL3 = 0, 1, 2, 3
+    focus = lambda oid, option='direct-portal': {'op': 'door', 'location': at(5, 3, 3, 3), 'id': oid, 'option': option}
+    say = lambda b: {'op': 'dialogue', 'button': b}
+    inside = [{'op': 'place', 'location': at(5, 3, 2, 2)}]
+    # Building mode: a teak frame directed to Varrock (the runes paid, the house reloaded), Ardougne refused without
+    # the teleport, an unbuilt frame, missing runes, a mahogany frame directed to Kharyrll after Desert Treasure,
+    # then the directed portals entered.
+    out.append(pcase('portals directed in building mode', STARTER + [
+        room(0, 5, 3, PORTAL_CHAMBER, 0, [(FOCUS, 0), (PORTAL1, 0), (PORTAL2, 1)]),
+        {'op': 'enter', 'build': True}, {'op': 'arrive'}] + inside + [
+        focus(13640), say(1), say(1), {'op': 'arrive'},
+        focus(13640), say(1), say(4), say(2),
+        focus(13640), say(3), say(2),
+        focus(13640), say(2), say(1),
+        focus(13640), say(2), say(4), say(4), {'op': 'arrive'},
+        focus(13640), say(1), say(4), say(2), {'op': 'tick', 'count': 1},
+    ], master(80, [(FIRE, 100), (AIR, 300), (LAW, 300), (BLOOD, 100), (WATER, 150)]),
+        answers={'desertTreasure': True}))
+    # The greater focus and a marble frame: Camelot and Yanille directed, Ardougne (unlocked) with the water runes
+    # short, an answer outside the menu, Lumbridge with the air runes spent, then a closed dialogue answered.
+    out.append(pcase('a marble frame redirected', STARTER + [
+        room(0, 5, 3, PORTAL_CHAMBER, 0, [(FOCUS, 1), (PORTAL3, 2)]),
+        {'op': 'enter', 'build': True}, {'op': 'arrive'}] + inside + [
+        focus(13641), say(3), say(4), say(1), {'op': 'arrive'},
+        focus(13641), say(3), say(4), say(3), {'op': 'arrive'},
+        focus(13641), say(3), say(4), say(2),
+        focus(13641), say(3), say(5), say(2), say(3),
+    ], master(80, [(AIR, 500), (LAW, 500), (EARTH, 250), (WATER, 99)], attributes={'/save:Ardougne:teleport': True})))
+    # Outside building mode: directing refused, the pool scried, every directed portal entered.
+    for index, (frame, oid) in enumerate([(3, 13615), (4, 13622), (5, 13629), (9, 13617), (12, 13618), (15, 13619),
+                                           (18, 13620), (23, 13635), (6, 13616)]):
+        out.append(pcase(f'directed portal {oid} entered', STARTER + [
+            room(0, 5, 3, PORTAL_CHAMBER, 0, [(FOCUS, 2), (PORTAL1, frame)]),
+            {'op': 'enter', 'build': False}, {'op': 'arrive'}] + inside + [
+            {'op': 'objectAt', 'location': at(5, 3, 0, 3), 'id': oid},
+            {'op': 'door', 'location': at(5, 3, 0, 3), 'id': oid, 'option': 'enter'}, {'op': 'arrive'},
+        ] + ([focus(13639), focus(13639, 'scry')] if index == 0 else []), master(50)))
+    return out
+
+
+# ------------------------------------------------------------------ the workshop (WorkbenchListeners, FlatpackListener, StaySeated)
+def wcase(name, ops, player, answers=None):
+    c = {'name': name, 'players': [player], 'ops': ops, 'furnish': True, 'workshop': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def workshop():
+    out = []
+    PLANK, OAK_PLANK, STEEL_BAR, HAMMER, SAW = 960, 8778, 2353, 2347, 8794
+    tools = [(HAMMER, 1), (SAW, 1)]
+    bench = at(5, 3, 3, 4)
+    # The workbench (hotspot 0, its duplicate 12) and its linked stool (19).
+    def shop(index, build):
+        return [room(0, 5, 3, WORKSHOP, 0, [(0, index), (12, index), (19, index)]),
+                {'op': 'enter', 'build': build}, {'op': 'arrive'}, {"op": "place", "location": at(5, 3, 4, 3)}]
+    work = lambda oid: {'op': 'interact', 'location': bench, 'id': oid, 'option': 'work-at'}
+    upgrade = lambda oid: {'op': 'interact', 'location': bench, 'id': oid, 'option': 'upgrade'}
+    button = lambda iface, b, slot=0: {'op': 'button', 'interface': iface, 'button': b, 'slot': slot}
+    close = lambda iface: {'op': 'close', 'interface': iface}
+    tick = {'op': 'tick', 'count': 1}
+    durations = {'duration4109': 3, 'duration4110': 4, 'duration3676': 2}
+    # An oak workbench worked at: the player sits, the interface opens, chairs are chosen and a crude chair made;
+    # a mahogany armchair is beyond the bench, a rocking chair beyond the materials; the categories outside 111-126
+    # answer false; closing 396 clears the attributes, after which the build button has no hotspot. Upgrading
+    # outside building mode is refused.
+    out.append(wcase('flatpacks made at an oak workbench', STARTER + shop(1, False) + [
+        work(13705), tick, tick,
+        button(397, 111), close(397), button(396, 132, 0), tick,
+        button(397, 111), button(396, 132, 5), button(397, 111), button(396, 132, 4),
+        button(397, 110), button(397, 127), button(397, 126), button(396, 132, 13), close(396),
+        button(396, 132, 0), work(13705), close(397), upgrade(13705), tick,
+    ], master(99, [(PLANK, 5)] + tools + [(8782, 2)]), answers=durations))
+    # Overlapping refusals at an oak workbench: a mahogany armchair (beyond the bench) chosen at level 1 without
+    # materials gives the level message, at level 99 the materials message, and only with the planks the bench's,
+    # as ConstructionInterface checks the bench after the level, materials and tools.
+    out.append(wcase('overlapping refusals at an oak workbench', STARTER + shop(1, False) + [
+        work(13705), tick, tick,
+        button(397, 111), button(396, 132, 5), {'op': 'level', 'level': 99},
+        button(397, 111), button(396, 132, 5), {'op': 'give', 'id': 8782, 'amount': 2},
+        button(397, 111), button(396, 132, 5),
+    ], master(1, tools), answers=durations))
+    # Admin and the steel framed bench (oak stool): a teak armchair made with no materials, a bench made beyond a
+    # wooden bench's level.
+    out.append(wcase('an admin at a steel framed workbench', STARTER + shop(2, False) + [
+        work(13706), tick, tick, button(397, 112), button(396, 132, 1), button(397, 116), button(396, 132, 6),
+    ], master(1, tools, admin=True), answers=durations))
+    # Upgrades in building mode: the level, the materials, the tools, then a steel framed bench upgraded with a vice
+    # (the build pulse and the replacement), then the vice upgraded to a lathe without a level.
+    out.append(wcase('workbenches upgraded', STARTER + shop(2, True) + [
+        upgrade(13706), {'op': 'level', 'level': 70}, upgrade(13706),
+        {'op': 'give', 'id': OAK_PLANK, 'amount': 4}, {'op': 'give', 'id': STEEL_BAR, 'amount': 2}, upgrade(13706),
+        {'op': 'give', 'id': HAMMER}, {'op': 'give', 'id': SAW}, upgrade(13706), tick, tick, tick, tick, tick,
+        {'op': 'objectAt', 'location': bench}, upgrade(13707),
+    ], master(50), answers=durations))
+    # Flatpacks on a parlour's hotspots in building mode: a bookcase on a chair space refused, the tools missing,
+    # then a crude chair built (no experience) and a second flatpack on the built chair (no hotspot: a
+    # NullPointerException).
+    parlour = [room(0, 5, 3, PARLOUR), {'op': 'enter', 'build': True}, {'op': 'arrive'}, {'op': 'place', 'location': at(5, 3, 2, 3)}]
+    chair = at(5, 3, 2, 4)
+    use = lambda item, oid=15410: {'op': 'use', 'location': chair, 'id': oid, 'item': item}
+    out.append(wcase('flatpacks used on hotspots', STARTER + parlour + [
+        use(8510), use(8496), {'op': 'give', 'id': HAMMER}, {'op': 'give', 'id': SAW}, use(8496), tick, tick, tick,
+        {'op': 'objectAt', 'location': chair}, use(8498, 13581),
+    ], master(1, [(8510, 1), (8496, 1), (8498, 1)])))
+    # Seated players: one attacked stands up (the timer ends, the standing script and forceMove), one whose other
+    # animation is still running is left alone, one leaving the house is unseated at once.
+    out.append(wcase('a seated player attacked', STARTER + shop(0, False) + [work(13704), tick, tick, tick, tick, tick],
+                     master(50), answers={'hostile': True}))
+    out.append(wcase('a seated player animating', STARTER + shop(4, False) + [work(13708), tick, tick, tick, {'op': 'zoneMove', 'from': at(5, 3, 2, 4), 'to': at(5, 3, 2, 5)}, tick, tick, {'op': 'leave'}],
+                     master(50), answers={'animation': 1234, 'animationFinished': False}))
+    return out
+
+
+
+# ------------------------------------------------------------------ the staircases (StaircasePlugin, ClimbPohLadder, BuildDialogue)
+def stair_case(name, ops, player=None):
+    return {'name': name, 'players': [player or master(50)], 'ops': ops, 'stairs': True}
+
+
+def staircases():
+    out = []
+    obj = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    say = lambda b: {'op': 'dialogue', 'button': b}
+    action = lambda b: {'op': 'action', 'button': b}
+    arrive, tick = {'op': 'arrive'}, {'op': 'tick', 'count': 1}
+    hall, quest = at(4, 4, 3, 3), at(5, 4, 3, 3)
+    upper, quest_upper = at(4, 4, 3, 3, 1), at(5, 4, 3, 3, 1)
+    # Outside building mode: the climbing dialogue up and down, climb-up and climb-down, a staircase leading
+    # nowhere (below and above), an unknown answer, remove-room refused, a player with no house entered.
+    out.append(stair_case('staircases climbed between floors', STARTER + [
+        room(0, 4, 4, SKILL_HALL, 0, [(0, 0)]), room(1, 4, 4, SKILL_HALL_2, 0, [(0, 0)]),
+        room(0, 5, 4, QUEST_HALL, 1, [(0, 1)]),
+        {'op': 'enter', 'build': False}, arrive, {'op': 'place', 'location': at(4, 4, 2, 3)},
+        obj(hall, 13497, 'climb'), say(1), tick, arrive,
+        obj(upper, 13498, 'climb'), arrive,
+        obj(hall, 13497, 'climb-up'), arrive, obj(upper, 13498, 'climb-down'), arrive,
+        obj(hall, 13497, 'climb'), say(3), say(2), tick, tick,
+        {'op': 'place', 'location': at(5, 4, 2, 3)},
+        obj(quest, 13499, 'climb-up'), obj(quest, 13499, 'remove-room'), obj(quest, 13499, 'climb-down'),
+        {'op': 'attr', 'key': 'poh_entry', 'value': None}, obj(quest, 13499, 'climb'),
+    ]))
+    # Building mode: a skill hall built at the top of a staircase, climbed; a quest hall upstairs; the dungeon
+    # stairs built below; the rooms above and below removed through "Remove which room?"; the dungeon's own
+    # remove-room (the ground plane's room); No and Cancel.
+    out.append(stair_case('rooms built from the staircases', STARTER + [
+        room(0, 4, 4, SKILL_HALL, 0, [(0, 0)]), room(0, 5, 4, QUEST_HALL, 1, [(0, 1)]),
+        {'op': 'enter', 'build': True}, arrive, {'op': 'place', 'location': at(4, 4, 2, 3)},
+        obj(hall, 13497, 'climb-up'), say(1), say(2),
+        obj(hall, 13497, 'climb-up'), say(1), say(1), say(1), arrive,
+        {'op': 'roomAt', 'location': upper}, {'op': 'objectAt', 'location': upper},
+        obj(hall, 13497, 'climb-up'), arrive, obj(upper, 13498, 'climb'), arrive,
+        {'op': 'place', 'location': at(5, 4, 2, 3)},
+        obj(quest, 13499, 'climb-up'), say(1), say(1), say(2), arrive,
+        {'op': 'roomAt', 'location': quest_upper},
+        obj(quest, 13499, 'climb'), say(2), tick, say(1), say(1), say(3), arrive,
+        obj(quest, 13499, 'climb'), say(2), tick, arrive,
+        {'op': 'roomAt', 'location': ['DBASE', 5 * 8 + 3, 4 * 8 + 3]}, {'op': 'objectAt', 'location': ['DBASE', 5 * 8 + 3, 4 * 8 + 3]},
+        {'op': 'reload', 'build': True}, arrive, {'op': 'objectAt', 'location': ['DBASE', 5 * 8 + 3, 4 * 8 + 3]},
+        obj(['DBASE', 5 * 8 + 3, 4 * 8 + 3], 13499, 'remove-room'), say(2),
+        obj(['DBASE', 5 * 8 + 3, 4 * 8 + 3], 13499, 'climb'), arrive,
+        obj(quest, 13499, 'remove-room'), action(4), action(4),
+        obj(quest, 13499, 'remove-room'), action(3), say(2),
+        obj(quest, 13499, 'remove-room'), action(2), say(1), arrive,
+        {'op': 'roomAt', 'location': quest_upper},
+        obj(quest, 13499, 'climb-up'), say(2),
+    ], master(80)))
+    # The throne room's trapdoor: opened, closed, opened and gone down (an oubliette built under it, the
+    # trapdoor's material kept for the ladder), then down and up the oubliette's ladder; remove-room asks for
+    # the dungeon's room.
+    trapdoor = at(5, 3, 1, 6)
+    ladder = ['DBASE', 5 * 8 + 1, 3 * 8 + 6]
+    out.append(stair_case('the throne room trapdoor and the oubliette', STARTER + [
+        room(0, 5, 3, THRONE, 0, [(15, 1)]),
+        {'op': 'enter', 'build': True}, arrive, {'op': 'place', 'location': at(5, 3, 2, 6)},
+        obj(trapdoor, 13676, 'open'), {'op': 'objectAt', 'location': trapdoor},
+        obj(trapdoor, 13679, 'close'), {'op': 'objectAt', 'location': trapdoor},
+        obj(trapdoor, 13676, 'open'), obj(trapdoor, 13679, 'go-down'), say(1), say(1), arrive,
+        {'op': 'roomAt', 'location': ladder}, {'op': 'objectAt', 'location': trapdoor},
+        obj(trapdoor, 13676, 'open'), obj(trapdoor, 13679, 'go-down'), arrive,
+        {'op': 'objectAt', 'location': ladder}, {'op': 'reload', 'build': True}, arrive, {'op': 'objectAt', 'location': ladder},
+        obj(ladder, 13329, 'climb'), arrive,
+        obj(trapdoor, 13676, 'remove-room'), say(2),
+    ], master(80)))
+    # The oubliette's ladder with no throne room above: refused outside building mode, and in building mode
+    # BuildDialogue's throne room reads the missing ground room's rotation (a NullPointerException).
+    for build in [False, True]:
+        out.append(stair_case(f'an oubliette ladder without a throne room ({build})', STARTER + [
+            room(3, 5, 3, OUBLIETTE, 0, [(41, 0)]),
+            {'op': 'enter', 'build': build}, arrive, {'op': 'enterDungeon'}, arrive,
+            {'op': 'place', 'location': ['DBASE', 5 * 8 + 2, 3 * 8 + 6]},
+            obj(['DBASE', 5 * 8 + 1, 3 * 8 + 6], 13328, 'climb'), say(1), say(1),
+        ]))
+    # The garden's dungeon entrance: entered, the dungeon stairs climbed back to a garden without stairs (the
+    # centrepiece's stairs index is the obelisk's); then in building mode the stairs removed and a quest hall
+    # built below with no staircase decoration to carry.
+    entrance = at(5, 3, 3, 3)
+    out.append(stair_case('the dungeon entrance', STARTER + [
+        room(0, 5, 3, GARDEN, 0, [(0, 5)]), room(3, 5, 3, DUNGEON_STAIRS, 0, [(0, 0)]),
+        {'op': 'enter', 'build': False}, arrive, {'op': 'place', 'location': at(5, 3, 2, 2)},
+        obj(entrance, 13409, 'enter'), arrive,
+        obj(['DBASE', 5 * 8 + 3, 3 * 8 + 3], 13497, 'climb'),
+        {'op': 'leave'}, arrive,
+        {'op': 'enter', 'build': True}, arrive, {'op': 'place', 'location': at(5, 3, 2, 2)},
+        obj(entrance, 13409, 'remove-room'), say(1), arrive,
+        obj(entrance, 13409, 'enter'), say(1), say(1), say(2), arrive,
+        {'op': 'roomAt', 'location': ['DBASE', 5 * 8 + 3, 3 * 8 + 3]},
+        obj(entrance, 13409, 'enter'),
+    ], master(80)))
+    return out
+
+
+# ------------------------------------------------------------------ the seats and the fireplaces (ChairBenchPlugin, FireplacePlugin)
+def seat_case(name, ops, player=None):
+    return {'name': name, 'players': [player or master(50)], 'ops': ops, 'seats': True}
+
+
+def seats():
+    out = []
+    obj = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    tick = {'op': 'tick', 'count': 1}
+    stop = {'op': 'stopPulses', 'class': 'content.global.skill.construction.decoration.ChairBenchPlugin$1'}
+    LOGS, TINDERBOX = 1511, 590
+    # A parlour (turned 0 and 3): a crude chair, a mahogany armchair and an oak chair sat on (the sitting pulse
+    # animates every two ticks until stopped); the clay fireplace refused without logs, then lit (the lit form for
+    # 1000 ticks, 80 Firemaking experience after two ticks); lit twice before the pulse runs (the second pulse finds
+    # the fireplace gone); the lit fireplace has no handler.
+    turn = {0: lambda x, y: (x, y), 3: lambda x, y: (7 - y, x)}
+    for rotation in [0, 3]:
+        t = lambda x, y: at(5, 3, *turn[rotation](x, y))
+        fire = at(5, 3, 3, 7) if rotation == 0 else at(5, 3, 0, 3)
+        out.append(seat_case(f'parlour seats and fireplace turned {rotation}', STARTER + [
+            room(0, 5, 3, PARLOUR, rotation, [(33, 0), (35, 6), (36, 3), (34, 0)]),
+            {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'place', 'location': t(3, 4)},
+            {'op': 'objectAt', 'location': t(2, 4)},
+            obj(t(2, 4), 13581, 'sit-on'), tick, tick, tick, stop,
+            obj(t(4, 3), 13587, 'sit-on'), tick, tick, stop,
+            obj(t(5, 4), 13584, 'sit-on'), stop,
+            obj(fire, 13609, 'light'), {'op': 'give', 'id': LOGS}, obj(fire, 13609, 'light'),
+            {'op': 'give', 'id': TINDERBOX}, obj(fire, 13609, 'light'), tick,
+            {'op': 'objectAt', 'location': fire, 'id': 13609}, tick, {'op': 'objectAt', 'location': fire, 'id': 13609},
+            {'op': 'objectAt', 'location': fire, 'id': 13610},
+            obj(fire, 13610, 'light'),
+        ], master(50, [(LOGS, 1)])))
+    # A dining room's benches and marble fireplace, and a throne room's thrones: a gilded and a teak bench sat on,
+    # the fireplace lit twice before the first pulse runs (the second pulse finds it replaced: one log taken), an
+    # oak and a demonic throne sat on.
+    out.append(seat_case('dining benches, a marble fireplace and thrones', STARTER + [
+        room(0, 5, 3, DINING, 0, [(19, 6), (16, 3), (0, 2)]),
+        room(0, 4, 3, THRONE, 0, [(8, 0), (9, 6)]),
+        {'op': 'enter', 'build': True}, {'op': 'arrive'}, {'op': 'place', 'location': at(5, 3, 3, 3)},
+        {'op': 'objectAt', 'location': at(5, 3, 2, 2)}, {'op': 'objectAt', 'location': at(5, 3, 3, 5)},
+        obj(at(5, 3, 2, 2), 13306, 'sit-on'), tick, tick, stop,
+        obj(at(5, 3, 3, 5), 13303, 'sit-on'), stop,
+        obj(at(5, 3, 3, 7), 13613, 'light'), obj(at(5, 3, 3, 7), 13613, 'light'), tick, tick,
+        {'op': 'objectAt', 'location': at(5, 3, 3, 7), 'id': 13613}, {'op': 'objectAt', 'location': at(5, 3, 3, 7), 'id': 13614},
+        {'op': 'place', 'location': at(4, 3, 3, 5)},
+        {'op': 'objectAt', 'location': at(4, 3, 3, 6)}, {'op': 'objectAt', 'location': at(4, 3, 4, 6)},
+        obj(at(4, 3, 3, 6), 13665, 'sit-on'), stop, obj(at(4, 3, 4, 6), 13671, 'sit-on'), tick, tick, stop,
+    ], master(80, [(1511, 1), (1511, 1), (590, 1)])))
+    return out
+
+
+# ------------------------------------------------------------------ the bedroom and the combat rings (ClockPlugin, ShavingStandHandler, WardrobeHandler, CombatRing)
+def bedroom_case(name, ops, player=None):
+    return {'name': name, 'players': [player or master(50)], 'ops': ops, 'bedroom': True}
+
+
+def bedroom():
+    out = []
+    obj = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    minute = lambda m: {'op': 'minute', 'value': m}
+    # An oak clock read at every kind of minute (o'clock, a quarter past, past, half, a quarter till, till); a
+    # shaving stand and a shoe box for a man, a gilded clock, dresser and wardrobe for a woman.
+    for male, spots, ids in [(True, [(2, 0), (3, 0), (4, 0)], (13169, 13162, 13155)),
+                             (False, [(2, 2), (3, 6), (4, 6)], (13171, 13168, 13161))]:
+        ops = [room(0, 5, 3, BEDROOM, 0, spots), {'op': 'enter', 'build': False}, {'op': 'arrive'},
+               {'op': 'place', 'location': at(5, 3, 4, 4)},
+               {'op': 'objectAt', 'location': at(5, 3, 7, 0)}, {'op': 'objectAt', 'location': at(5, 3, 0, 7)},
+               {'op': 'objectAt', 'location': at(5, 3, 6, 7)}]
+        for m in ([0, 15, 7, 29, 30, 45, 59] if male else [1]):
+            ops += [minute(m), obj(at(5, 3, 7, 0), ids[0], 'read')]
+        ops += [obj(at(5, 3, 0, 7), ids[1], 'preen'), obj(at(5, 3, 6, 7), ids[2], 'change-clothes')]
+        out.append(bedroom_case(f'bedroom furniture ({"male" if male else "female"})', STARTER + ops,
+                                master(50, male=male)))
+    # The combat room's boxing and combat rings: climb-over answers false.
+    out.append(bedroom_case('combat rings climbed over', STARTER + [
+        room(0, 5, 3, COMBAT, 0, [(15, 0), (16, 2)]), {'op': 'enter', 'build': False}, {'op': 'arrive'},
+        {'op': 'place', 'location': at(5, 3, 3, 3)},
+        {'op': 'objectAt', 'location': at(5, 3, 2, 1)}, {'op': 'objectAt', 'location': at(5, 3, 3, 1)},
+        obj(at(5, 3, 2, 1), 13129, 'climb-over'), obj(at(5, 3, 3, 1), 13137, 'climb-over'),
+    ]))
     return out
 
 

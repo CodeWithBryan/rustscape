@@ -324,6 +324,9 @@ pub struct AgilityWorld {
     pub blocks: BTreeMap<usize, BlockHandle>,
     /// StileShortcut's and the grapples' listener objects.
     listeners: Vec<gr::Instance>,
+    /// The body of the forceMove script queued last (a callback is set on
+    /// it after the queue).
+    last_force_move: Option<Shared<ForceMove>>,
     /// The scenery the grapples' `getScenery` answered, by id and location.
     listener_objects: HashMap<(i32, fm::Location), doors::Handle>,
     /// The BrimhavenCourse plugin.
@@ -1850,11 +1853,14 @@ impl gr::Host for Agile<'_> {
             start_tick,
             dest_tick,
             mask_set: false,
+            then: None,
         };
+        let body = Shared::new(body);
+        self.live.round.agility.last_force_move = Some(body.clone());
         self.queue_queued(
             0,
             "core.api.ContentAPIKt$forceMove$1",
-            super::super::scripts::Queued::ForceMove(Shared::new(body)),
+            super::super::scripts::Queued::ForceMove(body),
         )
     }
     fn queue_listener_script(&mut self, delay: i32, script: gr::Script) -> Result<()> {
@@ -2057,6 +2063,8 @@ pub struct ForceMove {
     start_tick: i32,
     dest_tick: i32,
     mask_set: bool,
+    /// The callback: StaySeated's (super::super::workshop), else none.
+    then: Option<crate::world::construction::workshop::Arrival>,
 }
 
 impl Agile<'_> {
@@ -2218,7 +2226,48 @@ impl Live {
         let mut host = Agile::new(self, Some(p.clone()));
         let result = force_move_run(&mut host, m);
         self.inner.drain(p);
-        result.map_err(|e| crate::scripts::Error::Binding(format!("forceMove: {e:?}")))
+        let done =
+            result.map_err(|e| crate::scripts::Error::Binding(format!("forceMove: {e:?}")))?;
+        // The callback runs once the player has been moved.
+        if done && let Some(then) = m.then.take() {
+            self.workshop_arrived(p, then).map_err(|e| {
+                crate::scripts::Error::Binding(format!("forceMove's callback: {e:?}"))
+            })?;
+        }
+        Ok(done)
+    }
+
+    /// ContentAPI `forceMove(player, start, dest, startArrive, destArrive,
+    /// dir, anim) { then }` with StaySeated's callback.
+    #[allow(clippy::too_many_arguments)]
+    pub fn content_force_move(
+        &mut self,
+        p: &P,
+        start: [i32; 3],
+        dest: [i32; 3],
+        start_arrive: i32,
+        dest_arrive: i32,
+        dir: fm::Direction,
+        anim: i32,
+        then: crate::world::construction::workshop::Arrival,
+    ) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        gr::Host::force_move(
+            &mut host,
+            start,
+            dest,
+            start_arrive,
+            dest_arrive,
+            Some(dir),
+            anim,
+        )?;
+        host.live.inner.drain(p);
+        // The script queued last is this one: its body takes the callback.
+        let queued = host.live.round.agility.last_force_move.take();
+        if let Some(body) = queued {
+            body.write().then = Some(then);
+        }
+        Ok(())
     }
 }
 

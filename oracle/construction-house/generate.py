@@ -4,7 +4,7 @@ Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, B
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
 BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
-RegionSpecification and the regionspec contracts,
+PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, the bedroom's ClockPlugin (its clock redirected), ShavingStandHandler and WardrobeHandler, CombatRing, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -82,6 +82,17 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/ConstructionDoorPlugin.kt',
     CONSTRUCTION + 'decoration/study/LecternPlugin.kt',
     CONSTRUCTION + 'decoration/study/TelescopePlugin.kt',
+    CONSTRUCTION + 'decoration/portalchamber/PortalChamberPlugin.java',
+    CONSTRUCTION + 'decoration/portalchamber/PortalChamberDialogue.kt',
+    CONSTRUCTION + 'decoration/workshop/WorkbenchListeners.kt',
+    CONSTRUCTION + 'decoration/StaySeated.kt',
+    CONSTRUCTION + 'FlatpackListener.kt',
+    CONSTRUCTION + 'decoration/StaircasePlugin.java',
+    CONSTRUCTION + 'decoration/ChairBenchPlugin.java',
+    CONSTRUCTION + 'decoration/FireplacePlugin.java',
+    CONSTRUCTION + 'decoration/bedroom/ShavingStandHandler.kt',
+    CONSTRUCTION + 'decoration/bedroom/WardrobeHandler.kt',
+    CONSTRUCTION + 'decoration/combatroom/CombatRing.java',
     'core/game/node/entity/combat/spell/MagicStaff.java',
     'content/global/skill/prayer/Bones.kt',
     'core/game/interaction/IntType.kt',
@@ -102,22 +113,22 @@ SCOPE = (
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
     'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
-    'TelescopePlugin, MagicStaff, RegionSpecification with its contracts and Container on JDK 11 with '
+    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, ShavingStandHandler, WardrobeHandler, CombatRing, ClockPlugin (its one Calendar.getInstance().getTime() redirected to the minute the case\'s "minute" op sets), RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
     'dynamic-regions markers, ContentAPI getAttribute/setAttribute/removeAttribute/registerLogoutListener/'
     'clearLogoutListener, ZoneBuilder.configure, IronmanManager.checkRestriction/isIronman, SawmillPlankInterface.Plank and '
-    'DoorActionHandler open/openFence/getRotationPoint/getAdjacentDoor/getSecondDoor. Recording adapters: Player and Entity members (house manager, '
+    'DoorActionHandler open/openFence/getRotationPoint/getAdjacentDoor/getSecondDoor, ContentAPI removeItemsIfPlayerHasEnough/replaceScenery. Recording adapters: Player and Entity members (house manager, '
     'attributes, properties, locks, animation, walking queue, pulse manager, interface manager, packet dispatch, dialogue '
     'interpreter, music player, skills, logout listeners, a 28-slot inventory model, rights, gender, ironman mode), ContentAPI setVarp/playAudio/removeTimer/removeAll/'
     'closeInterface/getDynLevel/inInventory/sendDialogueLines/addItemOrDrop (identity hashes in logged text written @hash)/'
-    'submitWorldPulse/submitIndividualPulse/log, StaySeated, Graphics, sendPositionedGraphics, InteractionListener, '
+    'submitWorldPulse/submitIndividualPulse/log, Graphics, sendPositionedGraphics, InteractionListener, '
     'RandomFunction.random(a, b) (scripted), the spellbook, bones-to-peaches flag, worn items and diary, InterfaceListener.onOpen, '
-    'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
+    'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), Rune (item ids), Quests.DESERT_TREASURE (scripted completion), closeSingleTab, NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
-    'WorkbenchListeners (never in flatpack mode), GameWorld (a fixed-order pulser), the session '
+    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), ForceMovement.run and the interaction locks (recorded), a pulse\'s stop() as PulseManager.clear runs it (the case\'s "stopPulses" op), GameWorld (a fixed-order pulser), the session '
     'and the zone monitor. Players are placed into chunk player lists directly (RegionManager.move is not run).'
 )
 
@@ -142,8 +153,14 @@ def markers():
         'ORIGINAL_DOOR_ROTATION_POINT': c.method(doors, 'public static Point getRotationPoint(int rotation) {'),
         'ORIGINAL_DOOR_ADJACENT': c.method(doors, 'private static Scenery getAdjacentDoor(Location location, int type) {'),
         'ORIGINAL_DOOR_SECOND': c.method(doors, 'public static Scenery getSecondDoor(Scenery object, Entity entity) {'),
+        'ORIGINAL_REMOVE_ITEMS_IF_ENOUGH': c.method(api, 'fun removeItemsIfPlayerHasEnough(player: Player, vararg items: Item): Boolean {'),
+        'ORIGINAL_REPLACE_SCENERY': c.method(api, 'fun replaceScenery(toReplace: Scenery, with: Int, forTicks: Int, loc: Location? = null) {'),
         'ORIGINAL_ZONE_BUILDER_CONFIGURE': c.method(read('core/game/world/map/zone/ZoneBuilder.java'), 'public static void configure(MapZone zone) {'),
     })
+    clock = read(CONSTRUCTION + 'decoration/bedroom/ClockPlugin.java')
+    if clock.count('Calendar.getInstance().getTime()') != 1:
+        raise RuntimeError('ClockPlugin: expected one Calendar.getInstance().getTime()')
+    inserted['ORIGINAL_CLOCK_PLUGIN'] = clock.replace('Calendar.getInstance().getTime()', 'oracle.Support.clock()')
     return inserted
 
 

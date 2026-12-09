@@ -650,6 +650,12 @@ impl interfaces::Context for Inner {
                 interfaces::close_single_tab(self, &manager)?;
                 return Ok(true);
             }
+            // WorkbenchListeners' onClose(397) and onClose(396)
+            // (super::workshop).
+            let p = self.current()?;
+            if let Some(result) = self.workbench_close_listener(&callback, &p) {
+                return Ok(result);
+            }
             return Err(refused_listener(id, "onClose"));
         }
         Ok(true)

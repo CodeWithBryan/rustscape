@@ -390,13 +390,9 @@ impl Visit for Visitor<'_> {
     fn unlock_music(&mut self, player: &P, id: i32) -> Result<()> {
         zones::Host::music_unlock(self.live, &player.0, id, Some(true)).map_err(zfail)
     }
-    fn unseat(&mut self, player: &P, _: bool) -> Result<()> {
-        // StaySeated.unseat returns at once for a player who is not seated;
-        // nothing seats a player in this world.
-        if self.attribute(player, visit::SEATED)? {
-            return refuse("StaySeated.unseat (house seating)");
-        }
-        Ok(())
+    fn unseat(&mut self, player: &P, forced: bool) -> Result<()> {
+        // StaySeated.unseat (super::workshop).
+        self.live.stay_seated_unseat(player, forced)
     }
     fn players_on(&mut self, region: &region::Handle, z: usize) -> Result<Vec<P>> {
         dynamic_region::assemble_player_list(region, z)
@@ -435,6 +431,10 @@ impl Visit for Visitor<'_> {
         Ok(())
     }
     fn remove_timer(&mut self, player: &P, identifier: &str) -> Result<()> {
+        // StaySeated's timer runs in super::workshop.
+        if identifier == visit::STAY_SEATED {
+            return self.live.stay_seated_remove(player);
+        }
         super::timers::remove_timer(self.live, &player.0, identifier).map_err(fail)
     }
     fn remove_all(&mut self, player: &P, item: i32, beast_of_burden: bool) -> Result<()> {
@@ -460,8 +460,22 @@ impl Visit for Visitor<'_> {
             .map_err(fail)?;
         Ok(())
     }
-    fn stop_moving(&mut self, _: &P) -> Result<()> {
-        refuse("HouseZone.move of a seated player (StaySeated)")
+    fn stop_moving(&mut self, player: &P) -> Result<()> {
+        // getPulseManager().clear(), getWalkingQueue().reset() and the
+        // ClearMinimapFlag packet.
+        let node = player.node();
+        self.live
+            .with_walk(|world| world.clear_pulses(node))
+            .map_err(fail)?;
+        self.live.walk_reset(player).map_err(fail)?;
+        self.live.inner.queue_native(
+            player,
+            rs09_protocol::game::Frame {
+                opcode: 153,
+                payload: vec![],
+            },
+        );
+        Ok(())
     }
     fn submit_teardown(&mut self, house: &House, region: i32, dungeon: i32) -> Result<()> {
         self.live

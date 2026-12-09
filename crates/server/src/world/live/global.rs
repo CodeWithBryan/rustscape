@@ -2190,6 +2190,34 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // PortalChamberPlugin.handle.
+                super::scenery::SceneryPlugin::HousePortalChamber => match call.target.as_ref() {
+                    Some(object) => self
+                        .portal_chamber_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // ClockPlugin, ShavingStandHandler, WardrobeHandler and CombatRing.
+                super::scenery::SceneryPlugin::HouseBedroom => match call.target.as_ref() {
+                    Some(object) => self
+                        .bedroom_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // ChairBenchPlugin.handle and FireplacePlugin.handle.
+                super::scenery::SceneryPlugin::HouseSeats => match call.target.as_ref() {
+                    Some(object) => self
+                        .seats_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // StaircasePlugin.handle.
+                super::scenery::SceneryPlugin::HouseStairs => match call.target.as_ref() {
+                    Some(object) => self
+                        .stairs_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // LecternPlugin.handle and TelescopePlugin.handle.
                 super::scenery::SceneryPlugin::HouseLectern
                 | super::scenery::SceneryPlugin::HouseTelescope => match call.target.as_ref() {

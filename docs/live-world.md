@@ -974,7 +974,34 @@ handler of "open" on the styles' door ids and of "open", "pick-lock" and
 temporary replace pulse. The study (world/live/study.rs): LecternPlugin and
 TelescopePlugin are the definition handlers of "study" and "observe",
 TeleTabInterface the onOpen and button listener of interface 400; the
-telescope is refused by name (the shooting star is not ported).
+telescope is refused by name (the shooting star is not ported). The portal
+chamber (world/live/portal_chamber.rs): PortalChamberPlugin is the definition
+handler of "direct-portal", "scry" and "enter" on the foci and directed
+portals, DirectPortalDialogue and PortalChamberDialogue dialogue plugins.
+The workshop (world/live/workshop.rs): WorkbenchListeners' "work-at" and
+"upgrade" are InteractionListener `on` handlers and its 397 button and
+397/396 closes interface listeners; FlatpackListener's onUseWith is a
+scenery use listener over every hotspot object; the flatpack branch of the
+build button is ConstructionInterface's. Queued scripts run as
+`Queued::Workshop`, the stool's seat and stand are agility's ContentAPI
+forceMove with a callback, and StaySeated's PersistTimer is a world pulse of
+delay 1, not written to the save (HouseZone's enter and leave remove it
+first). The staircases (world/live/stairs.rs): StaircasePlugin is the
+definition handler of its options on the staircases, the dungeon entrance,
+the oubliette's ladders and the trapdoors when the class scan names it;
+ClimbPohLadder and BuildDialogue are dialogue plugins, the "Remove which
+room?" choice a dialogue action, the climb's Pulse(1) a world pulse and the
+open trapdoor's restore SceneryBuilder's temporary replace pulse.
+The seats and fireplaces (world/live/seats.rs): ChairBenchPlugin and
+FireplacePlugin are the definition handlers of "sit-on" and "light" when
+the class scan names them; the seat's ForceMovement is agility's
+`force_movement_run`, its Pulse(2) a standard pulse whose stop() runs from
+the pulse manager's stop chain, the fireplace's Pulse(2, player) a world
+pulse and its lit form SceneryBuilder's temporary replace. The bedroom
+(world/live/bedroom.rs): ClockPlugin, ShavingStandHandler, WardrobeHandler
+and CombatRing are the definition handlers of their options when the scan
+names them; the clock reads the system clock's minute in UTC, and the
+hairdresser and clothes interfaces' ComponentPlugins are skipped by name.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),
