@@ -19259,7 +19259,7 @@ async fn familiar_classes_scenario(address: std::net::SocketAddr, saves: &std::p
 ///   "Nothing interesting happens.", raw shrimps are eaten ("Your pet
 ///   happily eats the Raw shrimps."), and "Pick-up" (NPC option 1) puts it
 ///   back.
-/// - A save naming a familiar whose class is not installed (6825, a dreadfowl): the
+/// - A save naming a familiar whose class is not installed (6811, a hydra): the
 ///   login succeeds, nothing is spawned, and the save writes it back.
 async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
@@ -19625,18 +19625,18 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.writer.close(1000, "logout").await.unwrap();
     two.writer.close(1000, "logout").await.unwrap();
 
-    // A save naming a familiar whose class is not installed (6825, a
-    // dreadfowl): the login succeeds, the familiar is not spawned, and the next
+    // A save naming a familiar whose class is not installed (6811, a
+    // hydra): the login succeeds, the familiar is not spawned, and the next
     // save writes it back unchanged.
-    let held = serde_json::json!({"originalId": "6825", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
+    let held = serde_json::json!({"originalId": "6811", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
     write_save_with(&players, "traceone", "famthree", start, &[], |save| {
         save["familiarManager"] = serde_json::json!({"petDetails": {}, "familiar": held.clone()});
     });
     let mut three = enter(address, "famthree").await;
     three.pump(Duration::from_secs(3)).await;
     assert!(
-        nearest_npcs(&three, &[6825, 6826]).is_empty(),
-        "no dreadfowl is spawned"
+        nearest_npcs(&three, &[6811, 6812]).is_empty(),
+        "no hydra is spawned"
     );
     let earlier = save_stamp(&players, "famthree");
     three.writer.close(1000, "logout").await.unwrap();
