@@ -132,6 +132,13 @@ public final class Oracle {
             case "set":
                 W.state.putAll((JSONObject) copy(op.get("state")));
                 return null;
+            case "altars":
+                // MagicAltarListener.defineListeners: its one registration.
+                new content.global.skill.magic.MagicAltarListener().defineListeners();
+                return W.registration;
+            case "altar":
+                if (W.interaction == null) new content.global.skill.magic.MagicAltarListener().defineListeners();
+                return W.interaction.invoke(PLAYER, node(op.get("node")));
             case "run":
                 SpellListeners.run(((Number) op.get("button")).intValue(), ((Number) op.get("type")).intValue(), (String) op.get("book"), PLAYER, node(op.get("node")));
                 return null;

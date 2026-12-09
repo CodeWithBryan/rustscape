@@ -25,6 +25,16 @@ public final class W {
     /** The skill dialogue's create callback and its max amount callback. */
     public static kotlin.jvm.functions.Function2<Integer, Integer, kotlin.Unit> create;
     public static kotlin.jvm.functions.Function1<Integer, Integer> maxAmount;
+    /** The interaction handler an InteractionListener registered for an id array, and that registration. */
+    public static kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean> interaction;
+    public static JSONArray registration;
+    @SuppressWarnings("unchecked")
+    public static void registered(java.util.List<Integer> ids, String type, java.util.List<String> options) {
+        registration = new JSONArray();
+        JSONArray i = new JSONArray(); i.addAll(ids);
+        JSONArray o = new JSONArray(); o.addAll(options);
+        registration.add(i); registration.add(type); registration.add(o);
+    }
 
     @SuppressWarnings("unchecked")
     public static void emit(String name, Object... args) {

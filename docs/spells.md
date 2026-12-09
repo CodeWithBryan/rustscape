@@ -130,7 +130,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   there), Superglass Make's weed walk in slot order with its 0.3 draw per
   glass, Humidify's runes before `delayEntity`, and Plank Make's coins read
   before their removal. Run the live_world `lunarteleports`,
-  `lunarplugins`, `lunarinventory`, `lunarplayers` and `lunarnodes` scenarios after changing any of
+  `lunarplugins`, `lunarinventory`, `lunarplayers`, `lunarnodes` and `lunaraltar` scenarios after changing any of
   these.
 
 ## Overview
@@ -442,6 +442,19 @@ caller, Dream at full hitpoints and its queued script over the heals and
 the hard reset, Spellbook Swap at and below its level, and Cure Plant and
 Fertile Soil over a compost bin, a non-patch and each patch state.
 
+`MagicAltarListener` (the ancient altar 6552 and the Lunar Isle altar
+17010, "pray-at" and "pray") is `lunar::pray_at_altar`: `hasRequirement`
+(Desert Treasure or Lunar Diplomacy, through the quest framework live),
+the static magic level (50 or 65), then the swap: `lock`, the prayer
+recharge sound, animation 645, the ancient altar's prayer drain, the
+weapon interface's autocast reset, `SpellbookChangeEvent` (source ALTAR),
+the message, `setSpellBook` and `SpellBookManager.update` (the book's tab
+and varbit 357); praying at the altar of the current book swaps back to
+the standard book. Its `altar-` cases run the original listener unchanged
+over its registration, the quest gate (each quest alone), the levels at
+and below each altar's, each current book, the weapon interface and
+autocast combinations, praying twice and the prayer points.
+
 The `lunar-` cases of the modern-spells corpus run LunarListeners
 unchanged through `SpellListeners.run`: each teleport accepted, teleblocked
 and refused by the teleporter (and repeated within the magic delay), below
@@ -533,6 +546,14 @@ and a second cast finds them "growing just fine"; Fertile Soil fertilizes
 the patch (87 experience, its message) and a second cast is refused as
 composted; Monster Examine (the spell-on-NPC packet) on the nearest NPC
 opens the monster stats tab (522) with its five lines (66 experience).
+
+The `lunaraltar` scenario prays at the Lunar Isle altar (17010, its
+second option): a player without Lunar Diplomacy gets the quest
+framework's refusal and keeps the standard book; one who meets
+`QuestRequirements.LUNAR_DIPLOMACY` gets "Lunar spells activated!" and
+varbit 357 = 2, and praying again "Modern spells activated!" and varbit
+357 = 0. The ancient altar runs the same code and is covered by the
+corpus only.
 
 ## Non-combat `MagicSpell` plugins (`spells::plugins`)
 

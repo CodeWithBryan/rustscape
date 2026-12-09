@@ -136,6 +136,7 @@ fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) { W
 fun openSingleTab(player: Player, component: Int) { player.interfaceManager.openSingleTab(core.game.component.Component(component)) }
 fun getDynLevel(entity: Entity, skill: Int): Int = entity.skills.getLevel(skill)
 fun getStatLevel(entity: Entity, skill: Int): Int = entity.skills.getStaticLevel(skill)
+fun hasLevelStat(player: Player, skill: Int, level: Int): Boolean = player.skills.getStaticLevel(skill) >= level
 fun rewardXP(player: Player, skill: Int, amount: Double) { player.skills.addExperience(skill, amount) }
 fun <T> animate(entity: Entity, anim: T, forced: Boolean = false) {
     val animation = when (anim) {

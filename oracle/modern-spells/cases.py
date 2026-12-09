@@ -32,7 +32,10 @@ SCOPE = (
     "from the case. LunarListeners' remaining spells (lunar- cases: Cure Other, Cure Me, Cure Group, Energy Transfer, "
     "Stat Spy, Monster Examine, NPC Contact, Dream with its queued script, Spellbook Swap, Cure Plant, Fertile Soil) "
     "run with the other players' poison, energies and skills, the NPC's definitions, the interfaces, the timers and "
-    "the farming patch and compost bin answered from the case."
+    "the farming patch and compost bin answered from the case. MagicAltarListener runs unchanged (altar- cases: its "
+    "registration, then its handler on the ancient and Lunar Isle altars over the quest gate, the magic level, the "
+    "current book, the weapon interface's autocast and the prayer points) with hasRequirement, the static levels, the "
+    "prayer points, the WeaponInterface extension, the spell book and SpellbookChangeEvent recorded from the case."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -849,10 +852,49 @@ def lunar_player_cases():
     return cases
 
 
+ANCIENT_ALTAR, LUNAR_ALTAR = 6552, 17010
+BOTH_QUESTS = ["Desert Treasure", "Lunar Diplomacy"]
+
+
+def altar_state(**changes):
+    """A player at an altar: both quests, magic 99, prayer 52 with 43.5 points, the standard book."""
+    base = dict(quests=BOTH_QUESTS, static={"6": 99, "5": 52}, prayer=43.5, book=192, weaponInterface=False)
+    base.update(changes)
+    return state(**base)
+
+
+def altar_cases():
+    cases = [dict(id="altar-registration", state=altar_state(), ops=[dict(op="altars")])]
+    pray = lambda altar: dict(op="altar", node=scenery(altar, (2100, 3863, 0) if altar == LUNAR_ALTAR else (3233, 9311, 0)))
+    for altar in [ANCIENT_ALTAR, LUNAR_ALTAR]:
+        # The quest gate (hasRequirement's own message), each quest alone.
+        for quests in [[], ["Desert Treasure"], ["Lunar Diplomacy"]]:
+            cases.append(dict(id=f"altar-{altar}-quests-{len(quests)}-{'-'.join(q[0] for q in quests)}",
+                              state=altar_state(quests=quests), ops=[pray(altar)]))
+        # The magic level, at and below each altar's.
+        for level in [49, 50, 64, 65]:
+            cases.append(dict(id=f"altar-{altar}-level-{level}", state=altar_state(static={"6": level, "5": 52}), ops=[pray(altar)]))
+        # The book it swaps from and back to.
+        for book in [192, 193, 430]:
+            cases.append(dict(id=f"altar-{altar}-book-{book}", state=altar_state(book=book), ops=[pray(altar)]))
+        # The weapon interface's autocast.
+        for weapon, autocast in [(False, 8), (True, None), (True, 8)]:
+            st = altar_state(weaponInterface=weapon)
+            if autocast is not None:
+                st["autocast"] = autocast
+            cases.append(dict(id=f"altar-{altar}-autocast-{weapon}-{autocast}", state=st, ops=[pray(altar)]))
+        # Praying twice: there and back.
+        cases.append(dict(id=f"altar-{altar}-twice", state=altar_state(), ops=[pray(altar), pray(altar)]))
+    for points in [0.0, 1.25]:
+        cases.append(dict(id=f"altar-prayer-{points}", state=altar_state(prayer=points), ops=[pray(ANCIENT_ALTAR)]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
             + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
-            + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases())
+            + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases()
+            + altar_cases())
 
 
 def census(out):

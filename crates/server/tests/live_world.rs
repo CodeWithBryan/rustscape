@@ -1992,6 +1992,7 @@ async fn drive(
                 "lunarinventory" => lunar_inventory_scenario(address, saves).await,
                 "lunarplayers" => lunar_players_scenario(address, saves).await,
                 "lunarnodes" => lunar_nodes_scenario(address, saves).await,
+                "lunaraltar" => lunar_altar_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2131,6 +2132,7 @@ async fn drive(
     lunar_inventory_scenario(address, saves).await;
     lunar_players_scenario(address, saves).await;
     lunar_nodes_scenario(address, saves).await;
+    lunar_altar_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -3936,6 +3938,66 @@ async fn lunar_nodes_scenario(address: std::net::SocketAddr, saves: &std::path::
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+
+/// The Lunar Isle altar (17010) through `MagicAltarListener`: `laltarno`
+/// (magic 70, standard book, without Lunar Diplomacy) is refused by the
+/// quest framework's `hasRequirement` message and keeps its book; `laltar`
+/// (Lunar Diplomacy's requirements met) prays: "Lunar spells activated!",
+/// the lunar tab (430) and varbit 357 = 2, then prays again: "Modern spells
+/// activated!", the standard tab (192) and varbit 357 = 0.
+async fn lunar_altar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let altar = LUNAR_ALTAR_TILE;
+    let near = [altar[0], altar[1] - 2, 0];
+    write_spell_save(&players, "laltarno", near, &[], &[(6, 70)], |_| {});
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 70);
+    write_spell_save(&players, "laltar", near, &[], &levels, |save| {
+        lunar_book(save);
+        save["spellbook"] = Value::String("192".into());
+    });
+    let said = |c: &Client, from: usize, text: &str| {
+        let lines: Vec<&str> = c.messages[from..].iter().map(|(_, m)| m.as_str()).collect();
+        lines.join(" ").contains(text)
+    };
+    let book_varbit = cache_varbit(357);
+    let pray = || scenery_option2(17010, altar[0], altar[1]);
+    let mut no = enter_welcomed(address, "laltarno", 0).await;
+    let from = no.messages.len();
+    no.send(pray()).await;
+    no.until(
+        Duration::from_secs(10),
+        "the Lunar Diplomacy refusal",
+        |c| said(c, from, "Lunar Diplomacy"),
+    )
+    .await;
+    no.pump(Duration::from_secs(2)).await;
+    assert!(
+        !said(&no, from, "Lunar spells activated!"),
+        "laltarno's book kept: {:?}",
+        &no.messages[from..]
+    );
+    no.writer.close(1000, "logout").await.unwrap();
+    let mut one = enter_welcomed(address, "laltar", 0).await;
+    let from = one.messages.len();
+    one.send(pray()).await;
+    one.until(Duration::from_secs(10), "the lunar book", |c| {
+        said(c, from, "Lunar spells activated!") && client_varbit(c, book_varbit) == Some(2)
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(pray()).await;
+    one.until(Duration::from_secs(10), "the standard book again", |c| {
+        said(c, from, "Modern spells activated!") && client_varbit(c, book_varbit) == Some(0)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Lunar Isle altar (17010).
+const LUNAR_ALTAR_TILE: [i32; 2] = [2157, 3863];
 
 /// The standard book's teleports through `world::spells::modern` (the
 /// magic tab's NONE listeners). `mtele` (magic 70, in Lumbridge) is refused

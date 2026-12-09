@@ -17,6 +17,8 @@ public final class Skills {
     public int getStaticLevel(int skill) { W.emitAs(owner, "staticLevel", skill); return declared("static", skill); }
     public int getLifepoints() { W.emitAs(owner, "lifepoints"); return W.numberOf(owner, "lifepoints"); }
     public int getMaximumLifepoints() { W.emitAs(owner, "maxLifepoints"); return W.numberOf(owner, "maxLifepoints"); }
+    public double getPrayerPoints() { W.emitAs(owner, "prayerPoints"); return ((Number) W.stateOf(owner).get("prayer")).doubleValue(); }
+    public void decrementPrayerPoints(double amount) { W.emitAs(owner, "decrementPrayer", W.bits(amount)); }
     public int heal(int amount) { W.emitAs(owner, "heal", amount); return 0; }
     public void addExperience(int skill, double experience) { W.emitAs(owner, "xp", skill, W.bits(experience)); }
     public void addExperience(int skill, double experience, boolean playerMod) { W.emit("xpMod", skill, W.bits(experience), playerMod); }

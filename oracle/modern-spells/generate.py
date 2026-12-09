@@ -58,6 +58,7 @@ UNMODIFIED = [
     "content/global/skill/magic/lunar/StatBoostSpell.java",
     "content/global/skill/magic/lunar/StatRestoreSpell.java",
     "content/global/skill/cooking/CookableItems.java",
+    "content/global/skill/magic/MagicAltarListener.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [

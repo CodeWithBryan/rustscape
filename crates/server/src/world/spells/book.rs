@@ -49,7 +49,7 @@ impl SpellBook {
 }
 
 /// `SpellBookManager.SpellbookChangeSource`: the ways a book can change.
-/// Declared by the original but read by nothing ported here.
+/// The swap timer reads it; MagicAltarListener dispatches ALTAR.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpellbookChangeSource {
     Altar,

@@ -60,6 +60,14 @@ public final class Player extends Entity {
     public SpellBookState getSpellBookManager() { return new SpellBookState(); }
     public static final class SpellBookState {
         public int getSpellBook() { W.emit("spellBook"); Object book = W.state.get("book"); return book == null ? 192 : ((Number) book).intValue(); }
+        /** setSpellBook(book): the book's interface id. */
+        @SuppressWarnings("unchecked")
+        public void setSpellBook(core.game.node.entity.player.link.SpellBookManager.SpellBook book) {
+            W.emit("setSpellBook", book.getInterfaceId());
+            W.state.put("book", book.getInterfaceId());
+        }
+        /** update(player): the tab and varbit 357 (recorded as one call). */
+        public void update(Player player) { W.emit("updateSpellBook"); }
     }
     public DialogueInterpreter getDialogueInterpreter() { return new DialogueInterpreter(); }
     public boolean inCombat() { W.emit("inCombat"); return W.flag("inCombat"); }

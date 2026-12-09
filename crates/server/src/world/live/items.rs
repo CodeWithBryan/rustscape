@@ -1912,6 +1912,10 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<runecrafting::RuinEquip>().is_some() {
             return self.0.ruin_equip(p).map_err(lerr);
         }
+        // MagicAltarListener's "pray-at" and "pray" (super::super::lunar_spells).
+        if f.value::<super::lunar_spells::MagicAltar>().is_some() {
+            return self.0.magic_altar_pray(p, n).map_err(lerr);
+        }
         // PrayerAltarListener's "pray" and "pray-at" (super::altar).
         if f.value::<altar::Check>().is_some() {
             return self.0.altar_check(p, n).map_err(lerr);

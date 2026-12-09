@@ -8,6 +8,7 @@
 //! lookup: super::modern_spells::other_registration).
 use super::{P, items::Node, modern_spells::ModernHost};
 use crate::world::farming::{CompostType, FarmingPatch, compost::CompostBins};
+use crate::world::spells::book::{SpellBook, SpellbookChangeSource};
 use crate::world::spells::{
     lunar::{self as l, Consumable, Local, Who},
     modern::{self as m, Animation, Attr, Error, Graphics, Result},
@@ -500,6 +501,81 @@ impl l::Host for ModernHost<'_> {
             .npc_poison_immune(&P(npc.clone()))
             .map_err(Error::Binding)
     }
+    fn prayer_points(&mut self) -> Result<f64> {
+        let p = self.p.clone();
+        self.live
+            .inner
+            .with_profile(&p, |profile| profile.skills.prayer_points)
+            .map_err(bind)
+    }
+    fn decrement_prayer_points(&mut self, amount: f64) -> Result<()> {
+        let p = self.p.clone();
+        let done = cp::Host::decrement_prayer_points(self.live, &p, amount).map_err(bind);
+        self.live.inner.drain(&p);
+        done
+    }
+    fn weapon_interface(&mut self) -> Result<bool> {
+        // The WeaponInterface extension the login adds.
+        let p = self.p.clone();
+        Ok(self.live.inner.slot_mut(&p).canonical.weapon_tab.is_some())
+    }
+    fn select_auto_spell(&mut self, button: i32, adjust: bool, forced: bool) -> Result<()> {
+        let p = self.p.clone();
+        let selected = self
+            .live
+            .tabs(&p)
+            .weapon(|tabs, w| w.select_auto_spell(tabs, button, adjust, forced))
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        selected
+    }
+    fn spellbook_change(
+        &mut self,
+        old: SpellBook,
+        new: SpellBook,
+        source: SpellbookChangeSource,
+    ) -> Result<()> {
+        use super::events::LiveEvent;
+        let node = self.p.0.clone();
+        self.live
+            .entity_event(&node, LiveEvent::SpellbookChange { old, new, source })
+            .map_err(|e| Error::Binding(e.to_string()))
+    }
+    fn set_spell_book(&mut self, book: SpellBook) -> Result<()> {
+        let p = self.p.clone();
+        self.live
+            .inner
+            .with_profile(&p, |profile| {
+                crate::world::spells::book::SpellBookManager::set_spell_book(
+                    &mut profile.spell_book,
+                    book,
+                )
+            })
+            .map_err(bind)
+    }
+    fn update_spell_book(&mut self) -> Result<()> {
+        // SpellBookManager.update: openTab(Component(spellBook)), then
+        // varbit 357 to the book's ordinal.
+        let p = self.p.clone();
+        let book = self
+            .live
+            .inner
+            .with_profile(&p, |profile| profile.spell_book)
+            .map_err(bind)?;
+        let inner = &mut self.live.inner;
+        let manager = inner.canonical(&p).player.manager();
+        let component = inner.registry.component(book);
+        crate::world::interfaces::open_tab_auto(inner, &manager, &component).map_err(bind)?;
+        let ordinal = SpellBook::for_interface(book).ok_or(Error::Null)?.ordinal();
+        self.live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::player::variables::set_varbit(ctx, Some(owner), 357, ordinal, false)
+            })
+            .map_err(bind)?;
+        self.live.inner.drain(&p);
+        Ok(())
+    }
     fn consumable(&mut self, id: i32) -> Result<Option<Consumable>> {
         use crate::world::consumables::Kind;
         let table = self.live.round.eat.table.clone();
@@ -520,5 +596,60 @@ impl l::Host for ModernHost<'_> {
         self.live
             .consumable_effect(&p, potion)
             .map_err(|e| Error::Binding(format!("{e:?}")))
+    }
+}
+
+/// `MagicAltarListener`'s `on(ANCIENT_ALTAR, LUNAR_ALTAR, SCENERY,
+/// "pray-at", "pray")` lambda.
+pub struct MagicAltar;
+impl crate::world::component_objects::NativeObject for MagicAltar {}
+
+/// MagicAltarListener's class (its lambda's class in the registry).
+pub const MAGIC_ALTAR_LISTENER: &str = "content.global.skill.magic.MagicAltarListener";
+
+impl super::host::Live {
+    /// `MagicAltarListener.defineListeners`: its one registration.
+    pub fn define_magic_altar_listener(&mut self) -> std::result::Result<(), String> {
+        use crate::world::interaction_listeners::{self as listeners, Function, FunctionKind};
+        let casing = super::global::RootCasing;
+        let options: Vec<Vec<u16>> = l::ALTAR_OPTIONS
+            .iter()
+            .map(|option| option.encode_utf16().collect())
+            .collect();
+        self.item_actions
+            .listeners
+            .clone()
+            .add_ids(
+                &casing,
+                &[l::ANCIENT_ALTAR, l::LUNAR_ALTAR],
+                listeners::Kind::Scenery.ordinal(),
+                &options,
+                Function::new(
+                    FunctionKind::On,
+                    format!("{MAGIC_ALTAR_LISTENER}$defineListeners$1"),
+                    MagicAltar,
+                ),
+            )
+            .map_err(|e| format!("{MAGIC_ALTAR_LISTENER}: {e:?}"))
+    }
+
+    /// The altar lambda on a player and the scenery.
+    pub fn magic_altar_pray(
+        &mut self,
+        player: &Node,
+        node: &Node,
+    ) -> std::result::Result<bool, String> {
+        let (Node::Player(player), Node::Scenery(scenery)) = (player, node) else {
+            return Err("MagicAltarListener's option on a node that is not scenery".into());
+        };
+        let p = P(player.clone());
+        let id = scenery.read().id;
+        let mut host = ModernHost {
+            live: self,
+            p: p.clone(),
+        };
+        let result = l::pray_at_altar(&mut host, id);
+        self.inner.drain(&p);
+        result.map_err(|e| format!("MagicAltarListener: {e:?}"))
     }
 }

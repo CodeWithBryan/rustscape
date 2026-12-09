@@ -12,6 +12,7 @@
 //! `fixtures/modern-spells` records them as the original's recording world
 //! does. The entity a service acts on is [`Who`]: the caster, or another
 //! player (a target or one of `RegionManager.getLocalPlayers`).
+use super::book::{SpellBook, SpellbookChangeSource};
 use super::modern::{
     self as m, Animation, Attr, Error, Graphics, ItemNode, Result, Script, Strength, Target,
 };
@@ -184,6 +185,29 @@ pub trait Host: p::Host {
     fn npc_max_hit(&mut self, node: &Self::Node) -> Result<i32>;
     /// `npc.isPoisonImmune` ("poisonImmune").
     fn npc_poison_immune(&mut self, node: &Self::Node) -> Result<bool>;
+
+    /// `player.skills.prayerPoints` ("prayerPoints").
+    fn prayer_points(&mut self) -> Result<f64>;
+    /// `player.skills.decrementPrayerPoints(amount)` ("decrementPrayer").
+    fn decrement_prayer_points(&mut self, amount: f64) -> Result<()>;
+    /// `player.getExtension<WeaponInterface>(...) != null` ("extension").
+    fn weapon_interface(&mut self) -> Result<bool>;
+    /// `weaponInterface.selectAutoSpell(button, adjustAttackStyle, forced)`
+    /// ("selectAutoSpell").
+    fn select_auto_spell(&mut self, button: i32, adjust: bool, forced: bool) -> Result<()>;
+    /// `player.dispatch(SpellbookChangeEvent(old, new, source))`
+    /// ("dispatch").
+    fn spellbook_change(
+        &mut self,
+        old: SpellBook,
+        new: SpellBook,
+        source: SpellbookChangeSource,
+    ) -> Result<()>;
+    /// `player.spellBookManager.setSpellBook(book)` ("setSpellBook").
+    fn set_spell_book(&mut self, book: SpellBook) -> Result<()>;
+    /// `player.spellBookManager.update(player)`: the book's tab and varbit
+    /// 357 ("updateSpellBook").
+    fn update_spell_book(&mut self) -> Result<()>;
 
     /// `Consumables.getConsumableById(id)?.consumable` ("consumable").
     fn consumable(&mut self, id: i32) -> Result<Option<Consumable>>;
@@ -1749,3 +1773,90 @@ const SHARE_GFX: Graphics = Graphics {
     height: 130,
     delay: 0,
 };
+
+// ------------------------------------------------------------ altars
+
+/// `MagicAltarListener`'s `ANCIENT_ALTAR` (`Scenery.ALTAR_6552`).
+pub const ANCIENT_ALTAR: i32 = 6552;
+/// `MagicAltarListener`'s `LUNAR_ALTAR` (`Scenery.ALTAR_17010`, Lunar Isle).
+pub const LUNAR_ALTAR: i32 = 17010;
+/// Its one registration: `on(intArrayOf(ANCIENT_ALTAR, LUNAR_ALTAR),
+/// IntType.SCENERY, "pray-at", "pray")`.
+pub const ALTAR_OPTIONS: [&str; 2] = ["pray-at", "pray"];
+
+/// `MagicAltarListener`'s handler on either altar: the quest and level
+/// gate, then the swap. It always answers true.
+pub fn pray_at_altar<H: Host>(h: &mut H, altar: i32) -> Result<bool> {
+    if altar_requirements(h, altar)? {
+        swap_spell_book(h, altar)?;
+    }
+    Ok(true)
+}
+
+/// `meetsRequirements(player, altar)`: Desert Treasure and magic 50 at the
+/// ancient altar, Lunar Diplomacy and magic 65 at the lunar one.
+fn altar_requirements<H: Host>(h: &mut H, altar: i32) -> Result<bool> {
+    let ancient = altar == ANCIENT_ALTAR;
+    let level = if ancient { 50 } else { 65 };
+    let quest = if ancient {
+        "Desert Treasure"
+    } else {
+        "Lunar Diplomacy"
+    };
+    if !h.has_requirement(quest, true)? {
+        return Ok(false);
+    }
+    if h.static_level(me(), m::MAGIC)? < level {
+        h.api_message(&format!(
+            "You need a Magic level of at least {level} in order to do this."
+        ))?;
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+/// `swapSpellBook(player, altar)`: to the altar's book, or back to the
+/// standard book from it.
+fn swap_spell_book<H: Host>(h: &mut H, altar: i32) -> Result<()> {
+    let ancient = altar == ANCIENT_ALTAR;
+    m::Host::lock(h, 3)?;
+    h.play_audio(2674, 0, 1, 8)?;
+    h.animate(Some(Animation {
+        id: 645,
+        priority: "MID",
+    }))?;
+    if ancient {
+        let points = h.prayer_points()?;
+        h.decrement_prayer_points(points)?;
+    }
+    if h.weapon_interface()? && h.autocast()?.is_some() {
+        h.select_auto_spell(-1, true, true)?;
+    }
+    let book = if ancient {
+        SpellBook::Ancient
+    } else {
+        SpellBook::Lunar
+    };
+    let current = SpellBook::for_interface(p::Host::spell_book(h)?);
+    // SpellbookChangeEvent's non-null old book.
+    let old = SpellBook::for_interface(p::Host::spell_book(h)?).ok_or(Error::Null)?;
+    let (new, text) = if current == Some(book) {
+        let text = if ancient {
+            "You feel a strange drain upon your memory..."
+        } else {
+            "Modern spells activated!"
+        };
+        (SpellBook::Modern, text)
+    } else {
+        let text = if ancient {
+            "You feel a strange wisdom fill your mind..."
+        } else {
+            "Lunar spells activated!"
+        };
+        (book, text)
+    };
+    h.spellbook_change(old, new, SpellbookChangeSource::Altar)?;
+    h.api_message(text)?;
+    h.set_spell_book(new)?;
+    h.update_spell_book()
+}

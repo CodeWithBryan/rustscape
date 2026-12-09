@@ -4,6 +4,7 @@
 //! recording world does (oracle/modern-spells/adapters), and every recorded
 //! call is logged in the same form; each operation's result, log,
 //! inventory and attributes must equal the original's.
+use rs09_server::world::spells::book::{SpellBook, SpellbookChangeSource};
 use rs09_server::world::spells::lunar::{self as l, Consumable, Local, Who};
 use rs09_server::world::spells::modern::{
     self as m, Attr, Error, Event, Host, ItemNode, MovementPulse, Result, Script, Strength, Target,
@@ -881,6 +882,15 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             }
             Ok(Value::Null)
         }
+        "altars" => Ok(json!([
+            [l::ANCIENT_ALTAR, l::LUNAR_ALTAR],
+            "SCENERY",
+            l::ALTAR_OPTIONS
+        ])),
+        "altar" => {
+            let target = node(world, &op["node"]);
+            Ok(json!(l::pray_at_altar(world, target.id())?))
+        }
         "update" => {
             // The oracle calls update on a null pulse when none was run.
             let pulse = world.movement.clone().ok_or(Error::Null)?;
@@ -1290,6 +1300,49 @@ impl l::Host for World {
     fn npc_poison_immune(&mut self, _: &Scenery) -> Result<bool> {
         self.emit(json!(["poisonImmune"]));
         Ok(self.state["npc"]["poisonImmune"] == Value::Bool(true))
+    }
+    fn prayer_points(&mut self) -> Result<f64> {
+        self.emit(json!(["prayerPoints"]));
+        Ok(self.state["prayer"].as_f64().unwrap())
+    }
+    fn decrement_prayer_points(&mut self, amount: f64) -> Result<()> {
+        self.emit(json!(["decrementPrayer", bits(amount)]));
+        Ok(())
+    }
+    fn weapon_interface(&mut self) -> Result<bool> {
+        self.emit(json!(["extension", "WeaponInterface"]));
+        Ok(self.flag("weaponInterface"))
+    }
+    fn select_auto_spell(&mut self, button: i32, adjust: bool, forced: bool) -> Result<()> {
+        self.emit(json!(["selectAutoSpell", button, adjust, forced]));
+        Ok(())
+    }
+    fn spellbook_change(
+        &mut self,
+        old: SpellBook,
+        new: SpellBook,
+        source: SpellbookChangeSource,
+    ) -> Result<()> {
+        let source = match source {
+            SpellbookChangeSource::Altar => "ALTAR",
+            SpellbookChangeSource::MagicCapePerk => "MAGIC_CAPE_PERK",
+            SpellbookChangeSource::SpellbookSwapCast => "SPELLBOOK_SWAP_CAST",
+            SpellbookChangeSource::SpellbookSwapRestore => "SPELLBOOK_SWAP_RESTORE",
+        };
+        self.emit(json!([
+            "dispatch",
+            ["SpellbookChangeEvent", old.name(), new.name(), source]
+        ]));
+        Ok(())
+    }
+    fn set_spell_book(&mut self, book: SpellBook) -> Result<()> {
+        self.emit(json!(["setSpellBook", book.interface_id()]));
+        self.state.insert("book".into(), json!(book.interface_id()));
+        Ok(())
+    }
+    fn update_spell_book(&mut self) -> Result<()> {
+        self.emit(json!(["updateSpellBook"]));
+        Ok(())
     }
     fn consumable(&mut self, id: i32) -> Result<Option<Consumable>> {
         self.emit(json!(["consumable", id]));

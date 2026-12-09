@@ -147,6 +147,12 @@ pub enum LiveEvent {
         book: SpellBook,
         spell: i32,
     },
+    /// `SpellbookChangeEvent(old, new, source)` (MagicAltarListener).
+    SpellbookChange {
+        old: SpellBook,
+        new: SpellBook,
+        source: crate::world::spells::book::SpellbookChangeSource,
+    },
     /// `ItemAlchemizationEvent(itemId, isHigh)` (ModernListeners.alchemize).
     ItemAlchemization {
         item: i32,
@@ -204,6 +210,7 @@ impl LiveEvent {
             Self::AttributeSet { .. } => EventClass::AttributeSet,
             Self::AttributeRemove { .. } => EventClass::AttributeRemove,
             Self::SpellCast { .. } => EventClass::SpellCast,
+            Self::SpellbookChange { .. } => EventClass::SpellbookChange,
             Self::ItemAlchemization { .. } => EventClass::ItemAlchemization,
             Self::ItemEquip { .. } => EventClass::ItemEquip,
             Self::ItemUnequip { .. } => EventClass::ItemUnequip,
@@ -239,6 +246,7 @@ impl LiveEvent {
             },
             Self::AttributeSet { key } | Self::AttributeRemove { key } => format!(" {key}"),
             Self::SpellCast { book, spell } => format!(" {book:?} {spell}"),
+            Self::SpellbookChange { old, new, source } => format!(" {old:?} {new:?} {source:?}"),
             Self::ItemAlchemization { item, high } => format!(" {item} {high}"),
             Self::ItemEquip { item, slot } | Self::ItemUnequip { item, slot } => {
                 format!(" {item} {slot}")
@@ -273,6 +281,11 @@ impl LiveEvent {
             Self::SpellCast { book, spell } => Some(content::Event::SpellCast {
                 book: *book,
                 spell: *spell,
+            }),
+            Self::SpellbookChange { old, new, source } => Some(content::Event::SpellbookChange {
+                old: *old,
+                new: *new,
+                source: *source,
             }),
             _ => None,
         })

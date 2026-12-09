@@ -80,6 +80,8 @@ public abstract class Entity extends Node {
     @SuppressWarnings("unchecked")
     public <T> T getExtension(Class<T> clazz) {
         W.emit("extension", clazz.getSimpleName());
+        if (clazz == core.game.node.entity.combat.equipment.WeaponInterface.class)
+            return W.flag("weaponInterface") ? (T) new core.game.node.entity.combat.equipment.WeaponInterface() : null;
         if (!(W.state.get("bounty") instanceof JSONObject)) return null;
         return (T) new content.minigame.bountyhunter.BountyHunterActivity((JSONObject) W.state.get("bounty"));
     }
