@@ -757,5 +757,14 @@ OWN['core/game/interaction/InterfaceListener.kt'] = OWN['core/game/interaction/I
 OWN['core/game/node/Node.java'] = OWN['core/game/node/Node.java'].replace(
     ' public core.game.node.scenery.Scenery asScenery(){',
     ' public core.game.node.item.Item asItem(){return(core.game.node.item.Item)this;}\n public core.game.node.scenery.Scenery asScenery(){')
+# ------------------------------------------------------------------ the staircases
+# The unchanged StaircasePlugin (with ClimbPohLadder and BuildDialogue) over these: DialogueInterpreter gains addAction,
+# whose actions the case's "action" op runs as the PacketProcessor's ContinueOption with no open dialogue does (the first
+# one removed, then handled with the child id).
+OWN['core/game/dialogue/DialogueAction.java'] = 'package core.game.dialogue;public interface DialogueAction{void handle(core.game.node.entity.player.Player player,int buttonId);}'
+OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/DialogueInterpreter.java'].replace(
+    ' private final Player owner;public DialogueInterpreter(Player p){owner=p;}',
+    ' private final Player owner;public DialogueInterpreter(Player p){owner=p;}\n public final java.util.List<DialogueAction> actions=new java.util.ArrayList<>();\n public void addAction(DialogueAction a){oracle.Support.emit("addAction",owner.getName());actions.add(a);}')
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

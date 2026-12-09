@@ -2197,6 +2197,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // StaircasePlugin.handle.
+                super::scenery::SceneryPlugin::HouseStairs => match call.target.as_ref() {
+                    Some(object) => self
+                        .stairs_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // LecternPlugin.handle and TelescopePlugin.handle.
                 super::scenery::SceneryPlugin::HouseLectern
                 | super::scenery::SceneryPlugin::HouseTelescope => match call.target.as_ref() {

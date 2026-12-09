@@ -985,7 +985,12 @@ build button is ConstructionInterface's. Queued scripts run as
 `Queued::Workshop`, the stool's seat and stand are agility's ContentAPI
 forceMove with a callback, and StaySeated's PersistTimer is a world pulse of
 delay 1, not written to the save (HouseZone's enter and leave remove it
-first).
+first). The staircases (world/live/stairs.rs): StaircasePlugin is the
+definition handler of its options on the staircases, the dungeon entrance,
+the oubliette's ladders and the trapdoors when the class scan names it;
+ClimbPohLadder and BuildDialogue are dialogue plugins, the "Remove which
+room?" choice a dialogue action, the climb's Pulse(1) a world pulse and the
+open trapdoor's restore SceneryBuilder's temporary replace pulse.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

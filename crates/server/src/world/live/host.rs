@@ -1851,6 +1851,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.seated_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // ClimbPohLadder's climbs (super::stairs).
+            if let Some(result) = self.climb_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // The study's pulses (super::study).
             if let Some(result) = self.study_pulse_body(pulse) {
                 return result.map_err(fail);

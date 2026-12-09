@@ -25,7 +25,9 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The portal chamber.
                  'closeSingleTab', 'questComplete', 'options', 'openDialogueId', 'dialogueEnd', 'remove',
                  # The workshop.
-                 'forceMove', 'registerTimer', 'removeTimerOf', 'findLocalNPCs', 'queueScript', 'addItemOrDrop', 'removeAttribute']
+                 'forceMove', 'registerTimer', 'removeTimerOf', 'findLocalNPCs', 'queueScript', 'addItemOrDrop', 'removeAttribute',
+                 # The staircases.
+                 'addAction', 'plainMessage']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -181,6 +183,7 @@ def cases():
     out += doors()
     out += study()
     out += portal()
+    out += staircases()
     out += workshop()
     return out
 
@@ -833,6 +836,104 @@ def workshop():
                      master(50), answers={'hostile': True}))
     out.append(wcase('a seated player animating', STARTER + shop(4, False) + [work(13708), tick, tick, tick, {'op': 'zoneMove', 'from': at(5, 3, 2, 4), 'to': at(5, 3, 2, 5)}, tick, tick, {'op': 'leave'}],
                      master(50), answers={'animation': 1234, 'animationFinished': False}))
+    return out
+
+
+
+# ------------------------------------------------------------------ the staircases (StaircasePlugin, ClimbPohLadder, BuildDialogue)
+def stair_case(name, ops, player=None):
+    return {'name': name, 'players': [player or master(50)], 'ops': ops, 'stairs': True}
+
+
+def staircases():
+    out = []
+    obj = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    say = lambda b: {'op': 'dialogue', 'button': b}
+    action = lambda b: {'op': 'action', 'button': b}
+    arrive, tick = {'op': 'arrive'}, {'op': 'tick', 'count': 1}
+    hall, quest = at(4, 4, 3, 3), at(5, 4, 3, 3)
+    upper, quest_upper = at(4, 4, 3, 3, 1), at(5, 4, 3, 3, 1)
+    # Outside building mode: the climbing dialogue up and down, climb-up and climb-down, a staircase leading
+    # nowhere (below and above), an unknown answer, remove-room refused, a player with no house entered.
+    out.append(stair_case('staircases climbed between floors', STARTER + [
+        room(0, 4, 4, SKILL_HALL, 0, [(0, 0)]), room(1, 4, 4, SKILL_HALL_2, 0, [(0, 0)]),
+        room(0, 5, 4, QUEST_HALL, 1, [(0, 1)]),
+        {'op': 'enter', 'build': False}, arrive, {'op': 'place', 'location': at(4, 4, 2, 3)},
+        obj(hall, 13497, 'climb'), say(1), tick, arrive,
+        obj(upper, 13498, 'climb'), arrive,
+        obj(hall, 13497, 'climb-up'), arrive, obj(upper, 13498, 'climb-down'), arrive,
+        obj(hall, 13497, 'climb'), say(3), say(2), tick, tick,
+        {'op': 'place', 'location': at(5, 4, 2, 3)},
+        obj(quest, 13499, 'climb-up'), obj(quest, 13499, 'remove-room'), obj(quest, 13499, 'climb-down'),
+        {'op': 'attr', 'key': 'poh_entry', 'value': None}, obj(quest, 13499, 'climb'),
+    ]))
+    # Building mode: a skill hall built at the top of a staircase, climbed; a quest hall upstairs; the dungeon
+    # stairs built below; the rooms above and below removed through "Remove which room?"; the dungeon's own
+    # remove-room (the ground plane's room); No and Cancel.
+    out.append(stair_case('rooms built from the staircases', STARTER + [
+        room(0, 4, 4, SKILL_HALL, 0, [(0, 0)]), room(0, 5, 4, QUEST_HALL, 1, [(0, 1)]),
+        {'op': 'enter', 'build': True}, arrive, {'op': 'place', 'location': at(4, 4, 2, 3)},
+        obj(hall, 13497, 'climb-up'), say(1), say(2),
+        obj(hall, 13497, 'climb-up'), say(1), say(1), say(1), arrive,
+        {'op': 'roomAt', 'location': upper}, {'op': 'objectAt', 'location': upper},
+        obj(hall, 13497, 'climb-up'), arrive, obj(upper, 13498, 'climb'), arrive,
+        {'op': 'place', 'location': at(5, 4, 2, 3)},
+        obj(quest, 13499, 'climb-up'), say(1), say(1), say(2), arrive,
+        {'op': 'roomAt', 'location': quest_upper},
+        obj(quest, 13499, 'climb'), say(2), tick, say(1), say(1), say(3), arrive,
+        obj(quest, 13499, 'climb'), say(2), tick, arrive,
+        {'op': 'roomAt', 'location': ['DBASE', 5 * 8 + 3, 4 * 8 + 3]}, {'op': 'objectAt', 'location': ['DBASE', 5 * 8 + 3, 4 * 8 + 3]},
+        {'op': 'reload', 'build': True}, arrive, {'op': 'objectAt', 'location': ['DBASE', 5 * 8 + 3, 4 * 8 + 3]},
+        obj(['DBASE', 5 * 8 + 3, 4 * 8 + 3], 13499, 'remove-room'), say(2),
+        obj(['DBASE', 5 * 8 + 3, 4 * 8 + 3], 13499, 'climb'), arrive,
+        obj(quest, 13499, 'remove-room'), action(4), action(4),
+        obj(quest, 13499, 'remove-room'), action(3), say(2),
+        obj(quest, 13499, 'remove-room'), action(2), say(1), arrive,
+        {'op': 'roomAt', 'location': quest_upper},
+        obj(quest, 13499, 'climb-up'), say(2),
+    ], master(80)))
+    # The throne room's trapdoor: opened, closed, opened and gone down (an oubliette built under it, the
+    # trapdoor's material kept for the ladder), then down and up the oubliette's ladder; remove-room asks for
+    # the dungeon's room.
+    trapdoor = at(5, 3, 1, 6)
+    ladder = ['DBASE', 5 * 8 + 1, 3 * 8 + 6]
+    out.append(stair_case('the throne room trapdoor and the oubliette', STARTER + [
+        room(0, 5, 3, THRONE, 0, [(15, 1)]),
+        {'op': 'enter', 'build': True}, arrive, {'op': 'place', 'location': at(5, 3, 2, 6)},
+        obj(trapdoor, 13676, 'open'), {'op': 'objectAt', 'location': trapdoor},
+        obj(trapdoor, 13679, 'close'), {'op': 'objectAt', 'location': trapdoor},
+        obj(trapdoor, 13676, 'open'), obj(trapdoor, 13679, 'go-down'), say(1), say(1), arrive,
+        {'op': 'roomAt', 'location': ladder}, {'op': 'objectAt', 'location': trapdoor},
+        obj(trapdoor, 13676, 'open'), obj(trapdoor, 13679, 'go-down'), arrive,
+        {'op': 'objectAt', 'location': ladder}, {'op': 'reload', 'build': True}, arrive, {'op': 'objectAt', 'location': ladder},
+        obj(ladder, 13329, 'climb'), arrive,
+        obj(trapdoor, 13676, 'remove-room'), say(2),
+    ], master(80)))
+    # The oubliette's ladder with no throne room above: refused outside building mode, and in building mode
+    # BuildDialogue's throne room reads the missing ground room's rotation (a NullPointerException).
+    for build in [False, True]:
+        out.append(stair_case(f'an oubliette ladder without a throne room ({build})', STARTER + [
+            room(3, 5, 3, OUBLIETTE, 0, [(41, 0)]),
+            {'op': 'enter', 'build': build}, arrive, {'op': 'enterDungeon'}, arrive,
+            {'op': 'place', 'location': ['DBASE', 5 * 8 + 2, 3 * 8 + 6]},
+            obj(['DBASE', 5 * 8 + 1, 3 * 8 + 6], 13328, 'climb'), say(1), say(1),
+        ]))
+    # The garden's dungeon entrance: entered, the dungeon stairs climbed back to a garden without stairs (the
+    # centrepiece's stairs index is the obelisk's); then in building mode the stairs removed and a quest hall
+    # built below with no staircase decoration to carry.
+    entrance = at(5, 3, 3, 3)
+    out.append(stair_case('the dungeon entrance', STARTER + [
+        room(0, 5, 3, GARDEN, 0, [(0, 5)]), room(3, 5, 3, DUNGEON_STAIRS, 0, [(0, 0)]),
+        {'op': 'enter', 'build': False}, arrive, {'op': 'place', 'location': at(5, 3, 2, 2)},
+        obj(entrance, 13409, 'enter'), arrive,
+        obj(['DBASE', 5 * 8 + 3, 3 * 8 + 3], 13497, 'climb'),
+        {'op': 'leave'}, arrive,
+        {'op': 'enter', 'build': True}, arrive, {'op': 'place', 'location': at(5, 3, 2, 2)},
+        obj(entrance, 13409, 'remove-room'), say(1), arrive,
+        obj(entrance, 13409, 'enter'), say(1), say(1), say(2), arrive,
+        {'op': 'roomAt', 'location': ['DBASE', 5 * 8 + 3, 3 * 8 + 3]},
+        obj(entrance, 13409, 'enter'),
+    ], master(80)))
     return out
 
 

@@ -209,7 +209,7 @@ public class Support {
     }
     /** DialogueInterpreter.close(): true when `d` was the open dialogue (then closed). */
     public static boolean closeDialogue(core.game.dialogue.DialoguePlugin d) {
-        if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal")) return false;
+        if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal") && !b(input, "stairs")) return false;
         if (dialogue != d) return false;
         dialogue = null;
         return true;
@@ -494,8 +494,16 @@ public class Support {
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
                 if (d == null) return null;
-                if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal")) dialogue = null;
+                if (!b(input, "rooms") && !b(input, "servants") && !b(input, "portal") && !b(input, "stairs")) dialogue = null;
                 return d.handle(0, n(a.get("button")));
+            }
+            case "action": {
+                // PacketProcessor's ContinueOption with no open dialogue: the first action, with the child id.
+                if (dialogue != null) return null;
+                java.util.List<core.game.dialogue.DialogueAction> l = p.getDialogueInterpreter().actions;
+                if (l.isEmpty()) return false;
+                l.remove(0).handle(p, n(a.get("button")));
+                return true;
             }
             case "take": p.getInventory().remove(new core.game.node.item.Item(n(a.get("id")), n(a.getOrDefault("amount", 1L)))); return null;
             case "give": p.getInventory().add(new core.game.node.item.Item(n(a.get("id")), n(a.getOrDefault("amount", 1L)))); return null;
@@ -603,6 +611,10 @@ public class Support {
             w.defineListeners();
             w.defineInterfaceListeners();
             new content.global.skill.construction.FlatpackListener().defineListeners();
+        }
+        if (b(c, "stairs")) {
+            try { new content.global.skill.construction.decoration.StaircasePlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
+            if (!b(c, "rooms")) plugins.add(new RemovalDialogue());
         }
         if (b(c, "doors")) {
             try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

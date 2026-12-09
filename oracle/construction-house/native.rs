@@ -21,6 +21,7 @@ use rs09_server::{
             portal::{self, Portals},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
             servant::{self, Expression, Fetch, Return, Servants, Speaker, Talk},
+            stairs::{self, Nfroom, Stairs},
             study::{self, Study, StudyPulse, TabletPulse, TelescopePulse},
             visit::{self, House, Visit},
             workshop::{self, Arrival, Script, Workshop},
@@ -189,6 +190,9 @@ enum Pending {
     Tablets(String, TabletPulse),
     /// TelescopePlugin's Pulse(2, player), with the ticks passed.
     Telescope(String, TelescopePulse, i32),
+    /// ClimbPohLadder's Pulse(1) on the world pulser: the climb's plane
+    /// difference and the ladder.
+    Climb(String, i32, doors::Handle),
 }
 
 /// A servant NPC (the Servant object of a house's manager).
@@ -272,6 +276,10 @@ pub struct Model {
     /// case's answers and Support's tick model: the queued scripts (player,
     /// script, stage, wait), the forceMoves and the seated timers.
     workshop: bool,
+    /// StaircasePlugin (with its dialogues) registered; the interpreters'
+    /// actions (player, position, plane).
+    stairs: bool,
+    actions: Vec<(String, [i32; 2], i32)>,
     answers: Value,
     scripts: Vec<(String, Script, i32, i32)>,
     moves: Vec<(String, Location, Arrival)>,
@@ -290,6 +298,10 @@ enum Dialogue {
     Direct,
     /// PortalChamberDialogue at its stage.
     Chamber(i32),
+    /// ClimbPohLadder with its ladder.
+    Climb(doors::Handle),
+    /// StaircasePlugin's BuildDialogue.
+    Nfroom(Box<Nfroom>),
 }
 macro_rules! world {
     ($m:expr) => {
@@ -566,6 +578,11 @@ impl Model {
                                 Ok(false) => self.queue.push(Pending::Tablets(name, pulse)),
                                 Err(_) => self.rest.events.push(json!(["stackTrace"])),
                             },
+                            Pending::Climb(name, dz, object) => {
+                                if stairs::climb(self, &name, dz, &object).is_err() {
+                                    self.rest.events.push(json!(["stackTrace"]));
+                                }
+                            }
                             Pending::Telescope(name, pulse, passed) => {
                                 if passed + 1 < 2 {
                                     self.queue.push(Pending::Telescope(name, pulse, passed + 1));
@@ -718,6 +735,33 @@ impl Model {
                     handled?;
                     return Ok(json!(true));
                 }
+                if let Dialogue::Climb(ladder) = &dialogue {
+                    // Kept open unless `end()` closes it.
+                    self.ended = false;
+                    let ladder = ladder.clone();
+                    let handled = stairs::climb_handle(self, &name, &ladder, button);
+                    if !self.ended && self.dialogue.is_none() {
+                        self.dialogue = Some((name, dialogue));
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
+                if let Dialogue::Nfroom(build) = &mut dialogue {
+                    self.ended = false;
+                    let handled = build.handle(self, &name, button);
+                    match handled {
+                        Ok(Next::End) => {
+                            self.emit("dialogueEnd", vec![json!(name)]);
+                        }
+                        _ => {
+                            if self.dialogue.is_none() {
+                                self.dialogue = Some((name, dialogue));
+                            }
+                        }
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
                 if let Dialogue::Servant(talk) = &mut dialogue {
                     self.ended = false;
                     let handled = talk.handle(self, &name, button);
@@ -734,11 +778,15 @@ impl Model {
                     }
                     Dialogue::Room(build) => build.handle(self, &name, button),
                     Dialogue::Removal(removal) => removal.handle(self, &name, button),
-                    Dialogue::Servant(_) | Dialogue::Direct | Dialogue::Chamber(_) => {
+                    Dialogue::Servant(_)
+                    | Dialogue::Direct
+                    | Dialogue::Chamber(_)
+                    | Dialogue::Climb(_)
+                    | Dialogue::Nfroom(_) => {
                         unreachable!()
                     }
                 };
-                let keep = self.rooms && self.dialogue.is_none();
+                let keep = (self.rooms || self.stairs) && self.dialogue.is_none();
                 match next {
                     Err(e) => {
                         if keep {
@@ -848,6 +896,9 @@ impl Model {
                 if self.study && study::TELESCOPES.contains(&id) && option == "observe" {
                     return Ok(json!(study::observe(self, &p, &object)?));
                 }
+                if self.stairs && stairs::registered(id, option) {
+                    return Ok(json!(stairs::handle(self, &p, &object, option)?));
+                }
                 if self.portal {
                     return Ok(if portal::registered(id, option) {
                         json!(portal::handle(self, &p, &object, option)?)
@@ -871,6 +922,19 @@ impl Model {
                 } else {
                     Value::Null
                 }
+            }
+            "action" => {
+                // PacketProcessor's ContinueOption with no open dialogue:
+                // the player's first action, with the child id.
+                if self.dialogue.is_some() {
+                    return Ok(Value::Null);
+                }
+                let Some(at) = self.actions.iter().position(|(n, ..)| *n == p) else {
+                    return Ok(json!(false));
+                };
+                let (_, pos, z) = self.actions.remove(at);
+                stairs::removal_action(self, &p, pos, z, num(&a["button"]))?;
+                json!(true)
             }
             "face" => {
                 self.player(&p).direction = num(&a["direction"]);
@@ -2231,6 +2295,8 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
             .map_or(0, |v| v as i32),
         desert_treasure: input["answers"]["desertTreasure"] == json!(true),
         workshop: input["workshop"] == json!(true),
+        stairs: input["stairs"] == json!(true),
+        actions: Vec::new(),
         answers: input["answers"].clone(),
         scripts: vec![],
         moves: vec![],
@@ -2325,6 +2391,145 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
 fn java_hash(text: &str) -> i32 {
     text.encode_utf16()
         .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)))
+}
+
+impl Stairs for Model {
+    fn replace_transformed(
+        &mut self,
+        object: &doors::Handle,
+        id: i32,
+        ticks: Option<i32>,
+    ) -> Result<()> {
+        use rs09_server::world::scenery::{self, ReplaceMode};
+        let (location, shape, rotation) = {
+            let o = object.read();
+            (o.location.clone(), o.shape, o.rotation)
+        };
+        let mut world = world!(self);
+        let construct =
+            scenery::Context::construct(&mut world, id, location.clone(), shape, rotation)
+                .map_err(dynamic_error)?;
+        let Some(ticks) = ticks else {
+            scenery::replace(
+                &mut world,
+                Some(object),
+                Some(&construct),
+                Default::default(),
+            )
+            .map_err(dynamic_error)?;
+            return Ok(());
+        };
+        scenery::replace(
+            &mut world,
+            Some(object),
+            Some(&construct),
+            ReplaceMode::Temporary {
+                clip: true,
+                ticks: -1,
+            },
+        )
+        .map_err(dynamic_error)?;
+        let constructed = world
+            .object(location, id, -1)
+            .map_err(dynamic_error)?
+            .ok_or(Error::Null)?;
+        self.emit(
+            "submit",
+            vec![
+                json!("core.game.node.scenery.SceneryBuilder$2"),
+                json!(ticks),
+            ],
+        );
+        self.queue.push(Pending::Restore(constructed, 0, ticks));
+        Ok(())
+    }
+    fn plain_lines(&mut self, player: &String, lines: &[&str]) -> Result<()> {
+        self.emit(
+            "plainMessage",
+            vec![json!(player), json!(false), json!(lines)],
+        );
+        Ok(())
+    }
+    fn open_removal_at(&mut self, player: &String, pos: [i32; 2], plane: i32) -> Result<()> {
+        self.emit(
+            "openDialogue",
+            vec![
+                json!(player),
+                json!(rooms::REMOVAL_DIALOGUE),
+                json!([null, { "ints": pos }, plane]),
+            ],
+        );
+        self.dialogue = None;
+        if let Some(removal) = Removal::open(self, player, pos, Some(plane))? {
+            self.dialogue = Some((player.clone(), Dialogue::Removal(removal)));
+        }
+        Ok(())
+    }
+    fn add_removal_action(&mut self, player: &String, pos: [i32; 2], z: i32) -> Result<()> {
+        self.emit("addAction", vec![json!(player)]);
+        self.actions.push((player.clone(), pos, z));
+        Ok(())
+    }
+    fn open_climb_dialogue(&mut self, player: &String, object: &doors::Handle) -> Result<()> {
+        let house = self.entry_house(player)?.ok_or(Error::Null)?;
+        let label = format!("house:{}", self.owner_of(&house));
+        self.emit(
+            "openDialogue",
+            vec![
+                json!(player),
+                json!(stairs::CLIMB_DIALOGUE),
+                json!([{ "object": label }, Self::scenery_value(object)]),
+            ],
+        );
+        self.dialogue = Some((player.clone(), Dialogue::Climb(object.clone())));
+        stairs::climb_open(self, player)
+    }
+    fn open_build_dialogue(
+        &mut self,
+        player: &String,
+        mut build: Nfroom,
+        object: &doors::Handle,
+    ) -> Result<()> {
+        let room = build
+            .room
+            .as_ref()
+            .map(|_| json!({ "class": "content.global.skill.construction.Room" }));
+        self.emit(
+            "openDialogue",
+            vec![
+                json!(player),
+                json!(stairs::BUILD_DIALOGUE),
+                json!([
+                    build.plane,
+                    build.x,
+                    build.y,
+                    room,
+                    Self::scenery_value(object)
+                ]),
+            ],
+        );
+        self.dialogue = None;
+        let opened = build.open(self, player);
+        self.dialogue = Some((player.clone(), Dialogue::Nfroom(Box::new(build))));
+        opened
+    }
+    fn submit_climb(&mut self, player: &String, dz: i32, object: &doors::Handle) -> Result<()> {
+        let class = if dz > 0 {
+            stairs::CLIMB_UP_PULSE
+        } else {
+            stairs::CLIMB_DOWN_PULSE
+        };
+        self.emit("submit", vec![json!(class), json!(1)]);
+        self.queue
+            .push(Pending::Climb(player.clone(), dz, object.clone()));
+        Ok(())
+    }
+    fn end_stairs_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit("dialogueEnd", vec![json!(player)]);
+        self.ended = true;
+        self.dialogue = None;
+        Ok(())
+    }
 }
 
 impl Portals for Model {

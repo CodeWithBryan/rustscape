@@ -201,6 +201,12 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
             // StaySeated) and the parlour's crude chair (FlatpackListener).
             objects.extend(13704..=13720);
             objects.extend(13581..=13588);
+            // The staircases, the dungeon entrance, the oubliette's ladders and
+            // the trapdoors with their open forms (StaircasePlugin).
+            objects.extend(13497..=13506);
+            objects.insert(13409);
+            objects.extend(13328..=13330);
+            objects.extend(13675..=13680);
         }
         let mut exported = BTreeMap::new();
         for id in regions {

@@ -23887,6 +23887,113 @@ async fn house_workshop_part(
         },
     )
     .await;
+    house_stairs_part(address, saves, name, exit).await;
+}
+
+/// StaircasePlugin and its BuildDialogue: with a skill hall east of the
+/// garden (an oak staircase, 13497) and nothing above it, the character
+/// enters in building mode and uses "Climb-up": the stairs lead nowhere, so
+/// BuildDialogue offers a room at the top ("Yes", then "Skill Hall"); the
+/// upper hall is built ("Building room SKILL_HALL_2.") and the house
+/// rebuilt. "Climb-up" again takes the character to plane 1, and the save
+/// holds the upper hall with its staircase down (decoration 0).
+async fn house_stairs_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    write_save_with(&players, name, name, exit, &[], |save| {
+        let hall = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "6",
+            "rotation": "0", "hotspots": [{"hotspotIndex": "0", "decorationIndex": "0"}]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["x"] == "5" && r["y"] == "3"));
+        rooms.push(hall);
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        pick(c, from, "Go to your house (building mode)").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Go to your house (building mode)").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The skill hall is the region's chunk (5, 3), its staircase at (3, 3).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let first = "These stairs don't seem to lead anywhere. Do you";
+    let from = one.texts.len();
+    one.send(scenery_option(1, 13497, bx + 43, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "BuildDialogue", |c| {
+        pick(c, from, first).is_some()
+    })
+    .await;
+    let at = pick(&one, from, first).unwrap();
+    let from = one.texts.len();
+    one.send(continue_option(at >> 16, 3)).await;
+    one.until_pinging(Duration::from_secs(20), "Yes or No", |c| {
+        pick(c, from, "Yes").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Yes").unwrap();
+    let from = one.texts.len();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the halls", |c| {
+        pick(c, from, "Skill Hall").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Skill Hall").unwrap();
+    let scenes = one.scenes.len();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the upper hall built", |c| {
+        c.messages
+            .iter()
+            .any(|(_, m)| m == "Building room SKILL_HALL_2.")
+            && c.scenes.len() > scenes
+    })
+    .await;
+    one.pump(Duration::from_millis(2500)).await;
+    eprintln!("{name}: built a skill hall at the top of the stairs");
+    let at = one.position();
+    let (bx, by) = ((at[0] & !63), (at[1] & !63));
+    one.send(scenery_option(1, 13497, bx + 43, by + 27)).await;
+    // The plane of a climb is the player update's (no rebuild follows).
+    one.until_pinging(Duration::from_secs(20), "plane 1", |c| c.players.plane == 1)
+        .await;
+    eprintln!("{name}: climbed the staircase");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the upper hall", None, |s| {
+        s["houseData"]["rooms"].as_array().is_some_and(|rooms| {
+            rooms.iter().any(|r| {
+                r["z"] == "1"
+                    && r["properties"] == "25"
+                    && r["hotspots"].as_array().is_some_and(|h| {
+                        h.iter()
+                            .any(|h| h["hotspotIndex"] == "0" && h["decorationIndex"] == "0")
+                    })
+            })
+        })
+    })
+    .await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`

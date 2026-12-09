@@ -146,6 +146,8 @@ pub enum SceneryPlugin {
     HouseTelescope,
     /// PortalChamberPlugin (super::portal_chamber).
     HousePortalChamber,
+    /// StaircasePlugin (super::stairs).
+    HouseStairs,
 }
 impl SceneryPlugin {
     pub fn class(self) -> &'static str {
@@ -175,6 +177,7 @@ impl SceneryPlugin {
             Self::HouseLectern => super::study::LECTERN_CLASS,
             Self::HouseTelescope => super::study::TELESCOPE_CLASS,
             Self::HousePortalChamber => crate::world::construction::portal::CLASS,
+            Self::HouseStairs => crate::world::construction::stairs::CLASS,
         }
     }
     /// `isWalk()`: OptionHandler's true for a content plugin.
@@ -202,7 +205,8 @@ impl SceneryPlugin {
             | Self::HouseDoor
             | Self::HouseLectern
             | Self::HouseTelescope
-            | Self::HousePortalChamber => true,
+            | Self::HousePortalChamber
+            | Self::HouseStairs => true,
             // HunterPlugin.isWalk(): false.
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
@@ -234,7 +238,8 @@ impl SceneryPlugin {
             | Self::HouseDoor
             | Self::HouseLectern
             | Self::HouseTelescope
-            | Self::HousePortalChamber => false,
+            | Self::HousePortalChamber
+            | Self::HouseStairs => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
@@ -267,7 +272,8 @@ impl SceneryPlugin {
             | Self::HouseDoor
             | Self::HouseLectern
             | Self::HouseTelescope
-            | Self::HousePortalChamber => true,
+            | Self::HousePortalChamber
+            | Self::HouseStairs => true,
             Self::Runecrafting => true,
         }
     }
@@ -401,6 +407,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::HousePortalChamber);
+        }
+        if handler.value::<super::stairs::StaircasePlugin>().is_some() {
+            return Ok(SceneryPlugin::HouseStairs);
         }
         if handler.value::<super::study::StudyPlugin>().is_some() {
             return Ok(if handler.label() == super::study::TELESCOPE_CLASS {
