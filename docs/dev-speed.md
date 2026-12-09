@@ -148,6 +148,14 @@ Notes:
    runs every oracle once and then skips those whose declared inputs and
    environment are unchanged. Its markers are content hashes, so one
    folder can serve every worktree. Use `--no-skip` to force a full run.
+   Setting `RS09_ARTIFACT_CACHE` to a folder (and running `python
+   tools/oracle_trace/locked_downloads.py --prefetch` once) makes every
+   oracle read the jars oracle/*/*.lock.json pin from that one store, with
+   retries on HTTP 429, instead of each downloading its own copy; CI does
+   this. Pinned downloads go through the generators' own `urlopen` (their
+   sources are hashed into the fixtures' provenance), so the store is
+   installed by `tools/oracle_trace/sitecustomize.py`, never by editing a
+   generator.
 3. **Client-only, docs-only and test-only changes** skip the server oracles
    and the full live_world unless they touch them.
 4. **A verified milestone** still needs the full rule in AGENTS.md: fmt,

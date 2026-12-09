@@ -148,6 +148,8 @@ jobs:
   # too (they leave the Linux markers pull requests start from).
   oracles:
     name: JVM oracles and interop (${{ matrix.label }})
+    env:
+      RS09_ARTIFACT_CACHE: ${{ github.workspace }}/runs/artifact-cache
     strategy:
       fail-fast: false
       matrix:
@@ -214,42 +216,24 @@ jobs:
             runs/sql-tools/*.zip
             runs/sql-tools/*.jar
           key: sql-tools-${{ hashFiles('oracle/sql/artifacts.lock.json') }}
-      # The pinned jars the oracles download into their runs/ folders (named
-      # by oracle/*/*.lock.json; each oracle checks size and SHA-256 before
-      # use and downloads again if they differ). Fetching them on every run
-      # from several runners at once drew HTTP 429 from Maven Central. Only
-      # these names are cached, never a jar an oracle builds.
-      - name: Cache the pinned jars the oracles download
+      # One store for every artifact oracle/*/*.lock.json pins, keyed by
+      # SHA-256 (tools/oracle_trace/locked_downloads.py). Each oracle used to
+      # download its own copy into its runs/ folder, about a dozen fetches of
+      # the same jars per job, and Maven Central answered HTTP 429. Now each
+      # pinned URL is fetched once into the store, retried with backoff on 429
+      # and 5xx, and the store is kept here; the oracles' urlopen reads it
+      # (sitecustomize.py, which tools/run_oracles.py puts on PYTHONPATH). The
+      # oracles still check size and SHA-256, so the cache cannot change what
+      # runs. The prefetch fills the whole store on every runner, so one key
+      # serves all shards.
+      - name: Cache the pinned artifacts the oracles download
         uses: actions/cache@v4
         with:
-          path: |
-            runs/*/ConstLib-1.4.28.jar
-            runs/*/Java-WebSocket-1.5.7.jar
-            runs/*/annotations-13.0.jar
-            runs/*/classgraph-4.8.146.jar
-            runs/*/colormath-jvm-3.2.0.jar
-            runs/*/error_prone_annotations-2.9.0.jar
-            runs/*/gson-2.8.1.jar
-            runs/*/jna-5.6.0.jar
-            runs/*/json-simple-1.1.1.jar
-            runs/*/kotlin-reflect-1.5.20.jar
-            runs/*/kotlin-reflect-1.6.10.jar
-            runs/*/kotlinx-coroutines-core-jvm-1.4.2.jar
-            runs/*/markdown-jvm-0.3.1.jar
-            runs/*/mordant-jvm-2.0.0-beta6.jar
-            runs/*/mysql-connector-java-8.0.29.jar
-            runs/*/protobuf-java-3.19.4.jar
-            runs/*/slf4j-api-2.0.6.jar
-            runs/*/sqlite-jdbc-3.36.0.3.jar
-            runs/*/toml4j-0.7.2-sources.jar
-            runs/*/toml4j-0.7.2.jar
-            runs/*/trove4j-1.0.20200330.jar
-          # One key per runner: each shard downloads only its own checks'
-          # jars, and a shared key kept whichever shard saved first.
-          key: oracle-jars-${{ runner.os }}-${{ matrix.label }}-${{ hashFiles('oracle/*/*.lock.json') }}
-          restore-keys: |
-            oracle-jars-${{ runner.os }}-${{ matrix.label }}-
-            oracle-jars-
+          path: runs/artifact-cache
+          key: oracle-artifacts-${{ runner.os }}-${{ hashFiles('oracle/*/*.lock.json') }}
+          restore-keys: oracle-artifacts-${{ runner.os }}-
+      - name: Fetch the pinned jars once
+        run: python tools/oracle_trace/locked_downloads.py --prefetch --suffix .jar
       - name: Fetch and verify complete pinned cache
         if: github.event_name == 'workflow_dispatch' && matrix.subset == 'all'
         run: cargo xtask cache-fetch
