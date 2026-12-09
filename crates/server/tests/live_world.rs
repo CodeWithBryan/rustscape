@@ -721,14 +721,27 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         530,
     )
     .unwrap();
-    tokio.block_on(async {
-        let server = service
-            .start("127.0.0.1:0".parse().unwrap(), None)
-            .await
-            .unwrap();
-        let address = server.tcp;
-        drive(address, &saves, Some(&accounts), Some(&stats.logged)).await;
-        server.shutdown().await.unwrap();
+    // The scenarios' state machine is too large for the test thread's 2 MiB
+    // stack in a debug build: drive it on a thread with a larger stack (and
+    // boxed, so the future itself lives on the heap).
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .name("live_world drive".into())
+            .stack_size(64 * 1024 * 1024)
+            .spawn_scoped(scope, || {
+                tokio.block_on(async {
+                    let server = service
+                        .start("127.0.0.1:0".parse().unwrap(), None)
+                        .await
+                        .unwrap();
+                    let address = server.tcp;
+                    Box::pin(drive(address, &saves, Some(&accounts), Some(&stats.logged))).await;
+                    server.shutdown().await.unwrap();
+                })
+            })
+            .unwrap()
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
     });
     let ticks = stats.ticks.load(Ordering::Relaxed);
     eprintln!(
@@ -1932,6 +1945,7 @@ async fn drive(
                 "slayerhelm" => slayer_helm_scenario(address, saves).await,
                 "tanning" => tanning_scenario(address, saves).await,
                 "yakarmour" => yak_armour_scenario(address, saves).await,
+                "craftingguild" => crafting_guild_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -1960,6 +1974,7 @@ async fn drive(
                 "cookrecipes" => cook_recipes_scenario(address, saves).await,
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
+                "digsite" => digsite_scenario(address, saves).await,
                 "agilitymore" => agility_more_parts(address, &saves.join("players")).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
@@ -2001,6 +2016,7 @@ async fn drive(
                 "mikasi" => mikasi_scenario(address, saves).await,
                 "everyday" => everyday_scenario(address, saves).await,
                 "farming" => farming_scenario(address, saves).await,
+                "patchzone" => patch_zone_scenario(address, saves).await,
                 "hunter" => hunter_scenario(address, saves).await,
                 "slayer" => slayer_scenario(address, saves).await,
                 "slayercombat" => slayer_combat_scenario(address, saves).await,
@@ -2088,6 +2104,7 @@ async fn drive(
     use_with_scenario(address, saves).await;
     cook_recipes_scenario(address, saves).await;
     gather_scenario(address, saves).await;
+    digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
@@ -2125,6 +2142,7 @@ async fn drive(
     mikasi_scenario(address, saves).await;
     everyday_scenario(address, saves).await;
     farming_scenario(address, saves).await;
+    patch_zone_scenario(address, saves).await;
     hunter_scenario(address, saves).await;
     slayer_scenario(address, saves).await;
     slayer_combat_scenario(address, saves).await;
@@ -2139,6 +2157,7 @@ async fn drive(
     slayer_helm_scenario(address, saves).await;
     tanning_scenario(address, saves).await;
     yak_armour_scenario(address, saves).await;
+    crafting_guild_scenario(address, saves).await;
     house_scenario(address, saves).await;
     for name in quest_scenarios() {
         quest_scenario(address, saves, &name).await;
@@ -7052,6 +7071,25 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     pray.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 
+    // The chaos altar's "check" (61, Varrock's Zamorak temple): a player who
+    // is not at Merlin's Crystal's stage 70 reads what the altar is.
+    write_save(&players, "traceone", "praycheck", [3260, 3383, 0], &[]);
+    let mut check = enter(address, "praycheck").await;
+    let from = check.messages.len();
+    check.send(scenery_option2(61, 3259, 3381)).await;
+    check
+        .until_pinging(Duration::from_secs(30), "the altar's check", |c| {
+            said(c, from, "An altar of the evil god Zamorak.")
+        })
+        .await;
+    assert!(
+        !said(&check, from, "prayer points"),
+        "the check is not the altar's prayer"
+    );
+    eprintln!("praycheck: the chaos altar 61's check names the altar");
+    check.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
     // LogCraftableListeners: a knife on logs opens the four-option make-X
     // dialogue (305). A shortbow needs level 5 and is refused with a
     // dialogue; "Make 10" arrow shafts cuts the three logs, one every three
@@ -7380,6 +7418,78 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         "fletchbolt made 10 bronze bolts, a bronze crossbow (u), 12 opal tips and 10 opal bolts"
     );
     bolt.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // ZogreFletchingListeners: at Zogre Flesh Eaters' stage 7 (quest index
+    // 40, read through the quest framework) the comp ogre bow is refused
+    // (it needs 8), and bronze nails on flighted ogre arrows open the
+    // ONE_OPTION dialogue (309); "Make 1" runs one task pulse, which makes
+    // six bronze brutal arrows.
+    let inventory = [(0, 4827, 1), (1, 4819, 12), (2, 2865, 12)];
+    write_save_with(
+        &players,
+        "traceone",
+        "fletchzogre",
+        start,
+        &inventory,
+        |save| {
+            for skill in [4, 9] {
+                save["skills"][skill]["static"] = Value::String("99".into());
+                save["skills"][skill]["dynamic"] = Value::String("99".into());
+            }
+            save["quests"]["questStages"] =
+                serde_json::json!([{"questId": "40", "questStage": "7"}]);
+        },
+    );
+    let (code, zogre) = Client::login(address, "fletchzogre").await;
+    assert_eq!(code, 2, "fletchzogre's login");
+    let mut zogre = zogre.unwrap();
+    zogre
+        .until(Duration::from_secs(10), "fletchzogre's rebuild", |c| {
+            c.base.is_some() && !c.updates.is_empty()
+        })
+        .await;
+    let from = zogre.messages.len();
+    zogre.send(item_option2(4827, 0)).await;
+    zogre
+        .until_pinging(Duration::from_secs(20), "the bow refused", |c| {
+            said(
+                c,
+                from,
+                "You need to complete part of Zogre Flesh Eaters to equip this.",
+            )
+        })
+        .await;
+    assert_eq!(
+        amount(&zogre, 4827),
+        1,
+        "the comp ogre bow stays in the inventory"
+    );
+    let opened = zogre.opened.len();
+    zogre.send(use_item_on_item(4819, 1, 2865, 2)).await;
+    zogre
+        .until_pinging(Duration::from_secs(20), "the brutal arrow dialogue", |c| {
+            c.opened[opened..].iter().any(|(_, id)| *id == 309)
+        })
+        .await;
+    zogre.send(continue_option(309, 6)).await;
+    zogre
+        .until_pinging(Duration::from_secs(20), "the brutal arrows", |c| {
+            amount(c, 4773) == 6 && said(c, from, "You make 6 brutal arrows.")
+        })
+        .await;
+    zogre.pump(Duration::from_secs(3)).await;
+    assert_eq!(
+        (
+            amount(&zogre, 4773),
+            amount(&zogre, 4819),
+            amount(&zogre, 2865)
+        ),
+        (6, 6, 6),
+        "one task pulse: six of each"
+    );
+    eprintln!("fletchzogre: comp ogre bow refused at stage 7, 6 bronze brutal arrows made");
+    zogre.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 
     // ThievingListeners: a man's "Pickpocket" option. A success gives the
@@ -21092,6 +21202,157 @@ fn client_varbit(c: &Client, (varp, start, end): (i32, i32, i32)) -> Option<i32>
 /// `::grow` (MiscCommandSet, the original's way to grow every patch one
 /// stage) moves it to 8, and the logout save holds the patch at stage 2,
 /// state 8.
+/// FarmingPatchZone: a Farming level 1 player standing in the Falador
+/// farming region (12083) is visited by Githan (7122) after 500 ticks in
+/// the zone (about five minutes): the NPC appears, SpiritDialogue's first
+/// line opens, and its continue ends the dialogue and poofs Githan.
+async fn patch_zone_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let at = [3052, 3300, 0];
+    write_save_with(&players, "traceone", "githanlow", at, &[], |save| {
+        save["skills"][19]["static"] = Value::String("1".into());
+        save["skills"][19]["dynamic"] = Value::String("1".into());
+    });
+    let mut one = enter(address, "githanlow").await;
+    let started = Instant::now();
+    let texts = one.texts.len();
+    let opened = one.opened.len();
+    let line = "In case you didn't know, you don't have to stand by your Farming patch. \
+                Your crops will grow even if you're not around.";
+    let joined = |c: &Client| {
+        c.texts[texts..]
+            .iter()
+            .filter(|(_, p, _)| (241..=244).contains(&(p >> 16)))
+            .map(|(_, _, t)| t.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    one.until_pinging(Duration::from_secs(420), "Githan's first line", |c| {
+        joined(c).contains(line)
+    })
+    .await;
+    let waited = started.elapsed();
+    assert!(
+        waited >= Duration::from_secs(280),
+        "Githan came after {waited:?}, before 500 ticks"
+    );
+    one.until_pinging(Duration::from_secs(10), "Githan shown", |c| {
+        !nearest_npcs(c, &[7122]).is_empty()
+    })
+    .await;
+    let chat = one.opened[opened..]
+        .iter()
+        .rev()
+        .map(|(_, id)| *id)
+        .find(|id| (241..=244).contains(id))
+        .expect("an NPC chat interface");
+    one.send(continue_option(chat, chat - 236)).await;
+    one.until_pinging(Duration::from_secs(20), "Githan poofed", |c| {
+        nearest_npcs(c, &[7122]).is_empty()
+    })
+    .await;
+    eprintln!("githanlow: Githan's first line after {waited:?}, then the poof");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// TheDigSiteListeners' "steal-from" on the Dig Site workmen: at Thieving
+/// 1 the level check refuses; at 99 (outside the quest's stage 3, so the
+/// post-quest table) a success queues the script, which gives one of the
+/// rolled item ("You steal something."); a failure stuns. Attempts repeat
+/// until one succeeds.
+async fn digsite_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let start = [3356, 3387, 0];
+    let workman = |c: &Client| {
+        nearest_npcs(c, &[613, 4564, 4565])
+            .first()
+            .map(|(i, _)| *i as i32)
+    };
+    write_save(&players, "traceone", "digsitelow", start, &[]);
+    let mut low = enter(address, "digsitelow").await;
+    low.until_pinging(Duration::from_secs(15), "a workman in view", |c| {
+        workman(c).is_some()
+    })
+    .await;
+    let from = low.messages.len();
+    npc_action_until(&mut low, "the level refusal", workman, npc_option3, |c| {
+        said(c, from, "You need a Thieving level of 25 to do that.")
+    })
+    .await;
+    eprintln!("digsitelow: refused at Thieving 1");
+    low.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save_with(&players, "traceone", "digsitethief", start, &[], |save| {
+        save["skills"][17]["static"] = Value::String("99".into());
+        save["skills"][17]["dynamic"] = Value::String("99".into());
+    });
+    let mut thief = enter(address, "digsitethief").await;
+    thief
+        .until_pinging(Duration::from_secs(15), "a workman in view", |c| {
+            workman(c).is_some()
+        })
+        .await;
+    let loot = [670, 995, 954, 1925, 1059, 952];
+    let held = |c: &Client| {
+        c.containers.get(&93).map_or(0, |slots| {
+            slots
+                .values()
+                .filter(|(id, _)| loot.contains(id))
+                .map(|(_, n)| *n)
+                .sum::<i32>()
+        })
+    };
+    let (mut successes, mut failures, mut unanswered) = (0, 0, 0);
+    for _ in 0..16 {
+        let from = thief.messages.len();
+        let before = held(&thief);
+        let index = workman(&thief).expect("a workman is still in view");
+        thief.send(npc_option3(index)).await;
+        let mut stunned = false;
+        for _ in 0..12 {
+            thief.pump(Duration::from_secs(1)).await;
+            stunned = said(&thief, from, "You have been stunned.");
+            if stunned || held(&thief) > before {
+                break;
+            }
+        }
+        if held(&thief) > before {
+            successes += 1;
+            assert!(
+                said(&thief, from, "You attempt to pick the workman's pocket..."),
+                "the attempt's message"
+            );
+            thief
+                .until_pinging(Duration::from_secs(5), "the script's message", |c| {
+                    said(c, from, "You steal something.")
+                })
+                .await;
+            assert_eq!(held(&thief), before + 1, "one of the first rolled item");
+            break;
+        }
+        if stunned {
+            failures += 1;
+            assert!(said(&thief, from, "You fail to pick the workman's pocket."));
+            thief.pump(Duration::from_secs(4)).await;
+        } else {
+            unanswered += 1;
+        }
+    }
+    assert_eq!(
+        successes, 1,
+        "digsitethief never succeeded in sixteen clicks"
+    );
+    eprintln!(
+        "digsitethief stole from a workman after {failures} failed attempts and {unanswered} unanswered clicks"
+    );
+    thief.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 async fn farming_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let allotment = cache_varbit(708);
@@ -23980,6 +24241,102 @@ async fn yak_armour_scenario(address: std::net::SocketAddr, saves: &std::path::P
     })
     .await;
     eprintln!("yakman: made a yak-hide body");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// CraftingGuildListeners (the listener kit) and TheDoorDialogues: the
+/// guild door (2647) opened from the entrance tile. `guildlow` (Crafting
+/// below 40) gets the Master Crafter's "only experienced crafters" line;
+/// `guildbare` (Crafting 40, no apron) his "Where's your brown apron?";
+/// `guildman` (Crafting 40, the brown apron worn) his welcome, and the door
+/// walks him into the guild. Upstairs, the tanner's "trade" (804) opens the
+/// tanning interface.
+async fn crafting_guild_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let entrance = [2933, 3289, 0];
+    let crafter = |name: &str, apron: bool| {
+        write_save_with(&players, "traceone", name, entrance, &[], |save| {
+            save["skills"][12]["static"] = Value::String("40".into());
+            save["skills"][12]["dynamic"] = Value::String("40".into());
+            if apron {
+                save["core_data"]["equipment"] = serde_json::json!([
+                    {"slot": "4", "id": "1757", "amount": "1", "charge": "1000"}
+                ]);
+            }
+        });
+    };
+    let said = |c: &Client, from: usize, line: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(line))
+    };
+    let mut ping = Instant::now();
+    for (name, line) in [
+        (
+            "guildlow",
+            "Sorry, only experienced crafters are allowed in here.",
+        ),
+        (
+            "guildbare",
+            "Where's your brown apron? You can't come in here",
+        ),
+        ("guildman", "Welcome to the Guild of Master Craftsmen."),
+    ] {
+        match name {
+            "guildlow" => write_save(&players, "traceone", name, entrance, &[]),
+            _ => crafter(name, name == "guildman"),
+        }
+        let mut one = enter(address, name).await;
+        for _ in 0..5 {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        let texts = one.texts.len();
+        one.send(scenery_option(1, 2647, 2933, 3289)).await;
+        one.until_pinging(Duration::from_secs(15), "the Master Crafter", |c| {
+            said(c, texts, line)
+        })
+        .await;
+        if name == "guildman" {
+            one.until_pinging(Duration::from_secs(15), "inside the guild", |c| {
+                c.position()[1] < 3289
+            })
+            .await;
+        } else {
+            for _ in 0..5 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            assert_eq!(one.position(), entrance, "{name} stays outside");
+        }
+        eprintln!("{name}: {line} ({:?})", one.position());
+        one.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+
+    // Upstairs: the tanner's "trade".
+    write_save(&players, "traceone", "guildtrade", [2933, 3286, 1], &[]);
+    let mut one = enter(address, "guildtrade").await;
+    let tanner = |c: &Client| {
+        c.npcs
+            .actors
+            .iter()
+            .find(|(_, n)| n.type_id == 804)
+            .map(|(i, _)| *i as i32)
+    };
+    one.until_pinging(Duration::from_secs(15), "the tanner", |c| {
+        tanner(c).is_some()
+    })
+    .await;
+    let opened = one.opened.len();
+    npc_action_until(
+        &mut one,
+        "the tanning interface",
+        tanner,
+        npc_option3,
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 324),
+    )
+    .await;
+    eprintln!("guildtrade: the tanner's trade opened the tanning interface");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

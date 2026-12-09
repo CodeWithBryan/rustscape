@@ -26,6 +26,7 @@ corpus = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(corpus)
 
 FLETCHING = "content/global/skill/fletching/"
+ZOGRE = "content/region/kandarin/feldip/quest/zogreflesheaters/"
 UNMODIFIED = [
     FLETCHING + "log/LogCraftableListeners.kt",
     FLETCHING + "log/CraftItemWithLogScript.kt",
@@ -53,6 +54,7 @@ UNMODIFIED = [
     FLETCHING + "gem/CutGemsIntoBoltTipsScript.kt",
     FLETCHING + "gem/GemBoltsCraftInfo.kt",
     FLETCHING + "grapple/GrappleListeners.kt",
+    ZOGRE + "ZogreFletchingListeners.kt",
     FLETCHING + "Zones.kt",
     FLETCHING + "Feathers.kt",
     FLETCHING + "AchievementDiaryAttributeKeys.kt",
@@ -75,6 +77,7 @@ OBSERVED = [
     "core/tools/RandomFunction.java",
     "content/global/skill/slayer/SlayerFlags.kt",
     "core/net/packet/context/ChildPositionContext.java",
+    ZOGRE + "ZogreFleshEaters.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -82,13 +85,14 @@ SCOPE = (
     "StringItemScript, StringableCraftInfo, ArrowListeners, ArrowCraftInfo, HeadlessArrowCraftScript, "
     "TippedArrowCraftScript, FlightedOgreArrowCraftScript, BoltListeners, BoltCraftScript, BoltCraftInfo, DartListeners, "
     "DartCraftScript, DartCraftInfo, LimbingListener, LimbingScript, UnfinishedCrossbowCraftInfo, GemBoltListeners, "
-    "AttachGemTipToBoltScript, CutGemsIntoBoltTipsScript, GemBoltsCraftInfo, GrappleListeners, Zones, Feathers, AchievementDiaryAttributeKeys, Quests, Clocks, "
+    "AttachGemTipToBoltScript, CutGemsIntoBoltTipsScript, GemBoltsCraftInfo, GrappleListeners, ZogreFletchingListeners (with BrutalArrows), Zones, Feathers, AchievementDiaryAttributeKeys, Quests, Clocks, "
     "IntType and the Container enum, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. "
     "Player, Item (with declared names), the inventory (a map of amounts: a removal succeeds when at least the amount is "
-    "held, an addition always succeeds), hasSpaceFor, levels, quest stages, the skilling clock, attributes (one map, the "
+    "held, an addition always succeeds), hasSpaceFor, levels (getStatLevel recorded), quest stages, the skilling clock, attributes (one map, the "
     "/save: prefix dropped), the diary manager, SlayerFlags, sendDialogue, sendMessage, rewardXP, animate, queueScript, "
     "keepRunning, stopExecuting, delayClock, delayScript, the animate function and PacketRepository are recording adapters whose results come from declared "
-    "case state; they are service inputs, not ports. isQuestStarted, isQuestComplete, removeItemsIfPlayerHasEnough, StringUtils.isPlusN, "
+    "case state; they are service inputs, not ports. isQuestStarted, isQuestComplete, removeItemsIfPlayerHasEnough, sendSkillDialogue with "
+    "SkillDialogueBuilder, ZogreFleshEaters' questName, StringUtils.isPlusN, "
     "RandomFunction.random(int,int) and random(int), SkillDialogue.forLength, the SkillDialogue constants and "
     "ZoneBorders' constructors and insideBorder methods are pinned text spliced into adapter shells; RandomFunction.RANDOM "
     "returns the case's declared draws. SkillDialogueHandler is an adapter that records open() with its type and items "
@@ -96,6 +100,10 @@ SCOPE = (
     "use-with handler through a declared lookup (the pair as used, then flipped), not InteractionListeners, and runs a "
     "queued script (the one a case names by its place in the queueing order) with the stage the case names, not "
     "ScriptProcessor: nothing here establishes when or in what order the processor runs the gem cutting loops. "
+    "onEquip is kept as an EQUIP registration row and run by the driver's equip operation (InteractionListeners.run's "
+    "handler lookup, not EquipHandler); runTask records its delay and repeat count and keeps the task, which the "
+    "driver's pulse operation runs as the original Pulse body does (task.invoke(), then --cycles <= 0), not the pulse "
+    "manager: nothing here establishes the pulse's timing or what stops it. "
     "No live world, original Container/Skills arithmetic, dialogue interpreter or item definition behaviour is established by this corpus."
 )
 
@@ -145,6 +153,10 @@ def splices():
         "/* SKILL_DIALOGUE_CONSTANTS */": ", ".join(constants),
         "/* FOR_LENGTH */": c.method(dialogue, "fun forLength(length2: Int): SkillDialogue?"),
         "/* ZONE_BORDERS_METHODS */": "\n    ".join(c.method(zone, signature) for signature in borders),
+        "/* SEND_SKILL_DIALOGUE */": c.method(api, "fun sendSkillDialogue(player: Player, init: SkillDialogueBuilder.() -> Unit)"),
+        "/* SKILL_DIALOGUE_BUILDER */": c.method(api, "class SkillDialogueBuilder {"),
+        "/* QUEST_NAME */": re.search(r"^\s*(val questName = Quests\.ZOGRE_FLESH_EATERS)$",
+                                      read(SERVER / (ZOGRE + "ZogreFleshEaters.kt")), re.M).group(1),
     }
 
 

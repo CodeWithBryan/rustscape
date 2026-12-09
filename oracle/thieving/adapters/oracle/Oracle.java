@@ -2,6 +2,8 @@ package oracle;
 
 import content.global.skill.thieving.Pickpockets;
 import content.global.skill.thieving.ThievingListeners;
+import content.region.misthalin.digsite.quest.thedigsite.TheDigSiteListeners;
+import core.api.utils.WeightBasedTable;
 import core.api.utils.WeightedItem;
 import core.game.node.entity.npc.NPC;
 import core.game.node.entity.player.Player;
@@ -22,6 +24,9 @@ public final class Oracle {
         new ThievingListeners().defineListeners();
         // The enum's tables are made here, once; each is named after its constant for the log.
         for (Pickpockets p : Pickpockets.values()) p.getTable().setOwner(p.name());
+        new TheDigSiteListeners().defineListeners();
+        TheDigSiteListeners.Companion.getWorkmanPickpocketingTable().setOwner("workman");
+        TheDigSiteListeners.Companion.getWorkmanPostQuestPickpocketingTable().setOwner("workmanPostQuest");
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
         for (String line; (line = in.readLine()) != null; ) {
@@ -104,6 +109,39 @@ public final class Oracle {
             case "pickpocket":
                 // The one registration's lambda, with an NPC of the id the case names.
                 return W.registrations.get(0).handler.invoke(PLAYER, new NPC(((Number) op.get("npc")).intValue()));
+            case "digsiteRegistrations": {
+                JSONArray all = new JSONArray();
+                for (W.Registration r : W.idRegistrations) {
+                    JSONArray row = new JSONArray(), ids = new JSONArray(), options = new JSONArray();
+                    for (int id : r.ids) ids.add(id);
+                    for (String option : r.options) options.add(option);
+                    row.add(r.type); row.add(ids); row.add(options);
+                    all.add(row);
+                }
+                return all;
+            }
+            case "digsiteTables": {
+                JSONArray all = new JSONArray();
+                for (WeightBasedTable t : new WeightBasedTable[] {TheDigSiteListeners.Companion.getWorkmanPickpocketingTable(),
+                        TheDigSiteListeners.Companion.getWorkmanPostQuestPickpocketingTable()}) {
+                    JSONArray entries = new JSONArray();
+                    for (WeightedItem e : t.getEntries()) {
+                        JSONArray entry = new JSONArray();
+                        entry.add(e.getId()); entry.add(e.getMinAmt()); entry.add(e.getMaxAmt());
+                        entry.add(W.bits(e.getWeight())); entry.add(e.getGuaranteed());
+                        entries.add(entry);
+                    }
+                    all.add(entries);
+                }
+                return all;
+            }
+            case "stealFrom":
+                // The one id registration's lambda, with an NPC of the id the case names; no script queued yet.
+                W.script = null;
+                return W.idRegistrations.get(0).handler.invoke(PLAYER, new NPC(((Number) op.get("npc")).intValue()));
+            case "script":
+                // The script the last stealFrom queued, at the stage the case names (null: none was queued).
+                return W.script.invoke(((Number) op.get("stage")).intValue());
             default:
                 throw new IllegalArgumentException(kind);
         }

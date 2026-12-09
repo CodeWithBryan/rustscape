@@ -9,12 +9,12 @@ docs/crafting-leather.md; light sources and snelms are
 docs/crafting-lights.md. Also here: `content/region/fremennik/neitiznot/
 handlers/YakArmourPlugin.java` (with its `YakArmourPulse`; NeitiznotZone
 defines it), `crafting/TanningProduct.java` and
-`content/global/handlers/iface/TanningInterface.kt`. Not ported: the
-tanners' dialogues (EllisDialogue, SbottDialogue, TannerDialogue: their
-Talk-to keeps the not-ported answer) and CraftingGuildListeners (its guild
-door with TheDoorDialogues; its tanner "trade" lambda is
-`TanningProduct.open`, which the Shops "trade" listener already answers
-for the tanner, Ellis and Sbott), and the rest of the crafting package.
+`content/global/handlers/iface/TanningInterface.kt`. The tanners'
+dialogues (EllisDialogue, SbottDialogue, TannerDialogue) are content-kit
+ports (docs/tanner-dialogues.md) and CraftingGuildListeners with
+TheDoorDialogues a listener port (docs/crafting-guild-listeners.md); their
+`TanningProduct.open` is this page's `open`. Not ported: the rest of the
+crafting package.
 
 | original | here |
 |---|---|

@@ -412,6 +412,9 @@ pub mod player_walk;
 #[path = "../prayer.rs"]
 pub mod prayer;
 
+#[path = "../prayer_altar.rs"]
+pub mod prayer_altar;
+
 #[path = "../prepared_masks.rs"]
 pub mod prepared_masks;
 

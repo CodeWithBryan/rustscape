@@ -4,6 +4,7 @@ pub mod dark_mage_dialogue;
 pub mod estate_agent_dialogue;
 pub mod man_dialogue_plugin;
 pub mod slayer_master_dialogue;
+pub mod tanners;
 pub mod tool_leprechaun_dialogue;
 pub mod tool_leprechaun_goth_dialogue;
 pub mod tool_leprechaun_on_vacation_dialogue;

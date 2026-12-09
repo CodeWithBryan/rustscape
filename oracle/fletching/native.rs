@@ -14,6 +14,7 @@ use rs09_server::world::{
     fletching_ammo::{self as ammo, Craft},
     fletching_assembly::{self as assembly, Job, Listener},
     fletching_logs::{self as logs, Error, Quest, Result},
+    fletching_zogre::{self as zogre, BrutalArrow},
 };
 use serde_json::{Map, Value, json};
 
@@ -26,6 +27,7 @@ enum Handler {
     Logs { log: i32, crafts: Vec<usize> },
     Assembly { job: Job, string: i32 },
     Ammo { craft: Craft, used: i32, with: i32 },
+    Zogre { used: i32, with: i32 },
 }
 /// A script a `queueScript` holds.
 #[derive(Clone)]
@@ -42,6 +44,8 @@ pub struct World {
     handler: Option<Handler>,
     /// Every script the case queued, in order.
     scripts: Vec<Script>,
+    /// Every task the case ran (`runTask`), in order.
+    tasks: Vec<zogre::Task>,
 }
 impl World {
     fn flag(&self, key: &str) -> bool {
@@ -302,12 +306,49 @@ impl ammo::Host for World {
     }
 }
 
+impl zogre::Host for World {
+    fn quest_stage(&mut self, quest: Quest) -> Result<i32> {
+        Ok(self.stage(quest))
+    }
+    fn static_level(&mut self) -> Result<i32> {
+        self.emit(json!(["statLevel", zogre::FLETCHING]));
+        Ok(World::level(self))
+    }
+    fn message(&mut self, message: &str) -> Result<()> {
+        logs::Host::message(self, message)
+    }
+    fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
+        Ok(self.held(id))
+    }
+    fn remove_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        Ok(self.remove(id, amount))
+    }
+    fn add_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.add(id, amount);
+        Ok(true)
+    }
+    fn reward_xp(&mut self, experience: f64) -> Result<()> {
+        logs::Host::reward_xp(self, experience)
+    }
+    fn open_dialogue(&mut self, arrow: &'static BrutalArrow, used: i32, with: i32) -> Result<()> {
+        open(self, Some(SkillDialogue::OneOption), vec![arrow.product]);
+        self.handler = Some(Handler::Zogre { used, with });
+        Ok(())
+    }
+    fn run_task(&mut self, task: zogre::Task) -> Result<()> {
+        self.emit(json!(["runTask", zogre::TASK_DELAY, task.cycles]));
+        self.tasks.push(task);
+        Ok(())
+    }
+}
+
 /// What a registration's lambda is.
 #[derive(Clone, Copy)]
 enum Lambda {
     Logs,
     Assembly(Listener),
     Ammo(ammo::Listener),
+    Zogre,
 }
 
 /// The registrations in the order the three classes make them.
@@ -321,6 +362,13 @@ fn registrations() -> Vec<(Lambda, Vec<i32>, Vec<i32>)> {
         let (used, with) = listener.ids();
         all.push((Lambda::Ammo(listener), used, with));
     }
+    // ZogreFletchingListeners: onEquip (an EQUIP row, no use-with ids),
+    // then the nails on the flighted ogre arrow.
+    all.push((
+        Lambda::Zogre,
+        zogre::nail_ids(),
+        vec![zogre::FLIGHTED_OGRE_ARROW],
+    ));
     all
 }
 
@@ -351,6 +399,7 @@ fn lambda(world: &mut World, which: Lambda, used: i32, with: i32) -> Result<Valu
                 Ok(json!(true))
             }
         },
+        Lambda::Zogre => zogre::use_with(world, used, with).map(|b| json!(b)),
         Lambda::Ammo(listener) => match ammo::use_with(world, listener, used, with)? {
             None => Ok(json!(false)),
             Some(None) => Ok(json!(true)),
@@ -369,12 +418,38 @@ fn lambda(world: &mut World, which: Lambda, used: i32, with: i32) -> Result<Valu
 fn step(world: &mut World, op: &Value) -> Result<Value> {
     let number = |key: &str| op[key].as_i64().unwrap() as i32;
     match op["op"].as_str().unwrap() {
-        "registrations" => Ok(Value::Array(
-            registrations()
-                .into_iter()
-                .map(|(_, used, with)| json!(["ITEM", used, with]))
-                .collect(),
-        )),
+        "registrations" => {
+            let mut rows = Vec::new();
+            for (which, used, with) in registrations() {
+                if matches!(which, Lambda::Zogre) {
+                    rows.push(json!(["EQUIP", [zogre::COMP_OGRE_BOW], []]));
+                }
+                rows.push(json!(["ITEM", used, with]));
+            }
+            Ok(Value::Array(rows))
+        }
+        "equip" => {
+            if number("id") == zogre::COMP_OGRE_BOW {
+                zogre::equip(world).map(|b| json!(b))
+            } else {
+                Ok(json!("unhandled"))
+            }
+        }
+        "pulse" => {
+            let n = match op.get("n") {
+                Some(n) => usize::try_from(n.as_i64().unwrap()).ok(),
+                None => world.tasks.len().checked_sub(1),
+            };
+            match n.filter(|n| *n < world.tasks.len()) {
+                None => Ok(json!("no task")),
+                Some(n) => {
+                    let mut task = world.tasks[n];
+                    let done = task.pulse(world);
+                    world.tasks[n] = task;
+                    done.map(|b| json!(b))
+                }
+            }
+        }
         "set" => {
             for (key, value) in op["state"].as_object().unwrap() {
                 world.state.insert(key.clone(), value.clone());
@@ -413,6 +488,10 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                     world.handler = Some(Handler::Ammo { craft, used, with });
                     ammo::create(world, craft, amount).map(|()| Value::Null)
                 }
+                Some(Handler::Zogre { used, with }) => {
+                    world.handler = Some(Handler::Zogre { used, with });
+                    zogre::create(world, used, with, amount, number("index")).map(|()| Value::Null)
+                }
             }
         }
         "getAll" => match &world.handler {
@@ -426,6 +505,10 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             Some(Handler::Ammo { craft, used, with }) => {
                 let (craft, used, with) = (*craft, *used, *with);
                 ammo::get_all(world, craft, used, with).map(|n| json!(n))
+            }
+            Some(Handler::Zogre { used, with }) => {
+                let (used, with) = (*used, *with);
+                zogre::get_all(world, used, with, number("index")).map(|n| json!(n))
             }
         },
         "script" => {
@@ -461,6 +544,7 @@ pub fn replay(case: &Value, names: &Value) -> Value {
         trace: Vec::new(),
         handler: None,
         scripts: Vec::new(),
+        tasks: Vec::new(),
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

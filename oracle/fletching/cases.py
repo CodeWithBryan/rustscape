@@ -306,12 +306,65 @@ def ammo_cases():
     return out
 
 
+ZOGRE = ROOT / "reference/server/Server/src/main/content/region/kandarin/feldip/quest/zogreflesheaters"
+FLIGHTED_OGRE_ARROW, COMP_OGRE_BOW = 2865, 4827
+
+
+def brutal():
+    """BrutalArrows' rows, read from ZogreFletchingListeners.kt."""
+    body = (ZOGRE / "ZogreFletchingListeners.kt").read_bytes().replace(b"\r", b"").decode("utf-8")
+    body = body[body.index("{", body.index("enum class BrutalArrows")) + 1:body.index("companion object")]
+    return [dict(name=m.group(1), nail=item(m.group(2)), level=int(m.group(3)), product=item(m.group(4)))
+            for m in re.finditer(r"([A-Z_]+)\((Items\.[A-Z0-9_]+), (\d+), (Items\.[A-Z0-9_]+), [\d.]+\)", body)]
+
+
+def pulse(n=None):
+    return dict(op="pulse") if n is None else dict(op="pulse", n=n)
+
+
+def zogre_cases():
+    out = []
+    rows = brutal()
+    assert len(rows) == 7, rows
+    # onEquip(COMP_OGRE_BOW): the quest stage gate; another bow is not registered.
+    for stage in [0, 1, 7, 8, 9, 100]:
+        out.append(dict(state=state(quests=dict(ZOGRE_FLESH_EATERS=stage)), ops=[
+            dict(op="equip", id=COMP_OGRE_BOW), dict(op="equip", id=4825), dict(op="equip", id=COMP_OGRE_BOW)]))
+    out.append(dict(state=state(), ops=[dict(op="equip", id=COMP_OGRE_BOW)]))
+    for row in rows:
+        nail, level = row["nail"], row["level"]
+        held = {str(nail): 12, str(FLIGHTED_OGRE_ARROW): 12}
+        # The quest gate (stage 7), then the level gate, in both orders of the pair.
+        for stage in [0, 6, 7, 8]:
+            for lv in [level - 1, level, 99]:
+                quests = dict(ZOGRE_FLESH_EATERS=stage)
+                out.append(dict(state=state(level=lv, held=held, quests=quests), ops=[
+                    use(nail, FLIGHTED_OGRE_ARROW), use(FLIGHTED_OGRE_ARROW, nail), GET_ALL, create(1)]))
+        # Making: the dialogue's amount, getAll, every pulse until the task is done.
+        for first, second in [(12, 12), (5, 20), (20, 5), (0, 6), (6, 0), (7, 7), (30, 30), (1, 1)]:
+            for amount in [1, 2, 5, 28]:
+                held = {str(nail): first, str(FLIGHTED_OGRE_ARROW): second}
+                ops = [use(nail, FLIGHTED_OGRE_ARROW), GET_ALL, create(amount)] + [pulse() for _ in range(7)]
+                out.append(dict(state=state(level=99, held=held, quests=dict(ZOGRE_FLESH_EATERS=7)), ops=ops))
+        # The dialogue's other indices fail on the one item; pulses before and between tasks; a task whose
+        # stock ran out under it.
+        held = {str(nail): 18, str(FLIGHTED_OGRE_ARROW): 18}
+        out.append(dict(state=state(held=held, quests=dict(ZOGRE_FLESH_EATERS=8)), ops=[
+            pulse(), use(FLIGHTED_OGRE_ARROW, nail), dict(op="getAll", index=1), create(3, 1), create(3, 0),
+            pulse(), change(held={str(nail): 2, str(FLIGHTED_OGRE_ARROW): 9}), pulse(), pulse(), create(2), pulse(0),
+            pulse(1), pulse(1), pulse(5)]))
+    # Nails with something else, and the flighted arrow with a knife: not this listener's pairs.
+    out.append(dict(state=state(held={"4819": 6, "52": 6}), ops=[use(4819, 52), use(FLIGHTED_OGRE_ARROW, KNIFE)]))
+    return out
+
+
 def requests():
     cases = [dict(state=state(), ops=[dict(op="registrations")])]
     cases += log_cases() + bow_cases() + arrow_cases()
     # Pairs no listener registers.
     cases.append(dict(state=state(), ops=[use(KNIFE, BOW_STRING), use(SHAFT, HEADLESS), use(1, 2)]))
     cases += ammo_cases()
+    cases += zogre_cases()
     for number, case in enumerate(cases):
         case["id"] = number
     return cases
