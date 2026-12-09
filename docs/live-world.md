@@ -1202,7 +1202,7 @@ content, CowMilkingPlugin, FurnaceOptionPlugin and SmithingPlugin's aside); the 
 MovementPulse with a `getDestination` override (no such handler class is installed),
 the dialogue plugin CowMilkingPlugin opens for "steal-cowbell" (70099; its 3807 without a bucket or a pail is the ported GillieGroatsDialogue),
 the dialogue plugins SmithingPlugin opens (82127843 for the dragon square and dragonfire shields, 62362 for the godsword),
-every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, chinchompas, salamanders, the hasta listener),
+every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, the hasta listener; the chinchompa and salamander swing handlers' services are bound),
 the slot switch's bank calls; content NPC clipping suppliers other than
 ImplingClipper;
 special attack handlers (`instant_spec`), `DialogueInterpreter.sendDialogue`
@@ -1234,8 +1234,7 @@ runtime; combat's services without a port:
 and item plugins' `getDeathItem` in a death, the specials' services without a port (`Repository.findNPC`
 for Chainhit's door supports, the anonymous RSTimers of Hamstring and
 Phantom strike, `Clocks.STUN`, Shove's dumb path and `addPath`, a player's
-`sendChat`, prayer points of an NPC), the chinchompa and
-salamander handlers, `BoltEffect` overrides other than DIAMOND, the duel
+`sendChat`, prayer points of an NPC), `BoltEffect` overrides other than DIAMOND, the duel
 arena's ammunition list,
 `EnchantedJewellery.RING_OF_LIFE`, `settings.updateRunEnergy` from combat
 and `Player.fullRestore`, `sendDialogue` from prayer, `Player.sendChat`
@@ -2124,8 +2123,10 @@ reach with `dev = false`.
   and the spell listeners refused
   above, the specials' services listed as refused, the ancient,
   home, diary- and quest-gated teleports,
-  graves in the server store, the equipment registers (chinchompa and salamander handlers, the
-  degrader; docs/equipment-registers.md) and the creature behaviours.
+  graves in the server store, the equipment registers (the degrader and
+  HastaEquipListener; the chinchompa and salamander swing handlers are
+  installed, live_world `chinchompa`; docs/equipment-registers.md) and the
+  creature behaviours.
 - The special attacks, the player's death, graves, the NPC class overrides
   and the dragons are installed without a corpus of the live binding
   itself: their libraries are the differentially tested ports

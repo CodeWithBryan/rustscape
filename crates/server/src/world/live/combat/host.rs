@@ -799,8 +799,12 @@ impl cp::Host for Live {
         )?;
         match chosen {
             crate::world::special_attacks::Chosen::Handler(handler) => Ok(handler),
-            crate::world::special_attacks::Chosen::Chinchompa => refuse("ChinchompaSwingHandler"),
-            crate::world::special_attacks::Chosen::Salamander => refuse("SalamanderSwingHandler"),
+            crate::world::special_attacks::Chosen::Chinchompa => {
+                Ok(self.equipment_handler(crate::world::equipment_registers::Subclass::CHINCHOMPA))
+            }
+            crate::world::special_attacks::Chosen::Salamander => {
+                Ok(self.equipment_handler(crate::world::equipment_registers::Subclass::SALAMANDER))
+            }
         }
     }
     fn entity_attackable(

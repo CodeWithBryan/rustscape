@@ -440,7 +440,7 @@
    "startup-loaders-oracle",
    "cargo xtask equipment-registers-oracle",
    "09",
-   "687",
+   "691",
    "100",
    "12",
    "world/equipment_registers",

@@ -2004,6 +2004,7 @@ async fn drive(
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
                 "autocast" => autocast_scenario(address, saves).await,
+                "chinchompa" => chinchompa_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
@@ -2150,6 +2151,7 @@ async fn drive(
     digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     autocast_scenario(address, saves).await;
+    chinchompa_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
     lunar_teleports_scenario(address, saves).await;
@@ -2962,6 +2964,77 @@ async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     );
     assert!(minds(&one) < left, "the restored autocast took mind runes");
     eprintln!("{name}: after a new login the saved Water Strike is cast on chicken {chicken}");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The two equipment-register swing handlers in combat: `chinone` throws
+/// grey chinchompas (10033, wielded, a stack of 20) at a chicken in the
+/// Lumbridge pen (`Player.getSwingHandler` answers
+/// `ChinchompaSwingHandler.getInstance()`, outside multi-combat the range
+/// swing: a hit mark on the chicken, a projectile toward it, one
+/// chinchompa used); `salaone` wields a swamp lizard (10149) with guam tar
+/// (10142, 50 in the ammunition slot): `SalamanderSwingHandler.INSTANCE`
+/// (its own canSwing, swing and impact, the style of the attack style), a
+/// hit mark on a chicken and one tar used.
+async fn chinchompa_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const CHICKENS: [i32; 2] = [41, 1017];
+    let at = [3232, 3294, 0];
+    let levels = |save: &mut Value| {
+        for skill in [0, 1, 2, 3, 4, 6] {
+            save["skills"][skill]["static"] = Value::String("99".into());
+            save["skills"][skill]["dynamic"] = Value::String("99".into());
+        }
+    };
+    let mut one = mage(address, saves, "chinone", at, &[(0, 995, 1)], |save| {
+        levels(save);
+        save["core_data"]["equipment"] = serde_json::json!([
+            {"slot": "3", "id": "10033", "amount": "20", "charge": "1000"}
+        ]);
+    })
+    .await;
+    let worn = |c: &Client, slot: i32| {
+        c.containers
+            .get(&94)
+            .and_then(|e| e.get(&slot))
+            .map_or(0, |i| i.1)
+    };
+    let shots = one.projectiles.len();
+    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    assert!(
+        one.projectiles[shots..]
+            .iter()
+            .any(|(_, p)| p.target == chicken as i32 + 1),
+        "a chinchompa's projectile toward the chicken"
+    );
+    one.until(Duration::from_secs(5), "a chinchompa used", |c| {
+        worn(c, 3) < 20
+    })
+    .await;
+    eprintln!(
+        "chinone: chinchompas thrown at chicken {chicken}; {} left",
+        worn(&one, 3)
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let mut one = mage(address, saves, "salaone", at, &[(0, 995, 1)], |save| {
+        levels(save);
+        save["core_data"]["equipment"] = serde_json::json!([
+            {"slot": "3", "id": "10149", "amount": "1", "charge": "1000"},
+            {"slot": "13", "id": "10142", "amount": "50", "charge": "1000"}
+        ]);
+    })
+    .await;
+    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    one.until(Duration::from_secs(5), "a guam tar used", |c| {
+        worn(c, 13) < 50
+    })
+    .await;
+    eprintln!(
+        "salaone: the swamp lizard hit chicken {chicken}; {} tar left",
+        worn(&one, 13)
+    );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
