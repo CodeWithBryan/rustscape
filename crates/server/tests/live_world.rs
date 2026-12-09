@@ -2024,6 +2024,7 @@ async fn drive(
                 "familiaruse" => familiar_use_scenario(address, saves).await,
                 "familiaroptions" => familiar_options_scenario(address, saves).await,
                 "familiarhandlers" => familiar_handlers_scenario(address, saves).await,
+                "familiarscenery" => familiar_scenery_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "brewing" => brewing_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
@@ -2160,6 +2161,7 @@ async fn drive(
     familiar_use_scenario(address, saves).await;
     familiar_options_scenario(address, saves).await;
     familiar_handlers_scenario(address, saves).await;
+    familiar_scenery_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     brewing_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
@@ -18742,6 +18744,271 @@ async fn familiar_use_scenario(address: std::net::SocketAddr, saves: &std::path:
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// The familiars whose special is used on scenery
+/// (world::summoning::specials::scenery; docs/summoning.md, "Three scenery
+/// classes"), each a scroll used on a scene object (the 662 packet on an
+/// object), as a player plays them:
+/// - Hydra (12025) by the Lumbridge tree patch, saved as an oak stump:
+///   first a beaver's Multichop on the patch is refused ("This scroll only
+///   works on naturally growing, oak, willow, arctic pine" ...) and keeps
+///   its scroll; then Regrowth on the patch regrows the oak (its varbit
+///   back to 13) and uses a scroll; the save keeps the grown oak.
+/// - Beaver (12021) by the oak-free tree east of Lumbridge's castle (1278):
+///   Multichop takes a scroll and within the chop's eleven ticks a log (or
+///   plank) of BeaverNPC.ITEMS reaches the inventory.
+/// - Compost mound (12091) by the Falador compost bin (7836): Generate
+///   Compost is refused ("This scroll can only be used on an empty compost
+///   bin.", the scroll kept: the original compares the scenery's name with
+///   "Compost Bin", which the cache's bins are not named); an empty bucket used
+///   on the mound (CompostBucketPlugin) becomes a bucket of compost and the
+///   mound takes a 2 hit (its own impact handler's manualHit, the owner the
+///   source); "Interact" opens CompostMoundDialogue,
+///   whose "Farming boost" raises Farming 40 to 41 ("The Compost mound has
+///   boosted your Farming stat.").
+async fn familiar_scenery_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let summoner = |save: &mut Value| {
+        save["quests"]["questStages"]
+            .as_array_mut()
+            .expect("the save's quest stages")
+            .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+        save["skills"][23]["static"] = Value::String("99".into());
+        save["skills"][23]["dynamic"] = Value::String("99".into());
+    };
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    async fn summon(one: &mut Client, pouch: i32, npc: i32, what: &str) -> usize {
+        let slot = one.slot_of(93, pouch).expect("the pouch");
+        one.send(item_option4(pouch, slot)).await;
+        one.until_pinging(Duration::from_secs(15), what, |c| {
+            c.slot_of(93, pouch).is_none() && !nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(2)).await;
+        nearest_npcs(one, &[npc])[0].0
+    }
+    async fn dismiss(one: &mut Client, npc: i32, what: &str) {
+        one.send(if_button(196, 662, 53, -1)).await;
+        one.until_pinging(Duration::from_secs(10), what, |c| {
+            nearest_npcs(c, &[npc]).is_empty()
+        })
+        .await;
+        one.pump(Duration::from_secs(1)).await;
+    }
+
+    // The hydra: Regrowth on the Lumbridge tree patch's oak stump.
+    let tree = cache_varbit(703);
+    let far = 4_000_000_000_000i64;
+    write_save_with(
+        &players,
+        "traceone",
+        "famhydra",
+        [LUMBRIDGE_TREE_PATCH_X + 2, LUMBRIDGE_TREE_PATCH_Y - 2, 0],
+        &[(0, 12021, 1), (1, 12429, 5), (2, 12025, 1), (3, 12442, 5)],
+        |save| {
+            summoner(save);
+            save["core_data"]["timers"] = serde_json::json!({
+                "farming:crops": {"patches": [{
+                    "patch-ordinal": 22, "patch-plantable-ordinal": 21, "patch-watered": false,
+                    "patch-diseased": false, "patch-dead": false, "patch-stage": 4, "patch-state": 14,
+                    "patch-nextGrowth": far, "patch-harvestAmt": 0, "patch-checkHealth": false,
+                    "patch-compost": 0, "patch-paidprot": false, "patch-croplives": 3}]}});
+        },
+    );
+    let mut one = enter(address, "famhydra").await;
+    one.until(Duration::from_secs(20), "the saved oak stump", |c| {
+        client_varbit(c, tree) == Some(14)
+    })
+    .await;
+    summon(&mut one, 12021, 6808, "the beaver summoned").await;
+    let from = one.messages.len();
+    one.send(spell_on_scenery(
+        662,
+        65,
+        LUMBRIDGE_TREE_PATCH,
+        LUMBRIDGE_TREE_PATCH_X,
+        LUMBRIDGE_TREE_PATCH_Y,
+    ))
+    .await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "Multichop refused on a patch",
+        |c| {
+            said(
+                c,
+                from,
+                "This scroll only works on naturally growing, oak, willow, arctic pine",
+            ) && said(c, from, "teak, mahogany, maple, yew, and magic trees.")
+        },
+    )
+    .await;
+    assert_eq!(
+        held(&one, 12429),
+        5,
+        "the refused Multichop keeps its scroll"
+    );
+    dismiss(&mut one, 6808, "the beaver dismissed").await;
+    summon(&mut one, 12025, 6811, "the hydra summoned").await;
+    one.send(spell_on_scenery(
+        662,
+        65,
+        LUMBRIDGE_TREE_PATCH,
+        LUMBRIDGE_TREE_PATCH_X,
+        LUMBRIDGE_TREE_PATCH_Y,
+    ))
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the stump regrown", |c| {
+        client_varbit(c, tree) == Some(13) && held(c, 12442) == 4
+    })
+    .await;
+    let before = save_stamp(&players, "famhydra");
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, "famhydra", before, "the regrown oak", None, |s| {
+        s["core_data"]["timers"]["farming:crops"]["patches"][0]["patch-state"] == 13
+    })
+    .await;
+    eprintln!("famscenery: Multichop refused on the tree patch; Regrowth regrew the oak stump");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The beaver: Multichop on the tree east of Lumbridge's castle.
+    write_save_with(
+        &players,
+        "traceone",
+        "fambeaver",
+        [3224, 3230, 0],
+        &[(0, 12021, 1), (1, 12429, 5)],
+        summoner,
+    );
+    let mut one = enter(address, "fambeaver").await;
+    summon(&mut one, 12021, 6808, "the beaver summoned").await;
+    const BEAVER_ITEMS: [i32; 11] = [
+        1511, 2862, 1521, 1519, 6333, 10810, 1517, 6332, 12581, 960, 8778,
+    ];
+    one.send(spell_on_scenery(662, 65, 1278, 3225, 3232)).await;
+    one.until_pinging(Duration::from_secs(25), "Multichop's logs", |c| {
+        held(c, 12429) == 4 && BEAVER_ITEMS.iter().any(|&id| held(c, id) > 0)
+    })
+    .await;
+    one.pump(Duration::from_secs(6)).await;
+    let logs: Vec<(i32, i32)> = BEAVER_ITEMS
+        .iter()
+        .map(|&id| (id, held(&one, id)))
+        .filter(|(_, n)| *n > 0)
+        .collect();
+    eprintln!("famscenery: Multichop chopped {logs:?}");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The compost mound: Generate Compost on the Falador bin, the bucket,
+    // and its dialogue's Farming boost.
+    write_save_with(
+        &players,
+        "traceone",
+        "famcompost",
+        [FALADOR_BIN_X, FALADOR_BIN_Y - 2, 0],
+        &[(0, 12091, 1), (1, 12440, 5), (2, 1925, 1)],
+        |save| {
+            summoner(save);
+            save["skills"][19]["static"] = Value::String("40".into());
+            save["skills"][19]["dynamic"] = Value::String("40".into());
+        },
+    );
+    let mut one = enter(address, "famcompost").await;
+    let mound = summon(&mut one, 12091, 6871, "the compost mound summoned").await;
+    // The original's `object.getName().equals("Compost Bin")`: the cache's
+    // compost bins are not named so, so Generate Compost is refused there
+    // (as in the original) and keeps its scroll.
+    let from = one.messages.len();
+    one.send(spell_on_scenery(
+        662,
+        65,
+        7836,
+        FALADOR_BIN_X,
+        FALADOR_BIN_Y,
+    ))
+    .await;
+    one.until_pinging(Duration::from_secs(10), "Generate Compost refused", |c| {
+        said(
+            c,
+            from,
+            "This scroll can only be used on an empty compost bin.",
+        )
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(
+        held(&one, 12440),
+        5,
+        "the refused Generate Compost keeps its scroll"
+    );
+    eprintln!("famscenery: Generate Compost refused on the Falador bin");
+    let masks = one.npc_masks.len();
+    let slot = one.slot_of(93, 1925).expect("the bucket");
+    one.send(use_with_npc(1925, slot as i32, mound as i32))
+        .await;
+    one.until_pinging(Duration::from_secs(15), "the bucket of compost", |c| {
+        held(c, 1925) == 0 && c.slot_of(93, 6032) == Some(slot)
+    })
+    .await;
+    // familiar.getImpactHandler().manualHit(player, 2, NORMAL): the
+    // mound takes the 2 hit, the player its source.
+    one.until_pinging(Duration::from_secs(10), "the mound's hit", |c| {
+        c.npc_masks[masks..]
+            .iter()
+            .any(|(index, m)| *index == mound && m.primary.as_ref().is_some_and(|h| h.damage == 2))
+    })
+    .await;
+    eprintln!("famscenery: the bucket became compost and the mound took a 2 hit");
+    let texts = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    let from = one.texts.len();
+    one.send(npc_option1(mound as i32)).await;
+    one.until_pinging(Duration::from_secs(15), "the mound's options", |c| {
+        texts(c, from, "Farming boost")
+    })
+    .await;
+    let from = one.texts.len();
+    one.send(continue_option(230, 4)).await;
+    one.until_pinging(Duration::from_secs(10), "the player asks", |c| {
+        texts(c, from, "Can you boost my Farming stat, please?")
+    })
+    .await;
+    let from = one.texts.len();
+    one.send(continue_option(64, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the mound answers", |c| {
+        texts(c, from, "(Oi do believe oi can!)")
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(continue_option(242, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the Farming boost", |c| {
+        said(c, from, "The Compost mound has boosted your Farming stat.")
+            && c.skills.get(&19).map(|s| s.0) == Some(41)
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    eprintln!("famscenery: the compost mound's Farming boost raised Farming 40 to 41");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Lumbridge tree patch's scenery.
+const LUMBRIDGE_TREE_PATCH: i32 = 8391;
+const LUMBRIDGE_TREE_PATCH_X: i32 = 3192;
+const LUMBRIDGE_TREE_PATCH_Y: i32 = 3230;
+
 /// The familiars that set their own swing handler
 /// (world::summoning::specials::handlers, live/familiars/handlers.rs), in
 /// Al Kharid's palace (multiway, so a combat familiar assists its owner)
@@ -19794,7 +20061,7 @@ async fn familiar_classes_scenario(address: std::net::SocketAddr, saves: &std::p
 ///   "Nothing interesting happens.", raw shrimps are eaten ("Your pet
 ///   happily eats the Raw shrimps."), and "Pick-up" (NPC option 1) puts it
 ///   back.
-/// - A save naming a familiar whose class is not installed (6811, a hydra): the
+/// - A save naming a familiar whose class is not installed (8575, a phoenix): the
 ///   login succeeds, nothing is spawned, and the save writes it back.
 async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
@@ -20160,18 +20427,18 @@ async fn familiar_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.writer.close(1000, "logout").await.unwrap();
     two.writer.close(1000, "logout").await.unwrap();
 
-    // A save naming a familiar whose class is not installed (6811, a
-    // hydra): the login succeeds, the familiar is not spawned, and the next
+    // A save naming a familiar whose class is not installed (8575, a
+    // phoenix): the login succeeds, the familiar is not spawned, and the next
     // save writes it back unchanged.
-    let held = serde_json::json!({"originalId": "6811", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
+    let held = serde_json::json!({"originalId": "8575", "ticks": "300", "specialPoints": "45", "lifepoints": 20});
     write_save_with(&players, "traceone", "famthree", start, &[], |save| {
         save["familiarManager"] = serde_json::json!({"petDetails": {}, "familiar": held.clone()});
     });
     let mut three = enter(address, "famthree").await;
     three.pump(Duration::from_secs(3)).await;
     assert!(
-        nearest_npcs(&three, &[6811, 6812]).is_empty(),
-        "no hydra is spawned"
+        nearest_npcs(&three, &[8575]).is_empty(),
+        "no phoenix is spawned"
     );
     let earlier = save_stamp(&players, "famthree");
     three.writer.close(1000, "logout").await.unwrap();
