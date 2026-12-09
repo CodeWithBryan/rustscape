@@ -4,11 +4,13 @@ import kotlin.math.*
 // hashCode, toString, transform(x, y, z) and transform(dir, steps).
 class Location(var hash: LocationHash) : core.game.node.Node(null, null) {
     /* LOCATION_CONSTRUCTORS */
+    /* LOCATION_COPY_CONSTRUCTOR */
 
     /* LOCATION_PROPERTIES */
 
     companion object {
         /* LOCATION_CREATE */
+        /* LOCATION_CREATE_COPY */
         /* LOCATION_DISTANCE */
         /* LOCATION_DELTA */
     }
@@ -24,6 +26,8 @@ class Location(var hash: LocationHash) : core.game.node.Node(null, null) {
         if (other.z != z) return false
         return getDistance(this, other) <= dist
     }
+
+    /* LOCATION_SURROUNDING */
 
     /* LOCATION_TRANSFORM */
     /* LOCATION_TRANSFORM_DIRECTION */

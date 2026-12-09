@@ -2018,6 +2018,8 @@ async fn drive(
                 "farming" => farming_scenario(address, saves).await,
                 "patchzone" => patch_zone_scenario(address, saves).await,
                 "hunter" => hunter_scenario(address, saves).await,
+                "puro" => puro_scenario(address, saves).await,
+                "impbox" => imp_box_scenario(address, saves).await,
                 "slayer" => slayer_scenario(address, saves).await,
                 "slayercombat" => slayer_combat_scenario(address, saves).await,
                 "quests" => quests_scenario(address, saves).await,
@@ -2144,6 +2146,8 @@ async fn drive(
     farming_scenario(address, saves).await;
     patch_zone_scenario(address, saves).await;
     hunter_scenario(address, saves).await;
+    puro_scenario(address, saves).await;
+    imp_box_scenario(address, saves).await;
     slayer_scenario(address, saves).await;
     slayer_combat_scenario(address, saves).await;
     for name in dialogue_scenarios() {
@@ -10840,6 +10844,212 @@ async fn hunter_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
     falconry_part(address, &players).await;
     matthias_part(address, saves).await;
     impling_spawn_part(address, &players).await;
+}
+
+/// Puro Puro (docs/hunter.md): [`puro_part`].
+async fn puro_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    puro_part(address, &players).await;
+}
+
+/// Puro Puro (PuroPuroPlugin, docs/hunter.md): `puroman` (Hunter 99, a jar
+/// generator at its full charge) logs in beside the maze's first wheat set
+/// (2606,4329 and 2606,4328), with the impling scroll. The "puro puro"
+/// zone's `enter` spawns the 35
+/// wheat sets (wheat 25021 added at the first set's tiles). The jar
+/// generator's options run PuroOptionHandler ("Butterfly-jar" makes a
+/// butterfly jar, 10012, and "Impling-jar" an impling jar, 11260). The
+/// wheat's "Push-through" (its fifth option in the cache) is taken by the
+/// zone's `interact` (pushThrough): a push message and the forced move past
+/// it, or the object in the way. The scroll's "Toggle-view" opens its
+/// overlay (169).
+async fn puro_part(address: std::net::SocketAddr, players: &std::path::Path) {
+    let name = "puroman";
+    let mut puro = hunter_login(
+        address,
+        players,
+        name,
+        [2605, 4329, 0],
+        &[(0, 11258, 1), (1, 11273, 1)],
+    )
+    .await;
+    puro.until_pinging(Duration::from_secs(10), "the wheat spawned", |c| {
+        hunter_added(c, 0, [2606, 4329, 0], 25021) && hunter_added(c, 0, [2606, 4328, 0], 25021)
+    })
+    .await;
+    eprintln!("{name} sees the wheat spawned by the zone's enter");
+    // The cache's first option is "Butterfly-jar", the third "Impling-jar".
+    for (option, jar, made) in [
+        (1, 10012, "Your jar generator generates a butterfly jar."),
+        (3, 11260, "Your jar generator generates a impling jar."),
+    ] {
+        let from = puro.messages.len();
+        let frame = if option == 1 {
+            item_option1(11258, 0)
+        } else {
+            item_option3(11258, 0)
+        };
+        puro.send(frame).await;
+        puro.until_pinging(Duration::from_secs(5), "a generated jar", |c| {
+            hunter_said(c, from, made) && hunter_amount(c, jar) == 1
+        })
+        .await;
+        // The generator's lock (5 ticks).
+        puro.pump(Duration::from_secs(4)).await;
+    }
+    eprintln!("{name}'s jar generator made a butterfly jar and an impling jar");
+    // The impling scroll's "Toggle-view" (its first option) inside the zone
+    // opens the overlay 169.
+    let opened = puro.opened.len();
+    puro.send(item_option1(11273, 1)).await;
+    puro.until_pinging(Duration::from_secs(5), "the scroll's overlay", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 169)
+    })
+    .await;
+    eprintln!("{name}'s impling scroll opened its overlay");
+    let pushed = [
+        "You use your strength to push through the wheat.",
+        "You use your strength to push through the wheat. It's hard work though.",
+        "An object on the other side is in your way.",
+    ];
+    let from = puro.messages.len();
+    for attempt in 0..3 {
+        puro.send(scenery_option(5, 25021, 2606, 4329)).await;
+        puro.pump_pinging(&mut Instant::now(), Duration::from_secs(4))
+            .await;
+        let said: Vec<&String> = puro.messages[from..].iter().map(|(_, m)| m).collect();
+        eprintln!("{name}'s push attempt {attempt}: {said:?}");
+        if pushed.iter().any(|line| hunter_said(&puro, from, line)) {
+            break;
+        }
+    }
+    assert!(
+        pushed.iter().any(|line| hunter_said(&puro, from, line)),
+        "{name}'s pushThrough"
+    );
+    let said: Vec<&String> = puro.messages[from..].iter().map(|(_, m)| m).collect();
+    eprintln!("{name} pushed at the wheat: {said:?}");
+    if !hunter_said(&puro, from, pushed[2]) {
+        // forceMove to the tile past the wheat (east of 2606,4329).
+        puro.until_pinging(Duration::from_secs(10), "through the wheat", |c| {
+            c.position() == [2607, 4329, 0]
+        })
+        .await;
+        eprintln!("{name} is through the wheat at 2607,4329");
+    }
+    puro.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// ImpBoxListener (docs/hunter.md): `impman` logs in at Barbarian Village
+/// (3082,3420) with an imp-in-a-box(2) (10027) and two logs (1511) in
+/// separate slots. The box's "Bank" (its second option) opens the release
+/// interface (478) with its text; the logs used on the box bank them (or,
+/// one roll in ten, the imp refuses: used again) and the box becomes an
+/// imp-in-a-box(1) (10028) with the message; the second logs banked from
+/// the interface's deposit (button 14, opcode 155, the slot) turn it into
+/// a magic box (10025). `impchat`'s "Talk-to" (first option) on a fresh
+/// box opens ImpBoxDialogueFile ("two start").
+async fn imp_box_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let name = "impman";
+    let mut imp = hunter_login(
+        address,
+        &players,
+        name,
+        [3082, 3420, 0],
+        &[(0, 10027, 1), (1, 1511, 1), (2, 1511, 1)],
+    )
+    .await;
+    let (opened, texts) = (imp.opened.len(), imp.texts.len());
+    imp.send(item_option2(10027, 0)).await;
+    imp.until_pinging(Duration::from_secs(5), "the release interface", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 478)
+            && c.texts[texts..].iter().any(|(_, _, t)| {
+                t == "Select an item or stack of items to deposit.<br>You can deposit up to 2 items or stacks."
+            })
+    })
+    .await;
+    eprintln!("{name}'s imp box opened the release interface");
+    let caught = "Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.";
+    let mut banked = false;
+    for attempt in 0..5 {
+        let (from, texts) = (imp.messages.len(), imp.texts.len());
+        // The logs (slot 1) used on the box (slot 0).
+        imp.send(use_item_on_item(1511, 1, 10027, 0)).await;
+        imp.until_pinging(Duration::from_secs(5), "the imp's answer", |c| {
+            hunter_said(c, from, "The imp teleports the item to your bank account.")
+                || c.texts[texts..]
+                    .iter()
+                    .any(|(_, _, t)| t.contains("caught meself"))
+        })
+        .await;
+        if hunter_said(
+            &imp,
+            from,
+            "The imp teleports the item to your bank account.",
+        ) {
+            banked = true;
+            break;
+        }
+        eprintln!("{name}'s imp refused ({caught}), attempt {attempt}");
+        imp.pump(Duration::from_secs(1)).await;
+    }
+    assert!(banked, "{name}'s logs banked by the imp");
+    imp.until_pinging(Duration::from_secs(5), "the one-charge box", |c| {
+        hunter_amount(c, 10028) == 1 && hunter_amount(c, 10027) == 0 && hunter_amount(c, 1511) == 1
+    })
+    .await;
+    eprintln!("{name}'s logs banked; the box is an imp-in-a-box(1)");
+    let mut done = false;
+    for attempt in 0..5 {
+        let from = imp.messages.len();
+        // The deposit of the logs' slot (2) on the release interface.
+        imp.send(if_button(155, 478, 14, 2)).await;
+        let mut ping = Instant::now();
+        imp.pump_pinging(&mut ping, Duration::from_secs(3)).await;
+        if hunter_said(
+            &imp,
+            from,
+            "The imp teleports away, taking the item to your bank account.",
+        ) {
+            done = true;
+            break;
+        }
+        eprintln!("{name}'s deposit attempt {attempt}: no banking yet");
+        if !imp.opened.iter().rev().take(4).any(|(_, id)| *id == 478) {
+            imp.send(item_option2(10028, 0)).await;
+            imp.pump(Duration::from_secs(2)).await;
+        }
+    }
+    assert!(done, "{name}'s deposit from the release interface");
+    imp.until_pinging(Duration::from_secs(5), "the magic box", |c| {
+        hunter_amount(c, 10025) == 1 && hunter_amount(c, 10028) == 0 && hunter_amount(c, 1511) == 0
+    })
+    .await;
+    eprintln!("{name}'s second logs banked from the interface; the box is a magic box");
+    imp.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    // Talk-to on a fresh box: ImpBoxDialogueFile's "two start".
+    let mut talk = hunter_login(
+        address,
+        &players,
+        "impchat",
+        [3083, 3421, 0],
+        &[(0, 10027, 1)],
+    )
+    .await;
+    let texts = talk.texts.len();
+    talk.send(item_option1(10027, 0)).await;
+    talk.until_pinging(Duration::from_secs(5), "the imp's conversation", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t.contains("Hey imp, can you hear me?"))
+    })
+    .await;
+    eprintln!("impchat's imp box talk-to opened ImpBoxDialogueFile");
+    talk.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// ImplingController (docs/hunter.md): its first tick made one low-tier

@@ -1,0 +1,7 @@
+# Fairy Aeryka by Zanaris' crop circle (FairyAerykaDialogue,
+# docs/fairy-aeryka-dialogue.md): the crop circle talk and the four options of
+# her menu, each to its end.
+[[target]]
+npc = 6072
+at = [2426, 4440, 0]
+reach = ["Implings...and wheat.", "Why would", "really old stuff myself.", "See you around!"]

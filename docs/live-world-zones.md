@@ -91,7 +91,7 @@ a scenery target refuses those targets by name; the others answer false.
 | DuelArenaActivity | 3192 | refused |
 | EnchantingZone / GraveyardZone / TelekineticZone | 10799-10803 / 10735, 10725-10728 / none, each with MTAZone's 10782 | refused |
 | PCLanderZone | 14314, 25629, 25630 | refused |
-| PuroPuroPlugin | 25016, 25029, 25019, 25018, 25020, 25021 | refused |
+| PuroPuroPlugin | 25016, 25029, 25019, 25018, 25020, 25021 | **ported** (`Decision::Puro`: true, `pushThrough` runs right after the scenery option with the whole world, docs/hunter.md); from an InteractionListeners arrival refused |
 | GodwarsMapzone | 26439, 26384, 26303, 26293/26295/26297/26299, 26296/26300, 26286-26289, 26425-26428 | refused |
 | NeitiznotZone | 21301; 5506 only on "Craft-goods" | refused (5506: only "Craft-goods") |
 | RellekkaZone | 4306, 4310, 4309, 4304, 4308, 100; 2435-2438 only on "Travel" | refused (2435-2438: only "Travel") |

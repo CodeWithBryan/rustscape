@@ -13,9 +13,11 @@
 pub mod bnet;
 pub mod data;
 pub mod falconry;
+pub mod imp_box;
 pub mod implings;
 pub mod pitfall;
 pub mod pulses;
+pub mod puro;
 pub mod tracking;
 
 pub use data::{NetTrap, NodeClass, SettingClass, Trap};
